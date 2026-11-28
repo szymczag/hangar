@@ -31,9 +31,23 @@ export function LinkViewContainer({ editor, containerRef }: Props) {
     }),
   });
 
+  const floatingElementRef = useRef<HTMLElement | null>(null);
+
+  // The edit view's fields and the preview's buttons unmount with the view. When one of them holds
+  // focus, hand it back to the editor first, synchronously, instead of letting it fall to <body>.
+  // Not on an outside press: that click is already moving focus where the user wants it.
+  const returnFocusToEditor = useCallback(() => {
+    if (editor.isDestroyed) return;
+    if (!floatingElementRef.current?.contains(document.activeElement)) return;
+    editor.view.focus();
+  }, [editor]);
+
   const { refs, floatingStyles, context } = useFloating({
     open: isOpen,
-    onOpenChange: setIsOpen,
+    onOpenChange: (open, _event, reason) => {
+      if (!open && reason === "escape-key") returnFocusToEditor();
+      setIsOpen(open);
+    },
     elements: {
       reference: virtualElement,
     },
@@ -70,10 +84,11 @@ export function LinkViewContainer({ editor, containerRef }: Props) {
   const setCloseTimeout = useCallback(() => {
     clearHoverTimeout();
     hoverTimeoutRef.current = window.setTimeout(() => {
+      returnFocusToEditor();
       setIsOpen(false);
       editorState.linkExtensionStorage.isPreviewOpen = false;
     }, 400);
-  }, [clearHoverTimeout, editorState.linkExtensionStorage]);
+  }, [clearHoverTimeout, editorState.linkExtensionStorage, returnFocusToEditor]);
 
   const handleLinkHover = useCallback(
     (event: MouseEvent) => {
@@ -111,6 +126,7 @@ export function LinkViewContainer({ editor, containerRef }: Props) {
             from: pos,
             to: pos + node.nodeSize,
             closeLinkView: () => {
+              returnFocusToEditor();
               setIsOpen(false);
               editorState.linkExtensionStorage.isPreviewOpen = false;
             },
@@ -121,7 +137,7 @@ export function LinkViewContainer({ editor, containerRef }: Props) {
         console.error("Error handling link hover:", error);
       }
     },
-    [editor, editorState.linkExtensionStorage, isOpen, linkViewProps, clearHoverTimeout]
+    [editor, editorState.linkExtensionStorage, isOpen, linkViewProps, clearHoverTimeout, returnFocusToEditor]
   );
 
   // Handle mouse enter on floating element (cancel close timeout)
@@ -194,7 +210,10 @@ export function LinkViewContainer({ editor, containerRef }: Props) {
     <>
       {isOpen && linkViewProps && virtualElement && (
         <div
-          ref={refs.setFloating}
+          ref={(node) => {
+            refs.setFloating(node);
+            floatingElementRef.current = node;
+          }}
           style={{ ...floatingStyles, zIndex: 100 }}
           {...getFloatingProps()}
           onMouseEnter={handleFloatingMouseEnter}
