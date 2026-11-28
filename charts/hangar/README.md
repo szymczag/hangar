@@ -7,14 +7,12 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.6.0` (`appVersion: v0.6.0`). Release candidate
-`0.7.0-rc.2` is also published; Helm installs it only when you name its version.
-It supersedes `0.7.0-rc.1`; do not install that, and upgrade an installation on
-it to `0.7.0-rc.2`.
-The release candidate `0.6.0-rc.2` is superseded by `0.6.0`, and so are the release candidates
-`0.5.0-rc.1`, `0.4.0-rc.1`, `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`,
-`0.3.0-rc.1`, `0.3.0-rc.2`, `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do not
-install those, and upgrade an installation on any of them to `0.6.0`.
+The latest stable chart is `0.7.0` (`appVersion: v0.7.0`). The release
+candidates `0.7.0-rc.1` and `0.7.0-rc.2` are superseded by it, and so are the
+release candidates `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`, `0.4.0-rc.2`,
+`0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`, `0.2.0-rc.1`,
+`0.2.0-rc.2` and `0.2.0-rc.3`; do not install those, and upgrade an
+installation on any of them to `0.7.0`.
 There is no chart `0.6.0-rc.1`: that publication stopped before the chart was
 pushed because its `live` image does not start, so do not deploy its images. The chart's evaluation profile is live-qualified on AMD64. The
 chart is qualified for evaluation only and is not yet supported for production. Release packaging stages these versions and immutable
@@ -44,7 +42,7 @@ Inspect the published chart without registry credentials:
 
 ```bash
 helm show chart oci://ghcr.io/szymczag/charts/hangar \
-  --version 0.6.0
+  --version 0.7.0
 ```
 
 Do not use `0.1.0-rc.1`, `0.1.0-rc.2`, `0.1.0-rc.20`, `0.1.0-rc.24`,
@@ -57,41 +55,41 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.6.0`, or name `0.7.0-rc.2` to test the release candidate. It adds no
-migration and no chart change. Its `web` and `space` images move the editor's
-menus, popovers, tables and image controls to the upstream Plane 1.5.0 design,
-and in the `web`, `space` and `live` images editor links accept only `http`,
-`https`, `mailto` and `tel` addresses: an existing link with another scheme
-loses its link and keeps its text when its content is next converted. Its
-`live` image checks PDF export requests, prints emoji, callout emoji and
-mentions in the PDF from a bundled font, including emoji typed in the
-editor, keeps a PDF link clickable only for `http`, `https`, `mailto` and
-`tel` addresses, and no longer logs an unhandled rejection when a page too
-large to save is closed. Its `live` request log no longer records cookies,
-credential headers or query strings, and every `live` log entry is scrubbed of
+Use `0.7.0`. It adds no migration and no chart change compared with `0.6.0`.
+Its `web` and `space` images move the editor's menus, popovers, tables and
+image controls to the upstream Plane 1.5.0 design, return keyboard focus to the
+editor after a callout colour, an image alignment or the link view, and in the
+`web`, `space` and `live` images editor links accept only `http`, `https`,
+`mailto` and `tel` addresses: an existing link with another scheme loses its
+link and keeps its text when its content is next converted. Its `live` image
+checks PDF export requests, prints emoji, callout emoji and mentions in the PDF
+from a bundled font, including emoji typed in the editor, keeps a PDF link
+clickable only for `http`, `https`, `mailto` and `tel` addresses, and no longer
+logs an unhandled rejection when a page too large to save is closed. Its `live`
+request log no longer records cookies, credential headers or query strings, and
+every entry the `live` server writes through its logger is scrubbed of
 credentials; logs written by earlier releases are not rewritten, so rotate or
-delete them, and consider ending sessions and changing
-`LIVE_SERVER_SECRET_KEY` in the Secret named by `existingSecrets.live.name`
-(then restart the `live` and `worker` Deployments) if they may have been
-exposed; the Kubernetes guide's 0.7.0-rc.2 upgrade notes give the commands. Its `api` image lets a new
-work item comment take a pasted image and binds comment images only for their
-uploader, to a comment the uploader may edit; every upload follows the work
-item's visibility, and a published board serves only the images it shows.
-Rolling back from
-`0.7.0-rc.2` to `0.6.0` needs no schema change and no values change, but
-brings back the editor's previous design, links with any scheme, the 400 when
-a new comment takes an image, the looser comment image binding, the unchecked
-PDF export request, the PDF export that prints emoji as broken characters and
-the `live` request log with full headers and query strings; links already
-dropped on `0.7.0-rc.1` or `0.7.0-rc.2` do not come back. `0.7.0-rc.1` is not
-a rollback target.
+delete them, and consider ending sessions and changing `LIVE_SERVER_SECRET_KEY`
+in the Secret named by `existingSecrets.live.name` (then restart the `live` and
+`worker` Deployments) if they may have been exposed; the Kubernetes guide's
+0.7.0 and 0.7.0-rc.2 upgrade notes give the commands. Its `api` image lets a
+new work item comment take a pasted image and binds comment images only for
+their uploader, to a comment the uploader may edit; every upload follows the
+work item's visibility, and a published board serves only the images it shows.
+`0.6.0` is the previous stable release and the supported rollback target;
+rolling back to it needs no schema change and no values change, but brings back
+the editor's previous design, links with any scheme, the 400 when a new comment
+takes an image, the looser comment image binding, the unchecked PDF export
+request, the PDF export that prints emoji as broken characters and the `live`
+request log with full headers and query strings; links already dropped on
+`0.7.0`, `0.7.0-rc.1` or `0.7.0-rc.2` do not come back. `0.7.0-rc.1` and
+`0.7.0-rc.2` are not rollback targets.
 `0.6.0` adds no migration and no chart change compared with `0.5.0`.
 Its `web` image moves the rest of the web app to the upstream Plane 1.5.0
 design; in the `web`, `space` and `live` images the editor's Markdown
 serializer writes a callout's logo only when it is a single emoji or a plain
 icon name; and the visual test seed command in its `api` image refuses to run
-without an explicit opt-in. `0.5.0` is the previous stable release and the
-supported rollback target; rolling back to it needs no schema change and no
+without an explicit opt-in. Rolling back further, to `0.5.0`, needs no schema change and no
 values change, but brings back the visual test seed command that runs without
 an opt-in, the callout logo that the editor's Markdown serializer writes
 unchecked, the workspace active cycles upsell page, the old callout logo
@@ -214,8 +212,8 @@ digests for the five Hangar application images. The source chart intentionally
 contains all-zero application digests so an unstaged source checkout fails
 closed.
 
-Release `0.6.0` is available from the
-[GitHub Release](https://github.com/szymczag/hangar/releases/tag/hangar-v0.6.0)
+Release `0.7.0` is available from the
+[GitHub Release](https://github.com/szymczag/hangar/releases/tag/hangar-v0.7.0)
 and GHCR. Follow the [verification guide](../../docs/kubernetes/security.md)
 before admitting the package to a controlled environment.
 

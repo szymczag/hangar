@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.7.0-rc.2",
+  version: "0.7.0",
   highlights: [
     "The live server's request logs no longer contain cookies, credential headers or query strings.",
     "Behaviour change: editor links now accept only http, https, mailto and tel addresses.",
