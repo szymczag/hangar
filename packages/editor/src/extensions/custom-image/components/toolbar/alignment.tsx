@@ -28,6 +28,7 @@ export function ImageAlignmentAction(props: Props) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   // refs
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const dropdownId = useId();
   // derived values
   const activeAlignmentDetails = IMAGE_ALIGNMENT_OPTIONS.find((option) => option.value === activeAlignment);
@@ -42,6 +43,7 @@ export function ImageAlignmentAction(props: Props) {
     <div ref={dropdownRef} className="relative h-full">
       <Tooltip disabled={isTouchDevice} label="Align">
         <ToolbarMenuTriggerButton
+          ref={triggerRef}
           type="button"
           size="sm"
           aria-label="Align image"
@@ -68,6 +70,10 @@ export function ImageAlignmentAction(props: Props) {
                   data-pressed={option.value === activeAlignment ? "" : undefined}
                   onClick={() => {
                     handleChange(option.value);
+                    // Closing the menu unmounts this button, which would drop focus on <body>.
+                    // Return it to the trigger rather than the editor: the image is usually
+                    // node-selected, so a key typed into the editor would replace it.
+                    triggerRef.current?.focus();
                     setIsDropdownOpen(false);
                   }}
                 >

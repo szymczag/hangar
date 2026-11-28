@@ -29,7 +29,10 @@ export function EditorContentWrapper(props: Props) {
         // image viewer) reaches this handler too; forwarding those pulled focus straight
         // back into the editor on the next frame.
         if (event.target !== event.currentTarget) return;
-        editor?.chain().focus(undefined, { scrollIntoView: false }).run();
+        // Synchronously: the editor's focus command waits an animation frame, and a key pressed
+        // in that frame would go to this wrapper and be lost.
+        if (!editor || editor.isDestroyed) return;
+        editor.view.focus();
       }}
       className={className}
     >
