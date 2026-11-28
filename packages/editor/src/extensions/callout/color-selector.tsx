@@ -11,6 +11,7 @@ import { IconButton } from "@makeplane/propel/elements/icon-button";
 import { PopoverPopup } from "@makeplane/propel/elements/popover";
 // plane utils
 import { cn } from "@plane/utils";
+import type { RefObject } from "react";
 // constants
 import { COLORS_LIST } from "@/constants/common";
 
@@ -19,10 +20,11 @@ type Props = {
   isOpen: boolean;
   onSelect: (color: string | null) => void;
   toggleDropdown: () => void;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
 };
 
 export function CalloutBlockColorSelector(props: Props) {
-  const { disabled, isOpen, onSelect, toggleDropdown } = props;
+  const { disabled, isOpen, onSelect, toggleDropdown, triggerRef } = props;
 
   const handleColorSelect = (val: string | null) => {
     onSelect(val);
@@ -40,6 +42,7 @@ export function CalloutBlockColorSelector(props: Props) {
     >
       <div className="relative">
         <Button
+          ref={triggerRef}
           type="button"
           variant="tertiary"
           size="sm"

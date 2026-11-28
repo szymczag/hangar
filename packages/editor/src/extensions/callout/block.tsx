@@ -4,10 +4,10 @@
  * See the LICENSE file for details.
  */
 
-import { TextSelection } from "@tiptap/pm/state";
+import { Selection } from "@tiptap/pm/state";
 import type { NodeViewProps } from "@tiptap/react";
 import { NodeViewContent, NodeViewWrapper } from "@tiptap/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 // constants
 import { COLORS_LIST } from "@/constants/common";
 // local components
@@ -31,6 +31,8 @@ export function CustomCalloutBlock(props: CustomCalloutNodeViewProps) {
   // states
   const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false);
   const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
+  // refs
+  const colorTriggerRef = useRef<HTMLButtonElement>(null);
   // derived values
   const activeBackgroundColor = COLORS_LIST.find((c) => node.attrs["data-background"] === c.key)?.backgroundColor;
 
@@ -48,12 +50,24 @@ export function CustomCalloutBlock(props: CustomCalloutNodeViewProps) {
     if (!callout) return;
     const calloutEnd = pos + callout.nodeSize;
     const { from, to } = state.selection;
-    if (from <= pos || to >= calloutEnd) {
-      // The caret is elsewhere, or the whole callout is node-selected (typing would replace it):
-      // put it at the end of the callout's text.
-      view.dispatch(state.tr.setSelection(TextSelection.near(state.doc.resolve(calloutEnd - 1), -1)));
+    if (from > pos && to < calloutEnd) {
+      // The selection is already inside the callout: keep it.
+      view.focus();
+      return;
     }
-    view.focus();
+    // The caret is elsewhere, or the whole callout is node-selected (typing would replace it). Put
+    // it at the last text position inside the callout. Text only (`textOnly`): a node selection on a
+    // trailing image, divider or embed would let the next key replace that node.
+    const $end = state.doc.resolve(calloutEnd - 1);
+    const caret = Selection.findFrom($end, -1, true);
+    if (caret && caret.from > pos && caret.to < calloutEnd) {
+      view.dispatch(state.tr.setSelection(caret));
+      view.focus();
+      return;
+    }
+    // No text in the callout to type into: leave the selection alone and keep focus on the
+    // colour button rather than on <body>.
+    colorTriggerRef.current?.focus();
   };
 
   return (
@@ -73,6 +87,7 @@ export function CustomCalloutBlock(props: CustomCalloutNodeViewProps) {
         updateAttributes={updateAttributes}
       />
       <CalloutBlockColorSelector
+        triggerRef={colorTriggerRef}
         disabled={!editor.isEditable}
         isOpen={isColorPickerOpen}
         toggleDropdown={() => setIsColorPickerOpen((prev) => !prev)}

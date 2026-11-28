@@ -5,7 +5,7 @@
  */
 
 import { Extension } from "@tiptap/core";
-import { Plugin } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
 import { Editor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
 import { act, createElement } from "react";
@@ -69,6 +69,31 @@ const TypingStub = Extension.create({
     ];
   },
 });
+
+// An image node a callout can hold.
+const IMAGE_NODE = {
+  type: "imageComponent",
+  attrs: {
+    id: "22222222-2222-4222-8222-222222222222",
+    src: "asset-2",
+    width: "300px",
+    height: "150px",
+    aspectRatio: 2,
+    status: "uploaded",
+  },
+};
+
+// A callout between two paragraphs, holding the given blocks.
+const calloutWith = (content: object[]) => ({
+  type: "doc",
+  content: [
+    { type: "paragraph", content: [{ type: "text", text: "before" }] },
+    { type: "calloutComponent", content },
+    { type: "paragraph", content: [{ type: "text", text: "after" }] },
+  ],
+});
+
+const imageExtension = () => CustomImageExtension({ fileHandler, isEditable: true }) as unknown as Extension;
 
 let root: Root | undefined;
 let editor: Editor | undefined;
@@ -207,6 +232,52 @@ describe("the callout colour picker", () => {
     // The callout is still there, with the key typed into its text.
     expect(calloutText()?.length).toBe(5);
     expect(calloutText()?.replace("x", "")).toBe("note");
+  });
+
+  const countNodes = (name: string) => {
+    let count = 0;
+    editor!.state.doc.descendants((node) => {
+      if (node.type.name === name) count++;
+    });
+    return count;
+  };
+
+  it.each([
+    ["an image", IMAGE_NODE, "imageComponent"],
+    ["a divider", { type: "horizontalRule" }, "horizontalRule"],
+  ])("never node-selects %s that ends the callout", async (_name, trailing, nodeName) => {
+    await mount(calloutWith([{ type: "paragraph", content: [{ type: "text", text: "note" }] }, trailing]), [
+      CustomCalloutExtension as unknown as Extension,
+      imageExtension(),
+    ]);
+    // The caret outside the callout, so the pick has to place it.
+    editor!.commands.setTextSelection(3);
+
+    await pickColour("Peach background color");
+
+    expect(editor!.state.selection).not.toBeInstanceOf(NodeSelection);
+    expect(editor!.state.selection).toBeInstanceOf(TextSelection);
+    expect(editor!.state.selection.empty).toBe(true);
+    expect(document.activeElement).toBe(editor!.view.dom);
+    await type("x");
+    expect(countNodes(nodeName)).toBe(1);
+    expect(calloutText()).toBe("notex");
+  });
+
+  it("keeps focus on the colour button when the callout holds no text", async () => {
+    await mount(calloutWith([IMAGE_NODE]), [CustomCalloutExtension as unknown as Extension, imageExtension()]);
+    editor!.commands.setTextSelection(3);
+
+    await pickColour("Peach background color");
+
+    const trigger = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+      (candidate) => candidate.textContent?.trim() === "Color"
+    );
+    expect(document.activeElement).toBe(trigger);
+    expect(editor!.state.selection.from).toBe(3);
+    expect(calloutBackground()).toBe("peach");
+    await type("x");
+    expect(countNodes("imageComponent")).toBe(1);
   });
 
   it("leaves focus in the logo picker's search when it opens", async () => {
