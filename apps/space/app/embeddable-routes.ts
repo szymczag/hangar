@@ -12,7 +12,10 @@
 export const EMBEDDABLE_ROUTE_PATHS = {
   // A published view, by its anchor.
   board: "issues/:anchor",
-  // A project's published view, which redirects to its anchor.
+  // A project's published view, which redirects to its anchor. The pattern
+  // matches any two-segment path, and every such path counts as embeddable, so
+  // this route must stay a redirect shell (a spinner while its client loader
+  // redirects): no sign-in form or other content may render on it.
   project: ":workspaceSlug/:projectId",
 } as const;
 

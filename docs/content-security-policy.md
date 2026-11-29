@@ -93,13 +93,13 @@ have required `'wasm-unsafe-eval'`.
   quoted keywords lowercased, repeats dropped; empty means `'self'`), and the
   policy carries the normalised list. `X-Frame-Options` is then:
   - `DENY` on every response when the list is `'none'` alone;
-  - on a board route (`app/embeddable-routes.ts`: the deepest matched route of
-    a document that rendered without an error, or the `.data` URL matched
-    against the same paths) under an enforced policy, `SAMEORIGIN` for `'self'`
-    alone and absent for a list naming other origins, which only
-    `frame-ancestors` can express;
+  - on a board document (`app/embeddable-routes.ts`: the deepest matched route
+    of a document that rendered without an error) under an enforced policy,
+    `SAMEORIGIN` for `'self'` alone and absent for a list naming other origins,
+    which only `frame-ancestors` can express;
   - `SAMEORIGIN` everywhere else: the sign-in page, not-found and error pages,
-    and boards under `HANGAR_CSP_REPORT_ONLY=true`, whose `frame-ancestors`
+    every `.data` response (a turbo-stream is never rendered as a page), and
+    boards under `HANGAR_CSP_REPORT_ONLY=true`, whose `frame-ancestors`
     browsers do not enforce.
 
   The all-in-one image's Caddy removes `Strict-Transport-Security` from space's

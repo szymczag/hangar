@@ -15,7 +15,7 @@ import { PassThrough } from "node:stream";
 
 import type { EntryContext, HandleDataRequestFunction, RouterContextProvider } from "react-router";
 import { createReadableStreamFromReadable } from "@react-router/node";
-import { ServerRouter, matchRoutes } from "react-router";
+import { ServerRouter } from "react-router";
 import { isbot } from "isbot";
 import type { RenderToPipeableStreamOptions } from "react-dom/server";
 import { renderToPipeableStream } from "react-dom/server";
@@ -30,8 +30,7 @@ import {
   trustedTypesReportPolicy,
 } from "@plane/csp";
 import { initPromise } from "@plane/i18n";
-import { joinUrlPath } from "@plane/utils";
-import { isEmbeddableRoutePath, EMBEDDABLE_ROUTE_PATHS } from "./embeddable-routes";
+import { isEmbeddableRoutePath } from "./embeddable-routes";
 
 export const streamTimeout = 5_000;
 
@@ -103,23 +102,12 @@ const setSecurityHeaders = (headers: Headers, env: Record<string, string | undef
 const isEmbeddableDocument = ({ staticHandlerContext: { matches, errors } }: EntryContext) =>
   !errors && isEmbeddableRoutePath(matches.at(-1)?.route.path);
 
-// The basename react-router.config.ts gives the router; `define` makes this
-// the value the app was built with, as there.
-const basename = joinUrlPath(process.env.VITE_SPACE_BASE_PATH ?? "", "/") ?? "/";
-const embeddableDataRoutes = Object.values(EMBEDDABLE_ROUTE_PATHS).map((path) => ({ path }));
-
-// handleDataRequest gets no matches, so the request URL (`<path>.data`, or
-// `_root.data` for the index) is matched against the same paths, with the
-// router's basename. A data response that is not a success is not a board.
-const isEmbeddableData = (request: Request, response: Response) => {
-  if (response.status !== 200) return false;
-  const pathname = new URL(request.url).pathname.replace(/\.data$/, "");
-  return (matchRoutes(embeddableDataRoutes, pathname, basename) ?? []).length > 0;
-};
-
-// Client-side navigations fetch loader data from `<path>.data`.
-export const handleDataRequest: HandleDataRequestFunction = (response, { request }) => {
-  setSecurityHeaders(response.headers, runtimeEnv(), isEmbeddableData(request, response));
+// Client-side navigations fetch loader data from `<path>.data`. A turbo-stream
+// response is never rendered as a page, so X-Frame-Options does nothing there;
+// it is sent as on a page that is not a board (SAMEORIGIN, DENY for 'none')
+// rather than matching the URL a second time beside the router.
+export const handleDataRequest: HandleDataRequestFunction = (response) => {
+  setSecurityHeaders(response.headers, runtimeEnv(), false);
   return response;
 };
 

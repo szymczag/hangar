@@ -228,10 +228,14 @@ test("HANGAR_SPACE_FRAME_ANCESTORS is normalised before it is mapped", async () 
   ]);
 });
 
-test("data requests map X-Frame-Options like their pages and keep the single-fetch headers", async () => {
+test("data requests send SAMEORIGIN, or DENY for 'none', and keep the single-fetch headers", async () => {
+  // X-Frame-Options does nothing on a turbo-stream response, so a board's data
+  // gets the value of a page that is not a board.
   await assertFrameOptions([
-    [LIST, `${BOARD}.data`, null],
+    [LIST, `${BOARD}.data`, "SAMEORIGIN"],
+    [LIST, "/workspace/project.data", "SAMEORIGIN"],
     [LIST, "/_root.data", "SAMEORIGIN"],
+    [LIST, "/_.data", "SAMEORIGIN"],
     [LIST, "/no/such/page.data", "SAMEORIGIN"],
     ["'self'", `${BOARD}.data`, "SAMEORIGIN"],
     ["'none'", `${BOARD}.data`, "DENY"],
