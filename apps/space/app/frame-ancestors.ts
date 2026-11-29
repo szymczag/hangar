@@ -27,6 +27,11 @@ const SEPARATORS = /[\t\n\f\r ]+/;
 
 const KEYWORD = /^'(?:self|none)'$/;
 
+// Printable ASCII without the space. Checked before lowercasing: Unicode case
+// mapping turns some non-ASCII characters into ASCII letters (U+212A KELVIN
+// SIGN becomes "k"), which would let a host the operator never typed through.
+const PRINTABLE_ASCII = /^[\x21-\x7e]+$/;
+
 const LABEL = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
 const HTTPS_ORIGIN = new RegExp(
   `^https://(?:\\*\\.${LABEL}(?:\\.${LABEL})+|${LABEL}(?:\\.${LABEL})*)(?::([0-9]{1,5}))?$`
@@ -35,6 +40,7 @@ const HTTPS_ORIGIN = new RegExp(
 const isValidPort = (port: string | undefined) => port === undefined || (Number(port) >= 1 && Number(port) <= 65535);
 
 const normaliseSource = (token: string): string | undefined => {
+  if (!PRINTABLE_ASCII.test(token)) return undefined;
   // Keywords, scheme and host are case-insensitive; no other part is allowed.
   const source = token.toLowerCase();
   if (KEYWORD.test(source)) return source;
@@ -94,9 +100,13 @@ export const frameOptionsFor = (sources: readonly string[], embeddable: boolean,
   return "SAMEORIGIN";
 };
 
+/** At most this many rejected tokens are listed in a log line. */
+export const MAX_DESCRIBED_TOKENS = 10;
+
 /** Rejected tokens as they may appear in a log line: quoted, ASCII-escaped, bounded. */
-export const describeRejected = (rejected: readonly string[]) =>
-  rejected
+export const describeRejected = (rejected: readonly string[]) => {
+  const listed = rejected
+    .slice(0, MAX_DESCRIBED_TOKENS)
     .map((token) =>
       JSON.stringify(token.length > 64 ? `${token.slice(0, 64)}...` : token).replace(
         /[^\x20-\x7e]/gu,
@@ -104,3 +114,6 @@ export const describeRejected = (rejected: readonly string[]) =>
       )
     )
     .join(", ");
+  const more = rejected.length - MAX_DESCRIBED_TOKENS;
+  return more > 0 ? `${listed} and ${more} more` : listed;
+};

@@ -70,6 +70,10 @@ describe("parseFrameAncestors", () => {
     ["https://[2001:db8::1]", ["https://[2001:db8::1]"]],
     ["https://-a.example.com", ["https://-a.example.com"]],
     ["https://exämple.com", ["https://exämple.com"]],
+    // Non-ASCII that lowercases to ASCII: U+212A KELVIN SIGN becomes "k".
+    ["https://\u212Aexample.com", ["https://\u212Aexample.com"]],
+    ["https://example.\u212A\u212A", ["https://example.\u212A\u212A"]],
+    ["'\u212Aelf'", ["'\u212Aelf'"]],
     ["data:", ["data:"]],
     // 'none' is only valid alone.
     ["'none' 'self'", ["'none'"]],
@@ -115,6 +119,15 @@ describe("frameOptionsFor", () => {
 });
 
 describe("describeRejected", () => {
+  it("lists at most ten tokens, then how many more", () => {
+    const tokens = Array.from({ length: 13 }, (_, index) => `bad${index}`);
+    const line = describeRejected(tokens);
+    expect(line).toContain('"bad9"');
+    expect(line).not.toContain('"bad10"');
+    expect(line.endsWith(" and 3 more")).toBe(true);
+    expect(describeRejected(tokens.slice(0, 10))).not.toContain("more");
+  });
+
   it("quotes, escapes and bounds each token so a log line stays one line", () => {
     const line = describeRejected(["a\r\nb", "x y ", "z".repeat(100)]);
     expect(line).not.toMatch(/[^\x20-\x7e]/);

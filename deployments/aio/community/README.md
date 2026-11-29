@@ -140,8 +140,10 @@ Space sends its own policy and the same `X-Content-Type-Options` and
 policy follows that list instead). Only a board's policy carries the list; the
 sign-in page and every other space page send `frame-ancestors 'self'`.
 `HANGAR_SPACE_FRAME_ANCESTORS` takes `'self'`, `'none'` alone, or
-`https://host[:port]` origins separated by spaces; any other value is logged by
-space and treated as `'self'`. Space's static files (`/spaces/assets/*` and the
+`https://host[:port]` origins separated by spaces (after a `*.` wildcard, only a
+domain you control); any other value is logged by space and treated as
+`'self'`. A framed board opens sign-in in a new tab, so an embedding page that
+sandboxes its frame needs `allow-popups` and `allow-popups-to-escape-sandbox`. Space's static files (`/spaces/assets/*` and the
 like) carry `X-Content-Type-Options` and `Referrer-Policy` too. `Strict-Transport-Security` is not sent, Caddy
 removes the one space would send; put the container behind a proxy that adds
 it if you need it.

@@ -160,22 +160,38 @@ stays at `report`. See
 
 `contentSecurityPolicy.spaceFrameAncestors` (default `'self'`) says who may
 frame a published Spaces board. The schema accepts `'self'`, `'none'` on its
-own, or `https://host[:port]` origins, separated by single spaces; a host may
-start with a `*.` wildcard label followed by at least two more labels, as in
-`https://*.intranet.example.com`. `helm install` and `helm upgrade` refuse any
-other value -- a semicolon, comma, other quoted keyword, `http://` origin,
-path, tab, line break or uppercase keyword -- before anything is applied. An
-upgrade from a release that accepted any string fails the same way until the
-value is corrected. The space server checks the same grammar at startup; if a
-value reaches it some other way and fails, it logs a warning naming the
-rejected tokens and uses `'self'`.
+own, or `https://host[:port]` origins with a port from 1 to 65535, separated
+by single spaces. A host may start with a `*.` wildcard label followed by at
+least two more labels, as in `https://*.intranet.example.com`; the domain after
+`*.` must be one you control, because every host under it may then frame your
+boards (`https://*.co.uk` passes the schema and would let any `.co.uk` site in).
+`helm install` and `helm upgrade` refuse any other value -- a semicolon, comma,
+other quoted keyword, `http://` origin, path, tab, line break, uppercase
+keyword or out-of-range port -- before anything is applied. An upgrade from a
+release that accepted any string fails the same way until the value is
+corrected.
+
+The space server checks the list again at startup. It accepts a superset of the
+schema's grammar (any ASCII whitespace as separator, keywords in any case,
+leading zeros in a port), so every value the schema admits is accepted there
+too. A value that fails there -- one set outside the chart, for example -- is
+replaced by `'self'` as a whole, and the server logs one warning naming up to
+ten rejected tokens.
 
 The list applies to board pages only. Every other Spaces page (sign-in, not
 found, errors) sends `frame-ancestors 'self'` in its Content-Security-Policy
 (`'none'` when the list is `'none'`) together with `X-Frame-Options:
 SAMEORIGIN` (`DENY`), so another site can frame a board but not the sign-in
-page. A board framed by another site opens sign-in in a new tab, with no
-opener and no referrer, instead of inside the frame.
+page. Navigating inside an embedded board does not load a new document, so
+the browser does not apply `frame-ancestors` again; the sign-in view therefore
+checks whether it is framed and, if so, shows no email, password or code field,
+only a button that opens sign-in in a new tab. Every sign-in action on a framed
+board opens a new tab the same way, with no opener and no referrer.
+
+An embedding page that sandboxes its `<iframe>` must allow that new tab:
+include `allow-popups` (the tab can open) and `allow-popups-to-escape-sandbox`
+(the tab is not sandboxed itself, which sign-in needs for its cookies and
+scripts) in the `sandbox` attribute. Without them the button does nothing.
 
 Files the space server serves from its build (`/spaces/assets/*`, favicons,
 the web manifest) now send `X-Content-Type-Options: nosniff` and

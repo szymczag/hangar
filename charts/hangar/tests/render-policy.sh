@@ -269,6 +269,8 @@ assert_space_frame_ancestors "\"'self'\""
 assert_space_frame_ancestors "\"'none'\"" --set-string "contentSecurityPolicy.spaceFrameAncestors='none'"
 assert_space_frame_ancestors "\"'self' https://intranet.example.com https://*.example.org:8443\"" \
     --set-string "contentSecurityPolicy.spaceFrameAncestors='self' https://intranet.example.com https://*.example.org:8443"
+assert_space_frame_ancestors "\"https://intranet.example.com:65535 https://intranet.example.com:1\"" \
+    --set-string "contentSecurityPolicy.spaceFrameAncestors=https://intranet.example.com:65535 https://intranet.example.com:1"
 
 # Each value is a YAML double-quoted scalar, so commas and escapes survive.
 assert_invalid_space_frame_ancestors() {
@@ -290,6 +292,8 @@ for invalid_frame_ancestors in \
     "\"http://a.example.com\"" \
     "\"https://a.example.com/embed\"" \
     "\"https://a.example.com:0\"" \
+    "\"https://a.example.com:65536\"" \
+    "\"https://a.example.com:99999\"" \
     "\"https://*.com\"" \
     "\"*\"" \
     "\"'none' 'self'\"" \

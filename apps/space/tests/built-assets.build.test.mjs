@@ -100,6 +100,15 @@ test("a published board's HTML carries the response's nonce on every inline scri
   assert.match(body, /<img src="[^"]*\/assets\/logo-loader-[^"]+\.png" alt="Hangar"/);
 });
 
+test("the sign-in page's server HTML holds no credential input", async () => {
+  // The forms render only once the client knows it is not framed
+  // (components/account/sign-in-frame-gate.tsx), so neither the server render
+  // nor the hydration pass can put a password field inside another site's frame.
+  const { response, html } = await render("/?next_path=/issues/0123456789abcdef0123456789abcdef");
+  assert.equal(response.status, 200);
+  assert.doesNotMatch(html, /<input\b/i);
+});
+
 test("each response gets a nonce of its own", async () => {
   const first = nonceOf((await render("/")).response.headers.get("content-security-policy"));
   const second = nonceOf((await render("/")).response.headers.get("content-security-policy"));

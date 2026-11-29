@@ -225,9 +225,9 @@ contentSecurityPolicy:
   # Origins that may be framed inside the application (e.g. a changelog page).
   frameSrc: ""
   # Who may embed a published Spaces board; "'self'" allows only this instance.
-  # "'self'", "'none'" alone, or https://host[:port] origins (a "*." wildcard
-  # label needs at least two labels after it) separated by single spaces; the
-  # schema refuses anything else. Every other Spaces page (sign-in, not found,
+  # "'self'", "'none'" alone, or https://host[:port] origins (port 1-65535; a
+  # "*." wildcard label needs at least two labels after it, of a domain you
+  # control) separated by single spaces; the schema refuses anything else. Every other Spaces page (sign-in, not found,
   # errors) may be framed by this instance only, whatever this allows.
   spaceFrameAncestors: "'self'"
   # Trusted Types (docs/trusted-types-plan.md), a policy of its own that does

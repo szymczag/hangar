@@ -32,6 +32,7 @@ import {
 } from "@plane/csp";
 import { initPromise } from "@plane/i18n";
 import { isEmbeddableRoutePath } from "./embeddable-routes";
+import type { FrameAncestors } from "./frame-ancestors";
 import { describeRejected, frameAncestorsFor, frameOptionsFor, parseFrameAncestors } from "./frame-ancestors";
 import { installStaticFileHeaders } from "./static-file-headers.server";
 
@@ -52,11 +53,20 @@ const runtimeEnv = (): Record<string, string | undefined> =>
 // give the same policy and the same X-Frame-Options. An invalid value is
 // replaced by 'self' as a whole and logged once per distinct value, at startup
 // for the value the server starts with.
+// Each response reads the list two or three times, so the parse of the last
+// raw value is kept; the environment does not change in production.
 const warnedFrameAncestors = new Set<string>();
+let lastFrameAncestors: { value: string | undefined; parsed: FrameAncestors } | undefined;
+
+const parsedFrameAncestors = (value: string | undefined) => {
+  if (lastFrameAncestors === undefined || lastFrameAncestors.value !== value)
+    lastFrameAncestors = { value, parsed: parseFrameAncestors(value) };
+  return lastFrameAncestors.parsed;
+};
 
 const frameAncestorSources = (env: Record<string, string | undefined>) => {
   const value = env.HANGAR_SPACE_FRAME_ANCESTORS;
-  const { sources, rejected } = parseFrameAncestors(value);
+  const { sources, rejected } = parsedFrameAncestors(value);
   if (rejected.length > 0 && value !== undefined && !warnedFrameAncestors.has(value)) {
     warnedFrameAncestors.add(value);
     console.warn(

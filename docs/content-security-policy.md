@@ -90,14 +90,19 @@ have required `'wasm-unsafe-eval'`.
   `Strict-Transport-Security: max-age=31536000; includeSubDomains`,
   `X-XSS-Protection: 0`), whichever route matched.
   `HANGAR_SPACE_FRAME_ANCESTORS` is parsed first (`app/frame-ancestors.ts`):
-  split on ASCII whitespace, each token must be `'self'`, `'none'` or an
-  `https://host[:port]` origin (a `*.` wildcard label needs at least two
-  labels after it), `'none'` only on its own; keywords, scheme and host are
-  lowercased and repeats dropped; empty means `'self'`. A value with any other
+  split on ASCII whitespace, each token must be printable ASCII and then
+  `'self'`, `'none'` or an `https://host[:port]` origin with a port from 1 to
+  65535 (a `*.` wildcard label needs at least two labels after it, and the
+  domain after it must be one the operator controls, since every host under it
+  may frame boards), `'none'` only on its own; keywords, scheme and host are
+  lowercased and repeats dropped; empty means `'self'`. The Helm schema
+  (`contentSecurityPolicy.spaceFrameAncestors`) is stricter, so the runtime
+  accepts a superset of the schema's grammar. A value with any other
   token -- a semicolon, comma, other quote, control or non-ASCII character,
   path, or another scheme -- is ignored as a whole: `'self'` applies and the
   server logs one warning per distinct value, at startup for the value it
-  starts with, naming the rejected tokens. The header is rebuilt from the
+  starts with, naming up to ten rejected tokens. The parse of the current
+  value is reused across responses. The header is rebuilt from the
   accepted tokens, so nothing else of the raw value is sent. A board's policy
   carries the list; every other page's policy has `frame-ancestors 'self'`
   (`'none'` when the list is `'none'`), so a list of embedding origins never
@@ -114,7 +119,13 @@ have required `'wasm-unsafe-eval'`.
 
   A board framed by another site opens sign-in in a new browsing context
   (`target` `_blank`, `noopener,noreferrer`) instead of navigating its frame
-  there (`helpers/sign-in-navigation.ts`).
+  there (`helpers/sign-in-navigation.ts`). Client-side navigation inside a
+  framed board loads no new document, so `frame-ancestors` is not applied to
+  it; the sign-in view itself (`components/account/sign-in-frame-gate.tsx`)
+  renders no credential input when framed, only an action that opens sign-in
+  in a new tab, and renders nothing on the server or during hydration, before
+  it knows. A sandboxed embedding `<iframe>` needs `allow-popups` and
+  `allow-popups-to-escape-sandbox` for that tab to open unsandboxed.
 
   The all-in-one image's Caddy removes `Strict-Transport-Security` from space's
   responses, as it leaves it out for web and admin. Files `react-router-serve`
@@ -124,7 +135,9 @@ have required `'wasm-unsafe-eval'`.
   `app/static-file-headers.server.ts`, which sets them on Node's
   `http.server.request.start` diagnostics channel for a GET or HEAD of a file
   that exists in the build; their `Cache-Control` (immutable for one year under
-  `assets/`) is unchanged. This is in the space process, so Compose, the
+  `assets/`) is unchanged. The subscriber never throws (Node would turn an
+  exception there into an uncaught one); on an error it skips the headers and
+  logs the first error. This is in the space process, so Compose, the
   all-in-one image and the Helm chart need no proxy configuration for it.
   Responses that pass through neither carry none of these headers: redirects
   from a server loader or action (space has none; its redirects run in client

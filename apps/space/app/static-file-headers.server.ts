@@ -44,7 +44,14 @@ export const listStaticFiles = (directory: string): Set<string> => {
   }
 };
 
-/** Whether a request is one the static middleware answers from `files` under `basePath`. */
+/**
+ * Whether a request is one the static middleware answers from `files` under
+ * `basePath`. It normalises less than Express does: no case folding, no `..`
+ * or `.` segment resolution, no absolute-form request targets. A request
+ * Express would still serve from disk then simply gets no headers from here;
+ * the reverse cannot happen, because only exact paths of files in the build
+ * match, so a request that reaches the handler is never given a second copy.
+ */
 export const isStaticFileRequest = (
   method: string | undefined,
   url: string | undefined,
@@ -64,6 +71,37 @@ export const isStaticFileRequest = (
 type RequestStart = { request: IncomingMessage; response: ServerResponse };
 
 /**
+ * The channel subscriber. Node rethrows a subscriber's exception as an
+ * uncaught exception, which would stop the server, so nothing here may throw:
+ * on any error the response goes without these headers and the first error is
+ * logged.
+ */
+export const createStaticFileHeadersListener = (
+  basePath: string,
+  files: ReadonlySet<string>,
+  log: (message: string) => void = (message) => console.error(message)
+) => {
+  let logged = false;
+  return (message: unknown) => {
+    try {
+      const { request, response } = message as RequestStart;
+      if (!isStaticFileRequest(request.method, request.url, basePath, files)) return;
+      for (const [name, value] of STATIC_FILE_HEADERS) {
+        if (!response.hasHeader(name)) response.setHeader(name, value);
+      }
+    } catch (error) {
+      if (logged) return;
+      logged = true;
+      try {
+        log(`[space] static file security headers skipped: ${error instanceof Error ? error.message : String(error)}`);
+      } catch {
+        // Logging must not throw either.
+      }
+    }
+  };
+};
+
+/**
  * Adds STATIC_FILE_HEADERS to static file responses of every HTTP server in
  * this process. Does nothing when `clientDirectory` holds no files (the dev
  * server, which serves them through Vite).
@@ -71,12 +109,6 @@ type RequestStart = { request: IncomingMessage; response: ServerResponse };
 export const installStaticFileHeaders = (clientDirectory: string, basePath: string) => {
   const files = listStaticFiles(clientDirectory);
   if (files.size === 0) return false;
-  subscribe("http.server.request.start", (message) => {
-    const { request, response } = message as RequestStart;
-    if (!isStaticFileRequest(request.method, request.url, basePath, files)) return;
-    for (const [name, value] of STATIC_FILE_HEADERS) {
-      if (!response.hasHeader(name)) response.setHeader(name, value);
-    }
-  });
+  subscribe("http.server.request.start", createStaticFileHeadersListener(basePath, files));
   return true;
 };

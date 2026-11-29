@@ -10,13 +10,15 @@ import { useRouter } from "next/navigation";
 // helpers
 import { navigateToSignIn } from "@/helpers/sign-in-navigation";
 // hooks
-import useIsInIframe from "@/hooks/use-is-in-iframe";
+import { useFrameState } from "@/hooks/use-frame-state";
 
 /** Goes to the sign-in page at `path`, outside the frame when the board is framed. */
 export const useSignInNavigation = (path: string) => {
   const router = useRouter();
   const href = useHref(path);
-  const framed = useIsInIframe();
+  // "unknown" only lasts until hydration ends; treat it as framed so a click
+  // that early can never navigate a frame to sign-in.
+  const framed = useFrameState() !== "top";
   return useCallback(
     () =>
       navigateToSignIn({
