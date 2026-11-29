@@ -133,7 +133,7 @@ def _middleware_stack():
     return APITokenLogMiddleware(RequestLoggerMiddleware(_view))
 
 
-def _secret_request(request_factory, body, content_type="application/json"):
+def _request_with_headers(request_factory, body, content_type="application/json"):
     request = request_factory.post(
         "/api/v1/workspaces/acme/projects/?token=query-token-secret&search=hello",
         data=body,
@@ -170,7 +170,7 @@ JSON_BODY = json.dumps(
 @pytest.mark.django_db
 class TestRequestLoggingRedaction:
     def test_request_log_has_no_query_or_secret(self, request_factory, request_log_records):
-        response, _row = _run_and_persist(_secret_request(request_factory, JSON_BODY))
+        response, _row = _run_and_persist(_request_with_headers(request_factory, JSON_BODY))
         assert response.status_code == 201
 
         assert len(request_log_records) == 1
@@ -184,7 +184,7 @@ class TestRequestLoggingRedaction:
             assert secret not in rendered
 
     def test_activity_row_is_redacted(self, request_factory, request_log_records):
-        _response, row = _run_and_persist(_secret_request(request_factory, JSON_BODY))
+        _response, row = _run_and_persist(_request_with_headers(request_factory, JSON_BODY))
 
         assert row.path == "/api/v1/workspaces/acme/projects/"
         assert row.query_params == "token=[REDACTED]&search=hello"
@@ -209,19 +209,19 @@ class TestRequestLoggingRedaction:
     def test_form_body_is_stored_as_size_only(self, request_factory, request_log_records):
         body = "password=body-password-secret&name=Roadmap"
         _response, row = _run_and_persist(
-            _secret_request(request_factory, body, content_type="application/x-www-form-urlencoded")
+            _request_with_headers(request_factory, body, content_type="application/x-www-form-urlencoded")
         )
         assert row.body == f"[Non-JSON body, {len(body)} bytes]"
 
     def test_binary_body_is_stored_as_size_only(self, request_factory, request_log_records):
         body = b"\x89PNG\r\n\x1a\n" + bytes(range(256))
         _response, row = _run_and_persist(
-            _secret_request(request_factory, body, content_type="application/octet-stream")
+            _request_with_headers(request_factory, body, content_type="application/octet-stream")
         )
         assert row.body == f"[Non-JSON body, {len(body)} bytes]"
 
     def test_credential_path_segment_is_redacted(self, request_factory, request_log_records):
-        request = _secret_request(request_factory, JSON_BODY)
+        request = _request_with_headers(request_factory, JSON_BODY)
         request.path = "/auth/reset-password/MQ/reset-token-secret/"
         request.resolver_match = Mock(kwargs={"uidb64": "MQ", "token": "reset-token-secret"})
 
