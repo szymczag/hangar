@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { setToast } from "@plane/blocks/toast";
+import { useCopyWithToast } from "@plane/blocks/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { TIdentifierTextProps, TIdentifierTextVariant, TIssueIdentifierSize } from "@plane/types";
 import { cn, copyTextToClipboard } from "@plane/utils";
@@ -27,23 +27,11 @@ const VARIANT_MAP: Record<TIdentifierTextVariant, string> = {
 
 export function IdentifierText(props: TIdentifierTextProps) {
   const { identifier, enableClickToCopyIdentifier = false, size = "lg", variant = "default" } = props;
+  const copyWithToast = useCopyWithToast();
   // handlers
   const handleCopyIssueIdentifier = () => {
     if (enableClickToCopyIdentifier) {
-      copyTextToClipboard(identifier)
-        .then(() => {
-          setToast({
-            type: "success",
-            title: "Work item ID copied to clipboard",
-          });
-          return;
-        })
-        .catch(() => {
-          setToast({
-            type: "error",
-            title: "Could not copy the work item ID",
-          });
-        });
+      void copyWithToast(() => copyTextToClipboard(identifier), { title: "Work item ID copied to clipboard" });
     }
   };
 

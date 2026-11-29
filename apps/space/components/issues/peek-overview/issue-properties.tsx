@@ -10,7 +10,7 @@ import { DueDateOutline, LabelsOutline, LinkOutline, PriorityOutline, StateOutli
 // plane imports
 import { Icon } from "@makeplane/propel/components/icon";
 import { IconButton } from "@makeplane/propel/components/icon-button";
-import { setToast } from "@plane/blocks/toast";
+import { useCopyWithToast } from "@plane/blocks/toast";
 import { useTranslation } from "@plane/i18n";
 // components
 import { IssueBlockDate } from "@/components/issues/issue-layouts/properties/due-date";
@@ -40,6 +40,7 @@ export const PeekOverviewIssueProperties = observer(function PeekOverviewIssuePr
 }: Props) {
   // hooks
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
 
   const { anchor } = useParams();
 
@@ -48,13 +49,11 @@ export const PeekOverviewIssueProperties = observer(function PeekOverviewIssuePr
   const handleCopyLink = () => {
     const urlToCopy = window.location.href;
 
-    copyTextToClipboard(urlToCopy).then(() =>
-      setToast({
-        type: "info",
-        title: "Link copied!",
-        message: "Work item link copied to clipboard",
-      })
-    );
+    void copyWithToast(() => copyTextToClipboard(urlToCopy), {
+      type: "info",
+      title: "Link copied!",
+      message: "Work item link copied to clipboard",
+    });
   };
 
   return (

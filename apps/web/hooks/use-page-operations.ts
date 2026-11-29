@@ -7,7 +7,7 @@
 import { useMemo } from "react";
 // plane imports
 import { IS_FAVORITE_MENU_OPEN } from "@plane/constants";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import { EPageAccess } from "@plane/types";
 import { copyUrlToClipboard } from "@plane/utils";
 // hooks
@@ -55,15 +55,14 @@ export const usePageOperations = (
     IS_FAVORITE_MENU_OPEN,
     false
   );
+  const copyWithToast = useCopyWithToast();
   // page operations
   const pageOperations: TPageOperations = useMemo(() => {
     const pageLink = getRedirectionLink();
 
     return {
       copyLink: async () => {
-        await copyUrlToClipboard(pageLink);
-        setToast({
-          type: "success",
+        await copyWithToast(() => copyUrlToClipboard(pageLink), {
           title: "Link Copied!",
           message: "Page link copied to clipboard.",
         });
@@ -210,6 +209,7 @@ export const usePageOperations = (
     access,
     addToFavorites,
     archived_at,
+    copyWithToast,
     duplicate,
     executeCollaborativeAction,
     getRedirectionLink,

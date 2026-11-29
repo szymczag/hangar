@@ -50,9 +50,15 @@ const saveFocus = (): TSavedFocus => {
   return { element, ranges, field };
 };
 
+// Each step is guarded on its own: the copy already happened, so a restore that throws (an element
+// removed meanwhile, a field type without a selection) must never turn it into a failure.
 const restoreFocus = ({ element, ranges, field }: TSavedFocus) => {
-  if (element?.isConnected && document.activeElement !== element) {
-    element.focus({ preventScroll: true });
+  try {
+    if (element?.isConnected && document.activeElement !== element) {
+      element.focus({ preventScroll: true });
+    }
+  } catch {
+    // Focus could not move back; the selection below is still worth restoring.
   }
 
   if (isTextField(element) && field && field.start !== null && field.end !== null) {
@@ -65,12 +71,22 @@ const restoreFocus = ({ element, ranges, field }: TSavedFocus) => {
   }
 
   // A contenteditable (ProseMirror) keeps its caret in the document selection. Put the same ranges
-  // back, after the focus call, which may itself have moved the caret to the start.
-  const selection = document.getSelection();
-  if (!selection) return;
-  selection.removeAllRanges();
-  for (const range of ranges) {
-    if (range.startContainer.isConnected && range.endContainer.isConnected) selection.addRange(range);
+  // back, after the focus call, which may itself have moved the caret to the start. A range whose
+  // nodes left the document meanwhile is skipped.
+  try {
+    const selection = document.getSelection();
+    if (!selection) return;
+    selection.removeAllRanges();
+    for (const range of ranges) {
+      if (!range.startContainer.isConnected || !range.endContainer.isConnected) continue;
+      try {
+        selection.addRange(range);
+      } catch {
+        // One range the browser refuses does not stop the others.
+      }
+    }
+  } catch {
+    // No selection API to restore into.
   }
 };
 
@@ -82,14 +98,14 @@ const restoreFocus = ({ element, ranges, field }: TSavedFocus) => {
  * @returns {boolean} true when the browser reported a successful copy
  */
 export const fallbackCopyTextToClipboard = (text: string): boolean => {
-  if (typeof document === "undefined" || !document.body) return false;
+  if (text === "" || typeof document === "undefined" || !document.body) return false;
 
   const saved = saveFocus();
   const textArea = document.createElement("textarea");
   textArea.value = text;
-  // readonly keeps on-screen keyboards closed and the field out of form autofill.
+  // readonly keeps on-screen keyboards closed and the field out of form autofill. No aria-hidden:
+  // the textarea takes focus for the copy, and a focused aria-hidden element is an a11y error.
   textArea.setAttribute("readonly", "");
-  textArea.setAttribute("aria-hidden", "true");
   textArea.tabIndex = -1;
   // Off-screen and fixed, so selecting it neither shows it nor scrolls the page.
   textArea.style.position = "fixed";
@@ -109,7 +125,11 @@ export const fallbackCopyTextToClipboard = (text: string): boolean => {
   } catch {
     copied = false;
   } finally {
-    textArea.remove();
+    try {
+      textArea.remove();
+    } catch {
+      // Already gone.
+    }
     restoreFocus(saved);
   }
   return copied;
@@ -120,11 +140,13 @@ export const fallbackCopyTextToClipboard = (text: string): boolean => {
  * (a secure context) and falls back to `execCommand("copy")` when it is missing or refuses.
  * @param {string} text - Text to copy
  * @returns {Promise<void>} Resolves once the text is on the clipboard; rejects when every path failed,
- * so callers show "Copied" only on success.
+ * so callers show "Copied" only on success. Empty text rejects too: nothing would be copied, and
+ * execCommand reports success for an empty selection.
  * @example
  * await copyTextToClipboard("Hello, World!") // copies "Hello, World!" to clipboard
  */
 export const copyTextToClipboard = async (text: string): Promise<void> => {
+  if (text === "") throw new Error("Nothing to copy");
   const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
   if (typeof clipboard?.writeText === "function") {
     try {

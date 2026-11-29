@@ -7,7 +7,7 @@
 import { useMemo } from "react";
 // plane imports
 import { useTranslation } from "@plane/i18n";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import type { TIssueServiceType, TSubIssueOperations } from "@plane/types";
 import { EIssueServiceType } from "@plane/types";
 import { copyUrlToClipboard } from "@plane/utils";
@@ -17,6 +17,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 export const useSubIssueOperations = (issueServiceType: TIssueServiceType): TSubIssueOperations => {
   // translation
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   // store hooks
   const {
     subIssues: { setSubIssueHelpers },
@@ -30,9 +31,7 @@ export const useSubIssueOperations = (issueServiceType: TIssueServiceType): TSub
   const subIssueOperations: TSubIssueOperations = useMemo(
     () => ({
       copyLink: async (path) => {
-        await copyUrlToClipboard(path);
-        setToast({
-          type: "success",
+        await copyWithToast(() => copyUrlToClipboard(path), {
           title: t("common.link_copied"),
           message: t("entity.link_copied_to_clipboard", {
             entity:
@@ -158,6 +157,7 @@ export const useSubIssueOperations = (issueServiceType: TIssueServiceType): TSub
       },
     }),
     [
+      copyWithToast,
       createSubIssues,
       deleteSubIssue,
       fetchSubIssues,

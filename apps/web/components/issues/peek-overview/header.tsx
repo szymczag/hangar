@@ -18,7 +18,7 @@ import {
 } from "@makeplane/propel/icons";
 // plane imports
 import { useTranslation } from "@plane/i18n";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { TNameDescriptionLoader } from "@plane/types";
 import { EIssuesStoreType } from "@plane/types";
@@ -98,6 +98,7 @@ export const IssuePeekOverviewHeader = observer(function IssuePeekOverviewHeader
   // ref
   const parentRef = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   // store hooks
   const { data: currentUser } = useUser();
   const {
@@ -129,12 +130,9 @@ export const IssuePeekOverviewHeader = observer(function IssuePeekOverviewHeader
   const handleCopyText = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     e.preventDefault();
-    copyUrlToClipboard(workItemLink).then(() => {
-      return void setToast({
-        type: "success",
-        title: t("common.link_copied"),
-        message: t("common.link_copied_to_clipboard"),
-      });
+    void copyWithToast(() => copyUrlToClipboard(workItemLink), {
+      title: t("common.link_copied"),
+      message: t("common.link_copied_to_clipboard"),
     });
   };
 

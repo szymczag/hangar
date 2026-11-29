@@ -11,7 +11,7 @@ import { CopyOutline, DeleteOutline, EditOutline } from "@makeplane/propel/icons
 import { Icon as PropelIcon } from "@makeplane/propel/components/icon";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { useTranslation } from "@plane/i18n";
-import { setToast } from "@plane/blocks/toast";
+import { useCopyWithToast } from "@plane/blocks/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { ILinkDetails } from "@plane/types";
 // plane ui
@@ -33,6 +33,7 @@ export const ModulesLinksListItem = observer(function ModulesLinksListItem(props
   const { handleDeleteLink, handleEditLink, isEditingAllowed, link } = props;
   // plane hooks
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   // store hooks
   const { getUserDetails } = useMember();
   // derived values
@@ -43,13 +44,10 @@ export const ModulesLinksListItem = observer(function ModulesLinksListItem(props
   const Icon = getIconForLink(link.url);
 
   const copyToClipboard = (text: string) => {
-    copyTextToClipboard(text).then(() =>
-      setToast({
-        type: "success",
-        title: "Copied to clipboard",
-        message: "The URL has been successfully copied to your clipboard",
-      })
-    );
+    void copyWithToast(() => copyTextToClipboard(text), {
+      title: "Copied to clipboard",
+      message: "The URL has been successfully copied to your clipboard",
+    });
   };
 
   const linkLabel = link.title && link.title !== "" ? link.title : link.url;

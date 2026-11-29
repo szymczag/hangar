@@ -13,7 +13,7 @@ import { Controller, useForm } from "react-hook-form";
 import { SPACE_BASE_PATH, SPACE_BASE_URL } from "@plane/constants";
 import { Button } from "@makeplane/propel/components/button";
 import { GlobeOutline, NewTabOutline } from "@makeplane/propel/icons";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import type { TProjectPublishLayouts, TProjectPublishSettings } from "@plane/types";
 // ui
 import { Switch } from "@makeplane/propel/components/switch";
@@ -67,6 +67,7 @@ export const PublishProjectModal = observer(function PublishProjectModal(props: 
   const { isOpen, onClose, projectId } = props;
   // states
   const [isUnPublishing, setIsUnPublishing] = useState(false);
+  const copyWithToast = useCopyWithToast();
   // router
   const { workspaceSlug } = useParams();
   // store hooks
@@ -186,13 +187,10 @@ export const PublishProjectModal = observer(function PublishProjectModal(props: 
   const publishLink = `${SPACE_APP_URL}/issues/${projectPublishSettings?.anchor}`;
 
   const handleCopyLink = () =>
-    copyTextToClipboard(publishLink).then(() =>
-      setToast({
-        type: "success",
-        title: "",
-        message: "Published page link copied successfully.",
-      })
-    );
+    copyWithToast(() => copyTextToClipboard(publishLink), {
+      title: "",
+      message: "Published page link copied successfully.",
+    });
 
   return (
     <Dialog

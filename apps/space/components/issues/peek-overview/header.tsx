@@ -17,7 +17,7 @@ import {
 } from "@makeplane/propel/icons";
 // plane imports
 import { Select } from "@plane/blocks/select";
-import { setToast } from "@plane/blocks/toast";
+import { useCopyWithToast } from "@plane/blocks/toast";
 import { useTranslation } from "@plane/i18n";
 import { cn } from "@plane/utils";
 // helpers
@@ -57,6 +57,7 @@ export const PeekOverviewHeader = observer(function PeekOverviewHeader(props: Pr
   const { handleClose } = props;
   // plane hooks
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
 
   const { peekMode, setPeekMode } = useIssueDetails();
   const isClipboardWriteAllowed = useClipboardWritePermission();
@@ -64,13 +65,11 @@ export const PeekOverviewHeader = observer(function PeekOverviewHeader(props: Pr
   const handleCopyLink = () => {
     const urlToCopy = window.location.href;
 
-    copyTextToClipboard(urlToCopy).then(() =>
-      setToast({
-        type: "success",
-        title: "Link copied!",
-        message: "Work item link copied to clipboard.",
-      })
-    );
+    void copyWithToast(() => copyTextToClipboard(urlToCopy), {
+      type: "success",
+      title: "Link copied!",
+      message: "Work item link copied to clipboard.",
+    });
   };
 
   const selectedPeekMode = PEEK_MODES.find((m) => m.key === peekMode) ?? null;

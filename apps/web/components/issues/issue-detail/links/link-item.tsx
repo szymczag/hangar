@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 
 import { useTranslation } from "@plane/i18n";
 import { CopyOutline, DeleteOutline, EditOutline, LinkOutline, MoreHorizontalOutline } from "@makeplane/propel/icons";
-import { setToast } from "@plane/blocks/toast";
+import { useCopyWithToast } from "@plane/blocks/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { TIssueServiceType } from "@plane/types";
 import { EIssueServiceType } from "@plane/types";
@@ -47,6 +47,7 @@ export const IssueLinkItem = observer(function IssueLinkItem(props: TIssueLinkIt
   const { linkId, linkOperations, isNotAllowed, issueServiceType = EIssueServiceType.ISSUES } = props;
   // hooks
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   const {
     toggleIssueLinkModal: toggleIssueLinkModalStore,
     setIssueLinkData,
@@ -98,9 +99,7 @@ export const IssueLinkItem = observer(function IssueLinkItem(props: TIssueLinkIt
             aria-label={t("common.actions.copy_link")}
             icon={<Icon icon={CopyOutline} />}
             onClick={() => {
-              void copyTextToClipboard(linkDetail.url);
-              setToast({
-                type: "success",
+              void copyWithToast(() => copyTextToClipboard(linkDetail.url), {
                 title: t("common.link_copied"),
                 message: t("common.link_copied_to_clipboard"),
               });

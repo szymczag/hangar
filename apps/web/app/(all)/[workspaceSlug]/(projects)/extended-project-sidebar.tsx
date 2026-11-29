@@ -12,7 +12,7 @@ import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
 import { EmptyStateCompact } from "@plane/blocks/empty-state";
 import { AddOutline, SearchOutline } from "@makeplane/propel/icons";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { Icon } from "@makeplane/propel/components/icon";
 import { Input, InputGroup } from "@makeplane/propel/components/input";
@@ -39,6 +39,7 @@ export const ExtendedProjectSidebar = observer(function ExtendedProjectSidebar()
   const { workspaceSlug } = useParams();
   // store hooks
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   const { isExtendedProjectSidebarOpened, toggleExtendedProjectSidebar } = useAppTheme();
   const { getPartialProjectById, joinedProjectIds: joinedProjects, updateProjectView } = useProject();
   const { allowPermissions } = useUserPermissions();
@@ -89,13 +90,9 @@ export const ExtendedProjectSidebar = observer(function ExtendedProjectSidebar()
   const handleClose = useCallback(() => toggleExtendedProjectSidebar(false), [toggleExtendedProjectSidebar]);
 
   const handleCopyText = (projectId: string) => {
-    copyUrlToClipboard(`${workspaceSlug}/projects/${projectId}/issues`).then(() => {
-      setToast({
-        type: "success",
-        title: t("link_copied"),
-        message: t("project_link_copied_to_clipboard"),
-      });
-      return undefined;
+    void copyWithToast(() => copyUrlToClipboard(`${workspaceSlug}/projects/${projectId}/issues`), {
+      title: t("link_copied"),
+      message: t("project_link_copied_to_clipboard"),
     });
   };
   return (

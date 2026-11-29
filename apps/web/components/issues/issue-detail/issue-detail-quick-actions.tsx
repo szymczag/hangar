@@ -11,7 +11,7 @@ import { useTranslation } from "@plane/i18n";
 import { LinkOutline } from "@makeplane/propel/icons";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { Icon } from "@makeplane/propel/components/icon";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { EIssuesStoreType } from "@plane/types";
 import { generateWorkItemLink, copyTextToClipboard } from "@plane/utils";
@@ -35,6 +35,7 @@ type Props = {
 export const IssueDetailQuickActions = observer(function IssueDetailQuickActions(props: Props) {
   const { workspaceSlug, projectId, issueId } = props;
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
 
   // ref
   const parentRef = useRef<HTMLDivElement>(null);
@@ -74,20 +75,11 @@ export const IssueDetailQuickActions = observer(function IssueDetailQuickActions
 
   // handlers
   const handleCopyText = async () => {
-    try {
-      const originURL = typeof window !== "undefined" && window.location.origin ? window.location.origin : "";
-      await copyTextToClipboard(`${originURL}${workItemLink}`);
-      setToast({
-        type: "success",
-        title: t("common.link_copied"),
-        message: t("common.copied_to_clipboard"),
-      });
-    } catch (_error) {
-      setToast({
-        title: t("toast.error"),
-        type: "error",
-      });
-    }
+    const originURL = typeof window !== "undefined" && window.location.origin ? window.location.origin : "";
+    await copyWithToast(() => copyTextToClipboard(`${originURL}${workItemLink}`), {
+      title: t("common.link_copied"),
+      message: t("common.copied_to_clipboard"),
+    });
   };
 
   const handleDeleteIssue = async () => {

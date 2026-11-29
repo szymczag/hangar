@@ -14,7 +14,7 @@ import { IconButton } from "@makeplane/propel/components/icon-button";
 import type { IconButtonSize } from "@makeplane/propel/components/icon-button";
 import { Icon } from "@makeplane/propel/components/icon";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/components/menu";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import type { TContextMenuItem } from "@plane/blocks/context-menu";
 import { ContextMenu, getRenderableItems, resolveItemVariant } from "@plane/blocks/context-menu";
 import { copyUrlToClipboard } from "@plane/utils";
@@ -41,6 +41,7 @@ export const ModuleQuickActions = observer(function ModuleQuickActions(props: Pr
   const router = useAppRouter();
   // plane hooks
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   // states
   const [editModal, setEditModal] = useState(false);
   const [archiveModuleModal, setArchiveModuleModal] = useState(false);
@@ -62,13 +63,9 @@ export const ModuleQuickActions = observer(function ModuleQuickActions(props: Pr
 
   const moduleLink = `${workspaceSlug}/projects/${projectId}/modules/${moduleId}`;
   const handleCopyText = () =>
-    copyUrlToClipboard(moduleLink).then(() => {
-      setToast({
-        type: "success",
-        title: "Link Copied!",
-        message: "Module link copied to clipboard.",
-      });
-      return undefined;
+    copyWithToast(() => copyUrlToClipboard(moduleLink), {
+      title: "Link Copied!",
+      message: "Module link copied to clipboard.",
     });
   const handleOpenInNewTab = () => window.open(`/${moduleLink}`, "_blank");
 

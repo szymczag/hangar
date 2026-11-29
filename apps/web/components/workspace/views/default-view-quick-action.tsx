@@ -14,7 +14,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/comp
 import { LinkOutline, MoreHorizontalOutline, NewTabOutline } from "@makeplane/propel/icons";
 import type { TContextMenuItem } from "@plane/blocks/context-menu";
 import { getRenderableItems, resolveItemVariant } from "@plane/blocks/context-menu";
-import { setToast } from "@plane/blocks/toast";
+import { useCopyWithToast } from "@plane/blocks/toast";
 // ui
 import type { TStaticViewTypes } from "@plane/types";
 import { copyUrlToClipboard } from "@plane/utils";
@@ -31,19 +31,14 @@ export const DefaultWorkspaceViewQuickActions = observer(function DefaultWorkspa
   const { workspaceSlug, view } = props;
 
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
 
   const viewLink = `${workspaceSlug}/workspace-views/${view.key}`;
   const handleCopyText = async () => {
-    try {
-      await copyUrlToClipboard(viewLink);
-      setToast({
-        type: "success",
-        title: "Link Copied!",
-        message: "View link copied to clipboard.",
-      });
-    } catch (error) {
-      console.error("Failed to copy the view link:", error);
-    }
+    await copyWithToast(() => copyUrlToClipboard(viewLink), {
+      title: "Link Copied!",
+      message: "View link copied to clipboard.",
+    });
   };
   const handleOpenInNewTab = () => window.open(`/${viewLink}`, "_blank");
 

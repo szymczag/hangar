@@ -32,7 +32,7 @@ import { Icon } from "@makeplane/propel/components/icon";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/components/menu";
 import { Logo } from "@plane/blocks/emoji-icon-picker";
-import { setPromiseToast, setToast } from "@plane/blocks/toast";
+import { setPromiseToast, useCopyWithToast } from "@plane/blocks/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { IProject, IUserLite } from "@plane/types";
 import type { TContextMenuItem } from "@plane/blocks/context-menu";
@@ -83,6 +83,7 @@ export const ProjectCard = observer(function ProjectCard(props: Props) {
   const { workspaceSlug } = useParams();
   // plane hooks
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   // store hooks
   const { getUserDetails } = useMember();
   const { addProjectToFavorites, removeProjectFromFavorites } = useProject();
@@ -154,13 +155,11 @@ export const ProjectCard = observer(function ProjectCard(props: Props) {
 
   const projectLink = `${workspaceSlug}/projects/${project.id}/issues`;
   const handleCopyText = () =>
-    copyUrlToClipboard(projectLink).then(() =>
-      setToast({
-        type: "info",
-        title: "Link Copied!",
-        message: "Project link copied to clipboard.",
-      })
-    );
+    copyWithToast(() => copyUrlToClipboard(projectLink), {
+      type: "info",
+      title: "Link Copied!",
+      message: "Project link copied to clipboard.",
+    });
   const handleOpenInNewTab = () => window.open(`/${projectLink}`, "_blank");
 
   const MENU_ITEMS: TContextMenuItem[] = [

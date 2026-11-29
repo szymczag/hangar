@@ -50,12 +50,15 @@ type TExecCall = { command: string; text: string | null; readOnly: boolean; acti
 
 let execCalls: TExecCall[] = [];
 let execResult: boolean | Error = true;
+// Runs inside execCommand, to change the page while the textarea holds focus.
+let onExec: (() => void) | undefined;
 
 // happy-dom has no clipboard behind execCommand. Record what would have been copied: the
 // selected textarea's value at the moment of the call.
 const installExecCommand = () => {
   execCalls = [];
   execResult = true;
+  onExec = undefined;
   Object.defineProperty(document, "execCommand", {
     configurable: true,
     writable: true,
@@ -68,6 +71,7 @@ const installExecCommand = () => {
         readOnly: isTextArea && active.readOnly,
         activeIsTextArea: isTextArea,
       });
+      onExec?.();
       if (execResult instanceof Error) throw execResult;
       return execResult;
     }),
@@ -188,6 +192,58 @@ describe("copyTextToClipboard", () => {
     await expect(copyTextToClipboard("hello")).rejects.toThrow();
     expect(textAreas()).toBe(0);
   });
+
+  it("rejects when navigator.clipboard refuses and the fallback fails too", async () => {
+    const writeText = vi.fn(async () => Promise.reject(new DOMException("denied", "NotAllowedError")));
+    setClipboard(writeText);
+    execResult = false;
+
+    await expect(copyTextToClipboard("hello")).rejects.toThrow();
+
+    expect(writeText).toHaveBeenCalledWith("hello");
+    expect(execCalls.map((call) => call.text)).toEqual(["hello"]);
+    expect(textAreas()).toBe(0);
+  });
+
+  it("skips a saved range whose nodes left the page, and still reports the copy", async () => {
+    const editable = document.createElement("div");
+    editable.contentEditable = "true";
+    editable.textContent = "abcdef";
+    document.body.append(editable);
+    editable.focus();
+    document.getSelection()!.collapse(editable.firstChild!, 3);
+    // The caret's node goes away while the textarea holds focus.
+    onExec = () => editable.remove();
+
+    await expect(copyTextToClipboard("hello")).resolves.toBeUndefined();
+
+    expect(textAreas()).toBe(0);
+    expect(document.getSelection()!.rangeCount).toBe(0);
+  });
+
+  it("rejects empty text without touching the clipboard", async () => {
+    const writeText = vi.fn(async () => {});
+    setClipboard(writeText);
+
+    await expect(copyTextToClipboard("")).rejects.toThrow();
+    removeClipboard();
+    await expect(copyTextToClipboard("")).rejects.toThrow();
+
+    expect(writeText).not.toHaveBeenCalled();
+    expect(execCalls).toEqual([]);
+    expect(textAreas()).toBe(0);
+  });
+
+  it("never puts aria-hidden on the textarea it focuses", async () => {
+    let ariaHidden: string | null | undefined;
+    onExec = () => {
+      ariaHidden = document.activeElement?.getAttribute("aria-hidden");
+    };
+
+    await copyTextToClipboard("hello");
+
+    expect(ariaHidden).toBeNull();
+  });
 });
 
 // The caret's DOM position, to check that a copy leaves it where it was.
@@ -237,6 +293,27 @@ describe("the code block copy button", () => {
     return mounted;
   };
 
+  // A mouse click focuses the button first (Chromium, Firefox): focus returns to the button, and the
+  // editor's selection is untouched.
+  it("copies the code with navigator.clipboard undefined and returns focus to the clicked button", async () => {
+    const mounted = await mount();
+    const button = copyButton()!;
+
+    await act(async () => {
+      button.focus();
+      button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    });
+
+    expect(execCalls.map((call) => [call.command, call.text])).toEqual([["copy", CODE]]);
+    expect(textAreas()).toBe(0);
+    expect(copyButton()?.getAttribute("aria-label")).toBe("Copied code");
+    expect(document.activeElement).toBe(button);
+    expect(mounted.state.selection.from).toBe(14);
+    expect(mounted.state.doc.child(1).textContent).toBe(CODE);
+  });
+
+  // A click that does not move focus (Safari does not focus buttons on click): focus and the caret
+  // stay in the editor, and the next key lands at the caret.
   it("copies the code with navigator.clipboard undefined and keeps focus and caret in the editor", async () => {
     const mounted = await mount();
     const caretBefore = domCaret();

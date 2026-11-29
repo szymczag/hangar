@@ -5,7 +5,7 @@
  */
 
 import { DeleteOutline, EditOutline, NewTabOutline } from "@makeplane/propel/icons";
-import { setToast } from "@plane/blocks/toast";
+import { useCopyWithToast } from "@plane/blocks/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { getIconForLink, copyTextToClipboard, calculateTimeAgo } from "@plane/utils";
 // hooks
@@ -44,10 +44,9 @@ export function IssueLinkDetail(props: TIssueLinkDetail) {
 
   const createdByDetails = getUserDetails(linkDetail.created_by_id);
 
+  const copyWithToast = useCopyWithToast();
   const handleCopyLink = () => {
-    void copyTextToClipboard(linkDetail.url);
-    setToast({
-      type: "success",
+    void copyWithToast(() => copyTextToClipboard(linkDetail.url), {
       title: "Link copied!",
       message: "Link copied to clipboard",
     });
