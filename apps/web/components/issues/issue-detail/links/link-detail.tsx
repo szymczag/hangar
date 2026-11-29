@@ -32,6 +32,7 @@ export function IssueLinkDetail(props: TIssueLinkDetail) {
   } = useIssueDetail();
   const { getUserDetails } = useMember();
   const { isMobile } = usePlatformOS();
+  const copyWithToast = useCopyWithToast();
   const linkDetail = getLinkById(linkId);
   if (!linkDetail) return <></>;
 
@@ -44,7 +45,6 @@ export function IssueLinkDetail(props: TIssueLinkDetail) {
 
   const createdByDetails = getUserDetails(linkDetail.created_by_id);
 
-  const copyWithToast = useCopyWithToast();
   const handleCopyLink = () => {
     void copyWithToast(() => copyTextToClipboard(linkDetail.url), {
       title: "Link copied!",
