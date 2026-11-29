@@ -52,16 +52,17 @@ export type FrameAncestors = {
 export const parseFrameAncestors = (value: string | undefined): FrameAncestors => {
   const tokens = (value ?? "").split(SEPARATORS).filter(Boolean);
   if (tokens.length === 0) return { sources: DEFAULT_FRAME_ANCESTORS, rejected: [] };
-  const sources: string[] = [];
+  // A Set keeps the first spelling's order and drops repeats.
+  const accepted = new Set<string>();
   const rejected: string[] = [];
   for (const token of tokens) {
     const source = normaliseSource(token);
     if (source === undefined) rejected.push(token);
-    else if (!sources.includes(source)) sources.push(source);
+    else accepted.add(source);
   }
   // 'none' is only valid as the whole list.
-  if (rejected.length === 0 && sources.includes("'none'") && sources.length > 1) rejected.push("'none'");
-  return rejected.length > 0 ? { sources: DEFAULT_FRAME_ANCESTORS, rejected } : { sources, rejected };
+  if (rejected.length === 0 && accepted.has("'none'") && accepted.size > 1) rejected.push("'none'");
+  return rejected.length > 0 ? { sources: DEFAULT_FRAME_ANCESTORS, rejected } : { sources: [...accepted], rejected };
 };
 
 const isOnly = (sources: readonly string[], keyword: string) => sources.length === 1 && sources[0] === keyword;
