@@ -23,6 +23,7 @@ import {
   bindPendingEditorAssets,
   descriptionAssetEntity,
   embeddedEditorAssetIds,
+  isEditorAssetWorkPending,
   pendingAssetIdsInProject,
   relocatePendingEditorAssets,
   replaceEditorAssetSources,
@@ -138,21 +139,44 @@ describe("pendingAssetIdsInProject", () => {
   });
 });
 
+const NEW_ID = "0b6f2b4e-6c39-4f0a-9c1e-2d6a7f3b9e01";
+
 describe("replaceEditorAssetSources", () => {
   it("re-points a copied image and drops one that could not be copied", () => {
     const html = `<p>x</p>${image("old-1")}${image("old-2")}${image("kept")}`;
 
-    const next = replaceEditorAssetSources(html, { "old-1": "new-1", "old-2": null });
+    const next = replaceEditorAssetSources(html, { "old-1": NEW_ID, "old-2": null });
 
-    expect(embeddedEditorAssetIds(next)).toEqual(new Set(["new-1", "kept"]));
-    expect(next).toContain('<image-component src="new-1" width="35%" aspectratio="1"></image-component>');
+    expect(embeddedEditorAssetIds(next)).toEqual(new Set([NEW_ID, "kept"]));
+    expect(next).toContain(`<image-component src="${NEW_ID}" width="35%" aspectratio="1"></image-component>`);
     expect(next).toContain("<p>x</p>");
+  });
+
+  it("never writes anything but an asset id into a src", () => {
+    const html = image("old-1");
+
+    expect(replaceEditorAssetSources(html, { "old-1": '" onerror="x' })).toBe("");
+    expect(replaceEditorAssetSources(html, { "old-1": "not-an-id" })).toBe("");
+  });
+
+  it("consults only the map's own entries", () => {
+    const html = `${image("toString")}${image("__proto__")}${image("constructor")}`;
+
+    expect(replaceEditorAssetSources(html, {})).toBe(html);
+  });
+});
+
+describe("isEditorAssetWorkPending", () => {
+  it("waits for uploads and for copies into a new project", () => {
+    expect(isEditorAssetWorkPending({ uploadStatus: {}, isRelocatingAssets: false })).toBe(false);
+    expect(isEditorAssetWorkPending({ uploadStatus: { "block-1": 40 }, isRelocatingAssets: false })).toBe(true);
+    expect(isEditorAssetWorkPending({ uploadStatus: {}, isRelocatingAssets: true })).toBe(true);
   });
 });
 
 describe("relocatePendingEditorAssets", () => {
   it("copies the images the description shows into the new project", async () => {
-    const duplicate = vi.fn(async (assetId: string, projectId: string) => `${assetId}@${projectId}`);
+    const duplicate = vi.fn(async (_assetId: string, _projectId: string) => NEW_ID);
 
     const result = await relocatePendingEditorAssets({
       assets: [
@@ -167,8 +191,8 @@ describe("relocatePendingEditorAssets", () => {
 
     expect(duplicate).toHaveBeenCalledTimes(1);
     expect(duplicate).toHaveBeenCalledWith("shown", "p2");
-    expect(result.replacements).toEqual({ shown: "shown@p2" });
-    expect(new Set(pendingAssetIdsInProject(result.assets, "p2"))).toEqual(new Set(["already-there", "shown@p2"]));
+    expect(result.replacements).toEqual({ shown: NEW_ID });
+    expect(new Set(pendingAssetIdsInProject(result.assets, "p2"))).toEqual(new Set(["already-there", NEW_ID]));
     expect(pendingAssetIdsInProject(result.assets, "p1")).toEqual([]);
   });
 
@@ -196,6 +220,19 @@ describe("create dialogs", () => {
     const text = source(file);
     expect(text).toMatch(/data:\s*descriptionAssetEntity\(/);
     expect(text).not.toMatch(/entity_identifier:[^,\n]*\?\?\s*""/);
+  });
+
+  it("refuses every draft save path while images upload or are copied", () => {
+    const layout = source("../components/issues/issue-modal/draft-issue-layout.tsx");
+    expect(layout).toMatch(
+      /isEditorAssetWorkPending\(\{ uploadStatus: assetsUploadPercentage, isRelocatingAssets \}\)/
+    );
+    // The discard dialog's save and save-and-close both go through the guard.
+    expect(layout).toMatch(/const handleCreateDraftIssue = async \(\) => \{[^}]*refuseWhileUploading\(\)/);
+    expect(layout).toMatch(/const handleDraftAndClose = \(\) => \{[\s\S]*?if \(refuseWhileUploading\(\)\) return;/);
+    expect(source("../components/issues/issue-modal/base.tsx")).toMatch(
+      /isRelocatingAssets=\{relocationsInFlight > 0\}/
+    );
   });
 
   it("saves a draft from the dialog with its images bound", () => {

@@ -73,6 +73,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [description, setDescription] = useState<string | undefined>(undefined);
   const [uploadedAssets, setUploadedAssets] = useState<TPendingEditorAsset[]>([]);
+  const [relocationsInFlight, setRelocationsInFlight] = useState(0);
   const [isDuplicateModalOpen, setIsDuplicateModalOpen] = useState(false);
   // store hooks
   const { t } = useTranslation();
@@ -201,6 +202,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const relocatePendingAssets = async (html: string, toProjectId: string) => {
     if (!workspaceSlug) return { replacements: {}, apply: () => {} };
     const snapshot = uploadedAssets;
+    setRelocationsInFlight((count) => count + 1);
     const { assets, replacements } = await relocatePendingEditorAssets({
       assets: snapshot,
       html,
@@ -214,7 +216,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
             workspaceSlug: workspaceSlug.toString(),
           })
         ).asset_id,
-    });
+    }).finally(() => setRelocationsInFlight((count) => count - 1));
     const before = new Set(snapshot);
     // Keep anything uploaded while the copies were being made.
     const apply = () => setUploadedAssets((prev) => [...assets, ...prev.filter((asset) => !before.has(asset))]);
@@ -470,6 +472,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
             changesMade={changesMade}
             onChange={handleFormChange}
             onDraftCreated={bindDialogAssets}
+            isRelocatingAssets={relocationsInFlight > 0}
           />
         ) : (
           <IssueFormRoot {...commonIssueModalProps} />

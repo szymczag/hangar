@@ -1002,7 +1002,59 @@ class ProjectAssetEndpoint(BaseAPIView):
         return HttpResponseRedirect(signed_url)
 
 
+class _BindConflict(Exception):
+    """A bulk binding changed fewer rows than it resolved; roll it back."""
+
+
 class ProjectBulkAssetEndpoint(BaseAPIView):
+    @staticmethod
+    def claimable(assets, *, request, workspace, project_id, entity_type, entity_fields):
+        """The rows the bulk write may change: the caller's own, in this workspace
+        and in this project (or not yet in any), and either bound to no record or
+        already bound to this target (for a comment, also pending on its work
+        item)."""
+        unbound = Q(
+            issue_id__isnull=True,
+            comment_id__isnull=True,
+            draft_issue_id__isnull=True,
+            page_id__isnull=True,
+        )
+        if entity_type == FileAsset.EntityTypeContext.COMMENT_DESCRIPTION:
+            own = Q(comment_id=entity_fields["comment_id"]) | Q(
+                comment_id__isnull=True,
+                draft_issue_id__isnull=True,
+                page_id__isnull=True,
+                issue_id=entity_fields["issue_id"],
+            )
+        elif "issue_id" in entity_fields:
+            own = Q(
+                issue_id=entity_fields["issue_id"],
+                comment_id__isnull=True,
+                draft_issue_id__isnull=True,
+                page_id__isnull=True,
+            )
+        elif "draft_issue_id" in entity_fields:
+            own = Q(
+                draft_issue_id=entity_fields["draft_issue_id"],
+                issue_id__isnull=True,
+                comment_id__isnull=True,
+                page_id__isnull=True,
+            )
+        elif "page_id" in entity_fields:
+            own = Q(
+                page_id=entity_fields["page_id"],
+                issue_id__isnull=True,
+                comment_id__isnull=True,
+                draft_issue_id__isnull=True,
+            )
+        else:
+            own = Q(pk__in=[])
+        return (
+            assets.filter(created_by=request.user, workspace=workspace, is_uploaded=True)
+            .filter(Q(project_id=project_id) | Q(project_id__isnull=True))
+            .filter(unbound | own)
+        )
+
     def save_project_cover(self, asset, project_id):
         project = Project.objects.get(id=project_id)
         project.cover_image_asset_id = asset.id
@@ -1226,12 +1278,29 @@ class ProjectBulkAssetEndpoint(BaseAPIView):
                 update_fields = {"project_id": project_id, **entity_fields}
                 if retype:
                     update_fields["entity_type"] = entity_type
-                assets.update(**update_fields)
+                # The checks above read the rows; the write re-states them, so a
+                # row bound elsewhere (or re-owned) in between is not taken, and
+                # a partial write rolls back instead of reporting success.
+                updated = self.claimable(
+                    assets,
+                    request=request,
+                    workspace=workspace,
+                    project_id=project_id,
+                    entity_type=entity_type,
+                    entity_fields=entity_fields,
+                ).update(**update_fields)
+                if updated != len(resolved_assets):
+                    raise _BindConflict()
                 if entity_type == FileAsset.EntityTypeContext.PROJECT_COVER:
                     self.save_project_cover(resolved_assets[0], project_id)
         except IntegrityError:
             return Response(
                 {"error": "The target entity is no longer available."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        except _BindConflict:
+            return Response(
+                {"error": "The requested asset is no longer available."},
                 status=status.HTTP_409_CONFLICT,
             )
 

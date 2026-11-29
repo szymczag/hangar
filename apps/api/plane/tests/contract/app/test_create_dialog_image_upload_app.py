@@ -16,15 +16,17 @@ target, can see it, and each image is pending in the target's own project (or
 already belongs to the target).
 """
 
+from datetime import timedelta
 from unittest import mock
 from uuid import uuid4
 
 import pytest
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from plane.app.views.asset.v2 import ProjectAssetEndpoint
+from plane.app.views.asset.v2 import ProjectAssetEndpoint, ProjectBulkAssetEndpoint
 from plane.db.models import DraftIssue, FileAsset, Issue, Project, ProjectMember, User, WorkspaceMember
 from plane.throttles.asset import AssetUploadRateThrottle
 from plane.utils.file_asset_copy import copyable_asset
@@ -502,38 +504,54 @@ class TestDraftConversionBindsEmbeddedImages:
         _assert_pending(asset)
 
 
+def _embed_in(record, asset):
+    record.description_html = _embedding(asset)
+    record.save(update_fields=["description_html", "updated_at"])
+    return record
+
+
 @pytest.mark.contract
 @pytest.mark.django_db
 class TestLegacyPendingImageReadFallback:
-    """M3: a pending image is readable where a record the reader can see shows it."""
+    """M3: a pending image is readable where its uploader shows it, to whoever sees that."""
 
-    def test_a_member_reads_an_image_a_work_item_of_the_project_embeds(self, setup):
+    def test_an_embed_in_a_work_item_the_uploader_created_is_readable(self, setup):
         asset = _legacy_pending(setup["writer"], setup["project"])
-        issue = _issue(setup["project"], setup["admin"])
-        issue.description_html = _embedding(asset)
-        issue.save(update_fields=["description_html"])
+        _embed_in(_issue(setup["project"], setup["writer"]), asset)
 
         assert _reads(setup["other"], setup, asset) is True
 
+    def test_a_planted_embed_in_another_members_work_item_is_not(self, setup):
+        asset = _legacy_pending(setup["writer"], setup["project"])
+        _embed_in(_issue(setup["project"], setup["other"]), asset)
+
+        assert _reads(setup["other"], setup, asset) is False
+        assert _reads(setup["admin"], setup, asset) is False
+
+    def test_a_record_last_updated_before_the_image_existed_does_not_count(self, setup):
+        asset = _legacy_pending(setup["writer"], setup["project"])
+        issue = _embed_in(_issue(setup["project"], setup["writer"]), asset)
+        Issue.objects.filter(pk=issue.pk).update(updated_at=asset.created_at - timedelta(minutes=1))
+
+        assert _reads(setup["other"], setup, asset) is False
+
     def test_not_when_the_embedding_work_item_is_hidden_from_the_reader(self, setup):
         asset = _legacy_pending(setup["writer"], setup["project"])
-        issue = _issue(setup["project"], setup["admin"])
-        issue.description_html = _embedding(asset)
-        issue.save(update_fields=["description_html"])
+        _embed_in(_issue(setup["project"], setup["writer"]), asset)
         guest = _restricted_guest(setup)
 
         assert _reads(guest, setup, asset) is False
 
-        own = _issue(setup["project"], guest, "Guest's own")
-        own.description_html = _embedding(asset)
-        own.save(update_fields=["description_html"])
-        assert _reads(guest, setup, asset) is True
-
     def test_not_when_the_embedding_work_item_is_in_another_project(self, setup):
         asset = _legacy_pending(setup["writer"], setup["project"])
-        elsewhere = _issue(setup["other_project"], setup["admin"])
-        elsewhere.description_html = _embedding(asset)
-        elsewhere.save(update_fields=["description_html"])
+        _embed_in(_issue(setup["other_project"], setup["writer"]), asset)
+
+        assert _reads(setup["other"], setup, asset) is False
+
+    def test_not_when_the_embedding_work_item_is_deleted(self, setup):
+        asset = _legacy_pending(setup["writer"], setup["project"])
+        issue = _embed_in(_issue(setup["project"], setup["writer"]), asset)
+        Issue.all_objects.filter(pk=issue.pk).update(deleted_at=timezone.now())
 
         assert _reads(setup["other"], setup, asset) is False
 
@@ -543,30 +561,72 @@ class TestLegacyPendingImageReadFallback:
         assert _reads(setup["other"], setup, asset) is False
         assert _reads(setup["writer"], setup, asset) is True
 
-    def test_only_the_readers_own_draft_counts(self, setup):
+    def test_drafts_never_count(self, setup):
         asset = _legacy_pending(setup["writer"], setup["project"])
-        theirs = _draft(setup["project"], setup["admin"])
-        theirs.description_html = _embedding(asset)
-        theirs.save(update_fields=["description_html"])
+        _embed_in(_draft(setup["project"], setup["writer"]), asset)
+        _embed_in(_draft(setup["project"], setup["other"]), asset)
 
         assert _reads(setup["other"], setup, asset) is False
 
-        mine = _draft(setup["project"], setup["other"])
-        mine.description_html = _embedding(asset)
-        mine.save(update_fields=["description_html"])
+    def test_the_decision_is_cached_per_image_and_reader(self, setup):
+        asset = _legacy_pending(setup["writer"], setup["project"])
+        assert _reads(setup["other"], setup, asset) is False
+
+        _embed_in(_issue(setup["project"], setup["writer"]), asset)
+        assert _reads(setup["other"], setup, asset) is False
+
+        cache.delete(f"pending_asset_embed_read:{asset.id}:{setup['other'].id}")
         assert _reads(setup["other"], setup, asset) is True
 
     def test_copy_paths_follow_the_same_rule(self, setup):
         """Duplication and work item copy resolve sources through copyable_asset."""
         asset = _legacy_pending(setup["writer"], setup["project"])
         workspace = setup["workspace"]
+        _embed_in(_issue(setup["project"], setup["other"]), asset)
+        assert copyable_asset(asset_id=asset.id, workspace=workspace, actor_id=setup["admin"].id) is None
 
-        assert copyable_asset(asset_id=asset.id, workspace=workspace, actor_id=setup["other"].id) is None
-
-        issue = _issue(setup["project"], setup["admin"])
-        issue.description_html = _embedding(asset)
-        issue.save(update_fields=["description_html"])
+        _embed_in(_issue(setup["project"], setup["writer"]), asset)
         assert copyable_asset(asset_id=asset.id, workspace=workspace, actor_id=setup["other"].id) == asset
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestBulkWriteRestatesTheClaim:
+    def test_a_row_bound_elsewhere_between_check_and_write_fails_the_request(self, setup):
+        asset = _pending_image(setup["writer"], setup)
+        target = _issue(setup["project"], setup["writer"], "Target")
+        elsewhere = _issue(setup["project"], setup["writer"], "Elsewhere")
+        original = ProjectBulkAssetEndpoint.work_item_may_claim
+
+        def bound_in_between(**kwargs):
+            allowed = original(**kwargs)
+            FileAsset.objects.filter(pk=asset.pk).update(issue_id=elsewhere.id)
+            return allowed
+
+        with mock.patch.object(ProjectBulkAssetEndpoint, "work_item_may_claim", side_effect=bound_in_between):
+            response = _bind(setup["writer"], setup, target.id, [asset.id])
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        asset.refresh_from_db()
+        assert asset.issue_id == elsewhere.id
+
+    def test_a_partial_write_rolls_back_the_rest(self, setup):
+        first = _pending_image(setup["writer"], setup)
+        second = _pending_image(setup["writer"], setup)
+        target = _issue(setup["project"], setup["writer"], "Target")
+        draft = _draft(setup["project"], setup["writer"])
+        original = ProjectBulkAssetEndpoint.work_item_may_claim
+
+        def bound_in_between(**kwargs):
+            allowed = original(**kwargs)
+            FileAsset.objects.filter(pk=second.pk).update(draft_issue_id=draft.id)
+            return allowed
+
+        with mock.patch.object(ProjectBulkAssetEndpoint, "work_item_may_claim", side_effect=bound_in_between):
+            response = _bind(setup["writer"], setup, target.id, [first.id, second.id])
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        _assert_pending(first)
 
 
 @pytest.mark.contract

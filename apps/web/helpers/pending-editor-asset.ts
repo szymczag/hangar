@@ -36,17 +36,36 @@ const srcOf = (tag: string) => /\ssrc="([^"]*)"/.exec(tag)?.[1];
 export const embeddedEditorAssetIds = (html: string | null | undefined) =>
   new Set([...(html ?? "").matchAll(IMAGE_TAG)].map(([tag]) => srcOf(tag)).filter((src): src is string => !!src));
 
+const ASSET_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
- * Re-points the description's images: an id mapped to a new id gets that src, an
- * id mapped to null loses its image. Everything else is left as it is.
+ * Re-points the description's images: an id mapped to a new asset id gets that
+ * src, an id mapped to null (or to anything that is not an asset id) loses its
+ * image. Everything else is left as it is. Only a UUID is ever written into a
+ * src, and only the map's own entries are consulted.
  */
-export const replaceEditorAssetSources = (html: string, replacements: Record<string, string | null>) =>
-  html.replace(IMAGE_TAG, (tag) => {
+export const replaceEditorAssetSources = (html: string, replacements: Record<string, string | null>) => {
+  const lookup = new Map(Object.entries(replacements));
+  return html.replace(IMAGE_TAG, (tag) => {
     const src = srcOf(tag);
-    if (!src || !(src in replacements)) return tag;
-    const next = replacements[src];
-    return next ? tag.replace(`src="${src}"`, `src="${next}"`) : "";
+    if (!src || !lookup.has(src)) return tag;
+    const next = lookup.get(src);
+    return next && ASSET_ID.test(next) ? tag.replace(`src="${src}"`, `src="${next}"`) : "";
   });
+};
+
+/**
+ * Whether a save from the create dialog has to wait: an image still uploading
+ * has no id to bind yet, and one being copied into a newly chosen project is not
+ * yet in the description or the bind list.
+ */
+export const isEditorAssetWorkPending = ({
+  uploadStatus,
+  isRelocatingAssets,
+}: {
+  uploadStatus: Record<string, unknown>;
+  isRelocatingAssets: boolean;
+}) => isRelocatingAssets || Object.keys(uploadStatus).length > 0;
 
 /**
  * Moves the dialog's pending images into the project it now creates in. Each

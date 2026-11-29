@@ -1,8 +1,10 @@
 # Copyright (c) 2023-present Plane Software, Inc. and contributors
 # SPDX-License-Identifier: AGPL-3.0-only
 
+from django.core.cache import cache
+
 from plane.app.permissions import ROLE, issue_hidden_from_user
-from plane.db.models import DraftIssue, FileAsset, Issue, IssueComment, ProjectMember, ProjectPage, WorkspaceMember
+from plane.db.models import FileAsset, Issue, IssueComment, ProjectMember, ProjectPage, WorkspaceMember
 
 
 def is_workspace_asset_admin(*, user_id, workspace_id) -> bool:
@@ -119,33 +121,61 @@ def _is_restricted_guest(*, user_id, workspace_id, project_id) -> bool:
     ).exists()
 
 
+PENDING_EMBED_READ_CACHE_SECONDS = 60
+
+
+def _pending_embed_cache_key(*, asset_id, user_id) -> str:
+    return f"pending_asset_embed_read:{asset_id}:{user_id}"
+
+
 def pending_asset_embedded_for(*, user_id, asset: FileAsset) -> bool:
-    """Whether a work item or draft the caller can see embeds this pending image.
+    """Whether a work item the caller can see shows this pending image.
 
     The read fallback for a pending image that is not the caller's. Upstream's
     create dialogs left such rows behind whenever their bind failed, so a saved
     description can embed an image no record owns. The rule follows the public
-    board's (row 206): the image is readable where it is shown. Only a record of
-    the asset's own workspace and project counts, a work item only when it is not
-    hidden from the caller (a restricted guest: one they created), a draft only
-    the caller's own. Each lookup is one bounded ``exists()`` over that project.
+    board's (row 206): the image is readable where it is shown, but only where its
+    uploader showed it. The embedding work item must be:
+
+    - in the asset's own workspace and project, and not deleted;
+    - created by the image's uploader, and last updated at or after the image was
+      created, so an embed planted in another record, or a record older than the
+      image, never counts;
+    - not hidden from the caller (a restricted guest: one they created, which
+      with the rule above means only when the caller is the uploader).
+
+    Drafts never count: a draft is visible only to its creator, so a draft the
+    caller can see that the uploader created would make the caller the uploader,
+    who reads the image anyway.
+
+    The filters on workspace, project, creator and deletion come before the
+    substring scan so the uploader's index narrows it, and the decision is cached
+    per asset and caller for a minute.
     """
-    needle = str(asset.id)
+    cache_key = _pending_embed_cache_key(asset_id=asset.id, user_id=user_id)
+    try:
+        cached = cache.get(cache_key)
+    except Exception:
+        cached = None
+    if cached is not None:
+        return bool(cached)
+
     issues = Issue.objects.filter(
         workspace_id=asset.workspace_id,
         project_id=asset.project_id,
-        description_html__contains=needle,
+        created_by_id=asset.created_by_id,
+        deleted_at__isnull=True,
+        updated_at__gte=asset.created_at,
     )
     if _is_restricted_guest(user_id=user_id, workspace_id=asset.workspace_id, project_id=asset.project_id):
         issues = issues.filter(created_by_id=user_id)
-    if issues.exists():
-        return True
-    return DraftIssue.objects.filter(
-        workspace_id=asset.workspace_id,
-        project_id=asset.project_id,
-        created_by_id=user_id,
-        description_html__contains=needle,
-    ).exists()
+    decision = issues.filter(description_html__contains=str(asset.id)).exists()
+
+    try:
+        cache.set(cache_key, decision, PENDING_EMBED_READ_CACHE_SECONDS)
+    except Exception:
+        pass
+    return decision
 
 
 def can_edit_work_item(*, user_id, workspace_id, issue) -> bool:

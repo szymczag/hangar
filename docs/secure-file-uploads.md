@@ -146,21 +146,29 @@ caller, the caller may edit it (a work item: a project administrator or member,
 its creator, or a workspace administrator who is a member of the project; a
 draft: its creator), and each image is held in that project and is either bound
 to no record yet or already the target's. The bulk association never moves an
-image off another work item, draft, comment or page. When the record is of the
+image off another work item, draft, comment or page. The write itself restates
+these rules (the caller's rows, in the workspace and project, unbound or already
+the target's), and a write that changes fewer rows than were checked is rolled
+back with a 409. When the record is of the
 other kind (a draft saved from work item images, or the reverse), images that
 are all still pending are bound and re-typed under the same rules.
-A pending image binds only in its own project: when the dialog's project is
-changed, the client duplicates each image the description shows into the new
+Saving a draft from the dialog waits while an image is still uploading or
+being copied into a newly chosen project. A pending image binds only in its own
+project: when the dialog's project is changed, the client duplicates each image the description shows into the new
 project and re-points it, or drops it from the description if the copy fails.
 Duplicating an image into one of these dialogs leaves the copy pending in the
 same way. Converting a draft into a work item also binds the pending images its
 description embeds that the draft's creator uploaded in the draft's project.
-A pending image is read by its uploader, and by anyone else only where a record
-they can see already shows it, the rule the public board applies (row 206): a
-work item of the asset's own workspace and project whose description embeds the
-asset id and that is not hidden from them (a restricted guest: one they
-created), or their own draft there. This covers rows upstream's create dialogs
-left unbound when their bind failed; it is a bounded `exists()` per read, not a
+A pending image is read by its uploader, and by anyone else only where its
+uploader showed it, following the public board's rule (row 206): a work item of
+the asset's own workspace and project, not deleted, created by the image's
+uploader, last updated at or after the image was created, embedding the asset id
+in its description, and not hidden from the reader (a restricted guest only sees
+work items they created). An embed placed in anyone else's record, or a record
+older than the image, never counts, and drafts never count. The lookup filters
+on workspace, project, creator and deletion before the substring scan, and the
+decision is cached per image and reader for 60 seconds. This covers rows
+upstream's create dialogs left unbound when their bind failed; it is not a
 data migration. Work item copy and duplication resolve their sources through
 the same read check, so they copy such an image exactly when it is readable. A
 pending image nothing embeds stays its uploader's. There is no sweep for
