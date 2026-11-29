@@ -17,7 +17,8 @@ The rules follow the live server's logger (``packages/logger/src/redact.ts``):
   code names (``code``, ``magic_code``, ``invite_code`` and the like);
 * the value of a URL key (``next``, ``next_path``, ``redirect``, ``return_to``,
   ``callback``, ``url``) keeps its URL with userinfo and credential query
-  values redacted, one level deep: a parameter inside it that looks like a URL is replaced whole.
+  values redacted, one level deep: a parameter inside it that looks like a URL,
+  or holds an encoded percent sign (``%25``), is replaced whole.
   A URL value over 2 KiB is a marker; a query value still encoded after one
   decode is redacted whole.
 
@@ -165,9 +166,10 @@ MAX_URL_VALUE_CHARS = 2048
 _ENCODED_SEPARATORS = ("%25", "%3f", "%3d", "%26", "%23")
 
 # Inside a URL value, a parameter value holding any of these may be a URL with
-# its own query, fragment or userinfo, and is replaced whole.
+# its own query, fragment or userinfo, and is replaced whole. An encoded percent
+# sign (%25) means the value is encoded more than once and may hide any of them.
 _URL_MARKERS = ("?", "#", "://", "@")
-_ENCODED_URL_MARKERS = ("%3f", "%23", "%40", "%3a%2f%2f")
+_ENCODED_URL_MARKERS = ("%3f", "%23", "%40", "%3a%2f%2f", "%25")
 
 
 def _normalise(name):
@@ -227,8 +229,8 @@ def redact_query_string(query, nested=False):
     request's own query string (``nested`` false) the value of a URL parameter
     is redacted one level down. Inside a URL value (``nested`` true) nothing is
     parsed again: a value that looks like a URL (it holds ``?``, ``#``,
-    ``://`` or ``@``, raw or percent-encoded) is replaced whole, so the work
-    stays linear and nothing recurses.
+    ``://`` or ``@``, raw or percent-encoded, or an encoded percent sign
+    ``%25``) is replaced whole, so the work stays linear and nothing recurses.
     """
     if not query:
         return query or ""
@@ -252,7 +254,11 @@ def redact_query_string(query, nested=False):
 
 
 def _looks_like_url(value):
-    """Whether a nested parameter value may carry a URL with its own query, fragment or userinfo."""
+    """Whether a nested parameter value may carry a URL with its own query, fragment or userinfo.
+
+    A value with an encoded percent sign (``%25``, any case) counts: it was
+    encoded more than once and may hide any marker.
+    """
     if any(marker in value for marker in _URL_MARKERS):
         return True
     lowered = value.lower()
