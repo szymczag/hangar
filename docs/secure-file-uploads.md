@@ -128,6 +128,22 @@ pending image is never moved to another work item, project or comment.
 An image whose comment is never saved stays a pending image
 of its work item and goes with it; the pending-object sweep below covers only
 uploads that were never completed.
+The create work item and create intake item dialogs have no record at all while
+they are open, so a description image pasted or dropped there
+(`ISSUE_DESCRIPTION`, or `DRAFT_ISSUE_DESCRIPTION` for a new draft) is uploaded
+with no `entity_identifier` (the field is left out; empty is still a 400) and,
+after the project-member check every project upload has, held as its uploader's
+pending image of the URL project. No other entity type accepts a missing
+identifier. A pending image is read only by its uploader, not by other project
+members or administrators, until it is bound. Once the record exists, the bulk
+association binds the images to it only when the caller uploaded every image,
+the target belongs to the URL workspace and project and is not hidden from the
+caller, the caller may edit it (a work item: a project administrator or member,
+its creator, or a workspace administrator who is a member of the project; a
+draft: its creator), and each image is held in that project and is either bound
+to no record yet or already the target's. The bulk association never moves an
+image off another work item, draft, comment or page. Duplicating an image into
+one of these dialogs leaves the copy pending in the same way.
 Entity association treats UUIDs as untrusted references: private drafts require
 their creator, and public pages still require an active project link and
 membership in that linked project. A work item attachment or description image

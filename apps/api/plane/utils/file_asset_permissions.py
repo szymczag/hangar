@@ -81,6 +81,50 @@ def visible_work_item_fields(*, user_id, workspace, project_id, issue_id):
     return {"issue_id": issue.id}
 
 
+# Description images of a record a create form saves only after they are
+# uploaded: a new work item or intake item (ISSUE_DESCRIPTION) and a new draft
+# (DRAFT_ISSUE_DESCRIPTION). Such an image is uploaded without an entity, held
+# as its uploader's pending image of the URL project, and bound to the record by
+# the bulk association once it exists.
+PENDING_CREATE_ENTITY_TYPES = frozenset(
+    {
+        FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
+        FileAsset.EntityTypeContext.DRAFT_ISSUE_DESCRIPTION,
+    }
+)
+
+
+def is_unbound_asset(asset: FileAsset) -> bool:
+    """Whether the asset is bound to no work item, comment, draft or page yet."""
+    return (
+        asset.issue_id is None and asset.draft_issue_id is None and asset.comment_id is None and asset.page_id is None
+    )
+
+
+def is_pending_create_asset(asset: FileAsset) -> bool:
+    """Whether the asset is a create form's image not yet bound to its record."""
+    return asset.entity_type in PENDING_CREATE_ENTITY_TYPES and is_unbound_asset(asset)
+
+
+def can_edit_work_item(*, user_id, workspace_id, issue) -> bool:
+    """The rule work item editing applies (IssueViewSet.partial_update through
+    allow_permission): an active member of the work item's project who is an
+    administrator or member there, created the work item, or is a workspace
+    administrator."""
+    membership = _active_project_membership(
+        user_id=user_id,
+        workspace_id=workspace_id,
+        project_id=issue.project_id,
+    )
+    if not membership.exists():
+        return False
+    if issue.created_by_id == user_id:
+        return True
+    if membership.filter(role__in=[ROLE.ADMIN.value, ROLE.MEMBER.value]).exists():
+        return True
+    return is_workspace_asset_admin(user_id=user_id, workspace_id=workspace_id)
+
+
 def can_edit_comment(*, user_id, workspace_id, comment):
     """The rule comment editing applies (IssueCommentViewSet.partial_update through
     allow_permission): an active member of the comment's project who created it, is
@@ -156,6 +200,12 @@ def can_read_file_asset(*, user_id, asset: FileAsset) -> bool:
             workspace_scope={"workspace_id": asset.workspace_id},
         ):
             return False
+
+        # A create form's image that is not bound yet belongs to nobody else:
+        # until the bulk association binds it to a record, only its uploader
+        # reads it.
+        if is_pending_create_asset(asset):
+            return asset.created_by_id == user_id
 
     if asset.page_id:
         if asset.page.owned_by_id == user_id:

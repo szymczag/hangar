@@ -14,6 +14,8 @@ import type { TIssue } from "@plane/types";
 import { EFileAssetType } from "@plane/types";
 import { Loader } from "@plane/blocks/skeleton";
 import { getDescriptionPlaceholderI18n, getTabIndex } from "@plane/utils";
+// helpers
+import { descriptionAssetEntity } from "@/helpers/pending-editor-asset";
 // components
 import { RichTextEditor } from "@/components/editor/rich-text/editor";
 // hooks
@@ -91,10 +93,8 @@ export const InboxIssueDescription = observer(function InboxIssueDescription(pro
         try {
           const { asset_id } = await uploadEditorAsset({
             blockId,
-            data: {
-              entity_identifier: data.id ?? "",
-              entity_type: EFileAssetType.ISSUE_DESCRIPTION,
-            },
+            // The intake item is created on submit; its images are bound to it then.
+            data: descriptionAssetEntity(EFileAssetType.ISSUE_DESCRIPTION, data.id),
             file,
             projectId,
             workspaceSlug,

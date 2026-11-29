@@ -1,0 +1,360 @@
+# Copyright (c) 2026-present Maciej Szymczak and contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+# See the LICENSE file for details.
+
+"""An image pasted into the create work item or create intake item dialog.
+
+The work item has no id while the dialog is open, and the asset API refuses an
+empty ``entity_identifier`` with 400: an asset must name an existing record. The
+dialog therefore uploads the image without naming any entity. It is held as the
+uploader's pending image of the URL project, read only by them, and the bulk
+association binds it to the work item (or draft) once that exists.
+
+That binding is where an asset could be moved onto a record its uploader may not
+write, so it fails closed unless the caller uploaded every image, may edit the
+target, can see it, and each image is pending in the target's own project (or
+already belongs to the target).
+"""
+
+from unittest import mock
+from uuid import uuid4
+
+import pytest
+from rest_framework import status
+from rest_framework.test import APIClient
+
+from plane.db.models import DraftIssue, FileAsset, Issue, Project, ProjectMember, User, WorkspaceMember
+
+S3_STORAGE_PATH = "plane.app.views.asset.v2.S3Storage"
+UPLOAD_URL = "/api/assets/v2/workspaces/{slug}/projects/{project_id}/"
+BULK_URL = "/api/assets/v2/workspaces/{slug}/projects/{project_id}/{entity_id}/bulk/"
+DUPLICATE_URL = "/api/assets/v2/workspaces/{slug}/duplicate-assets/{asset_id}/"
+CHECK_URL = "/api/assets/v2/workspaces/{slug}/check/{asset_id}/"
+PROJECT_READ_URL = "/api/assets/v2/workspaces/{slug}/projects/{project_id}/{asset_id}/"
+
+DESCRIPTION = FileAsset.EntityTypeContext.ISSUE_DESCRIPTION
+DRAFT_DESCRIPTION = FileAsset.EntityTypeContext.DRAFT_ISSUE_DESCRIPTION
+
+
+def _user(role, workspace, *projects):
+    user = User.objects.create(email=f"u-{uuid4().hex[:8]}@plane.so", username=uuid4().hex)
+    WorkspaceMember.objects.create(workspace=workspace, member=user, role=role, is_active=True)
+    for project in projects:
+        ProjectMember.objects.create(workspace=workspace, project=project, member=user, role=role, is_active=True)
+    return user
+
+
+def _client(user):
+    client = APIClient()
+    client.force_authenticate(user=user)
+    return client
+
+
+def _issue(project, author, name="Work item"):
+    issue = Issue(name=name, project=project, workspace=project.workspace)
+    issue.save(created_by_id=author.id)
+    return issue
+
+
+def _draft(project, author, name="Draft"):
+    draft = DraftIssue(name=name, project=project, workspace=project.workspace)
+    draft.save(created_by_id=author.id)
+    return draft
+
+
+@pytest.fixture
+def setup(db, workspace, create_user):
+    project = Project.objects.create(name="Alpha", identifier="ALP", workspace=workspace, created_by=create_user)
+    other_project = Project.objects.create(name="Beta", identifier="BET", workspace=workspace, created_by=create_user)
+    ProjectMember.objects.create(workspace=workspace, project=project, member=create_user, role=20)
+    ProjectMember.objects.create(workspace=workspace, project=other_project, member=create_user, role=20)
+    return {
+        "workspace": workspace,
+        "admin": create_user,
+        "project": project,
+        "other_project": other_project,
+        "writer": _user(15, workspace, project, other_project),
+        "other": _user(15, workspace, project, other_project),
+    }
+
+
+def _upload(client, workspace, project, **data):
+    payload = {"name": "pasted.png", "type": "image/png", "size": 2048, **data}
+    with mock.patch(S3_STORAGE_PATH) as storage:
+        storage.return_value.generate_presigned_post.return_value = {"url": "https://s3.test/", "fields": {}}
+        return client.post(UPLOAD_URL.format(slug=workspace.slug, project_id=project.id), payload, format="json")
+
+
+def _pending_image(user, setup, project=None, entity_type=DESCRIPTION):
+    """Upload an image as the create dialog does and mark it uploaded, as completion would."""
+    response = _upload(_client(user), setup["workspace"], project or setup["project"], entity_type=entity_type)
+    assert response.status_code == status.HTTP_200_OK, response.data
+    asset = FileAsset.objects.get(id=response.data["asset_id"])
+    asset.is_uploaded = True
+    asset.save(update_fields=["is_uploaded"])
+    return asset
+
+
+def _bind(user, setup, entity_id, asset_ids, project=None):
+    project = project or setup["project"]
+    return _client(user).post(
+        BULK_URL.format(slug=setup["workspace"].slug, project_id=project.id, entity_id=entity_id),
+        {"asset_ids": [str(asset_id) for asset_id in asset_ids]},
+        format="json",
+    )
+
+
+def _reads(user, setup, asset):
+    return _client(user).get(CHECK_URL.format(slug=setup["workspace"].slug, asset_id=asset.id)).data["exists"]
+
+
+def _restricted_guest(setup):
+    """A GUEST of a project with guest_view_all_features off (the default)."""
+    return _user(5, setup["workspace"], setup["project"])
+
+
+def _assert_pending(asset):
+    asset.refresh_from_db()
+    assert asset.issue_id is None
+    assert asset.draft_issue_id is None
+    assert asset.comment_id is None
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestCreateDialogImageUpload:
+    def test_an_empty_identifier_is_still_refused(self, setup):
+        """The request the dialogs used to send, and the 400 it got."""
+        response = _upload(
+            _client(setup["writer"]),
+            setup["workspace"],
+            setup["project"],
+            entity_type=DESCRIPTION,
+            entity_identifier="",
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "entity_identifier" in response.data["error"]
+        assert not FileAsset.objects.exists()
+
+    @pytest.mark.parametrize("entity_type", [DESCRIPTION, DRAFT_DESCRIPTION])
+    def test_an_image_for_a_new_record_uploads_without_an_entity(self, setup, entity_type):
+        response = _upload(_client(setup["writer"]), setup["workspace"], setup["project"], entity_type=entity_type)
+
+        assert response.status_code == status.HTTP_200_OK, response.data
+        asset = FileAsset.objects.get(id=response.data["asset_id"])
+        assert asset.project_id == setup["project"].id
+        assert asset.created_by_id == setup["writer"].id
+        assert asset.entity_type == entity_type
+        _assert_pending(asset)
+
+    @pytest.mark.parametrize(
+        "entity_type",
+        [
+            FileAsset.EntityTypeContext.ISSUE_ATTACHMENT,
+            FileAsset.EntityTypeContext.COMMENT_DESCRIPTION,
+            FileAsset.EntityTypeContext.PAGE_DESCRIPTION,
+            FileAsset.EntityTypeContext.PROJECT_COVER,
+        ],
+    )
+    def test_other_entity_types_still_need_a_target(self, setup, entity_type):
+        response = _upload(_client(setup["writer"]), setup["workspace"], setup["project"], entity_type=entity_type)
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert not FileAsset.objects.exists()
+
+    def test_a_non_member_of_the_project_cannot_upload(self, setup):
+        outsider = _user(15, setup["workspace"], setup["other_project"])
+
+        response = _upload(_client(outsider), setup["workspace"], setup["project"], entity_type=DESCRIPTION)
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert not FileAsset.objects.exists()
+
+    def test_a_pending_image_is_read_only_by_its_uploader(self, setup):
+        asset = _pending_image(setup["writer"], setup)
+        guest = _restricted_guest(setup)
+
+        assert _reads(setup["writer"], setup, asset) is True
+        assert _reads(setup["other"], setup, asset) is False
+        assert _reads(setup["admin"], setup, asset) is False
+        assert _reads(guest, setup, asset) is False
+        with mock.patch(S3_STORAGE_PATH):
+            response = _client(setup["other"]).get(
+                PROJECT_READ_URL.format(slug=setup["workspace"].slug, project_id=setup["project"].id, asset_id=asset.id)
+            )
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
+    def test_the_image_is_bound_to_the_work_item_once_it_is_created(self, setup):
+        asset = _pending_image(setup["writer"], setup)
+        issue = _issue(setup["project"], setup["writer"])
+
+        response = _bind(setup["writer"], setup, issue.id, [asset.id])
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        asset.refresh_from_db()
+        assert asset.issue_id == issue.id
+        assert asset.project_id == setup["project"].id
+        # Bound, it is read under the work item's rule like any description image.
+        assert _reads(setup["other"], setup, asset) is True
+
+    def test_binding_again_to_the_same_work_item_is_harmless(self, setup):
+        asset = _pending_image(setup["writer"], setup)
+        issue = _issue(setup["project"], setup["writer"])
+        assert _bind(setup["writer"], setup, issue.id, [asset.id]).status_code == status.HTTP_204_NO_CONTENT
+
+        response = _bind(setup["writer"], setup, issue.id, [asset.id])
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        asset.refresh_from_db()
+        assert asset.issue_id == issue.id
+
+    def test_a_member_may_bind_to_a_work_item_someone_else_created(self, setup):
+        """Members may edit any work item of their project, so they may add images to it."""
+        asset = _pending_image(setup["writer"], setup)
+        issue = _issue(setup["project"], setup["other"])
+
+        response = _bind(setup["writer"], setup, issue.id, [asset.id])
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+
+    def test_a_guest_binds_to_the_intake_work_item_they_created(self, setup):
+        """Intake creation is open to guests; the work item it creates is theirs."""
+        guest = _restricted_guest(setup)
+        asset = _pending_image(guest, setup)
+        issue = _issue(setup["project"], guest, "Intake request")
+
+        response = _bind(guest, setup, issue.id, [asset.id])
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        asset.refresh_from_db()
+        assert asset.issue_id == issue.id
+
+    def test_another_users_image_cannot_be_bound(self, setup):
+        asset = _pending_image(setup["other"], setup)
+        issue = _issue(setup["project"], setup["writer"])
+
+        response = _bind(setup["writer"], setup, issue.id, [asset.id])
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        _assert_pending(asset)
+
+    def test_a_workspace_admin_cannot_bind_another_users_image(self, setup):
+        asset = _pending_image(setup["writer"], setup)
+        issue = _issue(setup["project"], setup["admin"])
+
+        response = _bind(setup["admin"], setup, issue.id, [asset.id])
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        _assert_pending(asset)
+
+    def test_an_image_of_another_project_cannot_be_bound(self, setup):
+        asset = _pending_image(setup["writer"], setup, project=setup["other_project"])
+        issue = _issue(setup["project"], setup["writer"])
+
+        through_target = _bind(setup["writer"], setup, issue.id, [asset.id])
+        through_source = _bind(setup["writer"], setup, issue.id, [asset.id], project=setup["other_project"])
+
+        assert through_target.status_code == status.HTTP_404_NOT_FOUND
+        assert through_source.status_code == status.HTTP_404_NOT_FOUND
+        asset.refresh_from_db()
+        assert asset.project_id == setup["other_project"].id
+        _assert_pending(asset)
+
+    def test_a_hidden_work_item_cannot_take_an_image(self, setup):
+        guest = _restricted_guest(setup)
+        asset = _pending_image(guest, setup)
+        hidden = _issue(setup["project"], setup["writer"])
+
+        response = _bind(guest, setup, hidden.id, [asset.id])
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        _assert_pending(asset)
+
+    def test_a_guest_cannot_bind_to_a_work_item_they_did_not_create(self, setup):
+        """Even a guest who may see every work item may only edit their own."""
+        setup["project"].guest_view_all_features = True
+        setup["project"].save(update_fields=["guest_view_all_features"])
+        guest = _user(5, setup["workspace"], setup["project"])
+        asset = _pending_image(guest, setup)
+        issue = _issue(setup["project"], setup["writer"])
+
+        response = _bind(guest, setup, issue.id, [asset.id])
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        _assert_pending(asset)
+
+    def test_an_image_bound_to_one_work_item_cannot_be_moved_to_another(self, setup):
+        asset = _pending_image(setup["writer"], setup)
+        first = _issue(setup["project"], setup["writer"], "First")
+        second = _issue(setup["project"], setup["writer"], "Second")
+        assert _bind(setup["writer"], setup, first.id, [asset.id]).status_code == status.HTTP_204_NO_CONTENT
+
+        response = _bind(setup["writer"], setup, second.id, [asset.id])
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        asset.refresh_from_db()
+        assert asset.issue_id == first.id
+
+    def test_one_foreign_image_fails_the_whole_binding(self, setup):
+        own = _pending_image(setup["writer"], setup)
+        foreign = _pending_image(setup["other"], setup)
+        issue = _issue(setup["project"], setup["writer"])
+
+        response = _bind(setup["writer"], setup, issue.id, [own.id, foreign.id])
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        _assert_pending(own)
+        _assert_pending(foreign)
+
+    def test_the_image_is_bound_to_the_callers_new_draft(self, setup):
+        asset = _pending_image(setup["writer"], setup, entity_type=DRAFT_DESCRIPTION)
+        draft = _draft(setup["project"], setup["writer"], "Draft")
+
+        response = _bind(setup["writer"], setup, draft.id, [asset.id])
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        asset.refresh_from_db()
+        assert asset.draft_issue_id == draft.id
+
+    def test_a_draft_image_cannot_be_moved_to_another_draft(self, setup):
+        asset = _pending_image(setup["writer"], setup, entity_type=DRAFT_DESCRIPTION)
+        first = _draft(setup["project"], setup["writer"], "First")
+        second = _draft(setup["project"], setup["writer"], "Second")
+        assert _bind(setup["writer"], setup, first.id, [asset.id]).status_code == status.HTTP_204_NO_CONTENT
+
+        response = _bind(setup["writer"], setup, second.id, [asset.id])
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        asset.refresh_from_db()
+        assert asset.draft_issue_id == first.id
+
+    def test_another_users_draft_cannot_take_an_image(self, setup):
+        asset = _pending_image(setup["writer"], setup, entity_type=DRAFT_DESCRIPTION)
+        draft = _draft(setup["project"], setup["other"], "Theirs")
+
+        response = _bind(setup["writer"], setup, draft.id, [asset.id])
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        _assert_pending(asset)
+
+    def test_an_image_copied_into_a_new_work_item_is_held_pending(self, setup):
+        """Duplicating an image into the dialog names no entity either."""
+        source = _pending_image(setup["writer"], setup)
+        source.issue = _issue(setup["project"], setup["writer"])
+        source.save(update_fields=["issue"])
+
+        with (
+            mock.patch(S3_STORAGE_PATH),
+            mock.patch("plane.app.views.asset.v2.copyable_asset", return_value=source),
+            mock.patch("plane.app.views.asset.v2.duplicate_file_asset", return_value=mock.Mock(id=uuid4())) as copy,
+        ):
+            response = _client(setup["writer"]).post(
+                DUPLICATE_URL.format(slug=setup["workspace"].slug, asset_id=source.id),
+                {"entity_type": DESCRIPTION, "project_id": str(setup["project"].id)},
+                format="json",
+            )
+
+        assert response.status_code == status.HTTP_200_OK, response.data
+        assert copy.call_args.kwargs["entity_fields"] == {}
+        assert str(copy.call_args.kwargs["project_id"]) == str(setup["project"].id)

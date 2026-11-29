@@ -18,6 +18,8 @@ import type { TIssue } from "@plane/types";
 import { EFileAssetType } from "@plane/types";
 import { Loader } from "@plane/blocks/skeleton";
 import { getDescriptionPlaceholderI18n, getTabIndex } from "@plane/utils";
+// helpers
+import { descriptionAssetEntity } from "@/helpers/pending-editor-asset";
 // components
 import { GptAssistantPopover } from "@/components/core/modals/gpt-assistant-popover";
 import { RichTextEditor } from "@/components/editor/rich-text";
@@ -209,12 +211,12 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
                   try {
                     const { asset_id } = await uploadEditorAsset({
                       blockId,
-                      data: {
-                        entity_identifier: issueId ?? "",
-                        entity_type: isDraft
-                          ? EFileAssetType.DRAFT_ISSUE_DESCRIPTION
-                          : EFileAssetType.ISSUE_DESCRIPTION,
-                      },
+                      // A work item that is still being created has no id yet; its
+                      // images are bound to it once it is created.
+                      data: descriptionAssetEntity(
+                        isDraft ? EFileAssetType.DRAFT_ISSUE_DESCRIPTION : EFileAssetType.ISSUE_DESCRIPTION,
+                        issueId
+                      ),
                       file,
                       projectId,
                       workspaceSlug,
@@ -230,7 +232,7 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
                   try {
                     const { asset_id } = await duplicateEditorAsset({
                       assetId,
-                      entityId: issueId,
+                      entityId: issueId || undefined,
                       entityType: isDraft ? EFileAssetType.DRAFT_ISSUE_DESCRIPTION : EFileAssetType.ISSUE_DESCRIPTION,
                       projectId,
                       workspaceSlug,

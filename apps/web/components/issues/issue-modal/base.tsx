@@ -26,6 +26,8 @@ import { useIssuesActions } from "@/hooks/use-issues-actions";
 // services
 import { FileService } from "@/services/file.service";
 const fileService = new FileService();
+// helpers
+import { bindPendingEditorAssets } from "@/helpers/pending-editor-asset";
 // local imports
 import { useCreateIssueToastActions } from "../create-issue-toast-action-items";
 import { DraftIssueLayout } from "./draft-issue-layout";
@@ -185,20 +187,27 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
         response = await createIssue(payload.project_id, payload);
       }
 
-      // update uploaded assets' status
-      if (uploadedAssetIds.length > 0) {
-        await fileService.updateBulkProjectAssetsUploadStatus(
-          workspaceSlug?.toString() ?? "",
-          response?.project_id ?? "",
-          response?.id ?? "",
-          {
-            asset_ids: uploadedAssetIds,
-          }
-        );
-        setUploadedAssetIds([]);
-      }
-
       if (!response) throw new Error();
+
+      // Images pasted before the work item existed were uploaded without it; bind
+      // them to it now. They were uploaded as draft images only when this modal is
+      // a draft one, so they are bound only to a record of the same kind. A failed
+      // binding does not undo the created work item, so it is logged rather than
+      // reported as a failed create.
+      if (is_draft_issue === isDraft) {
+        try {
+          await bindPendingEditorAssets({
+            fileService,
+            workspaceSlug: workspaceSlug?.toString(),
+            projectId: response.project_id,
+            entityId: response.id,
+            assetIds: uploadedAssetIds,
+          });
+        } catch (error) {
+          console.error(error);
+        }
+      }
+      setUploadedAssetIds([]);
 
       // check if we should add issue to cycle/module
       if (!is_draft_issue) {
