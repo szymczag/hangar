@@ -137,7 +137,7 @@ class BaseViewSet(DeployBoardAnchorMixin, TimezoneMixin, ModelViewSet, BasePagin
             if settings.DEBUG:
                 from django.db import connection
 
-                print(f"{request.method} - {request.get_full_path()} of Queries: {len(connection.queries)}")
+                print(f"{request.method} - {request.path} of Queries: {len(connection.queries)}")
 
             return response
         except Exception as exc:
@@ -220,7 +220,7 @@ class BaseAPIView(DeployBoardAnchorMixin, TimezoneMixin, APIView, BasePaginator)
             if settings.DEBUG:
                 from django.db import connection
 
-                print(f"{request.method} - {request.get_full_path()} of Queries: {len(connection.queries)}")
+                print(f"{request.method} - {request.path} of Queries: {len(connection.queries)}")
             return response
 
         except Exception as exc:

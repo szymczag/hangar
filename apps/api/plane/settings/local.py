@@ -87,5 +87,15 @@ LOGGING = {
             "propagate": False,
         },
         "plane.security": {"level": "INFO", "handlers": ["console"], "propagate": False},
+        # Access logs are off. Their lines carry the full request target, query
+        # string included (tokens, invitation and sign-in codes, search text);
+        # plane.api.request logs each request without it. Naming the loggers
+        # turns them off explicitly instead of through disable_existing_loggers,
+        # which only reaches loggers created before Django configures logging.
+        # The API entrypoint passes no --access-logfile either, so with
+        # --preload, where the worker sets the loggers up afterwards, gunicorn
+        # has no access handler to give them.
+        "uvicorn.access": {"handlers": [], "level": "CRITICAL", "propagate": False},
+        "gunicorn.access": {"handlers": [], "level": "CRITICAL", "propagate": False},
     },
 }
