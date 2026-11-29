@@ -7,7 +7,7 @@
 import { useTranslation } from "@plane/i18n";
 import { Button } from "@makeplane/propel/components/button";
 import { CopyOutline } from "@makeplane/propel/icons";
-import { setToast } from "@plane/blocks/toast";
+import { useCopyWithToast } from "@plane/blocks/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { IApiToken } from "@plane/types";
 import {
@@ -33,14 +33,12 @@ export function GeneratedTokenDetails(props: Props) {
   const { handleClose, tokenDetails } = props;
   const { isMobile } = usePlatformOS();
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   const copyApiToken = (token: string) => {
-    copyTextToClipboard(token).then(() =>
-      setToast({
-        type: "success",
-        title: `${t("success")}!`,
-        message: t("workspace_settings.token_copied"),
-      })
-    );
+    void copyWithToast(() => copyTextToClipboard(token), {
+      title: `${t("success")}!`,
+      message: t("workspace_settings.token_copied"),
+    });
   };
 
   return (

@@ -11,7 +11,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/comp
 import { MoreHorizontalOutline } from "@makeplane/propel/icons";
 import type { TContextMenuItem } from "@plane/blocks/context-menu";
 import { getRenderableItems, resolveItemVariant } from "@plane/blocks/context-menu";
-import { setToast } from "@plane/blocks/toast";
+import { useCopyWithToast } from "@plane/blocks/toast";
 import { useTranslation } from "@plane/i18n";
 import { copyUrlToClipboard } from "@plane/utils";
 import { useLayoutMenuItems } from "@/components/common/quick-actions-helper";
@@ -26,13 +26,12 @@ export const LayoutQuickActions = observer(function LayoutQuickActions(props: Pr
   const { workspaceSlug, projectId, storeType } = props;
   // plane hooks
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
 
   const layoutLink = `${workspaceSlug}/projects/${projectId}/${storeType === "EPIC" ? "epics" : "issues"}`;
 
   const handleCopyLink = async () => {
-    await copyUrlToClipboard(layoutLink);
-    setToast({
-      type: "success",
+    await copyWithToast(() => copyUrlToClipboard(layoutLink), {
       title: "Link copied",
       message: `${storeType === "EPIC" ? "Epics" : "Work items"} link copied to clipboard.`,
     });

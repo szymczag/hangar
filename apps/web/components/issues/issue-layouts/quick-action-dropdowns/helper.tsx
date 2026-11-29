@@ -17,7 +17,7 @@ import {
 } from "@makeplane/propel/icons";
 // plane imports
 import { useTranslation } from "@plane/i18n";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import type { EIssuesStoreType, TIssue } from "@plane/types";
 import type { TContextMenuItem } from "@plane/blocks/context-menu";
 import { copyUrlToClipboard, generateWorkItemLink } from "@plane/utils";
@@ -119,6 +119,7 @@ export interface MenuItemFactoryProps {
 // Common action handlers hook
 export const useIssueActionHandlers = (props: MenuItemFactoryProps) => {
   const { issue, workspaceSlug, projectIdentifier, handleRestore } = props;
+  const copyWithToast = useCopyWithToast();
 
   const workItemLink = useMemo(
     () =>
@@ -133,13 +134,10 @@ export const useIssueActionHandlers = (props: MenuItemFactoryProps) => {
   );
 
   const handleCopyIssueLink = () =>
-    copyUrlToClipboard(workItemLink).then(() =>
-      setToast({
-        type: "success",
-        title: "Link copied",
-        message: "Work item link copied to clipboard",
-      })
-    );
+    copyWithToast(() => copyUrlToClipboard(workItemLink), {
+      title: "Link copied",
+      message: "Work item link copied to clipboard",
+    });
 
   const handleOpenInNewTab = () => window.open(workItemLink, "_blank");
 

@@ -8,10 +8,11 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
 import ts from "highlight.js/lib/languages/typescript";
 import { common, createLowlight } from "lowlight";
-import { CopyOutline, TickOutline } from "@makeplane/propel/icons";
-import { useState } from "react";
+import { CloseOutline, CopyOutline, TickOutline } from "@makeplane/propel/icons";
+import { useEffect, useRef, useState } from "react";
 // ui
 import { IconButton } from "@makeplane/propel/components/icon-button";
+import { copyTextToClipboard } from "@plane/utils";
 // types
 import type { TCodeBlockAttributes } from "./types";
 import { ECodeBlockAttributeNames } from "./types";
@@ -24,31 +25,65 @@ type Props = {
   node: ProseMirrorNode;
 };
 
+type TCopyState = "idle" | "copied" | "failed";
+
+const COPY_STATE_RESET_MS = 1000;
+
+const COPY_LABELS: Record<TCopyState, string> = {
+  idle: "Copy code",
+  copied: "Copied code",
+  failed: "Copy failed",
+};
+
+function CopyStateIcon({ state }: { state: TCopyState }) {
+  if (state === "copied") return <TickOutline className="text-success-primary" />;
+  if (state === "failed") return <CloseOutline className="text-danger-primary" />;
+  return <CopyOutline />;
+}
+
 export function CodeBlockComponent({ node }: Props) {
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<TCopyState>("idle");
+  const resetTimeoutRef = useRef<number | null>(null);
   // derived values
   const attrs = node.attrs as TCodeBlockAttributes;
 
+  useEffect(
+    () => () => {
+      if (resetTimeoutRef.current !== null) window.clearTimeout(resetTimeoutRef.current);
+    },
+    []
+  );
+
+  const showCopyState = (state: TCopyState) => {
+    if (resetTimeoutRef.current !== null) window.clearTimeout(resetTimeoutRef.current);
+    setCopyState(state);
+    resetTimeoutRef.current = window.setTimeout(() => {
+      resetTimeoutRef.current = null;
+      setCopyState("idle");
+    }, COPY_STATE_RESET_MS);
+  };
+
+  // copyTextToClipboard falls back to execCommand outside a secure context (plain http), where
+  // navigator.clipboard is undefined, and puts focus and the caret back where they were.
   const copyToClipboard = async (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
-    try {
-      await navigator.clipboard.writeText(node.textContent);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1000);
-    } catch {
-      setCopied(false);
-    }
     e.preventDefault();
     e.stopPropagation();
+    try {
+      await copyTextToClipboard(node.textContent);
+      showCopyState("copied");
+    } catch {
+      showCopyState("failed");
+    }
   };
 
   return (
     <NodeViewWrapper key={attrs[ECodeBlockAttributeNames.ID]} className="code-block group/code relative">
       <div className="pointer-events-none absolute top-2 right-2 z-10 opacity-0 transition-opacity group-focus-within/code:pointer-events-auto group-focus-within/code:opacity-100 group-hover/code:pointer-events-auto group-hover/code:opacity-100">
         <IconButton
-          aria-label={copied ? "Copied code" : "Copy code"}
+          aria-label={COPY_LABELS[copyState]}
           variant="secondary"
           size="lg"
-          icon={copied ? <TickOutline className="text-success-primary" /> : <CopyOutline />}
+          icon={<CopyStateIcon state={copyState} />}
           onClick={(e) => void copyToClipboard(e)}
         />
       </div>

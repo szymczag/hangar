@@ -18,7 +18,7 @@ import { IconButton } from "@makeplane/propel/components/icon-button";
 import { Icon } from "@makeplane/propel/components/icon";
 import { ListItem, ListItemLabel } from "@makeplane/propel/components/list";
 import { ListItemButton } from "@makeplane/propel/elements/list";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { Loader } from "@plane/blocks/skeleton";
 import { copyUrlToClipboard, cn, orderJoinedProjects } from "@plane/utils";
@@ -44,6 +44,7 @@ export const SidebarProjectsList = observer(function SidebarProjectsList() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   // store hooks
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   const { toggleCreateProjectModal } = useCommandPalette();
   const { allowPermissions } = useUserPermissions();
   const { preferences: projectPreferences } = useProjectNavigationPreferences();
@@ -70,9 +71,7 @@ export const SidebarProjectsList = observer(function SidebarProjectsList() {
     projectPreferences.showLimitedProjects && joinedProjects.length > projectPreferences.limitedProjectsCount;
 
   const handleCopyText = async (projectId: string) => {
-    await copyUrlToClipboard(`${workspaceSlug}/projects/${projectId}/issues`);
-    setToast({
-      type: "success",
+    await copyWithToast(() => copyUrlToClipboard(`${workspaceSlug}/projects/${projectId}/issues`), {
       title: t("link_copied"),
       message: t("project_link_copied_to_clipboard"),
     });

@@ -14,7 +14,7 @@ import { IconButton } from "@makeplane/propel/components/icon-button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/components/menu";
 import { MoreHorizontalOutline } from "@makeplane/propel/icons";
 import { getRenderableItems, resolveItemVariant } from "@plane/blocks/context-menu";
-import { setToast } from "@plane/blocks/toast";
+import { useCopyWithToast } from "@plane/blocks/toast";
 import type { IWorkspaceView } from "@plane/types";
 import { copyUrlToClipboard } from "@plane/utils";
 // helpers
@@ -37,6 +37,7 @@ export const WorkspaceViewQuickActions = observer(function WorkspaceViewQuickAct
   const [deleteViewModal, setDeleteViewModal] = useState(false);
   // plane hooks
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   // store hooks
   const { data } = useUser();
   const { allowPermissions } = useUserPermissions();
@@ -46,9 +47,7 @@ export const WorkspaceViewQuickActions = observer(function WorkspaceViewQuickAct
 
   const viewLink = `${workspaceSlug}/workspace-views/${view.id}`;
   const handleCopyText = async () => {
-    await copyUrlToClipboard(viewLink);
-    setToast({
-      type: "success",
+    await copyWithToast(() => copyUrlToClipboard(viewLink), {
       title: "Link Copied!",
       message: "View link copied to clipboard.",
     });

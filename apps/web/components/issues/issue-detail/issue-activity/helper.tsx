@@ -6,7 +6,7 @@
 
 import { useMemo } from "react";
 import { useTranslation } from "@plane/i18n";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import { EFileAssetType } from "@plane/types";
 import type { TCommentsOperations } from "@plane/types";
 import { copyUrlToClipboard, formatTextList, generateWorkItemLink } from "@plane/utils";
@@ -48,6 +48,7 @@ export const useWorkItemCommentOperations = (
   const projectDetails = projectId ? getProjectById(projectId) : undefined;
   // translation
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
 
   const operations: TCommentsOperations = useMemo(() => {
     // Define operations object with all methods
@@ -63,12 +64,10 @@ export const useWorkItemCommentOperations = (
             sequenceId: issueDetails.sequence_id,
           });
           const commentLink = `${workItemLink}#comment-${id}`;
-          void copyUrlToClipboard(commentLink).then(() =>
-            setToast({
-              title: t("common.success"),
-              type: "success",
-              message: t("issue.comments.copy_link.success"),
-            })
+          void copyWithToast(
+            () => copyUrlToClipboard(commentLink),
+            { title: t("common.success"), message: t("issue.comments.copy_link.success") },
+            { title: t("common.error.label"), message: t("issue.comments.copy_link.error") }
           );
         } catch (error) {
           console.error("Error in copying comment link:", error);
@@ -228,6 +227,7 @@ export const useWorkItemCommentOperations = (
     projectDetails,
     currentUser,
     t,
+    copyWithToast,
     createComment,
     updateComment,
     uploadEditorAsset,

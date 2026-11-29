@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 
 import { useTranslation } from "@plane/i18n";
 import { DeleteOutline, EditOutline, LinkOutline, NewTabOutline } from "@makeplane/propel/icons";
-import { setToast } from "@plane/blocks/toast";
+import { useCopyWithToast } from "@plane/blocks/toast";
 import type { TContextMenuItem } from "@plane/blocks/context-menu";
 import { LinkItemBlock } from "./link-item-block";
 // plane utils
@@ -32,6 +32,7 @@ export const ProjectLinkDetail = observer(function ProjectLinkDetail(props: TPro
     quickLinks: { getLinkById, toggleLinkModal, setLinkData },
   } = useHome();
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   // derived values
   const linkDetail = getLinkById(linkId);
   const linkUrl = linkDetail?.url;
@@ -47,15 +48,11 @@ export const ProjectLinkDetail = observer(function ProjectLinkDetail(props: TPro
 
   const handleCopyText = useCallback(() => {
     if (!linkUrl) return;
-    copyTextToClipboard(linkUrl).then(() => {
-      setToast({
-        type: "success",
-        title: t("link_copied"),
-        message: t("view_link_copied_to_clipboard"),
-      });
-      return undefined;
+    void copyWithToast(() => copyTextToClipboard(linkUrl), {
+      title: t("link_copied"),
+      message: t("view_link_copied_to_clipboard"),
     });
-  }, [linkUrl, t]);
+  }, [copyWithToast, linkUrl, t]);
 
   const handleOpenInNewTab = useCallback(() => {
     window.open(linkUrl, "_blank", "noopener,noreferrer");

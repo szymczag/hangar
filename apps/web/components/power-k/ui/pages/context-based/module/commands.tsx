@@ -11,7 +11,7 @@ import { LinkOutline, MembersOutline, StarOffOutline, StarOutline } from "@makep
 import { EUserPermissionsLevel } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
 import { ModuleStatusIcon } from "@plane/blocks/icons";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import type { IModule, TModuleStatus } from "@plane/types";
 import { EUserPermissions } from "@plane/types";
 import { copyTextToClipboard } from "@plane/utils";
@@ -38,6 +38,7 @@ export const usePowerKModuleContextBasedActions = (): TPowerKCommandConfig[] => 
     !moduleDetails?.archived_at;
   // translation
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
 
   const handleUpdateModule = useCallback(
     async (formData: Partial<IModule>) => {
@@ -83,19 +84,11 @@ export const usePowerKModuleContextBasedActions = (): TPowerKCommandConfig[] => 
 
   const copyModuleUrlToClipboard = useCallback(() => {
     const url = new URL(window.location.href);
-    copyTextToClipboard(url.href)
-      .then(() => {
-        return setToast({
-          type: "success",
-          title: t("power_k.contextual_actions.module.copy_url_toast_success"),
-        });
-      })
-      .catch(() => {
-        setToast({
-          type: "error",
-          title: t("power_k.contextual_actions.module.copy_url_toast_error"),
-        });
-      });
+    void copyWithToast(
+      () => copyTextToClipboard(url.href),
+      { title: t("power_k.contextual_actions.module.copy_url_toast_success") },
+      { title: t("power_k.contextual_actions.module.copy_url_toast_error") }
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

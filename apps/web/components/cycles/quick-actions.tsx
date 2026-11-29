@@ -14,7 +14,7 @@ import { IconButton } from "@makeplane/propel/components/icon-button";
 import type { IconButtonSize } from "@makeplane/propel/components/icon-button";
 import { Icon } from "@makeplane/propel/components/icon";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/components/menu";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import type { TContextMenuItem } from "@plane/blocks/context-menu";
 import { ContextMenu, getRenderableItems, resolveItemVariant } from "@plane/blocks/context-menu";
 import { copyUrlToClipboard } from "@plane/utils";
@@ -49,6 +49,7 @@ export const CycleQuickActions = observer(function CycleQuickActions(props: Prop
   const { allowPermissions } = useUserPermissions();
   const { getCycleById, restoreCycle } = useCycle();
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   // derived values
   const cycleDetails = getCycleById(cycleId);
   // auth
@@ -61,13 +62,9 @@ export const CycleQuickActions = observer(function CycleQuickActions(props: Prop
 
   const cycleLink = `${workspaceSlug}/projects/${projectId}/cycles/${cycleId}`;
   const handleCopyText = () =>
-    copyUrlToClipboard(cycleLink).then(() => {
-      setToast({
-        type: "success",
-        title: t("common.link_copied"),
-        message: t("common.link_copied_to_clipboard"),
-      });
-      return undefined;
+    copyWithToast(() => copyUrlToClipboard(cycleLink), {
+      title: t("common.link_copied"),
+      message: t("common.link_copied_to_clipboard"),
     });
   const handleOpenInNewTab = () => window.open(`/${cycleLink}`, "_blank");
 

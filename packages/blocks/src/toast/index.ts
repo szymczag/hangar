@@ -8,3 +8,5 @@ export { dismissToast, setPromiseToast, setToast, toastManager, updateToast } fr
 export type { PromiseToastData, PromiseToastOptions, SetToastProps, ToastActionItem, ToastType } from "./toast-manager";
 export { PlaneToastProvider } from "./plane-toast-provider";
 export type { PlaneToastProviderProps } from "./plane-toast-provider";
+export { copyWithToast, useCopyWithToast } from "./copy-with-toast";
+export type { CopyErrorToastContent, CopyToastContent, CopyWithToast } from "./copy-with-toast";

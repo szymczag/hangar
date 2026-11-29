@@ -23,7 +23,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@plane/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock("@plane/blocks/toast", () => ({ setToast: vi.fn() }));
+vi.mock("@plane/blocks/toast", () => ({ setToast: vi.fn(), useCopyWithToast: () => vi.fn() }));
 vi.mock("@plane/utils", () => ({
   copyUrlToClipboard: vi.fn(),
   formatTextList: vi.fn(),

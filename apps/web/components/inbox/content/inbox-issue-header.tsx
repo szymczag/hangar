@@ -28,7 +28,7 @@ import { Button } from "@makeplane/propel/components/button";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { Icon } from "@makeplane/propel/components/icon";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/components/menu";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import type { TNameDescriptionLoader } from "@plane/types";
 import { EInboxIssueStatus } from "@plane/types";
 import { Row } from "@plane/blocks/layout";
@@ -86,6 +86,7 @@ export const InboxIssueActionsHeader = observer(function InboxIssueActionsHeader
   const { getPartialProjectById } = useProject();
   const currentProjectDetails = getPartialProjectById(projectId);
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
 
   const router = useAppRouter();
   const { getProjectById } = useProject();
@@ -182,13 +183,10 @@ export const InboxIssueActionsHeader = observer(function InboxIssueActionsHeader
   };
 
   const handleCopyIssueLink = (path: string) =>
-    copyUrlToClipboard(path).then(() =>
-      setToast({
-        type: "success",
-        title: t("common.link_copied"),
-        message: t("common.copied_to_clipboard"),
-      })
-    );
+    copyWithToast(() => copyUrlToClipboard(path), {
+      title: t("common.link_copied"),
+      message: t("common.copied_to_clipboard"),
+    });
 
   const currentIssueIndex = filteredInboxIssueIds.findIndex((issueId) => issueId === currentInboxIssueId) ?? 0;
 
