@@ -31,10 +31,10 @@ USE_X_FORWARDED_PORT = True
 # - security.W004 (SECURE_HSTS_SECONDS): the API shares its host with the web
 #   and admin front ends, whose nginx sends Strict-Transport-Security on every
 #   response (packages/csp/bin/nginx-headers.mjs), as the space app does
-#   (apps/space/app/root.tsx). HSTS applies to the whole host, so /api and
-#   /auth are covered by the policy the browser already holds. The all-in-one
-#   image is the exception: its Caddy serves the front ends itself
-#   (apps/proxy/Caddyfile.aio.ce) and sends no HSTS.
+#   (apps/space/app/entry.server.tsx). HSTS applies to the whole host, so /api
+#   and /auth are covered by the policy the browser already holds. The
+#   all-in-one image is the exception: its Caddy serves the front ends itself
+#   and removes space's HSTS (apps/proxy/Caddyfile.aio.ce), so it sends none.
 SILENCED_SYSTEM_CHECKS = ["security.W004", "security.W008"]
 
 INSTALLED_APPS += ("scout_apm.django",)  # noqa

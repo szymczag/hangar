@@ -83,7 +83,18 @@ have required `'wasm-unsafe-eval'`.
   inline script Base UI can render before hydration). `pnpm test:space-build`
   reads the built server's HTML and fails on an inline script without the
   response's nonce, an inline style the policy would refuse, or a `style` or
-  event-handler attribute.
+  event-handler attribute. The same entry, and its `handleDataRequest` for the
+  `.data` requests of client-side navigation, sets the headers web and admin
+  send beside the policy (`X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: strict-origin-when-cross-origin`,
+  `Strict-Transport-Security: max-age=31536000; includeSubDomains`,
+  `X-XSS-Protection: 0`), whichever route matched. `X-Frame-Options` follows
+  `HANGAR_SPACE_FRAME_ANCESTORS`: `SAMEORIGIN` for the default `'self'`, `DENY`
+  for `'none'`, and none for a list of origins, which only `frame-ancestors`
+  can express. The all-in-one image's Caddy removes `Strict-Transport-Security`
+  from space's responses, as it leaves it out for web and admin. Files under
+  `/spaces/assets/` are served by `react-router-serve` before the request
+  handler and carry none of these headers.
 
 A build whose `index.html` has no inline scripts fails, because that is not the
 output the generator was written for.

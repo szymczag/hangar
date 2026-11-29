@@ -17,6 +17,11 @@
  * - Base UI's PrehydrationScript, the one inline script Propel can emit during
  *   server rendering, takes the nonce from `CSPProvider`, which providers.tsx
  *   mounts with the request's nonce.
+ * - Every page and data response sends the baseline the web and admin images
+ *   send (X-Content-Type-Options, Referrer-Policy, Strict-Transport-Security,
+ *   X-Frame-Options matching frame-ancestors), whichever route matched: a
+ *   route's own `headers` export replaces its parent's, so they are set by
+ *   entry.server.tsx, not by root.tsx.
  *
  *   pnpm turbo run build --filter=space && pnpm test:space-build
  */
@@ -47,12 +52,12 @@ test("the toast's logical insets are in the built space CSS", () => {
 
 const attribute = (tag, name) => new RegExp(`\\s${name}="([^"]*)"`, "i").exec(tag)?.[1];
 
-async function render(path) {
+async function render(path, init) {
   const { createRequestHandler } = await import("react-router");
   const build = await import(new URL("build/server/index.js", SPACE).href);
   const handler = createRequestHandler(build, "production");
   const base = (build.basename ?? "/").replace(/\/$/, "");
-  const response = await handler(new Request(`http://localhost${base}${path}`));
+  const response = await handler(new Request(`http://localhost${base}${path}`, init));
   return { response, html: await response.text() };
 }
 
@@ -97,6 +102,60 @@ test("each response gets a nonce of its own", async () => {
   const second = nonceOf((await render("/")).response.headers.get("content-security-policy"));
   assert.ok(first && second);
   assert.notEqual(first, second);
+});
+
+// The baseline packages/csp/bin/nginx-headers.mjs gives web and admin. Space
+// may be framed by the origins in HANGAR_SPACE_FRAME_ANCESTORS ('self' by
+// default), so its X-Frame-Options follows that list instead of DENY.
+const BASELINE = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+  "x-xss-protection": "0",
+  "x-frame-options": "SAMEORIGIN",
+};
+
+const assertBaseline = (response, label) => {
+  for (const [name, value] of Object.entries(BASELINE))
+    assert.equal(response.headers.get(name), value, `${label}: ${name}`);
+  assert.equal(response.headers.get("x-dns-prefetch-control"), null, `${label}: x-dns-prefetch-control`);
+};
+
+test("every page sends the web and admin security baseline, whichever route matched", async () => {
+  const paths = ["/", "/issues/0123456789abcdef0123456789abcdef", "/workspace/project", "/no/such/page/here"];
+  const responses = await Promise.all(paths.map(async (path) => (await render(path)).response));
+  responses.forEach((response, index) => {
+    assert.match(response.headers.get("content-type") ?? "", /^text\/html/, paths[index]);
+    assertBaseline(response, paths[index]);
+  });
+  const { response: head } = await render("/", { method: "HEAD" });
+  assertBaseline(head, "HEAD /");
+});
+
+test("data requests send the same baseline", async () => {
+  const { response } = await render("/issues/0123456789abcdef0123456789abcdef.data");
+  assert.equal(response.status, 200);
+  assertBaseline(response, ".data");
+});
+
+test("X-Frame-Options follows HANGAR_SPACE_FRAME_ANCESTORS", async () => {
+  const previous = process.env.HANGAR_SPACE_FRAME_ANCESTORS;
+  try {
+    for (const [ancestors, expected] of [
+      ["'none'", "DENY"],
+      ["'self'", "SAMEORIGIN"],
+      ["'self' https://intranet.example", null],
+    ]) {
+      process.env.HANGAR_SPACE_FRAME_ANCESTORS = ancestors;
+      // oxlint-disable-next-line no-await-in-loop -- each render reads the variable set just before it
+      const { response } = await render("/");
+      assert.match(response.headers.get("content-security-policy"), new RegExp(`frame-ancestors ${ancestors}`));
+      assert.equal(response.headers.get("x-frame-options"), expected, ancestors);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.HANGAR_SPACE_FRAME_ANCESTORS;
+    else process.env.HANGAR_SPACE_FRAME_ANCESTORS = previous;
+  }
 });
 
 test("providers.tsx hands the request's nonce to Base UI through CSPProvider", () => {
