@@ -29,7 +29,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from plane.app.views.asset.v2 import WorkspaceFileAssetEndpoint
-from plane.db.models import FileAsset, ProjectMember, Workspace
+from plane.db.models import FileAsset, Issue, ProjectMember, Workspace
 from plane.tests.factories import ProjectFactory, ProjectMemberFactory, UserFactory, WorkspaceMemberFactory
 
 ADMIN, MEMBER, GUEST = 20, 15, 5
@@ -182,6 +182,12 @@ class TestProjectAssetRoleScope:
     def test_description_image_delete_allowed_for_project_admin(self, workspace, project):
         uploader = _user(workspace, project, workspace_role=MEMBER)
         image = _asset(workspace, uploader, FileAsset.EntityTypeContext.ISSUE_DESCRIPTION, project)
+        # Bound to a work item: an unbound one is a pending create-dialog image,
+        # which only its uploader may change (row 214).
+        issue = Issue(name="Work item", project=project, workspace=workspace)
+        issue.save(created_by_id=uploader.id)
+        image.issue = issue
+        image.save(update_fields=["issue"])
         admin = _user(workspace, project, workspace_role=MEMBER, project_role=ADMIN)
         response = _client(admin).delete(_project_url(workspace, project, image))
         assert response.status_code == status.HTTP_204_NO_CONTENT

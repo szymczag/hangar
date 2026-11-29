@@ -280,6 +280,7 @@
   "updating": "Actualizando",
   "create_new_issue": "Crear nuevo elemento de trabajo",
   "editor_is_not_ready_to_discard_changes": "El editor no está listo para descartar cambios",
+  "editor_images_not_attached": "Guardado, pero no se pudieron adjuntar algunas imágenes. Es posible que otros miembros no las vean.",
   "failed_to_move_issue_to_project": "Error al mover elemento de trabajo al proyecto",
   "create_more": "Crear más",
   "add_to_project": "Agregar al proyecto",

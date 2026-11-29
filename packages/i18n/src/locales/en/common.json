@@ -280,6 +280,7 @@
   "updating": "Updating",
   "create_new_issue": "Create new work item",
   "editor_is_not_ready_to_discard_changes": "Editor is not ready to discard changes",
+  "editor_images_not_attached": "Saved, but some images could not be attached. Other members may not see them.",
   "failed_to_move_issue_to_project": "Failed to move work item to project",
   "create_more": "Create more",
   "add_to_project": "Add to project",

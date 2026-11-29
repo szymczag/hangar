@@ -35,6 +35,8 @@ import useKeypress from "@/hooks/use-keypress";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // services
 import { FileService } from "@/services/file.service";
+// helpers
+import { bindPendingEditorAssets } from "@/helpers/pending-editor-asset";
 // local imports
 import { InboxIssueDescription } from "./issue-description";
 import { InboxIssueProperties } from "./issue-properties";
@@ -153,12 +155,22 @@ export const InboxIssueCreateRoot = observer(function InboxIssueCreateRoot(props
     await createInboxIssue(workspaceSlug, projectId, payload)
       // oxlint-disable-next-line promise/always-return
       .then(async (res) => {
-        if (uploadedAssetIds.length > 0) {
-          await fileService.updateBulkProjectAssetsUploadStatus(workspaceSlug, projectId, res?.issue.id ?? "", {
-            asset_ids: uploadedAssetIds,
+        // Images pasted before the intake item existed were uploaded without it;
+        // bind them to its work item now (retried once). A failed binding does
+        // not undo the created item, so it is a warning, not a failed create.
+        try {
+          await bindPendingEditorAssets({
+            fileService,
+            workspaceSlug,
+            projectId,
+            entityId: res?.issue?.id,
+            assetIds: uploadedAssetIds,
           });
-          setUploadedAssetIds([]);
+        } catch (error) {
+          console.error(error);
+          setToast({ type: "warning", title: t("warning"), message: t("editor_images_not_attached") });
         }
+        setUploadedAssetIds([]);
         if (!createMore) {
           router.push(`/${workspaceSlug}/projects/${projectId}/intake/?currentTab=open&inboxIssueId=${res?.issue?.id}`);
           handleModalClose();

@@ -1,6 +1,8 @@
 # Copyright (c) 2023-present Plane Software, Inc. and contributors
 # SPDX-License-Identifier: AGPL-3.0-only
 
+from django.core.cache import cache
+
 from plane.app.permissions import ROLE, issue_hidden_from_user
 from plane.db.models import FileAsset, Issue, IssueComment, ProjectMember, ProjectPage, WorkspaceMember
 
@@ -81,6 +83,126 @@ def visible_work_item_fields(*, user_id, workspace, project_id, issue_id):
     return {"issue_id": issue.id}
 
 
+# Description images of a record a create form saves only after they are
+# uploaded: a new work item or intake item (ISSUE_DESCRIPTION) and a new draft
+# (DRAFT_ISSUE_DESCRIPTION). Such an image is uploaded without an entity, held
+# as its uploader's pending image of the URL project, and bound to the record by
+# the bulk association once it exists.
+PENDING_CREATE_ENTITY_TYPES = frozenset(
+    {
+        FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
+        FileAsset.EntityTypeContext.DRAFT_ISSUE_DESCRIPTION,
+    }
+)
+
+
+def is_unbound_asset(asset: FileAsset) -> bool:
+    """Whether the asset is bound to no work item, comment, draft or page yet."""
+    return (
+        asset.issue_id is None and asset.draft_issue_id is None and asset.comment_id is None and asset.page_id is None
+    )
+
+
+def is_pending_create_asset(asset: FileAsset) -> bool:
+    """Whether the asset is a create form's image not yet bound to its record."""
+    return asset.entity_type in PENDING_CREATE_ENTITY_TYPES and is_unbound_asset(asset)
+
+
+def _is_restricted_guest(*, user_id, workspace_id, project_id) -> bool:
+    """A GUEST of a project whose ``guest_view_all_features`` is off: the caller
+    ``issue_hidden_from_user`` limits to the work items they created."""
+    return ProjectMember.objects.filter(
+        workspace_id=workspace_id,
+        project_id=project_id,
+        member_id=user_id,
+        role=ROLE.GUEST.value,
+        is_active=True,
+        project__guest_view_all_features=False,
+    ).exists()
+
+
+PENDING_EMBED_READ_CACHE_SECONDS = 60
+
+
+def _pending_embed_cache_key(*, asset_id, user_id) -> str:
+    return f"pending_asset_embed_read:{asset_id}:{user_id}"
+
+
+def pending_asset_embedded_for(*, user_id, asset: FileAsset) -> bool:
+    """Whether a work item the caller can see shows this pending image.
+
+    The read fallback for a pending image that is not the caller's. Upstream's
+    create dialogs left such rows behind whenever their bind failed, so a saved
+    description can embed an image no record owns. The rule follows the public
+    board's (row 206): the image is readable where it is shown, but only where its
+    uploader showed it. The embedding work item must be:
+
+    - in the asset's own workspace and project, and not deleted;
+    - created by the image's uploader, and last updated at or after the image was
+      created, so an embed planted in another record, or a record older than the
+      image, never counts;
+    - not hidden from the caller (a restricted guest: one they created, which
+      with the rule above means only when the caller is the uploader).
+
+    Drafts never count: a draft is visible only to its creator, so a draft the
+    caller can see that the uploader created would make the caller the uploader,
+    who reads the image anyway.
+
+    The filters on workspace, project, creator and deletion come before the
+    substring scan so the uploader's index narrows it, and the decision is cached
+    per asset and caller for a minute.
+    """
+    cache_key = _pending_embed_cache_key(asset_id=asset.id, user_id=user_id)
+    try:
+        cached = cache.get(cache_key)
+    except Exception:
+        cached = None
+    if cached is not None:
+        return bool(cached)
+
+    issues = Issue.objects.filter(
+        workspace_id=asset.workspace_id,
+        project_id=asset.project_id,
+        created_by_id=asset.created_by_id,
+        deleted_at__isnull=True,
+        updated_at__gte=asset.created_at,
+    )
+    if _is_restricted_guest(user_id=user_id, workspace_id=asset.workspace_id, project_id=asset.project_id):
+        issues = issues.filter(created_by_id=user_id)
+    decision = issues.filter(description_html__contains=str(asset.id)).exists()
+
+    try:
+        cache.set(cache_key, decision, PENDING_EMBED_READ_CACHE_SECONDS)
+    except Exception:
+        pass
+    return decision
+
+
+def can_edit_work_item(*, user_id, workspace_id, issue) -> bool:
+    """The rule work item editing applies (IssueViewSet.partial_update through
+    allow_permission): an active member of the work item's project who is an
+    administrator or member there, created the work item, or is a workspace
+    administrator.
+
+    It is deliberately broader than the update endpoint's queryset: it does not
+    exclude archived or triage (intake) work items. The create intake item dialog
+    binds its images to the triage work item intake creation makes, which the
+    update endpoint does not serve, so excluding triage would strand them; an
+    archived work item stays editable through its own endpoints as well."""
+    membership = _active_project_membership(
+        user_id=user_id,
+        workspace_id=workspace_id,
+        project_id=issue.project_id,
+    )
+    if not membership.exists():
+        return False
+    if issue.created_by_id == user_id:
+        return True
+    if membership.filter(role__in=[ROLE.ADMIN.value, ROLE.MEMBER.value]).exists():
+        return True
+    return is_workspace_asset_admin(user_id=user_id, workspace_id=workspace_id)
+
+
 def can_edit_comment(*, user_id, workspace_id, comment):
     """The rule comment editing applies (IssueCommentViewSet.partial_update through
     allow_permission): an active member of the comment's project who created it, is
@@ -157,6 +279,12 @@ def can_read_file_asset(*, user_id, asset: FileAsset) -> bool:
         ):
             return False
 
+        # A create form's image that is not bound yet is its uploader's until
+        # the bulk association binds it to a record. Anyone else reads it only
+        # where a record they can see in the same project already shows it.
+        if is_pending_create_asset(asset):
+            return asset.created_by_id == user_id or pending_asset_embedded_for(user_id=user_id, asset=asset)
+
     if asset.page_id:
         if asset.page.owned_by_id == user_id:
             return True
@@ -216,6 +344,10 @@ def can_mutate_file_asset(*, user_id, asset: FileAsset) -> bool:
         # caller may not read is not one they may delete, restore or rebind.
         if not project_membership.exists():
             return False
+        # A pending image is its uploader's alone to delete, restore or complete,
+        # before any administrator rule: nobody else may even read it.
+        if is_pending_create_asset(asset):
+            return asset.created_by_id == user_id
         # The work item's visibility as well, as for reads and anchoring: a
         # restricted guest changes no asset of a work item hidden from them.
         issue_id = _asset_issue_id(asset)
@@ -232,3 +364,29 @@ def can_mutate_file_asset(*, user_id, asset: FileAsset) -> bool:
             or project_membership.filter(role=ROLE.ADMIN.value).exists()
         )
     return asset.created_by_id == user_id or workspace_admin
+
+
+def bind_embedded_pending_assets(*, html, workspace_id, project_id, uploader_id, fields, entity_type) -> int:
+    """Bind the pending images a saved description embeds to its record.
+
+    Used where a record is created from another one without the client binding
+    its images, such as converting a draft into a work item. Only images the
+    description embeds, uploaded by ``uploader_id``, held in this workspace and
+    project and still bound to no record are taken; anything else is left alone.
+    """
+    from plane.bgtasks.copy_s3_object import extract_asset_ids
+
+    asset_ids = {asset_id for asset_id in extract_asset_ids(html or "", "image-component") if asset_id}
+    if not asset_ids:
+        return 0
+    return FileAsset.objects.filter(
+        id__in=asset_ids,
+        workspace_id=workspace_id,
+        project_id=project_id,
+        created_by_id=uploader_id,
+        entity_type__in=PENDING_CREATE_ENTITY_TYPES,
+        issue_id__isnull=True,
+        draft_issue_id__isnull=True,
+        comment_id__isnull=True,
+        page_id__isnull=True,
+    ).update(entity_type=entity_type, **fields)

@@ -22,6 +22,7 @@ from plane.db.models import (
     DeployBoard,
     DraftIssue,
     FileAsset,
+    Issue,
     IssueComment,
     Page,
     Project,
@@ -34,7 +35,7 @@ from plane.db.models import (
 from plane.settings.storage import S3Storage
 from plane.app.permissions import allow_permission, ROLE
 from plane.utils.cache import invalidate_cache_directly
-from plane.throttles.asset import AssetRateThrottle
+from plane.throttles.asset import AssetRateThrottle, AssetUploadRateThrottle
 from plane.utils.file_asset_copy import AssetCopyError, copyable_asset, duplicate_file_asset
 from plane.utils.file_asset_upload import (
     UPLOAD_URL_EXPIRATION_SECONDS,
@@ -47,11 +48,15 @@ from plane.utils.file_asset_upload import (
     validate_upload_metadata,
 )
 from plane.utils.file_asset_permissions import (
+    PENDING_CREATE_ENTITY_TYPES,
     can_edit_comment,
+    can_edit_work_item,
     can_manage_project_cover,
     can_mutate_file_asset,
     can_read_file_asset,
     editable_comment_fields,
+    is_pending_create_asset,
+    is_unbound_asset,
     is_workspace_asset_admin,
     visible_work_item_fields,
 )
@@ -753,6 +758,14 @@ def pending_comment_asset_fields(*, user_id, workspace, project_id, issue_id):
 class ProjectAssetEndpoint(BaseAPIView):
     """This endpoint is used to upload cover images/logos etc for workspace, projects and users."""
 
+    def get_throttles(self):
+        # Creating an upload is the only step that adds storage; reads,
+        # completion and deletion keep the default throttles.
+        throttles = super().get_throttles()
+        if self.request.method == "POST":
+            throttles.append(AssetUploadRateThrottle())
+        return throttles
+
     def get_scoped_entity_fields(
         self,
         *,
@@ -769,7 +782,15 @@ class ProjectAssetEndpoint(BaseAPIView):
         yet. It is then held as a pending comment image of that work item, and the
         bulk association binds it to the comment once it exists. Bulk association
         passes ``allow_pending_comment=False``: it only ever binds to a comment.
+
+        A description image of a work item, intake item or draft that a create
+        form has not saved yet names no entity at all (the identifier is absent,
+        not empty). It is held as the caller's pending image of the URL project,
+        read only by them, and bound by the bulk association once the record
+        exists. Bulk association always names its target, so it never gets here.
         """
+        if entity_id is None:
+            return {} if entity_type in PENDING_CREATE_ENTITY_TYPES else None
         if entity_type == FileAsset.EntityTypeContext.PROJECT_COVER:
             can_manage_cover = can_manage_project_cover(
                 user_id=request.user.id,
@@ -981,7 +1002,59 @@ class ProjectAssetEndpoint(BaseAPIView):
         return HttpResponseRedirect(signed_url)
 
 
+class _BindConflict(Exception):
+    """A bulk binding changed fewer rows than it resolved; roll it back."""
+
+
 class ProjectBulkAssetEndpoint(BaseAPIView):
+    @staticmethod
+    def claimable(assets, *, request, workspace, project_id, entity_type, entity_fields):
+        """The rows the bulk write may change: the caller's own, in this workspace
+        and in this project (or not yet in any), and either bound to no record or
+        already bound to this target (for a comment, also pending on its work
+        item)."""
+        unbound = Q(
+            issue_id__isnull=True,
+            comment_id__isnull=True,
+            draft_issue_id__isnull=True,
+            page_id__isnull=True,
+        )
+        if entity_type == FileAsset.EntityTypeContext.COMMENT_DESCRIPTION:
+            own = Q(comment_id=entity_fields["comment_id"]) | Q(
+                comment_id__isnull=True,
+                draft_issue_id__isnull=True,
+                page_id__isnull=True,
+                issue_id=entity_fields["issue_id"],
+            )
+        elif "issue_id" in entity_fields:
+            own = Q(
+                issue_id=entity_fields["issue_id"],
+                comment_id__isnull=True,
+                draft_issue_id__isnull=True,
+                page_id__isnull=True,
+            )
+        elif "draft_issue_id" in entity_fields:
+            own = Q(
+                draft_issue_id=entity_fields["draft_issue_id"],
+                issue_id__isnull=True,
+                comment_id__isnull=True,
+                page_id__isnull=True,
+            )
+        elif "page_id" in entity_fields:
+            own = Q(
+                page_id=entity_fields["page_id"],
+                issue_id__isnull=True,
+                comment_id__isnull=True,
+                draft_issue_id__isnull=True,
+            )
+        else:
+            own = Q(pk__in=[])
+        return (
+            assets.filter(created_by=request.user, workspace=workspace, is_uploaded=True)
+            .filter(Q(project_id=project_id) | Q(project_id__isnull=True))
+            .filter(unbound | own)
+        )
+
     def save_project_cover(self, asset, project_id):
         project = Project.objects.get(id=project_id)
         project.cover_image_asset_id = asset.id
@@ -1021,6 +1094,76 @@ class ProjectBulkAssetEndpoint(BaseAPIView):
             asset.comment_id == comment.id or (asset.comment_id is None and asset.issue_id == comment.issue_id)
             for asset in assets
         )
+
+    @staticmethod
+    def work_item_may_claim(*, request, workspace, issue, assets):
+        """Whether these work item images may be bound to ``issue``.
+
+        The caller already uploaded every asset (the queryset is limited to their
+        own) and can see the work item (``visible_work_item_fields``). They must
+        also be allowed to edit it, and each image must be held in the work item's
+        own project and either still pending (bound to no record) or already this
+        work item's: an image bound to another work item, comment, draft or page
+        cannot be moved onto this one.
+        """
+        if not can_edit_work_item(user_id=request.user.id, workspace_id=workspace.id, issue=issue):
+            return False
+        return all(
+            asset.project_id == issue.project_id
+            and (
+                is_unbound_asset(asset)
+                or (asset.issue_id == issue.id and asset.comment_id is None and asset.draft_issue_id is None)
+            )
+            for asset in assets
+        )
+
+    @staticmethod
+    def draft_may_claim(*, draft_issue_id, project_id, assets):
+        """Whether these draft images may be bound to the caller's own draft.
+
+        ``get_scoped_entity_fields`` already limits the target to a draft of this
+        project that the caller created. Each image must be held in that project
+        and either still pending or already this draft's.
+        """
+        return all(
+            str(asset.project_id) == str(project_id)
+            and (
+                is_unbound_asset(asset)
+                or (asset.draft_issue_id == draft_issue_id and asset.issue_id is None and asset.comment_id is None)
+            )
+            for asset in assets
+        )
+
+    def pending_counterpart(self, *, request, workspace, project_id, entity_type, entity_id, assets):
+        """The other create-form kind, for pending images saved as the other record.
+
+        The create dialog uploads work item images, but may save a draft instead
+        (and a draft dialog may save a work item). Its pending images then name a
+        record of the other kind. They are bound to it and re-typed, only when
+        every image is still pending (bound to no record) and the target resolves
+        under that kind's own rule: a work item the caller can see, a draft the
+        caller created, in the URL workspace and project. The claim checks below
+        then apply to the re-typed kind as to any other binding.
+
+        Returns ``(entity_type, entity_fields)``, with ``entity_fields`` None when
+        nothing resolves.
+        """
+        counterpart = {
+            FileAsset.EntityTypeContext.ISSUE_DESCRIPTION: FileAsset.EntityTypeContext.DRAFT_ISSUE_DESCRIPTION,
+            FileAsset.EntityTypeContext.DRAFT_ISSUE_DESCRIPTION: FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
+        }.get(entity_type)
+        if counterpart is None or not all(is_pending_create_asset(asset) for asset in assets):
+            return entity_type, None
+        entity_fields = ProjectAssetEndpoint.get_scoped_entity_fields(
+            self,
+            request=request,
+            workspace=workspace,
+            project_id=project_id,
+            entity_type=counterpart,
+            entity_id=entity_id,
+            allow_pending_comment=False,
+        )
+        return (counterpart, entity_fields) if entity_fields is not None else (entity_type, None)
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST])
     def post(self, request, slug, project_id, entity_id):
@@ -1068,6 +1211,17 @@ class ProjectBulkAssetEndpoint(BaseAPIView):
             entity_id=entity_id,
             allow_pending_comment=False,
         )
+        retype = False
+        if entity_fields is None:
+            entity_type, entity_fields = self.pending_counterpart(
+                request=request,
+                workspace=workspace,
+                project_id=project_id,
+                entity_type=entity_type,
+                entity_id=entity_id,
+                assets=resolved_assets,
+            )
+            retype = entity_fields is not None
         if entity_fields is None:
             return Response(
                 {"error": "Invalid entity context."},
@@ -1084,6 +1238,24 @@ class ProjectBulkAssetEndpoint(BaseAPIView):
                 )
             # Keep the work item anchor, so the image stays read under its rule.
             entity_fields = {**entity_fields, "issue_id": comment.issue_id}
+        elif entity_type in {
+            FileAsset.EntityTypeContext.ISSUE_ATTACHMENT,
+            FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
+        }:
+            issue = Issue.objects.get(id=entity_fields["issue_id"])
+            if not self.work_item_may_claim(request=request, workspace=workspace, issue=issue, assets=resolved_assets):
+                return Response(
+                    {"error": "Invalid entity context."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+        elif entity_type == FileAsset.EntityTypeContext.DRAFT_ISSUE_DESCRIPTION:
+            if not self.draft_may_claim(
+                draft_issue_id=entity_fields["draft_issue_id"], project_id=project_id, assets=resolved_assets
+            ):
+                return Response(
+                    {"error": "Invalid entity context."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
         if entity_type == FileAsset.EntityTypeContext.PROJECT_COVER and len(resolved_assets) != 1:
             return Response(
                 {"error": "Only one project cover can be associated."},
@@ -1104,12 +1276,31 @@ class ProjectBulkAssetEndpoint(BaseAPIView):
                         )
                     Project.objects.select_for_update().get(id=project_id, workspace=workspace)
                 update_fields = {"project_id": project_id, **entity_fields}
-                assets.update(**update_fields)
+                if retype:
+                    update_fields["entity_type"] = entity_type
+                # The checks above read the rows; the write re-states them, so a
+                # row bound elsewhere (or re-owned) in between is not taken, and
+                # a partial write rolls back instead of reporting success.
+                updated = self.claimable(
+                    assets,
+                    request=request,
+                    workspace=workspace,
+                    project_id=project_id,
+                    entity_type=entity_type,
+                    entity_fields=entity_fields,
+                ).update(**update_fields)
+                if updated != len(resolved_assets):
+                    raise _BindConflict()
                 if entity_type == FileAsset.EntityTypeContext.PROJECT_COVER:
                     self.save_project_cover(resolved_assets[0], project_id)
         except IntegrityError:
             return Response(
                 {"error": "The target entity is no longer available."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        except _BindConflict:
+            return Response(
+                {"error": "The requested asset is no longer available."},
                 status=status.HTTP_409_CONFLICT,
             )
 

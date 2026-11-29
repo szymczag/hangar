@@ -280,6 +280,7 @@
   "updating": "Đang cập nhật",
   "create_new_issue": "Tạo mục công việc mới",
   "editor_is_not_ready_to_discard_changes": "Trình soạn thảo chưa sẵn sàng để hủy bỏ thay đổi",
+  "editor_images_not_attached": "Đã lưu, nhưng không thể đính kèm một số hình ảnh. Các thành viên khác có thể không xem được chúng.",
   "failed_to_move_issue_to_project": "Không thể di chuyển mục công việc đến dự án",
   "create_more": "Tạo thêm",
   "add_to_project": "Thêm vào dự án",

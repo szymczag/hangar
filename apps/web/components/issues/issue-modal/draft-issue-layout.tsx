@@ -15,6 +15,9 @@ import type { TIssue } from "@plane/types";
 import { isEmptyHtmlString } from "@plane/utils";
 // hooks
 import { useIssueModal } from "@/hooks/context/use-issue-modal";
+import { useEditorAsset } from "@/hooks/store/use-editor-asset";
+// helpers
+import { isEditorAssetWorkPending } from "@/helpers/pending-editor-asset";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 // local imports
 import { ConfirmIssueDiscard } from "../confirm-issue-discard";
@@ -24,10 +27,14 @@ import type { IssueFormProps } from "./form";
 export interface DraftIssueProps extends IssueFormProps {
   changesMade: Partial<TIssue> | null;
   onChange: (formData: Partial<TIssue> | null) => void;
+  /** Binds the dialog's pasted images to the draft once it is saved. */
+  onDraftCreated?: (draft: { id?: string; project_id?: string | null }) => Promise<void>;
+  /** Whether the dialog's images are being copied into a newly chosen project. */
+  isRelocatingAssets?: boolean;
 }
 
 export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftIssueProps) {
-  const { changesMade, data, onChange, onClose, projectId } = props;
+  const { changesMade, data, isRelocatingAssets = false, onChange, onClose, onDraftCreated, projectId } = props;
   // states
   const [issueDiscardModal, setIssueDiscardModal] = useState(false);
   // router params
@@ -35,6 +42,7 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
   // store hooks
   const { handleCreateUpdatePropertyValues } = useIssueModal();
   const { createIssue } = useWorkspaceDraftIssues();
+  const { assetsUploadPercentage } = useEditorAsset();
   const { t } = useTranslation();
 
   const sanitizeChanges = (): Partial<TIssue> => {
@@ -75,8 +83,18 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
     }
   };
 
+  // An image still uploading, or still being copied into a newly chosen project,
+  // is not bindable yet; saving now would leave it out of the draft, so every
+  // save path waits until that work has finished.
+  const refuseWhileUploading = () => {
+    if (!isEditorAssetWorkPending({ uploadStatus: assetsUploadPercentage, isRelocatingAssets })) return false;
+    setToast({ type: "error", title: `${t("error")}!`, message: t("editor_is_not_ready_to_discard_changes") });
+    return true;
+  };
+
   const handleCreateDraftIssue = async () => {
     if (!changesMade || !workspaceSlug || !projectId) return;
+    if (refuseWhileUploading()) return;
 
     const payload = {
       ...changesMade,
@@ -87,6 +105,7 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
     try {
       const response = await createIssue(workspaceSlug.toString(), payload);
       if (response) {
+        await onDraftCreated?.({ id: response.id, project_id: response.project_id ?? projectId });
         await handleCreateUpdatePropertyValues({
           issueId: response.id,
           issueTypeId: response.type_id,
@@ -115,7 +134,8 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
   const handleDraftAndClose = () => {
     const sanitizedChanges = sanitizeChanges();
     if (!data?.id && !isEmpty(sanitizedChanges)) {
-      handleCreateDraftIssue();
+      if (refuseWhileUploading()) return;
+      void handleCreateDraftIssue();
     }
     onClose();
   };

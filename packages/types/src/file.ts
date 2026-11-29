@@ -14,7 +14,12 @@ export type TFileMetaDataLite = {
 };
 
 export type TFileEntityInfo = {
-  entity_identifier: string;
+  /**
+   * The record the asset belongs to. Left out only for a description image of a
+   * work item, intake item or draft that a create form has not saved yet; the
+   * API binds it once the record exists. An empty string is refused.
+   */
+  entity_identifier?: string;
   entity_type: EFileAssetType;
 };
 

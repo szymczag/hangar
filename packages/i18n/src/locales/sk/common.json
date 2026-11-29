@@ -280,6 +280,7 @@
   "updating": "Aktualizácia",
   "create_new_issue": "Vytvoriť novú pracovnú položku",
   "editor_is_not_ready_to_discard_changes": "Editor nie je pripravený zahodiť zmeny",
+  "editor_images_not_attached": "Uložené, ale niektoré obrázky sa nepodarilo pripojiť. Ostatní členovia ich nemusia vidieť.",
   "failed_to_move_issue_to_project": "Presunutie pracovnej položky do projektu zlyhalo",
   "create_more": "Vytvoriť viac",
   "add_to_project": "Pridať do projektu",

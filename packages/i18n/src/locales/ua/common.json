@@ -280,6 +280,7 @@
   "updating": "Оновлення",
   "create_new_issue": "Створити нову робочу одиницю",
   "editor_is_not_ready_to_discard_changes": "Редактор ще не готовий скасувати зміни",
+  "editor_images_not_attached": "Збережено, але деякі зображення не вдалося прикріпити. Інші учасники можуть їх не бачити.",
   "failed_to_move_issue_to_project": "Не вдалося перемістити робочу одиницю до проєкту",
   "create_more": "Створити ще",
   "add_to_project": "Додати до проєкту",

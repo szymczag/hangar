@@ -128,6 +128,53 @@ pending image is never moved to another work item, project or comment.
 An image whose comment is never saved stays a pending image
 of its work item and goes with it; the pending-object sweep below covers only
 uploads that were never completed.
+The create work item and create intake item dialogs have no record at all while
+they are open, so a description image pasted or dropped there
+(`ISSUE_DESCRIPTION`, or `DRAFT_ISSUE_DESCRIPTION` for a new draft) is uploaded
+with no `entity_identifier` (the field is left out; empty is still a 400) and,
+after the project-member check every project upload has, held as its uploader's
+pending image of the URL project. No other entity type accepts a missing
+identifier. Creating an upload is also limited per user (`asset_upload` rate,
+`ASSET_UPLOAD_RATE_LIMIT`, default 60 a minute). Only the uploader may delete,
+restore or complete a pending image; administrators get the 404 a missing one
+gets. Every path that saves a record from the dialog (create, create more, save
+as draft) binds the dialog's images through the bulk association, retried once;
+a binding that still fails leaves the record saved and shows a warning. The
+bulk association binds them only when the caller uploaded every image, the
+target belongs to the URL workspace and project and is not hidden from the
+caller, the caller may edit it (a work item: a project administrator or member,
+its creator, or a workspace administrator who is a member of the project; a
+draft: its creator), and each image is held in that project and is either bound
+to no record yet or already the target's. The bulk association never moves an
+image off another work item, draft, comment or page. The write itself restates
+these rules (the caller's rows, in the workspace and project, unbound or already
+the target's), and a write that changes fewer rows than were checked is rolled
+back with a 409. When the record is of the
+other kind (a draft saved from work item images, or the reverse), images that
+are all still pending are bound and re-typed under the same rules.
+Saving a draft from the dialog waits while an image is still uploading or
+being copied into a newly chosen project. A pending image binds only in its own
+project: when the dialog's project is changed, the client duplicates each image the description shows into the new
+project and re-points it, or drops it from the description if the copy fails.
+Duplicating an image into one of these dialogs leaves the copy pending in the
+same way. Converting a draft into a work item also binds the pending images its
+description embeds that the draft's creator uploaded in the draft's project.
+A pending image is read by its uploader, and by anyone else only where its
+uploader showed it, following the public board's rule (row 206): a work item of
+the asset's own workspace and project, not deleted, created by the image's
+uploader, last updated at or after the image was created, embedding the asset id
+in its description, and not hidden from the reader (a restricted guest only sees
+work items they created). An embed placed in anyone else's record, or a record
+older than the image, never counts, and drafts never count. The lookup filters
+on workspace, project, creator and deletion before the substring scan, and the
+decision is cached per image and reader for 60 seconds. This covers rows
+upstream's create dialogs left unbound when their bind failed; it is not a
+data migration. Work item copy and duplication resolve their sources through
+the same read check, so they copy such an image exactly when it is readable. A
+pending image nothing embeds stays its uploader's. There is no sweep for
+pending images yet: deciding that nothing embeds one also means searching
+description history, soft-deleted records and collaborative documents, so it is
+scheduled separately rather than approximated here.
 Entity association treats UUIDs as untrusted references: private drafts require
 their creator, and public pages still require an active project link and
 membership in that linked project. A work item attachment or description image

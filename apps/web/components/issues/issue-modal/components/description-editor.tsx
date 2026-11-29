@@ -18,6 +18,8 @@ import type { TIssue } from "@plane/types";
 import { EFileAssetType } from "@plane/types";
 import { Loader } from "@plane/blocks/skeleton";
 import { getDescriptionPlaceholderI18n, getTabIndex } from "@plane/utils";
+// helpers
+import { descriptionAssetEntity } from "@/helpers/pending-editor-asset";
 // components
 import { GptAssistantPopover } from "@/components/core/modals/gpt-assistant-popover";
 import { RichTextEditor } from "@/components/editor/rich-text";
@@ -50,7 +52,7 @@ type TIssueDescriptionEditorProps = {
   handleDescriptionHTMLDataChange: (descriptionHtmlData: string) => void;
   setGptAssistantModal: React.Dispatch<React.SetStateAction<boolean>>;
   handleGptAssistantClose: () => void;
-  onAssetUpload: (assetId: string) => void;
+  onAssetUpload: (assetId: string, projectId?: string) => void;
   onClose: () => void;
 };
 
@@ -209,17 +211,17 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
                   try {
                     const { asset_id } = await uploadEditorAsset({
                       blockId,
-                      data: {
-                        entity_identifier: issueId ?? "",
-                        entity_type: isDraft
-                          ? EFileAssetType.DRAFT_ISSUE_DESCRIPTION
-                          : EFileAssetType.ISSUE_DESCRIPTION,
-                      },
+                      // A work item that is still being created has no id yet; its
+                      // images are bound to it once it is created.
+                      data: descriptionAssetEntity(
+                        isDraft ? EFileAssetType.DRAFT_ISSUE_DESCRIPTION : EFileAssetType.ISSUE_DESCRIPTION,
+                        issueId
+                      ),
                       file,
                       projectId,
                       workspaceSlug,
                     });
-                    onAssetUpload(asset_id);
+                    onAssetUpload(asset_id, projectId ?? undefined);
                     return asset_id;
                   } catch (error) {
                     console.log("Error in uploading issue asset:", error);
@@ -230,12 +232,12 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
                   try {
                     const { asset_id } = await duplicateEditorAsset({
                       assetId,
-                      entityId: issueId,
+                      entityId: issueId || undefined,
                       entityType: isDraft ? EFileAssetType.DRAFT_ISSUE_DESCRIPTION : EFileAssetType.ISSUE_DESCRIPTION,
                       projectId,
                       workspaceSlug,
                     });
-                    onAssetUpload(asset_id);
+                    onAssetUpload(asset_id, projectId ?? undefined);
                     return asset_id;
                   } catch {
                     throw new Error("Asset duplication failed. Please try again later.");

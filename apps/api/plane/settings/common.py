@@ -327,6 +327,8 @@ REST_FRAMEWORK = {
         # reports as "Hangar didn't start correctly".
         "anon": os.environ.get("ANON_RATE_LIMIT", "30/minute"),
         "asset_id": "5/minute",
+        # Fork (see FORK.md row 214): new project asset uploads per user.
+        "asset_upload": os.environ.get("ASSET_UPLOAD_RATE_LIMIT", "60/minute"),
         "runner_user_read": os.environ.get("RUNNER_API_USER_READ_RATE", "240/minute"),
         "runner_user_mutation": os.environ.get("RUNNER_API_USER_MUTATION_RATE", "60/minute"),
         "runner_read": os.environ.get("RUNNER_API_READ_RATE", "120/minute"),

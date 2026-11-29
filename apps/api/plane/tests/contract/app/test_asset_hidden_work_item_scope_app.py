@@ -201,7 +201,10 @@ class TestWorkItemAssetVisibility:
         assert asset.issue_id == setup["guest_issue"].id
 
     def test_a_member_still_binds_to_the_work_item(self, setup, entity_type):
-        asset = _asset(setup["project"], setup["member"], entity_type, setup["guest_issue"])
+        # Unbound: the bulk association binds an image that belongs to no record
+        # yet (or already to this work item); it never moves one off another
+        # work item (row 214).
+        asset = _asset(setup["project"], setup["member"], entity_type, None)
 
         response = _bind(setup["member"], setup, asset, setup["hidden_issue"])
 

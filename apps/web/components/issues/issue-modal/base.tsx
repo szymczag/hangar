@@ -13,10 +13,11 @@ import { Dialog, DialogContent } from "@makeplane/propel/components/dialog";
 import { useTranslation } from "@plane/i18n";
 import { setToast } from "@plane/blocks/toast";
 import type { TBaseIssue, TIssue } from "@plane/types";
-import { EIssuesStoreType } from "@plane/types";
+import { EFileAssetType, EIssuesStoreType } from "@plane/types";
 // hooks
 import { useIssueModal } from "@/hooks/context/use-issue-modal";
 import { useCycle } from "@/hooks/store/use-cycle";
+import { useEditorAsset } from "@/hooks/store/use-editor-asset";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssues } from "@/hooks/store/use-issues";
 import { useModule } from "@/hooks/store/use-module";
@@ -26,6 +27,13 @@ import { useIssuesActions } from "@/hooks/use-issues-actions";
 // services
 import { FileService } from "@/services/file.service";
 const fileService = new FileService();
+// helpers
+import {
+  bindPendingEditorAssets,
+  pendingAssetIdsInProject,
+  relocatePendingEditorAssets,
+} from "@/helpers/pending-editor-asset";
+import type { TPendingEditorAsset } from "@/helpers/pending-editor-asset";
 // local imports
 import { useCreateIssueToastActions } from "../create-issue-toast-action-items";
 import { DraftIssueLayout } from "./draft-issue-layout";
@@ -64,12 +72,14 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const [createMore, setCreateMore] = useState(false);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [description, setDescription] = useState<string | undefined>(undefined);
-  const [uploadedAssetIds, setUploadedAssetIds] = useState<string[]>([]);
+  const [uploadedAssets, setUploadedAssets] = useState<TPendingEditorAsset[]>([]);
+  const [relocationsInFlight, setRelocationsInFlight] = useState(0);
   const [isDuplicateModalOpen, setIsDuplicateModalOpen] = useState(false);
   // store hooks
   const { t } = useTranslation();
   const { workspaceSlug, projectId: routerProjectId, cycleId, moduleId, workItem } = useParams();
   const { fetchCycleDetails } = useCycle();
+  const { duplicateEditorAsset } = useEditorAsset();
   const { fetchModuleDetails } = useModule();
   const { issues } = useIssues(storeType);
   const { issues: projectIssues } = useIssues(EIssuesStoreType.PROJECT);
@@ -160,6 +170,59 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     handleDuplicateIssueModal(false);
   };
 
+  /**
+   * Binds the images pasted before the record existed to the work item or draft
+   * just saved from this dialog. Only images held in the record's project are
+   * sent; the server re-types them if the record is of the other kind. A failed
+   * binding (after one retry) does not undo the saved record, so it is reported
+   * as a warning rather than a failed save.
+   */
+  const bindDialogAssets = async (record: { id?: string; project_id?: string | null }) => {
+    try {
+      await bindPendingEditorAssets({
+        fileService,
+        workspaceSlug: workspaceSlug?.toString(),
+        projectId: record.project_id,
+        entityId: record.id,
+        assetIds: pendingAssetIdsInProject(uploadedAssets, record.project_id),
+      });
+    } catch (error) {
+      console.error(error);
+      setToast({ type: "warning", title: t("warning"), message: t("editor_images_not_attached") });
+    }
+    setUploadedAssets([]);
+  };
+
+  /**
+   * Copies the dialog's pending images into the project it was switched to, so
+   * they can bind there. Returns the src replacements for the form to apply and
+   * ``apply``, which records the copies; the form calls it only together with
+   * the replacements, so the description and the bind list never disagree.
+   */
+  const relocatePendingAssets = async (html: string, toProjectId: string) => {
+    if (!workspaceSlug) return { replacements: {}, apply: () => {} };
+    const snapshot = uploadedAssets;
+    setRelocationsInFlight((count) => count + 1);
+    const { assets, replacements } = await relocatePendingEditorAssets({
+      assets: snapshot,
+      html,
+      toProjectId,
+      duplicate: async (assetId, targetProjectId) =>
+        (
+          await duplicateEditorAsset({
+            assetId,
+            entityType: isDraft ? EFileAssetType.DRAFT_ISSUE_DESCRIPTION : EFileAssetType.ISSUE_DESCRIPTION,
+            projectId: targetProjectId,
+            workspaceSlug: workspaceSlug.toString(),
+          })
+        ).asset_id,
+    }).finally(() => setRelocationsInFlight((count) => count - 1));
+    const before = new Set(snapshot);
+    // Keep anything uploaded while the copies were being made.
+    const apply = () => setUploadedAssets((prev) => [...assets, ...prev.filter((asset) => !before.has(asset))]);
+    return { replacements, apply };
+  };
+
   const handleCreateIssue = async (
     payload: Partial<TIssue>,
     is_draft_issue: boolean = false
@@ -185,20 +248,9 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
         response = await createIssue(payload.project_id, payload);
       }
 
-      // update uploaded assets' status
-      if (uploadedAssetIds.length > 0) {
-        await fileService.updateBulkProjectAssetsUploadStatus(
-          workspaceSlug?.toString() ?? "",
-          response?.project_id ?? "",
-          response?.id ?? "",
-          {
-            asset_ids: uploadedAssetIds,
-          }
-        );
-        setUploadedAssetIds([]);
-      }
-
       if (!response) throw new Error();
+
+      await bindDialogAssets(response);
 
       // check if we should add issue to cycle/module
       if (!is_draft_issue) {
@@ -378,7 +430,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
 
   const handleFormChange = (formData: Partial<TIssue> | null) => setChangesMade(formData);
 
-  const handleUpdateUploadedAssetIds = (assetId: string) => setUploadedAssetIds((prev) => [...prev, assetId]);
+  const handleUpdateUploadedAssetIds = (assetId: string, assetProjectId?: string) =>
+    setUploadedAssets((prev) => [...prev, { assetId, projectId: assetProjectId ?? activeProjectId ?? "" }]);
 
   const handleDuplicateIssueModal = (value: boolean) => setIsDuplicateModalOpen(value);
 
@@ -394,6 +447,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       module_ids: data?.module_ids ? data?.module_ids : moduleId ? [moduleId.toString()] : null,
     },
     onAssetUpload: handleUpdateUploadedAssetIds,
+    relocatePendingAssets: data?.id ? undefined : relocatePendingAssets,
     onClose: handleClose,
     onSubmit: (payload) => handleFormSubmit(payload, isDraft),
     projectId: activeProjectId,
@@ -413,7 +467,13 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     <Dialog open={isOpen} disablePointerDismissal onOpenChange={() => {}}>
       <DialogContent size="lg">
         {withDraftIssueWrapper ? (
-          <DraftIssueLayout {...commonIssueModalProps} changesMade={changesMade} onChange={handleFormChange} />
+          <DraftIssueLayout
+            {...commonIssueModalProps}
+            changesMade={changesMade}
+            onChange={handleFormChange}
+            onDraftCreated={bindDialogAssets}
+            isRelocatingAssets={relocationsInFlight > 0}
+          />
         ) : (
           <IssueFormRoot {...commonIssueModalProps} />
         )}
