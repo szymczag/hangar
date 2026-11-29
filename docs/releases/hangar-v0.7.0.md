@@ -21,8 +21,10 @@ not logged.
   authorization values, signed URL parameters and passwords in URLs. Logged
   objects themselves are never changed.
 - The collaboration library also writes a few plain console lines of its own
-  that bypass the logger and so are not redacted. They contain only connection
-  and document identifiers, not request headers, cookies or tokens.
+  that bypass the logger and so are not redacted. They carry error messages and
+  stack traces with connection and document identifiers and, for a failed load
+  or save, the API request's method, path and status; they do not contain
+  request headers, cookies or tokens.
 - The PDF export's own logs used to go straight to the console, outside the
   shared logger. They now go through it, as JSON, and are redacted the same
   way.

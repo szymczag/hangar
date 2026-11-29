@@ -469,8 +469,10 @@ query string, the status, the timing and the `user-agent`, `content-type`,
 `content-length` and `x-request-id` headers, and every entry the `live` server
 writes through its logger, including the PDF export's, is scrubbed of
 credentials before it is written. A few plain console lines from the
-collaboration library bypass the logger; they contain only connection and
-document identifiers.
+collaboration library bypass the logger. They carry error messages and stack
+traces with connection and document identifiers and, for a failed load or
+save, the API request's method, path and status; they do not contain request
+headers, cookies or tokens.
 Up to 0.7.0-rc.1, the `live` pods logged each request's full headers,
 including the session cookie and the secret key the `api` sends, and its query
 string. Logs written before the upgrade are not rewritten: treat the `live`
