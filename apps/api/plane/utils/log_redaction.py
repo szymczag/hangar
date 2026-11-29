@@ -5,14 +5,22 @@
 """Credential redaction for request logs and the API activity log.
 
 Pure functions, no Django imports, so they can be unit tested on plain values.
-The rules match the live server's logger (``packages/logger/src/redact.ts``):
+The rules follow the live server's logger (``packages/logger/src/redact.ts``):
 
 * a header is a credential when its name contains cookie, auth, session, token,
-  secret, password, passwd, csrf, xsrf, credential or signature, or ends in key;
-* a query or JSON key is a credential when it is a credential header name,
-  contains cookie, authorization, csrf, xsrf, sessionid or credential, ends in
-  token, secret, secret key, private key, password, passwd, API key or
-  signature, or is exactly ``code`` or ``otp`` (sign-in and invitation codes).
+  secret, password, passwd, passphrase, jwt, csrf, xsrf, credential or
+  signature, or ends in key or pwd;
+* a query or JSON key is a credential when it is a credential header name;
+  contains cookie, authorization, csrf, xsrf, sessionid, credential, password,
+  passwd, passphrase, secret or jwt; ends in token, private key, API key,
+  access key, signature, pwd or otp; or is one of the sign-in and invitation
+  code names (``code``, ``magic_code``, ``invite_code`` and the like);
+* the value of a URL key (``next``, ``next_path``, ``redirect``, ``return_to``,
+  ``callback``, ``url``) keeps its URL with credential query values redacted.
+
+A bare ``key`` is not a credential: the public API uses it for estimate points
+and attachment object names. A bare suffix ``code`` is not either, as it would
+take ``reaction_code``, ``country_code`` and error codes.
 
 Names are compared lower-cased with everything but letters and digits removed,
 so ``X-CSRFToken``, ``x_csrf_token`` and ``xCsrfToken`` are the same name.
@@ -21,7 +29,7 @@ its input and stops at a fixed node budget and depth.
 """
 
 import json
-from urllib.parse import unquote_plus
+from urllib.parse import quote, unquote_plus
 
 REDACTED = "[REDACTED]"
 TRUNCATED = "[Truncated]"
@@ -52,11 +60,14 @@ _HEADER_NAME_PARTS = (
     "secret",
     "password",
     "passwd",
+    "passphrase",
+    "jwt",
     "csrf",
     "xsrf",
     "credential",
     "signature",
 )
+_HEADER_NAME_SUFFIXES = ("key", "pwd")
 
 _SENSITIVE_HEADER_NAMES = frozenset(
     {
@@ -72,21 +83,73 @@ _SENSITIVE_HEADER_NAMES = frozenset(
     }
 )
 
-_KEY_PARTS = ("cookie", "authorization", "csrf", "xsrf", "sessionid", "credential")
-_KEY_SUFFIXES = (
-    "token",
-    "secret",
-    "secretkey",
-    "privatekey",
+_KEY_PARTS = (
+    "cookie",
+    "authorization",
+    "csrf",
+    "xsrf",
+    "sessionid",
+    "credential",
     "password",
     "passwd",
-    "apikey",
-    "signature",
+    "passphrase",
+    "secret",
+    "jwt",
 )
-_KEY_EXACT = frozenset({"code", "otp"})
+_KEY_SUFFIXES = (
+    "token",
+    "privatekey",
+    "apikey",
+    "accesskey",
+    "signature",
+    "pwd",
+    "otp",
+)
+_KEY_EXACT = frozenset(
+    {
+        "code",
+        "authcode",
+        "magiccode",
+        "invitecode",
+        "invitationcode",
+        "verificationcode",
+        "confirmationcode",
+        "resetcode",
+        "otpcode",
+        "totpcode",
+        "mfacode",
+        "passcode",
+        "recoverycode",
+        "backupcode",
+    }
+)
+
+# Keys whose value is a URL that may carry credentials in its query string.
+_URL_KEYS = frozenset(
+    {
+        "next",
+        "nextpath",
+        "nexturl",
+        "redirect",
+        "redirecturl",
+        "redirecturi",
+        "redirectto",
+        "returnto",
+        "returnurl",
+        "callback",
+        "callbackurl",
+        "url",
+    }
+)
 
 # Headers whose value is a URL; its query string is redacted like the request's.
 _URL_HEADERS = frozenset({"referer", "origin"})
+
+# Paths whose remainder after the prefix is a credential (the password-reset
+# routes in plane/authentication/urls.py: reset-password/<uidb64>/<token>/).
+# Used when the request did not resolve to a route, so no URL argument names
+# the token segment.
+CREDENTIAL_PATH_PREFIXES = ("/auth/reset-password/", "/auth/spaces/reset-password/")
 
 
 def _normalise(name):
@@ -98,7 +161,7 @@ def is_sensitive_header(name):
     normalised = _normalise(name)
     if normalised in _SENSITIVE_HEADER_NAMES:
         return True
-    return normalised.endswith("key") or any(part in normalised for part in _HEADER_NAME_PARTS)
+    return normalised.endswith(_HEADER_NAME_SUFFIXES) or any(part in normalised for part in _HEADER_NAME_PARTS)
 
 
 def is_sensitive_key(name):
@@ -107,6 +170,19 @@ def is_sensitive_key(name):
     if normalised in _SENSITIVE_HEADER_NAMES or normalised in _KEY_EXACT:
         return True
     return any(part in normalised for part in _KEY_PARTS) or normalised.endswith(_KEY_SUFFIXES)
+
+
+def is_url_key(name):
+    """Whether a query parameter or JSON property holds a URL to redact with ``redact_url``."""
+    return _normalise(name) in _URL_KEYS
+
+
+def _redact_url_parameter(value):
+    """Redact a percent-encoded URL parameter value; unchanged values keep their raw text."""
+    decoded = unquote_plus(value)
+    if "?" not in decoded and "#" not in decoded:
+        return value
+    return quote(redact_url(decoded), safe="/:[]@!$'()*+,;")
 
 
 def redact_query_string(query):
@@ -123,9 +199,12 @@ def redact_query_string(query):
         if index >= MAX_NODES:
             kept.append(TRUNCATED)
             break
-        name, separator, _value = part.partition("=")
-        if separator and is_sensitive_key(unquote_plus(name)):
+        name, separator, value = part.partition("=")
+        decoded_name = unquote_plus(name) if separator else ""
+        if separator and is_sensitive_key(decoded_name):
             kept.append(f"{name}={REDACTED}")
+        elif separator and is_url_key(decoded_name):
+            kept.append(f"{name}={_redact_url_parameter(value)}")
         else:
             kept.append(part)
     return "&".join(kept)
@@ -160,17 +239,22 @@ def redact_headers(headers):
 
 
 def redact_path(path, url_kwargs=None):
-    """Replace path segments captured by a credential URL argument.
+    """Replace path segments that carry a credential.
 
     ``url_kwargs`` are the resolved URL keyword arguments (``resolver_match.kwargs``);
-    for ``reset-password/<uidb64>/<token>/`` the token segment is replaced.
+    for ``reset-password/<uidb64>/<token>/`` the token segment is replaced. When
+    no argument names a credential (the path did not resolve, or resolved
+    elsewhere), everything after a CREDENTIAL_PATH_PREFIXES prefix is replaced.
     """
-    if not path or not url_kwargs:
+    if not path:
         return path
-    secrets = {str(value) for key, value in url_kwargs.items() if value and is_sensitive_key(key)}
-    if not secrets:
-        return path
-    return "/".join(REDACTED if segment in secrets else segment for segment in path.split("/"))
+    secrets = {str(value) for key, value in (url_kwargs or {}).items() if value and is_sensitive_key(key)}
+    if secrets:
+        return "/".join(REDACTED if segment in secrets else segment for segment in path.split("/"))
+    for prefix in CREDENTIAL_PATH_PREFIXES:
+        if path.startswith(prefix) and len(path) > len(prefix):
+            return f"{prefix}{REDACTED}"
+    return path
 
 
 def redact_data(value, max_depth=MAX_DEPTH, max_nodes=MAX_NODES):
@@ -197,6 +281,9 @@ def redact_data(value, max_depth=MAX_DEPTH, max_nodes=MAX_NODES):
                 if is_sensitive_key(key):
                     budget[0] -= 1
                     result[key] = REDACTED
+                elif isinstance(item, str) and is_url_key(key):
+                    budget[0] -= 1
+                    result[key] = redact_url(item)
                 else:
                     result[key] = walk(item, depth + 1)
             return result

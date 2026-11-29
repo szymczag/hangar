@@ -99,13 +99,47 @@ class TestKeyRules:
             "code",
             "otp",
             "cookie",
+            "password1",
+            "password_confirm",
+            "secret_value",
+            "access_key",
+            "AWS_ACCESS_KEY",
+            "magic_code",
+            "invite_code",
+            "totp",
+            "mfa_otp",
+            "jwt",
+            "id_jwt_payload",
+            "pwd",
+            "user_pwd",
+            "passphrase",
+            "key_passphrase",
         ],
     )
     def test_credential_keys(self, name):
         assert is_sensitive_key(name)
 
     @pytest.mark.parametrize(
-        "name", ["search", "name", "description", "per_page", "cursor", "country_code", "token_count", "keys"]
+        "name",
+        [
+            "search",
+            "name",
+            "description",
+            "per_page",
+            "cursor",
+            "token_count",
+            "keys",
+            # Fields of the public API that are plain identifiers.
+            "key",
+            "external_id",
+            "external_source",
+            "reaction_code",
+            "country_code",
+            "error_code",
+            "status_code",
+            "unicode",
+            "logo_props",
+        ],
     )
     def test_ordinary_keys(self, name):
         assert not is_sensitive_key(name)
@@ -119,6 +153,12 @@ class TestQueryString:
     def test_matches_encoded_names(self):
         assert redact_query_string("%74oken=abc&access%5Ftoken=x&a+b=c") == (
             f"%74oken={REDACTED}&access%5Ftoken={REDACTED}&a+b=c"
+        )
+
+    def test_url_parameters_keep_their_url(self):
+        query = "next_path=%2Finvitations%3Ftoken%3Dabc%26tab%3D2&redirect=https%3A%2F%2Fx.test%2Fok&search=a"
+        assert redact_query_string(query) == (
+            "next_path=/invitations%3Ftoken%3D[REDACTED]%26tab%3D2&redirect=https%3A%2F%2Fx.test%2Fok&search=a"
         )
 
     def test_empty_and_bare_parameters(self):
@@ -145,6 +185,19 @@ class TestPath:
             == f"/auth/reset-password/MQ/{REDACTED}/"
         )
 
+    @pytest.mark.parametrize(
+        "path, expected",
+        [
+            ("/auth/reset-password/MQ/abc-123", f"/auth/reset-password/{REDACTED}"),
+            ("/auth/reset-password/MQ/abc-123/extra/", f"/auth/reset-password/{REDACTED}"),
+            ("/auth/spaces/reset-password/MQ/abc-123/", f"/auth/spaces/reset-password/{REDACTED}"),
+            ("/auth/reset-password/", "/auth/reset-password/"),
+            ("/auth/forgot-password/", "/auth/forgot-password/"),
+        ],
+    )
+    def test_unresolved_reset_paths_fall_back_to_the_prefix(self, path, expected):
+        assert redact_path(path, None) == expected
+
     def test_keeps_paths_without_credential_arguments(self):
         path = "/api/v1/workspaces/acme/projects/5/"
         assert redact_path(path, {"slug": "acme", "project_id": "5"}) == path
@@ -167,18 +220,23 @@ class TestRedactData:
             "settings": {"token": REDACTED},
         }
 
+    def test_url_values_keep_their_url(self):
+        data = {"url": "https://x.test/doc?sig=1&X-Amz-Signature=abc#frag", "next": 5, "title": "a?token=b"}
+        assert redact_data(data) == {
+            "url": f"https://x.test/doc?sig=1&X-Amz-Signature={REDACTED}",
+            "next": 5,
+            "title": "a?token=b",
+        }
+
     def test_depth_limit(self):
         data = current = {}
         for _ in range(MAX_DEPTH + 5):
             current["child"] = {}
             current = current["child"]
-        result = redact_data(data)
-        depth = 0
-        while isinstance(result, dict):
-            result = result["child"]
-            depth += 1
-        assert result == TRUNCATED
-        assert depth == MAX_DEPTH
+        expected = TRUNCATED
+        for _ in range(MAX_DEPTH):
+            expected = {"child": expected}
+        assert redact_data(data) == expected
 
     def test_cycle_ends_at_depth_limit(self):
         data = {"name": "loop"}
@@ -231,12 +289,16 @@ class TestRedactBody:
         assert "secret" not in stored
 
     def test_size_cap(self):
-        body = json.dumps({"description": "x" * (MAX_STORED_BODY_CHARS * 2), "token": "secret"}).encode()
+        # The credential comes first, so it is inside the stored part.
+        description = "x" * (MAX_STORED_BODY_CHARS * 2)
+        body = json.dumps({"token": "size-cap-secret", "description": description}).encode()
+        redacted = json.dumps({"token": REDACTED, "description": description}, separators=(",", ":"))
+
         stored = redact_body(body)
-        assert len(stored) < MAX_STORED_BODY_CHARS + 100
-        assert stored.endswith("characters]")
-        assert "...[Truncated, " in stored
-        assert "secret" not in stored
+
+        assert stored == f"{redacted[:MAX_STORED_BODY_CHARS]}...[Truncated, {len(redacted)} characters]"
+        assert stored.startswith(f'{{"token":"{REDACTED}","description":"xxx')
+        assert "size-cap-secret" not in stored
 
     def test_over_large_body_is_not_parsed(self, monkeypatch):
         def fail(*args, **kwargs):
