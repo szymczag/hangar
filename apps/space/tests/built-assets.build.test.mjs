@@ -28,8 +28,10 @@
  */
 
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { createServer } from "node:net";
 import test from "node:test";
 
 import { builtCss, missingVariantClasses } from "../../../scripts/propel/built-css.mjs";
@@ -96,6 +98,15 @@ test("a published board's HTML carries the response's nonce on every inline scri
   // TranslationProvider, which renders nothing until i18n is ready.
   const body = html.slice(html.indexOf("<body"));
   assert.match(body, /<img src="[^"]*\/assets\/logo-loader-[^"]+\.png" alt="Hangar"/);
+});
+
+test("the sign-in page's server HTML holds no credential input", async () => {
+  // The forms render only once the client knows it is not framed
+  // (components/account/sign-in-frame-gate.tsx), so neither the server render
+  // nor the hydration pass can put a password field inside another site's frame.
+  const { response, html } = await render("/?next_path=/issues/0123456789abcdef0123456789abcdef");
+  assert.equal(response.status, 200);
+  assert.doesNotMatch(html, /<input\b/i);
 });
 
 test("each response gets a nonce of its own", async () => {
@@ -186,13 +197,29 @@ test("a board follows HANGAR_SPACE_FRAME_ANCESTORS", async () => {
   ]);
 });
 
-test("pages that are not boards keep X-Frame-Options whatever the list", async () => {
+test("pages that are not boards may be framed by this instance only, whatever the list", async () => {
+  // Their policy's frame-ancestors is 'self' ('none' for 'none'), so the list
+  // a board is embedded under never lets another site frame the sign-in page.
   await assertFrameOptions([
-    [LIST, "/", "SAMEORIGIN", LIST],
-    [LIST, "/no/such/page/here", "SAMEORIGIN", LIST],
-    [LIST, "/issues/0123456789abcdef0123456789abcdef/extra", "SAMEORIGIN", LIST],
+    [LIST, "/", "SAMEORIGIN", "'self'"],
+    [LIST, "/no/such/page/here", "SAMEORIGIN", "'self'"],
+    [LIST, "/issues/0123456789abcdef0123456789abcdef/extra", "SAMEORIGIN", "'self'"],
+    ["https://intranet.example", "/", "SAMEORIGIN", "'self'"],
+    ["'self'", "/", "SAMEORIGIN", "'self'"],
     ["'none'", "/", "DENY", "'none'"],
   ]);
+});
+
+test("each document sends one policy", async () => {
+  await withEnv({ HANGAR_SPACE_FRAME_ANCESTORS: LIST }, async () => {
+    for (const path of ["/", BOARD]) {
+      // oxlint-disable-next-line no-await-in-loop -- each render reads the variables set for it
+      const { response } = await render(path);
+      const policies = response.headers.get("content-security-policy").split(/,\s*(?=default-src)/);
+      assert.equal(policies.length, 1, path);
+      assert.equal(policies[0].match(/frame-ancestors/g).length, 1, path);
+    }
+  });
 });
 
 test("a board that ends in an error boundary is not embeddable", async () => {
@@ -202,6 +229,7 @@ test("a board that ends in an error boundary is not embeddable", async () => {
     const { response } = await render(BOARD, { method: "POST", body: new URLSearchParams({ a: "b" }) });
     assert.equal(response.status, 405);
     assertBaseline(response, "POST board");
+    assert.match(response.headers.get("content-security-policy"), /frame-ancestors 'self';/);
   });
 });
 
@@ -209,7 +237,7 @@ test("under a report-only policy a board keeps SAMEORIGIN unless the list is 'no
   await assertFrameOptions(
     [
       [LIST, BOARD, "SAMEORIGIN", LIST],
-      [LIST, "/", "SAMEORIGIN", LIST],
+      [LIST, "/", "SAMEORIGIN", "'self'"],
       ["'none'", BOARD, "DENY", "'none'"],
     ],
     { HANGAR_CSP_REPORT_ONLY: "true" }
@@ -224,8 +252,58 @@ test("HANGAR_SPACE_FRAME_ANCESTORS is normalised before it is mapped", async () 
     ["'none'  'none'", "/", "DENY", "'none'"],
     ["   ", BOARD, "SAMEORIGIN", "'self'"],
     ["'SELF'   https://intranet.example", BOARD, null, LIST],
-    ["'none' https://intranet.example", "/", "SAMEORIGIN", "'none' https://intranet.example"],
+    ["'self' HTTPS://Intranet.Example", BOARD, null, LIST],
   ]);
+});
+
+// Values that are not a list of 'self', 'none' (alone) or https origins.
+const INVALID_FRAME_ANCESTORS = [
+  "'self'; script-src *",
+  "https://intranet.example;report-uri https://elsewhere.example",
+  "https://intranet.example, https://elsewhere.example",
+  "'self'\r\nSet-Cookie: injected=1",
+  // A NUL cannot reach the environment; a vertical tab is not CSP whitespace.
+  "'self' https://intranet.example\u000b",
+  "'unsafe-inline'",
+  '"self"',
+  "http://intranet.example",
+  "https://intranet.example/embed",
+  "*",
+  "'none' https://intranet.example",
+];
+
+test("an invalid HANGAR_SPACE_FRAME_ANCESTORS is replaced by 'self' and logged", async () => {
+  const warnings = [];
+  const warn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(" "));
+  try {
+    for (const ancestors of INVALID_FRAME_ANCESTORS) {
+      // oxlint-disable-next-line no-await-in-loop -- each render reads the variables set for it
+      await withEnv({ HANGAR_SPACE_FRAME_ANCESTORS: ancestors }, async () => {
+        for (const path of [BOARD, "/", `${BOARD}.data`]) {
+          // oxlint-disable-next-line no-await-in-loop -- as above
+          const { response } = await render(path);
+          const label = `${JSON.stringify(ancestors)} ${path}`;
+          assert.equal(response.headers.get("x-frame-options"), "SAMEORIGIN", label);
+          assert.equal(response.headers.get("set-cookie"), null, label);
+          const policy = response.headers.get("content-security-policy");
+          if (!path.endsWith(".data")) {
+            assert.equal(/frame-ancestors ([^;]+)/.exec(policy)?.[1], "'self'", label);
+            assert.doesNotMatch(policy, /intranet|elsewhere|unsafe-inline|script-src \*|injected/, label);
+          }
+          for (const [name, value] of response.headers) {
+            assert.doesNotMatch(value, /[\r\n]/, `${label}: ${name}`);
+            assert.ok(!value.includes("\u0000"), `${label}: ${name}`);
+          }
+        }
+      });
+    }
+  } finally {
+    console.warn = warn;
+  }
+  const logged = warnings.filter((line) => line.includes("HANGAR_SPACE_FRAME_ANCESTORS is invalid"));
+  assert.equal(logged.length, INVALID_FRAME_ANCESTORS.length, "one warning per distinct value");
+  for (const line of logged) assert.doesNotMatch(line, /[^\x20-\x7e]/, line);
 });
 
 test("data requests send SAMEORIGIN, or DENY for 'none', and keep the single-fetch headers", async () => {
@@ -247,6 +325,89 @@ test("data requests send SAMEORIGIN, or DENY for 'none', and keep the single-fet
     assert.equal(response.headers.get("x-remix-response"), "yes");
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
     assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+  });
+});
+
+// The files react-router-serve answers from disk never reach entry.server.tsx;
+// app/static-file-headers.server.ts adds the two headers that apply to them,
+// in the server every deployment runs, without touching the cache headers.
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+
+async function withServe(fn) {
+  const port = await freePort();
+  const serve = spawn(
+    process.execPath,
+    [
+      new URL("node_modules/@react-router/serve/bin.cjs", SPACE).pathname,
+      new URL("build/server/index.js", SPACE).pathname,
+    ],
+    { cwd: new URL(".", SPACE), env: { ...process.env, PORT: String(port), HOST: "127.0.0.1" }, stdio: "pipe" }
+  );
+  let output = "";
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`react-router-serve did not start: ${output}`)), 30_000);
+      const onData = (chunk) => {
+        output += chunk;
+        if (output.includes("[react-router-serve]")) {
+          clearTimeout(timer);
+          resolve();
+        }
+      };
+      serve.stdout.on("data", onData);
+      serve.stderr.on("data", onData);
+      serve.once("exit", (code) => {
+        clearTimeout(timer);
+        reject(new Error(`react-router-serve exited with ${code}: ${output}`));
+      });
+    });
+    return await fn(`http://127.0.0.1:${port}`);
+  } finally {
+    serve.kill("SIGTERM");
+  }
+}
+
+test("static files from react-router-serve send nosniff and Referrer-Policy, keeping their cache headers", async () => {
+  const build = await import(new URL("build/server/index.js", SPACE).href);
+  const base = build.basename ?? "/";
+  const asset = readdirSync(new URL("build/client/assets/", SPACE)).find((name) => name.endsWith(".js"));
+  assert.ok(asset, "the client build has JavaScript assets");
+  await withServe(async (origin) => {
+    for (const method of ["GET", "HEAD"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one server, sequential requests
+      const response = await fetch(`${origin}${base}assets/${asset}`, { method });
+      assert.equal(response.status, 200, method);
+      assert.equal(response.headers.get("x-content-type-options"), "nosniff", method);
+      assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin", method);
+      assert.equal(response.headers.get("cache-control"), "public, max-age=31536000, immutable", method);
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      await response.arrayBuffer();
+    }
+    // Other files of the client build, served without the immutable cache.
+    const manifest = await fetch(`${origin}${base}site.webmanifest.json`);
+    assert.equal(manifest.status, 200);
+    assert.equal(manifest.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(manifest.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+    assert.equal(manifest.headers.get("cache-control"), "public, max-age=0");
+    await manifest.arrayBuffer();
+    // Pages and data still get each header once, from the entry.
+    for (const path of ["", "issues/0123456789abcdef0123456789abcdef", "no/such/page", "assets/missing.js"]) {
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      const page = await fetch(`${origin}${base}${path}`);
+      assert.equal(page.headers.get("x-content-type-options"), "nosniff", path);
+      assert.equal(page.headers.get("referrer-policy"), "strict-origin-when-cross-origin", path);
+      assert.ok(page.headers.get("content-security-policy"), path);
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      await page.arrayBuffer();
+    }
   });
 });
 

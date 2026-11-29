@@ -89,9 +89,24 @@ have required `'wasm-unsafe-eval'`.
   `Referrer-Policy: strict-origin-when-cross-origin`,
   `Strict-Transport-Security: max-age=31536000; includeSubDomains`,
   `X-XSS-Protection: 0`), whichever route matched.
-  `HANGAR_SPACE_FRAME_ANCESTORS` is normalised first (split on whitespace,
-  quoted keywords lowercased, repeats dropped; empty means `'self'`), and the
-  policy carries the normalised list. `X-Frame-Options` is then:
+  `HANGAR_SPACE_FRAME_ANCESTORS` is parsed first (`app/frame-ancestors.ts`):
+  split on ASCII whitespace, each token must be printable ASCII and then
+  `'self'`, `'none'` or an `https://host[:port]` origin with a port from 1 to
+  65535 (a `*.` wildcard label needs at least two labels after it, and the
+  domain after it must be one the operator controls, since every host under it
+  may frame boards), `'none'` only on its own; keywords, scheme and host are
+  lowercased and repeats dropped; empty means `'self'`. The Helm schema
+  (`contentSecurityPolicy.spaceFrameAncestors`) is stricter, so the runtime
+  accepts a superset of the schema's grammar. A value with any other
+  token -- a semicolon, comma, other quote, control or non-ASCII character,
+  path, or another scheme -- is ignored as a whole: `'self'` applies and the
+  server logs one warning per distinct value, at startup for the value it
+  starts with, naming up to ten rejected tokens. The parse of the current
+  value is reused across responses. The header is rebuilt from the
+  accepted tokens, so nothing else of the raw value is sent. A board's policy
+  carries the list; every other page's policy has `frame-ancestors 'self'`
+  (`'none'` when the list is `'none'`), so a list of embedding origins never
+  applies to the sign-in page. `X-Frame-Options` is then:
   - `DENY` on every response when the list is `'none'` alone;
   - on a board document (`app/embeddable-routes.ts`: the deepest matched route
     of a document that rendered without an error) under an enforced policy,
@@ -102,11 +117,30 @@ have required `'wasm-unsafe-eval'`.
     boards under `HANGAR_CSP_REPORT_ONLY=true`, whose `frame-ancestors`
     browsers do not enforce.
 
+  A board framed by another site opens sign-in in a new browsing context
+  (`target` `_blank`, `noopener,noreferrer`) instead of navigating its frame
+  there (`helpers/sign-in-navigation.ts`). Client-side navigation inside a
+  framed board loads no new document, so `frame-ancestors` is not applied to
+  it; the sign-in view itself (`components/account/sign-in-frame-gate.tsx`)
+  renders no credential input when framed, only an action that opens sign-in
+  in a new tab, and renders nothing on the server or during hydration, before
+  it knows. A sandboxed embedding `<iframe>` needs `allow-popups` and
+  `allow-popups-to-escape-sandbox` for that tab to open unsandboxed.
+
   The all-in-one image's Caddy removes `Strict-Transport-Security` from space's
-  responses, as it leaves it out for web and admin. Responses that do not pass
-  through the entry carry none of these headers: files under `/spaces/assets/`
-  (served by `react-router-serve` before the request handler), redirects from a
-  server loader or action (space has none; its redirects run in client
+  responses, as it leaves it out for web and admin. Files `react-router-serve`
+  answers from the client build before the request handler (`/spaces/assets/*`,
+  favicons, the web manifest) get `X-Content-Type-Options: nosniff` and
+  `Referrer-Policy: strict-origin-when-cross-origin` from
+  `app/static-file-headers.server.ts`, which sets them on Node's
+  `http.server.request.start` diagnostics channel for a GET or HEAD of a file
+  that exists in the build; their `Cache-Control` (immutable for one year under
+  `assets/`) is unchanged. The subscriber never throws (Node would turn an
+  exception there into an uncaught one); on an error it skips the headers and
+  logs the first error. This is in the space process, so Compose, the
+  all-in-one image and the Helm chart need no proxy configuration for it.
+  Responses that pass through neither carry none of these headers: redirects
+  from a server loader or action (space has none; its redirects run in client
   loaders), 204 and 304 responses, React Router's last-resort 500 and
   `/__manifest`.
 
@@ -126,7 +160,7 @@ All variables are optional.
 | `HANGAR_CSP_MEDIA_SRC`         | –                  | Extra media origins, normally object storage.                                                                                                    |
 | `HANGAR_CSP_FRAME_SRC`         | `'none'`           | Origins that may be framed inside the application, such as a changelog page.                                                                     |
 | `HANGAR_CSP_FORM_ACTION`       | –                  | Extra form targets, for an API on another origin.                                                                                                |
-| `HANGAR_SPACE_FRAME_ANCESTORS` | `'self'`           | space only: who may embed a published board; other space pages send `X-Frame-Options: SAMEORIGIN`.                                               |
+| `HANGAR_SPACE_FRAME_ANCESTORS` | `'self'`           | space only: who may embed a published board (`'self'`, `'none'` alone, or https origins); other space pages are framed by this instance only.    |
 | `HANGAR_CSP_TRUSTED_TYPES`     | `report`           | `report` sends the Trusted Types policy below report-only; `enforce` enforces it and makes the pages' default policy sanitize; `off` removes it. |
 
 The Helm chart sets these from `contentSecurityPolicy.*` in `values.yaml` and adds
@@ -223,7 +257,8 @@ for you:
   `HANGAR_CSP_MEDIA_SRC`). The Helm chart does this for object storage.
 - **Framing.** The web app and the console cannot be framed; a published
   board only by the instance itself unless `HANGAR_SPACE_FRAME_ANCESTORS` says
-  otherwise.
+  otherwise, and every other space page only by the instance itself. An invalid
+  `HANGAR_SPACE_FRAME_ANCESTORS` is logged and treated as `'self'`.
 - **A proxy that adds its own policy** narrows this one; remove it.
 
 ### Verification
