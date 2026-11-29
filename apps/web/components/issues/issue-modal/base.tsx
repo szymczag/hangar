@@ -193,11 +193,13 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   };
 
   /**
-   * Moves the dialog's pending images into the project it was switched to, so
-   * they can bind there. Returns the src replacements for the form to apply.
+   * Copies the dialog's pending images into the project it was switched to, so
+   * they can bind there. Returns the src replacements for the form to apply and
+   * ``apply``, which records the copies; the form calls it only together with
+   * the replacements, so the description and the bind list never disagree.
    */
   const relocatePendingAssets = async (html: string, toProjectId: string) => {
-    if (!workspaceSlug) return {};
+    if (!workspaceSlug) return { replacements: {}, apply: () => {} };
     const snapshot = uploadedAssets;
     const { assets, replacements } = await relocatePendingEditorAssets({
       assets: snapshot,
@@ -213,9 +215,10 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
           })
         ).asset_id,
     });
+    const before = new Set(snapshot);
     // Keep anything uploaded while the copies were being made.
-    setUploadedAssets((prev) => [...assets, ...prev.filter((asset) => !snapshot.includes(asset))]);
-    return replacements;
+    const apply = () => setUploadedAssets((prev) => [...assets, ...prev.filter((asset) => !before.has(asset))]);
+    return { replacements, apply };
   };
 
   const handleCreateIssue = async (

@@ -65,7 +65,10 @@ export interface IssueFormProps {
    * Moves the create dialog's pending images into the project it was switched
    * to and returns the src replacements to apply to the description.
    */
-  relocatePendingAssets?: (html: string, toProjectId: string) => Promise<Record<string, string | null>>;
+  relocatePendingAssets?: (
+    html: string,
+    toProjectId: string
+  ) => Promise<{ replacements: Record<string, string | null>; apply: () => void }>;
   onCreateMoreToggleChange: (value: boolean) => void;
   onChange?: (formData: Partial<TIssue> | null) => void;
   onClose: () => void;
@@ -188,25 +191,34 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     // A pending image binds only in the project it was uploaded to. When the
     // project changes, copy the images the description shows into the new one
     // and re-point them, or drop those that cannot be copied.
+    // A copy superseded by another project change (or by closing the dialog) is
+    // dropped whole: neither the description nor the bind list takes it, and the
+    // next change copies from the images the description still shows.
+    let cancelled = false;
     const fromProjectId = previousProjectIdRef.current;
     previousProjectIdRef.current = projectId;
     if (relocatePendingAssets && fromProjectId && projectId && fromProjectId !== projectId) {
       const relocate = async (toProjectId: string) => {
         setIsRelocatingAssets(true);
         try {
-          const replacements = await relocatePendingAssets(getValues("description_html") ?? "", toProjectId);
-          if (Object.keys(replacements).length === 0) return;
-          const next = replaceEditorAssetSources(getValues("description_html") ?? "", replacements);
-          setValue("description_html", next);
-          editorRef.current?.setEditorValue(next);
+          const { replacements, apply } = await relocatePendingAssets(getValues("description_html") ?? "", toProjectId);
+          if (cancelled) return;
+          apply();
+          if (Object.keys(replacements).length > 0) {
+            const next = replaceEditorAssetSources(getValues("description_html") ?? "", replacements);
+            setValue("description_html", next);
+            editorRef.current?.setEditorValue(next);
+          }
         } catch (error) {
           console.error(error);
-        } finally {
-          setIsRelocatingAssets(false);
         }
+        if (!cancelled) setIsRelocatingAssets(false);
       };
       void relocate(projectId);
     }
+    return () => {
+      cancelled = true;
+    };
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
