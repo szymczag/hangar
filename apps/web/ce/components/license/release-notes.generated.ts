@@ -11,13 +11,13 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.7.0",
+  version: "0.8.0-rc.1",
   highlights: [
-    "The live server's request logs no longer contain cookies, credential headers or query strings.",
-    "Behaviour change: editor links now accept only http, https, mailto and tel addresses.",
-    "Hovering a link no longer writes inline event handlers into the page.",
-    "The PDF export checks what it is asked for and what it prints, and draws emoji from a bundled font.",
-    "The legacy component libraries leave the code base.",
+    "Spaces sends the web app's security headers, and other sites may frame only its boards.",
+    "Behaviour change: the list of sites that may embed a published board is now validated.",
+    "The API request and activity logs no longer keep credentials, query strings or response bodies.",
+    "An image pasted before its work item exists is visible only to its uploader until it is bound.",
+    "Pasting or dropping an image into the create work item and intake dialogs works.",
   ],
   upstream: {
     version: "1.4.3",
