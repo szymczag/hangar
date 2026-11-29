@@ -6,6 +6,7 @@
 
 import json
 import time
+from urllib.parse import quote
 
 import pytest
 
@@ -15,6 +16,7 @@ from plane.utils.log_redaction import (
     MAX_NODES,
     MAX_PARSE_BYTES,
     MAX_STORED_BODY_CHARS,
+    MAX_URL_VALUE_CHARS,
     REDACTED,
     TRUNCATED,
     is_sensitive_header,
@@ -161,6 +163,33 @@ class TestQueryString:
             "next_path=/invitations%3Ftoken%3D[REDACTED]%26tab%3D2&redirect=https%3A%2F%2Fx.test%2Fok&search=a"
         )
 
+    def test_url_inside_a_url_value_is_opaque(self):
+        query = "next=" + quote("/a?next=/b?token=inner&token=outer", safe="")
+        assert redact_query_string(query) == "next=" + quote(
+            f"/a?next=/b?token=inner&token={REDACTED}", safe="/:[]@!$'()*+,;"
+        )
+
+    def test_url_userinfo(self):
+        assert redact_url("https://ada:pw@host.test:8080/p?x=1") == f"https://{REDACTED}@host.test:8080/p?x=1"
+        assert redact_url("https://host.test/p?u=a@b") == "https://host.test/p?u=a@b"
+        assert redact_query_string("next=https%3A%2F%2Fada%3Apw%40host.test%2Fa") == (
+            f"next=https://{REDACTED}@host.test/a"
+        )
+
+    @pytest.mark.parametrize(
+        "value", ["%2Finv%253Ftoken%253Dabc", "%2Finv%3Fnext%3D%252Fx%253Ftoken%253Dabc", "%2Fa%2523b"]
+    )
+    def test_value_still_encoded_after_one_decode_is_redacted(self, value):
+        assert redact_query_string(f"next={value}&search=a") == f"next={REDACTED}&search=a"
+
+    def test_long_url_value_is_a_marker(self):
+        value = "%2Fx%3Fnext%3D" * 200
+        assert len(value) > MAX_URL_VALUE_CHARS
+        assert redact_query_string(f"next={value}") == f"next=[URL, {len(value)} characters]"
+        assert redact_url("https://x.test/?" + "a" * MAX_URL_VALUE_CHARS) == (
+            f"[URL, {len('https://x.test/?') + MAX_URL_VALUE_CHARS} characters]"
+        )
+
     def test_empty_and_bare_parameters(self):
         assert redact_query_string("") == ""
         assert redact_query_string(None) == ""
@@ -191,6 +220,9 @@ class TestPath:
             ("/auth/reset-password/MQ/abc-123", f"/auth/reset-password/{REDACTED}"),
             ("/auth/reset-password/MQ/abc-123/extra/", f"/auth/reset-password/{REDACTED}"),
             ("/auth/spaces/reset-password/MQ/abc-123/", f"/auth/spaces/reset-password/{REDACTED}"),
+            ("//auth/reset-password/MQ/abc-123/", f"/auth/reset-password/{REDACTED}"),
+            ("/Auth/Reset-Password/MQ/abc-123/", f"/auth/reset-password/{REDACTED}"),
+            ("/auth//spaces//reset-password//MQ/abc-123", f"/auth/spaces/reset-password/{REDACTED}"),
             ("/auth/reset-password/", "/auth/reset-password/"),
             ("/auth/forgot-password/", "/auth/forgot-password/"),
         ],
@@ -323,3 +355,48 @@ class TestRedactBody:
         assert '"s"' not in stored
         assert stored.startswith(f'[{{"token":"{REDACTED}","n":0}}')
         assert len(stored) < MAX_STORED_BODY_CHARS + 100
+
+    def test_deeply_nested_url_values_at_the_parse_limit_are_fast(self):
+        nested = "https://x.test/?token=deep-secret&next=" + "https://x.test/?next=" * 95
+        assert len(nested) < MAX_URL_VALUE_CHARS
+        items = []
+        while len(json.dumps(items)) < MAX_PARSE_BYTES - 2 * len(nested) - 100:
+            items.append({"url": nested, "next": "https://x.test/?next=" * 200})
+        body = json.dumps(items).encode()
+        assert len(body) < MAX_PARSE_BYTES
+
+        started = time.monotonic()
+        stored = redact_body(body)
+        elapsed = time.monotonic() - started
+
+        assert elapsed < 0.5, elapsed
+        assert "deep-secret" not in stored
+
+
+@pytest.mark.unit
+class TestBoundedURLWork:
+    def test_deeply_nested_query_is_fast_and_bounded(self):
+        query = "&".join(["next=" + "%2Fx%3Fnext%3D" * 140 + "%2Fx%3Ftoken%3Dq"] * 500)
+        assert len(query) > 512 * 1024
+        started = time.monotonic()
+        result = redact_query_string(query)
+        elapsed = time.monotonic() - started
+        assert elapsed < 0.5, elapsed
+        # One level is parsed; the URL nested in it is opaque, so nothing changes.
+        assert result == query
+
+    def test_one_mebibyte_nested_query_value(self):
+        query = "next=" + "%2Fx%3Fnext%3D" * 75_000
+        assert len(query) > MAX_PARSE_BYTES
+        started = time.monotonic()
+        assert redact_query_string(query) == f"next=[URL, {len(query) - 5} characters]"
+        assert time.monotonic() - started < 0.5
+
+    def test_deeply_nested_referer(self):
+        referer = "https://app.test/login?" + "next=/x?" * 300 + "token=r"
+        started = time.monotonic()
+        redacted = redact_headers({"Referer": referer[:MAX_URL_VALUE_CHARS]})
+        long = redact_headers({"Referer": referer * 50})
+        assert time.monotonic() - started < 0.5
+        assert redacted["Referer"].startswith("https://app.test/login?next=/x?")
+        assert long["Referer"] == f"[URL, {len(referer) * 50} characters]"

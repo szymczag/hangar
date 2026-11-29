@@ -16,7 +16,10 @@ The rules follow the live server's logger (``packages/logger/src/redact.ts``):
   access key, signature, pwd or otp; or is one of the sign-in and invitation
   code names (``code``, ``magic_code``, ``invite_code`` and the like);
 * the value of a URL key (``next``, ``next_path``, ``redirect``, ``return_to``,
-  ``callback``, ``url``) keeps its URL with credential query values redacted.
+  ``callback``, ``url``) keeps its URL with userinfo and credential query
+  values redacted, one level deep: a URL parameter inside it is opaque text.
+  A URL value over 2 KiB is a marker; a query value still encoded after one
+  decode is redacted whole.
 
 A bare ``key`` is not a credential: the public API uses it for estimate points
 and attachment object names. A bare suffix ``code`` is not either, as it would
@@ -24,8 +27,9 @@ take ``reaction_code``, ``country_code`` and error codes.
 
 Names are compared lower-cased with everything but letters and digits removed,
 so ``X-CSRFToken``, ``x_csrf_token`` and ``xCsrfToken`` are the same name.
-Nothing here uses a regular expression; every function does work linear in
-its input and stops at a fixed node budget and depth.
+Nothing here uses a regular expression or recurses beyond the JSON depth
+limit; every function does work linear in its input and stops at a fixed node
+budget and depth.
 """
 
 import json
@@ -145,11 +149,20 @@ _URL_KEYS = frozenset(
 # Headers whose value is a URL; its query string is redacted like the request's.
 _URL_HEADERS = frozenset({"referer", "origin"})
 
-# Paths whose remainder after the prefix is a credential (the password-reset
-# routes in plane/authentication/urls.py: reset-password/<uidb64>/<token>/).
-# Used when the request did not resolve to a route, so no URL argument names
-# the token segment.
-CREDENTIAL_PATH_PREFIXES = ("/auth/reset-password/", "/auth/spaces/reset-password/")
+# Path segments followed by a credential (the password-reset routes in
+# plane/authentication/urls.py: auth/reset-password/<uidb64>/<token>/ and
+# auth/spaces/reset-password/...). Used when the request did not resolve to a
+# route, so no URL argument names the token segment.
+CREDENTIAL_PATH_SEGMENTS = frozenset({"reset-password"})
+
+# Longest URL value that is parsed. Longer values are stored as a marker; a
+# redirect or link URL is far shorter, and the bound keeps the work per value
+# small whatever the body holds.
+MAX_URL_VALUE_CHARS = 2048
+
+# Escapes that, still present after one decode, mean a value was encoded more
+# than once; such a value is redacted whole rather than decoded again.
+_ENCODED_SEPARATORS = ("%25", "%3f", "%3d", "%26", "%23")
 
 
 def _normalise(name):
@@ -177,19 +190,39 @@ def is_url_key(name):
     return _normalise(name) in _URL_KEYS
 
 
+def _still_encoded(text):
+    """Whether text still carries an encoded percent sign or query separator after one decode."""
+    lowered = text.lower()
+    return any(escape in lowered for escape in _ENCODED_SEPARATORS)
+
+
 def _redact_url_parameter(value):
-    """Redact a percent-encoded URL parameter value; unchanged values keep their raw text."""
+    """Redact a percent-encoded URL parameter value of the request's own query string.
+
+    The value is decoded once and its URL redacted at a single level; a value
+    that is too long, or still encoded after that one decode, is replaced
+    whole. A value with nothing to redact keeps its raw text.
+    """
+    if len(value) > MAX_URL_VALUE_CHARS:
+        return _url_marker(len(value))
     decoded = unquote_plus(value)
-    if "?" not in decoded and "#" not in decoded:
+    if _still_encoded(decoded):
+        return REDACTED
+    redacted = redact_url(decoded)
+    if redacted == decoded:
         return value
-    return quote(redact_url(decoded), safe="/:[]@!$'()*+,;")
+    return quote(redacted, safe="/:[]@!$'()*+,;")
 
 
-def redact_query_string(query):
+def redact_query_string(query, nested=False):
     """Return a raw query string with the values of credential parameters replaced.
 
     Other parameters keep their raw text, so the result reads like the original.
-    Parameter names are matched after percent and plus decoding.
+    Parameter names are matched after percent and plus decoding. In the
+    request's own query string (``nested`` false) the value of a URL parameter
+    is redacted one level down; inside a URL value (``nested`` true) it is
+    kept as opaque text and never parsed again, so the work stays linear and
+    nothing recurses.
     """
     if not query:
         return query or ""
@@ -203,22 +236,50 @@ def redact_query_string(query):
         decoded_name = unquote_plus(name) if separator else ""
         if separator and is_sensitive_key(decoded_name):
             kept.append(f"{name}={REDACTED}")
-        elif separator and is_url_key(decoded_name):
+        elif separator and not nested and is_url_key(decoded_name):
             kept.append(f"{name}={_redact_url_parameter(value)}")
         else:
             kept.append(part)
     return "&".join(kept)
 
 
+def _url_marker(length):
+    return f"[URL, {length} characters]"
+
+
+def _redact_userinfo(url):
+    scheme, separator, rest = url.partition("://")
+    if not separator:
+        return url
+    authority_end = len(rest)
+    for delimiter in "/?#":
+        position = rest.find(delimiter)
+        if position != -1 and position < authority_end:
+            authority_end = position
+    authority = rest[:authority_end]
+    if "@" not in authority:
+        return url
+    host = authority.rpartition("@")[2]
+    return f"{scheme}://{REDACTED}@{host}{rest[authority_end:]}"
+
+
 def redact_url(url):
-    """Redact the query string of a URL and drop its fragment."""
+    """Redact a URL value: userinfo, credential query values, and the fragment.
+
+    Single level: a URL parameter inside it is kept as opaque text, not parsed
+    again. A URL longer than MAX_URL_VALUE_CHARS is replaced by a marker
+    without being parsed.
+    """
     if not url:
         return url
-    url = str(url).partition("#")[0]
+    url = str(url)
+    if len(url) > MAX_URL_VALUE_CHARS:
+        return _url_marker(len(url))
+    url = _redact_userinfo(url.partition("#")[0])
     base, separator, query = url.partition("?")
     if not separator:
         return base
-    return f"{base}?{redact_query_string(query)}"
+    return f"{base}?{redact_query_string(query, nested=True)}"
 
 
 def redact_headers(headers):
@@ -244,16 +305,18 @@ def redact_path(path, url_kwargs=None):
     ``url_kwargs`` are the resolved URL keyword arguments (``resolver_match.kwargs``);
     for ``reset-password/<uidb64>/<token>/`` the token segment is replaced. When
     no argument names a credential (the path did not resolve, or resolved
-    elsewhere), everything after a CREDENTIAL_PATH_PREFIXES prefix is replaced.
+    elsewhere), a path with a ``reset-password`` segment, compared lower-cased
+    with repeated slashes collapsed, is cut after that segment.
     """
     if not path:
         return path
     secrets = {str(value) for key, value in (url_kwargs or {}).items() if value and is_sensitive_key(key)}
     if secrets:
         return "/".join(REDACTED if segment in secrets else segment for segment in path.split("/"))
-    for prefix in CREDENTIAL_PATH_PREFIXES:
-        if path.startswith(prefix) and len(path) > len(prefix):
-            return f"{prefix}{REDACTED}"
+    segments = [segment for segment in path.lower().split("/") if segment]
+    for index, segment in enumerate(segments):
+        if segment in CREDENTIAL_PATH_SEGMENTS and index + 1 < len(segments):
+            return "/" + "/".join(segments[: index + 1]) + "/" + REDACTED
     return path
 
 
