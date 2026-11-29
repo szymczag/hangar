@@ -163,15 +163,28 @@ class TestQueryString:
             "next_path=/invitations%3Ftoken%3D[REDACTED]%26tab%3D2&redirect=https%3A%2F%2Fx.test%2Fok&search=a"
         )
 
-    def test_url_inside_a_url_value_is_opaque(self):
-        query = "next=" + quote("/a?next=/b?token=inner&token=outer", safe="")
+    def test_url_inside_a_url_value_is_replaced_whole(self):
+        query = "next=" + quote("/a?next=/b?token=inner&token=outer&tab=2", safe="")
         assert redact_query_string(query) == "next=" + quote(
-            f"/a?next=/b?token=inner&token={REDACTED}", safe="/:[]@!$'()*+,;"
+            f"/a?next={REDACTED}&token={REDACTED}&tab=2", safe="/:[]@!$'()*+,;"
         )
+
+    @pytest.mark.parametrize(
+        "inner", ["https://y.test/q", "%2Fb%23frag", "u@h", "/b%3Ftoken%3Dx", "https%3A%2F%2Fy.test", "u%40h"]
+    )
+    def test_nested_values_that_look_like_urls(self, inner):
+        assert redact_url(f"https://x.test/p?next={inner}&tab=2") == f"https://x.test/p?next={REDACTED}&tab=2"
+
+    def test_scheme_relative_userinfo(self):
+        assert redact_url("//ada:pw@host.test/p?x=1") == f"//{REDACTED}@host.test/p?x=1"
+        assert redact_query_string("next=%2F%2Fada%3Apw%40host.test%2Fp") == f"next=//{REDACTED}@host.test/p"
+        # "://" inside the path or query is not a scheme.
+        assert redact_url("/p/a://b@c") == "/p/a://b@c"
 
     def test_url_userinfo(self):
         assert redact_url("https://ada:pw@host.test:8080/p?x=1") == f"https://{REDACTED}@host.test:8080/p?x=1"
-        assert redact_url("https://host.test/p?u=a@b") == "https://host.test/p?u=a@b"
+        # An "@" in the query is not userinfo, but inside a URL value it is replaced whole.
+        assert redact_url("https://host.test/p?u=a@b") == f"https://host.test/p?u={REDACTED}"
         assert redact_query_string("next=https%3A%2F%2Fada%3Apw%40host.test%2Fa") == (
             f"next=https://{REDACTED}@host.test/a"
         )
@@ -223,6 +236,7 @@ class TestPath:
             ("//auth/reset-password/MQ/abc-123/", f"/auth/reset-password/{REDACTED}"),
             ("/Auth/Reset-Password/MQ/abc-123/", f"/auth/reset-password/{REDACTED}"),
             ("/auth//spaces//reset-password//MQ/abc-123", f"/auth/spaces/reset-password/{REDACTED}"),
+            ("/auth/reset-password;v=1/MQ/abc-123/", f"/auth/reset-password;v=1/{REDACTED}"),
             ("/auth/reset-password/", "/auth/reset-password/"),
             ("/auth/forgot-password/", "/auth/forgot-password/"),
         ],
@@ -258,6 +272,18 @@ class TestRedactData:
             "url": f"https://x.test/doc?sig=1&X-Amz-Signature={REDACTED}",
             "next": 5,
             "title": "a?token=b",
+        }
+
+    def test_url_values_with_an_inner_query(self):
+        data = {
+            "url": "https://x.test/p?next=https://y.test/q?token=abc&tab=2",
+            "redirect_uri": "https://app.test/cb?return=/a?code=1",
+            "callback": "//ada:pw@host.test/cb",
+        }
+        assert redact_data(data) == {
+            "url": f"https://x.test/p?next={REDACTED}&tab=2",
+            "redirect_uri": f"https://app.test/cb?return={REDACTED}",
+            "callback": f"//{REDACTED}@host.test/cb",
         }
 
     def test_depth_limit(self):
@@ -382,8 +408,8 @@ class TestBoundedURLWork:
         result = redact_query_string(query)
         elapsed = time.monotonic() - started
         assert elapsed < 0.5, elapsed
-        # One level is parsed; the URL nested in it is opaque, so nothing changes.
-        assert result == query
+        # One level is parsed; the URL nested in it is replaced whole.
+        assert result == "&".join([f"next=/x%3Fnext%3D{REDACTED}"] * 500)
 
     def test_one_mebibyte_nested_query_value(self):
         query = "next=" + "%2Fx%3Fnext%3D" * 75_000
@@ -398,5 +424,5 @@ class TestBoundedURLWork:
         redacted = redact_headers({"Referer": referer[:MAX_URL_VALUE_CHARS]})
         long = redact_headers({"Referer": referer * 50})
         assert time.monotonic() - started < 0.5
-        assert redacted["Referer"].startswith("https://app.test/login?next=/x?")
+        assert redacted["Referer"] == f"https://app.test/login?next={REDACTED}"
         assert long["Referer"] == f"[URL, {len(referer) * 50} characters]"

@@ -17,7 +17,7 @@ The rules follow the live server's logger (``packages/logger/src/redact.ts``):
   code names (``code``, ``magic_code``, ``invite_code`` and the like);
 * the value of a URL key (``next``, ``next_path``, ``redirect``, ``return_to``,
   ``callback``, ``url``) keeps its URL with userinfo and credential query
-  values redacted, one level deep: a URL parameter inside it is opaque text.
+  values redacted, one level deep: a parameter inside it that looks like a URL is replaced whole.
   A URL value over 2 KiB is a marker; a query value still encoded after one
   decode is redacted whole.
 
@@ -164,6 +164,11 @@ MAX_URL_VALUE_CHARS = 2048
 # than once; such a value is redacted whole rather than decoded again.
 _ENCODED_SEPARATORS = ("%25", "%3f", "%3d", "%26", "%23")
 
+# Inside a URL value, a parameter value holding any of these may be a URL with
+# its own query, fragment or userinfo, and is replaced whole.
+_URL_MARKERS = ("?", "#", "://", "@")
+_ENCODED_URL_MARKERS = ("%3f", "%23", "%40", "%3a%2f%2f")
+
 
 def _normalise(name):
     return "".join(ch for ch in str(name).lower() if ch.isascii() and ch.isalnum())
@@ -220,9 +225,10 @@ def redact_query_string(query, nested=False):
     Other parameters keep their raw text, so the result reads like the original.
     Parameter names are matched after percent and plus decoding. In the
     request's own query string (``nested`` false) the value of a URL parameter
-    is redacted one level down; inside a URL value (``nested`` true) it is
-    kept as opaque text and never parsed again, so the work stays linear and
-    nothing recurses.
+    is redacted one level down. Inside a URL value (``nested`` true) nothing is
+    parsed again: a value that looks like a URL (it holds ``?``, ``#``,
+    ``://`` or ``@``, raw or percent-encoded) is replaced whole, so the work
+    stays linear and nothing recurses.
     """
     if not query:
         return query or ""
@@ -238,9 +244,19 @@ def redact_query_string(query, nested=False):
             kept.append(f"{name}={REDACTED}")
         elif separator and not nested and is_url_key(decoded_name):
             kept.append(f"{name}={_redact_url_parameter(value)}")
+        elif separator and nested and _looks_like_url(value):
+            kept.append(f"{name}={REDACTED}")
         else:
             kept.append(part)
     return "&".join(kept)
+
+
+def _looks_like_url(value):
+    """Whether a nested parameter value may carry a URL with its own query, fragment or userinfo."""
+    if any(marker in value for marker in _URL_MARKERS):
+        return True
+    lowered = value.lower()
+    return any(marker in lowered for marker in _ENCODED_URL_MARKERS)
 
 
 def _url_marker(length):
@@ -248,9 +264,19 @@ def _url_marker(length):
 
 
 def _redact_userinfo(url):
-    scheme, separator, rest = url.partition("://")
-    if not separator:
-        return url
+    """Replace userinfo: the text before the last ``@`` of the authority.
+
+    The authority starts after ``scheme://`` or a leading scheme-relative
+    ``//`` and ends at the first ``/``, ``?`` or ``#`` after that.
+    """
+    if url.startswith("//"):
+        scheme, rest = "", url[2:]
+    else:
+        scheme, separator, rest = url.partition("://")
+        # A "://" after the first "/", "?" or "#" is in the path or query, not a scheme.
+        if not separator or not scheme or any(delimiter in scheme for delimiter in "/?#"):
+            return url
+        scheme += ":"
     authority_end = len(rest)
     for delimiter in "/?#":
         position = rest.find(delimiter)
@@ -260,14 +286,14 @@ def _redact_userinfo(url):
     if "@" not in authority:
         return url
     host = authority.rpartition("@")[2]
-    return f"{scheme}://{REDACTED}@{host}{rest[authority_end:]}"
+    return f"{scheme}//{REDACTED}@{host}{rest[authority_end:]}"
 
 
 def redact_url(url):
     """Redact a URL value: userinfo, credential query values, and the fragment.
 
-    Single level: a URL parameter inside it is kept as opaque text, not parsed
-    again. A URL longer than MAX_URL_VALUE_CHARS is replaced by a marker
+    Single level: a parameter value inside it that looks like a URL is replaced
+    whole, not parsed again. A URL longer than MAX_URL_VALUE_CHARS is replaced by a marker
     without being parsed.
     """
     if not url:
@@ -315,7 +341,8 @@ def redact_path(path, url_kwargs=None):
         return "/".join(REDACTED if segment in secrets else segment for segment in path.split("/"))
     segments = [segment for segment in path.lower().split("/") if segment]
     for index, segment in enumerate(segments):
-        if segment in CREDENTIAL_PATH_SEGMENTS and index + 1 < len(segments):
+        # A segment may carry ;parameters (reset-password;x); match the name before them.
+        if segment.partition(";")[0] in CREDENTIAL_PATH_SEGMENTS and index + 1 < len(segments):
             return "/" + "/".join(segments[: index + 1]) + "/" + REDACTED
     return path
 
