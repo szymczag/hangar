@@ -6,10 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.7.0`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
-release.
+The current release is `0.8.0-rc.1`. It is a release candidate for `0.8.0`;
+the current stable Hangar release for Docker Compose, Docker Swarm and the
+all-in-one image remains `0.7.0`. Helm installs a release candidate only when
+you name its version. On Kubernetes, both are qualified for evaluation on AMD64
+clusters only and are not yet a supported production release.
 
 > [!IMPORTANT]
 > Do not use the upstream Plane `plane-ce` chart for Hangar. It does not contain
@@ -63,7 +64,7 @@ names the same versions and rollback targets. Each guide renders the chart with
 
 ## Compatibility
 
-The `0.7.0` qualification boundary is:
+The `0.8.0-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -167,9 +168,9 @@ least two more labels, as in `https://*.intranet.example.com`; the domain after
 boards (`https://*.co.uk` passes the schema and would let any `.co.uk` site in).
 `helm install` and `helm upgrade` refuse any other value -- a semicolon, comma,
 other quoted keyword, `http://` origin, path, tab, line break, uppercase
-keyword or out-of-range port -- before anything is applied. An upgrade from a
-release that accepted any string fails the same way until the value is
-corrected.
+keyword or out-of-range port -- before anything is applied. Up to `0.7.0` the
+chart accepted any string here, so an upgrade from `0.7.0` or earlier with such
+a value fails the same way until the value is corrected.
 
 The space server checks the list again at startup. It accepts a superset of the
 schema's grammar (any ASCII whitespace as separator, keywords in any case,
@@ -182,10 +183,9 @@ The list applies to board pages only. Every other Spaces page (sign-in, not
 found, errors) sends `frame-ancestors 'self'` in its Content-Security-Policy
 (`'none'` when the list is `'none'`) together with `X-Frame-Options:
 SAMEORIGIN` (`DENY`), so another site can frame a board but not the sign-in
-page. Navigating inside an embedded board does not load a new document, so
-the browser does not apply `frame-ancestors` again; the sign-in view therefore
-checks whether it is framed and, if so, shows no email, password or code field,
-only a button that opens sign-in in a new tab. The other sign-in actions on a
+page. The sign-in view shows no email, password or code field when it is
+displayed inside a frame, only a button that opens sign-in in a new tab. The
+other sign-in actions on a
 framed board either open a new tab the same way, with no opener and no
 referrer, or are disabled or hidden.
 
@@ -275,12 +275,12 @@ client can then change its throttle identity by sending its own `X-Forwarded-For
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                          |
-| ------------------ | -------------------------------------- |
-| Product version    | `v0.7.0`                               |
-| Helm chart version | `0.7.0`                                |
-| Git tag            | `hangar-v0.7.0`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.7.0` |
+| Identifier         | Current value                               |
+| ------------------ | ------------------------------------------- |
+| Product version    | `v0.8.0-rc.1`                               |
+| Helm chart version | `0.8.0-rc.1`                                |
+| Git tag            | `hangar-v0.8.0-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.8.0-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -305,11 +305,30 @@ The `0.6.0` release candidate that was published, `0.6.0-rc.2`, is superseded
 by `0.6.0` and is not a rollback target.
 The `0.7.0` release candidates, `0.7.0-rc.1` and `0.7.0-rc.2`, are superseded
 by `0.7.0` and are not rollback targets.
-`0.6.0` is the previous stable release and the supported rollback target for
+`0.7.0` is the current stable release and the supported rollback target for
 this one; rolling back to it needs no schema change and no change to the
-values, only the images change. An all-in-one installation that follows the
-`stable` tag has to name `v0.6.0` to roll back, because `stable` now points to
-`0.7.0`. The rollback brings back the editor's toolbar,
+values, only the images change: every `contentSecurityPolicy.spaceFrameAncestors`
+value that `0.8.0-rc.1` accepts, `0.7.0` accepts too. The rollback brings back
+the Spaces start page without `X-Content-Type-Options` and `Referrer-Policy`,
+the board pages' older header set (`Referrer-Policy: origin-when-cross-origin`,
+HSTS with `preload`, no `X-Frame-Options`), an embedding list that the `space`
+pods put into the policy unchecked, a Spaces sign-in page that the embedding
+sites may frame, Spaces static files without those two headers, copy buttons
+that do nothing over plain http, the `api` request log with query strings and
+password-reset tokens in the path, uvicorn and gunicorn access logs that are
+configured again, API activity log rows that store the query string,
+credential headers other than `X-Api-Key`, `Authorization` and `Cookie`, the
+request body and the response body as they were, the 400 when an image is
+pasted into the create work item or intake dialog, and the bulk image endpoint
+that moves images between work items and drafts. Images pasted on `0.8.0-rc.1` that are still pending (for example from a
+create dialog closed without saving) become readable by every member of their
+project, guests included, and can be deleted under `0.7.0`'s rules. The upload
+limit does not apply there. Images bound on
+`0.8.0-rc.1` stay bound.
+Rolling back further, to `0.6.0`, needs no schema change or values change
+either, and only the images change. An all-in-one installation that follows
+the `stable` tag has to name `v0.6.0` to roll back that far, because `stable`
+points to `0.7.0`. Rolling back to `0.6.0` also brings back the editor's toolbar,
 menus, popovers, tables, image controls, code block and callout colour picker
 on the `v1.4` components, editor links with any scheme that parses, the inline
 handler attributes written on link hover, the error on Escape in the emoji
@@ -395,7 +414,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.7.0` notes](../releases/hangar-v0.7.0.md) — review
+- [Release `v0.8.0-rc.1` notes](../releases/hangar-v0.8.0-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -427,13 +446,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.7.0-rc.2`, tag `hangar-v0.7.0-rc.2`, and chart
-`ghcr.io/szymczag/charts/hangar:0.7.0-rc.2`, the second release candidate for
-`0.7.0`, which `0.7.0` supersedes and which is not a rollback target; so is the
-first, `0.7.0-rc.1`. The previous stable release and the rollback target is
-`0.6.0`, tag `hangar-v0.6.0`, and chart `ghcr.io/szymczag/charts/hangar:0.6.0`.
-The stable release before it is `0.5.0`, tag `hangar-v0.5.0`, and chart
-`ghcr.io/szymczag/charts/hangar:0.5.0`. Anybody still on rc.62 with
+The previous release is `0.7.0`, tag `hangar-v0.7.0`, and chart
+`ghcr.io/szymczag/charts/hangar:0.7.0`, which is also the current stable
+release and the rollback target. The stable release before it is `0.6.0`, tag
+`hangar-v0.6.0`, and chart `ghcr.io/szymczag/charts/hangar:0.6.0`. The `0.7.0`
+release candidates, `0.7.0-rc.1` and `0.7.0-rc.2`, are superseded by `0.7.0`
+and are not rollback targets. Anybody still on rc.62 with
 calendar capacity enabled should leave it immediately: every Google request fails
 on that release.
 
@@ -484,6 +502,43 @@ change. `0.7.0` is built from the `0.7.0-rc.2` source plus the editor focus fix
 the 0.7.0 paragraph below describes and the in-app release notes. From
 `0.7.0-rc.1`, read the live log note in the 0.7.0-rc.2 paragraph below before
 or right after you run it.
+
+Release 0.8.0-rc.1 adds no database or license migration compared with 0.7.0
+and changes nothing in the chart's templates or Secrets. Its values schema now
+checks `contentSecurityPolicy.spaceFrameAncestors`: it accepts `'self'`,
+`'none'` on its own, or `https://host[:port]` origins separated by single
+spaces, as [Embedding published boards](#embedding-published-boards)
+describes, and `helm upgrade` refuses any other value before anything is
+applied. Check that value first if you set it: an `http://` origin, an address
+with a path, a bare `*`, another keyword, or entries separated by commas or
+semicolons must be corrected. Then upgrade from 0.7.0 with `helm upgrade` and
+`--version 0.8.0-rc.1`; Helm does not select a release candidate otherwise. No
+other action is required. Every release rebuilds all its images, so every
+image digest changes. Of the application code, the `space` image sends the web
+app's security headers on every page and data request, gives only board pages
+the embedding list (every other Spaces page sends `frame-ancestors 'self'`),
+shows a framed sign-in only as a button that opens a new tab, and adds
+`X-Content-Type-Options` and `Referrer-Policy` to its static files; an
+embedding page that sandboxes its frame needs `allow-popups` and
+`allow-popups-to-escape-sandbox`. The `web`, `space` and `admin` images copy
+over plain http, report whether each copy worked, and carry i18next 26.3.4.
+The `web` image lets the create work item and intake dialogs take a pasted or
+dropped image. The `api` image logs request paths without query strings,
+redacts credentials in the API activity log and no longer stores response
+bodies there, turns off explicitly the uvicorn and gunicorn access logs that
+earlier releases left configured, keeps pending
+images visible only to their uploader until they are bound, refuses bulk binds
+that would move an image off another work item or draft (409 on a conflicting
+concurrent bind), and limits uploads on the project asset endpoint to 60 a
+minute per user by default (`ASSET_UPLOAD_RATE_LIMIT`, which the chart does
+not set). API logs and activity log rows written before the upgrade are not
+rewritten and may contain query strings, password-reset tokens in the path,
+request bodies and response bodies; activity log rows
+are deleted after their retention period, 14 days by default. The `live` and
+`proxy` code is unchanged. From a release older than 0.7.0, including
+0.7.0-rc.1 and 0.7.0-rc.2, read the 0.7.0 paragraph below first. Rolling back
+to 0.7.0 needs no schema change and no change to the values;
+[Release identity](#release-identity) lists what it brings back.
 
 Release 0.7.0 adds no database or license migration compared with 0.6.0 and
 changes nothing in the chart's templates, values or Secrets. Upgrade from 0.6.0
