@@ -19,7 +19,14 @@ import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EFileAssetType } from "@plane/types";
 
-import { bindPendingEditorAssets, descriptionAssetEntity } from "./pending-editor-asset";
+import {
+  bindPendingEditorAssets,
+  descriptionAssetEntity,
+  embeddedEditorAssetIds,
+  pendingAssetIdsInProject,
+  relocatePendingEditorAssets,
+  replaceEditorAssetSources,
+} from "./pending-editor-asset";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const source = (file: string) => readFileSync(path.join(here, file), "utf8");
@@ -84,7 +91,22 @@ describe("bindPendingEditorAssets", () => {
     expect(fileService.updateBulkProjectAssetsUploadStatus).not.toHaveBeenCalled();
   });
 
-  it("lets a failed binding reach the caller", async () => {
+  it("retries a failed binding once", async () => {
+    fileService.updateBulkProjectAssetsUploadStatus.mockRejectedValueOnce(new Error("503"));
+
+    const bound = await bindPendingEditorAssets({
+      fileService,
+      workspaceSlug: "acme",
+      projectId: "project-1",
+      entityId: "issue-1",
+      assetIds: ["asset-1"],
+    });
+
+    expect(bound).toBe(true);
+    expect(fileService.updateBulkProjectAssetsUploadStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets a second failure reach the caller", async () => {
     fileService.updateBulkProjectAssetsUploadStatus.mockRejectedValue(new Error("404"));
 
     await expect(
@@ -96,6 +118,73 @@ describe("bindPendingEditorAssets", () => {
         assetIds: ["asset-1"],
       })
     ).rejects.toThrow("404");
+    expect(fileService.updateBulkProjectAssetsUploadStatus).toHaveBeenCalledTimes(2);
+  });
+});
+
+const image = (src: string) => `<image-component src="${src}" width="35%" aspectratio="1"></image-component>`;
+
+describe("pendingAssetIdsInProject", () => {
+  it("binds only the images held in the record's project", () => {
+    const assets = [
+      { assetId: "a", projectId: "p1" },
+      { assetId: "b", projectId: "p2" },
+      { assetId: "a", projectId: "p1" },
+    ];
+
+    expect(pendingAssetIdsInProject(assets, "p1")).toEqual(["a"]);
+    expect(pendingAssetIdsInProject(assets, "p2")).toEqual(["b"]);
+    expect(pendingAssetIdsInProject(assets, undefined)).toEqual([]);
+  });
+});
+
+describe("replaceEditorAssetSources", () => {
+  it("re-points a copied image and drops one that could not be copied", () => {
+    const html = `<p>x</p>${image("old-1")}${image("old-2")}${image("kept")}`;
+
+    const next = replaceEditorAssetSources(html, { "old-1": "new-1", "old-2": null });
+
+    expect(embeddedEditorAssetIds(next)).toEqual(new Set(["new-1", "kept"]));
+    expect(next).toContain('<image-component src="new-1" width="35%" aspectratio="1"></image-component>');
+    expect(next).toContain("<p>x</p>");
+  });
+});
+
+describe("relocatePendingEditorAssets", () => {
+  it("copies the images the description shows into the new project", async () => {
+    const duplicate = vi.fn(async (assetId: string, projectId: string) => `${assetId}@${projectId}`);
+
+    const result = await relocatePendingEditorAssets({
+      assets: [
+        { assetId: "shown", projectId: "p1" },
+        { assetId: "removed-from-text", projectId: "p1" },
+        { assetId: "already-there", projectId: "p2" },
+      ],
+      html: `${image("shown")}${image("already-there")}`,
+      toProjectId: "p2",
+      duplicate,
+    });
+
+    expect(duplicate).toHaveBeenCalledTimes(1);
+    expect(duplicate).toHaveBeenCalledWith("shown", "p2");
+    expect(result.replacements).toEqual({ shown: "shown@p2" });
+    expect(new Set(pendingAssetIdsInProject(result.assets, "p2"))).toEqual(new Set(["already-there", "shown@p2"]));
+    expect(pendingAssetIdsInProject(result.assets, "p1")).toEqual([]);
+  });
+
+  it("drops an image that cannot be copied", async () => {
+    const result = await relocatePendingEditorAssets({
+      assets: [{ assetId: "shown", projectId: "p1" }],
+      html: image("shown"),
+      toProjectId: "p2",
+      duplicate: async () => {
+        throw new Error("404");
+      },
+    });
+
+    expect(result.replacements).toEqual({ shown: null });
+    expect(result.assets).toEqual([]);
+    expect(replaceEditorAssetSources(image("shown"), result.replacements)).toBe("");
   });
 });
 
@@ -109,12 +198,19 @@ describe("create dialogs", () => {
     expect(text).not.toMatch(/entity_identifier:[^,\n]*\?\?\s*""/);
   });
 
+  it("saves a draft from the dialog with its images bound", () => {
+    expect(source("../components/issues/issue-modal/draft-issue-layout.tsx")).toMatch(/await onDraftCreated\?\.\(/);
+    expect(source("../components/issues/issue-modal/base.tsx")).toMatch(/onDraftCreated=\{bindDialogAssets\}/);
+  });
+
   it.each(["../components/issues/issue-modal/base.tsx", "../components/inbox/modals/create-modal/create-root.tsx"])(
     "%s binds the images to the created record through the helper",
     (file) => {
       const text = source(file);
       expect(text).toMatch(/bindPendingEditorAssets\(/);
       expect(text).not.toMatch(/updateBulkProjectAssetsUploadStatus\(/);
+      // A binding that still fails after its retry is a visible warning.
+      expect(text).toMatch(/type: "warning"[^}]*t\("editor_images_not_attached"\)/);
     }
   );
 });

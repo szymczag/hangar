@@ -280,6 +280,7 @@
   "updating": "更新中",
   "create_new_issue": "建立新工作事項",
   "editor_is_not_ready_to_discard_changes": "編輯器尚未準備好捨棄變更",
+  "editor_images_not_attached": "已儲存，但部分圖片無法附加。其他成員可能看不到這些圖片。",
   "failed_to_move_issue_to_project": "無法將工作事項移至專案",
   "create_more": "建立更多",
   "add_to_project": "新增至專案",

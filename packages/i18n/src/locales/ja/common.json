@@ -280,6 +280,7 @@
   "updating": "更新中",
   "create_new_issue": "新規作業項目を作成",
   "editor_is_not_ready_to_discard_changes": "エディターは変更を破棄する準備ができていません",
+  "editor_images_not_attached": "保存しましたが、一部の画像を添付できませんでした。他のメンバーには表示されない可能性があります。",
   "failed_to_move_issue_to_project": "作業項目をプロジェクトに移動できませんでした",
   "create_more": "さらに作成",
   "add_to_project": "プロジェクトに追加",

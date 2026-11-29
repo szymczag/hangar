@@ -156,8 +156,8 @@ export const InboxIssueCreateRoot = observer(function InboxIssueCreateRoot(props
       // oxlint-disable-next-line promise/always-return
       .then(async (res) => {
         // Images pasted before the intake item existed were uploaded without it;
-        // bind them to its work item now. A failed binding does not undo the
-        // created item, so it is logged rather than reported as a failed create.
+        // bind them to its work item now (retried once). A failed binding does
+        // not undo the created item, so it is a warning, not a failed create.
         try {
           await bindPendingEditorAssets({
             fileService,
@@ -168,6 +168,7 @@ export const InboxIssueCreateRoot = observer(function InboxIssueCreateRoot(props
           });
         } catch (error) {
           console.error(error);
+          setToast({ type: "warning", title: t("warning"), message: t("editor_images_not_attached") });
         }
         setUploadedAssetIds([]);
         if (!createMore) {

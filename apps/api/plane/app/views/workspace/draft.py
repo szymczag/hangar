@@ -22,6 +22,7 @@ from rest_framework.response import Response
 
 # Module imports
 from plane.app.permissions import allow_permission, ROLE
+from plane.utils.file_asset_permissions import bind_embedded_pending_assets
 from plane.app.serializers import (
     IssueCreateSerializer,
     DraftIssueCreateSerializer,
@@ -365,6 +366,20 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
                 entity_type=FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
                 draft_issue_id=None,
             )
+            # Images pasted into the draft that were never bound to it (the
+            # create dialog's bind failed or never ran) still belong with the
+            # work item that now shows them: the ones its description embeds,
+            # that the draft's creator uploaded, in the draft's project.
+            created_issue_id = serializer.data.get("id", None)
+            for html in {draft_issue.description_html, serializer.data.get("description_html")}:
+                bind_embedded_pending_assets(
+                    html=html,
+                    workspace_id=draft_issue.workspace_id,
+                    project_id=draft_issue.project_id,
+                    uploader_id=draft_issue.created_by_id,
+                    fields={"issue_id": created_issue_id},
+                    entity_type=FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
+                )
 
             # delete the draft issue
             draft_issue.delete()

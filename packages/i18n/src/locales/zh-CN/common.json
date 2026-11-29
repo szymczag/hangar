@@ -280,6 +280,7 @@
   "updating": "更新中",
   "create_new_issue": "创建新工作项",
   "editor_is_not_ready_to_discard_changes": "编辑器尚未准备好放弃更改",
+  "editor_images_not_attached": "已保存，但部分图片无法附加。其他成员可能看不到这些图片。",
   "failed_to_move_issue_to_project": "无法将工作项移动到项目",
   "create_more": "创建更多",
   "add_to_project": "添加到项目",

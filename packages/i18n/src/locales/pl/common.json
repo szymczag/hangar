@@ -280,6 +280,7 @@
   "updating": "Aktualizowanie",
   "create_new_issue": "Utwórz nowy element pracy",
   "editor_is_not_ready_to_discard_changes": "Edytor nie jest gotowy do odrzucenia zmian",
+  "editor_images_not_attached": "Zapisano, ale nie udało się dołączyć niektórych obrazów. Inni członkowie mogą ich nie widzieć.",
   "failed_to_move_issue_to_project": "Nie udało się przenieść elementu pracy do projektu",
   "create_more": "Utwórz więcej",
   "add_to_project": "Dodaj do projektu",

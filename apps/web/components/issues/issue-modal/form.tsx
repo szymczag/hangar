@@ -44,6 +44,7 @@ import {
   IssueTitleInput,
 } from "@/components/issues/issue-modal/components";
 // helpers
+import { replaceEditorAssetSources } from "@/helpers/pending-editor-asset";
 // hooks
 import { useIssueModal } from "@/hooks/context/use-issue-modal";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -59,7 +60,12 @@ export interface IssueFormProps {
   data?: Partial<TIssue>;
   issueTitleRef: React.MutableRefObject<HTMLInputElement | null>;
   isCreateMoreToggleEnabled: boolean;
-  onAssetUpload: (assetId: string) => void;
+  onAssetUpload: (assetId: string, projectId?: string) => void;
+  /**
+   * Moves the create dialog's pending images into the project it was switched
+   * to and returns the src replacements to apply to the description.
+   */
+  relocatePendingAssets?: (html: string, toProjectId: string) => Promise<Record<string, string | null>>;
   onCreateMoreToggleChange: (value: boolean) => void;
   onChange?: (formData: Partial<TIssue> | null) => void;
   onClose: () => void;
@@ -86,6 +92,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     data,
     issueTitleRef,
     onAssetUpload,
+    relocatePendingAssets,
     onChange,
     onClose,
     onSubmit,
@@ -107,6 +114,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   // states
   const [gptAssistantModal, setGptAssistantModal] = useState(false);
   const [isMoving, setIsMoving] = useState<boolean>(false);
+  const [isRelocatingAssets, setIsRelocatingAssets] = useState(false);
 
   // refs
   const editorRef = useRef<EditorRefApi>(null);
@@ -157,8 +165,9 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   } = methods;
 
   const projectId = watch("project_id");
+  const previousProjectIdRef = useRef(projectId);
 
-  const isDisabled = isSubmitting || isApplyingTemplate;
+  const isDisabled = isSubmitting || isApplyingTemplate || isRelocatingAssets;
 
   const { getIndex } = getTabIndex(ETabIndices.ISSUE_FORM, isMobile);
 
@@ -175,6 +184,29 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
       }
     }
     if (projectId && routeProjectId !== projectId) fetchCycles(workspaceSlug?.toString(), projectId);
+
+    // A pending image binds only in the project it was uploaded to. When the
+    // project changes, copy the images the description shows into the new one
+    // and re-point them, or drop those that cannot be copied.
+    const fromProjectId = previousProjectIdRef.current;
+    previousProjectIdRef.current = projectId;
+    if (relocatePendingAssets && fromProjectId && projectId && fromProjectId !== projectId) {
+      const relocate = async (toProjectId: string) => {
+        setIsRelocatingAssets(true);
+        try {
+          const replacements = await relocatePendingAssets(getValues("description_html") ?? "", toProjectId);
+          if (Object.keys(replacements).length === 0) return;
+          const next = replaceEditorAssetSources(getValues("description_html") ?? "", replacements);
+          setValue("description_html", next);
+          editorRef.current?.setEditorValue(next);
+        } catch (error) {
+          console.error(error);
+        } finally {
+          setIsRelocatingAssets(false);
+        }
+      };
+      void relocate(projectId);
+    }
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);

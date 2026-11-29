@@ -19,6 +19,76 @@ export const descriptionAssetEntity = (
 ): TFileEntityInfo =>
   entityId ? { entity_identifier: entityId, entity_type: entityType } : { entity_type: entityType };
 
+/** An image uploaded by a create dialog, and the project it is held in. */
+export type TPendingEditorAsset = { assetId: string; projectId: string };
+
+/**
+ * The ids to bind to a record created in ``projectId``. A pending image binds
+ * only in its own project, so images still held in another one are left out.
+ */
+export const pendingAssetIdsInProject = (assets: TPendingEditorAsset[], projectId: string | null | undefined) =>
+  projectId ? [...new Set(assets.filter((asset) => asset.projectId === projectId).map((asset) => asset.assetId))] : [];
+
+const IMAGE_TAG = /<image-component\b[^>]*>(?:<\/image-component>)?/g;
+const srcOf = (tag: string) => /\ssrc="([^"]*)"/.exec(tag)?.[1];
+
+/** The asset ids the description's images point at. */
+export const embeddedEditorAssetIds = (html: string | null | undefined) =>
+  new Set([...(html ?? "").matchAll(IMAGE_TAG)].map(([tag]) => srcOf(tag)).filter((src): src is string => !!src));
+
+/**
+ * Re-points the description's images: an id mapped to a new id gets that src, an
+ * id mapped to null loses its image. Everything else is left as it is.
+ */
+export const replaceEditorAssetSources = (html: string, replacements: Record<string, string | null>) =>
+  html.replace(IMAGE_TAG, (tag) => {
+    const src = srcOf(tag);
+    if (!src || !(src in replacements)) return tag;
+    const next = replacements[src];
+    return next ? tag.replace(`src="${src}"`, `src="${next}"`) : "";
+  });
+
+/**
+ * Moves the dialog's pending images into the project it now creates in. Each
+ * image the description still shows that is held in another project is
+ * duplicated into ``toProjectId``; one that cannot be duplicated is dropped from
+ * the description rather than left pointing at a project it will never bind in.
+ * Returns the images now held for the dialog and the replacements to apply.
+ */
+export const relocatePendingEditorAssets = async ({
+  assets,
+  html,
+  toProjectId,
+  duplicate,
+}: {
+  assets: TPendingEditorAsset[];
+  html: string | null | undefined;
+  toProjectId: string;
+  duplicate: (assetId: string, projectId: string) => Promise<string>;
+}): Promise<{ assets: TPendingEditorAsset[]; replacements: Record<string, string | null> }> => {
+  const shown = embeddedEditorAssetIds(html);
+  const kept = assets.filter((asset) => asset.projectId === toProjectId);
+  const toMove = [
+    ...new Set(
+      assets
+        .filter((asset) => asset.projectId !== toProjectId && shown.has(asset.assetId))
+        .map((asset) => asset.assetId)
+    ),
+  ];
+  const results = await Promise.allSettled(toMove.map((assetId) => duplicate(assetId, toProjectId)));
+  const replacements: Record<string, string | null> = {};
+  results.forEach((result, index) => {
+    const assetId = toMove[index];
+    if (result.status === "fulfilled") {
+      replacements[assetId] = result.value;
+      kept.push({ assetId: result.value, projectId: toProjectId });
+    } else {
+      replacements[assetId] = null;
+    }
+  });
+  return { assets: kept, replacements };
+};
+
 type TBulkAssetBinder = {
   updateBulkProjectAssetsUploadStatus: (
     workspaceSlug: string,
@@ -29,9 +99,10 @@ type TBulkAssetBinder = {
 };
 
 /**
- * Binds the images uploaded before a record existed to it, once it is created.
- * Returns whether a binding was requested: nothing is sent without a created
- * record or without images.
+ * Binds the images uploaded before a record existed to it, once it is created,
+ * retrying once. Returns whether a binding was requested: nothing is sent
+ * without a created record or without images. A second failure is thrown for
+ * the caller to report.
  */
 export const bindPendingEditorAssets = async ({
   fileService,
@@ -47,6 +118,12 @@ export const bindPendingEditorAssets = async ({
   assetIds: string[];
 }): Promise<boolean> => {
   if (!workspaceSlug || !projectId || !entityId || assetIds.length === 0) return false;
-  await fileService.updateBulkProjectAssetsUploadStatus(workspaceSlug, projectId, entityId, { asset_ids: assetIds });
+  const bind = () =>
+    fileService.updateBulkProjectAssetsUploadStatus(workspaceSlug, projectId, entityId, { asset_ids: assetIds });
+  try {
+    await bind();
+  } catch {
+    await bind();
+  }
   return true;
 };

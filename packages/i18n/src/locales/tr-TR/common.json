@@ -280,6 +280,7 @@
   "updating": "Güncelleniyor",
   "create_new_issue": "Yeni iş öğesi oluştur",
   "editor_is_not_ready_to_discard_changes": "Düzenleyici değişiklikleri atmaya hazır değil",
+  "editor_images_not_attached": "Kaydedildi, ancak bazı görseller eklenemedi. Diğer üyeler bunları göremeyebilir.",
   "failed_to_move_issue_to_project": "İş öğesi projeye taşınamadı",
   "create_more": "Daha fazla oluştur",
   "add_to_project": "Projeye ekle",

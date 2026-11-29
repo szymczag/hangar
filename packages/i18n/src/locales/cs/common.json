@@ -280,6 +280,7 @@
   "updating": "Aktualizace",
   "create_new_issue": "Vytvořit novou pracovní položku",
   "editor_is_not_ready_to_discard_changes": "Editor není připraven zahodit změny",
+  "editor_images_not_attached": "Uloženo, ale některé obrázky nebylo možné připojit. Ostatní členové je nemusí vidět.",
   "failed_to_move_issue_to_project": "Přesunutí pracovní položky do projektu se nezdařilo",
   "create_more": "Vytvořit více",
   "add_to_project": "Přidat do projektu",

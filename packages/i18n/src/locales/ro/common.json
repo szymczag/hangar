@@ -280,6 +280,7 @@
   "updating": "Se actualizează",
   "create_new_issue": "Creează activate nouă",
   "editor_is_not_ready_to_discard_changes": "Editorul nu este pregătit să renunțe la modificări",
+  "editor_images_not_attached": "Salvat, dar unele imagini nu au putut fi atașate. Este posibil ca ceilalți membri să nu le vadă.",
   "failed_to_move_issue_to_project": "Nu s-a putut muta activitatea în proiect",
   "create_more": "Creează mai multe",
   "add_to_project": "Adaugă la proiect",

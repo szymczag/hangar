@@ -20,10 +20,15 @@ from unittest import mock
 from uuid import uuid4
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from plane.app.views.asset.v2 import ProjectAssetEndpoint
 from plane.db.models import DraftIssue, FileAsset, Issue, Project, ProjectMember, User, WorkspaceMember
+from plane.throttles.asset import AssetUploadRateThrottle
+from plane.utils.file_asset_copy import copyable_asset
+from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
 
 S3_STORAGE_PATH = "plane.app.views.asset.v2.S3Storage"
 UPLOAD_URL = "/api/assets/v2/workspaces/{slug}/projects/{project_id}/"
@@ -358,3 +363,259 @@ class TestCreateDialogImageUpload:
         assert response.status_code == status.HTTP_200_OK, response.data
         assert copy.call_args.kwargs["entity_fields"] == {}
         assert str(copy.call_args.kwargs["project_id"]) == str(setup["project"].id)
+
+
+DRAFT_TO_ISSUE_URL = "/api/workspaces/{slug}/draft-to-issue/{draft_id}/"
+DELETE_URL = "/api/assets/v2/workspaces/{slug}/projects/{project_id}/{asset_id}/"
+RESTORE_URL = "/api/assets/v2/workspaces/{slug}/restore/{asset_id}/"
+
+
+def _legacy_pending(owner, project, entity_type=DESCRIPTION):
+    """A pending image row as an upstream create dialog left it when its bind failed."""
+    asset = FileAsset(
+        attributes={"name": "pasted.png", "type": "image/png", "size": 10},
+        asset=f"{project.workspace_id}/{uuid4().hex}-pasted.png",
+        size=10,
+        workspace=project.workspace,
+        project_id=project.id,
+        entity_type=entity_type,
+        is_uploaded=True,
+        upload_validation_version=UPLOAD_VALIDATION_VERSION,
+    )
+    asset.save(created_by_id=owner.id)
+    return asset
+
+
+def _embedding(asset):
+    return f'<p>see</p><image-component src="{asset.id}"></image-component>'
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestCreateDialogSavedAsTheOtherKind:
+    """M1: the dialog may save a draft from work item images, or the reverse."""
+
+    def test_work_item_images_bind_to_the_callers_new_draft(self, setup):
+        asset = _pending_image(setup["writer"], setup)
+        draft = _draft(setup["project"], setup["writer"])
+
+        response = _bind(setup["writer"], setup, draft.id, [asset.id])
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT, response.data
+        asset.refresh_from_db()
+        assert asset.draft_issue_id == draft.id
+        assert asset.issue_id is None
+        assert asset.entity_type == DRAFT_DESCRIPTION
+
+    def test_draft_images_bind_to_a_new_work_item(self, setup):
+        asset = _pending_image(setup["writer"], setup, entity_type=DRAFT_DESCRIPTION)
+        issue = _issue(setup["project"], setup["writer"])
+
+        response = _bind(setup["writer"], setup, issue.id, [asset.id])
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT, response.data
+        asset.refresh_from_db()
+        assert asset.issue_id == issue.id
+        assert asset.entity_type == DESCRIPTION
+
+    def test_work_item_images_do_not_bind_to_another_users_draft(self, setup):
+        asset = _pending_image(setup["writer"], setup)
+        draft = _draft(setup["project"], setup["other"])
+
+        response = _bind(setup["writer"], setup, draft.id, [asset.id])
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        asset.refresh_from_db()
+        assert asset.entity_type == DESCRIPTION
+        _assert_pending(asset)
+
+    def test_a_bound_image_is_never_retyped(self, setup):
+        asset = _pending_image(setup["writer"], setup)
+        issue = _issue(setup["project"], setup["writer"])
+        assert _bind(setup["writer"], setup, issue.id, [asset.id]).status_code == status.HTTP_204_NO_CONTENT
+        draft = _draft(setup["project"], setup["writer"])
+
+        response = _bind(setup["writer"], setup, draft.id, [asset.id])
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        asset.refresh_from_db()
+        assert asset.issue_id == issue.id
+        assert asset.draft_issue_id is None
+
+    def test_retyping_keeps_the_project_rule(self, setup):
+        asset = _pending_image(setup["writer"], setup, project=setup["other_project"])
+        draft = _draft(setup["project"], setup["writer"])
+
+        response = _bind(setup["writer"], setup, draft.id, [asset.id])
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        _assert_pending(asset)
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestDraftConversionBindsEmbeddedImages:
+    @pytest.fixture(autouse=True)
+    def _no_activity(self):
+        with (
+            mock.patch("plane.app.views.workspace.draft.issue_activity"),
+            mock.patch("plane.app.views.workspace.draft.base_host", return_value="http://testserver"),
+            mock.patch("plane.db.mixins.soft_delete_related_objects"),
+        ):
+            yield
+
+    def _convert(self, setup, draft, description_html):
+        return _client(setup["writer"]).post(
+            DRAFT_TO_ISSUE_URL.format(slug=setup["workspace"].slug, draft_id=draft.id),
+            {"name": "Converted", "description_html": description_html},
+            format="json",
+        )
+
+    def test_the_creators_embedded_pending_images_follow_the_work_item(self, setup):
+        own = _legacy_pending(setup["writer"], setup["project"])
+        own_draft_kind = _legacy_pending(setup["writer"], setup["project"], DRAFT_DESCRIPTION)
+        foreign = _legacy_pending(setup["other"], setup["project"])
+        elsewhere = _legacy_pending(setup["writer"], setup["other_project"])
+        html = "".join(_embedding(asset) for asset in (own, own_draft_kind, foreign, elsewhere))
+        draft = _draft(setup["project"], setup["writer"])
+        draft.description_html = html
+        draft.save(update_fields=["description_html"])
+
+        response = self._convert(setup, draft, html)
+
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        issue_id = response.data["id"]
+        for asset in (own, own_draft_kind):
+            asset.refresh_from_db()
+            assert str(asset.issue_id) == str(issue_id)
+            assert asset.entity_type == DESCRIPTION
+        for asset in (foreign, elsewhere):
+            _assert_pending(asset)
+
+    def test_images_nothing_embeds_are_left_pending(self, setup):
+        asset = _legacy_pending(setup["writer"], setup["project"])
+        draft = _draft(setup["project"], setup["writer"])
+
+        response = self._convert(setup, draft, "<p>no images</p>")
+
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        _assert_pending(asset)
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestLegacyPendingImageReadFallback:
+    """M3: a pending image is readable where a record the reader can see shows it."""
+
+    def test_a_member_reads_an_image_a_work_item_of_the_project_embeds(self, setup):
+        asset = _legacy_pending(setup["writer"], setup["project"])
+        issue = _issue(setup["project"], setup["admin"])
+        issue.description_html = _embedding(asset)
+        issue.save(update_fields=["description_html"])
+
+        assert _reads(setup["other"], setup, asset) is True
+
+    def test_not_when_the_embedding_work_item_is_hidden_from_the_reader(self, setup):
+        asset = _legacy_pending(setup["writer"], setup["project"])
+        issue = _issue(setup["project"], setup["admin"])
+        issue.description_html = _embedding(asset)
+        issue.save(update_fields=["description_html"])
+        guest = _restricted_guest(setup)
+
+        assert _reads(guest, setup, asset) is False
+
+        own = _issue(setup["project"], guest, "Guest's own")
+        own.description_html = _embedding(asset)
+        own.save(update_fields=["description_html"])
+        assert _reads(guest, setup, asset) is True
+
+    def test_not_when_the_embedding_work_item_is_in_another_project(self, setup):
+        asset = _legacy_pending(setup["writer"], setup["project"])
+        elsewhere = _issue(setup["other_project"], setup["admin"])
+        elsewhere.description_html = _embedding(asset)
+        elsewhere.save(update_fields=["description_html"])
+
+        assert _reads(setup["other"], setup, asset) is False
+
+    def test_not_when_nothing_embeds_it(self, setup):
+        asset = _legacy_pending(setup["writer"], setup["project"])
+
+        assert _reads(setup["other"], setup, asset) is False
+        assert _reads(setup["writer"], setup, asset) is True
+
+    def test_only_the_readers_own_draft_counts(self, setup):
+        asset = _legacy_pending(setup["writer"], setup["project"])
+        theirs = _draft(setup["project"], setup["admin"])
+        theirs.description_html = _embedding(asset)
+        theirs.save(update_fields=["description_html"])
+
+        assert _reads(setup["other"], setup, asset) is False
+
+        mine = _draft(setup["project"], setup["other"])
+        mine.description_html = _embedding(asset)
+        mine.save(update_fields=["description_html"])
+        assert _reads(setup["other"], setup, asset) is True
+
+    def test_copy_paths_follow_the_same_rule(self, setup):
+        """Duplication and work item copy resolve sources through copyable_asset."""
+        asset = _legacy_pending(setup["writer"], setup["project"])
+        workspace = setup["workspace"]
+
+        assert copyable_asset(asset_id=asset.id, workspace=workspace, actor_id=setup["other"].id) is None
+
+        issue = _issue(setup["project"], setup["admin"])
+        issue.description_html = _embedding(asset)
+        issue.save(update_fields=["description_html"])
+        assert copyable_asset(asset_id=asset.id, workspace=workspace, actor_id=setup["other"].id) == asset
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestPendingImageMutationAndDuplication:
+    def test_an_admin_cannot_delete_another_users_pending_image(self, setup):
+        asset = _legacy_pending(setup["writer"], setup["project"])
+        url = DELETE_URL.format(slug=setup["workspace"].slug, project_id=setup["project"].id, asset_id=asset.id)
+
+        assert _client(setup["admin"]).delete(url).status_code == status.HTTP_404_NOT_FOUND
+        asset.refresh_from_db()
+        assert asset.deleted_at is None
+
+        assert _client(setup["writer"]).delete(url).status_code == status.HTTP_204_NO_CONTENT
+
+    def test_an_admin_cannot_restore_another_users_pending_image(self, setup):
+        asset = _legacy_pending(setup["writer"], setup["project"])
+        FileAsset.objects.filter(id=asset.id).update(is_deleted=True, deleted_at=timezone.now())
+        url = RESTORE_URL.format(slug=setup["workspace"].slug, asset_id=asset.id)
+
+        assert _client(setup["admin"]).post(url).status_code == status.HTTP_404_NOT_FOUND
+        assert _client(setup["writer"]).post(url).status_code == status.HTTP_204_NO_CONTENT
+
+    def test_another_users_pending_image_cannot_be_duplicated(self, setup):
+        source = _legacy_pending(setup["other"], setup["project"])
+
+        with (
+            mock.patch(S3_STORAGE_PATH),
+            mock.patch("plane.app.views.asset.v2.duplicate_file_asset", return_value=mock.Mock(id=uuid4())) as copy,
+        ):
+            response = _client(setup["writer"]).post(
+                DUPLICATE_URL.format(slug=setup["workspace"].slug, asset_id=source.id),
+                {"entity_type": DESCRIPTION, "project_id": str(setup["project"].id)},
+                format="json",
+            )
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        copy.assert_not_called()
+
+
+@pytest.mark.contract
+def test_new_uploads_are_throttled_per_user():
+    view = ProjectAssetEndpoint()
+    view.request = mock.Mock(method="POST")
+    upload_throttles = [t for t in view.get_throttles() if isinstance(t, AssetUploadRateThrottle)]
+    assert len(upload_throttles) == 1
+
+    request = mock.Mock(user=mock.Mock(pk="user-1", is_authenticated=True))
+    assert upload_throttles[0].get_cache_key(request, view) == "throttle_asset_upload_user-1"
+
+    view.request = mock.Mock(method="GET")
+    assert not any(isinstance(t, AssetUploadRateThrottle) for t in view.get_throttles())

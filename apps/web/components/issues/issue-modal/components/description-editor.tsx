@@ -52,7 +52,7 @@ type TIssueDescriptionEditorProps = {
   handleDescriptionHTMLDataChange: (descriptionHtmlData: string) => void;
   setGptAssistantModal: React.Dispatch<React.SetStateAction<boolean>>;
   handleGptAssistantClose: () => void;
-  onAssetUpload: (assetId: string) => void;
+  onAssetUpload: (assetId: string, projectId?: string) => void;
   onClose: () => void;
 };
 
@@ -221,7 +221,7 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
                       projectId,
                       workspaceSlug,
                     });
-                    onAssetUpload(asset_id);
+                    onAssetUpload(asset_id, projectId ?? undefined);
                     return asset_id;
                   } catch (error) {
                     console.log("Error in uploading issue asset:", error);
@@ -237,7 +237,7 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
                       projectId,
                       workspaceSlug,
                     });
-                    onAssetUpload(asset_id);
+                    onAssetUpload(asset_id, projectId ?? undefined);
                     return asset_id;
                   } catch {
                     throw new Error("Asset duplication failed. Please try again later.");

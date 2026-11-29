@@ -280,6 +280,7 @@
   "updating": "Memperbarui",
   "create_new_issue": "Buat item kerja baru",
   "editor_is_not_ready_to_discard_changes": "Editor belum siap untuk membuang perubahan",
+  "editor_images_not_attached": "Tersimpan, tetapi beberapa gambar tidak dapat dilampirkan. Anggota lain mungkin tidak dapat melihatnya.",
   "failed_to_move_issue_to_project": "Gagal memindahkan item kerja ke proyek",
   "create_more": "Buat lebih banyak",
   "add_to_project": "Tambahkan ke proyek",
