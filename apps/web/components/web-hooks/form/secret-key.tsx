@@ -12,7 +12,7 @@ import { CopyOutline, HideOutline, RefreshOutline, ShowOutline } from "@makeplan
 import { useTranslation } from "@plane/i18n";
 import { Button } from "@makeplane/propel/components/button";
 import { Icon } from "@makeplane/propel/components/icon";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { Input, InputGroup } from "@makeplane/propel/components/input";
 import type { IWebhook } from "@plane/types";
@@ -43,24 +43,21 @@ export const WebhookSecretKey = observer(function WebhookSecretKey(props: Props)
   const { currentWebhook, regenerateSecretKey, webhookSecretKey } = useWebhook();
   const { isMobile } = usePlatformOS();
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   const handleCopySecretKey = () => {
     if (!webhookSecretKey) return;
 
-    copyTextToClipboard(webhookSecretKey)
-      .then(() =>
-        setToast({
-          type: "success",
-          title: `${t("success")}`,
-          message: t("workspace_settings.settings.webhooks.toasts.secret_key_copied.message"),
-        })
-      )
-      .catch(() =>
-        setToast({
-          type: "error",
-          title: `${t("error")}!`,
-          message: t("workspace_settings.settings.webhooks.toasts.secret_key_not_copied.message"),
-        })
-      );
+    void copyWithToast(
+      () => copyTextToClipboard(webhookSecretKey),
+      {
+        title: `${t("success")}`,
+        message: t("workspace_settings.settings.webhooks.toasts.secret_key_copied.message"),
+      },
+      {
+        title: `${t("error")}!`,
+        message: t("workspace_settings.settings.webhooks.toasts.secret_key_not_copied.message"),
+      }
+    );
   };
 
   const handleRegenerateSecretKey = () => {

@@ -7,6 +7,7 @@
 import { useCallback } from "react";
 import { useTranslation } from "@plane/i18n";
 import type { ToastActionItem } from "@plane/blocks/toast";
+import { useCopyWithToast } from "@plane/blocks/toast";
 import { copyTextToClipboard, copyUrlToClipboard, generateWorkItemLink } from "@plane/utils";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -26,6 +27,7 @@ type TCreateIssueToastActionArgs = {
  */
 export function useCreateIssueToastActions() {
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   const {
     issue: { getIssueById },
   } = useIssueDetail();
@@ -58,18 +60,21 @@ export function useCreateIssueToastActions() {
         {
           label: t("common.actions.copy_link"),
           onClick: () => {
-            void copyUrlToClipboard(workItemLink);
+            void copyWithToast(() => copyUrlToClipboard(workItemLink), {
+              title: t("common.link_copied"),
+              message: t("common.link_copied_to_clipboard"),
+            });
           },
         },
         {
           label: identifier,
           onClick: () => {
-            void copyTextToClipboard(identifier);
+            void copyWithToast(() => copyTextToClipboard(identifier), { title: t("copied_to_clipboard") });
           },
         },
         { label: t("common.view"), href: workItemLink, target: "_blank", primary: true },
       ];
     },
-    [t, getIssueById, getProjectIdentifierById]
+    [t, copyWithToast, getIssueById, getProjectIdentifierById]
   );
 }

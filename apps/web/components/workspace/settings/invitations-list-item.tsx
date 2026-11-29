@@ -19,7 +19,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/comp
 import type { TContextMenuItem } from "@plane/blocks/context-menu";
 import { getRenderableItems, resolveItemVariant } from "@plane/blocks/context-menu";
 import { Select, SelectDropdownPlacementContext } from "@plane/blocks/select";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import { copyTextToClipboard } from "@plane/utils";
 // components
 import { ConfirmWorkspaceMemberRemove } from "@/components/workspace/confirm-workspace-member-remove";
@@ -47,6 +47,7 @@ export const WorkspaceInvitationsListItem = observer(function WorkspaceInvitatio
   const [removeMemberModal, setRemoveMemberModal] = useState(false);
   // plane hooks
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   // store hooks
   const { workspaceInfoBySlug } = useUserPermissions();
   const { data: currentUser } = useUser();
@@ -99,17 +100,14 @@ export const WorkspaceInvitationsListItem = observer(function WorkspaceInvitatio
   if (!invitationDetails || !currentWorkspaceMemberInfo) return null;
 
   const handleCopyText = async () => {
-    try {
-      const inviteLink = new URL(invitationDetails.invite_link, window.location.origin).href;
-      await copyTextToClipboard(inviteLink);
-      setToast({
-        type: "success",
+    // new URL() throws on a malformed invite link; that is a failed copy too, inside the callback.
+    await copyWithToast(
+      () => copyTextToClipboard(new URL(invitationDetails.invite_link, window.location.origin).href),
+      {
         title: t("common.link_copied"),
         message: t("entity.link_copied_to_clipboard", { entity: t("common.invite") }),
-      });
-    } catch (error) {
-      console.error("Error generating invite link:", error);
-    }
+      }
+    );
   };
 
   const MENU_ITEMS: TContextMenuItem[] = [

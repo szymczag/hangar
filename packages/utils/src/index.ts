@@ -8,6 +8,7 @@ export * from "./array";
 export * from "./asset-id";
 export * from "./attachment";
 export * from "./auth";
+export { copyTextToClipboard } from "./clipboard";
 export * from "./calendar";
 export * from "./color";
 export * from "./common";

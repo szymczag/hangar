@@ -13,7 +13,7 @@ import { useTranslation } from "@plane/i18n";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { Icon } from "@makeplane/propel/components/icon";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/components/menu";
-import { setToast } from "@plane/blocks/toast";
+import { useCopyWithToast } from "@plane/blocks/toast";
 import type { IProjectView } from "@plane/types";
 // ui
 import type { TContextMenuItem } from "@plane/blocks/context-menu";
@@ -45,6 +45,7 @@ export const ViewQuickActions = observer(function ViewQuickActions(props: Props)
   const { parentRef, projectId, view, workspaceSlug } = props;
   // plane hooks
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   // states
   const [createUpdateViewModal, setCreateUpdateViewModal] = useState(false);
   const [deleteViewModal, setDeleteViewModal] = useState(false);
@@ -59,13 +60,9 @@ export const ViewQuickActions = observer(function ViewQuickActions(props: Props)
 
   const viewLink = `${workspaceSlug}/projects/${projectId}/views/${view.id}`;
   const handleCopyText = () =>
-    // oxlint-disable-next-line promise/always-return
-    copyUrlToClipboard(viewLink).then(() => {
-      setToast({
-        type: "success",
-        title: "Link Copied!",
-        message: "View link copied to clipboard.",
-      });
+    copyWithToast(() => copyUrlToClipboard(viewLink), {
+      title: "Link Copied!",
+      message: "View link copied to clipboard.",
     });
   const handleOpenInNewTab = () => window.open(`/${viewLink}`, "_blank");
 

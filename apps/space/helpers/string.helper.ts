@@ -6,35 +6,9 @@
 
 export const addSpaceIfCamelCase = (str: string) => str.replace(/([a-z])([A-Z])/g, "$1 $2");
 
-const fallbackCopyTextToClipboard = (text: string) => {
-  const textArea = document.createElement("textarea");
-  textArea.value = text;
-
-  // Avoid scrolling to bottom
-  textArea.style.top = "0";
-  textArea.style.left = "0";
-  textArea.style.position = "fixed";
-
-  document.body.appendChild(textArea);
-  textArea.focus();
-  textArea.select();
-
-  try {
-    // FIXME: Even though we are using this as a fallback, execCommand is deprecated 👎. We should find a better way to do this.
-    // https://developer.mozilla.org/en-US/docs/Web/API/Document/execCommand
-    document.execCommand("copy");
-  } catch (_err) {}
-
-  document.body.removeChild(textArea);
-};
-
-export const copyTextToClipboard = async (text: string) => {
-  if (!navigator.clipboard) {
-    fallbackCopyTextToClipboard(text);
-    return;
-  }
-  await navigator.clipboard.writeText(text);
-};
+// One copy path for every app: the shared helper falls back to execCommand outside a secure
+// context, restores focus and selection, and rejects when the copy failed.
+export { copyTextToClipboard } from "@plane/utils";
 
 /**
  * @returns {boolean} true if email is valid, false otherwise

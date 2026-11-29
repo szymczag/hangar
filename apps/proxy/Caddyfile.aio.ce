@@ -6,8 +6,14 @@
     # Without the slash, /spaces would fall through to the web app; Compose
     # redirects it the same way (Caddyfile.ce).
     redir /spaces /spaces/ permanent
+    # Space sends its own security headers (apps/space/app/entry.server.tsx).
+    # Strict-Transport-Security is removed, as it is left out of the web and
+    # God Mode headers below: this image is often served over plain HTTP or
+    # behind a proxy that terminates TLS.
     handle /spaces/* {
-        reverse_proxy localhost:3002
+        reverse_proxy localhost:3002 {
+            header_down -Strict-Transport-Security
+        }
     }
 	
     handle /live/* {

@@ -7,6 +7,7 @@
 import { Icon } from "@makeplane/propel/components/icon";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { CopyOutline, EditOutline, GlobeOutline, UnlinkOutline } from "@makeplane/propel/icons";
+import { copyTextToClipboard } from "@plane/utils";
 // components
 import type { LinkViewProps, LinkViews } from "@/components/links";
 
@@ -24,8 +25,11 @@ export function LinkPreview({
     viewProps.closeLinkView();
   };
 
+  // Outside a secure context navigator.clipboard is undefined; copyTextToClipboard falls back to
+  // execCommand there, synchronously, and puts focus back on this button before the view closes,
+  // so closeLinkView still hands focus to the editor. The preview has no room for a failure message.
   const copyLinkToClipboard = () => {
-    navigator.clipboard.writeText(url);
+    copyTextToClipboard(url).catch(() => {});
     viewProps.closeLinkView();
   };
 
