@@ -185,13 +185,16 @@ SAMEORIGIN` (`DENY`), so another site can frame a board but not the sign-in
 page. Navigating inside an embedded board does not load a new document, so
 the browser does not apply `frame-ancestors` again; the sign-in view therefore
 checks whether it is framed and, if so, shows no email, password or code field,
-only a button that opens sign-in in a new tab. Every sign-in action on a framed
-board opens a new tab the same way, with no opener and no referrer.
+only a button that opens sign-in in a new tab. The other sign-in actions on a
+framed board either open a new tab the same way, with no opener and no
+referrer, or are disabled or hidden.
 
 An embedding page that sandboxes its `<iframe>` must allow that new tab:
 include `allow-popups` (the tab can open) and `allow-popups-to-escape-sandbox`
 (the tab is not sandboxed itself, which sign-in needs for its cookies and
-scripts) in the `sandbox` attribute. Without them the button does nothing.
+scripts) in the `sandbox` attribute. Without `allow-popups` the button does
+nothing; without `allow-popups-to-escape-sandbox` the tab opens but stays
+sandboxed, and sign-in may fail in it.
 
 Files the space server serves from its build (`/spaces/assets/*`, favicons,
 the web manifest) now send `X-Content-Type-Options: nosniff` and
