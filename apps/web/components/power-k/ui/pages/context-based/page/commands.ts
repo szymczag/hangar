@@ -19,7 +19,7 @@ import {
 } from "@makeplane/propel/icons";
 import { useTranslation } from "@plane/i18n";
 // plane imports
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import { EPageAccess } from "@plane/types";
 import { copyTextToClipboard } from "@plane/utils";
 // components
@@ -54,6 +54,7 @@ export const usePowerKPageContextBasedActions = (): TPowerKCommandConfig[] => {
   const isLocked = !!page?.is_locked;
   // translation
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
 
   const toggleFavorite = useCallback(() => {
     try {
@@ -69,19 +70,11 @@ export const usePowerKPageContextBasedActions = (): TPowerKCommandConfig[] => {
 
   const copyPageUrlToClipboard = useCallback(() => {
     const url = new URL(window.location.href);
-    copyTextToClipboard(url.href)
-      .then(() => {
-        return setToast({
-          type: "success",
-          title: t("power_k.contextual_actions.page.copy_url_toast_success"),
-        });
-      })
-      .catch(() => {
-        setToast({
-          type: "error",
-          title: t("power_k.contextual_actions.page.copy_url_toast_error"),
-        });
-      });
+    void copyWithToast(
+      () => copyTextToClipboard(url.href),
+      { title: t("power_k.contextual_actions.page.copy_url_toast_success") },
+      { title: t("power_k.contextual_actions.page.copy_url_toast_error") }
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

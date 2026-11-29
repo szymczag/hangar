@@ -10,7 +10,7 @@ import { LinkOutline, StarOffOutline, StarOutline } from "@makeplane/propel/icon
 // plane imports
 import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import { copyTextToClipboard } from "@plane/utils";
 // components
 import type { TPowerKCommandConfig } from "@/components/power-k/core/types";
@@ -35,6 +35,7 @@ export const usePowerKCycleContextBasedActions = (): TPowerKCommandConfig[] => {
     !cycleDetails?.archived_at;
   // translation
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
 
   const toggleFavorite = useCallback(() => {
     if (!workspaceSlug || !cycleDetails || !cycleDetails.project_id) return;
@@ -51,19 +52,11 @@ export const usePowerKCycleContextBasedActions = (): TPowerKCommandConfig[] => {
 
   const copyCycleUrlToClipboard = useCallback(() => {
     const url = new URL(window.location.href);
-    copyTextToClipboard(url.href)
-      .then(() => {
-        return setToast({
-          type: "success",
-          title: t("power_k.contextual_actions.cycle.copy_url_toast_success"),
-        });
-      })
-      .catch(() => {
-        setToast({
-          type: "error",
-          title: t("power_k.contextual_actions.cycle.copy_url_toast_error"),
-        });
-      });
+    void copyWithToast(
+      () => copyTextToClipboard(url.href),
+      { title: t("power_k.contextual_actions.cycle.copy_url_toast_success") },
+      { title: t("power_k.contextual_actions.cycle.copy_url_toast_error") }
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

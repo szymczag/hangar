@@ -8,7 +8,7 @@ import { useCallback } from "react";
 import { LeftSidePaneOutline, LinkOutline, SearchOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@plane/i18n";
 // plane imports
-import { setToast } from "@plane/blocks/toast";
+import { useCopyWithToast } from "@plane/blocks/toast";
 import { copyTextToClipboard } from "@plane/utils";
 // components
 import type { TPowerKCommandConfig } from "@/components/power-k/core/types";
@@ -22,23 +22,15 @@ export const usePowerKMiscellaneousCommands = (): TPowerKCommandConfig[] => {
   const { topNavInputRef } = usePowerK();
   // translation
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
 
   const copyCurrentPageUrlToClipboard = useCallback(() => {
     const url = new URL(window.location.href);
-    copyTextToClipboard(url.href)
-      // oxlint-disable-next-line promise/always-return
-      .then(() => {
-        setToast({
-          type: "success",
-          title: t("power_k.miscellaneous_actions.copy_current_page_url_toast_success"),
-        });
-      })
-      .catch(() => {
-        setToast({
-          type: "error",
-          title: t("power_k.miscellaneous_actions.copy_current_page_url_toast_error"),
-        });
-      });
+    void copyWithToast(
+      () => copyTextToClipboard(url.href),
+      { title: t("power_k.miscellaneous_actions.copy_current_page_url_toast_success") },
+      { title: t("power_k.miscellaneous_actions.copy_current_page_url_toast_error") }
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

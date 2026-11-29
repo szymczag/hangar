@@ -17,7 +17,7 @@ import { ORGANIZATION_SIZE, EUserPermissions, EUserPermissionsLevel } from "@pla
 import { useTranslation } from "@plane/i18n";
 import { Button } from "@makeplane/propel/components/button";
 import { EditOutline } from "@makeplane/propel/icons";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import type { IWorkspace } from "@plane/types";
 import { Select, SelectContent, SelectItem, SelectList, SelectTrigger } from "@makeplane/propel/components/select";
 import { cn, copyUrlToClipboard, getFileURL, validateWorkspaceName } from "@plane/utils";
@@ -46,6 +46,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
   const { currentWorkspace, updateWorkspace } = useWorkspace();
   const { allowPermissions } = useUserPermissions();
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
 
   // form info
   const {
@@ -111,17 +112,9 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
   const handleCopyUrl = () => {
     if (!currentWorkspace) return;
 
-    void copyUrlToClipboard(`${currentWorkspace.slug}`)
-      .then(() => {
-        setToast({
-          type: "success",
-          title: "Workspace URL copied to the clipboard.",
-        });
-        return undefined;
-      })
-      .catch(() => {
-        // Silently handle clipboard errors
-      });
+    void copyWithToast(() => copyUrlToClipboard(`${currentWorkspace.slug}`), {
+      title: "Workspace URL copied to the clipboard.",
+    });
   };
 
   useEffect(() => {

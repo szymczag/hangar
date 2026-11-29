@@ -7,7 +7,7 @@
 import { useMemo } from "react";
 // plane imports
 import { useTranslation } from "@plane/i18n";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import type { TIssue, TIssueServiceType } from "@plane/types";
 import { EIssueServiceType } from "@plane/types";
 import { copyUrlToClipboard } from "@plane/utils";
@@ -25,15 +25,14 @@ export const useRelationOperations = (
 ): TRelationIssueOperations => {
   const { updateIssue, removeIssue } = useIssueDetail(issueServiceType);
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   // derived values
   const entityName = issueServiceType === EIssueServiceType.ISSUES ? "Work item" : "Epic";
 
   const issueOperations: TRelationIssueOperations = useMemo(
     () => ({
       copyLink: async (path) => {
-        await copyUrlToClipboard(path);
-        setToast({
-          type: "success",
+        await copyWithToast(() => copyUrlToClipboard(path), {
           title: t("common.link_copied"),
           message: t("entity.link_copied_to_clipboard", { entity: entityName }),
         });
@@ -58,7 +57,7 @@ export const useRelationOperations = (
         return removeIssue(workspaceSlug, projectId, issueId);
       },
     }),
-    [entityName, removeIssue, t, updateIssue]
+    [copyWithToast, entityName, removeIssue, t, updateIssue]
   );
 
   return issueOperations;

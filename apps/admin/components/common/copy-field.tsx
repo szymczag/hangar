@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 import { Icon } from "@makeplane/propel/components/icon";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { CopyOutline } from "@makeplane/propel/icons";
-import { setToast } from "@plane/blocks/toast";
+import { useCopyWithToast } from "@plane/blocks/toast";
 import { useTranslation } from "@plane/i18n";
 import { copyTextToClipboard } from "@plane/utils";
 
@@ -37,18 +37,13 @@ export function CopyField(props: Props) {
   const { label, url, description } = props;
   // plane hooks
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   // ids linking the copy button to the field it copies
   const labelId = useId();
   const valueId = useId();
 
   const handleCopy = async () => {
-    try {
-      await copyTextToClipboard(url);
-      setToast({ type: "success", title: t("copied_to_clipboard") });
-    } catch (error) {
-      console.error(error);
-      setToast({ type: "error", title: t("common.clipboard_copy_failed") });
-    }
+    await copyWithToast(() => copyTextToClipboard(url), { title: t("copied_to_clipboard") });
   };
 
   return (

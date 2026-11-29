@@ -26,7 +26,7 @@ import {
 // plane imports
 import { EUserPermissionsLevel } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
-import { setToast } from "@plane/blocks/toast";
+import { setToast, useCopyWithToast } from "@plane/blocks/toast";
 import type { ICycle, IIssueLabel, IModule, TIssue, TIssuePriorities } from "@plane/types";
 import { EUserPermissions } from "@plane/types";
 import { copyTextToClipboard } from "@plane/utils";
@@ -67,6 +67,7 @@ export const usePowerKWorkItemContextBasedCommands = (): TPowerKCommandConfig[] 
   const isSubscribed = Boolean(entityId ? getSubscriptionByIssueId(entityId) : false);
   // translation
   const { t } = useTranslation();
+  const copyWithToast = useCopyWithToast();
   // handlers
   // permission
   const isEditingAllowed =
@@ -136,54 +137,30 @@ export const usePowerKWorkItemContextBasedCommands = (): TPowerKCommandConfig[] 
 
   const copyWorkItemIdToClipboard = useCallback(() => {
     const id = `${projectDetails?.identifier}-${entityDetails?.sequence_id}`;
-    copyTextToClipboard(id)
-      .then(() => {
-        return setToast({
-          type: "success",
-          title: t("power_k.contextual_actions.work_item.copy_id_toast_success"),
-        });
-      })
-      .catch(() => {
-        return setToast({
-          type: "error",
-          title: t("power_k.contextual_actions.work_item.copy_id_toast_error"),
-        });
-      });
+    void copyWithToast(
+      () => copyTextToClipboard(id),
+      { title: t("power_k.contextual_actions.work_item.copy_id_toast_success") },
+      { title: t("power_k.contextual_actions.work_item.copy_id_toast_error") }
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entityDetails?.sequence_id, projectDetails?.identifier]);
 
   const copyWorkItemTitleToClipboard = useCallback(() => {
-    copyTextToClipboard(entityDetails?.name ?? "")
-      .then(() => {
-        return setToast({
-          type: "success",
-          title: t("power_k.contextual_actions.work_item.copy_title_toast_success"),
-        });
-      })
-      .catch(() => {
-        return setToast({
-          type: "error",
-          title: t("power_k.contextual_actions.work_item.copy_title_toast_error"),
-        });
-      });
+    void copyWithToast(
+      () => copyTextToClipboard(entityDetails?.name ?? ""),
+      { title: t("power_k.contextual_actions.work_item.copy_title_toast_success") },
+      { title: t("power_k.contextual_actions.work_item.copy_title_toast_error") }
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entityDetails?.name]);
 
   const copyWorkItemUrlToClipboard = useCallback(() => {
     const url = new URL(window.location.href);
-    copyTextToClipboard(url.href)
-      .then(() => {
-        return setToast({
-          type: "success",
-          title: t("power_k.contextual_actions.work_item.copy_url_toast_success"),
-        });
-      })
-      .catch(() => {
-        return setToast({
-          type: "error",
-          title: t("power_k.contextual_actions.work_item.copy_url_toast_error"),
-        });
-      });
+    void copyWithToast(
+      () => copyTextToClipboard(url.href),
+      { title: t("power_k.contextual_actions.work_item.copy_url_toast_success") },
+      { title: t("power_k.contextual_actions.work_item.copy_url_toast_error") }
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
