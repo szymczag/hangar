@@ -137,7 +137,12 @@ from those images' templates when it starts and refuses to start if it cannot.
 Space sends its own policy and the same `X-Content-Type-Options` and
 `Referrer-Policy`, with `X-Frame-Options: SAMEORIGIN` (`DENY` when
 `HANGAR_SPACE_FRAME_ANCESTORS` is `'none'`; a published board under an enforced
-policy follows that list instead). `Strict-Transport-Security` is not sent, Caddy
+policy follows that list instead). Only a board's policy carries the list; the
+sign-in page and every other space page send `frame-ancestors 'self'`.
+`HANGAR_SPACE_FRAME_ANCESTORS` takes `'self'`, `'none'` alone, or
+`https://host[:port]` origins separated by spaces; any other value is logged by
+space and treated as `'self'`. Space's static files (`/spaces/assets/*` and the
+like) carry `X-Content-Type-Options` and `Referrer-Policy` too. `Strict-Transport-Security` is not sent, Caddy
 removes the one space would send; put the container behind a proxy that adds
 it if you need it.
 

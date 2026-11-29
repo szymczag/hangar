@@ -294,7 +294,11 @@ Chart changes must preserve:
 - no chart-created RBAC or ServiceAccount token mounts;
 - pre-existing Secrets rather than Helm-managed credential values;
 - mandatory TLS ingress or Gateway routing and NetworkPolicy;
-- bounded, revision-scoped migration Jobs; and
+- bounded, revision-scoped migration Jobs;
+- schema-validated values for anything that ends up in a response header, such
+  as `contentSecurityPolicy.spaceFrameAncestors` (`'self'`, `'none'` alone, or
+  https origins separated by single spaces; see
+  [Embedding published boards](../../docs/kubernetes/README.md#embedding-published-boards)); and
 - privacy-by-default application configuration.
 
 The normative implementation and release requirements are maintained in the

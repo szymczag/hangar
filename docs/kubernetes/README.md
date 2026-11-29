@@ -156,6 +156,33 @@ Trusted Types keep their own switch, `contentSecurityPolicy.trustedTypes`, which
 stays at `report`. See
 [content-security-policy.md](../content-security-policy.md).
 
+### Embedding published boards
+
+`contentSecurityPolicy.spaceFrameAncestors` (default `'self'`) says who may
+frame a published Spaces board. The schema accepts `'self'`, `'none'` on its
+own, or `https://host[:port]` origins, separated by single spaces; a host may
+start with a `*.` wildcard label followed by at least two more labels, as in
+`https://*.intranet.example.com`. `helm install` and `helm upgrade` refuse any
+other value -- a semicolon, comma, other quoted keyword, `http://` origin,
+path, tab, line break or uppercase keyword -- before anything is applied. An
+upgrade from a release that accepted any string fails the same way until the
+value is corrected. The space server checks the same grammar at startup; if a
+value reaches it some other way and fails, it logs a warning naming the
+rejected tokens and uses `'self'`.
+
+The list applies to board pages only. Every other Spaces page (sign-in, not
+found, errors) sends `frame-ancestors 'self'` in its Content-Security-Policy
+(`'none'` when the list is `'none'`) together with `X-Frame-Options:
+SAMEORIGIN` (`DENY`), so another site can frame a board but not the sign-in
+page. A board framed by another site opens sign-in in a new tab, with no
+opener and no referrer, instead of inside the frame.
+
+Files the space server serves from its build (`/spaces/assets/*`, favicons,
+the web manifest) now send `X-Content-Type-Options: nosniff` and
+`Referrer-Policy: strict-origin-when-cross-origin`, with their cache headers
+unchanged. The space container adds them itself, so this works with any
+Ingress controller or Gateway and needs no proxy configuration.
+
 ## Evaluation object storage
 
 The evaluation profile's bundled SeaweedFS (`evaluationObjectStorage`) now runs

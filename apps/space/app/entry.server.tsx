@@ -12,6 +12,7 @@
 
 import { randomBytes } from "node:crypto";
 import { PassThrough } from "node:stream";
+import { fileURLToPath } from "node:url";
 
 import type { EntryContext, HandleDataRequestFunction, RouterContextProvider } from "react-router";
 import { createReadableStreamFromReadable } from "@react-router/node";
@@ -31,6 +32,8 @@ import {
 } from "@plane/csp";
 import { initPromise } from "@plane/i18n";
 import { isEmbeddableRoutePath } from "./embeddable-routes";
+import { describeRejected, frameAncestorsFor, frameOptionsFor, parseFrameAncestors } from "./frame-ancestors";
+import { installStaticFileHeaders } from "./static-file-headers.server";
 
 export const streamTimeout = 5_000;
 
@@ -43,38 +46,44 @@ const runtimeEnv = (): Record<string, string | undefined> =>
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
 
 // A public board can be embedded; by default only by the instance itself.
-// HANGAR_SPACE_FRAME_ANCESTORS lists the origins allowed to frame it. The
-// value is normalised as @plane/csp's sourceList reads a source list (split on
-// whitespace, empty entries dropped), with the quoted keywords lowercased and
-// repeats removed, so equivalent spellings give the same policy and the same
-// X-Frame-Options.
+// HANGAR_SPACE_FRAME_ANCESTORS lists the origins allowed to frame it, parsed
+// by app/frame-ancestors.ts: whitespace-separated 'self', 'none' or https
+// origins, keywords lowercased and repeats removed, so equivalent spellings
+// give the same policy and the same X-Frame-Options. An invalid value is
+// replaced by 'self' as a whole and logged once per distinct value, at startup
+// for the value the server starts with.
+const warnedFrameAncestors = new Set<string>();
+
 const frameAncestorSources = (env: Record<string, string | undefined>) => {
-  const sources = (env.HANGAR_SPACE_FRAME_ANCESTORS ?? "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((source) => (source.startsWith("'") ? source.toLowerCase() : source));
-  return sources.length > 0 ? [...new Set(sources)] : ["'self'"];
+  const value = env.HANGAR_SPACE_FRAME_ANCESTORS;
+  const { sources, rejected } = parseFrameAncestors(value);
+  if (rejected.length > 0 && value !== undefined && !warnedFrameAncestors.has(value)) {
+    warnedFrameAncestors.add(value);
+    console.warn(
+      `[space] HANGAR_SPACE_FRAME_ANCESTORS is invalid and is ignored; published boards may be framed by this instance only ('self'). Rejected: ${describeRejected(rejected)}. Allowed: 'self', 'none' (alone), or https://host[:port] origins separated by spaces.`
+    );
+  }
+  return sources;
 };
 
-const frameAncestors = (env: Record<string, string | undefined>) => frameAncestorSources(env).join(" ");
+frameAncestorSources(runtimeEnv());
 
-// X-Frame-Options, for browsers without frame-ancestors (the others ignore it
-// when the policy has frame-ancestors). It can only say "nobody" (DENY) or
-// "this origin" (SAMEORIGIN):
-// - 'none' alone is DENY on every response;
-// - a board route under an enforced policy follows the list: SAMEORIGIN for
-//   'self' alone, and no X-Frame-Options for a list naming other origins, which
-//   only frame-ancestors can express;
-// - every other response, and a board under a report-only policy (which
-//   browsers do not enforce), is SAMEORIGIN, so the sign-in page, not-found
-//   and error pages are never framed by another site.
-const frameOptions = (env: Record<string, string | undefined>, embeddable: boolean) => {
-  const sources = frameAncestorSources(env);
-  if (sources.length === 1 && sources[0] === "'none'") return "DENY";
-  const reportOnly = policyHeaderName(env) === "Content-Security-Policy-Report-Only";
-  if (embeddable && !reportOnly && !(sources.length === 1 && sources[0] === "'self'")) return undefined;
-  return "SAMEORIGIN";
-};
+// X-Frame-Options per route class (frameOptionsFor): DENY everywhere for
+// 'none', otherwise SAMEORIGIN, except on a board under an enforced policy
+// whose list names other origins, which only frame-ancestors can express.
+// The sign-in page, not-found and error pages are never framed by another site.
+const frameOptions = (env: Record<string, string | undefined>, embeddable: boolean) =>
+  frameOptionsFor(
+    frameAncestorSources(env),
+    embeddable,
+    policyHeaderName(env) === "Content-Security-Policy-Report-Only"
+  );
+
+// Static files under the base path are answered by react-router-serve before
+// this entry runs; app/static-file-headers.server.ts gives them
+// X-Content-Type-Options and Referrer-Policy. The server bundle is
+// build/server/index.js, so the client build is ../client from it.
+installStaticFileHeaders(fileURLToPath(new URL("../client/", import.meta.url)), import.meta.env.BASE_URL);
 
 // The headers the web and admin images send on every response
 // (packages/csp/bin/nginx-headers.mjs), with X-Frame-Options as above because
@@ -85,7 +94,8 @@ const frameOptions = (env: Record<string, string | undefined>, embeddable: boole
 // (space has none today; its redirects run in client loaders), 204 and 304
 // responses, React Router's last-resort 500 and `/__manifest`. The all-in-one
 // image removes Strict-Transport-Security in front of space, as it does for
-// web and admin (apps/proxy/Caddyfile.aio.ce).
+// web and admin (apps/proxy/Caddyfile.aio.ce). Static files get
+// X-Content-Type-Options and Referrer-Policy from static-file-headers.server.ts.
 const setSecurityHeaders = (headers: Headers, env: Record<string, string | undefined>, embeddable: boolean) => {
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -111,12 +121,15 @@ export const handleDataRequest: HandleDataRequestFunction = (response) => {
   return response;
 };
 
-const contentSecurityPolicy = (nonce: string, env: Record<string, string | undefined>) =>
+// One policy per document. Its frame-ancestors is the configured list on a
+// board and 'self' (or 'none') on every other page, so a list of embedding
+// origins never lets another site frame the sign-in page.
+const contentSecurityPolicy = (nonce: string, env: Record<string, string | undefined>, embeddable: boolean) =>
   buildContentSecurityPolicy({
     ...runtimeSourcesFromEnv(env),
     scriptSources: [`'nonce-${nonce}'`],
     styleElementSources: RUNTIME_STYLE_ELEMENTS.map(hashSource),
-    frameAncestors: frameAncestors(env),
+    frameAncestors: frameAncestorsFor(frameAncestorSources(env), embeddable),
   });
 
 export default async function handleRequest(
@@ -132,8 +145,9 @@ export default async function handleRequest(
   await initPromise.catch(() => {});
   const env = runtimeEnv();
   const nonce = randomBytes(16).toString("base64");
-  setSecurityHeaders(responseHeaders, env, isEmbeddableDocument(routerContext));
-  responseHeaders.set(policyHeaderName(env), contentSecurityPolicy(nonce, env));
+  const embeddable = isEmbeddableDocument(routerContext);
+  setSecurityHeaders(responseHeaders, env, embeddable);
+  responseHeaders.set(policyHeaderName(env), contentSecurityPolicy(nonce, env, embeddable));
   // Trusted Types: its own policy, report-only unless HANGAR_CSP_TRUSTED_TYPES
   // is enforce, appended so it sits beside the main policy instead of
   // replacing it. root.tsx tells the page the same mode.

@@ -248,6 +248,54 @@ assert_storage_csp "dotted bucket storage CSP" \
 assert_storage_csp "evaluation storage CSP" \
     "https://hangar-evaluation.example.com" \
     --values "$chart_dir/ci/evaluation-values.yaml"
+
+# contentSecurityPolicy.spaceFrameAncestors reaches only the space container,
+# unchanged. The schema accepts 'self', 'none' alone, or https origins
+# separated by single spaces; the space server applies the same grammar and
+# falls back to 'self' for anything else.
+assert_space_frame_ancestors() {
+    local expected="$1"
+    shift
+    local render="$tmp_dir/space-frame-ancestors.yaml"
+    local values
+
+    helm template hangar "$chart_dir" --namespace hangar --kube-version "$kube_version" "$@" >"$render"
+    values="$(grep -A1 -E '^[[:space:]]+- name: HANGAR_SPACE_FRAME_ANCESTORS$' "$render" | sed -nE 's/^[[:space:]]+value: (.*)$/\1/p')"
+    [[ "$values" == "$expected" ]] ||
+        fail "HANGAR_SPACE_FRAME_ANCESTORS must render once as $expected, got: ${values//$'\n'/ | }"
+}
+
+assert_space_frame_ancestors "\"'self'\""
+assert_space_frame_ancestors "\"'none'\"" --set-string "contentSecurityPolicy.spaceFrameAncestors='none'"
+assert_space_frame_ancestors "\"'self' https://intranet.example.com https://*.example.org:8443\"" \
+    --set-string "contentSecurityPolicy.spaceFrameAncestors='self' https://intranet.example.com https://*.example.org:8443"
+
+# Each value is a YAML double-quoted scalar, so commas and escapes survive.
+assert_invalid_space_frame_ancestors() {
+    local value="$1"
+    local file="$tmp_dir/space-frame-ancestors-values.yaml"
+
+    printf 'contentSecurityPolicy:\n  spaceFrameAncestors: %s\n' "$value" >"$file"
+    assert_invalid "space frame ancestors $value" --values "$file"
+}
+
+for invalid_frame_ancestors in \
+    "\"'self'; script-src *\"" \
+    "\"https://a.example.com, https://b.example.com\"" \
+    "\"'self'\\r\\nX-Injected: 1\"" \
+    "\"'self'\\tX\"" \
+    "\"'unsafe-inline'\"" \
+    "\"\\\"self\\\"\"" \
+    "\"'SELF'\"" \
+    "\"http://a.example.com\"" \
+    "\"https://a.example.com/embed\"" \
+    "\"https://a.example.com:0\"" \
+    "\"https://*.com\"" \
+    "\"*\"" \
+    "\"'none' 'self'\"" \
+    "\" 'self'\""; do
+    assert_invalid_space_frame_ancestors "$invalid_frame_ancestors"
+done
 valkey_probe_auth_uses="$(grep -Ec '^[[:space:]]+- VALKEYCLI_AUTH="\$VALKEY_PASSWORD" valkey-cli --no-auth-warning --user hangar -h$' "$evaluation_render")"
 valkey_probe_loopback_uses="$(grep -Ec '^[[:space:]]+127\.0\.0\.1 -p 6379 ping \| grep -qx PONG$' "$evaluation_render")"
 [[ "$valkey_probe_auth_uses" -eq 3 && "$valkey_probe_loopback_uses" -eq 3 ]] || fail "every evaluation Valkey probe must authenticate over loopback"

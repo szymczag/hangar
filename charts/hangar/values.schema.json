@@ -330,6 +330,17 @@
         "metricsProtocol": { "type": "string", "enum": ["grpc", "http"] }
       }
     },
+    "contentSecurityPolicy": {
+      "type": "object",
+      "properties": {
+        "spaceFrameAncestors": {
+          "description": "Who may embed a published Spaces board: 'self', 'none' alone, or https://host[:port] origins (an optional *. wildcard label before at least two labels), separated by single spaces. Empty means 'self'.",
+          "type": "string",
+          "maxLength": 2048,
+          "pattern": "^(?:'none'|(?:'self'|https://(?:\\*\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+|[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*)(?::[1-9][0-9]{0,4})?)(?: (?:'self'|https://(?:\\*\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+|[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*)(?::[1-9][0-9]{0,4})?))*)?$"
+        }
+      }
+    },
     "ingress": {
       "type": "object",
       "additionalProperties": false,
