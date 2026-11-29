@@ -6,11 +6,12 @@
 
 import type { RouteConfig } from "@react-router/dev/routes";
 import { index, layout, route } from "@react-router/dev/routes";
+import { EMBEDDABLE_ROUTE_PATHS } from "./embeddable-routes";
 
 export default [
   index("./page.tsx"),
-  route(":workspaceSlug/:projectId", "./[workspaceSlug]/[projectId]/page.tsx"),
-  layout("./issues/[anchor]/layout.tsx", [route("issues/:anchor", "./issues/[anchor]/page.tsx")]),
+  route(EMBEDDABLE_ROUTE_PATHS.project, "./[workspaceSlug]/[projectId]/page.tsx"),
+  layout("./issues/[anchor]/layout.tsx", [route(EMBEDDABLE_ROUTE_PATHS.board, "./issues/[anchor]/page.tsx")]),
   // Catch-all route for 404 handling
   route("*", "./not-found.tsx"),
 ] satisfies RouteConfig;

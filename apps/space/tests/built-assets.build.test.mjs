@@ -19,7 +19,8 @@
  *   mounts with the request's nonce.
  * - Every page and data response sends the baseline the web and admin images
  *   send (X-Content-Type-Options, Referrer-Policy, Strict-Transport-Security,
- *   X-Frame-Options matching frame-ancestors), whichever route matched: a
+ *   X-Frame-Options SAMEORIGIN, or following frame-ancestors on a board
+ *   route), whichever route matched: a
  *   route's own `headers` export replaces its parent's, so they are set by
  *   entry.server.tsx, not by root.tsx.
  *
@@ -104,9 +105,10 @@ test("each response gets a nonce of its own", async () => {
   assert.notEqual(first, second);
 });
 
-// The baseline packages/csp/bin/nginx-headers.mjs gives web and admin. Space
+// The baseline packages/csp/bin/nginx-headers.mjs gives web and admin. A board
 // may be framed by the origins in HANGAR_SPACE_FRAME_ANCESTORS ('self' by
-// default), so its X-Frame-Options follows that list instead of DENY.
+// default), so its X-Frame-Options follows that list instead of DENY; every
+// other page is SAMEORIGIN (DENY for 'none').
 const BASELINE = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
@@ -138,24 +140,110 @@ test("data requests send the same baseline", async () => {
   assertBaseline(response, ".data");
 });
 
-test("X-Frame-Options follows HANGAR_SPACE_FRAME_ANCESTORS", async () => {
-  const previous = process.env.HANGAR_SPACE_FRAME_ANCESTORS;
+const BOARD = "/issues/0123456789abcdef0123456789abcdef";
+const LIST = "'self' https://intranet.example";
+
+// Runs fn with these variables in the server's environment, restoring them
+// afterwards. Renders read the environment per request, so callers render one
+// at a time.
+async function withEnv(vars, fn) {
+  const previous = Object.fromEntries(Object.keys(vars).map((name) => [name, process.env[name]]));
+  Object.assign(process.env, vars);
   try {
-    for (const [ancestors, expected] of [
-      ["'none'", "DENY"],
-      ["'self'", "SAMEORIGIN"],
-      ["'self' https://intranet.example", null],
-    ]) {
-      process.env.HANGAR_SPACE_FRAME_ANCESTORS = ancestors;
-      // oxlint-disable-next-line no-await-in-loop -- each render reads the variable set just before it
-      const { response } = await render("/");
-      assert.match(response.headers.get("content-security-policy"), new RegExp(`frame-ancestors ${ancestors}`));
-      assert.equal(response.headers.get("x-frame-options"), expected, ancestors);
-    }
+    return await fn();
   } finally {
-    if (previous === undefined) delete process.env.HANGAR_SPACE_FRAME_ANCESTORS;
-    else process.env.HANGAR_SPACE_FRAME_ANCESTORS = previous;
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
   }
+}
+
+// [HANGAR_SPACE_FRAME_ANCESTORS, path, X-Frame-Options, frame-ancestors sent]
+async function assertFrameOptions(cases, extraEnv = {}) {
+  for (const [ancestors, path, expected, policy] of cases) {
+    // oxlint-disable-next-line no-await-in-loop -- each render reads the variables set for it
+    await withEnv({ HANGAR_SPACE_FRAME_ANCESTORS: ancestors, ...extraEnv }, async () => {
+      const { response } = await render(path);
+      const label = `${JSON.stringify(ancestors)} ${path}`;
+      assert.equal(response.headers.get("x-frame-options"), expected, label);
+      if (policy) {
+        const header =
+          response.headers.get("content-security-policy") ??
+          response.headers.get("content-security-policy-report-only");
+        assert.equal(/frame-ancestors ([^;]+)/.exec(header)?.[1], policy, label);
+      }
+    });
+  }
+}
+
+test("a board follows HANGAR_SPACE_FRAME_ANCESTORS", async () => {
+  await assertFrameOptions([
+    ["'none'", BOARD, "DENY", "'none'"],
+    ["'self'", BOARD, "SAMEORIGIN", "'self'"],
+    [LIST, BOARD, null, LIST],
+    [LIST, "/workspace/project", null, LIST],
+  ]);
+});
+
+test("pages that are not boards keep X-Frame-Options whatever the list", async () => {
+  await assertFrameOptions([
+    [LIST, "/", "SAMEORIGIN", LIST],
+    [LIST, "/no/such/page/here", "SAMEORIGIN", LIST],
+    [LIST, "/issues/0123456789abcdef0123456789abcdef/extra", "SAMEORIGIN", LIST],
+    ["'none'", "/", "DENY", "'none'"],
+  ]);
+});
+
+test("a board that ends in an error boundary is not embeddable", async () => {
+  // No route has an action, so a POST is refused with 405 and rendered by the
+  // root error boundary through the server entry.
+  await withEnv({ HANGAR_SPACE_FRAME_ANCESTORS: LIST }, async () => {
+    const { response } = await render(BOARD, { method: "POST", body: new URLSearchParams({ a: "b" }) });
+    assert.equal(response.status, 405);
+    assertBaseline(response, "POST board");
+  });
+});
+
+test("under a report-only policy a board keeps SAMEORIGIN unless the list is 'none'", async () => {
+  await assertFrameOptions(
+    [
+      [LIST, BOARD, "SAMEORIGIN", LIST],
+      [LIST, "/", "SAMEORIGIN", LIST],
+      ["'none'", BOARD, "DENY", "'none'"],
+    ],
+    { HANGAR_CSP_REPORT_ONLY: "true" }
+  );
+});
+
+test("HANGAR_SPACE_FRAME_ANCESTORS is normalised before it is mapped", async () => {
+  await assertFrameOptions([
+    ["  'SELF'  ", BOARD, "SAMEORIGIN", "'self'"],
+    ["'self'\t 'Self'", BOARD, "SAMEORIGIN", "'self'"],
+    [" 'NONE' ", BOARD, "DENY", "'none'"],
+    ["'none'  'none'", "/", "DENY", "'none'"],
+    ["   ", BOARD, "SAMEORIGIN", "'self'"],
+    ["'SELF'   https://intranet.example", BOARD, null, LIST],
+    ["'none' https://intranet.example", "/", "SAMEORIGIN", "'none' https://intranet.example"],
+  ]);
+});
+
+test("data requests map X-Frame-Options like their pages and keep the single-fetch headers", async () => {
+  await assertFrameOptions([
+    [LIST, `${BOARD}.data`, null],
+    [LIST, "/_root.data", "SAMEORIGIN"],
+    [LIST, "/no/such/page.data", "SAMEORIGIN"],
+    ["'self'", `${BOARD}.data`, "SAMEORIGIN"],
+    ["'none'", `${BOARD}.data`, "DENY"],
+  ]);
+  await withEnv({ HANGAR_SPACE_FRAME_ANCESTORS: LIST }, async () => {
+    const { response } = await render(`${BOARD}.data`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "text/x-script");
+    assert.equal(response.headers.get("x-remix-response"), "yes");
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+  });
 });
 
 test("providers.tsx hands the request's nonce to Base UI through CSPProvider", () => {

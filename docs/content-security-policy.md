@@ -88,13 +88,27 @@ have required `'wasm-unsafe-eval'`.
   send beside the policy (`X-Content-Type-Options: nosniff`,
   `Referrer-Policy: strict-origin-when-cross-origin`,
   `Strict-Transport-Security: max-age=31536000; includeSubDomains`,
-  `X-XSS-Protection: 0`), whichever route matched. `X-Frame-Options` follows
-  `HANGAR_SPACE_FRAME_ANCESTORS`: `SAMEORIGIN` for the default `'self'`, `DENY`
-  for `'none'`, and none for a list of origins, which only `frame-ancestors`
-  can express. The all-in-one image's Caddy removes `Strict-Transport-Security`
-  from space's responses, as it leaves it out for web and admin. Files under
-  `/spaces/assets/` are served by `react-router-serve` before the request
-  handler and carry none of these headers.
+  `X-XSS-Protection: 0`), whichever route matched.
+  `HANGAR_SPACE_FRAME_ANCESTORS` is normalised first (split on whitespace,
+  quoted keywords lowercased, repeats dropped; empty means `'self'`), and the
+  policy carries the normalised list. `X-Frame-Options` is then:
+  - `DENY` on every response when the list is `'none'` alone;
+  - on a board route (`app/embeddable-routes.ts`: the deepest matched route of
+    a document that rendered without an error, or the `.data` URL matched
+    against the same paths) under an enforced policy, `SAMEORIGIN` for `'self'`
+    alone and absent for a list naming other origins, which only
+    `frame-ancestors` can express;
+  - `SAMEORIGIN` everywhere else: the sign-in page, not-found and error pages,
+    and boards under `HANGAR_CSP_REPORT_ONLY=true`, whose `frame-ancestors`
+    browsers do not enforce.
+
+  The all-in-one image's Caddy removes `Strict-Transport-Security` from space's
+  responses, as it leaves it out for web and admin. Responses that do not pass
+  through the entry carry none of these headers: files under `/spaces/assets/`
+  (served by `react-router-serve` before the request handler), redirects from a
+  server loader or action (space has none; its redirects run in client
+  loaders), 204 and 304 responses, React Router's last-resort 500 and
+  `/__manifest`.
 
 A build whose `index.html` has no inline scripts fails, because that is not the
 output the generator was written for.
@@ -112,7 +126,7 @@ All variables are optional.
 | `HANGAR_CSP_MEDIA_SRC`         | –                  | Extra media origins, normally object storage.                                                                                                    |
 | `HANGAR_CSP_FRAME_SRC`         | `'none'`           | Origins that may be framed inside the application, such as a changelog page.                                                                     |
 | `HANGAR_CSP_FORM_ACTION`       | –                  | Extra form targets, for an API on another origin.                                                                                                |
-| `HANGAR_SPACE_FRAME_ANCESTORS` | `'self'`           | space only: who may embed a published board.                                                                                                     |
+| `HANGAR_SPACE_FRAME_ANCESTORS` | `'self'`           | space only: who may embed a published board; other space pages send `X-Frame-Options: SAMEORIGIN`.                                               |
 | `HANGAR_CSP_TRUSTED_TYPES`     | `report`           | `report` sends the Trusted Types policy below report-only; `enforce` enforces it and makes the pages' default policy sanitize; `off` removes it. |
 
 The Helm chart sets these from `contentSecurityPolicy.*` in `values.yaml` and adds
