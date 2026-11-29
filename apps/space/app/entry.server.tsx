@@ -4,15 +4,16 @@
  * See the LICENSE file for details.
  */
 
-// React Router's default Node server entry, plus the Content-Security-Policy.
-// Space renders on the server with per-request loader data inlined into the
-// page, so its inline scripts cannot be allowed by a build-time hash; each
-// response gets a fresh nonce that React Router puts on every script it emits.
+// React Router's default Node server entry, plus the Content-Security-Policy
+// and the other security headers. Space renders on the server with per-request
+// loader data inlined into the page, so its inline scripts cannot be allowed by
+// a build-time hash; each response gets a fresh nonce that React Router puts on
+// every script it emits.
 
 import { randomBytes } from "node:crypto";
 import { PassThrough } from "node:stream";
 
-import type { EntryContext, RouterContextProvider } from "react-router";
+import type { EntryContext, HandleDataRequestFunction, RouterContextProvider } from "react-router";
 import { createReadableStreamFromReadable } from "@react-router/node";
 import { ServerRouter } from "react-router";
 import { isbot } from "isbot";
@@ -29,6 +30,7 @@ import {
   trustedTypesReportPolicy,
 } from "@plane/csp";
 import { initPromise } from "@plane/i18n";
+import { isEmbeddableRoutePath } from "./embeddable-routes";
 
 export const streamTimeout = 5_000;
 
@@ -41,9 +43,73 @@ const runtimeEnv = (): Record<string, string | undefined> =>
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
 
 // A public board can be embedded; by default only by the instance itself.
-// HANGAR_SPACE_FRAME_ANCESTORS lists the origins allowed to frame it.
-const frameAncestors = (env: Record<string, string | undefined>) =>
-  env.HANGAR_SPACE_FRAME_ANCESTORS?.trim() || "'self'";
+// HANGAR_SPACE_FRAME_ANCESTORS lists the origins allowed to frame it. The
+// value is normalised as @plane/csp's sourceList reads a source list (split on
+// whitespace, empty entries dropped), with the quoted keywords lowercased and
+// repeats removed, so equivalent spellings give the same policy and the same
+// X-Frame-Options.
+const frameAncestorSources = (env: Record<string, string | undefined>) => {
+  const sources = (env.HANGAR_SPACE_FRAME_ANCESTORS ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((source) => (source.startsWith("'") ? source.toLowerCase() : source));
+  return sources.length > 0 ? [...new Set(sources)] : ["'self'"];
+};
+
+const frameAncestors = (env: Record<string, string | undefined>) => frameAncestorSources(env).join(" ");
+
+// X-Frame-Options, for browsers without frame-ancestors (the others ignore it
+// when the policy has frame-ancestors). It can only say "nobody" (DENY) or
+// "this origin" (SAMEORIGIN):
+// - 'none' alone is DENY on every response;
+// - a board route under an enforced policy follows the list: SAMEORIGIN for
+//   'self' alone, and no X-Frame-Options for a list naming other origins, which
+//   only frame-ancestors can express;
+// - every other response, and a board under a report-only policy (which
+//   browsers do not enforce), is SAMEORIGIN, so the sign-in page, not-found
+//   and error pages are never framed by another site.
+const frameOptions = (env: Record<string, string | undefined>, embeddable: boolean) => {
+  const sources = frameAncestorSources(env);
+  if (sources.length === 1 && sources[0] === "'none'") return "DENY";
+  const reportOnly = policyHeaderName(env) === "Content-Security-Policy-Report-Only";
+  if (embeddable && !reportOnly && !(sources.length === 1 && sources[0] === "'self'")) return undefined;
+  return "SAMEORIGIN";
+};
+
+// The headers the web and admin images send on every response
+// (packages/csp/bin/nginx-headers.mjs), with X-Frame-Options as above because
+// a board may be embedded. Set here rather than in a route's `headers` export:
+// React Router keeps only the deepest matching route's `headers`, so a child
+// route's export would drop them. Responses that never reach this entry go
+// without them: a redirect thrown or returned by a server loader or action
+// (space has none today; its redirects run in client loaders), 204 and 304
+// responses, React Router's last-resort 500 and `/__manifest`. The all-in-one
+// image removes Strict-Transport-Security in front of space, as it does for
+// web and admin (apps/proxy/Caddyfile.aio.ce).
+const setSecurityHeaders = (headers: Headers, env: Record<string, string | undefined>, embeddable: boolean) => {
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  headers.set("X-XSS-Protection", "0");
+  const options = frameOptions(env, embeddable);
+  if (options) headers.set("X-Frame-Options", options);
+  else headers.delete("X-Frame-Options");
+};
+
+// A document is a board when the deepest route React Router matched is one of
+// EMBEDDABLE_ROUTE_PATHS and nothing threw: a board route that ends in an error
+// boundary renders an error page, which is not embeddable.
+const isEmbeddableDocument = ({ staticHandlerContext: { matches, errors } }: EntryContext) =>
+  !errors && isEmbeddableRoutePath(matches.at(-1)?.route.path);
+
+// Client-side navigations fetch loader data from `<path>.data`. A turbo-stream
+// response is never rendered as a page, so X-Frame-Options does nothing there;
+// it is sent as on a page that is not a board (SAMEORIGIN, DENY for 'none')
+// rather than matching the URL a second time beside the router.
+export const handleDataRequest: HandleDataRequestFunction = (response) => {
+  setSecurityHeaders(response.headers, runtimeEnv(), false);
+  return response;
+};
 
 const contentSecurityPolicy = (nonce: string, env: Record<string, string | undefined>) =>
   buildContentSecurityPolicy({
@@ -66,6 +132,7 @@ export default async function handleRequest(
   await initPromise.catch(() => {});
   const env = runtimeEnv();
   const nonce = randomBytes(16).toString("base64");
+  setSecurityHeaders(responseHeaders, env, isEmbeddableDocument(routerContext));
   responseHeaders.set(policyHeaderName(env), contentSecurityPolicy(nonce, env));
   // Trusted Types: its own policy, report-only unless HANGAR_CSP_TRUSTED_TYPES
   // is enforce, appended so it sits beside the main policy instead of

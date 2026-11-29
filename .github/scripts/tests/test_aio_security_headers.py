@@ -67,8 +67,19 @@ class CaddyfileTests(unittest.TestCase):
         # space sends its own nonce-based policy; the API and live are not pages.
         for matcher in ("/spaces/*", "/live/*", "/api/*", "/auth/*"):
             with self.subTest(matcher=matcher):
-                self.assertNotIn("security-headers", self.blocks[matcher])
-                self.assertNotIn("header", self.blocks[matcher])
+                body = self.blocks[matcher]
+                self.assertNotIn("security-headers", body)
+                if matcher == "/spaces/*":
+                    body = body.replace("header_down -Strict-Transport-Security", "")
+                self.assertNotIn("header", body)
+
+    def test_space_sends_no_strict_transport_security_here(self):
+        # space's own headers include it, as the web and admin images' do;
+        # this image leaves it out for all three.
+        self.assertRegex(
+            CADDYFILE.read_text(),
+            r"handle /spaces/\* \{\s*reverse_proxy localhost:3002 \{\s*header_down -Strict-Transport-Security\s*\}",
+        )
 
     def test_every_static_block_sets_headers(self):
         for matcher, body in self.blocks.items():

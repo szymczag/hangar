@@ -134,8 +134,12 @@ build (with `frame-ancestors 'none'`), the Trusted Types policy (report-only by
 default), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and
 `Referrer-Policy: strict-origin-when-cross-origin`. The container renders them
 from those images' templates when it starts and refuses to start if it cannot.
-Space sends its own policy. `Strict-Transport-Security` is not sent; put the
-container behind a proxy that adds it if you need it.
+Space sends its own policy and the same `X-Content-Type-Options` and
+`Referrer-Policy`, with `X-Frame-Options: SAMEORIGIN` (`DENY` when
+`HANGAR_SPACE_FRAME_ANCESTORS` is `'none'`; a published board under an enforced
+policy follows that list instead). `Strict-Transport-Security` is not sent, Caddy
+removes the one space would send; put the container behind a proxy that adds
+it if you need it.
 
 Uploads go straight to object storage, so the origin of
 `AWS_S3_PUBLIC_ENDPOINT_URL` (else `AWS_S3_ENDPOINT_URL`), and the bucket's
