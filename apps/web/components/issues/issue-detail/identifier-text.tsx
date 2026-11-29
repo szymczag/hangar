@@ -7,7 +7,7 @@
 import { setToast } from "@plane/blocks/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { TIdentifierTextProps, TIdentifierTextVariant, TIssueIdentifierSize } from "@plane/types";
-import { cn } from "@plane/utils";
+import { cn, copyTextToClipboard } from "@plane/utils";
 
 const SIZE_MAP: Record<TIssueIdentifierSize, string> = {
   xs: "text-caption-md-medium",
@@ -30,8 +30,7 @@ export function IdentifierText(props: TIdentifierTextProps) {
   // handlers
   const handleCopyIssueIdentifier = () => {
     if (enableClickToCopyIdentifier) {
-      navigator.clipboard
-        .writeText(identifier)
+      copyTextToClipboard(identifier)
         .then(() => {
           setToast({
             type: "success",
@@ -40,7 +39,10 @@ export function IdentifierText(props: TIdentifierTextProps) {
           return;
         })
         .catch(() => {
-          console.error("Failed to copy work item ID");
+          setToast({
+            type: "error",
+            title: "Could not copy the work item ID",
+          });
         });
     }
   };
