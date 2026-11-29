@@ -175,6 +175,23 @@ class TestQueryString:
     def test_nested_values_that_look_like_urls(self, inner):
         assert redact_url(f"https://x.test/p?next={inner}&tab=2") == f"https://x.test/p?next={REDACTED}&tab=2"
 
+    @pytest.mark.parametrize("inner", ["%2Fb%253Ftoken%253Dx", "%2Fb%25%33Ftoken", "x%25", "%2fb%253ftoken%253dx"])
+    def test_nested_values_with_an_encoded_percent_sign(self, inner):
+        assert redact_url(f"https://x.test/p?next={inner}&tab=2") == f"https://x.test/p?next={REDACTED}&tab=2"
+
+    def test_encoded_next_with_a_double_encoded_inner_url(self):
+        # Decoded once, the next value is /a?next=%2Fb%253Ftoken%253Dx: its inner
+        # parameter still holds %25 and is replaced whole.
+        query = "next=" + quote("/a?next=%2Fb%253Ftoken%253Dx&tab=2", safe="")
+        assert redact_query_string(query) == f"next={REDACTED}"
+        assert redact_headers({"Referer": "https://x.test/a?next=%2Fb%253Ftoken%253Dx&tab=2"}) == {
+            "Referer": f"https://x.test/a?next={REDACTED}&tab=2"
+        }
+
+    def test_nested_values_without_an_encoded_percent_sign_are_kept(self):
+        url = "https://x.test/p?next=%2Fb%2Fc&rate=100%&tab=2"
+        assert redact_url(url) == url
+
     def test_scheme_relative_userinfo(self):
         assert redact_url("//ada:pw@host.test/p?x=1") == f"//{REDACTED}@host.test/p?x=1"
         assert redact_query_string("next=%2F%2Fada%3Apw%40host.test%2Fp") == f"next=//{REDACTED}@host.test/p"
@@ -284,6 +301,18 @@ class TestRedactData:
             "url": f"https://x.test/p?next={REDACTED}&tab=2",
             "redirect_uri": f"https://app.test/cb?return={REDACTED}",
             "callback": f"//{REDACTED}@host.test/cb",
+        }
+
+    def test_url_values_with_a_double_encoded_inner_url(self):
+        data = {
+            "url": "https://h/cb?next=%2Fb%253Ftoken%253Dx",
+            "next": "/a?next=%2Fb%253FTOKEN%253Dx&tab=2",
+            "callback": "https://h/cb?next=%2Fb%2Fc&tab=2",
+        }
+        assert redact_data(data) == {
+            "url": f"https://h/cb?next={REDACTED}",
+            "next": f"/a?next={REDACTED}&tab=2",
+            "callback": "https://h/cb?next=%2Fb%2Fc&tab=2",
         }
 
     def test_depth_limit(self):
