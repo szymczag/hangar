@@ -38,7 +38,7 @@ describe("descriptionAssetEntity", () => {
     expect(data).toEqual({ entity_type: EFileAssetType.DRAFT_ISSUE_DESCRIPTION });
     expect("entity_identifier" in data).toBe(false);
     // The request body is JSON; the field must not reach it at all.
-    expect(JSON.parse(JSON.stringify(data))).not.toHaveProperty("entity_identifier");
+    expect(JSON.stringify(data)).not.toContain("entity_identifier");
   });
 });
 
