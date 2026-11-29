@@ -22,20 +22,25 @@ from plane.bgtasks.logger_task import process_logs
 from plane.utils.log_redaction import REDACTED, redact_body, redact_headers, redact_path, redact_query_string
 
 api_logger = logging.getLogger("plane.api.request")
+exception_logger = logging.getLogger("plane.exception")
 
 
-def _redacted(redact, *args):
-    """Run one redaction; if it fails, store the marker so the row is still written."""
+def _redacted(field, redact, *args):
+    """Run one redaction; if it fails, store the marker so the row is still written.
+
+    Only the field and the exception type are logged: the message of an error
+    raised on request data could quote that data.
+    """
     try:
         return redact(*args)
     except Exception as e:
-        log_exception(e, warning=True)
+        exception_logger.warning("Redaction of %s failed: %s", field, type(e).__name__)
         return REDACTED
 
 
 def _logged_path(request):
     resolver_match = getattr(request, "resolver_match", None)
-    return _redacted(redact_path, request.path, getattr(resolver_match, "kwargs", None))
+    return _redacted("path", redact_path, request.path, getattr(resolver_match, "kwargs", None))
 
 
 class RequestLoggerMiddleware:
@@ -141,9 +146,9 @@ class APITokenLogMiddleware:
                 "method": request.method,
                 # Credential values are redacted in the query, the headers and
                 # a JSON body; any other body is stored as its size only.
-                "query_params": _redacted(redact_query_string, request.META.get("QUERY_STRING", "")),
-                "headers": _redacted(lambda headers: str(redact_headers(headers)), request.headers),
-                "body": _redacted(redact_body, request_body),
+                "query_params": _redacted("query_params", redact_query_string, request.META.get("QUERY_STRING", "")),
+                "headers": _redacted("headers", lambda headers: str(redact_headers(headers)), request.headers),
+                "body": _redacted("body", redact_body, request_body),
                 # The response is not stored: it copies workspace data, and
                 # can hold a newly issued token, into a table kept for the
                 # whole retention period.

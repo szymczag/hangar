@@ -307,8 +307,22 @@ class TestActivityRowSurvivesHostileInput:
 
     def test_a_failing_redaction_stores_the_marker(self, request_factory, request_log_records):
         request = _request_with_headers(request_factory, JSON_BODY)
-        with patch("plane.middleware.logger.redact_query_string", side_effect=RecursionError):
-            _response, row = _run_and_persist(request)
+        exception_logger = logging.getLogger("plane.exception")
+        collector = _RecordCollector()
+        exception_logger.addHandler(collector)
+        try:
+            with patch(
+                "plane.middleware.logger.redact_query_string",
+                side_effect=RecursionError("token=query-token-secret"),
+            ):
+                _response, row = _run_and_persist(request)
+        finally:
+            exception_logger.removeHandler(collector)
 
         assert row.query_params == "[REDACTED]"
         assert json.loads(row.body)["password"] == "[REDACTED]"
+        # Only the field and the exception type are logged, never the message.
+        assert [record.getMessage() for record in collector.records] == [
+            "Redaction of query_params failed: RecursionError"
+        ]
+        assert all(record.exc_info is None for record in collector.records)
