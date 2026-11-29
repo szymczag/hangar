@@ -183,10 +183,9 @@ The list applies to board pages only. Every other Spaces page (sign-in, not
 found, errors) sends `frame-ancestors 'self'` in its Content-Security-Policy
 (`'none'` when the list is `'none'`) together with `X-Frame-Options:
 SAMEORIGIN` (`DENY`), so another site can frame a board but not the sign-in
-page. Navigating inside an embedded board does not load a new document, so
-the browser does not apply `frame-ancestors` again; the sign-in view therefore
-checks whether it is framed and, if so, shows no email, password or code field,
-only a button that opens sign-in in a new tab. The other sign-in actions on a
+page. The sign-in view shows no email, password or code field when it is
+displayed inside a frame, only a button that opens sign-in in a new tab. The
+other sign-in actions on a
 framed board either open a new tab the same way, with no opener and no
 referrer, or are disabled or hidden.
 
@@ -315,11 +314,16 @@ the board pages' older header set (`Referrer-Policy: origin-when-cross-origin`,
 HSTS with `preload`, no `X-Frame-Options`), an embedding list that the `space`
 pods put into the policy unchecked, a Spaces sign-in page that the embedding
 sites may frame, Spaces static files without those two headers, copy buttons
-that do nothing over plain http, the `api` request log with query strings, the
-uvicorn and gunicorn access logs, API activity log rows that store the query
-string, the request body and the response body as they were, the 400 when an
-image is pasted into the create work item or intake dialog, and the bulk image
-endpoint that moves images between work items and drafts. Images bound on
+that do nothing over plain http, the `api` request log with query strings and
+password-reset tokens in the path, uvicorn and gunicorn access logs that are
+configured again, API activity log rows that store the query string,
+credential headers other than `X-Api-Key`, `Authorization` and `Cookie`, the
+request body and the response body as they were, the 400 when an image is
+pasted into the create work item or intake dialog, and the bulk image endpoint
+that moves images between work items and drafts. Images pasted on `0.8.0-rc.1` that are still pending (for example from a
+create dialog closed without saving) become readable by every member of their
+project, guests included, and can be deleted under `0.7.0`'s rules. The upload
+limit does not apply there. Images bound on
 `0.8.0-rc.1` stay bound.
 Rolling back further, to `0.6.0`, needs no schema change or values change
 either, and only the images change. An all-in-one installation that follows
@@ -521,13 +525,15 @@ over plain http, report whether each copy worked, and carry i18next 26.3.4.
 The `web` image lets the create work item and intake dialogs take a pasted or
 dropped image. The `api` image logs request paths without query strings,
 redacts credentials in the API activity log and no longer stores response
-bodies there, turns off the uvicorn and gunicorn access logs, keeps pending
+bodies there, turns off explicitly the uvicorn and gunicorn access logs that
+earlier releases left configured, keeps pending
 images visible only to their uploader until they are bound, refuses bulk binds
 that would move an image off another work item or draft (409 on a conflicting
 concurrent bind), and limits uploads on the project asset endpoint to 60 a
 minute per user by default (`ASSET_UPLOAD_RATE_LIMIT`, which the chart does
 not set). API logs and activity log rows written before the upgrade are not
-rewritten and may contain query strings and request bodies; activity log rows
+rewritten and may contain query strings, password-reset tokens in the path,
+request bodies and response bodies; activity log rows
 are deleted after their retention period, 14 days by default. The `live` and
 `proxy` code is unchanged. From a release older than 0.7.0, including
 0.7.0-rc.1 and 0.7.0-rc.2, read the 0.7.0 paragraph below first. Rolling back

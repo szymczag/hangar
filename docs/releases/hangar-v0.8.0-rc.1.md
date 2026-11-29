@@ -5,14 +5,15 @@ its boards.** Up to and including `0.7.0`, the
 Spaces start page (`/spaces/`) went out without `X-Content-Type-Options` or
 `Referrer-Policy`, and board pages sent a different set from the web app and
 God Mode: `Referrer-Policy: origin-when-cross-origin`, HSTS with `preload`,
-`X-DNS-Prefetch-Control: on` and no `X-Frame-Options`. Every Spaces page and
-every data request of the app now sends the same baseline as the web app:
+`X-DNS-Prefetch-Control: on` and no `X-Frame-Options`. Every page the space
+server renders and every data request now sends the same baseline as the web
+app:
 
 - `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: strict-origin-when-cross-origin`, `X-XSS-Protection: 0`
   and `Strict-Transport-Security: max-age=31536000; includeSubDomains`,
   without `preload`. `X-DNS-Prefetch-Control` is no longer sent.
-- `X-Frame-Options` follows the page's class. It is `DENY` on every response
+- `X-Frame-Options` follows the page's class. It is `DENY` on those responses
   when the embedding list is `'none'`. Otherwise it is `SAMEORIGIN`, except on
   a board page whose enforced policy names other origins: there only
   `frame-ancestors` can express the list, so `X-Frame-Options` is left out.
@@ -21,10 +22,9 @@ every data request of the app now sends the same baseline as the web app:
   board that ends in an error, send `frame-ancestors 'self'` (`'none'` when the
   list is `'none'`), so another site can frame a board but not the sign-in
   page.
-- Navigating inside an embedded board does not load a new document, so the
-  browser does not check `frame-ancestors` again. The sign-in view therefore
-  checks whether it is framed and, if it is, shows no email, password or code
-  field, only a button that opens sign-in in a new tab. The other sign-in
+- The sign-in view shows no email, password or code field when it is
+  displayed inside a frame, only a button that opens sign-in in a new tab. The
+  other sign-in
   actions on a framed board open a new tab the same way, with no opener and no
   referrer, or are disabled or hidden.
 - Files the space server serves from its build (`/spaces/assets/*`, the
@@ -67,15 +67,16 @@ whole:
   without `allow-popups-to-escape-sandbox` the new tab stays sandboxed and
   sign-in may fail in it.
 
-**The API request and activity logs no longer keep credentials, query strings
-or response bodies.** The API server writes one request log line per
+**The API request log drops query strings, and the API activity log redacts
+credentials and no longer stores response bodies.** The API server writes one request log line per
 request, and one API activity log row per request made with an `X-Api-Key`:
 
 - The request log line records the path without its query string. A path
   segment that carries a credential, such as the token of a password-reset
   link, is written as `[REDACTED]`.
-- The uvicorn and gunicorn access logs, which carried the query string, are
-  turned off.
+- The uvicorn and gunicorn access logs, whose lines would carry the query
+  string, are now turned off explicitly; earlier releases left them configured
+  and silent only by accident of start-up order.
 - In the API activity log, the path follows the same rule. Query parameters
   whose name marks a credential keep their name and have their value replaced
   with `[REDACTED]`; other parameters are kept. Headers whose name marks a
@@ -84,18 +85,21 @@ request, and one API activity log row per request made with an `X-Api-Key`:
   `Origin` keep their address, with credentials in it redacted.
 - A JSON request body is stored with the values under credential keys
   redacted at any depth, including sign-in, verification and invitation codes.
-  A value that holds an address keeps it, without user name, password,
+  A value under an address key (such as `next`, `redirect`, `url` or
+  `callback`) keeps its address, without user name, password,
   credential parameters or fragment; a parameter inside it that was encoded
   more than once is replaced whole. The stored body is cut at 16 KiB. Any other
   body, and any body over 1 MiB, is stored only as its size.
-- The response body is no longer stored.
+- Behaviour change: the response body is no longer stored; the activity log's
+  `response_body` is now always null.
 - If redacting one field fails, that field is stored as `[REDACTED]` and the
   rest of the row is still written.
 
 Log lines and activity log rows written before the upgrade are not rewritten.
 The API server's request log lines from earlier releases may contain query
-strings, and API activity log rows from earlier releases may contain query
-strings, request bodies and response bodies. Activity log rows are deleted
+strings and password-reset tokens in the path, and API activity log rows from
+earlier releases may contain these, credential headers other than `X-Api-Key`,
+`Authorization` and `Cookie`, request bodies and response bodies. Activity log rows are deleted
 after their retention period, 14 days by default
 (`API_ACTIVITY_LOG_RETENTION_DAYS`).
 
@@ -108,20 +112,23 @@ images apply in the web app and on the API:
   through a work item that the uploader created in the same project, that
   embeds the image, that was saved at or after the image was uploaded and that
   the reader may see. A draft never makes an image readable to others.
-- **Only the uploader deletes, restores or completes a pending image.**
-  Anyone else, administrators included, gets the 404 a missing image gets.
+- **Behaviour change: administrators can no longer read or delete another
+  user's pending image.** Only the uploader deletes, restores or completes a
+  pending image; anyone else, administrators included, gets the 404 a missing
+  image gets.
 - **Behaviour change: the bulk endpoint no longer moves an image from one work
   item or draft to another.** The bulk binding route,
-  `/assets/v2/workspaces/<slug>/projects/<id>/<entity_id>/bulk/`, binds an
+  `/api/assets/v2/workspaces/<slug>/projects/<id>/<entity_id>/bulk/`, binds an
   image only when the caller uploaded it, it belongs to the target's project,
   and it is not bound yet or is already the target's. A work item target must
   be one the caller may see and edit, and a draft target must be the caller's
   own. One image in a request that breaks a rule binds nothing.
-- **A conflicting concurrent bind gets 409.** When another request binds an
-  image while a bulk bind is running, the bulk bind changes nothing and answers 409.
-- **Creating an upload on the project asset endpoint is limited per user.**
-  `POST /assets/v2/workspaces/<slug>/projects/<id>/` allows 60 uploads a
-  minute per user by default. The API reads the limit from
+- **A conflicting concurrent bind gets 409.** When an image or its target
+  changes while a bulk bind is running (another request binds it, or the target
+  is removed), the bulk bind changes nothing and answers 409.
+- **Behaviour change: creating an upload on the project asset endpoint is
+  limited per user.** `POST /api/assets/v2/workspaces/<slug>/projects/<id>/`
+  allows 60 uploads a minute per user by default and answers 429 above that. The API reads the limit from
   `ASSET_UPLOAD_RATE_LIMIT`; the published Compose file and the Helm chart do
   not pass that variable, so they use the default.
 
@@ -296,11 +303,14 @@ the board pages' older header set, an embedding list that is passed into the
 policy unchecked, a sign-in page that the embedding sites may frame, static
 files without those two headers, copy buttons that do nothing over plain http
 and copy messages shown before the copy finished, the API request log with
-query strings, the uvicorn and gunicorn access logs, activity log rows that
-store the query string, the request body and the response body as they were,
-the 400 when an
+query strings and password-reset tokens in the path, uvicorn and gunicorn
+access logs that are configured again, activity log rows that store the query
+string, credential headers other than `X-Api-Key`, `Authorization` and
+`Cookie`, the request body and the response body as they were, the 400 when an
 image is pasted into the create work item or intake dialog, and the bulk
-endpoint that moves images between work items and drafts. The pending image
-rules and the upload limit of this release do not apply there. The release
+endpoint that moves images between work items and drafts. Images pasted on this
+release that are still pending (for example from a create dialog closed without
+saving) become readable by every member of their project, guests included, and
+can be deleted under `0.7.0`'s rules. The upload limit does not apply there. The release
 check in this release's script never refuses an older release, so it does not
 stand in the way of a rollback.

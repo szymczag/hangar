@@ -15,7 +15,7 @@ export const RELEASE_NOTES: TBuildIdentity = {
   highlights: [
     "Spaces sends the web app's security headers, and other sites may frame only its boards.",
     "Behaviour change: the list of sites that may embed a published board is now validated.",
-    "The API request and activity logs no longer keep credentials, query strings or response bodies.",
+    "The API request log drops query strings, and the API activity log redacts credentials and no longer stores response bodies.",
     "An image pasted before its work item exists is visible only to its uploader until it is bound.",
     "Pasting or dropping an image into the create work item and intake dialogs works.",
   ],

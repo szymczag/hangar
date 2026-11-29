@@ -68,16 +68,20 @@ needs `allow-popups` and `allow-popups-to-escape-sandbox`), and adds
 `X-Content-Type-Options` and `Referrer-Policy` to its static files. Its `web`,
 `space` and `admin` images copy over plain http and report whether each copy
 worked, and its `web` image lets the create work item and intake dialogs take a
-pasted image. Its `api` image keeps query strings, credentials and response
-bodies out of its request log and API activity log, turns off the uvicorn and
-gunicorn access logs, keeps pending images visible only to their uploader until
+pasted image. Its `api` image logs request paths without query strings, redacts
+credentials in its API activity log and no longer stores response bodies there,
+turns off explicitly the uvicorn and gunicorn access logs that earlier releases
+left configured, keeps pending images visible only to their uploader until
 they are bound, no longer lets the bulk endpoint move an image between work
 items or drafts, and limits uploads per user. Rolling back from `0.8.0-rc.1`
 to `0.7.0` needs no schema change and no values change, but brings back the
 previous Spaces headers and embedding rules, copy buttons that do nothing over
 plain http, the `api` logs with query strings and request and response bodies,
 the 400 when a create dialog takes an image and the bulk endpoint that moves
-images.
+images. Images pasted on `0.8.0-rc.1` that are still pending (for example from a
+create dialog closed without saving) become readable by every member of their
+project, guests included, and can be deleted under `0.7.0`'s rules. The upload
+limit does not apply there.
 `0.7.0` adds no migration and no chart change compared with `0.6.0`.
 Its `web` and `space` images move the editor's menus, popovers, tables and
 image controls to the upstream Plane 1.5.0 design, return keyboard focus to the
