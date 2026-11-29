@@ -19,14 +19,23 @@ from rest_framework.request import Request
 from plane.utils.ip_address import get_client_ip
 from plane.utils.exception_logger import log_exception
 from plane.bgtasks.logger_task import process_logs
-from plane.utils.log_redaction import redact_body, redact_headers, redact_path, redact_query_string
+from plane.utils.log_redaction import REDACTED, redact_body, redact_headers, redact_path, redact_query_string
 
 api_logger = logging.getLogger("plane.api.request")
 
 
+def _redacted(redact, *args):
+    """Run one redaction; if it fails, store the marker so the row is still written."""
+    try:
+        return redact(*args)
+    except Exception as e:
+        log_exception(e, warning=True)
+        return REDACTED
+
+
 def _logged_path(request):
     resolver_match = getattr(request, "resolver_match", None)
-    return redact_path(request.path, getattr(resolver_match, "kwargs", None))
+    return _redacted(redact_path, request.path, getattr(resolver_match, "kwargs", None))
 
 
 class RequestLoggerMiddleware:
@@ -132,9 +141,9 @@ class APITokenLogMiddleware:
                 "method": request.method,
                 # Credential values are redacted in the query, the headers and
                 # a JSON body; any other body is stored as its size only.
-                "query_params": redact_query_string(request.META.get("QUERY_STRING", "")),
-                "headers": str(redact_headers(request.headers)),
-                "body": redact_body(request_body),
+                "query_params": _redacted(redact_query_string, request.META.get("QUERY_STRING", "")),
+                "headers": _redacted(lambda headers: str(redact_headers(headers)), request.headers),
+                "body": _redacted(redact_body, request_body),
                 # The response is not stored: it copies workspace data, and
                 # can hold a newly issued token, into a table kept for the
                 # whole retention period.

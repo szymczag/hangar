@@ -286,3 +286,29 @@ class TestResetPathThroughURLConf:
         # CommonMiddleware, outside the logger, may turn the 404 into a slash redirect.
         assert [record.getMessage() for record in request_log_records] == [f"POST {prefix}[REDACTED] 404"]
         assert all(RESET_SECRET not in str(vars(record)) for record in request_log_records)
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+class TestActivityRowSurvivesHostileInput:
+    def test_deep_nesting_in_query_and_referer_still_writes_a_row(self, request_factory, request_log_records):
+        nested = "%2Fx%3Fnext%3D" * 5000
+        request = request_factory.get(
+            f"/api/v1/workspaces/acme/?next={nested}&token=query-token-secret",
+            HTTP_X_API_KEY="plane_api_middleware_secret",
+            HTTP_REFERER="https://app.test/?" + "next=/x?" * 5000 + "token=referer-secret",
+        )
+        request.user = AnonymousUser()
+
+        _response, row = _run_and_persist(request)
+
+        assert row.query_params == f"next=[URL, {len(nested)} characters]&token=[REDACTED]"
+        assert "referer-secret" not in row.headers
+
+    def test_a_failing_redaction_stores_the_marker(self, request_factory, request_log_records):
+        request = _request_with_headers(request_factory, JSON_BODY)
+        with patch("plane.middleware.logger.redact_query_string", side_effect=RecursionError):
+            _response, row = _run_and_persist(request)
+
+        assert row.query_params == "[REDACTED]"
+        assert json.loads(row.body)["password"] == "[REDACTED]"
