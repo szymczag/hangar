@@ -94,12 +94,18 @@ class APITokenLogMiddleware:
     """
 
     API_KEY_HEADER = "X-Api-Key"
+    # Column sizes of APIActivityLog; a longer value would fail the insert.
+    MAX_PATH_LENGTH = 255
+    MAX_USER_AGENT_LENGTH = 512
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        request_body = request.body
+        # Read (and cache) the body before the view consumes the stream, but
+        # only for the requests that are logged. RequestBodySizeLimitMiddleware
+        # has already read it, so this is the cached copy.
+        request_body = request.body if request.headers.get(self.API_KEY_HEADER) else None
         response = self.get_response(request)
         self.process_request(request, response, request_body)
         return response
@@ -111,6 +117,8 @@ class APITokenLogMiddleware:
         if not api_key:
             return
 
+        user_agent = request.META.get("HTTP_USER_AGENT")
+
         try:
             log_data = {
                 # Tokenize the (high-entropy) API key into a stable, non-reversible
@@ -120,7 +128,7 @@ class APITokenLogMiddleware:
                 "token_identifier": hmac.new(
                     settings.SECRET_KEY.encode(), api_key.encode(), hashlib.sha256
                 ).hexdigest(),
-                "path": _logged_path(request),
+                "path": _logged_path(request)[: self.MAX_PATH_LENGTH],
                 "method": request.method,
                 # Credential values are redacted in the query, the headers and
                 # a JSON body; any other body is stored as its size only.
@@ -133,7 +141,7 @@ class APITokenLogMiddleware:
                 "response_body": None,
                 "response_code": response.status_code,
                 "ip_address": get_client_ip(request=request),
-                "user_agent": request.META.get("HTTP_USER_AGENT", None),
+                "user_agent": user_agent[: self.MAX_USER_AGENT_LENGTH] if user_agent else None,
             }
 
             process_logs.delay(log_data=log_data)

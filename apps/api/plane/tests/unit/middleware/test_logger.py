@@ -18,13 +18,16 @@ import hashlib
 import hmac
 import json
 import logging
+import uuid
 from unittest.mock import Mock, patch
 
 import pytest
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpResponse, JsonResponse
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 
 from plane.bgtasks.logger_task import log_to_postgres
 from plane.db.models import APIActivityLog
@@ -229,3 +232,57 @@ class TestRequestLoggingRedaction:
 
         assert row.path == "/auth/reset-password/MQ/[REDACTED]/"
         assert request_log_records[0].getMessage() == "POST /auth/reset-password/MQ/[REDACTED]/ 201"
+
+    def test_long_path_and_user_agent_fit_their_columns(self, request_factory, request_log_records):
+        request = _request_with_headers(request_factory, JSON_BODY)
+        request.path = "/api/v1/" + "a" * 400 + "/"
+        request.META["HTTP_USER_AGENT"] = "agent/" + "b" * 900
+
+        _response, row = _run_and_persist(request)
+
+        assert row.path == request.path[:255]
+        assert row.user_agent == request.META["HTTP_USER_AGENT"][:512]
+
+
+RESET_SECRET = "client-reset-token-value"
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+class TestResetPathThroughURLConf:
+    """Requests through the real URLconf and middleware stack, not a mocked resolver."""
+
+    def _send(self, path):
+        client = Client(raise_request_exception=False)
+        with patch("plane.middleware.logger.process_logs") as task:
+            response = client.post(path, data={}, HTTP_X_API_KEY="plane_api_urlconf_probe")
+            assert task.delay.call_count == 1
+            return response, task.delay.call_args.kwargs["log_data"]
+
+    def test_resolved_reset_path(self, request_log_records):
+        uidb64 = urlsafe_base64_encode(force_bytes(str(uuid.uuid4())))
+        response, log_data = self._send(f"/auth/reset-password/{uidb64}/{RESET_SECRET}/")
+
+        assert response.wsgi_request.resolver_match.kwargs == {"uidb64": uidb64, "token": RESET_SECRET}
+        assert log_data["path"] == f"/auth/reset-password/{uidb64}/[REDACTED]/"
+        messages = [record.getMessage() for record in request_log_records]
+        assert messages == [f"POST /auth/reset-password/{uidb64}/[REDACTED]/ {response.status_code}"]
+        assert all(RESET_SECRET not in str(vars(record)) for record in request_log_records)
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            f"/auth/reset-password/MQ/{RESET_SECRET}",
+            f"/auth/reset-password/MQ/{RESET_SECRET}/extra/",
+            f"/auth/spaces/reset-password/MQ/{RESET_SECRET}/extra/",
+        ],
+    )
+    def test_unresolved_reset_path(self, request_log_records, path):
+        response, log_data = self._send(path)
+
+        assert response.wsgi_request.resolver_match is None
+        prefix = path.split("MQ/")[0]
+        assert log_data["path"] == f"{prefix}[REDACTED]"
+        # CommonMiddleware, outside the logger, may turn the 404 into a slash redirect.
+        assert [record.getMessage() for record in request_log_records] == [f"POST {prefix}[REDACTED] 404"]
+        assert all(RESET_SECRET not in str(vars(record)) for record in request_log_records)
