@@ -4,13 +4,19 @@
  * See the LICENSE file for details.
  */
 
+import { fileURLToPath } from "node:url";
+
 // Separate from vite.config.ts, which loads the React Router plugin; the unit
 // suites need only the `@/` alias. Restricted to TypeScript suites: the
 // tests/*.build.test.mjs files are node:test checks of the built app, run by
-// test:space-build after a build.
+// test:space-build after a build. The Next.js navigation shim is aliased as
+// in vite.config.ts.
 export default {
   resolve: {
     tsconfigPaths: true,
+    alias: {
+      "next/navigation": fileURLToPath(new URL("app/compat/next/navigation.ts", import.meta.url)),
+    },
   },
   test: {
     environment: "node",

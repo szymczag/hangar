@@ -6,7 +6,7 @@
 
 import { useMemo, useState } from "react";
 import { observer } from "mobx-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 // lib
 import { stringToEmoji } from "@plane/blocks/emoji-icon-picker";
 import { EmojiReactionButton, EmojiReactionGroup, EmojiReactionPicker } from "@plane/blocks/emoji-reaction";
@@ -17,6 +17,7 @@ import { queryParamGenerator } from "@/helpers/query-param-generator";
 // hooks
 import { useIssueDetails } from "@/hooks/store/use-issue-details";
 import { useUser } from "@/hooks/store/use-user";
+import { useSignInNavigation } from "@/hooks/use-sign-in-navigation";
 
 type IssueEmojiReactionsProps = {
   anchor: string;
@@ -28,7 +29,6 @@ export const IssueEmojiReactions = observer(function IssueEmojiReactions(props: 
   // state
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   // router
-  const router = useRouter();
   const pathName = usePathname();
   const searchParams = useSearchParams();
   // query params
@@ -65,6 +65,9 @@ export const IssueEmojiReactions = observer(function IssueEmojiReactions(props: 
 
   // derived values
   const { queryParam } = queryParamGenerator({ peekId, board, state, priority, labels });
+  // Board cards keep these reactions when the board is framed by another site,
+  // where sign-in opens outside the frame.
+  const goToSignIn = useSignInNavigation(`/?next_path=${pathName}?${queryParam}`);
 
   // Transform reactions data to Propel EmojiReactionType format
   const propelReactions: EmojiReactionType[] = useMemo(() => {
@@ -90,7 +93,7 @@ export const IssueEmojiReactions = observer(function IssueEmojiReactions(props: 
 
   const handleEmojiClick = (emoji: string) => {
     if (!user) {
-      router.push(`/?next_path=${pathName}?${queryParam}`);
+      goToSignIn();
       return;
     }
     // Convert emoji back to decimal string format for the API
@@ -101,7 +104,7 @@ export const IssueEmojiReactions = observer(function IssueEmojiReactions(props: 
 
   const handleEmojiSelect = (emoji: string) => {
     if (!user) {
-      router.push(`/?next_path=${pathName}?${queryParam}`);
+      goToSignIn();
       return;
     }
     // emoji is already in decimal string format from EmojiReactionPicker
