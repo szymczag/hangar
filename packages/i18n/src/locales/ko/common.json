@@ -70,6 +70,8 @@
   "you_do_not_have_the_permission_to_access_this_page": "이 페이지에 접근할 권한이 없습니다.",
   "something_went_wrong_please_try_again": "문제가 발생했습니다. 다시 시도해주세요.",
   "upload_rate_limited": "현재 복사 또는 업로드가 너무 많습니다. {seconds, plural, one {#초} other {#초}} 후에 다시 시도해 주십시오.",
+  "upload_rate_limited_hours": "현재 복사 또는 업로드가 너무 많습니다. {hours, plural, one {#시간} other {#시간}} 후에 다시 시도해 주십시오.",
+  "upload_rate_limited_later": "현재 복사 또는 업로드가 너무 많습니다. 잠시 후 다시 시도해 주십시오.",
   "load_more": "더 보기",
   "select_or_customize_your_interface_color_scheme": "인터페이스 색상 구성표를 선택하거나 사용자 지정하세요.",
   "timezone_setting": "현재 시간대 설정입니다.",

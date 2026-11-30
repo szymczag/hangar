@@ -34,6 +34,14 @@ const pageOperations = read("apps/web/hooks/use-page-operations.ts");
 const attachmentService = read("apps/web/services/issue/issue_attachment.service.ts");
 const attachmentHelper = read("apps/web/components/issues/issue-detail-widgets/attachments/helper.tsx");
 const apiSettings = read("apps/api/plane/settings/common.py");
+const apiErrorCodes = read("apps/api/plane/authentication/adapter/error.py");
+const apiExceptionHandler = read("apps/api/plane/authentication/adapter/exception.py");
+const helper = read("apps/web/helpers/upload-rate-limit.ts");
+const attachmentCallers = [
+  "apps/web/components/issues/issue-detail-widgets/attachments/quick-action-button.tsx",
+  "apps/web/components/issues/attachment/attachment-item-list.tsx",
+  "apps/web/components/issues/attachment/attachment-upload.tsx",
+];
 
 test("page duplicate rejects with the 429's Retry-After intact", () => {
   const call = method(pageService, "duplicate");
@@ -60,7 +68,7 @@ test("Retry-After is readable by a cross-origin web app", () => {
   assert.match(apiSettings, /^CORS_EXPOSE_HEADERS = \[[^\]]*"Retry-After"[^\]]*\]/m);
 });
 
-test("both messages exist in every locale", () => {
+test("every message exists in every locale", () => {
   const localesDir = path.join(repoRoot, "packages/i18n/src/locales");
   const locales = readFileSync(path.join(repoRoot, "packages/i18n/src/constants/language.ts"), "utf8");
   const dirs = [
@@ -90,6 +98,28 @@ test("both messages exist in every locale", () => {
     const page = JSON.parse(readFileSync(path.join(localesDir, locale, "page.json"), "utf8"));
     assert.match(common.upload_rate_limited ?? "", /\{seconds, plural, /, `${locale} upload_rate_limited`);
     assert.match(common.upload_rate_limited, / other \{/, `${locale} upload_rate_limited needs an other form`);
+    assert.match(common.upload_rate_limited_hours ?? "", /\{hours, plural, [\s\S]* other \{/, `${locale} hours`);
+    assert.ok(common.upload_rate_limited_later, `${locale} upload_rate_limited_later`);
     assert.ok(page.page_actions?.duplicate?.too_many_images, `${locale} page_actions.duplicate.too_many_images`);
+  }
+});
+
+test("over-budget is the API's explicit code, not a missing Retry-After", () => {
+  assert.match(apiErrorCodes, /"UPLOAD_EXCEEDS_BUDGET": 5901,/);
+  assert.match(apiExceptionHandler, /isinstance\(exc, UploadExceedsBudget\)/);
+  assert.match(helper, /export const UPLOAD_EXCEEDS_BUDGET_ERROR_CODE = 5901;/);
+  assert.match(helper, /if \(exceedsBudget\(error\.data\)\) return \{ kind: "over_budget" \};/);
+});
+
+test("an attachment upload failure is toasted once, by create()", () => {
+  const create = attachmentHelper.match(/create: async \(file\) => \{[\s\S]*?\n {6}},/);
+  assert.ok(create, "create is missing from the attachment operations");
+  assert.match(create[0], /setPromiseToast\(attachmentUploadPromise,/);
+  for (const file of attachmentCallers) {
+    const source = read(file);
+    const call = source.match(/(?:\.create|createAttachment)\(currentFile\)[\s\S]*?\.finally\(/);
+    assert.ok(call, `${file} no longer calls create`);
+    assert.doesNotMatch(call[0], /setToast/, `${file} adds a second toast to create()'s`);
+    assert.match(call[0], /\.catch\(\(\) => undefined\)/, `${file} must still handle the rejection`);
   }
 });

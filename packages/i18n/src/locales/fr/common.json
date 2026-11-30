@@ -70,6 +70,8 @@
   "you_do_not_have_the_permission_to_access_this_page": "Vous n’avez pas la permission d’accéder à cette page.",
   "something_went_wrong_please_try_again": "Une erreur s’est produite. Veuillez réessayer.",
   "upload_rate_limited": "Trop de copies ou de téléversements en ce moment. Réessayez dans {seconds, plural, one {# seconde} many {# secondes} other {# secondes}}.",
+  "upload_rate_limited_hours": "Trop de copies ou de téléversements en ce moment. Réessayez dans {hours, plural, one {# heure} many {# heures} other {# heures}}.",
+  "upload_rate_limited_later": "Trop de copies ou de téléversements en ce moment. Réessayez dans quelques instants.",
   "load_more": "Charger davantage",
   "select_or_customize_your_interface_color_scheme": "Sélectionnez ou personnalisez votre palette de couleurs de l’interface.",
   "timezone_setting": "Paramètre de fuseau horaire actuel.",

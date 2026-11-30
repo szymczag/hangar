@@ -44,7 +44,15 @@ export const useAttachmentOperations = (
   const attachmentOperations: TAttachmentOperations = useMemo(
     () => ({
       create: async (file) => {
-        if (!workspaceSlug || !projectId || !issueId) throw new Error("Missing required fields");
+        // Every failure is toasted here, once; callers do not add their own.
+        if (!workspaceSlug || !projectId || !issueId) {
+          setToast({
+            type: "error",
+            title: "Attachment not uploaded",
+            message: "The attachment could not be uploaded",
+          });
+          throw new Error("Missing required fields");
+        }
         const attachmentUploadPromise = createAttachment(workspaceSlug, projectId, issueId, file);
         setPromiseToast(attachmentUploadPromise, {
           loading: "Uploading attachment...",

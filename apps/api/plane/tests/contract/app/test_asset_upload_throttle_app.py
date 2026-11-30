@@ -519,8 +519,11 @@ class TestPageDuplicateSpendsOneUnitPerImage:
             assert _duplicate_page(setup["session"], setup, page).status_code == status.HTTP_201_CREATED
             assert len(cache.get(_key(setup["user"]))) == 2
             assert _duplicate_page(setup["session"], setup, page).status_code == status.HTTP_201_CREATED
-            # 4 spent, one left: the next copy of two images is refused.
-            assert _duplicate_page(setup["session"], setup, page).status_code == 429
+            # 4 spent, one left: the next copy of two images is refused, as a wait.
+            refused = _duplicate_page(setup["session"], setup, page)
+            assert refused.status_code == 429
+            assert refused.json() == {"error_code": 5900, "error_message": "RATE_LIMIT_EXCEEDED"}
+            assert int(refused["Retry-After"]) >= 1
         assert len(cache.get(_key(setup["user"]))) == 4
 
     def test_a_page_without_images_spends_nothing(self, setup):
@@ -535,6 +538,8 @@ class TestPageDuplicateSpendsOneUnitPerImage:
             response = _duplicate_page(setup["session"], setup, page)
         assert response.status_code == 429
         assert "Retry-After" not in response
+        # Marked explicitly: a 429 without Retry-After is not enough to tell it apart.
+        assert response.json() == {"error_code": 5901, "error_message": "UPLOAD_EXCEEDS_BUDGET"}
         assert cache.get(_key(setup["user"])) is None
         assert Page.objects.filter(name__endswith="(Copy)").count() == 0
 
@@ -562,7 +567,9 @@ class TestPageDuplicateSpendsOneUnitPerImage:
         with mock.patch.object(PageDuplicateRateThrottle, "rate", "2/minute", create=True):
             assert _duplicate_page(setup["session"], setup, page).status_code == status.HTTP_201_CREATED
             assert _duplicate_page(setup["session"], setup, page).status_code == status.HTTP_201_CREATED
-            assert _duplicate_page(setup["session"], setup, page).status_code == 429
+            refused = _duplicate_page(setup["session"], setup, page)
+            assert refused.status_code == 429
+            assert refused.json()["error_message"] == "RATE_LIMIT_EXCEEDED"
             other = _member(setup["workspace"], setup["project"], role=20)
             assert _duplicate_page(_session(other), setup, page).status_code == status.HTTP_201_CREATED
 

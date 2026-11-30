@@ -70,6 +70,8 @@
   "you_do_not_have_the_permission_to_access_this_page": "Nie masz uprawnień do wyświetlenia tej strony.",
   "something_went_wrong_please_try_again": "Coś poszło nie tak. Spróbuj ponownie.",
   "upload_rate_limited": "Zbyt wiele kopii lub przesyłanych plików. Ponowna próba będzie możliwa za {seconds, plural, one {# sekundę} few {# sekundy} many {# sekund} other {# sekundy}}.",
+  "upload_rate_limited_hours": "Zbyt wiele kopii lub przesyłanych plików. Ponowna próba będzie możliwa za {hours, plural, one {# godzinę} few {# godziny} many {# godzin} other {# godziny}}.",
+  "upload_rate_limited_later": "Zbyt wiele kopii lub przesyłanych plików. Ponowna próba będzie możliwa za chwilę.",
   "load_more": "Załaduj więcej",
   "select_or_customize_your_interface_color_scheme": "Wybierz lub dostosuj schemat kolorów interfejsu.",
   "timezone_setting": "Aktualne ustawienie strefy czasowej.",

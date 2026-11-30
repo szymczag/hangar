@@ -12,6 +12,7 @@ from plane.authentication.adapter.error import (
     AuthenticationException,
     AUTHENTICATION_ERROR_CODES,
 )
+from plane.throttles.asset import UploadExceedsBudget
 
 
 def auth_exception_handler(exc, context):
@@ -23,9 +24,12 @@ def auth_exception_handler(exc, context):
 
     # Check if an Throttled exception is raised.
     if isinstance(exc, Throttled):
+        # A request larger than the whole upload budget keeps its own code, so a
+        # client does not have to infer it from a missing Retry-After.
+        code = "UPLOAD_EXCEEDS_BUDGET" if isinstance(exc, UploadExceedsBudget) else "RATE_LIMIT_EXCEEDED"
         exc = AuthenticationException(
-            error_code=AUTHENTICATION_ERROR_CODES["RATE_LIMIT_EXCEEDED"],
-            error_message="RATE_LIMIT_EXCEEDED",
+            error_code=AUTHENTICATION_ERROR_CODES[code],
+            error_message=code,
         )
         response.data = exc.get_error_dict()
         response.status_code = 429

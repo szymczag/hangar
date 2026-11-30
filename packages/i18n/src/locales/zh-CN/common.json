@@ -70,6 +70,8 @@
   "you_do_not_have_the_permission_to_access_this_page": "您没有访问此页面的权限。",
   "something_went_wrong_please_try_again": "出现错误。请重试。",
   "upload_rate_limited": "当前复制或上传次数过多。请在 {seconds, plural, one {# 秒} other {# 秒}}后重试。",
+  "upload_rate_limited_hours": "当前复制或上传次数过多。请在 {hours, plural, one {# 小时} other {# 小时}}后重试。",
+  "upload_rate_limited_later": "当前复制或上传次数过多。请稍后重试。",
   "load_more": "加载更多",
   "select_or_customize_your_interface_color_scheme": "选择或自定义您的界面配色方案。",
   "timezone_setting": "当前时区设置。",

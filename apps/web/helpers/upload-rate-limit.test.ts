@@ -9,16 +9,20 @@ import { describe, expect, it } from "vitest";
 import {
   getUploadRateLimit,
   getUploadRateLimitMessage,
+  MAX_WAIT_IN_SECONDS,
   PAGE_DUPLICATE_TOO_MANY_IMAGES_KEY,
   parseRetryAfterSeconds,
   toUploadServiceError,
+  UPLOAD_RATE_LIMITED_HOURS_KEY,
   UPLOAD_RATE_LIMITED_KEY,
+  UPLOAD_RATE_LIMITED_LATER_KEY,
   UploadRateLimitError,
 } from "./upload-rate-limit";
 
 const NOW = Date.parse("2026-11-30T12:00:00Z");
 const FALLBACK = "Page could not be duplicated. Please try again later.";
 const BODY = { error_code: 5900, error_message: "RATE_LIMIT_EXCEEDED" };
+const OVER_BUDGET = { error_code: 5901, error_message: "UPLOAD_EXCEEDS_BUDGET" };
 
 const axiosError = (status: number, headers: unknown = {}, data: unknown = BODY) => ({
   isAxiosError: true,
@@ -80,26 +84,52 @@ describe("parseRetryAfterSeconds", () => {
 });
 
 describe("getUploadRateLimit", () => {
-  it("tells a request over the whole budget from one that has to wait", () => {
-    expect(getUploadRateLimit(new UploadRateLimitError(undefined, BODY), NOW)).toEqual({ kind: "over_budget" });
-    expect(getUploadRateLimit(new UploadRateLimitError("12", BODY), NOW)).toEqual({ kind: "retry_after", seconds: 12 });
+  it("reads over-budget only from the API's explicit code", () => {
+    expect(getUploadRateLimit(new UploadRateLimitError(undefined, OVER_BUDGET), NOW)).toEqual({ kind: "over_budget" });
+    expect(getUploadRateLimit(new UploadRateLimitError(undefined, { error_code: "5901" }), NOW)).toEqual({
+      kind: "over_budget",
+    });
+    expect(
+      getUploadRateLimit(new UploadRateLimitError(undefined, { error_message: "UPLOAD_EXCEEDS_BUDGET" }), NOW)
+    ).toEqual({ kind: "over_budget" });
   });
 
-  it("ignores other errors and an unreadable header", () => {
+  it("does not take a missing Retry-After for over-budget", () => {
+    // A proxy's 429, a stripped header or a wait DRF could not compute.
+    expect(getUploadRateLimit(new UploadRateLimitError(undefined, BODY), NOW)).toEqual({ kind: "rate_limited" });
+    expect(getUploadRateLimit(new UploadRateLimitError(undefined, "<html>Too Many Requests</html>"), NOW)).toEqual({
+      kind: "rate_limited",
+    });
+    expect(getUploadRateLimit(new UploadRateLimitError(undefined, undefined), NOW)).toEqual({ kind: "rate_limited" });
+  });
+
+  it("reads the wait, and treats an unreadable one as no wait", () => {
+    expect(getUploadRateLimit(new UploadRateLimitError("12", BODY), NOW)).toEqual({ kind: "retry_after", seconds: 12 });
+    expect(getUploadRateLimit(new UploadRateLimitError("later", BODY), NOW)).toEqual({ kind: "rate_limited" });
+  });
+
+  it("ignores errors that are not upload-budget 429s", () => {
     expect(getUploadRateLimit(BODY, NOW)).toBeUndefined();
     expect(getUploadRateLimit(axiosError(429), NOW)).toBeUndefined();
-    expect(getUploadRateLimit(new UploadRateLimitError("later", BODY), NOW)).toBeUndefined();
+    expect(getUploadRateLimit(undefined, NOW)).toBeUndefined();
   });
 });
 
 describe("getUploadRateLimitMessage", () => {
-  it("names the image count when the page could never be copied", () => {
-    const error = toUploadServiceError(axiosError(429, {}));
+  it("names the image count when the API says the page could never be copied", () => {
+    const error = toUploadServiceError(axiosError(429, {}, OVER_BUDGET));
     expect(message(error, PAGE_DUPLICATE_TOO_MANY_IMAGES_KEY)).toBe(PAGE_DUPLICATE_TOO_MANY_IMAGES_KEY);
   });
 
   it("keeps the fallback for an over-budget refusal when the caller has no message for it", () => {
-    expect(message(toUploadServiceError(axiosError(429, {})))).toBe(FALLBACK);
+    expect(message(toUploadServiceError(axiosError(429, {}, OVER_BUDGET)))).toBe(FALLBACK);
+  });
+
+  it("gives a 429 without a usable wait the generic message, never the image-count one", () => {
+    expect(message(toUploadServiceError(axiosError(429, {})), PAGE_DUPLICATE_TOO_MANY_IMAGES_KEY)).toBe(
+      UPLOAD_RATE_LIMITED_LATER_KEY
+    );
+    expect(message(toUploadServiceError(axiosError(429, { "retry-after": "?" })))).toBe(UPLOAD_RATE_LIMITED_LATER_KEY);
   });
 
   it("says how long to wait, rounded up", () => {
@@ -108,9 +138,19 @@ describe("getUploadRateLimitMessage", () => {
     expect(message(error)).toBe(`${UPLOAD_RATE_LIMITED_KEY}:{"seconds":5}`);
   });
 
+  it("switches to whole hours, rounded up, above an hour", () => {
+    const wait = (value: string) => message(toUploadServiceError(axiosError(429, { "retry-after": value })));
+    expect(wait(String(MAX_WAIT_IN_SECONDS))).toBe(`${UPLOAD_RATE_LIMITED_KEY}:{"seconds":3600}`);
+    expect(wait("3601")).toBe(`${UPLOAD_RATE_LIMITED_HOURS_KEY}:{"hours":2}`);
+    expect(wait("86400")).toBe(`${UPLOAD_RATE_LIMITED_HOURS_KEY}:{"hours":24}`);
+    expect(wait("Tue, 01 Dec 2026 12:00:00 GMT")).toBe(`${UPLOAD_RATE_LIMITED_HOURS_KEY}:{"hours":24}`);
+  });
+
   it("leaves every other error as it was", () => {
     expect(message(toUploadServiceError(axiosError(500, {}, { error: "boom" })))).toBe(FALLBACK);
-    expect(message(toUploadServiceError(axiosError(429, { "retry-after": "?" })))).toBe(FALLBACK);
+    expect(message(toUploadServiceError(axiosError(400, {}, OVER_BUDGET)), PAGE_DUPLICATE_TOO_MANY_IMAGES_KEY)).toBe(
+      FALLBACK
+    );
     expect(message(undefined, PAGE_DUPLICATE_TOO_MANY_IMAGES_KEY)).toBe(FALLBACK);
   });
 });

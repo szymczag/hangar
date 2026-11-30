@@ -70,6 +70,8 @@
   "you_do_not_have_the_permission_to_access_this_page": "Nu ai permisiunea de a accesa această pagină.",
   "something_went_wrong_please_try_again": "Ceva nu a funcționat. Te rugăm să încerci din nou.",
   "upload_rate_limited": "Prea multe copieri sau încărcări în acest moment. Încercați din nou peste {seconds, plural, one {# secundă} few {# secunde} other {# de secunde}}.",
+  "upload_rate_limited_hours": "Prea multe copieri sau încărcări în acest moment. Încercați din nou peste {hours, plural, one {# oră} few {# ore} other {# de ore}}.",
+  "upload_rate_limited_later": "Prea multe copieri sau încărcări în acest moment. Încercați din nou în scurt timp.",
   "load_more": "Încarcă mai mult",
   "select_or_customize_your_interface_color_scheme": "Selectați sau personalizați schema de culori a interfeței dvs.",
   "timezone_setting": "Setarea actuală a fusului orar.",

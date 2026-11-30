@@ -70,6 +70,8 @@
   "you_do_not_have_the_permission_to_access_this_page": "Non hai il permesso di accedere a questa pagina.",
   "something_went_wrong_please_try_again": "Qualcosa è andato storto. Per favore, riprova.",
   "upload_rate_limited": "Troppe copie o caricamenti in questo momento. Riprovi tra {seconds, plural, one {# secondo} many {# secondi} other {# secondi}}.",
+  "upload_rate_limited_hours": "Troppe copie o caricamenti in questo momento. Riprovi tra {hours, plural, one {# ora} many {# ore} other {# ore}}.",
+  "upload_rate_limited_later": "Troppe copie o caricamenti in questo momento. Riprovi tra poco.",
   "load_more": "Carica di più",
   "select_or_customize_your_interface_color_scheme": "Seleziona o personalizza il tuo schema di colori dell'interfaccia.",
   "timezone_setting": "Impostazione del fuso orario corrente.",

@@ -70,6 +70,8 @@
   "you_do_not_have_the_permission_to_access_this_page": "このページにアクセスする権限がありません。",
   "something_went_wrong_please_try_again": "問題が発生しました。もう一度お試しください。",
   "upload_rate_limited": "現在、コピーまたはアップロードが多すぎます。{seconds, plural, one {#秒} other {#秒}}後にもう一度お試しください。",
+  "upload_rate_limited_hours": "現在、コピーまたはアップロードが多すぎます。{hours, plural, one {#時間} other {#時間}}後にもう一度お試しください。",
+  "upload_rate_limited_later": "現在、コピーまたはアップロードが多すぎます。しばらくしてからもう一度お試しください。",
   "load_more": "もっと読み込む",
   "select_or_customize_your_interface_color_scheme": "インターフェースのカラースキームを選択またはカスタマイズします。",
   "timezone_setting": "現在のタイムゾーン設定。",

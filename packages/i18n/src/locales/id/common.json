@@ -70,6 +70,8 @@
   "you_do_not_have_the_permission_to_access_this_page": "Anda tidak memiliki izin untuk mengakses halaman ini.",
   "something_went_wrong_please_try_again": "Terjadi kesalahan. Silakan coba lagi.",
   "upload_rate_limited": "Terlalu banyak salinan atau unggahan saat ini. Coba lagi dalam {seconds, plural, one {# detik} other {# detik}}.",
+  "upload_rate_limited_hours": "Terlalu banyak salinan atau unggahan saat ini. Coba lagi dalam {hours, plural, one {# jam} other {# jam}}.",
+  "upload_rate_limited_later": "Terlalu banyak salinan atau unggahan saat ini. Coba lagi sebentar lagi.",
   "load_more": "Muat lebih banyak",
   "select_or_customize_your_interface_color_scheme": "Pilih atau sesuaikan skema warna antarmuka Anda.",
   "timezone_setting": "Pengaturan zona waktu saat ini.",

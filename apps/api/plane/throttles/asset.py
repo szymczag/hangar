@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-from rest_framework.exceptions import NotAuthenticated
+from rest_framework.exceptions import NotAuthenticated, Throttled
 from rest_framework.throttling import SimpleRateThrottle
 
 
@@ -14,6 +14,19 @@ class AssetRateThrottle(SimpleRateThrottle):
         if not asset_id:
             return None
         return f"throttle_asset_{asset_id}"
+
+
+class UploadExceedsBudget(Throttled):
+    """A request that stores more files than the whole upload budget.
+
+    Waiting never lets it through, so it carries no ``Retry-After``. The
+    exception handler gives it its own error code, ``UPLOAD_EXCEEDS_BUDGET``,
+    so a client can tell it from a 429 that only lacks the header (a proxy's
+    429, a stripped header, a wait DRF could not compute).
+    """
+
+    default_detail = "Request stores more files than the upload budget allows."
+    default_code = "upload_exceeds_budget"
 
 
 class AssetUploadRateThrottle(AssetRateThrottle):
@@ -119,6 +132,9 @@ class AssetUploadThrottleMixin:
         upload = [t for t in throttles if isinstance(t, AssetUploadRateThrottle)]
         durations = [t.wait() for t in throttles if t not in upload and not t.allow_request(request, self)]
         if not durations:
-            durations = [t.wait() for t in upload if not t.allow_request(request, self)]
+            refused = [t for t in upload if not t.allow_request(request, self)]
+            if any(getattr(t, "oversized", False) for t in refused):
+                raise UploadExceedsBudget()
+            durations = [t.wait() for t in refused]
         if durations:
             self.throttled(request, max((d for d in durations if d is not None), default=None))
