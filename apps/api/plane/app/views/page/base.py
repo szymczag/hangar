@@ -28,6 +28,7 @@ from django.db.models.functions import Coalesce
 # Third party imports
 from rest_framework import status
 from rest_framework.response import Response
+from rest_framework.settings import api_settings
 
 # Module imports
 from plane.app.permissions import allow_permission, ROLE
@@ -55,7 +56,7 @@ from plane.bgtasks.page_transaction_task import page_transaction
 from plane.bgtasks.page_version_task import track_page_version
 from plane.bgtasks.recent_visited_task import recent_visited_task
 from plane.bgtasks.copy_s3_object import copy_s3_objects_of_description_and_assets, extract_asset_ids
-from plane.throttles.asset import AssetUploadThrottleMixin
+from plane.throttles.asset import AssetUploadThrottleMixin, PageDuplicateRateThrottle
 from plane.app.permissions import ProjectPagePermission
 
 
@@ -575,6 +576,7 @@ class PagesDescriptionViewSet(BaseViewSet):
 
 class PageDuplicateEndpoint(AssetUploadThrottleMixin, BaseAPIView):
     permission_classes = [ProjectPagePermission]
+    throttle_classes = [*api_settings.DEFAULT_THROTTLE_CLASSES, PageDuplicateRateThrottle]
 
     def get_upload_cost(self, request):
         """One unit of the upload budget per image the copy will store.
@@ -583,7 +585,9 @@ class PageDuplicateEndpoint(AssetUploadThrottleMixin, BaseAPIView):
         the page exists, by the number of distinct uploaded images the source
         embeds (an upper bound: the copy skips images the caller cannot read).
         A page the caller may not duplicate costs one unit, so the response
-        says nothing about what it embeds.
+        says nothing about what it embeds. The copy is bounded by the charged
+        count (``charged_upload_cost``), because the page may gain images before
+        the background copy reads it.
         """
         page = Page.objects.filter(
             pk=self.kwargs.get("page_id"),
@@ -639,6 +643,7 @@ class PageDuplicateEndpoint(AssetUploadThrottleMixin, BaseAPIView):
             project_id=project_id,
             slug=slug,
             user_id=request.user.id,
+            max_copies=self.charged_upload_cost,
         )
 
         page = (

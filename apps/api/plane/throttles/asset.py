@@ -25,15 +25,18 @@ class AssetUploadRateThrottle(AssetRateThrottle):
     endpoint that creates a file asset shares the one key and rate, so the
     budget holds across them and switching endpoints does not reset it.
 
-    A request normally spends one unit. A view that creates several stored
-    files in one request (a page duplicate copying its images) says how many
-    through ``get_upload_cost(request)``; the cost is capped at the whole
-    budget, so such a request can always succeed on an unspent budget.
+    A request normally spends one unit. A view that stores several files in one
+    request (a page duplicate copying its images) says how many through
+    ``get_upload_cost(request)``. A cost above the whole budget is refused
+    outright: it could never be met, and charging less than the files stored
+    would break the rule that a request never stores more than it paid for.
+    The charged cost is left on the view as ``charged_upload_cost`` so the view
+    can bound what it stores by it.
 
     An unauthenticated caller is refused rather than keyed on its address. No
-    upload route admits one, and the address DRF reports comes from
-    ``X-Forwarded-For`` whenever ``NUM_PROXIES`` is set, a header a client can
-    write, so it is no key for a security budget.
+    upload route admits one, and DRF's client address comes from
+    ``X-Forwarded-For``, which a client can write: its last entries when
+    ``NUM_PROXIES`` is set, the whole header when it is not.
     """
 
     scope = "asset_upload"
@@ -49,8 +52,11 @@ class AssetUploadRateThrottle(AssetRateThrottle):
             return True
 
         get_cost = getattr(view, "get_upload_cost", None)
-        cost = 1 if get_cost is None else get_cost(request)
-        cost = min(max(int(cost), 0), self.num_requests)
+        cost = max(int(1 if get_cost is None else get_cost(request)), 0)
+        self.oversized = cost > self.num_requests
+        if self.oversized:
+            return False
+        view.charged_upload_cost = cost
         if cost == 0:
             return True
 
@@ -60,10 +66,32 @@ class AssetUploadRateThrottle(AssetRateThrottle):
         while self.history and self.history[-1] <= self.now - self.duration:
             self.history.pop()
         if len(self.history) + cost > self.num_requests:
+            view.charged_upload_cost = None
             return self.throttle_failure()
         self.history[:0] = [self.now] * cost
         self.cache.set(self.key, self.history, self.duration)
         return True
+
+    def wait(self):
+        # Waiting never lets an oversized request through, so promise nothing.
+        if getattr(self, "oversized", False):
+            return None
+        return super().wait()
+
+
+class PageDuplicateRateThrottle(SimpleRateThrottle):
+    """Per-user limit on page duplicate requests (``PAGE_DUPLICATE_RATE_LIMIT``).
+
+    The images a duplicate copies spend the upload budget; this also bounds
+    duplicates of pages without images and the work of counting the images.
+    """
+
+    scope = "page_duplicate"
+
+    def get_cache_key(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": request.user.pk}
 
 
 class AssetUploadThrottleMixin:
@@ -72,10 +100,25 @@ class AssetUploadThrottleMixin:
     Put it before the base view class. Reads, completion (PATCH) and deletion
     keep the view's other throttles only. A view may define
     ``get_upload_cost(request)`` when one POST stores more than one file.
+
+    The upload budget is checked last and only when every other throttle of
+    the view allowed the request, so a request another throttle refuses neither
+    spends the budget nor runs ``get_upload_cost``.
     """
+
+    charged_upload_cost = None
 
     def get_throttles(self):
         throttles = super().get_throttles()
         if self.request.method == "POST":
             throttles.append(AssetUploadRateThrottle())
         return throttles
+
+    def check_throttles(self, request):
+        throttles = self.get_throttles()
+        upload = [t for t in throttles if isinstance(t, AssetUploadRateThrottle)]
+        durations = [t.wait() for t in throttles if t not in upload and not t.allow_request(request, self)]
+        if not durations:
+            durations = [t.wait() for t in upload if not t.allow_request(request, self)]
+        if durations:
+            self.throttled(request, max((d for d in durations if d is not None), default=None))

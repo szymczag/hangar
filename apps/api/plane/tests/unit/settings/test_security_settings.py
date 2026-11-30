@@ -72,12 +72,45 @@ class TestAdminWebAuthnDefault:
 
 
 class TestValidators:
-    @pytest.mark.parametrize("value", ["10/minute", "1/second", "300/hour", "5/day"])
+    @pytest.mark.parametrize(
+        "value",
+        ["10/minute", "1/second", "300/hour", "5/day", "60/min", "60/m", "60/minutes", "60/s", "2/days", "010/hour"],
+    )
     def test_rate_accepts_drf_syntax(self, monkeypatch, value):
         monkeypatch.setenv("HANGAR_TEST_RATE", value)
         assert common._rate_setting("HANGAR_TEST_RATE", "10/minute") == value
 
-    @pytest.mark.parametrize("value", ["0/minute", "10/fortnight", "", "10", "-1/minute", "10/minute;"])
+    @pytest.mark.parametrize("value", [" 60/minute", "60/minute ", "\t60/min\n"])
+    def test_rate_accepts_surrounding_whitespace(self, monkeypatch, value):
+        monkeypatch.setenv("HANGAR_TEST_RATE", value)
+        assert common._rate_setting("HANGAR_TEST_RATE", "10/minute") == value.strip()
+
+    @pytest.mark.parametrize("value", ["60/minute", "60/min", "60/m", " 60/minutes "])
+    def test_every_accepted_rate_parses_in_drf(self, monkeypatch, value):
+        from rest_framework.throttling import SimpleRateThrottle
+
+        monkeypatch.setenv("HANGAR_TEST_RATE", value)
+        assert SimpleRateThrottle.parse_rate(None, common._rate_setting("HANGAR_TEST_RATE", "10/minute")) == (60, 60)
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "0/minute",
+            "00/minute",
+            "-1/minute",
+            "10/fortnight",
+            "10/Minute",
+            "10/",
+            "/minute",
+            "",
+            "   ",
+            "10",
+            "10/minute;",
+            "10 / minute",
+            "1.5/minute",
+            "unlimited",
+        ],
+    )
     def test_rate_refuses_anything_else(self, monkeypatch, value):
         monkeypatch.setenv("HANGAR_TEST_RATE", value)
         with pytest.raises(ImproperlyConfigured):
@@ -101,8 +134,9 @@ class TestValidators:
             ("CALENDAR_CAPACITY_USER_RATE", "unlimited"),
             ("CAPACITY_MAX_ACTIVE_HOLDS_PER_USER", "100000"),
             ("ASSET_UPLOAD_RATE_LIMIT", "unlimited"),
-            ("ASSET_UPLOAD_RATE_LIMIT", "60/min"),
             ("ASSET_UPLOAD_RATE_LIMIT", "0/minute"),
+            ("ASSET_UPLOAD_RATE_LIMIT", "-5/minute"),
+            ("PAGE_DUPLICATE_RATE_LIMIT", "fast"),
         ],
     )
     def test_a_malformed_value_stops_the_settings_from_loading(self, name, value):
@@ -110,7 +144,17 @@ class TestValidators:
             _fresh_settings([name], **{name: value})
         assert "ImproperlyConfigured" in raised.value.stderr
 
-    @pytest.mark.parametrize("value,expected", [(None, "60/minute"), ("120/hour", "120/hour")])
-    def test_the_upload_rate_reaches_the_throttle_rates(self, value, expected):
-        loaded = _fresh_settings(["REST_FRAMEWORK"], ASSET_UPLOAD_RATE_LIMIT=value)
-        assert loaded["REST_FRAMEWORK"]["DEFAULT_THROTTLE_RATES"]["asset_upload"] == expected
+    @pytest.mark.parametrize(
+        "name,scope,value,expected",
+        [
+            ("ASSET_UPLOAD_RATE_LIMIT", "asset_upload", None, "60/minute"),
+            ("ASSET_UPLOAD_RATE_LIMIT", "asset_upload", "120/hour", "120/hour"),
+            # Accepted by 0.8.0, which read the variable raw.
+            ("ASSET_UPLOAD_RATE_LIMIT", "asset_upload", " 60/min ", "60/min"),
+            ("PAGE_DUPLICATE_RATE_LIMIT", "page_duplicate", None, "30/minute"),
+            ("PAGE_DUPLICATE_RATE_LIMIT", "page_duplicate", "5/m", "5/m"),
+        ],
+    )
+    def test_the_rate_reaches_the_throttle_rates(self, name, scope, value, expected):
+        loaded = _fresh_settings(["REST_FRAMEWORK"], **{name: value})
+        assert loaded["REST_FRAMEWORK"]["DEFAULT_THROTTLE_RATES"][scope] == expected

@@ -14,8 +14,8 @@ never counted or refused by it, and one user's budget never limits another's.
 
 import ast
 import inspect
-import re
 import sys
+import textwrap
 import time
 from unittest import mock
 from uuid import uuid4
@@ -63,7 +63,12 @@ from plane.space.views.asset import AssetRestoreEndpoint as SpaceAssetRestoreEnd
 from plane.space.views.asset import EntityAssetEndpoint, EntityBulkAssetEndpoint
 from plane.tests.contract.app import test_google_auth as _google_auth
 from plane.tests.support.admin_session import authenticate_admin
-from plane.throttles.asset import AssetRateThrottle, AssetUploadRateThrottle, AssetUploadThrottleMixin
+from plane.throttles.asset import (
+    AssetRateThrottle,
+    AssetUploadRateThrottle,
+    AssetUploadThrottleMixin,
+    PageDuplicateRateThrottle,
+)
 from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
 
 setup_instance = _google_auth.setup_instance
@@ -260,6 +265,18 @@ class TestWhichMethodsAreThrottled:
     def test_routes_that_create_nothing_are_not(self, view_class):
         for method in ("GET", "POST", "PATCH", "DELETE"):
             assert _upload_throttles(view_class, method) == []
+
+    @pytest.mark.django_db
+    def test_a_request_another_throttle_refuses_spends_no_upload_budget(self, setup):
+        source = uuid4()
+        url = f"/api/assets/v2/workspaces/{setup['workspace'].slug}/duplicate-assets/{source}/"
+        with (
+            mock.patch.object(AssetRateThrottle, "rate", "1/minute", create=True),
+            mock.patch.object(AssetUploadRateThrottle, "rate", "60/minute", create=True),
+        ):
+            setup["session"].post(url, {}, format="json")
+            assert setup["session"].post(url, {}, format="json").status_code == 429
+        assert len(cache.get(_key(setup["user"]))) == 1
 
     def test_duplicate_keeps_its_per_asset_throttle(self):
         view = DuplicateAssetEndpoint()
@@ -475,16 +492,19 @@ def _page(setup, images, owner=None, access=None):
     return page
 
 
-def _duplicate_page(client, setup, page):
+def _duplicate_page(client, setup, page, copy=None):
     with (
         mock.patch("plane.app.views.page.base.page_transaction.delay"),
-        mock.patch("plane.app.views.page.base.copy_s3_objects_of_description_and_assets.delay"),
+        mock.patch("plane.app.views.page.base.copy_s3_objects_of_description_and_assets.delay") as queued,
     ):
-        return client.post(
+        response = client.post(
             f"/api/workspaces/{setup['workspace'].slug}/projects/{setup['project'].id}/pages/{page.id}/duplicate/",
             {},
             format="json",
         )
+    if copy is not None:
+        copy.extend(call.kwargs for call in queued.call_args_list)
+    return response
 
 
 @pytest.mark.contract
@@ -508,12 +528,54 @@ class TestPageDuplicateSpendsOneUnitPerImage:
         _exhaust(setup["user"])
         assert _duplicate_page(setup["session"], setup, page).status_code == status.HTTP_201_CREATED
 
-    def test_a_page_larger_than_the_budget_spends_all_of_it_and_is_allowed(self, setup):
-        page = _page(setup, [uuid4() for _ in range(5)])
+    def test_a_page_larger_than_the_whole_budget_is_refused_up_front(self, setup):
+        """Never half-copied: it could not be paid for in any period."""
+        page = _page(setup, [uuid4() for _ in range(4)])
         with mock.patch.object(AssetUploadRateThrottle, "rate", "3/minute", create=True):
+            response = _duplicate_page(setup["session"], setup, page)
+        assert response.status_code == 429
+        assert "Retry-After" not in response
+        assert cache.get(_key(setup["user"])) is None
+        assert Page.objects.filter(name__endswith="(Copy)").count() == 0
+
+    def test_a_page_exactly_the_size_of_the_budget_is_copied(self, setup):
+        page = _page(setup, [uuid4() for _ in range(3)])
+        queued = []
+        with mock.patch.object(AssetUploadRateThrottle, "rate", "3/minute", create=True):
+            assert _duplicate_page(setup["session"], setup, page, queued).status_code == status.HTTP_201_CREATED
+        assert len(cache.get(_key(setup["user"]))) == 3
+        assert queued[0]["max_copies"] == 3
+
+    def test_the_copy_is_bounded_by_the_charged_count(self, setup):
+        page = _page(setup, [uuid4(), uuid4()])
+        queued = []
+        assert _duplicate_page(setup["session"], setup, page, queued).status_code == status.HTTP_201_CREATED
+        assert queued[0]["max_copies"] == 2
+
+        empty = _page(setup, [])
+        queued.clear()
+        assert _duplicate_page(setup["session"], setup, empty, queued).status_code == status.HTTP_201_CREATED
+        assert queued[0]["max_copies"] == 0
+
+    def test_page_duplicates_have_their_own_per_user_rate(self, setup):
+        page = _page(setup, [])
+        with mock.patch.object(PageDuplicateRateThrottle, "rate", "2/minute", create=True):
             assert _duplicate_page(setup["session"], setup, page).status_code == status.HTTP_201_CREATED
-            assert len(cache.get(_key(setup["user"]))) == 3
+            assert _duplicate_page(setup["session"], setup, page).status_code == status.HTTP_201_CREATED
             assert _duplicate_page(setup["session"], setup, page).status_code == 429
+            other = _member(setup["workspace"], setup["project"], role=20)
+            assert _duplicate_page(_session(other), setup, page).status_code == status.HTTP_201_CREATED
+
+    def test_a_request_the_page_rate_refuses_spends_no_upload_budget(self, setup):
+        page = _page(setup, [uuid4(), uuid4()])
+        with (
+            mock.patch.object(PageDuplicateRateThrottle, "rate", "1/minute", create=True),
+            mock.patch.object(PageDuplicateEndpoint, "get_upload_cost", autospec=True, return_value=2) as cost,
+        ):
+            assert _duplicate_page(setup["session"], setup, page).status_code == status.HTTP_201_CREATED
+            assert _duplicate_page(setup["session"], setup, page).status_code == 429
+        assert len(cache.get(_key(setup["user"]))) == 2
+        assert cost.call_count == 1
 
     def test_another_users_private_page_is_refused_before_any_budget_is_spent(self, setup):
         other = _member(setup["workspace"], setup["project"], role=20)
@@ -533,27 +595,170 @@ class TestPageDuplicateSpendsOneUnitPerImage:
         assert view.get_upload_cost(mock.Mock(user=setup["user"])) == 1
 
 
-# Views whose POST stores files although they are not upload endpoints, each with
-# the per-user budget that bounds it instead.
+# Routed views whose POST stores files but does not spend the upload budget,
+# each with the per-user limit that bounds it instead.
 SERVER_SIDE_COPY_ALLOWLIST = {
     # Own per-user (PROJECT_DUPLICATE_USER_RATE, 10/hour) and per-workspace
     # throttles; copies the cover and the work item description images of a
     # project the caller administers.
     "plane.ext.views.project_copy.ProjectDuplicateEndpoint",
-    # Re-queues the one failed job of a duplicate already charged above;
+    # Re-queues the one failed job of a duplicate already limited above;
     # project administrators only, and only while the job is FAILED. The job
-    # skips work items it already copied, so a retry stores no second copy.
+    # skips images it already copied (test_work_item_copy.py, retry test).
     "plane.ext.views.project_copy.ProjectCopyRetryEndpoint",
+    # Sign-in and sign-up: the shared authentication adapter mirrors the
+    # identity provider's avatar (a URL the provider supplies, not the caller)
+    # at sign-up, or at sign-in when profile sync is on, replacing the previous
+    # one. Email and magic-code flows carry no avatar. Limited per client by
+    # AUTHENTICATION_RATE_LIMIT; the caller has no account to key a budget on.
+    "plane.authentication.views.app.email.SignInAuthEndpoint",
+    "plane.authentication.views.app.email.SignUpAuthEndpoint",
+    "plane.authentication.views.app.magic.MagicGenerateEndpoint",
+    "plane.authentication.views.app.magic.MagicSignInEndpoint",
+    "plane.authentication.views.app.magic.MagicSignUpEndpoint",
+    "plane.authentication.views.space.email.SignInAuthSpaceEndpoint",
+    "plane.authentication.views.space.email.SignUpAuthSpaceEndpoint",
+    "plane.authentication.views.space.magic.MagicGenerateSpaceEndpoint",
+    "plane.authentication.views.space.magic.MagicSignInSpaceEndpoint",
+    "plane.authentication.views.space.magic.MagicSignUpSpaceEndpoint",
+    "plane.ext.auth.views.saml.SAMLCallbackEndpoint",
 }
 
-STORING_CALLS = (
-    "FileAsset.objects.create",
-    "generate_presigned_post",
-    "save_validated_multipart_asset",
-    "duplicate_file_asset",
-    "copy_s3_objects_of_description_and_assets",
-    "copy_project_work_items",
-)
+# Calls that store a FileAsset row or an object. `self.model.<manager call>`
+# counts where the view's `model` is FileAsset.
+FILE_ASSET_MANAGER_CALLS = {"create", "bulk_create", "get_or_create", "update_or_create"}
+STORAGE_CALLS = {"generate_presigned_post", "upload_file", "copy_object"}
+STORING_FUNCTIONS = {"save_validated_multipart_asset", "duplicate_file_asset"}
+SCAN_DEPTH = 8
+
+
+def _dotted(node):
+    parts = []
+    while isinstance(node, (ast.Attribute, ast.Call)):
+        if isinstance(node, ast.Call):
+            # `S3Storage().upload_file`: the call's result has the callee's name.
+            node = node.func
+            continue
+        parts.append(node.attr)
+        node = node.value
+    if isinstance(node, ast.Name):
+        parts.append(node.id)
+        return list(reversed(parts))
+    return None
+
+
+def _call_stores(call, owner):
+    """Whether one call node stores a FileAsset row or an object."""
+    from plane.db.models import FileAsset
+
+    chain = _dotted(call.func)
+    if not chain:
+        return False
+    if chain == ["FileAsset"] or chain[-1] in STORAGE_CALLS or chain[-1] in STORING_FUNCTIONS:
+        return True
+    if len(chain) >= 3 and chain[-1] in FILE_ASSET_MANAGER_CALLS:
+        if chain[0] == "FileAsset":
+            return True
+        if chain[:2] == ["self", "model"] and getattr(owner, "model", None) is FileAsset:
+            return True
+    return False
+
+
+def _source_tree(obj):
+    try:
+        source = inspect.getsource(obj)
+    except (OSError, TypeError):
+        return None
+    try:
+        return ast.parse(textwrap.dedent(source))
+    except SyntaxError:
+        return None
+
+
+def _scannable(obj):
+    """Fork or upstream application code, not a model, Django or DRF."""
+    from django.db import models
+
+    target = getattr(obj, "run", obj) if hasattr(obj, "delay") else obj
+    module = getattr(target, "__module__", "") or ""
+    if not module.startswith("plane."):
+        return None
+    if inspect.isclass(target) and issubclass(target, models.Model):
+        return None
+    if inspect.isclass(target) or inspect.isfunction(target) or inspect.ismethod(target):
+        return target
+    return None
+
+
+def _resolve(chain, namespace, owner):
+    if chain[0] == "self" and owner is not None:
+        obj = owner
+        rest = chain[1:]
+    elif chain[0] in namespace:
+        obj = namespace[chain[0]]
+        rest = chain[1:]
+    else:
+        return None
+    for name in rest:
+        if hasattr(obj, "delay") and hasattr(obj, "run"):
+            # A Celery task: `.delay(...)` and friends run its body.
+            return obj
+        try:
+            obj = inspect.getattr_static(obj, name) if inspect.isclass(obj) else getattr(obj, name)
+        except AttributeError:
+            return None
+        if isinstance(obj, (staticmethod, classmethod)):
+            obj = obj.__func__
+    return obj
+
+
+def _stores_files(view_class):
+    """Whether the view, or anything it references transitively, stores a file.
+
+    Scans every application class in the view's MRO, then follows the names each
+    scanned body references (module globals, imports made inside the body,
+    ``self`` attributes, Celery tasks through ``run``) up to SCAN_DEPTH levels.
+    """
+    pending = [(klass, view_class, 0) for klass in view_class.__mro__ if _scannable(klass)]
+    visited = set()
+    while pending:
+        obj, owner, depth = pending.pop()
+        if obj in visited or depth > SCAN_DEPTH:
+            continue
+        visited.add(obj)
+        tree = _source_tree(obj)
+        if tree is None:
+            continue
+        module = sys.modules.get(obj.__module__)
+        namespace = dict(vars(module)) if module else {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                imported = __import__(node.module, fromlist=["*"])
+                for alias in node.names:
+                    if hasattr(imported, alias.name):
+                        namespace[alias.asname or alias.name] = getattr(imported, alias.name)
+                    else:
+                        try:
+                            namespace[alias.asname or alias.name] = __import__(
+                                f"{node.module}.{alias.name}", fromlist=["*"]
+                            )
+                        except ImportError:
+                            pass
+        next_owner = obj if inspect.isclass(obj) else owner
+        # Follow only whole references: `Other.helper` means the helper, not
+        # every method of `Other`.
+        inner = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and _call_stores(node, next_owner):
+                return True
+            if isinstance(node, (ast.Name, ast.Attribute)) and id(node) not in inner:
+                chain = _dotted(node)
+                if not chain:
+                    continue
+                target = _scannable(_resolve(chain, namespace, next_owner))
+                if target is not None and target not in visited:
+                    pending.append((target, next_owner if chain[0] == "self" else None, depth + 1))
+    return False
 
 
 def _routed_view_classes():
@@ -572,39 +777,67 @@ def _routed_view_classes():
     return found
 
 
-def _stores_files(view_class):
-    """The class, or a module-level function it calls, makes one of the calls."""
-    module_source = inspect.getsource(sys.modules[view_class.__module__])
-    if not any(call in module_source for call in STORING_CALLS):
-        return False
-    class_source = inspect.getsource(view_class)
-    if any(call in class_source for call in STORING_CALLS):
-        return True
-    tree = ast.parse(module_source)
-    helpers = {
-        node.name: ast.get_source_segment(module_source, node)
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef)
-    }
-    called = set(re.findall(r"\b(\w+)\(", class_source))
-    return any(any(call in helpers[name] for call in STORING_CALLS) for name in called & helpers.keys())
+def _name(view):
+    return f"{view.__module__}.{view.__qualname__}"
 
 
 @pytest.mark.contract
 class TestEveryRoutedStoringViewIsThrottled:
-    def test_every_routed_view_that_stores_files_spends_the_upload_budget(self):
-        storing = {view for view in _routed_view_classes() if _stores_files(view)}
-        names = {f"{view.__module__}.{view.__qualname__}" for view in storing}
+    def test_every_routed_view_whose_post_stores_files_spends_the_upload_budget(self):
+        storing = {view for view in _routed_view_classes() if hasattr(view, "post") and _stores_files(view)}
+        names = {_name(view) for view in storing}
 
         # The scan must find what is known, or it is checking nothing.
-        assert {view.__qualname__ for view in CREATE_ENDPOINTS} <= {view.__qualname__ for view in storing}
+        assert {_name(view) for view in CREATE_ENDPOINTS} <= names
         # No stale allowlist entry.
         assert SERVER_SIDE_COPY_ALLOWLIST <= names
 
         unthrottled = sorted(
-            f"{view.__module__}.{view.__qualname__}"
+            _name(view)
             for view in storing
-            if f"{view.__module__}.{view.__qualname__}" not in SERVER_SIDE_COPY_ALLOWLIST
+            if _name(view) not in SERVER_SIDE_COPY_ALLOWLIST
             and not (issubclass(view, AssetUploadThrottleMixin) and len(_upload_throttles(view, "POST")) == 1)
         )
         assert unthrottled == []
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "FileAsset(name='x').save()",
+            "FileAsset.objects.bulk_create(rows)",
+            "FileAsset._base_manager.bulk_create(rows)",
+            "FileAsset.objects.get_or_create(asset='x')",
+            "FileAsset.objects.update_or_create(asset='x')",
+            "storage.upload_file(data, key)",
+            "storage.copy_object(a, b)",
+            "S3Storage().generate_presigned_post(object_name='x')",
+        ],
+    )
+    def test_the_scan_recognises_each_storing_call(self, source):
+        call = next(
+            node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Call) and _call_stores(node, None)
+        )
+        assert call is not None
+
+    def test_the_scan_follows_self_model_helpers_and_bases(self):
+        from plane.db.models import FileAsset
+
+        class Base:
+            model = FileAsset
+
+            def helper(self):
+                return self.model.objects.create(asset="x")
+
+        class View(Base):
+            def post(self, request):
+                return self.helper()
+
+        assert _stores_files(View)
+
+        class Unrelated:
+            model = FileAsset
+
+            def post(self, request):
+                return self.model.objects.filter(asset="x").first()
+
+        assert not _stores_files(Unrelated)

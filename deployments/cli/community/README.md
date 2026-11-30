@@ -316,9 +316,11 @@ limits requests made with an API key. `ASSET_UPLOAD_RATE_LIMIT` (default
 `60/minute`) limits new file uploads per user: every request that creates a file
 (an image, attachment, avatar, cover, logo or a copy of an existing file, from
 the app, the public board or the API) spends the same budget, a duplicated page
-spends one per image it embeds, and the request over the budget gets 429.
-Finishing, reading and deleting an upload are not counted. A malformed value
-stops the API at startup.
+spends one per image it embeds (a page with more images than the whole budget
+is refused), and the request over the budget gets 429. Finishing, reading and
+deleting an upload are not counted. `PAGE_DUPLICATE_RATE_LIMIT` (default
+`30/minute`) also limits page duplicate requests per user. Both take DRF's
+`<count>/<period>` format, and a malformed value stops the API at startup.
 
 Restart the services after changing these values.
 

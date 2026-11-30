@@ -127,6 +127,71 @@ class TestCopyS3Objects:
         # Verify new assets were created
         assert new_assets.count() == 4  # 2 original + 2 copied
 
+    def _second_asset(self, workspace, project, issue, create_user):
+        return FileAsset.objects.create(
+            issue=issue,
+            workspace=workspace,
+            project=project,
+            asset="workspace1/test-asset-2.png",
+            attributes={"name": "test-asset-2.png", "size": 100, "type": "image/png"},
+            size=100,
+            id="97988198-274f-4dfe-aa7a-4c0ffc684214",
+            entity_type="ISSUE_DESCRIPTION",
+            created_by=create_user,
+            is_uploaded=True,
+            upload_validation_version=UPLOAD_VALIDATION_VERSION,
+        )
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("max_copies", [0, 1])
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_the_copy_stops_at_the_charged_count_and_drops_the_rest(
+        self, mock_s3_storage, max_copies, create_user, workspace, project, issue, file_asset
+    ):
+        """The request paid for `max_copies` files; the description may have
+        gained images since, and none of them is stored or left pointing at
+        the source's asset."""
+        self._second_asset(workspace, project, issue, create_user)
+        storage = MagicMock()
+        mock_s3_storage.return_value = storage
+        self.configure_storage(storage)
+        originals = {"35e8b958-6ee5-43ce-ae56-fb0e776f421e", "97988198-274f-4dfe-aa7a-4c0ffc684214"}
+
+        with (
+            patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}),
+            patch("plane.bgtasks.copy_s3_object.log") as log,
+        ):
+            copy_s3_objects_of_description_and_assets(
+                "ISSUE", issue.id, project.id, "test-workspace", create_user.id, max_copies=max_copies
+            )
+
+        assert storage.copy_object.call_count == max_copies
+        html = Issue.objects.get(id=issue.id).description_html
+        assert html.count("image-component src=") == max_copies
+        assert not originals & set(extract_asset_ids(html, "image-component"))
+        assert FileAsset.objects.filter(issue=issue).count() == 2 + max_copies
+        log.warning.assert_called_once()
+        assert log.warning.call_args.args[:2] == ("%s:assets-truncated %s copied %d, left %d uncopied", "issue")
+
+    @pytest.mark.django_db
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_no_bound_copies_everything_and_notes_nothing(
+        self, mock_s3_storage, create_user, workspace, project, issue, file_asset
+    ):
+        self._second_asset(workspace, project, issue, create_user)
+        storage = MagicMock()
+        mock_s3_storage.return_value = storage
+        self.configure_storage(storage)
+        with (
+            patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}),
+            patch("plane.bgtasks.copy_s3_object.log") as log,
+        ):
+            copy_s3_objects_of_description_and_assets(
+                "ISSUE", issue.id, project.id, "test-workspace", create_user.id, max_copies=2
+            )
+        assert storage.copy_object.call_count == 2
+        log.warning.assert_not_called()
+
     @pytest.mark.django_db
     @patch("plane.bgtasks.copy_s3_object.S3Storage")
     def test_copy_assets_successful(
