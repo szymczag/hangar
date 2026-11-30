@@ -27,10 +27,10 @@ from __future__ import annotations
 import base64
 import logging
 
-from bs4 import BeautifulSoup
 from django.utils.html import strip_tags
 
 from plane.bgtasks.copy_s3_object import (
+    drop_images,
     extract_asset_ids,
     replace_asset_ids,
     sync_with_external_service,
@@ -72,15 +72,10 @@ def _drop_images(html: str, asset_ids) -> str:
 
     Leaving the ``src`` pointing at the source project is worse than losing the
     image: it renders as a broken request for everyone outside that project,
-    which looks like the copy is faulty rather than incomplete.
+    which looks like the copy is faulty rather than incomplete. Ids are
+    compared in their canonical spelling (FORK.md row 222).
     """
-    if not asset_ids:
-        return html
-    soup = BeautifulSoup(html, "html.parser")
-    for element in soup.find_all(IMAGE_TAG):
-        if element.get("src") in asset_ids:
-            element.decompose()
-    return str(soup)
+    return drop_images(html, asset_ids, IMAGE_TAG)
 
 
 def copy_descriptions(*, job, target_project, ids, tally) -> None:
@@ -126,8 +121,17 @@ def copy_descriptions(*, job, target_project, ids, tally) -> None:
             tally.note("work_items:assets-truncated")
             break
 
-        duplicated, unreadable = [], []
+        duplicated, unreadable, over_cap = [], [], []
         for asset_id in dict.fromkeys(asset_ids):
+            # The cap holds per image, not only per work item: one item with
+            # many images must not run past it (FORK.md row 222). In the item
+            # that reaches the cap, the images over it are removed, so the item
+            # reads as complete and a resumed pass does not copy it again.
+            # Work items after it are not touched at all and keep pointing at
+            # the source, as they always have (the break below).
+            if copied_assets >= MAX_ASSET_COPIES:
+                over_cap.append(asset_id)
+                continue
             original = copyable_asset(asset_id=asset_id, workspace=workspace, actor_id=job.initiated_by_id)
             if original is None:
                 unreadable.append(asset_id)
@@ -150,8 +154,10 @@ def copy_descriptions(*, job, target_project, ids, tally) -> None:
             copied_assets += 1
 
         updated_html = replace_asset_ids(target_html or "", IMAGE_TAG, duplicated)
-        updated_html = _drop_images(updated_html, set(unreadable))
+        updated_html = _drop_images(updated_html, set(unreadable) | set(over_cap))
         failed_assets += len(unreadable)
+        if over_cap:
+            tally.note("work_items:assets-truncated")
 
         fields = {
             "description_html": updated_html,

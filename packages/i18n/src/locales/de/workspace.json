@@ -288,6 +288,9 @@
       },
       "deleted": {
         "success": "Entwurf gelöscht"
+      },
+      "moved": {
+        "changed": "Der Entwurf wurde geändert. Laden Sie ihn neu und versuchen Sie es erneut."
       }
     },
     "properties_not_kept": "Entwürfe speichern keine Eigenschaften von Arbeitselementen. Legen Sie diese beim Verschieben des Entwurfs in ein Projekt fest."

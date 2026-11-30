@@ -455,7 +455,7 @@ def source_with_image(db, workspace, source, create_user):
 
 @pytest.mark.contract
 @pytest.mark.django_db
-def test_a_copied_image_belongs_to_the_copy(session_client, workspace, source_with_image):
+def test_a_copied_image_belongs_to_the_copy(session_client, workspace, source_with_image, create_user):
     """The test that fails if the upstream `copy_assets` is ever reused.
 
     That helper filters candidates by `project_id`, which across projects is the
@@ -480,6 +480,8 @@ def test_a_copied_image_belongs_to_the_copy(session_client, workspace, source_wi
     assert duplicated.count() == 1
     new_asset = duplicated.first()
     assert new_asset.issue_id == copied.id
+    # The copy records who made it, as an upload records its uploader (FORK.md row 222).
+    assert new_asset.created_by_id == create_user.id
     assert str(new_asset.id) in copied.description_html
 
     # The source is untouched: this copies, it does not move.
@@ -528,6 +530,50 @@ def test_an_unreadable_image_is_removed_rather_than_left_pointing_at_the_source(
     assert "image-component" not in copied.description_html
     assert "see" in copied.description_html, "the rest of the description survives"
     assert "work_items:assets-not-readable" in job.skipped
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_the_copy_cap_holds_inside_one_work_items_images(session_client, workspace, source_with_image, create_user):
+    """An item with more images than the cap left does not run past it (FORK.md row 222)."""
+    second_id = uuid.UUID("22222222-2222-2222-2222-222222222222")
+    issue = Issue.objects.get(project=source_with_image, name="Parent")
+    Issue.objects.filter(pk=issue.pk).update(
+        description_html=(
+            f'<p>see</p><image-component src="{ASSET_ID}"></image-component>'
+            f'<image-component src="{second_id}"></image-component>'
+        )
+    )
+    FileAsset.objects.create(
+        id=second_id,
+        attributes={"name": "second.png", "type": "image/png", "size": 100},
+        asset="source/second.png",
+        size=100,
+        entity_type=FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
+        issue=issue,
+        project=source_with_image,
+        workspace=workspace,
+        created_by=create_user,
+        is_uploaded=True,
+        upload_validation_version=UPLOAD_VALIDATION_VERSION,
+    )
+
+    copy_id = _duplicate(session_client, workspace, source_with_image).data["id"]
+    storage = _storage_mock()
+    with (
+        mock.patch("plane.ext.services.issue_description_copy.MAX_ASSET_COPIES", 1),
+        mock.patch("plane.ext.services.issue_description_copy.S3Storage", return_value=storage),
+        mock.patch("plane.ext.services.issue_description_copy.sync_with_external_service", return_value={}),
+    ):
+        job = _run_job(copy_id)
+
+    assert storage.copy_object.call_count == 1
+    copied = Issue.objects.get(project_id=copy_id, name="Parent")
+    assert copied.description_html.count("<image-component") == 1
+    assert str(ASSET_ID) not in copied.description_html
+    assert str(second_id) not in copied.description_html
+    assert FileAsset.objects.filter(project_id=copy_id, entity_type="ISSUE_DESCRIPTION").count() == 1
+    assert "work_items:assets-truncated" in job.skipped
 
 
 @pytest.mark.contract

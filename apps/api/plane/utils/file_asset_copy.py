@@ -106,11 +106,14 @@ def duplicate_file_asset(*, storage, original_asset, workspace, entity_type, ent
 
     create_fields = {"workspace_id": workspace.id, "project_id": project_id, **entity_fields}
     try:
-        return FileAsset.objects.create(
+        # Saved with ``created_by_id``: ``objects.create(created_by_id=...)`` is
+        # overwritten by ``BaseModel.save`` with the current user, who is
+        # nobody in a worker (the project copy), so the copy had no creator
+        # (FORK.md row 222). In a request the actor is the current user anyway.
+        duplicated = FileAsset(
             attributes={"name": metadata.name, "type": metadata.mime_type, "size": metadata.size},
             asset=destination_key,
             size=metadata.size,
-            created_by_id=actor_id,
             entity_type=entity_type,
             storage_metadata={
                 **final_metadata,
@@ -125,6 +128,8 @@ def duplicate_file_asset(*, storage, original_asset, workspace, entity_type, ent
             upload_validation_version=UPLOAD_VALIDATION_VERSION,
             **create_fields,
         )
+        duplicated.save(created_by_id=actor_id)
+        return duplicated
     except Exception:
         storage.delete_files([destination_key])
         raise

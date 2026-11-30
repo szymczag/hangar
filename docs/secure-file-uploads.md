@@ -50,18 +50,54 @@ same user spend the same budget. It covers the create (POST) method of:
   (`/api/workspaces/<slug>/projects/<id>/pages/<id>/duplicate/`), which copies
   the page's images in the background and therefore spends one unit per
   distinct uploaded image the source page embeds, all at once when the request
-  is made. A page without images spends nothing. A page embedding more images
-  than the whole budget could never be paid for and is refused with 429, no
-  `Retry-After` and the error code `UPLOAD_EXCEEDS_BUDGET` (5901; every other
-  429 carries `RATE_LIMIT_EXCEEDED`, 5900), without spending anything; raise `ASSET_UPLOAD_RATE_LIMIT` to
-  duplicate it. Images the caller cannot read are counted but not copied. The
-  background copy stores at most the number of files the request was charged
-  for: images added to the copy after the request (it is re-read when the
-  copy runs) are removed from it rather than copied or left pointing at the
-  source's file, and the worker logs `page:assets-truncated`. Page duplication
-  is also limited per user to `PAGE_DUPLICATE_RATE_LIMIT` requests (default
-  `30/minute`), which bounds pages without images too. A request that limit,
-  or any other throttle of the route, refuses spends no upload budget.
+  is made. An image id spelled in upper case or without dashes is the same
+  image: it is counted, copied and re-pointed once. A page without images
+  spends nothing. A page embedding more images than the whole budget could
+  never be paid for and is refused with 429, no `Retry-After` and the error
+  code `UPLOAD_EXCEEDS_BUDGET` (5901; every other 429 carries
+  `RATE_LIMIT_EXCEEDED`, 5900), without spending anything; raise `ASSET_UPLOAD_RATE_LIMIT` to duplicate it. Images
+  the caller cannot read are counted but not copied. The background copy
+  stores at most the number of files the request was charged for; see below
+  for what happens to each image. Page duplication is also limited per user to
+  `PAGE_DUPLICATE_RATE_LIMIT` requests (default `30/minute`), which bounds
+  pages without images too. A request that limit, or any other throttle of the
+  route, refuses spends no upload budget.
+
+### What a page duplicate does with each image
+
+The background copy re-reads the new page and sorts each embedded image:
+
+- **Copied:** an uploaded, validated image of the page's own project that the
+  caller may read, within the charged count. The copy gets its own file and
+  the image is re-pointed at it.
+- **Removed:** an image the caller may not read, one whose metadata or stored
+  copy does not validate, and one over the charged count (images added after
+  the request). A copy must not show what its creator could not read, and must
+  not store more than was paid for.
+- **Kept pointing at the source:** an image the copy does not take on: one
+  uploaded for another kind of record (pasted from a work item, for example),
+  a legacy upload from before validation, an image of another project, or an
+  id with no asset. It renders exactly as in the source, because every image
+  read is authorised against that asset (its project membership included), not
+  against the page that shows it. This is how page duplication behaved before
+  the copy was bounded.
+- **Storage errors** (no ETag on the source, a copy that fails or cannot be
+  read back) are retried three times, after 10, 20 and 40 seconds. A retry
+  reuses the copies already made, so no image is copied twice, and every copy
+  any attempt stored counts toward the charged count, so it is never exceeded,
+  even when the page changes between attempts. Copies deleted by the user in
+  the meantime still count. A copy made for an image the page no longer embeds
+  is retired by the last attempt: its record is deleted and marked so it
+  cannot be restored, and its stored file removed. A copy the page embeds
+  itself is never retired, and each copy carries the id of the task that made
+  it, so a repeated or forged task message cannot retire another run's copies.
+  An image that still fails is kept pointing at the source.
+
+The page duplicate has no notice back to the user. The worker returns the
+counts (`copied`, `dropped`, `truncated`, `kept`, `failed`, `retired`) as the
+task result and logs them as `page:assets-copied`; it also logs
+`page:assets-truncated` for images over the count and `page:assets-dropped`
+when any were removed or kept after storage errors.
 
 The API exposes `Retry-After` to cross-origin clients (`CORS_EXPOSE_HEADERS`),
 and the web app reads it on a 429. Page duplication refused with
@@ -109,6 +145,23 @@ attachment is one request, and moving a create dialog to another project copies
 each of its pending images once, so the dialog's images count twice. Lower it to
 tighten abuse protection, or raise it for an integration that uploads in bulk
 through the public API.
+
+### Upgrade order for the page copy bound
+
+The web pod passes the charged count to the background copy as the keyword
+`max_copies`. A worker from hangar-v0.8.0 or earlier (any release before the
+one that ships this change) does not know that keyword and fails the task, so
+the duplicated page keeps pointing at the source page's images. When upgrading,
+**roll the Celery workers before the API pods**: a new worker still runs a task
+queued by an old API pod without `max_copies`, copying every image as before
+and logging `page:copy-unbounded-deprecated`. That compatibility path is
+removed in the next release, so drain the queue of tasks from the previous
+release before upgrading past this one. A `max_copies` that is not a
+non-negative integer copies nothing and logs `page:copy-bound-invalid`.
+
+The task does not accept unknown keywords instead: an older worker that
+silently ignored a bound it did not understand would copy without one, which
+is the failure this bound exists to prevent. Refusing the task fails closed.
 
 ## Rendering policy
 

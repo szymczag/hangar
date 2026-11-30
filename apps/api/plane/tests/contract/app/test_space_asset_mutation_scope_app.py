@@ -104,6 +104,18 @@ class TestSpaceAssetMutationScope:
         asset.refresh_from_db()
         assert asset.is_deleted is True, "Another user's asset was restored"
 
+    def test_a_retired_asset_is_not_restored(self, workspace, project, board, owner):
+        """Its stored object is gone (FORK.md row 222)."""
+        asset = _asset(workspace, project, owner, is_deleted=True)
+        FileAsset.all_objects.filter(pk=asset.pk).update(storage_metadata={"RetiredBy": "description-copy"})
+        response = _client(owner).post(RESTORE_URL.format(anchor=board.anchor, pk=asset.id))
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        asset.refresh_from_db()
+        assert asset.is_deleted is True
+
+        plain = _asset(workspace, project, owner, is_deleted=True)
+        assert _client(owner).post(RESTORE_URL.format(anchor=board.anchor, pk=plain.id)).status_code == 204
+
     def test_other_user_cannot_bind_others_asset(self, workspace, project, board, owner):
         board.is_comments_enabled = True
         board.save(update_fields=["is_comments_enabled"])

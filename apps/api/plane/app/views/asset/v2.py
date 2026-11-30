@@ -54,6 +54,7 @@ from plane.utils.file_asset_permissions import (
     can_manage_project_cover,
     can_mutate_file_asset,
     can_read_file_asset,
+    is_retired_asset,
     editable_comment_fields,
     is_pending_create_asset,
     is_unbound_asset,
@@ -730,6 +731,9 @@ class AssetRestoreEndpoint(BaseAPIView):
     def post(self, request, slug, asset_id):
         asset = FileAsset.all_objects.filter(id=asset_id, workspace__slug=slug).first()
         if asset is None or not can_mutate_file_asset(user_id=request.user.id, asset=asset):
+            return Response({"error": "Asset not found."}, status=status.HTTP_404_NOT_FOUND)
+        # Fork (FORK.md row 222): a retired asset's object is gone.
+        if is_retired_asset(asset):
             return Response({"error": "Asset not found."}, status=status.HTTP_404_NOT_FOUND)
         asset.is_deleted = False
         asset.deleted_at = None

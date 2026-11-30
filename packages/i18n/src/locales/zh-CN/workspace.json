@@ -288,6 +288,9 @@
       },
       "deleted": {
         "success": "草稿已删除"
+      },
+      "moved": {
+        "changed": "草稿已更改。请重新加载后重试。"
       }
     },
     "properties_not_kept": "草稿不会保留工作项属性。请在将草稿移至项目时设置。"

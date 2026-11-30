@@ -288,6 +288,9 @@
       },
       "deleted": {
         "success": "Draf berhasil dihapus"
+      },
+      "moved": {
+        "changed": "Draf telah berubah. Muat ulang draf lalu coba lagi."
       }
     },
     "properties_not_kept": "Draf tidak menyimpan properti item kerja. Atur properti tersebut saat Anda memindahkan draf ke proyek."
