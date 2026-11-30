@@ -45,6 +45,7 @@ import {
 } from "@/components/issues/issue-modal/components";
 // helpers
 import { replaceEditorAssetSources } from "@/helpers/pending-editor-asset";
+import { moveWorkspaceDraftToProject } from "@/helpers/workspace-draft-move";
 // hooks
 import { useIssueModal } from "@/hooks/context/use-issue-modal";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -287,8 +288,11 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
       return;
     }
 
-    // check for required properties validation
+    // check for required properties validation. A draft holds no property
+    // values, so saving one does not ask for them.
     if (
+      !isDraft &&
+      !is_draft_issue &&
       !handlePropertyValuesValidation({
         projectId: projectId,
         workspaceSlug: workspaceSlug?.toString(),
@@ -337,20 +341,34 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
 
   const handleMoveToProjects = async () => {
     if (!data?.id || !data?.project_id || !data) return;
+    const draftId = data.id;
+    // The work item is created with the dialog's type, so its required
+    // properties must be filled before converting, not after.
+    if (!handlePropertyValuesValidation({ projectId, workspaceSlug: workspaceSlug?.toString(), watch })) return;
     setIsMoving(true);
     try {
-      await handleCreateUpdatePropertyValues({
-        issueId: data.id,
-        issueTypeId: data.type_id,
-        projectId: data.project_id,
-        workspaceSlug: workspaceSlug?.toString(),
-        isDraft: true,
+      // Fork (see FORK.md): a draft has no property values; they are saved
+      // against the work item the conversion creates.
+      const result = await moveWorkspaceDraftToProject({
+        draft: data as Partial<TWorkspaceDraftIssue>,
+        formValues: getValues(),
+        moveIssue: (payload) => moveIssue(workspaceSlug.toString(), draftId, payload),
+        savePropertyValues: ({ issueId, projectId: issueProjectId, issueTypeId }) =>
+          handleCreateUpdatePropertyValues({
+            issueId,
+            issueTypeId,
+            projectId: issueProjectId,
+            workspaceSlug: workspaceSlug?.toString(),
+          }),
       });
-
-      await moveIssue(workspaceSlug.toString(), data.id, {
-        ...data,
-        ...getValues(),
-      } as TWorkspaceDraftIssue);
+      if (result.status === "moved_without_properties") {
+        console.error(result.error);
+        setToast({
+          type: "warning",
+          title: t("warning"),
+          message: "The work item was created, but its properties could not be saved. Set them on the work item.",
+        });
+      }
     } catch {
       setToast({
         type: "error",
@@ -481,13 +499,16 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                 onClose={onClose}
               />
               {/* Fork: the selected work item type's custom properties. Upstream renders no slot for
-                  them; the provider validates the required ones and saves the values. */}
-              <WorkItemModalAdditionalProperties
-                isDraft={isDraft}
-                projectId={projectId}
-                workItemId={data?.id}
-                workspaceSlug={workspaceSlug?.toString()}
-              />
+                  them; the provider validates the required ones and saves the values. A draft holds
+                  none, so a draft dialog shows them only when moving it to a project. */}
+              {(!isDraft || moveToIssue) && (
+                <WorkItemModalAdditionalProperties
+                  isDraft={isDraft}
+                  projectId={projectId}
+                  workItemId={data?.id}
+                  workspaceSlug={workspaceSlug?.toString()}
+                />
+              )}
             </DialogBody>
             <div className="shrink-0">
               <IssueDefaultProperties

@@ -51,6 +51,7 @@ export const CreateUpdateIssueModal = observer(function CreateUpdateIssueModal(p
       templateId={props.templateId}
       dataForPreload={dataForPreload}
       allowedProjectIds={props.allowedProjectIds}
+      isDraft={props.isDraft}
     >
       <CreateUpdateIssueModalBase {...props} />
     </IssueModalProvider>

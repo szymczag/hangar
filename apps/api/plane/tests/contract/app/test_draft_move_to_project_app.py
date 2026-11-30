@@ -1,0 +1,147 @@
+# Copyright (c) 2026-present Maciej Szymczak and contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+# See the LICENSE file for details.
+
+"""Moving a workspace draft to its project, in the order the web dialog uses.
+
+The dialog sends the draft as the drafts API returned it, overlaid with the
+form, to ``draft-to-issue``, leaving out an empty ``type_id``. Only then does it
+write the custom property values, against the id the conversion returned. A
+draft is not a work item, so the values endpoint has nothing to write under the
+draft's id. These tests pin the server behaviour that order depends on.
+"""
+
+from unittest import mock
+from uuid import uuid4
+
+import pytest
+from rest_framework import status
+
+from plane.db.models import DraftIssue, FileAsset, IssueType, Project, ProjectMember, State
+from plane.db.models.issue_type import ProjectIssueType
+from plane.ext.models import IssueProperty, IssuePropertyValue
+from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
+
+DESCRIPTION = FileAsset.EntityTypeContext.ISSUE_DESCRIPTION
+
+
+@pytest.fixture(autouse=True)
+def _no_activity():
+    with (
+        mock.patch("plane.app.views.workspace.draft.issue_activity"),
+        mock.patch("plane.app.views.workspace.draft.base_host", return_value="http://testserver"),
+        mock.patch("plane.db.mixins.soft_delete_related_objects"),
+    ):
+        yield
+
+
+@pytest.fixture
+def project(db, workspace, create_user):
+    project = Project.objects.create(name="Moves", identifier="MOV", workspace=workspace, created_by=create_user)
+    ProjectMember.objects.create(workspace=workspace, project=project, member=create_user, role=20, is_active=True)
+    State.objects.create(
+        name="Todo", group="unstarted", color="#fff", project=project, workspace=workspace, default=True
+    )
+    return project
+
+
+@pytest.fixture
+def default_type(db, workspace, project):
+    issue_type = IssueType.objects.create(workspace=workspace, name="Request")
+    ProjectIssueType.objects.create(project=project, issue_type=issue_type, is_default=True)
+    return issue_type
+
+
+@pytest.fixture
+def required_prop(db, workspace, default_type):
+    return IssueProperty.objects.create(
+        workspace=workspace, issue_type=default_type, display_name="Customer", property_type="text", is_required=True
+    )
+
+
+def _pending_image(owner, project):
+    asset = FileAsset(
+        attributes={"name": "pasted.png", "type": "image/png", "size": 10},
+        asset=f"{project.workspace_id}/{uuid4().hex}-pasted.png",
+        size=10,
+        workspace=project.workspace,
+        project_id=project.id,
+        entity_type=DESCRIPTION,
+        is_uploaded=True,
+        upload_validation_version=UPLOAD_VALIDATION_VERSION,
+    )
+    asset.save(created_by_id=owner.id)
+    return asset
+
+
+def _untyped_draft(project, author, description_html="<p></p>"):
+    draft = DraftIssue(name="Draft", project=project, workspace=project.workspace, description_html=description_html)
+    draft.save(created_by_id=author.id)
+    DraftIssue.objects.filter(pk=draft.pk).update(type=None)
+    return draft
+
+
+def _draft_as_the_dialog_has_it(client, workspace, draft):
+    response = client.get(f"/api/workspaces/{workspace.slug}/draft-issues/{draft.id}/")
+    assert response.status_code == status.HTTP_200_OK, response.data
+    return dict(response.data)
+
+
+def _convert(client, workspace, draft, payload):
+    return client.post(f"/api/workspaces/{workspace.slug}/draft-to-issue/{draft.id}/", payload, format="json")
+
+
+def _values_url(workspace, project, issue_id):
+    return f"/api/workspaces/{workspace.slug}/projects/{project.id}/issues/{issue_id}/property-values/"
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestDraftMoveToProject:
+    def test_the_dialogs_payload_converts_and_the_values_land_on_the_new_work_item(
+        self, session_client, workspace, project, create_user, default_type, required_prop
+    ):
+        image = _pending_image(create_user, project)
+        html = f'<p>see</p><image-component src="{image.id}"></image-component>'
+        draft = _untyped_draft(project, create_user, html)
+        payload = _draft_as_the_dialog_has_it(session_client, workspace, draft)
+        assert payload.get("type_id") is None
+        payload.pop("type_id")
+
+        response = _convert(session_client, workspace, draft, payload)
+
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        issue_id = response.data["id"]
+        assert str(response.data["type_id"]) == str(default_type.id)
+        assert str(response.data["project_id"]) == str(project.id)
+        assert not DraftIssue.objects.filter(pk=draft.id).exists()
+        image.refresh_from_db()
+        assert str(image.issue_id) == str(issue_id)
+
+        saved = session_client.post(
+            _values_url(workspace, project, issue_id), {str(required_prop.id): ["Acme"]}, format="json"
+        )
+
+        assert saved.status_code == status.HTTP_204_NO_CONTENT, saved.data
+        assert IssuePropertyValue.objects.filter(issue_id=issue_id, property=required_prop).count() == 1
+
+    def test_a_draft_id_has_no_property_values(self, session_client, workspace, project, create_user, required_prop):
+        draft = _untyped_draft(project, create_user)
+
+        response = session_client.post(
+            _values_url(workspace, project, draft.id), {str(required_prop.id): ["Acme"]}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert DraftIssue.objects.filter(pk=draft.id).exists()
+
+    def test_a_null_type_is_refused_so_the_dialog_leaves_it_out(
+        self, session_client, workspace, project, create_user, default_type
+    ):
+        draft = _untyped_draft(project, create_user)
+
+        response = _convert(session_client, workspace, draft, {"name": "Draft", "type_id": None})
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "type_id" in response.data
+        assert DraftIssue.objects.filter(pk=draft.id).exists()

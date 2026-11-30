@@ -7,7 +7,9 @@
 // Fork (see FORK.md): implements the custom-property handlers upstream ships
 // as no-ops. Property definitions are fetched per project; values are held in
 // modal state and written through the bundle endpoint after the work item is
-// created or updated.
+// created or updated. A workspace draft is not a work item and has no
+// property values: nothing is read or written under a draft's id, and moving a
+// draft saves the values against the work item it becomes.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { observer } from "mobx-react";
@@ -36,11 +38,13 @@ export type TIssueModalProviderProps = {
   templateId?: string;
   dataForPreload?: Partial<TIssue>;
   allowedProjectIds?: string[];
+  /** The dialog edits a workspace draft, which has no property values. */
+  isDraft?: boolean;
   children: React.ReactNode;
 };
 
 export const IssueModalProvider = observer(function IssueModalProvider(props: TIssueModalProviderProps) {
-  const { children, allowedProjectIds, dataForPreload } = props;
+  const { children, allowedProjectIds, dataForPreload, isDraft = false } = props;
   const { workspaceSlug: routeWorkspaceSlug } = useParams();
   // states
   const [selectedParentIssue, setSelectedParentIssue] = useState<ISearchIssueResponse | null>(null);
@@ -108,7 +112,9 @@ export const IssueModalProvider = observer(function IssueModalProvider(props: TI
     const projectId = dataForPreload?.project_id;
     let cancelled = false;
 
-    if (!workspaceSlug || !issueId || !projectId) {
+    // A draft id is not a work item id: its values endpoint answers 404, and the
+    // late failure would wipe values typed into the move dialog meanwhile.
+    if (!workspaceSlug || !issueId || !projectId || isDraft) {
       setIssuePropertyValues({});
       return;
     }
@@ -138,6 +144,7 @@ export const IssueModalProvider = observer(function IssueModalProvider(props: TI
     dataForPreload?.project_id,
     dataForPreload?.type_id,
     handleProjectEntitiesFetch,
+    isDraft,
     routeWorkspaceSlug,
   ]);
 
@@ -179,7 +186,15 @@ export const IssueModalProvider = observer(function IssueModalProvider(props: TI
   );
 
   const handleCreateUpdatePropertyValues = useCallback(
-    async ({ issueId, projectId, workspaceSlug, issueTypeId }: TCreateUpdatePropertyValuesProps) => {
+    async ({
+      issueId,
+      projectId,
+      workspaceSlug,
+      issueTypeId,
+      isDraft: targetIsDraft,
+    }: TCreateUpdatePropertyValuesProps) => {
+      // Drafts hold no property values (the endpoint is for work items only).
+      if (targetIsDraft) return;
       await handleProjectEntitiesFetch({
         workspaceSlug,
         workItemProjectId: projectId,
