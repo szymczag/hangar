@@ -7,14 +7,12 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.7.0` (`appVersion: v0.7.0`). Release candidate
-`0.8.0-rc.1` is also published; Helm installs it only when you name its version.
-The release candidates `0.7.0-rc.1` and `0.7.0-rc.2` are superseded by `0.7.0`,
-and so are the
-release candidates `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`, `0.4.0-rc.2`,
-`0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`, `0.2.0-rc.1`,
-`0.2.0-rc.2` and `0.2.0-rc.3`; do not install those, and upgrade an
-installation on any of them to `0.7.0`.
+The latest stable chart is `0.8.0` (`appVersion: v0.8.0`). The release
+candidate `0.8.0-rc.1` is superseded by it, and so are the release candidates
+`0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
+`0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
+`0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do not install those, and upgrade
+an installation on any of them to `0.8.0`.
 There is no chart `0.6.0-rc.1`: that publication stopped before the chart was
 pushed because its `live` image does not start, so do not deploy its images. The chart's evaluation profile is live-qualified on AMD64. The
 chart is qualified for evaluation only and is not yet supported for production. Release packaging stages these versions and immutable
@@ -44,7 +42,7 @@ Inspect the published chart without registry credentials:
 
 ```bash
 helm show chart oci://ghcr.io/szymczag/charts/hangar \
-  --version 0.7.0
+  --version 0.8.0
 ```
 
 Do not use `0.1.0-rc.1`, `0.1.0-rc.2`, `0.1.0-rc.20`, `0.1.0-rc.24`,
@@ -57,8 +55,8 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.7.0`, or name `0.8.0-rc.1` to test the release candidate. It adds no
-migration and changes no chart template or Secret, but its values schema now
+Use `0.8.0`. It adds no migration and changes no chart template or Secret
+compared with `0.7.0`, but its values schema now
 refuses a `contentSecurityPolicy.spaceFrameAncestors` value other than
 `'self'`, `'none'` on its own, or `https://host[:port]` origins separated by
 single spaces, so correct such a value before `helm upgrade`. Its `space` image
@@ -68,20 +66,27 @@ needs `allow-popups` and `allow-popups-to-escape-sandbox`), and adds
 `X-Content-Type-Options` and `Referrer-Policy` to its static files. Its `web`,
 `space` and `admin` images copy over plain http and report whether each copy
 worked, and its `web` image lets the create work item and intake dialogs take a
-pasted image. Its `api` image logs request paths without query strings, redacts
+pasted image and moves a workspace draft to a project again, saving the
+property values entered in the move dialog on the new work item. Its `api` image logs request paths without query strings, redacts
 credentials in its API activity log and no longer stores response bodies there,
 turns off explicitly the uvicorn and gunicorn access logs that earlier releases
 left configured, keeps pending images visible only to their uploader until
 they are bound, no longer lets the bulk endpoint move an image between work
-items or drafts, and limits uploads per user. Rolling back from `0.8.0-rc.1`
-to `0.7.0` needs no schema change and no values change, but brings back the
-previous Spaces headers and embedding rules, copy buttons that do nothing over
-plain http, the `api` logs with query strings and request and response bodies,
-the 400 when a create dialog takes an image and the bulk endpoint that moves
-images. Images pasted on `0.8.0-rc.1` that are still pending (for example from a
+items or drafts, and limits uploads per user. Compared with `0.8.0-rc.1`, the
+chart is unchanged and only the `web` image changes in behaviour, with the
+draft move to a project; its new translations also ship in the shared
+translation files of the `space` and `admin` images. The `live`, `api` and
+`proxy` code is unchanged since `0.8.0-rc.1`. `0.7.0` is the previous stable release and the supported rollback
+target; rolling back to it needs no schema change and no values change, but
+brings back the previous Spaces headers and embedding rules, copy buttons that
+do nothing over plain http, the `api` logs with query strings, password-reset
+tokens in the path, credential headers other than `X-Api-Key`,
+`Authorization` and `Cookie`, and request and response bodies, the 400 when a
+create dialog takes an image, the bulk endpoint that moves images and the
+draft move that always fails. Images pasted on `0.8.0` or `0.8.0-rc.1` that are still pending (for example from a
 create dialog closed without saving) become readable by every member of their
 project, guests included, and can be deleted under `0.7.0`'s rules. The upload
-limit does not apply there.
+limit does not apply there. `0.8.0-rc.1` is not a rollback target.
 `0.7.0` adds no migration and no chart change compared with `0.6.0`.
 Its `web` and `space` images move the editor's menus, popovers, tables and
 image controls to the upstream Plane 1.5.0 design, return keyboard focus to the
@@ -103,8 +108,7 @@ in the Secret named by `existingSecrets.live.name` (then restart the `live` and
 new work item comment take a pasted image and binds comment images only for
 their uploader, to a comment the uploader may edit; every upload follows the
 work item's visibility, and a published board serves only the images it shows.
-`0.6.0` is the previous stable release and the supported rollback target;
-rolling back to it needs no schema change and no values change, but brings back
+Rolling back further, to `0.6.0`, needs no schema change and no values change, but brings back
 the editor's previous design, links with any scheme, the 400 when a new comment
 takes an image, the looser comment image binding, the unchecked PDF export
 request, the PDF export that prints emoji as broken characters and the `live`
@@ -239,8 +243,8 @@ digests for the five Hangar application images. The source chart intentionally
 contains all-zero application digests so an unstaged source checkout fails
 closed.
 
-Release `0.7.0` is available from the
-[GitHub Release](https://github.com/szymczag/hangar/releases/tag/hangar-v0.7.0)
+Release `0.8.0` is available from the
+[GitHub Release](https://github.com/szymczag/hangar/releases/tag/hangar-v0.8.0)
 and GHCR. Follow the [verification guide](../../docs/kubernetes/security.md)
 before admitting the package to a controlled environment.
 

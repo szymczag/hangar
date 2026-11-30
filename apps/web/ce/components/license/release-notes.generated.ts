@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.8.0-rc.1",
+  version: "0.8.0",
   highlights: [
     "Spaces sends the web app's security headers, and other sites may frame only its boards.",
     "Behaviour change: the list of sites that may embed a published board is now validated.",
