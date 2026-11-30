@@ -288,6 +288,9 @@
       },
       "deleted": {
         "success": "Szkic usunięto"
+      },
+      "moved": {
+        "changed": "Szkic został zmieniony. Wczytaj go ponownie i spróbuj jeszcze raz."
       }
     },
     "properties_not_kept": "Szkice nie przechowują właściwości elementów pracy. Ustaw je podczas przenoszenia szkicu do projektu."

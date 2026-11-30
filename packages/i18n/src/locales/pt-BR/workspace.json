@@ -288,6 +288,9 @@
       },
       "deleted": {
         "success": "Rascunho excluído"
+      },
+      "moved": {
+        "changed": "O rascunho foi alterado. Recarregue-o e tente novamente."
       }
     },
     "properties_not_kept": "Rascunhos não guardam as propriedades do item de trabalho. Defina-as ao mover o rascunho para um projeto."

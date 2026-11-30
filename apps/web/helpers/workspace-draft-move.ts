@@ -59,3 +59,11 @@ export const moveWorkspaceDraftToProject = async ({
   propertyValues: TIssuePropertyValues;
   moveIssue: (payload: Partial<TWorkspaceDraftIssue>) => Promise<TIssue>;
 }): Promise<TIssue> => moveIssue(buildDraftToIssuePayload(draft, formValues, propertyValues));
+
+/**
+ * Whether a rejected move failed because the draft changed after the dialog
+ * read it (409 from `draft-to-issue`). The server checks the draft it locks
+ * against the one the request was checked with; the user reloads and retries.
+ */
+export const isDraftChangedError = (error: unknown): boolean =>
+  !!error && typeof error === "object" && (error as { status?: unknown }).status === 409;

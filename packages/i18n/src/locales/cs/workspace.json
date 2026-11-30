@@ -288,6 +288,9 @@
       },
       "deleted": {
         "success": "Koncept smazán"
+      },
+      "moved": {
+        "changed": "Koncept se změnil. Načtěte jej znovu a zkuste to znovu."
       }
     },
     "properties_not_kept": "Koncepty neuchovávají vlastnosti pracovních položek. Nastavte je při přesunu konceptu do projektu."

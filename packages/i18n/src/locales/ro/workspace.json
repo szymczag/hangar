@@ -288,6 +288,9 @@
       },
       "deleted": {
         "success": "Schiță ștearsă"
+      },
+      "moved": {
+        "changed": "Schița a fost modificată. Reîncărcați-o și încercați din nou."
       }
     },
     "properties_not_kept": "Schițele nu păstrează proprietățile activităților. Setați-le când mutați schița într-un proiect."

@@ -12,6 +12,7 @@ import pytest
 from plane.db.models import Project, ProjectMember, Issue, FileAsset
 from unittest.mock import patch, MagicMock
 from plane.bgtasks.copy_s3_object import (
+    COPY_STORAGE_RETRIES,
     drop_images,
     extract_asset_ids,
     copy_s3_objects_of_description_and_assets,
@@ -297,30 +298,25 @@ class TestCopyS3Objects:
         storage.copy_object.assert_not_called()
         assert "image-component" not in Issue.objects.get(id=issue.id).description_html
 
+    def _run(self, issue, project, create_user, max_copies=2):
+        with patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}):
+            return copy_s3_objects_of_description_and_assets(
+                "ISSUE", issue.id, project.id, "test-workspace", create_user.id, max_copies=max_copies
+            )
+
     @pytest.mark.django_db
-    @pytest.mark.parametrize("reason", ["missing", "other_project", "unreadable", "invalid", "copy_failed"])
+    @pytest.mark.parametrize("reason", ["unreadable", "invalid"])
     @patch("plane.bgtasks.copy_s3_object.S3Storage")
-    def test_an_image_the_copy_cannot_make_is_dropped(
+    def test_an_image_the_caller_may_not_copy_is_dropped(
         self, mock_s3_storage, reason, create_user, workspace, project, issue, file_asset
     ):
-        """Not left pointing at the source's file, as in the work item copy (FORK.md row 220)."""
+        """Unreadable or invalid: removed, not left pointing at the source (FORK.md row 220)."""
         second = self._second_asset(workspace, project, issue, create_user)
-        if reason == "missing":
-            FileAsset.all_objects.filter(pk=second.pk).delete()
-        elif reason == "other_project":
-            elsewhere = Project.objects.create(name="Elsewhere", identifier="ELSE", workspace=workspace)
-            FileAsset.objects.filter(pk=second.pk).update(project=elsewhere)
-        elif reason == "invalid":
+        if reason == "invalid":
             FileAsset.objects.filter(pk=second.pk).update(
                 attributes={"name": "x.exe", "type": "application/x-msdownload"}
             )
-        storage = MagicMock()
-        mock_s3_storage.return_value = storage
-        self.configure_storage(storage)
-        if reason == "copy_failed":
-            storage.copy_object.side_effect = lambda source, *args, **kwargs: (
-                None if source.endswith(".png") else {"CopyObjectResult": {}}
-            )
+        self.configure_storage(mock_s3_storage.return_value)
         readable = (
             patch(
                 "plane.bgtasks.copy_s3_object.can_read_file_asset",
@@ -329,20 +325,139 @@ class TestCopyS3Objects:
             if reason == "unreadable"
             else nullcontext()
         )
-        with (
-            readable,
-            patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}),
-            patch("plane.bgtasks.copy_s3_object.log") as log,
-        ):
-            copy_s3_objects_of_description_and_assets(
-                "ISSUE", issue.id, project.id, "test-workspace", create_user.id, max_copies=2
-            )
+        with readable:
+            result = self._run(issue, project, create_user)
 
         html = Issue.objects.get(id=issue.id).description_html
         assert html.count("<image-component") == 1
-        assert str(second.id) not in html
+        assert str(second.id) not in html and str(file_asset.id) not in html
+        assert result == {"copied": 1, "dropped": 1, "truncated": 0, "kept": 0, "failed": 0}
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("reason", ["missing", "other_project", "other_entity_type", "legacy"])
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_an_image_the_copy_does_not_match_keeps_its_source(
+        self, mock_s3_storage, reason, create_user, workspace, project, issue, file_asset
+    ):
+        """Not copied and not removed: it rendered in the source and its reads are
+        authorised per asset, so it renders in the copy for whoever may read it."""
+        second = self._second_asset(workspace, project, issue, create_user)
+        if reason == "missing":
+            FileAsset.all_objects.filter(pk=second.pk).delete()
+        elif reason == "other_project":
+            elsewhere = Project.objects.create(name="Elsewhere", identifier="ELSE", workspace=workspace)
+            FileAsset.objects.filter(pk=second.pk).update(project=elsewhere)
+        elif reason == "other_entity_type":
+            FileAsset.objects.filter(pk=second.pk).update(entity_type="PAGE_DESCRIPTION")
+        else:
+            FileAsset.objects.filter(pk=second.pk).update(upload_validation_version=0)
+        self.configure_storage(mock_s3_storage.return_value)
+
+        result = self._run(issue, project, create_user)
+
+        html = Issue.objects.get(id=issue.id).description_html
+        assert html.count("<image-component") == 2
+        assert f'src="{second.id}"' in html
         assert str(file_asset.id) not in html
+        assert mock_s3_storage.return_value.copy_object.call_count == 1
+        assert result == {"copied": 1, "dropped": 0, "truncated": 0, "kept": 1, "failed": 0}
+
+    def _png_fails(self, storage, failures, mode):
+        """The second image (the .png) hits a storage error ``failures`` times."""
+        self.configure_storage(storage)
+        metadata = storage.get_object_metadata.side_effect
+        state = {"left": failures}
+
+        def failing(source):
+            return str(source).endswith(".png") and state["left"] > 0
+
+        def copy_object(source, *args, **kwargs):
+            if failing(source):
+                state["left"] -= 1
+                if mode == "raises":
+                    raise RuntimeError("storage unavailable")
+                return None
+            return {"CopyObjectResult": {}}
+
+        def head(name):
+            if mode == "no_etag" and failing(name):
+                state["left"] -= 1
+                return None
+            return metadata(name)
+
+        storage.copy_object.side_effect = copy_object
+        storage.get_object_metadata.side_effect = head
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("mode", ["no_etag", "returns_none", "raises"])
+    @patch("plane.bgtasks.copy_s3_object.log_exception")
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_a_storage_error_is_retried_without_copying_twice(
+        self, mock_s3_storage, _log_exception, mode, create_user, workspace, project, issue, file_asset
+    ):
+        second = self._second_asset(workspace, project, issue, create_user)
+        storage = mock_s3_storage.return_value
+        self._png_fails(storage, failures=1, mode=mode)
+
+        with patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}):
+            result = copy_s3_objects_of_description_and_assets.apply(
+                args=["ISSUE", str(issue.id), str(project.id), "test-workspace", str(create_user.id)],
+                kwargs={"max_copies": 2},
+            ).get()
+
+        sources = [call.args[0] for call in storage.copy_object.call_args_list]
+        assert sources.count(file_asset.asset.name) == 1, "the retry reuses the copy already made"
+        html = Issue.objects.get(id=issue.id).description_html
+        assert str(second.id) not in html and str(file_asset.id) not in html
+        assert html.count("<image-component") == 2
+        assert FileAsset.objects.filter(issue=issue).count() == 4
+        assert result["copied"] == 2 and result["failed"] == 0
+
+    @pytest.mark.django_db
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_a_storage_error_that_persists_keeps_the_source_after_bounded_retries(
+        self, mock_s3_storage, create_user, workspace, project, issue, file_asset
+    ):
+        second = self._second_asset(workspace, project, issue, create_user)
+        storage = mock_s3_storage.return_value
+        self._png_fails(storage, failures=100, mode="returns_none")
+
+        with (
+            patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}),
+            patch("plane.bgtasks.copy_s3_object.log") as log,
+        ):
+            result = copy_s3_objects_of_description_and_assets.apply(
+                args=["ISSUE", str(issue.id), str(project.id), "test-workspace", str(create_user.id)],
+                kwargs={"max_copies": 2},
+            ).get()
+
+        sources = [call.args[0] for call in storage.copy_object.call_args_list]
+        assert sources.count(second.asset.name) == 1 + COPY_STORAGE_RETRIES
+        assert sources.count(file_asset.asset.name) == 1
+        html = Issue.objects.get(id=issue.id).description_html
+        assert f'src="{second.id}"' in html, "kept pointing at the source, as before the bound"
+        assert FileAsset.objects.filter(issue=issue).count() == 3
+        assert result == {"copied": 1, "dropped": 0, "truncated": 0, "kept": 1, "failed": 1}
         assert any("assets-dropped" in call.args[0] for call in log.warning.call_args_list)
+
+    @pytest.mark.django_db
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_a_retry_does_not_exceed_the_bound(
+        self, mock_s3_storage, create_user, workspace, project, issue, file_asset
+    ):
+        """The bound counts copies that succeeded, including those reused by a retry."""
+        second = self._second_asset(workspace, project, issue, create_user)
+        self.configure_storage(mock_s3_storage.return_value)
+        copied = [{"old_asset_id": str(file_asset.id), "new_asset_id": str(uuid.uuid4())}]
+        with patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}):
+            result = copy_s3_objects_of_description_and_assets(
+                "ISSUE", issue.id, project.id, "test-workspace", create_user.id, max_copies=1, copied=copied
+            )
+        mock_s3_storage.return_value.copy_object.assert_not_called()
+        html = Issue.objects.get(id=issue.id).description_html
+        assert f'src="{copied[0]["new_asset_id"]}"' in html
+        assert str(second.id) not in html
+        assert result["copied"] == 1 and result["truncated"] == 1
 
     @pytest.mark.django_db
     @patch("plane.bgtasks.copy_s3_object.S3Storage")
@@ -524,47 +639,120 @@ def test_drop_images_matches_any_spelling(src, helper):
 
 
 TASK = "copy_s3_objects_of_description_and_assets"
+TASK_PATH = f"plane.bgtasks.copy_s3_object.{TASK}"
+CALL_METHODS = {"delay", "s", "si", "apply_async"}
 
 
-def _task_calls(tree):
-    """Calls of the task: direct, ``.delay``, ``.s``/``.si`` and ``.apply_async``."""
+def _passes_bound(kind, call):
+    if kind == "apply_async":
+        kwargs = next((k.value for k in call.keywords if k.arg == "kwargs"), None)
+        return isinstance(kwargs, ast.Dict) and "max_copies" in {
+            k.value for k in kwargs.keys if isinstance(k, ast.Constant)
+        }
+    return any(k.arg == "max_copies" for k in call.keywords)
+
+
+def bound_violations(source, filename="<source>"):
+    """Every reference to the copy task that is not a call passing ``max_copies``.
+
+    Recognised: ``task(...)``, ``task.delay(...)``, ``task.s(...)``,
+    ``task.si(...)`` with ``max_copies=`` and ``task.apply_async(kwargs={...})``
+    with a ``"max_copies"`` key, through any import alias. Anything else that
+    names the task is refused: a bare reference (passed around, stored), other
+    methods such as ``.apply()`` or ``.signature()``, ``signature("...")`` or
+    ``send_task("...")`` by name, or any string equal to its name or path.
+    """
+    tree = ast.parse(source, filename=filename)
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    names = {TASK}
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
+        if isinstance(node, ast.ImportFrom):
+            names |= {alias.asname or alias.name for alias in node.names if alias.name == TASK}
+    violations = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and node.value in (TASK, TASK_PATH):
+            violations.append(f"{filename}:{node.lineno}: the task named by string")
             continue
-        func = node.func
-        name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
-        if name == TASK:
-            yield "call", node
-        elif isinstance(func, ast.Attribute) and func.attr in {"delay", "s", "si", "apply_async"}:
-            target = func.value
-            target_name = target.id if isinstance(target, ast.Name) else getattr(target, "attr", None)
-            if target_name == TASK:
-                yield func.attr, node
+        is_ref = (isinstance(node, ast.Name) and node.id in names) or (
+            isinstance(node, ast.Attribute) and node.attr == TASK
+        )
+        if not is_ref:
+            continue
+        parent = parents.get(node)
+        if isinstance(parent, ast.Call) and parent.func is node:
+            kind, call = "call", parent
+        elif (
+            isinstance(parent, ast.Attribute)
+            and parent.attr in CALL_METHODS
+            and isinstance(parents.get(parent), ast.Call)
+            and parents[parent].func is parent
+        ):
+            kind, call = parent.attr, parents[parent]
+        else:
+            violations.append(f"{filename}:{node.lineno}: the task referenced other than by a recognised call")
+            continue
+        if not _passes_bound(kind, call):
+            violations.append(f"{filename}:{node.lineno}: max_copies not passed")
+    return violations
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "source",
+    [
+        f"{TASK}.delay(1, max_copies=2)",
+        f"{TASK}.s(1, max_copies=2)",
+        f"{TASK}.si(1, max_copies=2)",
+        f"{TASK}(1, max_copies=2)",
+        f"{TASK}.apply_async(args=[1], kwargs={{'max_copies': 2}})",
+        f"from plane.bgtasks.copy_s3_object import {TASK} as copy\ncopy.delay(1, max_copies=2)",
+        f"import plane.bgtasks.copy_s3_object as m\nm.{TASK}.delay(1, max_copies=2)",
+    ],
+)
+def test_the_scan_accepts_a_bounded_call(source):
+    assert bound_violations(source) == []
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "source",
+    [
+        f"{TASK}.delay(1)",
+        f"{TASK}(1)",
+        f"{TASK}.apply_async(args=[1])",
+        f"{TASK}.apply_async(args=[1], kwargs=options)",
+        f"{TASK}.apply(kwargs={{'max_copies': 2}})",
+        f"{TASK}.signature(kwargs={{'max_copies': 2}})",
+        f"task = {TASK}",
+        f"run(task={TASK})",
+        f"from plane.bgtasks.copy_s3_object import {TASK} as copy\ncopy.delay(1)",
+        f"from plane.bgtasks.copy_s3_object import {TASK} as copy\nqueue(copy)",
+        f"import plane.bgtasks.copy_s3_object as m\nm.{TASK}.apply()",
+        f"app.send_task('{TASK_PATH}', kwargs={{'max_copies': 2}})",
+        f"signature('{TASK}', kwargs={{'max_copies': 2}})",
+    ],
+)
+def test_the_scan_refuses_anything_else(source):
+    assert bound_violations(source)
 
 
 @pytest.mark.unit
 def test_every_caller_passes_max_copies():
-    """No caller may queue the copy without a bound (FORK.md row 220).
+    """No code may queue the copy without a bound (FORK.md row 220).
 
     TODO(next release): drop the task's compatibility path for tasks queued
     without ``max_copies`` and make ``copy_assets`` refuse ``None``.
     """
     root = Path(__file__).resolve().parents[3]
-    found = []
+    callers, violations = [], []
     for path in root.rglob("*.py"):
-        if "tests" in path.relative_to(root).parts:
+        relative = path.relative_to(root)
+        if "tests" in relative.parts:
             continue
         source = path.read_text(encoding="utf-8")
         if TASK not in source:
             continue
-        for kind, call in _task_calls(ast.parse(source, filename=str(path))):
-            where = f"{path.relative_to(root)}:{call.lineno}"
-            found.append(where)
-            if kind == "apply_async":
-                kwargs = next((k.value for k in call.keywords if k.arg == "kwargs"), None)
-                assert isinstance(kwargs, ast.Dict), f"{where}: apply_async needs a literal kwargs dict"
-                keys = {k.value for k in kwargs.keys if isinstance(k, ast.Constant)}
-                assert "max_copies" in keys, f"{where}: max_copies not passed"
-            else:
-                assert any(k.arg == "max_copies" for k in call.keywords), f"{where}: max_copies not passed"
-    assert found, "the scan found no caller; it is not looking where the callers are"
+        callers.append(str(relative))
+        violations += bound_violations(source, str(relative))
+    assert callers, "the scan found no caller; it is not looking where the callers are"
+    assert violations == []

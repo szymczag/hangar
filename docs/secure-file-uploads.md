@@ -51,21 +51,46 @@ same user spend the same budget. It covers the create (POST) method of:
   the page's images in the background and therefore spends one unit per
   distinct uploaded image the source page embeds, all at once when the request
   is made. An image id spelled in upper case or without dashes is the same
-  image: it is counted, copied and re-pointed once. An image the copy cannot
-  make (unreadable by the caller, invalid, held by another project, or a
-  failed copy) is removed from the copy rather than left pointing at the
-  source's file, and the worker logs `page:assets-dropped`. A page without
-  images spends nothing. A page embedding more images than the whole budget
-  could never be paid for and is refused with 429 and no `Retry-After`,
-  without spending anything; raise `ASSET_UPLOAD_RATE_LIMIT` to duplicate it.
-  Images the caller cannot read are counted but not copied. The background
-  copy stores at most the number of files the request was charged for: images
-  added to the copy after the request (it is re-read when the copy runs) are
-  removed from it rather than copied or left pointing at the source's file,
-  and the worker logs `page:assets-truncated`. Page duplication is also
-  limited per user to `PAGE_DUPLICATE_RATE_LIMIT` requests (default
-  `30/minute`), which bounds pages without images too. A request that limit,
-  or any other throttle of the route, refuses spends no upload budget.
+  image: it is counted, copied and re-pointed once. A page without images
+  spends nothing. A page embedding more images than the whole budget could
+  never be paid for and is refused with 429 and no `Retry-After`, without
+  spending anything; raise `ASSET_UPLOAD_RATE_LIMIT` to duplicate it. Images
+  the caller cannot read are counted but not copied. The background copy
+  stores at most the number of files the request was charged for; see below
+  for what happens to each image. Page duplication is also limited per user to
+  `PAGE_DUPLICATE_RATE_LIMIT` requests (default `30/minute`), which bounds
+  pages without images too. A request that limit, or any other throttle of the
+  route, refuses spends no upload budget.
+
+### What a page duplicate does with each image
+
+The background copy re-reads the new page and sorts each embedded image:
+
+- **Copied:** an uploaded, validated image of the page's own project that the
+  caller may read, within the charged count. The copy gets its own file and
+  the image is re-pointed at it.
+- **Removed:** an image the caller may not read, one whose metadata or stored
+  copy does not validate, and one over the charged count (images added after
+  the request). A copy must not show what its creator could not read, and must
+  not store more than was paid for.
+- **Kept pointing at the source:** an image the copy does not take on: one
+  uploaded for another kind of record (pasted from a work item, for example),
+  a legacy upload from before validation, an image of another project, or an
+  id with no asset. It renders exactly as in the source, because every image
+  read is authorised against that asset (its project membership included), not
+  against the page that shows it. This is how page duplication behaved before
+  the copy was bounded.
+- **Storage errors** (no ETag on the source, a copy that fails or cannot be
+  read back) are retried three times, after 10, 20 and 40 seconds. A retry
+  reuses the copies already made, so no image is copied twice and the charged
+  count is never exceeded. An image that still fails is kept pointing at the
+  source.
+
+The page duplicate has no notice back to the user. The worker returns the
+counts (`copied`, `dropped`, `truncated`, `kept`, `failed`) as the task result
+and logs them as `page:assets-copied`; it also logs `page:assets-truncated`
+for images over the count and `page:assets-dropped` when any were removed or
+kept after storage errors.
 
 Completing an upload (PATCH), reading, downloading, restoring, binding and
 deleting are not counted and never refused by this limit.

@@ -124,8 +124,11 @@ def copy_descriptions(*, job, target_project, ids, tally) -> None:
         duplicated, unreadable, over_cap = [], [], []
         for asset_id in dict.fromkeys(asset_ids):
             # The cap holds per image, not only per work item: one item with
-            # many images must not run past it (FORK.md row 220). Images over
-            # it are removed, not left pointing at the source.
+            # many images must not run past it (FORK.md row 220). In the item
+            # that reaches the cap, the images over it are removed, so the item
+            # reads as complete and a resumed pass does not copy it again.
+            # Work items after it are not touched at all and keep pointing at
+            # the source, as they always have (the break below).
             if copied_assets >= MAX_ASSET_COPIES:
                 over_cap.append(asset_id)
                 continue

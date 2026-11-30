@@ -18,6 +18,7 @@ from plane.db.models import FileAsset, Page, Issue
 from plane.utils.exception_logger import log_exception
 from plane.settings.storage import S3Storage
 from celery import shared_task
+from celery.exceptions import Retry
 from plane.utils.url import normalize_url_path
 from plane.utils.file_asset_permissions import can_read_file_asset
 from plane.utils.file_asset_upload import (
@@ -135,19 +136,47 @@ def sync_with_external_service(entity_name, description_html):
     return {}
 
 
-def copy_assets(entity, entity_identifier, project_id, asset_ids, user_id, *, max_copies, truncated=None, skipped=None):
+class CopyOutcome:
+    """What ``copy_assets`` did with each asset id it was given (FORK.md row 220).
+
+    - ``copied``: ``{"old_asset_id", "new_asset_id"}`` pairs, the return value;
+    - ``truncated``: over ``max_copies``; the caller removes them;
+    - ``dropped``: the caller may not read them, or their metadata or the
+      stored copy does not validate; the caller removes them;
+    - ``failed``: a storage error (no ETag, the copy raised or returned
+      nothing, the copy cannot be read back); the caller retries, then keeps
+      their ``src``;
+    - anything else (another entity type, a legacy or unvalidated upload,
+      another project, no such asset) is left alone: its ``src`` keeps pointing
+      at the source asset, whose reads are authorised per asset.
+    """
+
+    def __init__(self):
+        self.truncated = []
+        self.dropped = []
+        self.failed = []
+
+
+def copy_assets(
+    entity,
+    entity_identifier,
+    project_id,
+    asset_ids,
+    user_id,
+    *,
+    max_copies,
+    outcome=None,
+    already_copied=None,
+):
     """Copy the readable description assets ``asset_ids`` onto ``entity``.
 
     ``max_copies`` bounds the files stored: the request that queued the copy
     was charged for that many (fork, FORK.md row 218), and the description is
-    re-read here, so it may have gained images since. Assets left uncopied by
-    the bound are appended to ``truncated`` when a list is given.
-
-    Assets that are not copied for any other reason (not found in this
-    workspace and project or not a validated upload, unreadable by
-    ``user_id``, invalid metadata, a failed or unverifiable copy) are appended
-    to ``skipped`` when a list is given, so the caller can remove them as the
-    work item copy does rather than leave them pointing at the source.
+    re-read here, so it may have gained images since. The bound counts only
+    copies that succeeded, including ``already_copied`` (``{old id: new id}``
+    from an earlier attempt of the same task), which are reused, not copied
+    again, so a retry neither copies an image twice nor exceeds the bound.
+    ``outcome`` (a ``CopyOutcome``) receives the ids not copied, by reason.
 
     The bound is required (FORK.md row 220): a caller must say how many files
     it may store. Only the task's compatibility path for tasks queued by an
@@ -155,9 +184,14 @@ def copy_assets(entity, entity_identifier, project_id, asset_ids, user_id, *, ma
     """
     # TODO(next release): with the task's compatibility path gone, refuse
     # ``max_copies=None`` here too (raise), so no caller can copy unbounded.
-    skip = skipped.append if skipped is not None else (lambda asset_id: None)
-    found = set()
-    duplicated_assets = []
+    outcome = outcome if outcome is not None else CopyOutcome()
+    wanted = {normalise_asset_id(str(asset_id)) for asset_id in asset_ids} - {None}
+    duplicated_assets = [
+        {"old_asset_id": old, "new_asset_id": str(new)}
+        for old, new in ((normalise_asset_id(str(old)), new) for old, new in (already_copied or {}).items())
+        if old in wanted
+    ]
+    reused = {entry["old_asset_id"] for entry in duplicated_assets}
     workspace = entity.workspace
     storage = S3Storage()
     expected_entity_type = (
@@ -168,20 +202,19 @@ def copy_assets(entity, entity_identifier, project_id, asset_ids, user_id, *, ma
     original_assets = FileAsset.objects.filter(
         workspace=workspace,
         project_id=project_id,
-        id__in=asset_ids,
+        id__in=wanted - reused,
         entity_type=expected_entity_type,
         is_uploaded=True,
         upload_validation_version=UPLOAD_VALIDATION_VERSION,
     )
 
     for original_asset in original_assets:
-        found.add(str(original_asset.id))
+        asset_id = str(original_asset.id)
         if max_copies is not None and len(duplicated_assets) >= max_copies:
-            if truncated is not None:
-                truncated.append(str(original_asset.id))
+            outcome.truncated.append(asset_id)
             continue
         if not can_read_file_asset(user_id=user_id, asset=original_asset):
-            skip(str(original_asset.id))
+            outcome.dropped.append(asset_id)
             continue
         try:
             metadata = validate_upload_metadata(
@@ -191,30 +224,36 @@ def copy_assets(entity, entity_identifier, project_id, asset_ids, user_id, *, ma
                 entity_type=expected_entity_type,
             )
         except UploadError:
-            skip(str(original_asset.id))
+            outcome.dropped.append(asset_id)
             continue
         source_metadata = storage.get_object_metadata(original_asset.asset.name)
         source_etag = (source_metadata or {}).get("ETag")
         if not source_etag:
-            skip(str(original_asset.id))
+            outcome.failed.append(asset_id)
             continue
 
         destination_key = f"{workspace.id}/{uuid.uuid4().hex}-{metadata.name}"
-        copied = storage.copy_object(
-            original_asset.asset.name,
-            destination_key,
-            source_etag=source_etag,
-            content_type=metadata.mime_type,
-        )
+        try:
+            copied = storage.copy_object(
+                original_asset.asset.name,
+                destination_key,
+                source_etag=source_etag,
+                content_type=metadata.mime_type,
+            )
+        except Exception as error:
+            log_exception(error)
+            copied = None
         final_metadata = storage.get_object_metadata(destination_key) if copied else None
-        final_type = ((final_metadata or {}).get("ContentType") or "").split(";", 1)[0].strip().lower()
-        if (
-            final_metadata is None
-            or final_metadata.get("ContentLength") != metadata.size
-            or final_type != metadata.mime_type
-        ):
+        if final_metadata is None:
+            if copied:
+                storage.delete_files([destination_key])
+            outcome.failed.append(asset_id)
+            continue
+        final_type = (final_metadata.get("ContentType") or "").split(";", 1)[0].strip().lower()
+        if final_metadata.get("ContentLength") != metadata.size or final_type != metadata.mime_type:
+            # The stored copy is not the validated file: never published.
             storage.delete_files([destination_key])
-            skip(str(original_asset.id))
+            outcome.dropped.append(asset_id)
             continue
         try:
             duplicated_asset = FileAsset.objects.create(
@@ -249,12 +288,9 @@ def copy_assets(entity, entity_identifier, project_id, asset_ids, user_id, *, ma
         duplicated_assets.append(
             {
                 "new_asset_id": str(duplicated_asset.id),
-                "old_asset_id": str(original_asset.id),
+                "old_asset_id": asset_id,
             }
         )
-    for asset_id in dict.fromkeys(normalise_asset_id(str(asset_id)) for asset_id in asset_ids):
-        if asset_id and asset_id not in found:
-            skip(asset_id)
     return duplicated_assets
 
 
@@ -308,9 +344,14 @@ def _resolve_max_copies(max_copies, entity_name, entity_identifier):
     return max_copies
 
 
-@shared_task
+# Storage errors are retried this many times, after 10, 20 and 40 seconds,
+# before the images they hit keep pointing at the source.
+COPY_STORAGE_RETRIES = 3
+
+
+@shared_task(bind=True, max_retries=COPY_STORAGE_RETRIES)
 def copy_s3_objects_of_description_and_assets(
-    entity_name, entity_identifier, project_id, slug, user_id, *, max_copies=_NOT_GIVEN
+    self, entity_name, entity_identifier, project_id, slug, user_id, *, max_copies=_NOT_GIVEN, copied=None
 ):
     """
     Step 1: Extract asset ids from the description_html of the entity
@@ -320,9 +361,16 @@ def copy_s3_objects_of_description_and_assets(
 
     ``max_copies`` (keyword only) is the number of files the request was
     charged for; the copy stores no more (FORK.md rows 218 and 220).
+    ``copied`` is set only by the task's own retry: the copies an earlier
+    attempt made, reused rather than copied again.
+
+    Returns counts of the images copied, removed (``dropped``: unreadable or
+    invalid; ``truncated``: over the bound) and left pointing at the source
+    (``kept``), also logged as ``<entity>:assets-copied``. The page duplicate
+    has no notice channel to the user, so this is where the count surfaces.
     """
     try:
-        max_copies = _resolve_max_copies(max_copies, entity_name, entity_identifier)
+        bound = _resolve_max_copies(max_copies, entity_name, entity_identifier)
         model_class = {"PAGE": Page, "ISSUE": Issue}.get(entity_name)
         if not model_class:
             raise ValueError(f"Unsupported entity_name: {entity_name}")
@@ -330,18 +378,31 @@ def copy_s3_objects_of_description_and_assets(
         entity = model_class.objects.get(id=entity_identifier)
         asset_ids = extract_asset_ids(entity.description_html, "image-component")
 
-        truncated, skipped = [], []
+        outcome = CopyOutcome()
         duplicated_assets = copy_assets(
             entity,
             entity_identifier,
             project_id,
             asset_ids,
             user_id,
-            max_copies=max_copies,
-            truncated=truncated,
-            skipped=skipped,
+            max_copies=bound,
+            outcome=outcome,
+            already_copied={entry["old_asset_id"]: entry["new_asset_id"] for entry in (copied or [])},
         )
-        if truncated:
+        if outcome.failed and self.request.retries < self.max_retries:
+            # Nothing is written yet: the retry re-reads the description and
+            # reuses these copies, so it neither copies twice nor exceeds the
+            # bound, which counts copies that succeeded.
+            retry_kwargs = {"copied": duplicated_assets}
+            if max_copies is not _NOT_GIVEN:
+                retry_kwargs["max_copies"] = bound
+            raise self.retry(
+                args=[entity_name, str(entity_identifier), str(project_id), slug, str(user_id)],
+                kwargs=retry_kwargs,
+                countdown=10 * 2**self.request.retries,
+            )
+
+        if outcome.truncated:
             # The description gained images after the request was charged.
             # Mirrors `work_items:assets-truncated` in the work item copy.
             log.warning(
@@ -349,22 +410,39 @@ def copy_s3_objects_of_description_and_assets(
                 entity_name.lower(),
                 entity_identifier,
                 len(duplicated_assets),
-                len(truncated),
+                len(outcome.truncated),
             )
-        if skipped:
-            # Not copied (unreadable, invalid, failed, another project): removed
-            # rather than left pointing at the source's file, as the work item
-            # copy does (FORK.md row 220).
-            log.warning(
-                "%s:assets-dropped %s dropped %d uncopied",
-                entity_name.lower(),
-                entity_identifier,
-                len(skipped),
-            )
-        if truncated or skipped:
-            entity.description_html = drop_images(entity.description_html or "", set(truncated) | set(skipped))
+        removed = set(outcome.truncated) | set(outcome.dropped)
+        if removed:
+            entity.description_html = drop_images(entity.description_html or "", removed)
 
         updated_html = update_description(entity, duplicated_assets, "image-component")
+
+        result = {
+            "copied": len(duplicated_assets),
+            "dropped": len(outcome.dropped),
+            "truncated": len(outcome.truncated),
+            "kept": len(set(asset_ids)) - len(duplicated_assets) - len(removed),
+            "failed": len(outcome.failed),
+        }
+        log.info(
+            "%s:assets-copied %s copied %d, dropped %d, truncated %d, kept %d (storage errors %d)",
+            entity_name.lower(),
+            entity_identifier,
+            result["copied"],
+            result["dropped"],
+            result["truncated"],
+            result["kept"],
+            result["failed"],
+        )
+        if outcome.dropped or outcome.failed:
+            log.warning(
+                "%s:assets-dropped %s dropped %d, kept %d at the source after storage errors",
+                entity_name.lower(),
+                entity_identifier,
+                len(outcome.dropped),
+                len(outcome.failed),
+            )
 
         external_data = sync_with_external_service(entity_name, updated_html)
 
@@ -373,7 +451,9 @@ def copy_s3_objects_of_description_and_assets(
             entity.description_binary = base64.b64decode(external_data.get("description_binary"))
             entity.save()
 
-        return
+        return result
+    except Retry:
+        raise
     except Exception as e:
         log_exception(e)
         return []

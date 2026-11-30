@@ -288,6 +288,9 @@
       },
       "deleted": {
         "success": "Brouillon supprimé"
+      },
+      "moved": {
+        "changed": "Le brouillon a été modifié. Rechargez-le et réessayez."
       }
     },
     "properties_not_kept": "Les brouillons ne conservent pas les propriétés des éléments de travail. Définissez-les lorsque vous déplacez le brouillon vers un projet."
