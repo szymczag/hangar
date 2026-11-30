@@ -35,7 +35,7 @@ from plane.db.models import (
 from plane.settings.storage import S3Storage
 from plane.app.permissions import allow_permission, ROLE
 from plane.utils.cache import invalidate_cache_directly
-from plane.throttles.asset import AssetRateThrottle, AssetUploadRateThrottle
+from plane.throttles.asset import AssetRateThrottle, AssetUploadThrottleMixin
 from plane.utils.file_asset_copy import AssetCopyError, copyable_asset, duplicate_file_asset
 from plane.utils.file_asset_upload import (
     UPLOAD_URL_EXPIRATION_SECONDS,
@@ -62,7 +62,7 @@ from plane.utils.file_asset_permissions import (
 )
 
 
-class UserAssetsV2Endpoint(BaseAPIView):
+class UserAssetsV2Endpoint(AssetUploadThrottleMixin, BaseAPIView):
     """This endpoint is used to upload user profile images."""
 
     def asset_delete(self, asset_id, user_id):
@@ -272,7 +272,7 @@ def _entity_identifier_or_error(raw):
         )
 
 
-class WorkspaceFileAssetEndpoint(BaseAPIView):
+class WorkspaceFileAssetEndpoint(AssetUploadThrottleMixin, BaseAPIView):
     """This endpoint is used to upload cover images/logos etc for workspace, projects and users."""
 
     def get_scoped_entity_fields(self, *, request, workspace, entity_type, entity_id):
@@ -755,16 +755,8 @@ def pending_comment_asset_fields(*, user_id, workspace, project_id, issue_id):
     )
 
 
-class ProjectAssetEndpoint(BaseAPIView):
+class ProjectAssetEndpoint(AssetUploadThrottleMixin, BaseAPIView):
     """This endpoint is used to upload cover images/logos etc for workspace, projects and users."""
-
-    def get_throttles(self):
-        # Creating an upload is the only step that adds storage; reads,
-        # completion and deletion keep the default throttles.
-        throttles = super().get_throttles()
-        if self.request.method == "POST":
-            throttles.append(AssetUploadRateThrottle())
-        return throttles
 
     def get_scoped_entity_fields(
         self,
@@ -1321,7 +1313,10 @@ class AssetCheckEndpoint(BaseAPIView):
         return Response({"exists": exists}, status=status.HTTP_200_OK)
 
 
-class DuplicateAssetEndpoint(BaseAPIView):
+class DuplicateAssetEndpoint(AssetUploadThrottleMixin, BaseAPIView):
+    # Per source asset (``AssetRateThrottle``) and, through the mixin, the
+    # per-user upload budget: every duplicate is a new stored object, and the
+    # per-asset limit alone lets one caller copy many different assets.
     throttle_classes = [AssetRateThrottle]
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST], level="WORKSPACE")

@@ -80,6 +80,7 @@ from plane.db.models import (
 )
 from plane.ext.services.worklog_access import worklog_activity_visible_q
 from plane.settings.storage import S3Storage
+from plane.throttles.asset import AssetUploadThrottleMixin
 from plane.utils.order_queryset import (
     ACTIVITY_ORDER_BY_ALLOWLIST,
     ISSUE_ORDER_BY_ALLOWLIST,
@@ -1957,7 +1958,7 @@ class IssueActivityDetailAPIEndpoint(BaseAPIView):
         )
 
 
-class IssueAttachmentListCreateAPIEndpoint(BaseAPIView):
+class IssueAttachmentListCreateAPIEndpoint(AssetUploadThrottleMixin, BaseAPIView):
     """Issue Attachment List and Create Endpoint"""
 
     serializer_class = IssueAttachmentSerializer

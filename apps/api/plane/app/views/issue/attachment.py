@@ -22,6 +22,7 @@ from plane.db.models import FileAsset, Issue, ProjectMember, Workspace
 from plane.bgtasks.issue_activities_task import issue_activity
 from plane.app.permissions import allow_permission, issue_hidden_from_guest, ROLE
 from plane.settings.storage import S3Storage
+from plane.throttles.asset import AssetUploadThrottleMixin
 from plane.utils.host import base_host
 from plane.utils.file_asset_upload import (
     UPLOAD_URL_EXPIRATION_SECONDS,
@@ -35,7 +36,7 @@ from plane.utils.file_asset_upload import (
 )
 
 
-class IssueAttachmentEndpoint(BaseAPIView):
+class IssueAttachmentEndpoint(AssetUploadThrottleMixin, BaseAPIView):
     serializer_class = IssueAttachmentSerializer
     model = FileAsset
     parser_classes = (MultiPartParser, FormParser)
@@ -176,7 +177,7 @@ class IssueAttachmentEndpoint(BaseAPIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-class IssueAttachmentV2Endpoint(BaseAPIView):
+class IssueAttachmentV2Endpoint(AssetUploadThrottleMixin, BaseAPIView):
     serializer_class = IssueAttachmentSerializer
     model = FileAsset
 

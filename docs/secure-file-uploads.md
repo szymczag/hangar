@@ -26,6 +26,76 @@ separate configured public endpoint, or the trusted `WEB_URL` compatibility
 fallback for the bundled object storage (`USE_MINIO=1`). Request `Host` headers never select an outbound storage
 destination.
 
+## Upload rate limit
+
+Every request that creates a file asset spends one per-user budget: the
+`asset_upload` rate, read from `ASSET_UPLOAD_RATE_LIMIT` (DRF format
+`<count>/<period>`, a count of at least one and a period DRF reads by its first
+letter, `s`, `m`, `h` or `d`, so `60/m`, `60/min` and `60/minute` are the same;
+default `60/minute`; anything else stops the API at startup). The request over
+the budget gets 429 with a `Retry-After` header. The budget is shared, so moving to
+another upload endpoint does not reset it, and a session and an API key of the
+same user spend the same budget. It covers the create (POST) method of:
+
+- the v2 user, workspace and project asset uploads and work item and epic
+  attachments (`/api/assets/v2/...`);
+- asset duplication (`/api/assets/v2/workspaces/<slug>/duplicate-assets/<id>/`),
+  which also keeps its limit of five copies a minute per source asset;
+- the legacy multipart workspace, user and work item attachment uploads;
+- the public API user, server user and generic asset uploads and work item
+  attachments (`/api/v1/...`), on top of `API_KEY_RATE_LIMIT`;
+- the public board's comment image upload (`/api/public/assets/v2/anchor/...`);
+- the instance administrator's branding images;
+- page duplication
+  (`/api/workspaces/<slug>/projects/<id>/pages/<id>/duplicate/`), which copies
+  the page's images in the background and therefore spends one unit per
+  distinct uploaded image the source page embeds, all at once when the request
+  is made. A page without images spends nothing. A page embedding more images
+  than the whole budget could never be paid for and is refused with 429 and no
+  `Retry-After`, without spending anything; raise `ASSET_UPLOAD_RATE_LIMIT` to
+  duplicate it. Images the caller cannot read are counted but not copied. The
+  background copy stores at most the number of files the request was charged
+  for: images added to the copy after the request (it is re-read when the
+  copy runs) are removed from it rather than copied or left pointing at the
+  source's file, and the worker logs `page:assets-truncated`. Page duplication
+  is also limited per user to `PAGE_DUPLICATE_RATE_LIMIT` requests (default
+  `30/minute`), which bounds pages without images too. A request that limit,
+  or any other throttle of the route, refuses spends no upload budget.
+
+Completing an upload (PATCH), reading, downloading, restoring, binding and
+deleting are not counted and never refused by this limit.
+
+The budget is keyed on the signed-in user only. An unauthenticated request to
+any of these routes is refused (401 or 403) and never keyed on its address. DRF
+takes the client address from `X-Forwarded-For`, which a client can write:
+the whole header when `NUM_PROXIES` is unset, an entry counted from its end
+when it is set (trustworthy only when exactly that many proxies rewrite the
+header). No upload route accepts an anonymous caller.
+
+The limit is checked after authentication and the view's permission classes
+(such as workspace or project membership on the public API and the public
+board), but before checks made inside the handler, including the role check of
+the `@allow_permission` decorator most app routes use. A request that the role
+check, the payload validation or a missing entity later refuses has still
+spent its unit. The upload budget is checked after the route's other
+throttles and only when they all allowed the request.
+
+Project duplication, which copies the project's cover and its work items'
+description images, does not spend this budget. It has its own per-user
+(`PROJECT_DUPLICATE_USER_RATE`, default ten an hour) and per-workspace limits,
+and only a project administrator can start or retry one; a retry resumes the
+same job and copies nothing it already copied. No other route copies a work
+item's images on the server. Sign-in and sign-up do not spend it either: the
+authentication flow mirrors the identity provider's avatar, from a URL the
+provider supplies, for an account that has no session yet, and is limited per
+client by `AUTHENTICATION_RATE_LIMIT`.
+
+The default leaves room for ordinary use: each pasted or dropped image or
+attachment is one request, and moving a create dialog to another project copies
+each of its pending images once, so the dialog's images count twice. Lower it to
+tighten abuse protection, or raise it for an integration that uploads in bulk
+through the public API.
+
 ## Rendering policy
 
 Only validated JPEG, PNG, GIF, and WebP assets used as avatars, logos, or covers
@@ -134,8 +204,8 @@ they are open, so a description image pasted or dropped there
 with no `entity_identifier` (the field is left out; empty is still a 400) and,
 after the project-member check every project upload has, held as its uploader's
 pending image of the URL project. No other entity type accepts a missing
-identifier. Creating an upload is also limited per user (`asset_upload` rate,
-`ASSET_UPLOAD_RATE_LIMIT`, default 60 a minute). Only the uploader may delete,
+identifier. Creating an upload spends the per-user upload budget described
+under [Upload rate limit](#upload-rate-limit). Only the uploader may delete,
 restore or complete a pending image; administrators get the 404 a missing one
 gets. Every path that saves a record from the dialog (create, create more, save
 as draft) binds the dialog's images through the bulk association, retried once;

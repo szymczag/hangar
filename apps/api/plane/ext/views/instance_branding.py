@@ -31,6 +31,7 @@ from plane.db.models import FileAsset
 from plane.license.api.permissions import InstanceAdminPermission
 from plane.license.models import InstanceConfiguration
 from plane.settings.storage import S3Storage
+from plane.throttles.asset import AssetUploadThrottleMixin
 from plane.utils.cache import invalidate_cache
 from plane.utils.file_asset_upload import (
     UploadError,
@@ -60,7 +61,7 @@ def _store_asset_id(key: str, value: str) -> None:
     )
 
 
-class InstanceLogoEndpoint(BaseAPIView):
+class InstanceLogoEndpoint(AssetUploadThrottleMixin, BaseAPIView):
     """Upload or clear an image shown on the sign-in page."""
 
     authentication_classes = [BaseSessionAuthentication]

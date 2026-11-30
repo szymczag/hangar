@@ -14,6 +14,7 @@ from rest_framework.response import Response
 
 from plane.db.models import DeployBoard, FileAsset, Issue, IssueComment, ProjectMember
 from plane.settings.storage import S3Storage
+from plane.throttles.asset import AssetUploadThrottleMixin
 from plane.utils.file_asset_upload import (
     UPLOAD_URL_EXPIRATION_SECONDS,
     UPLOAD_VALIDATION_VERSION,
@@ -126,7 +127,7 @@ def _board_shows_asset(*, asset, deploy_board, user):
     ).exists()
 
 
-class EntityAssetEndpoint(BaseAPIView):
+class EntityAssetEndpoint(AssetUploadThrottleMixin, BaseAPIView):
     def get_permissions(self):
         if self.request.method == "GET":
             permission_classes = [AllowAny]

@@ -28,8 +28,7 @@ def _fresh_settings(names, **environment):
     env = {key: value for key, value in os.environ.items() if key not in environment}
     env.update({key: value for key, value in environment.items() if value is not None})
     script = (
-        "import json, plane.settings.common as c; "
-        f"print(json.dumps({{n: getattr(c, n) for n in {list(names)!r}}}))"
+        f"import json, plane.settings.common as c; print(json.dumps({{n: getattr(c, n) for n in {list(names)!r}}}))"
     )
     completed = subprocess.run(
         [sys.executable, "-c", script],
@@ -73,12 +72,45 @@ class TestAdminWebAuthnDefault:
 
 
 class TestValidators:
-    @pytest.mark.parametrize("value", ["10/minute", "1/second", "300/hour", "5/day"])
+    @pytest.mark.parametrize(
+        "value",
+        ["10/minute", "1/second", "300/hour", "5/day", "60/min", "60/m", "60/minutes", "60/s", "2/days", "010/hour"],
+    )
     def test_rate_accepts_drf_syntax(self, monkeypatch, value):
         monkeypatch.setenv("HANGAR_TEST_RATE", value)
         assert common._rate_setting("HANGAR_TEST_RATE", "10/minute") == value
 
-    @pytest.mark.parametrize("value", ["0/minute", "10/fortnight", "", "10", "-1/minute", "10/minute;"])
+    @pytest.mark.parametrize("value", [" 60/minute", "60/minute ", "\t60/min\n"])
+    def test_rate_accepts_surrounding_whitespace(self, monkeypatch, value):
+        monkeypatch.setenv("HANGAR_TEST_RATE", value)
+        assert common._rate_setting("HANGAR_TEST_RATE", "10/minute") == value.strip()
+
+    @pytest.mark.parametrize("value", ["60/minute", "60/min", "60/m", " 60/minutes "])
+    def test_every_accepted_rate_parses_in_drf(self, monkeypatch, value):
+        from rest_framework.throttling import SimpleRateThrottle
+
+        monkeypatch.setenv("HANGAR_TEST_RATE", value)
+        assert SimpleRateThrottle.parse_rate(None, common._rate_setting("HANGAR_TEST_RATE", "10/minute")) == (60, 60)
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "0/minute",
+            "00/minute",
+            "-1/minute",
+            "10/fortnight",
+            "10/Minute",
+            "10/",
+            "/minute",
+            "",
+            "   ",
+            "10",
+            "10/minute;",
+            "10 / minute",
+            "1.5/minute",
+            "unlimited",
+        ],
+    )
     def test_rate_refuses_anything_else(self, monkeypatch, value):
         monkeypatch.setenv("HANGAR_TEST_RATE", value)
         with pytest.raises(ImproperlyConfigured):
@@ -98,9 +130,31 @@ class TestValidators:
 
     @pytest.mark.parametrize(
         "name,value",
-        [("CALENDAR_CAPACITY_USER_RATE", "unlimited"), ("CAPACITY_MAX_ACTIVE_HOLDS_PER_USER", "100000")],
+        [
+            ("CALENDAR_CAPACITY_USER_RATE", "unlimited"),
+            ("CAPACITY_MAX_ACTIVE_HOLDS_PER_USER", "100000"),
+            ("ASSET_UPLOAD_RATE_LIMIT", "unlimited"),
+            ("ASSET_UPLOAD_RATE_LIMIT", "0/minute"),
+            ("ASSET_UPLOAD_RATE_LIMIT", "-5/minute"),
+            ("PAGE_DUPLICATE_RATE_LIMIT", "fast"),
+        ],
     )
     def test_a_malformed_value_stops_the_settings_from_loading(self, name, value):
         with pytest.raises(subprocess.CalledProcessError) as raised:
             _fresh_settings([name], **{name: value})
         assert "ImproperlyConfigured" in raised.value.stderr
+
+    @pytest.mark.parametrize(
+        "name,scope,value,expected",
+        [
+            ("ASSET_UPLOAD_RATE_LIMIT", "asset_upload", None, "60/minute"),
+            ("ASSET_UPLOAD_RATE_LIMIT", "asset_upload", "120/hour", "120/hour"),
+            # Accepted by 0.8.0, which read the variable raw.
+            ("ASSET_UPLOAD_RATE_LIMIT", "asset_upload", " 60/min ", "60/min"),
+            ("PAGE_DUPLICATE_RATE_LIMIT", "page_duplicate", None, "30/minute"),
+            ("PAGE_DUPLICATE_RATE_LIMIT", "page_duplicate", "5/m", "5/m"),
+        ],
+    )
+    def test_the_rate_reaches_the_throttle_rates(self, name, scope, value, expected):
+        loaded = _fresh_settings(["REST_FRAMEWORK"], **{name: value})
+        assert loaded["REST_FRAMEWORK"]["DEFAULT_THROTTLE_RATES"][scope] == expected
