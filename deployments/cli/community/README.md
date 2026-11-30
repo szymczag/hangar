@@ -322,6 +322,17 @@ deleting an upload are not counted. `PAGE_DUPLICATE_RATE_LIMIT` (default
 `30/minute`) also limits page duplicate requests per user. Both take DRF's
 `<count>/<period>` format, and a malformed value stops the API at startup.
 
+`ACCOUNT_SIGNIN_RATE_LIMIT` (default `20/hour`) limits password and magic-code
+sign-in, sign-up and code requests per submitted email, on top of the per-IP
+limit, whichever address the attempts come from. It counts an email that has no
+account the same as one that has, its refusal is the same `RATE_LIMIT_EXCEEDED`
+as the per-IP one, and a successful sign-in does not reset it. It also takes
+DRF's format and stops the API at startup when malformed. The per-IP limit is
+only as good as `NUM_PROXIES`: while it is empty the API logs a `SECURITY:`
+warning at startup. See
+[docs/sign-in-rate-limits.md](../../../docs/sign-in-rate-limits.md) for the rules
+and the trade-off of a per-account budget.
+
 Restart the services after changing these values.
 
 #### API worker processes

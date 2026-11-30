@@ -163,6 +163,7 @@ too; a value with a quote, backslash, backtick or brace stops the container.
 #### API Configuration
 
 - `API_KEY_RATE_LIMIT`: API key rate limit (default: `60/minute`)
+- `ACCOUNT_SIGNIN_RATE_LIMIT`: password and magic-code sign-in attempts per submitted email, on top of the per-address `AUTHENTICATION_RATE_LIMIT` (default: `20/hour`; set it in `/app/plane.env`, see below). See [docs/sign-in-rate-limits.md](../../../docs/sign-in-rate-limits.md).
 
 ## Port Mapping
 
@@ -252,7 +253,7 @@ The container will validate required environment variables on startup and displa
 
 ### Environment variable precedence
 
-At startup the container writes the variables above into `/app/plane.env` and then exports every line of that file. Variables that the start script does not manage (for example `CERT_EMAIL`, `CERT_ACME_CA`, `CERT_ACME_DNS`, `DEBUG`, `GUNICORN_WORKERS`, `AUTHENTICATION_RATE_LIMIT`, `MINIO_ENDPOINT_SSL`, `WEBHOOK_ALLOWED_IPS`, `WEBHOOK_ALLOWED_HOSTS`, `API_BASE_URL`) keep the value from `/app/plane.env`, even if you pass them with `-e`. To change them, mount your own copy of the file: `-v /path/to/plane.env:/app/plane.env`.
+At startup the container writes the variables above into `/app/plane.env` and then exports every line of that file. Variables that the start script does not manage (for example `CERT_EMAIL`, `CERT_ACME_CA`, `CERT_ACME_DNS`, `DEBUG`, `GUNICORN_WORKERS`, `AUTHENTICATION_RATE_LIMIT`, `ACCOUNT_SIGNIN_RATE_LIMIT`, `MINIO_ENDPOINT_SSL`, `WEBHOOK_ALLOWED_IPS`, `WEBHOOK_ALLOWED_HOSTS`, `API_BASE_URL`) keep the value from `/app/plane.env`, even if you pass them with `-e`. To change them, mount your own copy of the file: `-v /path/to/plane.env:/app/plane.env`.
 
 ## Production Considerations
 

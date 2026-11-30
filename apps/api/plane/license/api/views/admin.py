@@ -32,7 +32,7 @@ from plane.db.models import User, Profile
 from plane.utils.cache import cache_response, invalidate_cache
 from django.conf import settings
 
-from plane.authentication.rate_limit import authentication_throttle_allows
+from plane.authentication.rate_limit import signin_throttles_allow
 from plane.ext.auth.webauthn import enrollment, pending
 from plane.utils.exception_logger import log_exception
 from plane.authentication.utils.login import user_login
@@ -106,7 +106,9 @@ class InstanceAdminSignUpEndpoint(View):
         framework's default throttle does not apply and the limit has to be
         applied here, as the application sign-in routes already do.
         """
-        if authentication_throttle_allows(request):
+        # Fork (see FORK.md): and per submitted account, so a client that
+        # varies its address still meets a budget for each email.
+        if signin_throttles_allow(request, request.POST.get("email")):
             return None
         exc = AuthenticationException(
             error_code=AUTHENTICATION_ERROR_CODES["RATE_LIMIT_EXCEEDED"],
@@ -316,7 +318,9 @@ class InstanceAdminSignInEndpoint(View):
         framework's default throttle does not apply and the limit has to be
         applied here, as the application sign-in routes already do.
         """
-        if authentication_throttle_allows(request):
+        # Fork (see FORK.md): and per submitted account, so a client that
+        # varies its address still meets a budget for each email.
+        if signin_throttles_allow(request, request.POST.get("email")):
             return None
         exc = AuthenticationException(
             error_code=AUTHENTICATION_ERROR_CODES["RATE_LIMIT_EXCEEDED"],

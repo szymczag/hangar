@@ -19,6 +19,7 @@ from plane.authentication.adapter.error import (
     AuthenticationException,
     AUTHENTICATION_ERROR_CODES,
 )
+from plane.authentication.account_throttle import account_signin_throttle_allows
 from plane.authentication.utils.host import base_host
 from plane.utils.path_validator import get_safe_redirect_url
 
@@ -59,15 +60,29 @@ def authentication_throttle_allows(request):
     return throttle.allow_request(request, None)
 
 
+def signin_throttles_allow(request, identifier):
+    """Fork (see FORK.md): the per-address limit, then the per-account one.
+
+    Both are spent before any lookup or credential check. A request the
+    per-address limit refuses spends nothing of the account's budget; one the
+    account budget refuses has still spent its per-address unit.
+    """
+    return authentication_throttle_allows(request) and account_signin_throttle_allows(request, identifier)
+
+
 def throttle_auth_redirect(*, is_app=False, is_space=False):
-    """Rate-limit a redirect-based authentication POST before any DB work."""
+    """Rate-limit a redirect-based authentication POST before any DB work.
+
+    Applies the per-address limit and the per-account limit on the submitted
+    ``email``; either refusal is the same redirect.
+    """
     if is_app == is_space:
         raise ValueError("exactly one authentication surface must be selected")
 
     def decorator(post_method):
         @wraps(post_method)
         def wrapper(self, request, *args, **kwargs):
-            if not authentication_throttle_allows(request):
+            if not signin_throttles_allow(request, request.POST.get("email")):
                 exc = AuthenticationException(
                     error_code=AUTHENTICATION_ERROR_CODES["RATE_LIMIT_EXCEEDED"],
                     error_message="RATE_LIMIT_EXCEEDED",

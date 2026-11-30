@@ -160,6 +160,12 @@ TODOIST_IMPORT_EXECUTE_WORKSPACE_RATE = _rate_setting("TODOIST_IMPORT_EXECUTE_WO
 # construction does not throttle an authenticated caller.
 PROJECT_DUPLICATE_USER_RATE = _rate_setting("PROJECT_DUPLICATE_USER_RATE", "10/hour")
 PROJECT_DUPLICATE_WORKSPACE_RATE = _rate_setting("PROJECT_DUPLICATE_WORKSPACE_RATE", "30/hour")
+
+# Fork (see FORK.md): sign-in, sign-up and magic-code attempts per submitted
+# email (plane.authentication.account_throttle), on top of the per-address
+# AUTHENTICATION_RATE_LIMIT. Larger budget, longer window: it does not depend
+# on the client address, which X-Forwarded-For decides unless NUM_PROXIES is set.
+ACCOUNT_SIGNIN_RATE_LIMIT = _rate_setting("ACCOUNT_SIGNIN_RATE_LIMIT", "20/hour")
 TODOIST_IMPORT_WORKER_CONCURRENCY = _bounded_integer_setting("TODOIST_IMPORT_WORKER_CONCURRENCY", 2, 1, 32)
 TODOIST_IMPORT_WORKER_PREFETCH_MULTIPLIER = _bounded_integer_setting(
     "TODOIST_IMPORT_WORKER_PREFETCH_MULTIPLIER", 1, 1, 4

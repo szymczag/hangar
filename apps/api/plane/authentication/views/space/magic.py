@@ -25,6 +25,7 @@ from plane.authentication.adapter.error import (
     AuthenticationException,
     AUTHENTICATION_ERROR_CODES,
 )
+from plane.authentication.account_throttle import enforce_account_signin_throttle
 from plane.authentication.rate_limit import (
     AuthenticationThrottle,
     throttle_auth_redirect,
@@ -38,6 +39,9 @@ class MagicGenerateSpaceEndpoint(APIView):
     throttle_classes = [AuthenticationThrottle]
 
     def post(self, request):
+        # Fork (see FORK.md): the per-account budget, after the per-address
+        # throttle above and before anything reads the account.
+        enforce_account_signin_throttle(self, request, request.data.get("email"))
         # Check if instance is configured
         instance = Instance.objects.first()
         if instance is None or not instance.is_setup_done:
