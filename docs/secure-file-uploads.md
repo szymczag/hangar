@@ -62,6 +62,16 @@ same user spend the same budget. It covers the create (POST) method of:
   `30/minute`), which bounds pages without images too. A request that limit,
   or any other throttle of the route, refuses spends no upload budget.
 
+The API exposes `Retry-After` to cross-origin clients (`CORS_EXPOSE_HEADERS`),
+and the web app reads it on a 429. When page duplication is refused without it,
+the web app says the page has more images than can be copied at once and that an
+administrator can raise the upload limit. When the 429 carries it, page
+duplication and work item and epic attachment uploads say to try again in that
+many seconds, rounded up. The editor does not report a refused image upload: an
+image pasted, dropped or picked into it keeps its local preview, though it was
+not stored, and the error goes only to the browser console. A refused copy of an
+existing image (pasting an image from another page) shows "Error loading image".
+
 Completing an upload (PATCH), reading, downloading, restoring, binding and
 deleting are not counted and never refused by this limit.
 

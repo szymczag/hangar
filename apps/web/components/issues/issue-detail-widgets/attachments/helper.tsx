@@ -6,8 +6,11 @@
 
 import { useMemo } from "react";
 import { setPromiseToast, setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import type { TIssueServiceType } from "@plane/types";
 import { EIssueServiceType } from "@plane/types";
+// helpers
+import { getUploadRateLimitMessage } from "@/helpers/upload-rate-limit";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // types
@@ -36,6 +39,7 @@ export const useAttachmentOperations = (
   const {
     attachment: { createAttachment, removeAttachment, getAttachmentsUploadStatusByIssueId },
   } = useIssueDetail(issueServiceType);
+  const { t } = useTranslation();
 
   const attachmentOperations: TAttachmentOperations = useMemo(
     () => ({
@@ -50,7 +54,8 @@ export const useAttachmentOperations = (
           },
           error: {
             title: "Attachment not uploaded",
-            message: () => "The attachment could not be uploaded",
+            message: (error) =>
+              getUploadRateLimitMessage(error, { t, fallback: "The attachment could not be uploaded" }),
           },
         });
 
@@ -74,7 +79,7 @@ export const useAttachmentOperations = (
         }
       },
     }),
-    [workspaceSlug, projectId, issueId, createAttachment, removeAttachment]
+    [workspaceSlug, projectId, issueId, createAttachment, removeAttachment, t]
   );
   const attachmentsUploadStatus = getAttachmentsUploadStatusByIssueId(issueId);
 

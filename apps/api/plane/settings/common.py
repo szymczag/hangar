@@ -409,6 +409,10 @@ else:
     CORS_ALLOW_ALL_ORIGINS = True
 
 CORS_ALLOW_HEADERS = [*default_headers, "X-API-Key"]
+# A cross-origin client can read only safelisted response headers. The web app
+# reads Retry-After on a 429 to tell an upload that has to wait from one too
+# large for the upload budget.
+CORS_EXPOSE_HEADERS = ["Retry-After"]
 
 # Application Settings
 WSGI_APPLICATION = "plane.wsgi.application"

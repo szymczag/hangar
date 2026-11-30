@@ -69,6 +69,7 @@
   "subscribed": "Підписано",
   "you_do_not_have_the_permission_to_access_this_page": "Ви не маєте прав доступу до цієї сторінки.",
   "something_went_wrong_please_try_again": "Щось пішло не так. Будь ласка, спробуйте ще раз.",
+  "upload_rate_limited": "Зараз забагато копіювань або завантажень. Спробуйте ще раз через {seconds, plural, one {# секунду} few {# секунди} many {# секунд} other {# секунди}}.",
   "load_more": "Завантажити ще",
   "select_or_customize_your_interface_color_scheme": "Виберіть або налаштуйте колірну схему інтерфейсу.",
   "timezone_setting": "Поточне налаштування часового поясу.",

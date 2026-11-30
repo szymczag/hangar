@@ -47,6 +47,13 @@ class TestMiddleware:
         assert "plane.middleware.content_security_policy.ContentSecurityPolicyMiddleware" in settings.MIDDLEWARE
 
 
+class TestCorsExposeHeaders:
+    def test_retry_after_is_readable_cross_origin(self):
+        """The web app reads Retry-After on a 429 from the upload budget."""
+        assert "Retry-After" in common.CORS_EXPOSE_HEADERS
+        assert "Retry-After" in settings.CORS_EXPOSE_HEADERS
+
+
 class TestSecretKey:
     def test_published_values_are_flagged(self):
         assert {

@@ -8,6 +8,7 @@
 import { API_BASE_URL } from "@plane/constants";
 import type { TDocumentPayload, TPage } from "@plane/types";
 // helpers
+import { toUploadServiceError } from "@/helpers/upload-rate-limit";
 // services
 import { APIService } from "@/services/api.service";
 import { FileUploadService } from "@/services/file-upload.service";
@@ -178,7 +179,8 @@ export class ProjectPageService extends APIService {
     return this.post(`/api/workspaces/${workspaceSlug}/projects/${projectId}/pages/${pageId}/duplicate/`)
       .then((response) => response?.data)
       .catch((error) => {
-        throw error?.response?.data;
+        // Keeps a 429's Retry-After, which tells a wait from a page too large to copy.
+        throw toUploadServiceError(error);
       });
   }
 

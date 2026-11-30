@@ -120,6 +120,9 @@
       "label": "Hapus dari koleksi",
       "success_message": "Halaman dihapus dari koleksi.",
       "error_message": "Halaman tidak dapat dihapus dari koleksi. Silakan coba lagi."
+    },
+    "duplicate": {
+      "too_many_images": "Halaman ini memiliki lebih banyak gambar daripada yang dapat disalin sekaligus. Minta administrator untuk menaikkan batas unggahan, atau hapus beberapa gambar."
     }
   },
   "page_content_limit_banner": {

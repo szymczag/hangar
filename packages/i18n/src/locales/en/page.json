@@ -120,6 +120,9 @@
       "label": "Remove from collection",
       "success_message": "Page removed from collection.",
       "error_message": "Page could not be removed from the collection. Please try again."
+    },
+    "duplicate": {
+      "too_many_images": "This page has more images than can be copied at once. Ask an administrator to raise the upload limit, or remove some images."
     }
   },
   "page_content_limit_banner": {

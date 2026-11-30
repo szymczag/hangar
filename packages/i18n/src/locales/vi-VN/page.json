@@ -120,6 +120,9 @@
       "label": "Xóa khỏi bộ sưu tập",
       "success_message": "Đã xóa trang khỏi bộ sưu tập.",
       "error_message": "Không thể xóa trang khỏi bộ sưu tập. Vui lòng thử lại."
+    },
+    "duplicate": {
+      "too_many_images": "Trang này có nhiều hình ảnh hơn số lượng có thể sao chép cùng lúc. Vui lòng yêu cầu quản trị viên tăng giới hạn tải lên hoặc xóa bớt một số hình ảnh."
     }
   },
   "page_content_limit_banner": {

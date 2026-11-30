@@ -69,6 +69,7 @@
   "subscribed": "Odebíráno",
   "you_do_not_have_the_permission_to_access_this_page": "Nemáte oprávnění pro přístup k této stránce.",
   "something_went_wrong_please_try_again": "Něco se pokazilo. Zkuste to prosím znovu.",
+  "upload_rate_limited": "Příliš mnoho kopií nebo nahrávání. Zkuste to znovu za {seconds, plural, one {# sekundu} few {# sekundy} many {# sekundy} other {# sekund}}.",
   "load_more": "Načíst více",
   "select_or_customize_your_interface_color_scheme": "Vyberte nebo přizpůsobte barevné schéma rozhraní.",
   "timezone_setting": "Aktuální nastavení časového pásma.",

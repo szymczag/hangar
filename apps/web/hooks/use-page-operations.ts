@@ -8,8 +8,11 @@ import { useMemo } from "react";
 // plane imports
 import { IS_FAVORITE_MENU_OPEN } from "@plane/constants";
 import { setToast, useCopyWithToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import { EPageAccess } from "@plane/types";
 import { copyUrlToClipboard } from "@plane/utils";
+// helpers
+import { getUploadRateLimitMessage, PAGE_DUPLICATE_TOO_MANY_IMAGES_KEY } from "@/helpers/upload-rate-limit";
 // hooks
 import { useCollaborativePageActions } from "@/hooks/use-collaborative-page-actions";
 // store types
@@ -56,6 +59,7 @@ export const usePageOperations = (
     false
   );
   const copyWithToast = useCopyWithToast();
+  const { t } = useTranslation();
   // page operations
   const pageOperations: TPageOperations = useMemo(() => {
     const pageLink = getRedirectionLink();
@@ -75,11 +79,15 @@ export const usePageOperations = (
             title: "Success!",
             message: "Page duplicated successfully.",
           });
-        } catch (_error) {
+        } catch (error) {
           setToast({
             type: "error",
             title: "Error!",
-            message: "Page could not be duplicated. Please try again later.",
+            message: getUploadRateLimitMessage(error, {
+              t,
+              fallback: "Page could not be duplicated. Please try again later.",
+              overBudgetKey: PAGE_DUPLICATE_TOO_MANY_IMAGES_KEY,
+            }),
           });
         }
       },
@@ -217,6 +225,7 @@ export const usePageOperations = (
     is_locked,
     isFavoriteMenuOpen,
     removePageFromFavorites,
+    t,
     toggleFavoriteMenu,
   ]);
   return {
