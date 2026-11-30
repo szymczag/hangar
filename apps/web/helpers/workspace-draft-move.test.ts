@@ -6,7 +6,11 @@
 
 import { describe, expect, it, vi } from "vitest";
 import type { TIssue, TWorkspaceDraftIssue } from "@plane/types";
-import { buildDraftToIssuePayload, moveWorkspaceDraftToProject } from "./workspace-draft-move";
+import {
+  buildDraftToIssuePayload,
+  hasEnteredPropertyValues,
+  moveWorkspaceDraftToProject,
+} from "./workspace-draft-move";
 
 const DRAFT_ID = "draft-1";
 const PROJECT_ID = "project-1";
@@ -106,5 +110,18 @@ describe("moveWorkspaceDraftToProject", () => {
       savePropertyValues: async () => Promise.reject(failure),
     });
     expect(result).toEqual({ status: "moved_without_properties", issue: createdIssue(), error: failure });
+  });
+});
+
+describe("hasEnteredPropertyValues", () => {
+  it("is false when nothing was typed", () => {
+    expect(hasEnteredPropertyValues(undefined)).toBe(false);
+    expect(hasEnteredPropertyValues({})).toBe(false);
+    expect(hasEnteredPropertyValues({ a: [], b: [""], c: [null] })).toBe(false);
+  });
+
+  it("is true when any property holds a value", () => {
+    expect(hasEnteredPropertyValues({ a: [], b: ["Acme"] })).toBe(true);
+    expect(hasEnteredPropertyValues({ a: ["0"] })).toBe(true);
   });
 });

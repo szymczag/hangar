@@ -4,7 +4,16 @@
  * See the LICENSE file for details.
  */
 
-import type { TIssue, TWorkspaceDraftIssue } from "@plane/types";
+import type { TIssue, TIssuePropertyValues, TWorkspaceDraftIssue } from "@plane/types";
+
+/**
+ * Whether the dialog holds any custom property value. A draft keeps none, so
+ * saving one with values entered must say they are not kept.
+ */
+export const hasEnteredPropertyValues = (values: TIssuePropertyValues | null | undefined): boolean =>
+  Object.values(values ?? {}).some(
+    (entry) => Array.isArray(entry) && entry.some((value) => value !== null && value !== undefined && value !== "")
+  );
 
 /**
  * The body for `POST /draft-to-issue/<draft_id>/`: the draft as stored, overlaid

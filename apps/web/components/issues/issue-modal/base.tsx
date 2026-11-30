@@ -34,6 +34,7 @@ import {
   relocatePendingEditorAssets,
 } from "@/helpers/pending-editor-asset";
 import type { TPendingEditorAsset } from "@/helpers/pending-editor-asset";
+import { hasEnteredPropertyValues } from "@/helpers/workspace-draft-move";
 // local imports
 import { useCreateIssueToastActions } from "../create-issue-toast-action-items";
 import { DraftIssueLayout } from "./draft-issue-layout";
@@ -85,7 +86,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const { issues: projectIssues } = useIssues(EIssuesStoreType.PROJECT);
   const { issues: draftIssues } = useIssues(EIssuesStoreType.WORKSPACE_DRAFT);
   const { fetchIssue } = useIssueDetail();
-  const { allowedProjectIds, handleCreateUpdatePropertyValues, handleCreateSubWorkItem } = useIssueModal();
+  const { allowedProjectIds, handleCreateUpdatePropertyValues, handleCreateSubWorkItem, issuePropertyValues } =
+    useIssueModal();
   const { getProjectByIdentifier } = useProject();
   // current store details
   const { createIssue, updateIssue } = useIssuesActions(storeType);
@@ -391,6 +393,18 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
         workspaceSlug: workspaceSlug?.toString(),
         isDraft: isDraft,
       });
+
+      // A draft keeps no property values: values typed into the move dialog
+      // and saved with Update are not kept, so say so.
+      if (isDraft && hasEnteredPropertyValues(issuePropertyValues)) {
+        setToast({
+          type: "warning",
+          title: t("issue_updated_successfully"),
+          message: t("workspace_draft_issues.properties_not_kept"),
+        });
+        handleClose();
+        return;
+      }
 
       setToast({
         type: "success",

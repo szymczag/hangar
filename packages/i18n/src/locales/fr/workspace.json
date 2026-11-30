@@ -288,8 +288,12 @@
       },
       "deleted": {
         "success": "Brouillon supprimé"
+      },
+      "moved": {
+        "properties_not_saved": "L’élément de travail a été créé, mais ses propriétés n’ont pas pu être enregistrées. Définissez-les sur l’élément de travail."
       }
-    }
+    },
+    "properties_not_kept": "Les brouillons ne conservent pas les propriétés des éléments de travail. Définissez-les lorsque vous déplacez le brouillon vers un projet."
   },
   "workspace_pages": {
     "empty_state": {

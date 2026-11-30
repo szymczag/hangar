@@ -288,8 +288,12 @@
       },
       "deleted": {
         "success": "Koncept smazán"
+      },
+      "moved": {
+        "properties_not_saved": "Pracovní položka byla vytvořena, ale její vlastnosti se nepodařilo uložit. Nastavte je přímo u pracovní položky."
       }
-    }
+    },
+    "properties_not_kept": "Koncepty neuchovávají vlastnosti pracovních položek. Nastavte je při přesunu konceptu do projektu."
   },
   "workspace_pages": {
     "empty_state": {

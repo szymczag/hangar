@@ -24,10 +24,12 @@ type Props = {
   handleClose: () => void;
   onDiscard: () => void;
   onConfirm: () => Promise<void>;
+  /** Shown under the description, e.g. what saving as a draft leaves out. */
+  note?: string;
 };
 
 export function ConfirmIssueDiscard(props: Props) {
-  const { isOpen, handleClose, onDiscard, onConfirm } = props;
+  const { isOpen, handleClose, onDiscard, onConfirm, note } = props;
 
   const [isLoading, setIsLoading] = useState(false);
 
@@ -60,6 +62,7 @@ export function ConfirmIssueDiscard(props: Props) {
               <DialogDescription>
                 You can save this work item to Drafts so you can come back to it later.
               </DialogDescription>
+              {note && <DialogDescription>{note}</DialogDescription>}
             </DialogHeading>
           </DialogHeader>
         </DialogMain>

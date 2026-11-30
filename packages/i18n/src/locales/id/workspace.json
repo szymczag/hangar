@@ -288,8 +288,12 @@
       },
       "deleted": {
         "success": "Draf berhasil dihapus"
+      },
+      "moved": {
+        "properties_not_saved": "Item kerja telah dibuat, tetapi propertinya tidak dapat disimpan. Atur properti tersebut pada item kerja."
       }
-    }
+    },
+    "properties_not_kept": "Draf tidak menyimpan properti item kerja. Atur properti tersebut saat Anda memindahkan draf ke proyek."
   },
   "workspace_pages": {
     "empty_state": {

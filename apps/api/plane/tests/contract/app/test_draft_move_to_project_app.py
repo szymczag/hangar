@@ -17,7 +17,19 @@ from uuid import uuid4
 import pytest
 from rest_framework import status
 
-from plane.db.models import DraftIssue, FileAsset, IssueType, Project, ProjectMember, State
+from rest_framework.test import APIClient
+
+from plane.db.models import (
+    DraftIssue,
+    FileAsset,
+    Issue,
+    IssueType,
+    Project,
+    ProjectMember,
+    State,
+    User,
+    WorkspaceMember,
+)
 from plane.db.models.issue_type import ProjectIssueType
 from plane.ext.models import IssueProperty, IssuePropertyValue
 from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
@@ -145,3 +157,63 @@ class TestDraftMoveToProject:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "type_id" in response.data
         assert DraftIssue.objects.filter(pk=draft.id).exists()
+
+
+def _member(workspace, project, role):
+    user = User.objects.create(email=f"m-{uuid4().hex[:8]}@hangar.test", username=uuid4().hex)
+    WorkspaceMember.objects.create(workspace=workspace, member=user, role=role, is_active=True)
+    ProjectMember.objects.create(workspace=workspace, project=project, member=user, role=role, is_active=True)
+    client = APIClient()
+    client.force_authenticate(user=user)
+    return user, client
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestDraftMoveRefusals:
+    """The checks the move relies on still refuse the callers they should."""
+
+    def test_a_project_guest_cannot_convert_their_draft(self, workspace, project, default_type):
+        guest, client = _member(workspace, project, role=5)
+        draft = _untyped_draft(project, guest)
+
+        response = _convert(client, workspace, draft, {"name": "Draft"})
+
+        assert response.status_code in (status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND)
+        assert DraftIssue.objects.filter(pk=draft.id).exists()
+        assert not Issue.objects.filter(project=project, name="Draft").exists()
+
+    def test_a_member_cannot_convert_another_users_draft(self, workspace, project, create_user, default_type):
+        _, client = _member(workspace, project, role=15)
+        draft = _untyped_draft(project, create_user)
+
+        response = _convert(client, workspace, draft, {"name": "Draft"})
+
+        assert response.status_code in (status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND)
+        assert DraftIssue.objects.filter(pk=draft.id).exists()
+        assert not Issue.objects.filter(project=project, name="Draft").exists()
+
+    def test_a_project_guest_cannot_write_property_values(self, workspace, project, default_type, required_prop):
+        _, client = _member(workspace, project, role=5)
+        issue = Issue.objects.create(name="Typed", project=project, workspace=workspace, type=default_type)
+
+        response = client.post(
+            _values_url(workspace, project, issue.id), {str(required_prop.id): ["Acme"]}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert not IssuePropertyValue.objects.filter(issue=issue).exists()
+
+    def test_property_values_refuse_a_work_item_under_another_project(
+        self, session_client, workspace, project, create_user, default_type, required_prop
+    ):
+        other = Project.objects.create(name="Other", identifier="OTH", workspace=workspace, created_by=create_user)
+        ProjectMember.objects.create(workspace=workspace, project=other, member=create_user, role=20, is_active=True)
+        issue = Issue.objects.create(name="Typed", project=project, workspace=workspace, type=default_type)
+
+        response = session_client.post(
+            _values_url(workspace, other, issue.id), {str(required_prop.id): ["Acme"]}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert not IssuePropertyValue.objects.filter(issue=issue).exists()

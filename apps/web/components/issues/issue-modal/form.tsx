@@ -366,7 +366,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
         setToast({
           type: "warning",
           title: t("warning"),
-          message: "The work item was created, but its properties could not be saved. Set them on the work item.",
+          message: t("workspace_draft_issues.toasts.moved.properties_not_saved"),
         });
       }
     } catch {

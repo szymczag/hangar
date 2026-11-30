@@ -288,8 +288,12 @@
       },
       "deleted": {
         "success": "草稿已删除"
+      },
+      "moved": {
+        "properties_not_saved": "工作项已创建，但无法保存其属性。请在工作项中设置。"
       }
-    }
+    },
+    "properties_not_kept": "草稿不会保留工作项属性。请在将草稿移至项目时设置。"
   },
   "workspace_pages": {
     "empty_state": {

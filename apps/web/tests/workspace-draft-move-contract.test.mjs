@@ -24,6 +24,9 @@ function read(relativePath) {
 const form = read("apps/web/components/issues/issue-modal/form.tsx");
 const provider = read("apps/web/components/issues/issue-modal/provider.tsx");
 const modal = read("apps/web/components/issues/issue-modal/modal.tsx");
+const base = read("apps/web/components/issues/issue-modal/base.tsx");
+const draftLayout = read("apps/web/components/issues/issue-modal/draft-issue-layout.tsx");
+const discard = read("apps/web/components/issues/confirm-issue-discard.tsx");
 
 function moveHandler() {
   const handler = form.match(/const handleMoveToProjects = async \(\) => \{[\s\S]*?\n {2}\};/);
@@ -58,4 +61,36 @@ test("the provider neither reads nor writes property values for a draft", () => 
     "the preload must not ask the work item endpoint for a draft's values"
   );
   assert.match(provider, /if \(targetIsDraft\) return;/, "a draft target must not be posted to the values endpoint");
+});
+
+test("saving a draft with property values typed says they are not kept", () => {
+  // The create dialog's "Save to Drafts" (discard prompt and save-and-close).
+  assert.match(
+    draftLayout,
+    /note=\{dropsPropertyValues \? t\("workspace_draft_issues\.properties_not_kept"\) : undefined\}/,
+    "the save-to-drafts prompt must carry the note when values were typed"
+  );
+  assert.match(
+    discard,
+    /\{note && <DialogDescription>\{note\}<\/DialogDescription>\}/,
+    "the prompt must render the note"
+  );
+  assert.match(
+    draftLayout,
+    /dropsPropertyValues\s*\?\s*\{\s*type: "warning",[\s\S]*?properties_not_kept/,
+    "a draft saved with values typed must end in a warning, not a plain success"
+  );
+  assert.doesNotMatch(draftLayout, /handleCreateUpdatePropertyValues/, "a draft has no property values to write");
+  // Update in the move dialog saves the draft.
+  assert.match(
+    base,
+    /if \(isDraft && hasEnteredPropertyValues\(issuePropertyValues\)\) \{[\s\S]*?properties_not_kept/,
+    "updating a draft with values typed must warn that they are not kept"
+  );
+  // Plain draft dialogs show no properties panel at all.
+  assert.match(form, /\{\(!isDraft \|\| moveToIssue\) && \(\s*<WorkItemModalAdditionalProperties/);
+});
+
+test("the post-conversion warning is translated", () => {
+  assert.match(moveHandler(), /message: t\("workspace_draft_issues\.toasts\.moved\.properties_not_saved"\)/);
 });

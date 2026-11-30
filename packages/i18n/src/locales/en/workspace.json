@@ -288,8 +288,12 @@
       },
       "deleted": {
         "success": "Draft deleted"
+      },
+      "moved": {
+        "properties_not_saved": "The work item was created, but its properties could not be saved. Set them on the work item."
       }
-    }
+    },
+    "properties_not_kept": "Drafts don't keep work item properties. Set them when you move the draft to a project."
   },
   "workspace_pages": {
     "empty_state": {
