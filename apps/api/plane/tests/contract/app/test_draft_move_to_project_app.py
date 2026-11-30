@@ -281,7 +281,10 @@ class TestDraftMoveDoubleSubmit:
 
         assert response.status_code == status.HTTP_201_CREATED, response.data
         sql = [query["sql"] for query in queries.captured_queries]
-        lock = next(i for i, q in enumerate(sql) if "FOR UPDATE" in q and '"draft_issues"' in q)
+        # FOR NO KEY UPDATE: plain FOR UPDATE would also block the KEY SHARE
+        # lock a row referencing the draft takes, and could deadlock.
+        assert not any(" FOR UPDATE" in q and '"draft_issues"' in q for q in sql)
+        lock = next(i for i, q in enumerate(sql) if "FOR NO KEY UPDATE" in q and '"draft_issues"' in q)
         assert '"deleted_at" IS NULL' in sql[lock]
         first_insert = next(i for i, q in enumerate(sql) if q.startswith('INSERT INTO "issues"'))
         assert lock < first_insert
@@ -335,3 +338,28 @@ class TestDraftMoveDoubleSubmit:
         assert image.issue_id is None
         issue_activity.delay.assert_not_called()
         cascade.delay.assert_not_called()
+
+    @pytest.mark.parametrize("change", ["edited", "moved"])
+    def test_a_draft_changed_after_the_checks_is_refused_and_creates_nothing(
+        self, session_client, workspace, project, create_user, default_type, change
+    ):
+        """The permission and cycle/module checks hold only for the draft they read."""
+        other = Project.objects.create(name="Other", identifier="OTH", workspace=workspace, created_by=create_user)
+        ProjectMember.objects.create(workspace=workspace, project=other, member=create_user, role=20, is_active=True)
+        draft = _untyped_draft(project, create_user)
+
+        def check_then_the_draft_changes(*args, **kwargs):
+            if change == "edited":
+                edited = DraftIssue.objects.get(pk=draft.pk)
+                edited.description_html = "<p>edited</p>"
+                edited.save()
+            else:
+                DraftIssue.objects.filter(pk=draft.pk).update(project=other)
+            return True
+
+        with mock.patch("plane.app.views.workspace.draft.can_write_project", side_effect=check_then_the_draft_changes):
+            response = _convert(session_client, workspace, draft, {"name": "Draft"})
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert not Issue.all_objects.filter(name="Draft").exists()
+        assert DraftIssue.objects.filter(pk=draft.pk).exists()

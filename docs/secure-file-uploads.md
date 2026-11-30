@@ -51,15 +51,19 @@ same user spend the same budget. It covers the create (POST) method of:
   the page's images in the background and therefore spends one unit per
   distinct uploaded image the source page embeds, all at once when the request
   is made. An image id spelled in upper case or without dashes is the same
-  image: it is counted, copied and re-pointed once. A page without images spends nothing. A page embedding more images
-  than the whole budget could never be paid for and is refused with 429 and no
-  `Retry-After`, without spending anything; raise `ASSET_UPLOAD_RATE_LIMIT` to
-  duplicate it. Images the caller cannot read are counted but not copied. The
-  background copy stores at most the number of files the request was charged
-  for: images added to the copy after the request (it is re-read when the
-  copy runs) are removed from it rather than copied or left pointing at the
-  source's file, and the worker logs `page:assets-truncated`. Page duplication
-  is also limited per user to `PAGE_DUPLICATE_RATE_LIMIT` requests (default
+  image: it is counted, copied and re-pointed once. An image the copy cannot
+  make (unreadable by the caller, invalid, held by another project, or a
+  failed copy) is removed from the copy rather than left pointing at the
+  source's file, and the worker logs `page:assets-dropped`. A page without
+  images spends nothing. A page embedding more images than the whole budget
+  could never be paid for and is refused with 429 and no `Retry-After`,
+  without spending anything; raise `ASSET_UPLOAD_RATE_LIMIT` to duplicate it.
+  Images the caller cannot read are counted but not copied. The background
+  copy stores at most the number of files the request was charged for: images
+  added to the copy after the request (it is re-read when the copy runs) are
+  removed from it rather than copied or left pointing at the source's file,
+  and the worker logs `page:assets-truncated`. Page duplication is also
+  limited per user to `PAGE_DUPLICATE_RATE_LIMIT` requests (default
   `30/minute`), which bounds pages without images too. A request that limit,
   or any other throttle of the route, refuses spends no upload budget.
 
@@ -100,14 +104,15 @@ through the public API.
 ### Upgrade order for the page copy bound
 
 The web pod passes the charged count to the background copy as the keyword
-`max_copies`. A worker from 0.1.3 or earlier does not know that keyword and
-fails the task, so the duplicated page keeps pointing at the source page's
-images. When upgrading, **roll the Celery workers before the API pods**: a new
-worker still runs a task queued by an old API pod without `max_copies`, copying
-every image as before and logging `page:copy-unbounded-deprecated`. That
-compatibility path is removed in the next release, so drain the queue of tasks
-from the previous release before upgrading past this one. A `max_copies` that is
-not a non-negative integer copies nothing and logs `page:copy-bound-invalid`.
+`max_copies`. A worker from hangar-v0.8.0 or earlier (any release before the
+one that ships this change) does not know that keyword and fails the task, so
+the duplicated page keeps pointing at the source page's images. When upgrading,
+**roll the Celery workers before the API pods**: a new worker still runs a task
+queued by an old API pod without `max_copies`, copying every image as before
+and logging `page:copy-unbounded-deprecated`. That compatibility path is
+removed in the next release, so drain the queue of tasks from the previous
+release before upgrading past this one. A `max_copies` that is not a
+non-negative integer copies nothing and logs `page:copy-bound-invalid`.
 
 The task does not accept unknown keywords instead: an older worker that
 silently ignored a bound it did not understand would copy without one, which

@@ -2,8 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+import ast
 import inspect
+from contextlib import nullcontext
 import uuid
+from pathlib import Path
 
 import pytest
 from plane.db.models import Project, ProjectMember, Issue, FileAsset
@@ -295,6 +298,53 @@ class TestCopyS3Objects:
         assert "image-component" not in Issue.objects.get(id=issue.id).description_html
 
     @pytest.mark.django_db
+    @pytest.mark.parametrize("reason", ["missing", "other_project", "unreadable", "invalid", "copy_failed"])
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_an_image_the_copy_cannot_make_is_dropped(
+        self, mock_s3_storage, reason, create_user, workspace, project, issue, file_asset
+    ):
+        """Not left pointing at the source's file, as in the work item copy (FORK.md row 220)."""
+        second = self._second_asset(workspace, project, issue, create_user)
+        if reason == "missing":
+            FileAsset.all_objects.filter(pk=second.pk).delete()
+        elif reason == "other_project":
+            elsewhere = Project.objects.create(name="Elsewhere", identifier="ELSE", workspace=workspace)
+            FileAsset.objects.filter(pk=second.pk).update(project=elsewhere)
+        elif reason == "invalid":
+            FileAsset.objects.filter(pk=second.pk).update(
+                attributes={"name": "x.exe", "type": "application/x-msdownload"}
+            )
+        storage = MagicMock()
+        mock_s3_storage.return_value = storage
+        self.configure_storage(storage)
+        if reason == "copy_failed":
+            storage.copy_object.side_effect = lambda source, *args, **kwargs: (
+                None if source.endswith(".png") else {"CopyObjectResult": {}}
+            )
+        readable = (
+            patch(
+                "plane.bgtasks.copy_s3_object.can_read_file_asset",
+                side_effect=lambda user_id, asset: str(asset.id) != str(second.id),
+            )
+            if reason == "unreadable"
+            else nullcontext()
+        )
+        with (
+            readable,
+            patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}),
+            patch("plane.bgtasks.copy_s3_object.log") as log,
+        ):
+            copy_s3_objects_of_description_and_assets(
+                "ISSUE", issue.id, project.id, "test-workspace", create_user.id, max_copies=2
+            )
+
+        html = Issue.objects.get(id=issue.id).description_html
+        assert html.count("<image-component") == 1
+        assert str(second.id) not in html
+        assert str(file_asset.id) not in html
+        assert any("assets-dropped" in call.args[0] for call in log.warning.call_args_list)
+
+    @pytest.mark.django_db
     @patch("plane.bgtasks.copy_s3_object.S3Storage")
     def test_copy_assets_successful(
         self,
@@ -471,3 +521,50 @@ def test_drop_images_matches_any_spelling(src, helper):
     html = f'<p>keep</p><image-component src="{src}"></image-component>'
     assert helper(html, {ASSET_ID}) == "<p>keep</p>"
     assert helper(html, {ASSET_ID.upper()}) == "<p>keep</p>"
+
+
+TASK = "copy_s3_objects_of_description_and_assets"
+
+
+def _task_calls(tree):
+    """Calls of the task: direct, ``.delay``, ``.s``/``.si`` and ``.apply_async``."""
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
+        if name == TASK:
+            yield "call", node
+        elif isinstance(func, ast.Attribute) and func.attr in {"delay", "s", "si", "apply_async"}:
+            target = func.value
+            target_name = target.id if isinstance(target, ast.Name) else getattr(target, "attr", None)
+            if target_name == TASK:
+                yield func.attr, node
+
+
+@pytest.mark.unit
+def test_every_caller_passes_max_copies():
+    """No caller may queue the copy without a bound (FORK.md row 220).
+
+    TODO(next release): drop the task's compatibility path for tasks queued
+    without ``max_copies`` and make ``copy_assets`` refuse ``None``.
+    """
+    root = Path(__file__).resolve().parents[3]
+    found = []
+    for path in root.rglob("*.py"):
+        if "tests" in path.relative_to(root).parts:
+            continue
+        source = path.read_text(encoding="utf-8")
+        if TASK not in source:
+            continue
+        for kind, call in _task_calls(ast.parse(source, filename=str(path))):
+            where = f"{path.relative_to(root)}:{call.lineno}"
+            found.append(where)
+            if kind == "apply_async":
+                kwargs = next((k.value for k in call.keywords if k.arg == "kwargs"), None)
+                assert isinstance(kwargs, ast.Dict), f"{where}: apply_async needs a literal kwargs dict"
+                keys = {k.value for k in kwargs.keys if isinstance(k, ast.Constant)}
+                assert "max_copies" in keys, f"{where}: max_copies not passed"
+            else:
+                assert any(k.arg == "max_copies" for k in call.keywords), f"{where}: max_copies not passed"
+    assert found, "the scan found no caller; it is not looking where the callers are"

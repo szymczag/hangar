@@ -532,6 +532,50 @@ def test_an_unreadable_image_is_removed_rather_than_left_pointing_at_the_source(
 
 @pytest.mark.contract
 @pytest.mark.django_db
+def test_the_copy_cap_holds_inside_one_work_items_images(session_client, workspace, source_with_image, create_user):
+    """An item with more images than the cap left does not run past it (FORK.md row 220)."""
+    second_id = uuid.UUID("22222222-2222-2222-2222-222222222222")
+    issue = Issue.objects.get(project=source_with_image, name="Parent")
+    Issue.objects.filter(pk=issue.pk).update(
+        description_html=(
+            f'<p>see</p><image-component src="{ASSET_ID}"></image-component>'
+            f'<image-component src="{second_id}"></image-component>'
+        )
+    )
+    FileAsset.objects.create(
+        id=second_id,
+        attributes={"name": "second.png", "type": "image/png", "size": 100},
+        asset="source/second.png",
+        size=100,
+        entity_type=FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
+        issue=issue,
+        project=source_with_image,
+        workspace=workspace,
+        created_by=create_user,
+        is_uploaded=True,
+        upload_validation_version=UPLOAD_VALIDATION_VERSION,
+    )
+
+    copy_id = _duplicate(session_client, workspace, source_with_image).data["id"]
+    storage = _storage_mock()
+    with (
+        mock.patch("plane.ext.services.issue_description_copy.MAX_ASSET_COPIES", 1),
+        mock.patch("plane.ext.services.issue_description_copy.S3Storage", return_value=storage),
+        mock.patch("plane.ext.services.issue_description_copy.sync_with_external_service", return_value={}),
+    ):
+        job = _run_job(copy_id)
+
+    assert storage.copy_object.call_count == 1
+    copied = Issue.objects.get(project_id=copy_id, name="Parent")
+    assert copied.description_html.count("<image-component") == 1
+    assert str(ASSET_ID) not in copied.description_html
+    assert str(second_id) not in copied.description_html
+    assert FileAsset.objects.filter(project_id=copy_id, entity_type="ISSUE_DESCRIPTION").count() == 1
+    assert "work_items:assets-truncated" in job.skipped
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
 def test_running_the_pass_twice_does_not_copy_the_image_twice(session_client, workspace, source_with_image):
     """Object storage copies cannot be rolled back, so the pass asks the result."""
     copy_id = _duplicate(session_client, workspace, source_with_image).data["id"]

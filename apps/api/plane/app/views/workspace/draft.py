@@ -71,6 +71,10 @@ class DraftAlreadyMoved(Exception):
     """The draft was deleted (or moved by another request) while this one ran."""
 
 
+class DraftChanged(Exception):
+    """The draft was edited between the checks and the lock (FORK.md row 220)."""
+
+
 class WorkspaceDraftIssueViewSet(BaseViewSet):
     model = DraftIssue
 
@@ -321,6 +325,14 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
                 {"error": "Draft issue not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
+        except DraftChanged:
+            # The draft still exists, but the permission and cycle/module
+            # checks above were made against an older version of it. 404 would
+            # be false; the client reloads the draft and submits again.
+            return Response(
+                {"error": "The draft changed while it was being moved. Reload it and try again."},
+                status=status.HTTP_409_CONFLICT,
+            )
 
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
@@ -330,19 +342,32 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
         """The success branch of ``create_draft_to_issue``; runs in its transaction.
 
         Two requests for the same draft (a double submit) must not both create
-        a work item. The draft row is locked first and must still be live; a
-        second request waits on the lock and then finds it deleted. The final
-        soft delete also only takes a live draft and must take it, so a draft
-        deleted by any other path in between rolls the whole move back.
+        a work item. The draft row is locked and re-read first and must still
+        be live; a second request waits on the lock and then finds it deleted.
+        The checks made before the lock (project, permission, cycle and
+        modules) hold only for the version they read, so a draft whose project
+        or ``updated_at`` changed since is refused (409), and everything below
+        uses the locked row. The final soft delete also only takes a live draft
+        and must take it, so a draft deleted by any other path in between rolls
+        the whole move back.
+
+        ``FOR NO KEY UPDATE``, not ``FOR UPDATE``: the move never changes the
+        draft's key, and the stronger lock would also block the ``KEY SHARE``
+        lock that writing a row referencing the draft takes (a bulk asset bind
+        setting ``draft_issue_id``), which can deadlock against the rebinding
+        below.
         """
-        draft_id = draft_issue.pk
-        if (
-            not DraftIssue.all_objects.select_for_update()
-            .filter(pk=draft_id, deleted_at__isnull=True)
-            .values_list("pk", flat=True)
+        read = draft_issue
+        draft_issue = (
+            DraftIssue.all_objects.select_for_update(no_key=True)
+            .filter(pk=read.pk, created_by_id=read.created_by_id, deleted_at__isnull=True)
             .first()
-        ):
+        )
+        if draft_issue is None:
             raise DraftAlreadyMoved()
+        if draft_issue.project_id != read.project_id or draft_issue.updated_at != read.updated_at:
+            raise DraftChanged()
+        draft_id = draft_issue.pk
 
         serializer.save()
         created_issue_id = serializer.data.get("id", None)

@@ -121,8 +121,14 @@ def copy_descriptions(*, job, target_project, ids, tally) -> None:
             tally.note("work_items:assets-truncated")
             break
 
-        duplicated, unreadable = [], []
+        duplicated, unreadable, over_cap = [], [], []
         for asset_id in dict.fromkeys(asset_ids):
+            # The cap holds per image, not only per work item: one item with
+            # many images must not run past it (FORK.md row 220). Images over
+            # it are removed, not left pointing at the source.
+            if copied_assets >= MAX_ASSET_COPIES:
+                over_cap.append(asset_id)
+                continue
             original = copyable_asset(asset_id=asset_id, workspace=workspace, actor_id=job.initiated_by_id)
             if original is None:
                 unreadable.append(asset_id)
@@ -145,8 +151,10 @@ def copy_descriptions(*, job, target_project, ids, tally) -> None:
             copied_assets += 1
 
         updated_html = replace_asset_ids(target_html or "", IMAGE_TAG, duplicated)
-        updated_html = _drop_images(updated_html, set(unreadable))
+        updated_html = _drop_images(updated_html, set(unreadable) | set(over_cap))
         failed_assets += len(unreadable)
+        if over_cap:
+            tally.note("work_items:assets-truncated")
 
         fields = {
             "description_html": updated_html,
