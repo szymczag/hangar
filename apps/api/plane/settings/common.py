@@ -323,6 +323,15 @@ MIDDLEWARE = [
     "plane.middleware.logger.RequestLoggerMiddleware",
 ]
 
+# Per-client-address limits on sign-in, sign-up, magic links, password and email
+# changes (AUTHENTICATION_RATE_LIMIT), and on the God Mode second-factor steps.
+# Fork (see FORK.md row 220): validated like every rate below, so a malformed
+# value stops the API at startup instead of at the first sign-in.
+AUTHENTICATION_RATE_LIMIT = _rate_setting("AUTHENTICATION_RATE_LIMIT", "10/minute")
+ADMIN_WEBAUTHN_OPTIONS_RATE = _rate_setting("ADMIN_WEBAUTHN_OPTIONS_RATE", "10/minute")
+ADMIN_WEBAUTHN_VERIFY_RATE = _rate_setting("ADMIN_WEBAUTHN_VERIFY_RATE", "10/minute")
+ADMIN_WEBAUTHN_REGISTER_RATE = _rate_setting("ADMIN_WEBAUTHN_REGISTER_RATE", "10/minute")
+
 # Rest Framework settings
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework.authentication.SessionAuthentication",),
@@ -333,7 +342,7 @@ REST_FRAMEWORK = {
         # browsers behind one address -- the visual regression stack, a corporate
         # NAT -- exhausts thirty requests a minute and gets 429s that the web app
         # reports as "Hangar didn't start correctly".
-        "anon": os.environ.get("ANON_RATE_LIMIT", "30/minute"),
+        "anon": _rate_setting("ANON_RATE_LIMIT", "30/minute"),
         "asset_id": "5/minute",
         # Fork (see FORK.md rows 214 and 218): new file asset uploads per user,
         # one budget shared by every upload endpoint. A malformed value stops
@@ -342,10 +351,10 @@ REST_FRAMEWORK = {
         # Fork (see FORK.md row 218): page duplicate requests per user, on top of
         # the upload budget its images spend; bounds pages without images too.
         "page_duplicate": _rate_setting("PAGE_DUPLICATE_RATE_LIMIT", "30/minute"),
-        "runner_user_read": os.environ.get("RUNNER_API_USER_READ_RATE", "240/minute"),
-        "runner_user_mutation": os.environ.get("RUNNER_API_USER_MUTATION_RATE", "60/minute"),
-        "runner_read": os.environ.get("RUNNER_API_READ_RATE", "120/minute"),
-        "runner_mutation": os.environ.get("RUNNER_API_MUTATION_RATE", "30/minute"),
+        "runner_user_read": _rate_setting("RUNNER_API_USER_READ_RATE", "240/minute"),
+        "runner_user_mutation": _rate_setting("RUNNER_API_USER_MUTATION_RATE", "60/minute"),
+        "runner_read": _rate_setting("RUNNER_API_READ_RATE", "120/minute"),
+        "runner_mutation": _rate_setting("RUNNER_API_MUTATION_RATE", "30/minute"),
         "todoist_preview_user": TODOIST_IMPORT_PREVIEW_USER_RATE,
         "todoist_preview_workspace": TODOIST_IMPORT_PREVIEW_WORKSPACE_RATE,
         "todoist_execute_user": TODOIST_IMPORT_EXECUTE_USER_RATE,
@@ -364,15 +373,18 @@ REST_FRAMEWORK = {
 }
 
 # Number of reverse proxies in front of the API. DRF throttles use it to pick the
-# client IP from X-Forwarded-For. Unset keeps DRF's default (None).
+# client IP from X-Forwarded-For. Unset or empty keeps DRF's default (None).
+# Fork (see FORK.md row 220): any other value must be an integer from 0 to 10,
+# the Helm chart's bound; a typo stops startup rather than silently leaving every
+# per-address limit keyed on the client-written header.
 _num_proxies_raw = os.environ.get("NUM_PROXIES", "").strip()
-if _num_proxies_raw.isdecimal() and len(_num_proxies_raw) <= 3:
+if _num_proxies_raw:
+    if not (re.fullmatch(r"[0-9]{1,2}", _num_proxies_raw) and int(_num_proxies_raw) <= 10):
+        raise ImproperlyConfigured("NUM_PROXIES must be empty or an integer from 0 to 10")
     REST_FRAMEWORK["NUM_PROXIES"] = int(_num_proxies_raw)
-elif _num_proxies_raw:
-    _logger.warning("NUM_PROXIES: ignoring invalid value %r", _num_proxies_raw)
 
 # API key throttle rate (DRF SimpleRateThrottle format, e.g. "60/minute")
-API_KEY_RATE_LIMIT = os.environ.get("API_KEY_RATE_LIMIT", "60/minute")
+API_KEY_RATE_LIMIT = _rate_setting("API_KEY_RATE_LIMIT", "60/minute")
 
 # Django Auth Backend
 AUTHENTICATION_BACKENDS = ("django.contrib.auth.backends.ModelBackend",)  # default
@@ -409,6 +421,10 @@ else:
     CORS_ALLOW_ALL_ORIGINS = True
 
 CORS_ALLOW_HEADERS = [*default_headers, "X-API-Key"]
+# A cross-origin client can read only safelisted response headers. The web app
+# reads Retry-After on a 429 to tell an upload that has to wait from one too
+# large for the upload budget.
+CORS_EXPOSE_HEADERS = ["Retry-After"]
 
 # Application Settings
 WSGI_APPLICATION = "plane.wsgi.application"

@@ -11,6 +11,7 @@ them.
 
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -45,6 +46,13 @@ class TestMiddleware:
     def test_content_security_policy_middleware_is_installed(self):
         assert "plane.middleware.content_security_policy.ContentSecurityPolicyMiddleware" in common.MIDDLEWARE
         assert "plane.middleware.content_security_policy.ContentSecurityPolicyMiddleware" in settings.MIDDLEWARE
+
+
+class TestCorsExposeHeaders:
+    def test_retry_after_is_readable_cross_origin(self):
+        """The web app reads Retry-After on a 429 from the upload budget."""
+        assert "Retry-After" in common.CORS_EXPOSE_HEADERS
+        assert "Retry-After" in settings.CORS_EXPOSE_HEADERS
 
 
 class TestSecretKey:
@@ -158,3 +166,115 @@ class TestValidators:
     def test_the_rate_reaches_the_throttle_rates(self, name, scope, value, expected):
         loaded = _fresh_settings(["REST_FRAMEWORK"], **{name: value})
         assert loaded["REST_FRAMEWORK"]["DEFAULT_THROTTLE_RATES"][scope] == expected
+
+
+# Every operator-supplied DRF rate, the setting it lands in and its default.
+# `REST_FRAMEWORK.<scope>` names a DEFAULT_THROTTLE_RATES entry.
+OPERATOR_RATES = [
+    ("AUTHENTICATION_RATE_LIMIT", "AUTHENTICATION_RATE_LIMIT", "10/minute"),
+    ("ADMIN_WEBAUTHN_OPTIONS_RATE", "ADMIN_WEBAUTHN_OPTIONS_RATE", "10/minute"),
+    ("ADMIN_WEBAUTHN_VERIFY_RATE", "ADMIN_WEBAUTHN_VERIFY_RATE", "10/minute"),
+    ("ADMIN_WEBAUTHN_REGISTER_RATE", "ADMIN_WEBAUTHN_REGISTER_RATE", "10/minute"),
+    ("API_KEY_RATE_LIMIT", "API_KEY_RATE_LIMIT", "60/minute"),
+    ("ANON_RATE_LIMIT", "REST_FRAMEWORK.anon", "30/minute"),
+    ("ASSET_UPLOAD_RATE_LIMIT", "REST_FRAMEWORK.asset_upload", "60/minute"),
+    ("PAGE_DUPLICATE_RATE_LIMIT", "REST_FRAMEWORK.page_duplicate", "30/minute"),
+    ("RUNNER_API_USER_READ_RATE", "REST_FRAMEWORK.runner_user_read", "240/minute"),
+    ("RUNNER_API_USER_MUTATION_RATE", "REST_FRAMEWORK.runner_user_mutation", "60/minute"),
+    ("RUNNER_API_READ_RATE", "REST_FRAMEWORK.runner_read", "120/minute"),
+    ("RUNNER_API_MUTATION_RATE", "REST_FRAMEWORK.runner_mutation", "30/minute"),
+    ("CALENDAR_CAPACITY_USER_RATE", "CALENDAR_CAPACITY_USER_RATE", "20/minute"),
+    ("CALENDAR_CAPACITY_WORKSPACE_RATE", "CALENDAR_CAPACITY_WORKSPACE_RATE", "60/minute"),
+    ("TODOIST_IMPORT_PREVIEW_USER_RATE", "TODOIST_IMPORT_PREVIEW_USER_RATE", "10/minute"),
+    ("TODOIST_IMPORT_PREVIEW_WORKSPACE_RATE", "TODOIST_IMPORT_PREVIEW_WORKSPACE_RATE", "30/minute"),
+    ("TODOIST_IMPORT_EXECUTE_USER_RATE", "TODOIST_IMPORT_EXECUTE_USER_RATE", "3/hour"),
+    ("TODOIST_IMPORT_EXECUTE_WORKSPACE_RATE", "TODOIST_IMPORT_EXECUTE_WORKSPACE_RATE", "10/hour"),
+    ("PROJECT_DUPLICATE_USER_RATE", "PROJECT_DUPLICATE_USER_RATE", "10/hour"),
+    ("PROJECT_DUPLICATE_WORKSPACE_RATE", "PROJECT_DUPLICATE_WORKSPACE_RATE", "30/hour"),
+]
+
+
+# An environment read of a rate-like name: RATE or THROTTLE in it, or a _LIMIT suffix.
+RAW_RATE_READ = re.compile(
+    r"os\.(?:environ\.get\(|getenv\(|environ\[)\s*[\"']"
+    r"([A-Z0-9_]*(?:RATE|THROTTLE)[A-Z0-9_]*|[A-Z0-9_]*_LIMIT)[\"']"
+)
+
+
+def _loaded_rate(name, setting, value):
+    if setting.startswith("REST_FRAMEWORK."):
+        loaded = _fresh_settings(["REST_FRAMEWORK"], **{name: value})
+        return loaded["REST_FRAMEWORK"]["DEFAULT_THROTTLE_RATES"][setting.split(".", 1)[1]]
+    return _fresh_settings([setting], **{name: value})[setting]
+
+
+class TestOperatorRates:
+    """Every rate an operator can set is validated at startup (FORK.md row 220).
+
+    AUTHENTICATION_RATE_LIMIT, the God Mode second-factor rates, API_KEY_RATE_LIMIT,
+    ANON_RATE_LIMIT and the Runner rates were read raw: a malformed value
+    surfaced as a 500 on the first request the throttle saw, not at startup.
+    """
+
+    @pytest.mark.parametrize("name,setting,default", OPERATOR_RATES, ids=[row[0] for row in OPERATOR_RATES])
+    def test_the_default_is_kept(self, name, setting, default):
+        assert _loaded_rate(name, setting, None) == default
+
+    @pytest.mark.parametrize("name,setting,default", OPERATOR_RATES, ids=[row[0] for row in OPERATOR_RATES])
+    def test_a_drf_form_that_worked_raw_keeps_working(self, name, setting, default):
+        assert _loaded_rate(name, setting, " 25/min ") == "25/min"
+
+    @pytest.mark.parametrize("name,setting,default", OPERATOR_RATES, ids=[row[0] for row in OPERATOR_RATES])
+    def test_a_malformed_value_stops_startup(self, name, setting, default):
+        # "0/minute" reads as "off" to an operator; DRF would refuse every request.
+        with pytest.raises(subprocess.CalledProcessError) as raised:
+            _loaded_rate(name, setting, "0/minute")
+        assert "ImproperlyConfigured" in raised.value.stderr
+        assert name in raised.value.stderr
+
+    def test_no_rate_is_read_raw(self):
+        """A new rate must go through _rate_setting too.
+
+        Catches `os.environ.get(...)`, `os.getenv(...)` and `os.environ[...]` of
+        any name with RATE or THROTTLE in it or ending in _LIMIT, except the
+        limits below, which are not DRF rates.
+        """
+        import pathlib
+
+        not_rates = {
+            # Bytes, parsed with int() for the upload size limit.
+            "FILE_SIZE_LIMIT",
+        }
+        plane = pathlib.Path(common.BASE_DIR)
+        raw = RAW_RATE_READ
+        offenders = sorted(
+            f"{path.relative_to(plane)}: {match.group(1)}"
+            for path in plane.rglob("*.py")
+            if "tests" not in path.parts
+            for match in raw.finditer(path.read_text(encoding="utf-8"))
+            if match.group(1) not in not_rates
+        )
+        assert offenders == []
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            'os.environ.get("NEW_RATE", "1/minute")',
+            "os.getenv('OTHER_THROTTLE')",
+            'os.environ["SIGNUP_LIMIT"]',
+            'os.environ[ "X_RATE_LIMIT" ]',
+        ],
+    )
+    def test_the_raw_read_check_catches_each_form(self, line):
+        raw = RAW_RATE_READ
+        assert raw.search(line)
+
+    def test_the_throttles_use_the_validated_settings(self):
+        from plane.api.rate_limit import ApiKeyRateThrottle
+        from plane.authentication import rate_limit
+
+        assert rate_limit.AuthenticationThrottle.rate == settings.AUTHENTICATION_RATE_LIMIT
+        assert rate_limit.AdminWebAuthnOptionsThrottle.rate == settings.ADMIN_WEBAUTHN_OPTIONS_RATE
+        assert rate_limit.AdminWebAuthnVerifyThrottle.rate == settings.ADMIN_WEBAUTHN_VERIFY_RATE
+        assert rate_limit.AdminWebAuthnRegisterThrottle.rate == settings.ADMIN_WEBAUTHN_REGISTER_RATE
+        assert ApiKeyRateThrottle.rate == settings.API_KEY_RATE_LIMIT

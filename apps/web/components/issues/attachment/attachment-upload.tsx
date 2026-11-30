@@ -33,7 +33,11 @@ export const IssueAttachmentUpload = observer(function IssueAttachmentUpload(pro
       if (!currentFile || !workspaceSlug) return;
 
       setIsLoading(true);
-      attachmentOperations.create(currentFile).finally(() => setIsLoading(false));
+      // create() shows the error toast.
+      attachmentOperations
+        .create(currentFile)
+        .catch(() => undefined)
+        .finally(() => setIsLoading(false));
     },
     [attachmentOperations, workspaceSlug]
   );

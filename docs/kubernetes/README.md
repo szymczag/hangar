@@ -260,8 +260,9 @@ and [operations runbook](operations.md#operate-todoist-imports).
 
 ## Client IP and rate limiting
 
-The API throttles anonymous sign-in, sign-up, and magic-link requests per client
-IP, which it reads from `X-Forwarded-For`. Set `application.numProxies` to the
+The API throttles unauthenticated requests, sign-in, sign-up, magic-link, password
+and email change requests, and the God Mode second factor per client IP, which
+it reads from `X-Forwarded-For`. Set `application.numProxies` to the
 number of proxies that append to that header: `1` when clients reach the
 ingress controller or Gateway directly, plus one for each HTTP load balancer or
 CDN in front of it. The chart renders it as `NUM_PROXIES` in the API ConfigMap.

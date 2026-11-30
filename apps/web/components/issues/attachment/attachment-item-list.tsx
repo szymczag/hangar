@@ -76,13 +76,8 @@ export const IssueAttachmentItemList = observer(function IssueAttachmentItemList
 
         setIsUploading(true);
         createAttachment(currentFile)
-          .catch(() => {
-            setToast({
-              type: "error",
-              title: t("toast.error"),
-              message: t("attachment.error"),
-            });
-          })
+          // create() shows the error toast; a second one here contradicted it.
+          .catch(() => undefined)
           .finally(() => {
             handleFetchPropertyActivities();
             setIsUploading(false);

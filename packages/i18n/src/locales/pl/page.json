@@ -120,6 +120,9 @@
       "label": "Usuń z kolekcji",
       "success_message": "Strona została usunięta z kolekcji.",
       "error_message": "Nie udało się usunąć strony z kolekcji. Spróbuj ponownie."
+    },
+    "duplicate": {
+      "too_many_images": "Ta strona zawiera więcej obrazów, niż można skopiować naraz. Należy poprosić administratora o zwiększenie limitu przesyłania lub usunąć część obrazów."
     }
   },
   "page_content_limit_banner": {

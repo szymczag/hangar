@@ -120,6 +120,9 @@
       "label": "Aus Sammlung entfernen",
       "success_message": "Seite aus Sammlung entfernt.",
       "error_message": "Die Seite konnte nicht aus der Sammlung entfernt werden. Bitte versuchen Sie es erneut."
+    },
+    "duplicate": {
+      "too_many_images": "Diese Seite enthält mehr Bilder, als auf einmal kopiert werden können. Bitten Sie einen Administrator, das Upload-Limit zu erhöhen, oder entfernen Sie einige Bilder."
     }
   },
   "page_content_limit_banner": {

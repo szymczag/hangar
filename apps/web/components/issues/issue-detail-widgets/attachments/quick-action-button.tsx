@@ -63,13 +63,8 @@ export const IssueAttachmentActionButton = observer(function IssueAttachmentActi
         setIsLoading(true);
         attachmentOperations
           .create(currentFile)
-          .catch(() => {
-            setToast({
-              type: "error",
-              title: "Error!",
-              message: "File could not be attached. Try uploading again.",
-            });
-          })
+          // create() shows the error toast; a second one here contradicted it.
+          .catch(() => undefined)
           .finally(() => {
             handleFetchPropertyActivities();
             setLastWidgetAction("attachments");
