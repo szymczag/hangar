@@ -180,9 +180,10 @@ accepted values are those the security item above lists.
   `HANGAR_SPACE_FRAME_ANCESTORS="'self' https://intranet.example.com"`.
   Compose reads `plane.env` as an env file, and `setup.sh` and `swarm.sh` also
   read it as shell. Without the double quotes, the single quotes around
-  `'self'` and `'none'` are lost, and a list with a space in it is cut short or
-  misread: `'none'` then reaches the space server as an invalid `none`, which
-  falls back to `'self'`.
+  `'self'` and `'none'` are lost, and in a list with a space in it the text
+  after the first space is cut off; when `setup.sh` and `swarm.sh` read the
+  file as shell, they try to run that text as a command. `'none'` then reaches
+  the space server as an invalid `none`, which falls back to `'self'`.
 - The value must not contain `$`, a backtick or `\`, which both readers would
   expand or interpret. A valid value never needs them.
 - A wildcard over a public suffix, such as `*.github.io` or `*.co.uk`, lets
@@ -250,9 +251,10 @@ code, compared with `0.7.0`:
 each names (`SCRIPT_RELEASE`), which the release workflow writes into them.
 The in-app release notes in the web app name this release.
 
-Of the application code, compared with `0.8.0-rc.1`, only `web` changes, with
-the draft move to a project and its translations. The `space`, `admin`,
-`live`, `api` and `proxy` code is unchanged since `0.8.0-rc.1`. The Compose
+Of the application code, compared with `0.8.0-rc.1`, only `web` changes in
+behaviour, with the draft move to a project; its new translations also ship in
+the shared translation files of `space` and `admin`. The `live`, `api` and
+`proxy` code is unchanged since `0.8.0-rc.1`. The Compose
 file and `variables.env` change as described above.
 
 Before you upgrade, check the list of sites that may embed your boards, as the

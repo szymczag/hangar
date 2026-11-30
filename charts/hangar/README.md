@@ -73,8 +73,10 @@ turns off explicitly the uvicorn and gunicorn access logs that earlier releases
 left configured, keeps pending images visible only to their uploader until
 they are bound, no longer lets the bulk endpoint move an image between work
 items or drafts, and limits uploads per user. Compared with `0.8.0-rc.1`, the
-chart is unchanged and only the `web` image carries a code change, the draft
-move. `0.7.0` is the previous stable release and the supported rollback
+chart is unchanged and only the `web` image changes in behaviour, with the
+draft move to a project; its new translations also ship in the shared
+translation files of the `space` and `admin` images. The `live`, `api` and
+`proxy` code is unchanged since `0.8.0-rc.1`. `0.7.0` is the previous stable release and the supported rollback
 target; rolling back to it needs no schema change and no values change, but
 brings back the previous Spaces headers and embedding rules, copy buttons that
 do nothing over plain http, the `api` logs with query strings, password-reset

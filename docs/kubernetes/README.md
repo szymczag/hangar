@@ -534,10 +534,11 @@ describes. Check that value first if you set it, then upgrade from 0.7.0 with
 release rebuilds all its images, so every image digest changes. Compared with
 0.7.0, the images carry what the 0.8.0-rc.1 paragraph below describes.
 Compared with 0.8.0-rc.1, the chart is unchanged and only the `web` image
-carries a code change: moving a workspace draft to a project works again, the
+changes in behaviour: moving a workspace draft to a project works again, the
 property values entered in the move dialog are saved on the new work item, and
-saving a draft warns that drafts do not keep work item properties. The
-`space`, `admin`, `live`, `api` and `proxy` code is unchanged since
+saving a draft warns that drafts do not keep work item properties. Its new
+translations also ship in the shared translation files of the `space` and
+`admin` images. The `live`, `api` and `proxy` code is unchanged since
 0.8.0-rc.1. The other change since 0.8.0-rc.1 concerns Docker Compose and
 Docker Swarm only: their `space` service now receives
 `HANGAR_SPACE_FRAME_ANCESTORS` from `plane.env`; the chart keeps setting it from
