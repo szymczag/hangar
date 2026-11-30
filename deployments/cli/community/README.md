@@ -301,11 +301,45 @@ There are many other settings you can play with. We suggest you also set up emai
 
 #### Client IP and rate limiting behind proxies
 
-Some endpoints are rate-limited per client IP. Two settings in `plane.env` control how that IP is determined:
+Every per-address limit keys on the client address the API reads from
+`X-Forwarded-For`: the anonymous limit on unauthenticated API requests (30 a
+minute), `AUTHENTICATION_RATE_LIMIT` on sign-in, sign-up, magic links and
+password and email changes, and the God Mode second-factor limits.
+`NUM_PROXIES` in `plane.env` tells the API how many proxies appended to that
+header, and the API takes the address that many entries from its end. It must
+match the chain of HTTP proxies in front of the API:
 
-- **Hangar directly on the internet behind the bundled proxy:** set `TRUSTED_PROXIES=private_ranges` (or your load balancer's ranges) and `NUM_PROXIES=1`.
-- **Behind an additional load balancer or CDN:** add its ranges to `TRUSTED_PROXIES` (space-separated, e.g. `TRUSTED_PROXIES=private_ranges 203.0.113.0/24`) and raise `NUM_PROXIES` by one per extra hop (e.g. `NUM_PROXIES=2`).
-- **Leaving `NUM_PROXIES` empty and `TRUSTED_PROXIES` at its default (`0.0.0.0/0`)** keeps the current behaviour.
+- **Clients reach the bundled proxy directly**, or through a port forward or
+  layer-4 load balancer that adds no HTTP headers: `NUM_PROXIES=1`. The API
+  then uses the address the bundled proxy saw. `TRUSTED_PROXIES=private_ranges`
+  also stops the bundled proxy passing on a header a client wrote.
+- **An HTTP load balancer, reverse proxy or CDN in front of the bundled
+  proxy:** add its ranges to `TRUSTED_PROXIES` (space-separated, e.g.
+  `TRUSTED_PROXIES=private_ranges 203.0.113.0/24`) so the bundled proxy keeps
+  the address it forwarded, and add one to `NUM_PROXIES` per such hop (e.g.
+  `NUM_PROXIES=2`). Each hop must append to `X-Forwarded-For`.
+
+What goes wrong when it does not match:
+
+- **Empty (the default):** the whole header is the client identity. The
+  bundled proxy trusts every IPv4 peer by default (`TRUSTED_PROXIES` is
+  `0.0.0.0/0`) and appends to the header the client sent, so a client that
+  sends a different `X-Forwarded-For` with each request gets a fresh budget
+  each time and is never limited, including on sign-in.
+- **Too low** (for example `1` behind another HTTP proxy): every client is
+  keyed on that proxy's address and shares one budget, so ten sign-ins a
+  minute across the whole instance lock everyone out, and the anonymous limit
+  makes the web app report that Hangar did not start correctly.
+- **Too high:** the entry the API takes is one the client wrote, so the
+  client chooses its key again.
+
+The Compose file keeps `NUM_PROXIES` empty because only the operator knows
+what sits in front of the bundled proxy: with `SITE_ADDRESS` at its default
+`:80`, TLS is usually terminated by a proxy in front, and a default of `1`
+would put every user behind it on one budget. Set it when you install or
+upgrade. Docker Swarm deploys the same file and reads the same `plane.env`;
+the proxy publishes its ports in `host` mode, so it sees the client's address
+rather than the routing mesh's.
 
 `AUTHENTICATION_RATE_LIMIT` (default `10/minute`) is the per-IP limit for the
 anonymous sign-in, sign-up and magic-link endpoints and for the signed-in
@@ -319,8 +353,12 @@ the app, the public board or the API) spends the same budget, a duplicated page
 spends one per image it embeds (a page with more images than the whole budget
 is refused), and the request over the budget gets 429. Finishing, reading and
 deleting an upload are not counted. `PAGE_DUPLICATE_RATE_LIMIT` (default
-`30/minute`) also limits page duplicate requests per user. Both take DRF's
-`<count>/<period>` format, and a malformed value stops the API at startup.
+`30/minute`) also limits page duplicate requests per user. Every rate variable
+takes DRF's `<count>/<period>` format (a count of at least one; the period is
+read by its first letter, so `10/m`, `10/min` and `10/minute` are the same),
+and a malformed value, `0/minute` included, stops the API at startup. Up to
+Hangar 0.8.0, `AUTHENTICATION_RATE_LIMIT` and `API_KEY_RATE_LIMIT` were read
+unchecked, and a malformed value broke the requests they limit instead.
 
 Restart the services after changing these values.
 

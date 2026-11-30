@@ -101,9 +101,13 @@ Coordinate the ingress controller's request-body limit with
 
 ### Client IP for rate limits
 
-The API's per-IP throttles (anonymous sign-in, sign-up, and magic-link requests)
-pick the client address from `X-Forwarded-For`. `application.numProxies` renders
-as `NUM_PROXIES` and tells them how many trusted proxies appended to that header:
+Every per-address throttle of the API picks the client address from
+`X-Forwarded-For`: the anonymous limit on unauthenticated API requests,
+`AUTHENTICATION_RATE_LIMIT` on sign-in, sign-up, magic-link, password and email
+change requests, and the God Mode second-factor limits. `application.numProxies`
+renders as `NUM_PROXIES` and tells them how many trusted proxies appended to
+that header. The chart cannot know the chain in front of the controller, so it
+leaves the value unset and it must be set to match:
 
 - `null` (default) keeps the API default: the whole header is the client
   identity. Behind a controller or load balancer that appends to a
@@ -118,7 +122,8 @@ as `NUM_PROXIES` and tells them how many trusted proxies appended to that header
   controller's for every request; avoid it unless the API is never behind a proxy.
 
 Too high a value lets a client choose its throttle identity again; too low a
-value throttles every user behind the same edge proxy together. The controller
+value throttles every user behind the same edge proxy together, so a few failed
+sign-ins anywhere lock everyone out of signing in for the rest of the minute. The controller
 must see the real client address: with a layer-4 load balancer, use
 `externalTrafficPolicy: Local` or the PROXY protocol on the controller Service.
 The value affects rate limiting only; audit logs and login records keep their
