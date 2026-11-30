@@ -600,3 +600,46 @@ def test_the_images_are_left_alone_when_nobody_can_be_authorised(session_client,
     storage.return_value.copy_object.assert_not_called()
     assert "work_items:assets-no-initiator" in job.skipped
     assert job.status == ProjectCopyJob.Status.COMPLETED
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_a_retry_through_the_endpoint_makes_no_second_copy_of_a_copied_image(
+    session_client, workspace, source_with_image
+):
+    """The retry endpoint spends no upload budget (FORK.md row 218), so it must
+    store nothing the failed run already stored."""
+    copy_id = _duplicate(session_client, workspace, source_with_image).data["id"]
+    first = _storage_mock()
+    with (
+        mock.patch("plane.ext.services.issue_description_copy.S3Storage", return_value=first),
+        mock.patch(
+            "plane.ext.services.issue_description_copy.sync_with_external_service",
+            return_value={"description_json": {}, "description_binary": "AAEC"},
+        ),
+    ):
+        _run_job(copy_id)
+    assert first.copy_object.call_count == 1
+    copied = FileAsset.objects.get(project_id=copy_id, entity_type="ISSUE_DESCRIPTION")
+
+    # The run failed after its images were stored.
+    ProjectCopyJob.objects.filter(target_project_id=copy_id).update(status=ProjectCopyJob.Status.FAILED)
+
+    retry = _storage_mock()
+    with (
+        mock.patch("plane.ext.views.project_copy.copy_project_work_items.delay", side_effect=copy_project_work_items),
+        mock.patch("plane.ext.services.issue_description_copy.S3Storage", return_value=retry),
+        mock.patch(
+            "plane.ext.services.issue_description_copy.sync_with_external_service",
+            return_value={"description_json": {}, "description_binary": "AAEC"},
+        ),
+    ):
+        response = session_client.post(f"/api/workspaces/{workspace.slug}/projects/{copy_id}/copy-status/retry/")
+
+    assert response.status_code == status.HTTP_200_OK, response.data
+    assert ProjectCopyJob.objects.get(target_project_id=copy_id).status in (
+        ProjectCopyJob.Status.COMPLETED,
+        ProjectCopyJob.Status.COMPLETED_WITH_ERRORS,
+    )
+    retry.copy_object.assert_not_called()
+    assert list(FileAsset.objects.filter(project_id=copy_id, entity_type="ISSUE_DESCRIPTION")) == [copied]

@@ -3,6 +3,7 @@
 # See the LICENSE file for details.
 
 # Python imports
+import logging
 import uuid
 import base64
 import requests
@@ -24,6 +25,8 @@ from plane.utils.file_asset_upload import (
     UploadError,
     validate_upload_metadata,
 )
+
+log = logging.getLogger(__name__)
 
 
 def get_entity_id_field(entity_type, entity_id):
@@ -118,7 +121,14 @@ def sync_with_external_service(entity_name, description_html):
     return {}
 
 
-def copy_assets(entity, entity_identifier, project_id, asset_ids, user_id):
+def copy_assets(entity, entity_identifier, project_id, asset_ids, user_id, max_copies=None, truncated=None):
+    """Copy the readable description assets ``asset_ids`` onto ``entity``.
+
+    ``max_copies`` bounds the files stored: the request that queued the copy
+    was charged for that many (fork, FORK.md row 218), and the description is
+    re-read here, so it may have gained images since. Assets left uncopied by
+    the bound are appended to ``truncated`` when a list is given.
+    """
     duplicated_assets = []
     workspace = entity.workspace
     storage = S3Storage()
@@ -137,6 +147,10 @@ def copy_assets(entity, entity_identifier, project_id, asset_ids, user_id):
     )
 
     for original_asset in original_assets:
+        if max_copies is not None and len(duplicated_assets) >= max_copies:
+            if truncated is not None:
+                truncated.append(str(original_asset.id))
+            continue
         if not can_read_file_asset(user_id=user_id, asset=original_asset):
             continue
         try:
@@ -208,8 +222,26 @@ def copy_assets(entity, entity_identifier, project_id, asset_ids, user_id):
     return duplicated_assets
 
 
+def drop_images(html, asset_ids, tag="image-component"):
+    """Remove the elements of assets that were not copied.
+
+    Same rule as the work item copy (``plane.ext.services.issue_description_copy``):
+    an element left pointing at the source's asset is not this copy's file, and
+    a missing image is clearer than one that silently shares another record's.
+    """
+    if not asset_ids:
+        return html
+    soup = BeautifulSoup(html, "html.parser")
+    for element in soup.find_all(tag):
+        if element.get("src") in asset_ids:
+            element.decompose()
+    return str(soup)
+
+
 @shared_task
-def copy_s3_objects_of_description_and_assets(entity_name, entity_identifier, project_id, slug, user_id):
+def copy_s3_objects_of_description_and_assets(
+    entity_name, entity_identifier, project_id, slug, user_id, max_copies=None
+):
     """
     Step 1: Extract asset ids from the description_html of the entity
     Step 2: Duplicate the assets
@@ -225,7 +257,27 @@ def copy_s3_objects_of_description_and_assets(entity_name, entity_identifier, pr
         entity = model_class.objects.get(id=entity_identifier)
         asset_ids = extract_asset_ids(entity.description_html, "image-component")
 
-        duplicated_assets = copy_assets(entity, entity_identifier, project_id, asset_ids, user_id)
+        truncated = []
+        duplicated_assets = copy_assets(
+            entity,
+            entity_identifier,
+            project_id,
+            asset_ids,
+            user_id,
+            max_copies=max_copies,
+            truncated=truncated,
+        )
+        if truncated:
+            # The description gained images after the request was charged.
+            # Mirrors `work_items:assets-truncated` in the work item copy.
+            log.warning(
+                "%s:assets-truncated %s copied %d, left %d uncopied",
+                entity_name.lower(),
+                entity_identifier,
+                len(duplicated_assets),
+                len(truncated),
+            )
+            entity.description_html = drop_images(entity.description_html or "", set(truncated))
 
         updated_html = update_description(entity, duplicated_assets, "image-component")
 

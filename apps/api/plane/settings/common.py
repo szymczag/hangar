@@ -43,8 +43,16 @@ def _bounded_integer_setting(name: str, default: int, minimum: int, maximum: int
 
 
 def _rate_setting(name: str, default: str) -> str:
-    value = os.environ.get(name, default)
-    if re.fullmatch(r"[1-9][0-9]*/(second|minute|hour|day)", value) is None:
+    """A DRF throttle rate, refused at startup when DRF could not use it.
+
+    Accepts what DRF's ``parse_rate`` accepts for a sensible rate: a count of at
+    least one and a period DRF reads by its first letter (``s``, ``m``, ``h`` or
+    ``d``: ``60/m``, ``60/min``, ``60/minutes``), with surrounding whitespace.
+    Values read raw before this check existed keep working.
+    """
+    value = os.environ.get(name, default).strip()
+    match = re.fullmatch(r"([0-9]+)/([smhd][A-Za-z]*)", value)
+    if match is None or int(match.group(1)) < 1:
         raise ImproperlyConfigured(f"{name} must use DRF rate syntax such as '10/minute'")
     return value
 
@@ -327,8 +335,13 @@ REST_FRAMEWORK = {
         # reports as "Hangar didn't start correctly".
         "anon": os.environ.get("ANON_RATE_LIMIT", "30/minute"),
         "asset_id": "5/minute",
-        # Fork (see FORK.md row 214): new project asset uploads per user.
-        "asset_upload": os.environ.get("ASSET_UPLOAD_RATE_LIMIT", "60/minute"),
+        # Fork (see FORK.md rows 214 and 218): new file asset uploads per user,
+        # one budget shared by every upload endpoint. A malformed value stops
+        # the API at startup rather than at the first upload.
+        "asset_upload": _rate_setting("ASSET_UPLOAD_RATE_LIMIT", "60/minute"),
+        # Fork (see FORK.md row 218): page duplicate requests per user, on top of
+        # the upload budget its images spend; bounds pages without images too.
+        "page_duplicate": _rate_setting("PAGE_DUPLICATE_RATE_LIMIT", "30/minute"),
         "runner_user_read": os.environ.get("RUNNER_API_USER_READ_RATE", "240/minute"),
         "runner_user_mutation": os.environ.get("RUNNER_API_USER_MUTATION_RATE", "60/minute"),
         "runner_read": os.environ.get("RUNNER_API_READ_RATE", "120/minute"),

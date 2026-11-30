@@ -26,6 +26,7 @@ from plane.db.models import (
 )
 from plane.app.serializers import FileAssetSerializer
 from plane.settings.storage import S3Storage
+from plane.throttles.asset import AssetUploadThrottleMixin
 from plane.utils.file_asset_upload import (
     UploadError,
     save_validated_multipart_asset,
@@ -152,7 +153,7 @@ def _unexpected_legacy_fields(request, allowed_fields):
     return set(request.data) - set(allowed_fields)
 
 
-class FileAssetEndpoint(BaseAPIView):
+class FileAssetEndpoint(AssetUploadThrottleMixin, BaseAPIView):
     parser_classes = (MultiPartParser, FormParser, JSONParser)
     permission_classes = [IsAuthenticated, WorkspaceMemberPermission]
 
@@ -286,7 +287,7 @@ class FileAssetViewSet(BaseViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class UserAssetsEndpoint(BaseAPIView):
+class UserAssetsEndpoint(AssetUploadThrottleMixin, BaseAPIView):
     parser_classes = (MultiPartParser, FormParser)
 
     def get(self, request, asset_key):
