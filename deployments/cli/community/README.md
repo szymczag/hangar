@@ -369,6 +369,31 @@ are refused. Up to Hangar 0.8.0, `AUTHENTICATION_RATE_LIMIT`,
 `RUNNER_API_*_RATE` variables were read unchecked, and a malformed value broke
 the requests they limit instead.
 
+Three budgets limit sign-in per submitted email, on top of the per-IP limit and
+whichever address the attempts come from: `ACCOUNT_SIGNIN_RATE_LIMIT` (default
+`20/hour`) for password sign-in and sign-up, `ACCOUNT_MAGIC_RATE_LIMIT`
+(default `30/hour`) for magic codes, and `ADMIN_SIGNIN_RATE_LIMIT` (default
+`10/hour`) for the God Mode sign-in, which the app never spends. Each counts an
+email that has no account the same as one that has, refuses with the same
+`RATE_LIMIT_EXCEEDED` as the per-IP limit, and is not reset by a successful
+sign-in or a password reset. They take DRF's format and stop the API at startup
+when malformed. Every API container must share one `SECRET_KEY`. To clear one
+email's budgets, for example an administrator locked out of God Mode:
+
+```sh
+docker compose exec api python manage.py clear_signin_budget admin@example.com --scope admin
+```
+
+Clearing is temporary relief while someone keeps trying: to keep a God Mode
+lockout from returning, allow only your administrators' networks to reach
+`/god-mode/` and `/api/instances/admins/` in the proxy or firewall in front of
+Hangar. Match the TCP peer address (`remote_ip` in Caddy), or a forwarded address
+only when `TRUSTED_PROXIES` lists exactly the real proxies, and match the
+decoded, normalised path prefix. The per-IP limit is only as good as `NUM_PROXIES`: while it is empty the API
+logs a `SECURITY:` warning at startup. See
+[docs/sign-in-rate-limits.md](../../../docs/sign-in-rate-limits.md) for the rules
+and the cost of a per-account budget.
+
 Restart the services after changing these values.
 
 #### API worker processes

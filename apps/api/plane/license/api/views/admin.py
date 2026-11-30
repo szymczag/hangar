@@ -32,7 +32,7 @@ from plane.db.models import User, Profile
 from plane.utils.cache import cache_response, invalidate_cache
 from django.conf import settings
 
-from plane.authentication.rate_limit import authentication_throttle_allows
+from plane.authentication.rate_limit import throttle_admin_redirect
 from plane.ext.auth.webauthn import enrollment, pending
 from plane.utils.exception_logger import log_exception
 from plane.authentication.utils.login import user_login
@@ -94,32 +94,19 @@ class InstanceAdminEndpoint(BaseAPIView):
 class InstanceAdminSignUpEndpoint(View):
     permission_classes = [AllowAny]
 
+    # Refuse when this client is guessing too fast.
+    # The console carries instance-wide authority and a pinned domain does
+    # not cover it, because it checks the password directly instead of going
+    # through the provider adapters. That is deliberate — it is what keeps an
+    # administrator from pinning themselves out of the recovery path — so the
+    # password has to be rate limited here. This endpoint is a plain Django View, so the
+    # framework's default throttle does not apply and the limit has to be
+    # applied here, as the application sign-in routes already do.
+    # Fork (see FORK.md): and per submitted account, on God Mode's own budget,
+    # so a client that varies its address still meets one.
     @invalidate_cache(path="/api/instances/", user=False)
-    def _throttled(self, request):
-        """Refuse when this client is guessing too fast.
-
-        The console carries instance-wide authority and a pinned domain does
-        not cover it, because it checks the password directly instead of going
-        through the provider adapters. That is deliberate — it is what keeps an
-        administrator from pinning themselves out of the recovery path — so the
-        password has to be rate limited here. This endpoint is a plain Django View, so the
-        framework's default throttle does not apply and the limit has to be
-        applied here, as the application sign-in routes already do.
-        """
-        if authentication_throttle_allows(request):
-            return None
-        exc = AuthenticationException(
-            error_code=AUTHENTICATION_ERROR_CODES["RATE_LIMIT_EXCEEDED"],
-            error_message="RATE_LIMIT_EXCEEDED",
-        )
-        url = urljoin(base_host(request=request, is_admin=True), "?" + urlencode(exc.get_error_dict()))
-        return HttpResponseRedirect(url)
-
+    @throttle_admin_redirect
     def post(self, request):
-        throttled = self._throttled(request)
-        if throttled is not None:
-            return throttled
-
         # Check instance first (outside the transaction — no need to lock yet)
         instance = Instance.objects.first()
         if instance is None:
@@ -304,32 +291,19 @@ class InstanceAdminSignUpEndpoint(View):
 class InstanceAdminSignInEndpoint(View):
     permission_classes = [AllowAny]
 
+    # Refuse when this client is guessing too fast.
+    # The console carries instance-wide authority and a pinned domain does
+    # not cover it, because it checks the password directly instead of going
+    # through the provider adapters. That is deliberate — it is what keeps an
+    # administrator from pinning themselves out of the recovery path — so the
+    # password has to be rate limited here. This endpoint is a plain Django View, so the
+    # framework's default throttle does not apply and the limit has to be
+    # applied here, as the application sign-in routes already do.
+    # Fork (see FORK.md): and per submitted account, on God Mode's own budget,
+    # so a client that varies its address still meets one.
     @invalidate_cache(path="/api/instances/", user=False)
-    def _throttled(self, request):
-        """Refuse when this client is guessing too fast.
-
-        The console carries instance-wide authority and a pinned domain does
-        not cover it, because it checks the password directly instead of going
-        through the provider adapters. That is deliberate — it is what keeps an
-        administrator from pinning themselves out of the recovery path — so the
-        password has to be rate limited here. This endpoint is a plain Django View, so the
-        framework's default throttle does not apply and the limit has to be
-        applied here, as the application sign-in routes already do.
-        """
-        if authentication_throttle_allows(request):
-            return None
-        exc = AuthenticationException(
-            error_code=AUTHENTICATION_ERROR_CODES["RATE_LIMIT_EXCEEDED"],
-            error_message="RATE_LIMIT_EXCEEDED",
-        )
-        url = urljoin(base_host(request=request, is_admin=True), "?" + urlencode(exc.get_error_dict()))
-        return HttpResponseRedirect(url)
-
+    @throttle_admin_redirect
     def post(self, request):
-        throttled = self._throttled(request)
-        if throttled is not None:
-            return throttled
-
         # Check instance first
         instance = Instance.objects.first()
         if instance is None:

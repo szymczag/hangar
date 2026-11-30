@@ -28,6 +28,7 @@ from plane.authentication.adapter.error import (
 )
 from plane.authentication.rate_limit import (
     AuthenticationThrottle,
+    throttle_account_budget,
     throttle_auth_redirect,
 )
 from plane.utils.path_validator import get_safe_redirect_url
@@ -38,6 +39,9 @@ class MagicGenerateEndpoint(APIView):
 
     throttle_classes = [AuthenticationThrottle]
 
+    # Fork (see FORK.md): the per-account magic-code budget, after the
+    # per-address throttle above and before anything reads the account.
+    @throttle_account_budget("magic")
     def post(self, request):
         # Check if instance is configured
         instance = Instance.objects.first()
@@ -66,7 +70,7 @@ class MagicGenerateEndpoint(APIView):
 
 
 class MagicSignInEndpoint(View):
-    @throttle_auth_redirect(is_app=True)
+    @throttle_auth_redirect(is_app=True, budget="magic")
     def post(self, request):
         # set the referer as session to redirect after login
         code = request.POST.get("code", "").strip()
@@ -138,7 +142,7 @@ class MagicSignInEndpoint(View):
 
 
 class MagicSignUpEndpoint(View):
-    @throttle_auth_redirect(is_app=True)
+    @throttle_auth_redirect(is_app=True, budget="magic")
     def post(self, request):
         # set the referer as session to redirect after login
         code = request.POST.get("code", "").strip()

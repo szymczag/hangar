@@ -138,3 +138,7 @@ LOGGING = {
         "gunicorn.access": {"handlers": [], "level": "CRITICAL", "propagate": False},
     },
 }
+
+# Fork (see FORK.md): say at startup when the per-address sign-in limit can be
+# sidestepped. The check sits beside the NUM_PROXIES validation in common.py.
+warn_if_num_proxies_unset()  # noqa: F405

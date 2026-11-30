@@ -160,6 +160,15 @@ TODOIST_IMPORT_EXECUTE_WORKSPACE_RATE = _rate_setting("TODOIST_IMPORT_EXECUTE_WO
 # construction does not throttle an authenticated caller.
 PROJECT_DUPLICATE_USER_RATE = _rate_setting("PROJECT_DUPLICATE_USER_RATE", "10/hour")
 PROJECT_DUPLICATE_WORKSPACE_RATE = _rate_setting("PROJECT_DUPLICATE_WORKSPACE_RATE", "30/hour")
+
+# Fork (see FORK.md): attempts per submitted email
+# (plane.authentication.account_throttle), on top of the per-address
+# AUTHENTICATION_RATE_LIMIT, which X-Forwarded-For decides unless NUM_PROXIES is
+# set. Separate budgets, so exhausting one never locks another: password sign-in
+# and sign-up, magic codes, and the God Mode console.
+ACCOUNT_SIGNIN_RATE_LIMIT = _rate_setting("ACCOUNT_SIGNIN_RATE_LIMIT", "20/hour")
+ACCOUNT_MAGIC_RATE_LIMIT = _rate_setting("ACCOUNT_MAGIC_RATE_LIMIT", "30/hour")
+ADMIN_SIGNIN_RATE_LIMIT = _rate_setting("ADMIN_SIGNIN_RATE_LIMIT", "10/hour")
 TODOIST_IMPORT_WORKER_CONCURRENCY = _bounded_integer_setting("TODOIST_IMPORT_WORKER_CONCURRENCY", 2, 1, 32)
 TODOIST_IMPORT_WORKER_PREFETCH_MULTIPLIER = _bounded_integer_setting(
     "TODOIST_IMPORT_WORKER_PREFETCH_MULTIPLIER", 1, 1, 4
@@ -382,6 +391,28 @@ if _num_proxies_raw:
     if not (re.fullmatch(r"[0-9]{1,2}", _num_proxies_raw) and int(_num_proxies_raw) <= 10):
         raise ImproperlyConfigured("NUM_PROXIES must be empty or an integer from 0 to 10")
     REST_FRAMEWORK["NUM_PROXIES"] = int(_num_proxies_raw)
+
+
+def warn_if_num_proxies_unset():
+    """Fork (see FORK.md row 223): name the sign-in exposure of an unset NUM_PROXIES.
+
+    plane.settings.production calls this once at startup. An invalid value has
+    already stopped startup above; this changes nothing, because the right value
+    depends on the proxies in front of the deployment and a wrong one would key
+    every client on one proxy's address.
+    """
+    if _num_proxies_raw:
+        return
+    _logger.warning(
+        "SECURITY: NUM_PROXIES is not set, so per-address rate limits, sign-in "
+        "included (AUTHENTICATION_RATE_LIMIT), read the client address from a "
+        "header the client can write; only the per-account sign-in budgets "
+        "(ACCOUNT_SIGNIN_RATE_LIMIT, ACCOUNT_MAGIC_RATE_LIMIT, ADMIN_SIGNIN_RATE_LIMIT) "
+        "then bound password and magic-code attempts. "
+        "Set NUM_PROXIES to the number of proxies in front of the API. "
+        "See docs/sign-in-rate-limits.md in the Hangar repository."
+    )
+
 
 # API key throttle rate (DRF SimpleRateThrottle format, e.g. "60/minute")
 API_KEY_RATE_LIMIT = _rate_setting("API_KEY_RATE_LIMIT", "60/minute")
