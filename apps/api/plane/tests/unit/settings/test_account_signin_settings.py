@@ -61,8 +61,11 @@ class TestNumProxiesWarning:
         assert "ACCOUNT_SIGNIN_RATE_LIMIT" in completed.stderr
         assert "docs/sign-in-rate-limits.md" in completed.stderr
 
-    def test_production_warns_when_it_is_invalid(self):
-        assert WARNING in _import_production(NUM_PROXIES="many").stderr
+    def test_an_invalid_value_stops_startup_instead_of_warning(self):
+        with pytest.raises(subprocess.CalledProcessError) as raised:
+            _import_production(NUM_PROXIES="many")
+        assert "ImproperlyConfigured" in raised.value.stderr
+        assert WARNING not in raised.value.stderr
 
     @pytest.mark.parametrize("value", ["0", "1", "2"])
     def test_production_is_quiet_when_it_is_set(self, value):

@@ -32,7 +32,7 @@ one for each load balancer or CDN in front of it. In Kubernetes the value is
 nearest proxy's address, so everyone shares one per-address budget. Hangar does
 not pick a default because the right number depends on the deployment.
 
-When the production settings load without a valid `NUM_PROXIES`, the API logs a
+When the production settings load with `NUM_PROXIES` unset, the API logs a
 `SECURITY:` warning at startup that names this exposure and points here.
 Nothing else changes: the warning is informational.
 
