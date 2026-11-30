@@ -92,9 +92,6 @@ AUTHENTICATION_ERROR_CODES = {
     "ADMIN_2FA_CREDENTIAL_DISABLED": 5198,
     # Rate limit
     "RATE_LIMIT_EXCEEDED": 5900,
-    # One request would store more files than the whole upload budget; waiting
-    # does not help (plane.throttles.asset.UploadExceedsBudget).
-    "UPLOAD_EXCEEDS_BUDGET": 5901,
     # Unknown
     "AUTHENTICATION_FAILED": 5999,
 }

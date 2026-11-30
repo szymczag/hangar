@@ -36,6 +36,7 @@ const attachmentHelper = read("apps/web/components/issues/issue-detail-widgets/a
 const apiSettings = read("apps/api/plane/settings/common.py");
 const apiErrorCodes = read("apps/api/plane/authentication/adapter/error.py");
 const apiExceptionHandler = read("apps/api/plane/authentication/adapter/exception.py");
+const apiThrottles = read("apps/api/plane/throttles/asset.py");
 const helper = read("apps/web/helpers/upload-rate-limit.ts");
 const attachmentCallers = [
   "apps/web/components/issues/issue-detail-widgets/attachments/quick-action-button.tsx",
@@ -105,7 +106,12 @@ test("every message exists in every locale", () => {
 });
 
 test("over-budget is the API's explicit code, not a missing Retry-After", () => {
-  assert.match(apiErrorCodes, /"UPLOAD_EXCEEDS_BUDGET": 5901,/);
+  assert.match(
+    apiThrottles,
+    /UPLOAD_EXCEEDS_BUDGET_ERROR = \{"error_code": 5901, "error_message": "UPLOAD_EXCEEDS_BUDGET"\}/
+  );
+  // Not a sign-in error: every code there must have a sign-in message.
+  assert.doesNotMatch(apiErrorCodes, /UPLOAD_EXCEEDS_BUDGET/);
   assert.match(apiExceptionHandler, /isinstance\(exc, UploadExceedsBudget\)/);
   assert.match(helper, /export const UPLOAD_EXCEEDS_BUDGET_ERROR_CODE = 5901;/);
   assert.match(helper, /if \(exceedsBudget\(error\.data\)\) return \{ kind: "over_budget" \};/);

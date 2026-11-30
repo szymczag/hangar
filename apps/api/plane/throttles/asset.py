@@ -16,11 +16,16 @@ class AssetRateThrottle(SimpleRateThrottle):
         return f"throttle_asset_{asset_id}"
 
 
+# Not an authentication error, so not in AUTHENTICATION_ERROR_CODES (every code
+# there needs a sign-in message); the exception handler emits it from here.
+UPLOAD_EXCEEDS_BUDGET_ERROR = {"error_code": 5901, "error_message": "UPLOAD_EXCEEDS_BUDGET"}
+
+
 class UploadExceedsBudget(Throttled):
     """A request that stores more files than the whole upload budget.
 
     Waiting never lets it through, so it carries no ``Retry-After``. The
-    exception handler gives it its own error code, ``UPLOAD_EXCEEDS_BUDGET``,
+    exception handler answers it with ``UPLOAD_EXCEEDS_BUDGET_ERROR`` (5901),
     so a client can tell it from a 429 that only lacks the header (a proxy's
     429, a stripped header, a wait DRF could not compute).
     """
