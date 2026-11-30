@@ -94,7 +94,9 @@ have required `'wasm-unsafe-eval'`.
   `'self'`, `'none'` or an `https://host[:port]` origin with a port from 1 to
   65535 (a `*.` wildcard label needs at least two labels after it, and the
   domain after it must be one the operator controls, since every host under it
-  may frame boards), `'none'` only on its own; keywords, scheme and host are
+  may frame boards: a wildcard over a public suffix, such as `*.github.io` or
+  `*.co.uk`, lets any tenant of that suffix frame boards), `'none'` only on its
+  own; keywords, scheme and host are
   lowercased and repeats dropped; empty means `'self'`. The Helm schema
   (`contentSecurityPolicy.spaceFrameAncestors`) is stricter, so the runtime
   accepts a superset of the schema's grammar. A value with any other
@@ -173,18 +175,23 @@ On Docker Compose and Docker Swarm (`deployments/cli/community`), only
 passes it to the `space` service alone, and an empty value (the template's) is
 `'self'`. The `HANGAR_CSP_*` variables are not passed to any container there,
 so web, admin and space keep the defaults above. Wrap the value in double
-quotes. Compose's env-file parser and the shell `swarm.sh` sources `plane.env`
-with both read unquoted single quotes as quoting rather than as part of the
-value, so `'none'` would reach space as an invalid `none` and fall back to
-`'self'`, and a list with a space in it would be cut short or misread:
+quotes. Compose's env-file parser reads `plane.env`, and both `setup.sh`
+(`startServices`) and `swarm.sh` also source it as shell. Both read unquoted
+single quotes as quoting rather than as part of the value, so `'none'` would
+reach space as an invalid `none` and fall back to `'self'`, and a list with a
+space in it would be cut short or misread. For the same reason the value must
+not contain `$`, a backtick or `\`, which the shell would expand or interpret;
+a valid value never needs them:
 
 ```
 HANGAR_SPACE_FRAME_ANCESTORS="'self' https://intranet.example.com"
 ```
 
 Restart (Compose) or redeploy (Swarm) after changing it. Releases up to
-0.8.0-rc.1 did not pass it, so setting it there had no effect, and installs
-upgraded from them get an empty entry, which keeps `'self'`.
+0.8.0-rc.1 did not pass it, so setting it there had no effect. Installs
+upgraded from them get an empty entry unless `plane.env` already set it, in
+which case that value now applies. Check any existing value in `plane.env`
+before upgrading.
 
 A reverse proxy in front of Hangar should not add a Content-Security-Policy of
 its own. A browser enforces every policy it receives, so a second one can only
