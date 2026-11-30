@@ -288,8 +288,12 @@
       },
       "deleted": {
         "success": "草稿已刪除"
+      },
+      "moved": {
+        "properties_not_saved": "工作事項已建立，但無法儲存其屬性。請在工作事項中設定。"
       }
-    }
+    },
+    "properties_not_kept": "草稿不會保留工作事項屬性。請在將草稿移至專案時設定。"
   },
   "workspace_pages": {
     "empty_state": {

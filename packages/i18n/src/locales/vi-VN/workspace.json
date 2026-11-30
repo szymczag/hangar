@@ -288,8 +288,12 @@
       },
       "deleted": {
         "success": "Đã xóa bản nháp"
+      },
+      "moved": {
+        "properties_not_saved": "Đã tạo mục công việc, nhưng không thể lưu các thuộc tính của nó. Hãy đặt chúng trên mục công việc."
       }
-    }
+    },
+    "properties_not_kept": "Bản nháp không lưu thuộc tính của mục công việc. Hãy đặt chúng khi bạn chuyển bản nháp vào một dự án."
   },
   "workspace_pages": {
     "empty_state": {

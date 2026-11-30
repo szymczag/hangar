@@ -288,8 +288,12 @@
       },
       "deleted": {
         "success": "Taslak silindi"
+      },
+      "moved": {
+        "properties_not_saved": "İş öğesi oluşturuldu ancak özellikleri kaydedilemedi. Bunları iş öğesinde ayarlayın."
       }
-    }
+    },
+    "properties_not_kept": "Taslaklar iş öğesi özelliklerini saklamaz. Bunları taslağı bir projeye taşırken ayarlayın."
   },
   "workspace_pages": {
     "empty_state": {

@@ -18,6 +18,7 @@ import { useIssueModal } from "@/hooks/context/use-issue-modal";
 import { useEditorAsset } from "@/hooks/store/use-editor-asset";
 // helpers
 import { isEditorAssetWorkPending } from "@/helpers/pending-editor-asset";
+import { hasEnteredPropertyValues } from "@/helpers/workspace-draft-move";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 // local imports
 import { ConfirmIssueDiscard } from "../confirm-issue-discard";
@@ -40,10 +41,13 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
   // router params
   const { workspaceSlug } = useParams();
   // store hooks
-  const { handleCreateUpdatePropertyValues } = useIssueModal();
+  const { issuePropertyValues } = useIssueModal();
   const { createIssue } = useWorkspaceDraftIssues();
   const { assetsUploadPercentage } = useEditorAsset();
   const { t } = useTranslation();
+  // Fork (see FORK.md): a draft keeps no custom property values. Say so before
+  // and after saving one, rather than dropping typed values silently.
+  const dropsPropertyValues = hasEnteredPropertyValues(issuePropertyValues);
 
   const sanitizeChanges = (): Partial<TIssue> => {
     const sanitizedChanges = { ...changesMade };
@@ -106,18 +110,19 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
       const response = await createIssue(workspaceSlug.toString(), payload);
       if (response) {
         await onDraftCreated?.({ id: response.id, project_id: response.project_id ?? projectId });
-        await handleCreateUpdatePropertyValues({
-          issueId: response.id,
-          issueTypeId: response.type_id,
-          projectId,
-          workspaceSlug: workspaceSlug.toString(),
-          isDraft: true,
-        });
-        setToast({
-          type: "success",
-          title: `${t("success")}!`,
-          message: t("workspace_draft_issues.toasts.created.success"),
-        });
+        setToast(
+          dropsPropertyValues
+            ? {
+                type: "warning",
+                title: t("workspace_draft_issues.toasts.created.success"),
+                message: t("workspace_draft_issues.properties_not_kept"),
+              }
+            : {
+                type: "success",
+                title: `${t("success")}!`,
+                message: t("workspace_draft_issues.toasts.created.success"),
+              }
+        );
         onChange(null);
         setIssueDiscardModal(false);
         onClose();
@@ -146,6 +151,7 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
         isOpen={issueDiscardModal}
         handleClose={() => setIssueDiscardModal(false)}
         onConfirm={handleCreateDraftIssue}
+        note={dropsPropertyValues ? t("workspace_draft_issues.properties_not_kept") : undefined}
         onDiscard={() => {
           onChange(null);
           setIssueDiscardModal(false);
