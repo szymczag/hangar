@@ -19,7 +19,7 @@ from plane.authentication.adapter.error import (
     AuthenticationException,
     AUTHENTICATION_ERROR_CODES,
 )
-from plane.authentication.account_throttle import account_signin_throttle_allows
+from plane.authentication import account_throttle
 from plane.authentication.utils.host import base_host
 from plane.utils.path_validator import get_safe_redirect_url
 
@@ -61,29 +61,56 @@ def authentication_throttle_allows(request):
     return throttle.allow_request(request, None)
 
 
-def signin_throttles_allow(request, identifier):
-    """Fork (see FORK.md): the per-address limit, then the per-account one.
+def signin_throttles_allow(request, identifier, budget="account"):
+    """Fork (see FORK.md): the per-address limit, then one per-account budget.
 
     Both are spent before any lookup or credential check. A request the
     per-address limit refuses spends nothing of the account's budget; one the
     account budget refuses has still spent its per-address unit.
     """
-    return authentication_throttle_allows(request) and account_signin_throttle_allows(request, identifier)
+    return authentication_throttle_allows(request) and account_throttle.spend(budget, identifier)
 
 
-def throttle_auth_redirect(*, is_app=False, is_space=False):
+def admin_signin_throttles_allow(request, identifier):
+    """Fork (see FORK.md): God Mode's limits.
+
+    Per address, then the God Mode budget, which the app and published boards
+    never touch, so exhausting the application budget cannot lock the console.
+    An allowed attempt also records one unit of the application budget (the
+    administrator's password works there too) without being refused by it.
+    """
+    if not signin_throttles_allow(request, identifier, budget="admin"):
+        return False
+    account_throttle.spend("account", identifier)
+    return True
+
+
+def account_budget_refusal(view, request):
+    """Refuse a DRF request exactly as the per-address throttle does.
+
+    ``Throttled`` goes through the authentication exception handler, so the
+    status and body match; the wait is the per-address window, not anything
+    derived from the account's history.
+    """
+    view.throttled(request, AuthenticationThrottle().duration)
+
+
+def throttle_auth_redirect(*, is_app=False, is_space=False, budget="account"):
     """Rate-limit a redirect-based authentication POST before any DB work.
 
-    Applies the per-address limit and the per-account limit on the submitted
-    ``email``; either refusal is the same redirect.
+    Applies the per-address limit and the per-account ``budget`` (see
+    plane.authentication.account_throttle) on the submitted ``email``; either
+    refusal is the same redirect.
     """
     if is_app == is_space:
         raise ValueError("exactly one authentication surface must be selected")
+    if budget not in ("account", "magic"):
+        raise ValueError("budget must be 'account' or 'magic'")
 
     def decorator(post_method):
         @wraps(post_method)
         def wrapper(self, request, *args, **kwargs):
-            if not signin_throttles_allow(request, request.POST.get("email")):
+            if not signin_throttles_allow(request, request.POST.get("email"), budget=budget):
                 exc = AuthenticationException(
                     error_code=AUTHENTICATION_ERROR_CODES["RATE_LIMIT_EXCEEDED"],
                     error_message="RATE_LIMIT_EXCEEDED",
@@ -97,6 +124,8 @@ def throttle_auth_redirect(*, is_app=False, is_space=False):
                 )
             return post_method(self, request, *args, **kwargs)
 
+        # Read by the route inventory test (test_signin_budget_inventory.py).
+        wrapper.signin_budget = budget
         return wrapper
 
     return decorator

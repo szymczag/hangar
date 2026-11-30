@@ -369,16 +369,25 @@ are refused. Up to Hangar 0.8.0, `AUTHENTICATION_RATE_LIMIT`,
 `RUNNER_API_*_RATE` variables were read unchecked, and a malformed value broke
 the requests they limit instead.
 
-`ACCOUNT_SIGNIN_RATE_LIMIT` (default `20/hour`) limits password and magic-code
-sign-in, sign-up and code requests per submitted email, on top of the per-IP
-limit, whichever address the attempts come from. It counts an email that has no
-account the same as one that has, its refusal is the same `RATE_LIMIT_EXCEEDED`
-as the per-IP one, and a successful sign-in does not reset it. It also takes
-DRF's format and stops the API at startup when malformed. The per-IP limit is
-only as good as `NUM_PROXIES`: while it is empty the API logs a `SECURITY:`
-warning at startup. See
+Three budgets limit sign-in per submitted email, on top of the per-IP limit and
+whichever address the attempts come from: `ACCOUNT_SIGNIN_RATE_LIMIT` (default
+`20/hour`) for password sign-in and sign-up, `ACCOUNT_MAGIC_RATE_LIMIT`
+(default `30/hour`) for magic codes, and `ADMIN_SIGNIN_RATE_LIMIT` (default
+`10/hour`) for the God Mode sign-in, which the app never spends. Each counts an
+email that has no account the same as one that has, refuses with the same
+`RATE_LIMIT_EXCEEDED` as the per-IP limit, and is not reset by a successful
+sign-in or a password reset. They take DRF's format and stop the API at startup
+when malformed. Every API container must share one `SECRET_KEY`. To clear one
+email's budgets, for example an administrator locked out of God Mode:
+
+```sh
+docker compose exec api python manage.py clear_signin_budget admin@example.com --scope admin
+```
+
+The per-IP limit is only as good as `NUM_PROXIES`: while it is empty the API
+logs a `SECURITY:` warning at startup. See
 [docs/sign-in-rate-limits.md](../../../docs/sign-in-rate-limits.md) for the rules
-and the trade-off of a per-account budget.
+and the cost of a per-account budget.
 
 Restart the services after changing these values.
 

@@ -5,34 +5,34 @@
 """Sign-in attempts are limited per submitted account as well as per address.
 
 The per-address limit keys on DRF's client address, which comes from
-X-Forwarded-For unless NUM_PROXIES is set. Every route that checks a password
-or a magic code, or issues a code, therefore also spends a budget keyed on the
-submitted email (FORK.md). These tests pin that budget on each route, for an
-account that exists and one that does not, and that its refusal cannot be told
-apart from the per-address one.
+X-Forwarded-For unless NUM_PROXIES is set. Every anonymous route that checks a
+password or a magic code therefore also spends a budget keyed on the submitted
+email (FORK.md): one for passwords, one for magic codes and one for God Mode.
+These tests pin each budget on each route, for an account that exists and one
+that does not, that its refusal cannot be told apart from the per-address one,
+and that the budgets stay apart.
 """
 
+import threading
 import uuid
 from contextlib import contextmanager
+from io import StringIO
 from itertools import count
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 import pytest
 from django.core.cache import cache
+from django.core.management import CommandError, call_command
 from django.test import Client, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from plane.authentication.account_throttle import (
-    AccountSignInThrottle,
-    account_ident,
-    normalise_identifier,
-)
+from plane.authentication import account_throttle
 from plane.authentication.adapter.error import AUTHENTICATION_ERROR_CODES, AuthenticationException
 from plane.authentication.rate_limit import AuthenticationThrottle
 from plane.db.models import User
-from plane.license.models import InstanceAdmin
+from plane.settings.redis import redis_instance
 from plane.tests.contract.app import test_google_auth as _google_auth
 
 setup_instance = _google_auth.setup_instance
@@ -41,21 +41,25 @@ KNOWN = "known-account@plane.so"
 UNKNOWN = "nobody-here@plane.so"
 PASSWORD = "correct-horse-battery-staple-42"
 RATE_LIMITED = "5900"
+ADMIN_SIGN_IN = "/api/instances/admins/sign-in/"
+ADMIN_SIGN_UP = "/api/instances/admins/sign-up/"
 
-# (route, extra form fields) for the redirect (form) routes.
+# (route, extra form fields, budget) for the redirect (form) routes.
 FORM_ROUTES = [
-    (reverse("sign-in"), {"password": "wrong-password"}),
-    (reverse("sign-up"), {"password": "wrong-password"}),
-    (reverse("space-sign-in"), {"password": "wrong-password"}),
-    (reverse("space-sign-up"), {"password": "wrong-password"}),
-    (reverse("magic-sign-in"), {"code": "000000"}),
-    (reverse("magic-sign-up"), {"code": "000000"}),
-    (reverse("space-magic-sign-in"), {"code": "000000"}),
-    (reverse("space-magic-sign-up"), {"code": "000000"}),
-    ("/api/instances/admins/sign-in/", {"password": "wrong-password"}),
-    ("/api/instances/admins/sign-up/", {"password": "wrong-password"}),
+    (reverse("sign-in"), {"password": "wrong-password"}, "account"),
+    (reverse("sign-up"), {"password": "wrong-password"}, "account"),
+    (reverse("space-sign-in"), {"password": "wrong-password"}, "account"),
+    (reverse("space-sign-up"), {"password": "wrong-password"}, "account"),
+    (reverse("magic-sign-in"), {"code": "000000"}, "magic"),
+    (reverse("magic-sign-up"), {"code": "000000"}, "magic"),
+    (reverse("space-magic-sign-in"), {"code": "000000"}, "magic"),
+    (reverse("space-magic-sign-up"), {"code": "000000"}, "magic"),
+    (ADMIN_SIGN_IN, {"password": "wrong-password"}, "admin"),
+    (ADMIN_SIGN_UP, {"password": "wrong-password"}, "admin"),
 ]
 JSON_ROUTES = [reverse("magic-generate"), reverse("space-magic-generate")]
+PASSWORD_SIGN_IN = (reverse("sign-in"), {"password": "wrong-password"})
+MAGIC_SIGN_IN = (reverse("magic-sign-in"), {"code": "000000"})
 
 _addresses = count(1)
 
@@ -66,11 +70,20 @@ def _fresh_address():
     return f"198.51.{index // 250}.{index % 250 + 1}"
 
 
+def _clear_budgets():
+    ri = redis_instance()
+    keys = list(ri.scan_iter(f"{account_throttle.KEY_PREFIX}:*"))
+    if keys:
+        ri.delete(*keys)
+
+
 @pytest.fixture(autouse=True)
 def clean_throttles():
     cache.clear()
+    _clear_budgets()
     yield
     cache.clear()
+    _clear_budgets()
 
 
 @pytest.fixture
@@ -91,11 +104,15 @@ def no_magic_mail():
 
 
 @contextmanager
-def _budget(account_rate="2/hour", address_rate="1000/minute"):
-    """Pin both budgets: the account one through settings, the address one on the class."""
+def _budget(account="2/hour", magic="2/hour", admin="2/hour", address="1000/minute"):
+    """Pin every budget: the account ones through settings, the address one on the class."""
     with (
-        override_settings(ACCOUNT_SIGNIN_RATE_LIMIT=account_rate),
-        patch.object(AuthenticationThrottle, "rate", address_rate),
+        override_settings(
+            ACCOUNT_SIGNIN_RATE_LIMIT=account,
+            ACCOUNT_MAGIC_RATE_LIMIT=magic,
+            ADMIN_SIGNIN_RATE_LIMIT=admin,
+        ),
+        patch.object(AuthenticationThrottle, "rate", address),
     ):
         yield
 
@@ -126,34 +143,38 @@ def _refused(response):
 
 def _address_refusal_form(url, extra):
     """The redirect the per-address limit answers on this route."""
-    cache.clear()
-    with _budget(account_rate="1000/hour", address_rate="1/minute"):
+    with _budget(account="1000/hour", magic="1000/hour", admin="1000/hour", address="1/minute"):
         _form_post(url, "first@plane.so", extra, address="203.0.113.7")
         refusal = _form_post(url, "second@plane.so", extra, address="203.0.113.7")
     cache.clear()
+    _clear_budgets()
     assert _refused(refusal)
     return refusal
 
 
 def _address_refusal_json(url):
-    cache.clear()
-    with _budget(account_rate="1000/hour", address_rate="1/minute"):
+    with _budget(account="1000/hour", magic="1000/hour", admin="1000/hour", address="1/minute"):
         _json_post(url, "first@plane.so", address="203.0.113.7")
         refusal = _json_post(url, "second@plane.so", address="203.0.113.7")
     cache.clear()
+    _clear_budgets()
     assert refusal.status_code == 429
     return refusal
+
+
+def _spend(url, extra, email, times):
+    return [_form_post(url, email, extra) for _ in range(times)]
 
 
 @pytest.mark.contract
 @pytest.mark.django_db
 @pytest.mark.parametrize("email", [KNOWN, UNKNOWN])
-@pytest.mark.parametrize("url,extra", FORM_ROUTES)
-def test_each_form_route_refuses_once_the_account_budget_is_spent(setup_instance, known_user, url, extra, email):
+@pytest.mark.parametrize("url,extra,budget", FORM_ROUTES)
+def test_each_form_route_refuses_once_its_budget_is_spent(setup_instance, known_user, url, extra, budget, email):
     expected = _address_refusal_form(url, extra)
 
     with _budget():
-        allowed = [_form_post(url, email, extra) for _ in range(2)]
+        allowed = _spend(url, extra, email, 2)
         refused = _form_post(url, email, extra)
 
     assert not any(_refused(response) for response in allowed)
@@ -167,7 +188,7 @@ def test_each_form_route_refuses_once_the_account_budget_is_spent(setup_instance
 @pytest.mark.django_db
 @pytest.mark.parametrize("email", [KNOWN, UNKNOWN])
 @pytest.mark.parametrize("url", JSON_ROUTES)
-def test_each_code_generation_route_refuses_once_the_account_budget_is_spent(
+def test_each_code_generation_route_refuses_once_the_magic_budget_is_spent(
     setup_instance, known_user, no_magic_mail, url, email
 ):
     expected = _address_refusal_json(url)
@@ -180,15 +201,36 @@ def test_each_code_generation_route_refuses_once_the_account_budget_is_spent(
     assert refused.status_code == 429
     assert refused.json() == expected.json()
     assert refused.json()["error_message"] == "RATE_LIMIT_EXCEEDED"
+    # The wait is the per-address window, not derived from the account's history.
+    assert refused.headers.get("Retry-After") == expected.headers.get("Retry-After") == "60"
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_retry_after_is_the_per_address_window(setup_instance, no_magic_mail):
+    url = JSON_ROUTES[0]
+    with _budget(magic="1/hour", address="1000/minute"):
+        _json_post(url, KNOWN)
+        per_minute = _json_post(url, KNOWN)
+    _clear_budgets()
+    with _budget(magic="1/day", address="1000/hour"):
+        _json_post(url, KNOWN)
+        per_hour = _json_post(url, KNOWN)
+
+    # Neither the account's window (an hour, a day) nor how long ago its
+    # attempts were: the per-address window.
+    assert per_minute.status_code == per_hour.status_code == 429
+    assert per_minute.headers["Retry-After"] == "60"
+    assert per_hour.headers["Retry-After"] == "3600"
 
 
 @pytest.mark.contract
 @pytest.mark.django_db
 def test_known_and_unknown_accounts_are_refused_alike(setup_instance, known_user):
-    url, extra = FORM_ROUTES[0]
+    url, extra = PASSWORD_SIGN_IN
     with _budget():
-        known = [_form_post(url, KNOWN, extra) for _ in range(3)]
-        unknown = [_form_post(url, UNKNOWN, extra) for _ in range(3)]
+        known = _spend(url, extra, KNOWN, 3)
+        unknown = _spend(url, extra, UNKNOWN, 3)
 
     assert [_refused(r) for r in known] == [False, False, True]
     assert [_refused(r) for r in unknown] == [False, False, True]
@@ -198,7 +240,7 @@ def test_known_and_unknown_accounts_are_refused_alike(setup_instance, known_user
 @pytest.mark.contract
 @pytest.mark.django_db
 def test_case_and_whitespace_share_one_budget(setup_instance, known_user):
-    url, extra = FORM_ROUTES[0]
+    url, extra = PASSWORD_SIGN_IN
     with _budget():
         first = _form_post(url, "  Known-Account@PLANE.so", extra)
         second = _form_post(url, KNOWN.upper(), extra)
@@ -211,11 +253,22 @@ def test_case_and_whitespace_share_one_budget(setup_instance, known_user):
 
 @pytest.mark.contract
 @pytest.mark.django_db
-def test_one_account_spending_its_budget_leaves_another_alone(setup_instance, known_user):
-    url, extra = FORM_ROUTES[0]
+def test_an_invalid_email_spends_nothing_and_meets_the_views_own_refusal(setup_instance, known_user):
+    url, extra = PASSWORD_SIGN_IN
     with _budget():
-        for _ in range(3):
-            _form_post(url, UNKNOWN, extra)
+        responses = _spend(url, extra, "not-an-email", 3)
+
+    assert not any(_refused(r) for r in responses)
+    assert all(_query(r)["error_message"] == ["INVALID_EMAIL_SIGN_IN"] for r in responses)
+    assert list(redis_instance().scan_iter(f"{account_throttle.KEY_PREFIX}:*")) == []
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_one_account_spending_its_budget_leaves_another_alone(setup_instance, known_user):
+    url, extra = PASSWORD_SIGN_IN
+    with _budget():
+        _spend(url, extra, UNKNOWN, 3)
         other = _form_post(url, KNOWN, extra)
 
     assert not _refused(other)
@@ -223,13 +276,70 @@ def test_one_account_spending_its_budget_leaves_another_alone(setup_instance, kn
 
 @pytest.mark.contract
 @pytest.mark.django_db
-def test_routes_share_one_budget_per_account(setup_instance, known_user, no_magic_mail):
+def test_password_routes_share_one_budget(setup_instance, known_user):
     with _budget():
         _form_post(reverse("sign-in"), KNOWN, {"password": "wrong"})
-        _json_post(reverse("space-magic-generate"), KNOWN)
-        refused = _form_post("/api/instances/admins/sign-in/", KNOWN, {"password": "wrong"})
+        _form_post(reverse("space-sign-up"), KNOWN, {"password": "wrong"})
+        refused = _form_post(reverse("space-sign-in"), KNOWN, {"password": "wrong"})
 
     assert _refused(refused)
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_magic_routes_share_one_budget(setup_instance, known_user, no_magic_mail):
+    with _budget():
+        _json_post(reverse("space-magic-generate"), KNOWN)
+        _form_post(reverse("magic-sign-up"), KNOWN, {"code": "000000"})
+        refused = _form_post(reverse("space-magic-sign-in"), KNOWN, {"code": "000000"})
+
+    assert _refused(refused)
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_a_spent_password_budget_leaves_magic_codes_and_god_mode_open(setup_instance, known_user, no_magic_mail):
+    with _budget():
+        _spend(*PASSWORD_SIGN_IN, KNOWN, 3)
+        magic = _form_post(MAGIC_SIGN_IN[0], KNOWN, MAGIC_SIGN_IN[1])
+        generate = _json_post(JSON_ROUTES[0], KNOWN)
+        admin = _form_post(ADMIN_SIGN_IN, KNOWN, {"password": "wrong"})
+
+    assert not _refused(magic)
+    assert generate.status_code != 429
+    assert not _refused(admin)
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_a_spent_magic_budget_leaves_passwords_open(setup_instance, known_user):
+    with _budget():
+        _spend(*MAGIC_SIGN_IN, KNOWN, 3)
+        password = _form_post(PASSWORD_SIGN_IN[0], KNOWN, PASSWORD_SIGN_IN[1])
+
+    assert not _refused(password)
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_a_spent_god_mode_budget_leaves_the_app_budget_with_room(setup_instance, known_user):
+    with _budget(account="5/hour", admin="2/hour"):
+        admin = _spend(ADMIN_SIGN_IN, {"password": "wrong"}, KNOWN, 3)
+        app = _form_post(PASSWORD_SIGN_IN[0], KNOWN, PASSWORD_SIGN_IN[1])
+
+    assert [_refused(r) for r in admin] == [False, False, True]
+    assert not _refused(app)
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_god_mode_attempts_spend_the_app_budget_but_are_never_refused_by_it(setup_instance, known_user):
+    with _budget(account="2/hour", admin="10/hour"):
+        admin = _spend(ADMIN_SIGN_IN, {"password": "wrong"}, KNOWN, 4)
+        app = _form_post(PASSWORD_SIGN_IN[0], KNOWN, PASSWORD_SIGN_IN[1])
+
+    assert not any(_refused(r) for r in admin)
+    assert _refused(app)
 
 
 @pytest.mark.contract
@@ -266,13 +376,12 @@ def test_a_refused_attempt_never_reaches_the_credential_check(setup_instance, kn
 
 @pytest.mark.contract
 @pytest.mark.django_db
-def test_the_cache_key_holds_no_email(setup_instance, known_user):
-    url, extra = FORM_ROUTES[0]
+def test_the_redis_key_holds_no_email(setup_instance, known_user):
     with _budget():
-        _form_post(url, f"  {KNOWN.upper()} ", extra)
+        _form_post(PASSWORD_SIGN_IN[0], f"  {KNOWN.upper()} ", PASSWORD_SIGN_IN[1])
 
-    keys = [key if isinstance(key, str) else key.decode() for key in cache.keys("*account_signin*")]
-    assert keys == [f"throttle_account_signin_{account_ident(KNOWN)}"]
+    keys = [key.decode() for key in redis_instance().scan_iter(f"{account_throttle.KEY_PREFIX}:*")]
+    assert keys == [f"hangar:signin_budget:account_signin:{account_throttle.account_ident(KNOWN)}"]
     for key in keys:
         assert "@" not in key
         assert "known-account" not in key.lower()
@@ -282,8 +391,8 @@ def test_the_cache_key_holds_no_email(setup_instance, known_user):
 @pytest.mark.contract
 @pytest.mark.django_db
 def test_the_per_address_limit_still_applies(setup_instance, known_user):
-    url, extra = FORM_ROUTES[0]
-    with _budget(account_rate="1000/hour", address_rate="1/minute"):
+    url, extra = PASSWORD_SIGN_IN
+    with _budget(account="1000/hour", address="1/minute"):
         first = _form_post(url, "one@plane.so", extra, address="203.0.113.9")
         second = _form_post(url, "two@plane.so", extra, address="203.0.113.9")
 
@@ -294,8 +403,8 @@ def test_the_per_address_limit_still_applies(setup_instance, known_user):
 @pytest.mark.contract
 @pytest.mark.django_db
 def test_a_per_address_refusal_spends_nothing_of_the_account_budget(setup_instance, known_user):
-    url, extra = FORM_ROUTES[0]
-    with _budget(account_rate="1/hour", address_rate="1/minute"):
+    url, extra = PASSWORD_SIGN_IN
+    with _budget(account="1/hour", address="1/minute"):
         _form_post(url, "other@plane.so", extra, address="203.0.113.10")
         refused_by_address = _form_post(url, KNOWN, extra, address="203.0.113.10")
         from_elsewhere = _form_post(url, KNOWN, extra, address="203.0.113.11")
@@ -306,31 +415,105 @@ def test_a_per_address_refusal_spends_nothing_of_the_account_budget(setup_instan
 
 @pytest.mark.contract
 @pytest.mark.django_db
-def test_god_mode_counts_an_account_that_is_not_an_administrator(setup_instance, known_user):
-    InstanceAdmin.objects.filter(user=known_user).delete()
-    with _budget():
-        results = [_form_post("/api/instances/admins/sign-in/", KNOWN, {"password": PASSWORD}) for _ in range(3)]
+class TestConcurrency:
+    def _hammer(self, budget, email, threads, per_thread):
+        results = []
+        lock = threading.Lock()
+        start = threading.Barrier(threads)
 
-    assert [_refused(r) for r in results] == [False, False, True]
+        def worker():
+            start.wait()
+            local = [account_throttle.spend(budget, email) for _ in range(per_thread)]
+            with lock:
+                results.extend(local)
+
+        pool = [threading.Thread(target=worker) for _ in range(threads)]
+        for thread in pool:
+            thread.start()
+        for thread in pool:
+            thread.join()
+        return results
+
+    def test_concurrent_attempts_are_never_lost(self):
+        with _budget(account="10000/hour"):
+            results = self._hammer("account", KNOWN, threads=16, per_thread=25)
+        key = account_throttle.budget_key("account", account_throttle.account_ident(KNOWN))
+
+        assert all(results)
+        assert redis_instance().zcard(key) == 400
+
+    def test_concurrent_attempts_never_overrun_the_budget(self):
+        with _budget(account="50/hour"):
+            results = self._hammer("account", KNOWN, threads=16, per_thread=10)
+
+        assert results.count(True) == 50
+        assert results.count(False) == 110
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestClearCommand:
+    def _spend_all(self, email):
+        with _budget(account="100/hour", magic="100/hour", admin="100/hour"):
+            for budget in account_throttle.BUDGETS:
+                account_throttle.spend(budget, email)
+
+    def _keys(self, email):
+        ident = account_throttle.account_ident(email)
+        ri = redis_instance()
+        return {budget for budget in account_throttle.BUDGETS if ri.exists(account_throttle.budget_key(budget, ident))}
+
+    def test_clears_only_the_named_scope_of_that_email(self):
+        self._spend_all(KNOWN)
+        self._spend_all(UNKNOWN)
+        out = StringIO()
+
+        call_command("clear_signin_budget", f" {KNOWN.upper()}", "--scope", "admin", stdout=out)
+
+        assert self._keys(KNOWN) == {"account", "magic"}
+        assert self._keys(UNKNOWN) == set(account_throttle.BUDGETS)
+        assert "Cleared 1" in out.getvalue()
+        assert KNOWN not in out.getvalue()
+
+    def test_clears_every_scope_by_default(self):
+        self._spend_all(KNOWN)
+
+        call_command("clear_signin_budget", KNOWN, stdout=StringIO())
+
+        assert self._keys(KNOWN) == set()
+
+    def test_god_mode_sign_in_works_again_after_clearing(self, setup_instance, known_user):
+        with _budget(admin="1/hour"):
+            _form_post(ADMIN_SIGN_IN, KNOWN, {"password": "wrong"})
+            assert _refused(_form_post(ADMIN_SIGN_IN, KNOWN, {"password": "wrong"}))
+            call_command("clear_signin_budget", KNOWN, "--scope", "admin", stdout=StringIO())
+            assert not _refused(_form_post(ADMIN_SIGN_IN, KNOWN, {"password": "wrong"}))
+
+    def test_refuses_something_that_is_not_an_email(self):
+        with pytest.raises(CommandError):
+            call_command("clear_signin_budget", "not-an-email", stdout=StringIO())
 
 
 @pytest.mark.unit
 class TestIdentifier:
     def test_normalisation_trims_and_lowercases(self):
-        assert normalise_identifier("  User@Example.COM\n") == "user@example.com"
+        assert account_throttle.normalise_identifier("  User@Example.COM\n") == "user@example.com"
 
-    def test_a_missing_or_non_text_identifier_has_no_key(self):
-        for value in (None, False, "", "   ", ["a@b.c"]):
-            assert account_ident(value) is None
+    def test_a_missing_invalid_or_non_text_identifier_has_no_key(self):
+        for value in (None, False, "", "   ", ["a@b.c"], "not-an-email", "a@"):
+            assert account_throttle.account_ident(value) is None
 
     def test_the_key_depends_on_the_server_secret(self):
         with override_settings(SECRET_KEY="first-secret-value-for-the-test"):
-            first = account_ident("user@example.com")
+            first = account_throttle.account_ident("user@example.com")
         with override_settings(SECRET_KEY="second-secret-value-for-the-test"):
-            second = account_ident("user@example.com")
+            second = account_throttle.account_ident("user@example.com")
         assert first != second
         assert len(first) == 64
 
-    def test_the_rate_comes_from_the_setting(self):
-        with override_settings(ACCOUNT_SIGNIN_RATE_LIMIT="7/hour"):
-            assert AccountSignInThrottle("user@example.com").num_requests == 7
+    def test_each_rate_comes_from_its_setting(self):
+        with override_settings(ACCOUNT_SIGNIN_RATE_LIMIT="7/hour", ACCOUNT_MAGIC_RATE_LIMIT="8/day"):
+            assert account_throttle.budget_rate("account") == (7, 3600)
+            assert account_throttle.budget_rate("magic") == (8, 86400)
+        with override_settings(ADMIN_SIGNIN_RATE_LIMIT="3/minute"):
+            assert account_throttle.budget_rate("admin") == (3, 60)

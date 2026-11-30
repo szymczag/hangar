@@ -161,11 +161,14 @@ TODOIST_IMPORT_EXECUTE_WORKSPACE_RATE = _rate_setting("TODOIST_IMPORT_EXECUTE_WO
 PROJECT_DUPLICATE_USER_RATE = _rate_setting("PROJECT_DUPLICATE_USER_RATE", "10/hour")
 PROJECT_DUPLICATE_WORKSPACE_RATE = _rate_setting("PROJECT_DUPLICATE_WORKSPACE_RATE", "30/hour")
 
-# Fork (see FORK.md): sign-in, sign-up and magic-code attempts per submitted
-# email (plane.authentication.account_throttle), on top of the per-address
-# AUTHENTICATION_RATE_LIMIT. Larger budget, longer window: it does not depend
-# on the client address, which X-Forwarded-For decides unless NUM_PROXIES is set.
+# Fork (see FORK.md): attempts per submitted email
+# (plane.authentication.account_throttle), on top of the per-address
+# AUTHENTICATION_RATE_LIMIT, which X-Forwarded-For decides unless NUM_PROXIES is
+# set. Separate budgets, so exhausting one never locks another: password sign-in
+# and sign-up, magic codes, and the God Mode console.
 ACCOUNT_SIGNIN_RATE_LIMIT = _rate_setting("ACCOUNT_SIGNIN_RATE_LIMIT", "20/hour")
+ACCOUNT_MAGIC_RATE_LIMIT = _rate_setting("ACCOUNT_MAGIC_RATE_LIMIT", "30/hour")
+ADMIN_SIGNIN_RATE_LIMIT = _rate_setting("ADMIN_SIGNIN_RATE_LIMIT", "10/hour")
 TODOIST_IMPORT_WORKER_CONCURRENCY = _bounded_integer_setting("TODOIST_IMPORT_WORKER_CONCURRENCY", 2, 1, 32)
 TODOIST_IMPORT_WORKER_PREFETCH_MULTIPLIER = _bounded_integer_setting(
     "TODOIST_IMPORT_WORKER_PREFETCH_MULTIPLIER", 1, 1, 4
@@ -403,8 +406,9 @@ def warn_if_num_proxies_unset():
     _logger.warning(
         "SECURITY: NUM_PROXIES is not set, so per-address rate limits, sign-in "
         "included (AUTHENTICATION_RATE_LIMIT), read the client address from a "
-        "header the client can write; only the per-account sign-in limit "
-        "(ACCOUNT_SIGNIN_RATE_LIMIT) then bounds password and magic-code attempts. "
+        "header the client can write; only the per-account sign-in budgets "
+        "(ACCOUNT_SIGNIN_RATE_LIMIT, ACCOUNT_MAGIC_RATE_LIMIT, ADMIN_SIGNIN_RATE_LIMIT) "
+        "then bound password and magic-code attempts. "
         "Set NUM_PROXIES to the number of proxies in front of the API. "
         "See docs/sign-in-rate-limits.md in the Hangar repository."
     )

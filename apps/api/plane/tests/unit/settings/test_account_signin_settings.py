@@ -36,22 +36,29 @@ def _import_production(**environment):
     )
 
 
-class TestAccountSignInRate:
-    def test_the_default_is_twenty_an_hour(self):
-        assert _fresh_settings(["ACCOUNT_SIGNIN_RATE_LIMIT"], ACCOUNT_SIGNIN_RATE_LIMIT=None) == {
-            "ACCOUNT_SIGNIN_RATE_LIMIT": "20/hour"
-        }
+RATES = {
+    "ACCOUNT_SIGNIN_RATE_LIMIT": "20/hour",
+    "ACCOUNT_MAGIC_RATE_LIMIT": "30/hour",
+    "ADMIN_SIGNIN_RATE_LIMIT": "10/hour",
+}
 
-    def test_an_operator_value_is_used(self):
-        loaded = _fresh_settings(["ACCOUNT_SIGNIN_RATE_LIMIT"], ACCOUNT_SIGNIN_RATE_LIMIT=" 5/day ")
-        assert loaded == {"ACCOUNT_SIGNIN_RATE_LIMIT": "5/day"}
 
+class TestAccountSignInRates:
+    @pytest.mark.parametrize("name,default", sorted(RATES.items()))
+    def test_the_default(self, name, default):
+        assert _fresh_settings([name], **{name: None}) == {name: default}
+
+    @pytest.mark.parametrize("name", sorted(RATES))
+    def test_an_operator_value_is_used(self, name):
+        assert _fresh_settings([name], **{name: " 5/day "}) == {name: "5/day"}
+
+    @pytest.mark.parametrize("name", sorted(RATES))
     @pytest.mark.parametrize("value", ["0/hour", "-1/hour", "unlimited", "20", "20/fortnight", ""])
-    def test_a_malformed_value_stops_the_settings_from_loading(self, value):
+    def test_a_malformed_value_stops_the_settings_from_loading(self, name, value):
         with pytest.raises(subprocess.CalledProcessError) as raised:
-            _fresh_settings(["ACCOUNT_SIGNIN_RATE_LIMIT"], ACCOUNT_SIGNIN_RATE_LIMIT=value)
+            _fresh_settings([name], **{name: value})
         assert "ImproperlyConfigured" in raised.value.stderr
-        assert "ACCOUNT_SIGNIN_RATE_LIMIT" in raised.value.stderr
+        assert name in raised.value.stderr
 
 
 class TestNumProxiesWarning:

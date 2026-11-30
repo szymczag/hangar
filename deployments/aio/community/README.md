@@ -163,7 +163,7 @@ too; a value with a quote, backslash, backtick or brace stops the container.
 #### API Configuration
 
 - `API_KEY_RATE_LIMIT`: API key rate limit (default: `60/minute`)
-- `ACCOUNT_SIGNIN_RATE_LIMIT`: password and magic-code sign-in attempts per submitted email, on top of the per-address `AUTHENTICATION_RATE_LIMIT` (default: `20/hour`; set it in `/app/plane.env`, see below). See [docs/sign-in-rate-limits.md](../../../docs/sign-in-rate-limits.md).
+- `ACCOUNT_SIGNIN_RATE_LIMIT`, `ACCOUNT_MAGIC_RATE_LIMIT`, `ADMIN_SIGNIN_RATE_LIMIT`: password, magic-code and God Mode sign-in attempts per submitted email, on top of the per-address `AUTHENTICATION_RATE_LIMIT` (defaults: `20/hour`, `30/hour`, `10/hour`; set them in `/app/plane.env`, see below). A successful sign-in or a password reset does not reset them. To clear one email's budgets, for example an administrator locked out of God Mode, run `python manage.py clear_signin_budget <email> --scope admin` in `/app/backend` inside the container, with the API's environment (`/app/plane.env` and the generated `/app/data/secrets.env`) exported, so it uses the same `SECRET_KEY` and Redis. See [docs/sign-in-rate-limits.md](../../../docs/sign-in-rate-limits.md).
 - `NUM_PROXIES`: HTTP proxies in front of the API that append to
   `X-Forwarded-For` (default: unset). See below.
 - `TRUSTED_PROXIES`: address ranges Caddy accepts `X-Forwarded-For` from
@@ -290,7 +290,7 @@ The container will validate required environment variables on startup and displa
 
 ### Environment variable precedence
 
-At startup the container writes the variables above into `/app/plane.env` and then exports every line of that file. Variables that the start script does not manage (for example `CERT_EMAIL`, `CERT_ACME_CA`, `CERT_ACME_DNS`, `DEBUG`, `GUNICORN_WORKERS`, `AUTHENTICATION_RATE_LIMIT`, `ACCOUNT_SIGNIN_RATE_LIMIT`, `MINIO_ENDPOINT_SSL`, `WEBHOOK_ALLOWED_IPS`, `WEBHOOK_ALLOWED_HOSTS`, `API_BASE_URL`) keep the value from `/app/plane.env`, even if you pass them with `-e`. To change them, mount your own copy of the file: `-v /path/to/plane.env:/app/plane.env`.
+At startup the container writes the variables above into `/app/plane.env` and then exports every line of that file. Variables that the start script does not manage (for example `CERT_EMAIL`, `CERT_ACME_CA`, `CERT_ACME_DNS`, `DEBUG`, `GUNICORN_WORKERS`, `AUTHENTICATION_RATE_LIMIT`, `ACCOUNT_SIGNIN_RATE_LIMIT`, `ACCOUNT_MAGIC_RATE_LIMIT`, `ADMIN_SIGNIN_RATE_LIMIT`, `MINIO_ENDPOINT_SSL`, `WEBHOOK_ALLOWED_IPS`, `WEBHOOK_ALLOWED_HOSTS`, `API_BASE_URL`) keep the value from `/app/plane.env`, even if you pass them with `-e`. To change them, mount your own copy of the file: `-v /path/to/plane.env:/app/plane.env`.
 
 ## Production Considerations
 
