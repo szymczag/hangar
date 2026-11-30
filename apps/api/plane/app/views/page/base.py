@@ -54,7 +54,8 @@ from ..base import BaseAPIView, BaseViewSet
 from plane.bgtasks.page_transaction_task import page_transaction
 from plane.bgtasks.page_version_task import track_page_version
 from plane.bgtasks.recent_visited_task import recent_visited_task
-from plane.bgtasks.copy_s3_object import copy_s3_objects_of_description_and_assets
+from plane.bgtasks.copy_s3_object import copy_s3_objects_of_description_and_assets, extract_asset_ids
+from plane.throttles.asset import AssetUploadThrottleMixin
 from plane.app.permissions import ProjectPagePermission
 
 
@@ -572,8 +573,27 @@ class PagesDescriptionViewSet(BaseViewSet):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-class PageDuplicateEndpoint(BaseAPIView):
+class PageDuplicateEndpoint(AssetUploadThrottleMixin, BaseAPIView):
     permission_classes = [ProjectPagePermission]
+
+    def get_upload_cost(self, request):
+        """One unit of the upload budget per image the copy will store.
+
+        The copy runs in the background, so the budget is spent here, before
+        the page exists, by the number of distinct uploaded images the source
+        embeds (an upper bound: the copy skips images the caller cannot read).
+        A page the caller may not duplicate costs one unit, so the response
+        says nothing about what it embeds.
+        """
+        page = Page.objects.filter(
+            pk=self.kwargs.get("page_id"),
+            workspace__slug=self.kwargs.get("slug"),
+            projects__id=self.kwargs.get("project_id"),
+            project_pages__deleted_at__isnull=True,
+        ).first()
+        if page is None or (page.access == Page.PRIVATE_ACCESS and page.owned_by_id != request.user.id):
+            return 1
+        return len(set(extract_asset_ids(page.description_html or "", "image-component")))
 
     def post(self, request, slug, project_id, page_id):
         page = Page.objects.get(

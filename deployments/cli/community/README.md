@@ -315,8 +315,10 @@ ten attempts an hour per account. `API_KEY_RATE_LIMIT` (default `60/minute`)
 limits requests made with an API key. `ASSET_UPLOAD_RATE_LIMIT` (default
 `60/minute`) limits new file uploads per user: every request that creates a file
 (an image, attachment, avatar, cover, logo or a copy of an existing file, from
-the app, the public board or the API) spends the same budget, and the request
-over it gets 429. Finishing, reading and deleting an upload are not counted.
+the app, the public board or the API) spends the same budget, a duplicated page
+spends one per image it embeds, and the request over the budget gets 429.
+Finishing, reading and deleting an upload are not counted. A malformed value
+stops the API at startup.
 
 Restart the services after changing these values.
 

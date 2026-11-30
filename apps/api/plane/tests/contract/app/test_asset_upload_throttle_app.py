@@ -12,6 +12,10 @@ next upload on every other. Reads, upload completion (PATCH) and deletion are
 never counted or refused by it, and one user's budget never limits another's.
 """
 
+import ast
+import inspect
+import re
+import sys
 import time
 from unittest import mock
 from uuid import uuid4
@@ -19,6 +23,8 @@ from uuid import uuid4
 import pytest
 from django.core.cache import cache
 from django.test import RequestFactory
+from django.urls import URLPattern, URLResolver, get_resolver
+from rest_framework.exceptions import NotAuthenticated
 from django.contrib.auth.models import AnonymousUser
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -39,14 +45,25 @@ from plane.app.views.asset.v2 import (
     WorkspaceFileAssetEndpoint,
 )
 from plane.app.views.issue.attachment import IssueAttachmentEndpoint, IssueAttachmentV2Endpoint
-from plane.db.models import DeployBoard, FileAsset, Issue, Project, ProjectMember, User, WorkspaceMember
+from plane.app.views.page.base import PageDuplicateEndpoint
+from plane.db.models import (
+    DeployBoard,
+    FileAsset,
+    Issue,
+    Page,
+    Project,
+    ProjectMember,
+    ProjectPage,
+    User,
+    WorkspaceMember,
+)
 from plane.ext.views.instance_branding import InstanceLogoEndpoint
 from plane.license.models import InstanceAdmin
 from plane.space.views.asset import AssetRestoreEndpoint as SpaceAssetRestoreEndpoint
 from plane.space.views.asset import EntityAssetEndpoint, EntityBulkAssetEndpoint
 from plane.tests.contract.app import test_google_auth as _google_auth
 from plane.tests.support.admin_session import authenticate_admin
-from plane.throttles.asset import AssetRateThrottle, AssetUploadRateThrottle
+from plane.throttles.asset import AssetRateThrottle, AssetUploadRateThrottle, AssetUploadThrottleMixin
 from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
 
 setup_instance = _google_auth.setup_instance
@@ -67,6 +84,7 @@ CREATE_ENDPOINTS = [
     IssueAttachmentListCreateAPIEndpoint,
     EntityAssetEndpoint,
     InstanceLogoEndpoint,
+    PageDuplicateEndpoint,
 ]
 
 # POST views that create nothing: restoring and binding existing assets.
@@ -203,6 +221,12 @@ def _create_requests(setup):
         ),
         ("space board comment image", session, user, f"/api/public/assets/v2/anchor/{setup['board'].anchor}/"),
         ("instance branding logo", setup["admin_client"], setup["admin"], "/api/instances/branding/logo/"),
+        (
+            "page duplicate",
+            session,
+            user,
+            f"/api/workspaces/{slug}/projects/{project_id}/pages/{_page(setup, [uuid4()]).id}/duplicate/",
+        ),
     ]
 
 
@@ -254,14 +278,15 @@ class TestTheKey:
         assert throttle.get_cache_key(first, None) == "throttle_asset_upload_user-1"
         assert throttle.get_cache_key(second, None) == "throttle_asset_upload_user-2"
 
-    def test_an_anonymous_caller_is_keyed_on_the_client_address(self):
-        throttle = AssetUploadRateThrottle()
-        factory = RequestFactory()
-        first = factory.post("/", REMOTE_ADDR="192.0.2.1")
-        second = factory.post("/", REMOTE_ADDR="192.0.2.2")
-        first.user = second.user = AnonymousUser()
-        assert throttle.get_cache_key(first, None) == "throttle_asset_upload_ip_192.0.2.1"
-        assert throttle.get_cache_key(second, None) == "throttle_asset_upload_ip_192.0.2.2"
+    @pytest.mark.parametrize("forwarded", [None, "198.51.100.7"])
+    def test_an_anonymous_caller_is_refused_not_keyed_on_an_address(self, forwarded):
+        """X-Forwarded-For is client-written, so no budget is keyed on it."""
+        headers = {"HTTP_X_FORWARDED_FOR": forwarded} if forwarded else {}
+        request = RequestFactory().post("/", REMOTE_ADDR="192.0.2.1", **headers)
+        request.user = AnonymousUser()
+        with mock.patch.object(cache, "set") as written, pytest.raises(NotAuthenticated):
+            AssetUploadRateThrottle().allow_request(request, mock.Mock(spec=[]))
+        written.assert_not_called()
 
 
 @pytest.mark.contract
@@ -435,3 +460,151 @@ class TestTheSharedBudget:
         response = APIClient().post(f"/api/public/assets/v2/anchor/{anchor}/", {}, format="json")
         assert response.status_code in (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN)
         assert not FileAsset.objects.exists()
+
+
+def _page(setup, images, owner=None, access=None):
+    html = "".join(f'<image-component src="{image}"></image-component>' for image in images)
+    page = Page.objects.create(
+        name="Source",
+        workspace=setup["workspace"],
+        owned_by=owner or setup["user"],
+        access=Page.PUBLIC_ACCESS if access is None else access,
+        description_html=f"<p>text</p>{html}",
+    )
+    ProjectPage.objects.create(page=page, project=setup["project"], workspace=setup["workspace"])
+    return page
+
+
+def _duplicate_page(client, setup, page):
+    with (
+        mock.patch("plane.app.views.page.base.page_transaction.delay"),
+        mock.patch("plane.app.views.page.base.copy_s3_objects_of_description_and_assets.delay"),
+    ):
+        return client.post(
+            f"/api/workspaces/{setup['workspace'].slug}/projects/{setup['project'].id}/pages/{page.id}/duplicate/",
+            {},
+            format="json",
+        )
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestPageDuplicateSpendsOneUnitPerImage:
+    """A page duplicate copies every embedded image in the background."""
+
+    def test_the_cost_is_the_number_of_distinct_images(self, setup):
+        first, second = uuid4(), uuid4()
+        page = _page(setup, [first, second, first])
+        with mock.patch.object(AssetUploadRateThrottle, "rate", "5/minute", create=True):
+            assert _duplicate_page(setup["session"], setup, page).status_code == status.HTTP_201_CREATED
+            assert len(cache.get(_key(setup["user"]))) == 2
+            assert _duplicate_page(setup["session"], setup, page).status_code == status.HTTP_201_CREATED
+            # 4 spent, one left: the next copy of two images is refused.
+            assert _duplicate_page(setup["session"], setup, page).status_code == 429
+        assert len(cache.get(_key(setup["user"]))) == 4
+
+    def test_a_page_without_images_spends_nothing(self, setup):
+        page = _page(setup, [])
+        _exhaust(setup["user"])
+        assert _duplicate_page(setup["session"], setup, page).status_code == status.HTTP_201_CREATED
+
+    def test_a_page_larger_than_the_budget_spends_all_of_it_and_is_allowed(self, setup):
+        page = _page(setup, [uuid4() for _ in range(5)])
+        with mock.patch.object(AssetUploadRateThrottle, "rate", "3/minute", create=True):
+            assert _duplicate_page(setup["session"], setup, page).status_code == status.HTTP_201_CREATED
+            assert len(cache.get(_key(setup["user"]))) == 3
+            assert _duplicate_page(setup["session"], setup, page).status_code == 429
+
+    def test_another_users_private_page_is_refused_before_any_budget_is_spent(self, setup):
+        other = _member(setup["workspace"], setup["project"], role=20)
+        page = _page(setup, [uuid4() for _ in range(4)], owner=other, access=Page.PRIVATE_ACCESS)
+        response = _duplicate_page(setup["session"], setup, page)
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert cache.get(_key(setup["user"])) is None
+
+    def test_the_cost_of_a_page_the_caller_may_not_copy_is_one_unit(self, setup):
+        """Should the permission class ever let it through, the cost reveals nothing."""
+        other = _member(setup["workspace"], setup["project"], role=20)
+        page = _page(setup, [uuid4() for _ in range(4)], owner=other, access=Page.PRIVATE_ACCESS)
+        view = PageDuplicateEndpoint()
+        view.kwargs = {"slug": setup["workspace"].slug, "project_id": setup["project"].id, "page_id": page.id}
+        assert view.get_upload_cost(mock.Mock(user=setup["user"])) == 1
+        view.kwargs["page_id"] = uuid4()
+        assert view.get_upload_cost(mock.Mock(user=setup["user"])) == 1
+
+
+# Views whose POST stores files although they are not upload endpoints, each with
+# the per-user budget that bounds it instead.
+SERVER_SIDE_COPY_ALLOWLIST = {
+    # Own per-user (PROJECT_DUPLICATE_USER_RATE, 10/hour) and per-workspace
+    # throttles; copies the cover and the work item description images of a
+    # project the caller administers.
+    "plane.ext.views.project_copy.ProjectDuplicateEndpoint",
+    # Re-queues the one failed job of a duplicate already charged above;
+    # project administrators only, and only while the job is FAILED. The job
+    # skips work items it already copied, so a retry stores no second copy.
+    "plane.ext.views.project_copy.ProjectCopyRetryEndpoint",
+}
+
+STORING_CALLS = (
+    "FileAsset.objects.create",
+    "generate_presigned_post",
+    "save_validated_multipart_asset",
+    "duplicate_file_asset",
+    "copy_s3_objects_of_description_and_assets",
+    "copy_project_work_items",
+)
+
+
+def _routed_view_classes():
+    found = set()
+
+    def walk(patterns):
+        for pattern in patterns:
+            if isinstance(pattern, URLResolver):
+                walk(pattern.url_patterns)
+            elif isinstance(pattern, URLPattern):
+                view = getattr(pattern.callback, "view_class", None) or getattr(pattern.callback, "cls", None)
+                if view is not None:
+                    found.add(view)
+
+    walk(get_resolver().url_patterns)
+    return found
+
+
+def _stores_files(view_class):
+    """The class, or a module-level function it calls, makes one of the calls."""
+    module_source = inspect.getsource(sys.modules[view_class.__module__])
+    if not any(call in module_source for call in STORING_CALLS):
+        return False
+    class_source = inspect.getsource(view_class)
+    if any(call in class_source for call in STORING_CALLS):
+        return True
+    tree = ast.parse(module_source)
+    helpers = {
+        node.name: ast.get_source_segment(module_source, node)
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef)
+    }
+    called = set(re.findall(r"\b(\w+)\(", class_source))
+    return any(any(call in helpers[name] for call in STORING_CALLS) for name in called & helpers.keys())
+
+
+@pytest.mark.contract
+class TestEveryRoutedStoringViewIsThrottled:
+    def test_every_routed_view_that_stores_files_spends_the_upload_budget(self):
+        storing = {view for view in _routed_view_classes() if _stores_files(view)}
+        names = {f"{view.__module__}.{view.__qualname__}" for view in storing}
+
+        # The scan must find what is known, or it is checking nothing.
+        assert {view.__qualname__ for view in CREATE_ENDPOINTS} <= {view.__qualname__ for view in storing}
+        # No stale allowlist entry.
+        assert SERVER_SIDE_COPY_ALLOWLIST <= names
+
+        unthrottled = sorted(
+            f"{view.__module__}.{view.__qualname__}"
+            for view in storing
+            if f"{view.__module__}.{view.__qualname__}" not in SERVER_SIDE_COPY_ALLOWLIST
+            and not (issubclass(view, AssetUploadThrottleMixin) and len(_upload_throttles(view, "POST")) == 1)
+        )
+        assert unthrottled == []

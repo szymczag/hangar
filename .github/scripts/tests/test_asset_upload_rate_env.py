@@ -28,7 +28,7 @@ DEFAULT = "60/minute"
 class AssetUploadRateEnvTest(unittest.TestCase):
     def test_settings_read_the_name_with_the_documented_default(self):
         settings = SETTINGS_PATH.read_text()
-        self.assertIn(f'"asset_upload": os.environ.get("{NAME}", "{DEFAULT}")', settings)
+        self.assertIn(f'"asset_upload": _rate_setting("{NAME}", "{DEFAULT}")', settings)
 
     def test_the_shared_app_environment_passes_it_with_that_default(self):
         compose = COMPOSE_PATH.read_text()

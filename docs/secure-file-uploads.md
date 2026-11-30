@@ -43,15 +43,37 @@ same user spend the same budget. It covers the create (POST) method of:
 - the public API user, server user and generic asset uploads and work item
   attachments (`/api/v1/...`), on top of `API_KEY_RATE_LIMIT`;
 - the public board's comment image upload (`/api/public/assets/v2/anchor/...`);
-- the instance administrator's branding images.
+- the instance administrator's branding images;
+- page duplication
+  (`/api/workspaces/<slug>/projects/<id>/pages/<id>/duplicate/`), which copies
+  the page's images in the background and therefore spends one unit per
+  distinct uploaded image the source page embeds, all at once when the request
+  is made. A page without images spends nothing. A page embedding more images
+  than the whole budget spends all of it and is still copied, so a large page
+  can be duplicated about once per budget period. Images the caller cannot
+  read are counted but not copied.
 
 Completing an upload (PATCH), reading, downloading, restoring, binding and
-deleting are not counted and never refused by this limit. The budget is keyed
-on the signed-in user; no upload endpoint accepts an anonymous request, and
-one that did would be keyed on the client address (see `NUM_PROXIES`).
-Server-side copies made when a page, a project or a work item is duplicated are
-not counted: they copy only assets the caller can already read, as part of one
-duplication request, and project duplication has its own per-user limit.
+deleting are not counted and never refused by this limit.
+
+The budget is keyed on the signed-in user only. An unauthenticated request to
+any of these routes is refused (401 or 403) and never keyed on its address: the
+address DRF reports is taken from `X-Forwarded-For` when `NUM_PROXIES` is set,
+which a client can write. No upload route accepts an anonymous caller.
+
+The limit is checked after authentication and the view's permission classes
+(such as workspace or project membership on the public API and the public
+board), but before checks made inside the handler, including the role check of
+the `@allow_permission` decorator most app routes use. A request that the role
+check, the payload validation or a missing entity later refuses has still
+spent its unit.
+
+Project duplication, which copies the project's cover and its work items'
+description images, does not spend this budget. It has its own per-user
+(`PROJECT_DUPLICATE_USER_RATE`, default ten an hour) and per-workspace limits,
+and only a project administrator can start or retry one; a retry resumes the
+same job and copies nothing it already copied. No other route copies a work
+item's images on the server.
 
 The default leaves room for ordinary use: each pasted or dropped image or
 attachment is one request, and moving a create dialog to another project copies

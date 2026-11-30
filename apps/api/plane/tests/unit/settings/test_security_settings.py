@@ -28,8 +28,7 @@ def _fresh_settings(names, **environment):
     env = {key: value for key, value in os.environ.items() if key not in environment}
     env.update({key: value for key, value in environment.items() if value is not None})
     script = (
-        "import json, plane.settings.common as c; "
-        f"print(json.dumps({{n: getattr(c, n) for n in {list(names)!r}}}))"
+        f"import json, plane.settings.common as c; print(json.dumps({{n: getattr(c, n) for n in {list(names)!r}}}))"
     )
     completed = subprocess.run(
         [sys.executable, "-c", script],
@@ -98,9 +97,20 @@ class TestValidators:
 
     @pytest.mark.parametrize(
         "name,value",
-        [("CALENDAR_CAPACITY_USER_RATE", "unlimited"), ("CAPACITY_MAX_ACTIVE_HOLDS_PER_USER", "100000")],
+        [
+            ("CALENDAR_CAPACITY_USER_RATE", "unlimited"),
+            ("CAPACITY_MAX_ACTIVE_HOLDS_PER_USER", "100000"),
+            ("ASSET_UPLOAD_RATE_LIMIT", "unlimited"),
+            ("ASSET_UPLOAD_RATE_LIMIT", "60/min"),
+            ("ASSET_UPLOAD_RATE_LIMIT", "0/minute"),
+        ],
     )
     def test_a_malformed_value_stops_the_settings_from_loading(self, name, value):
         with pytest.raises(subprocess.CalledProcessError) as raised:
             _fresh_settings([name], **{name: value})
         assert "ImproperlyConfigured" in raised.value.stderr
+
+    @pytest.mark.parametrize("value,expected", [(None, "60/minute"), ("120/hour", "120/hour")])
+    def test_the_upload_rate_reaches_the_throttle_rates(self, value, expected):
+        loaded = _fresh_settings(["REST_FRAMEWORK"], ASSET_UPLOAD_RATE_LIMIT=value)
+        assert loaded["REST_FRAMEWORK"]["DEFAULT_THROTTLE_RATES"]["asset_upload"] == expected
