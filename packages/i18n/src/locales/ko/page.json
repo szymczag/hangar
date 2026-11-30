@@ -120,6 +120,9 @@
       "label": "컬렉션에서 제거",
       "success_message": "페이지가 컬렉션에서 제거되었습니다.",
       "error_message": "페이지를 컬렉션에서 제거할 수 없습니다. 다시 시도해 주세요."
+    },
+    "duplicate": {
+      "too_many_images": "이 페이지에는 한 번에 복사할 수 있는 수보다 많은 이미지가 있습니다. 관리자에게 업로드 한도 상향을 요청하거나 일부 이미지를 삭제하십시오."
     }
   },
   "page_content_limit_banner": {

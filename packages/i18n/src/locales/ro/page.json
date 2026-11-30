@@ -120,6 +120,9 @@
       "label": "Elimină din colecție",
       "success_message": "Pagina a fost eliminată din colecție.",
       "error_message": "Pagina nu a putut fi eliminată din colecție. Te rugăm să încerci din nou."
+    },
+    "duplicate": {
+      "too_many_images": "Această pagină conține mai multe imagini decât pot fi copiate deodată. Cereți unui administrator să mărească limita de încărcare sau eliminați câteva imagini."
     }
   },
   "page_content_limit_banner": {

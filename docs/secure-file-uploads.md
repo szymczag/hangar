@@ -51,8 +51,9 @@ same user spend the same budget. It covers the create (POST) method of:
   the page's images in the background and therefore spends one unit per
   distinct uploaded image the source page embeds, all at once when the request
   is made. A page without images spends nothing. A page embedding more images
-  than the whole budget could never be paid for and is refused with 429 and no
-  `Retry-After`, without spending anything; raise `ASSET_UPLOAD_RATE_LIMIT` to
+  than the whole budget could never be paid for and is refused with 429, no
+  `Retry-After` and the error code `UPLOAD_EXCEEDS_BUDGET` (5901; every other
+  429 carries `RATE_LIMIT_EXCEEDED`, 5900), without spending anything; raise `ASSET_UPLOAD_RATE_LIMIT` to
   duplicate it. Images the caller cannot read are counted but not copied. The
   background copy stores at most the number of files the request was charged
   for: images added to the copy after the request (it is re-read when the
@@ -61,6 +62,19 @@ same user spend the same budget. It covers the create (POST) method of:
   is also limited per user to `PAGE_DUPLICATE_RATE_LIMIT` requests (default
   `30/minute`), which bounds pages without images too. A request that limit,
   or any other throttle of the route, refuses spends no upload budget.
+
+The API exposes `Retry-After` to cross-origin clients (`CORS_EXPOSE_HEADERS`),
+and the web app reads it on a 429. Page duplication refused with
+`UPLOAD_EXCEEDS_BUDGET` says the page has more images than can be copied at once
+and that an administrator can raise the upload limit; a missing `Retry-After`
+alone is not taken to mean this. On any other 429, page duplication and work
+item and epic attachment uploads say to try again in that many seconds, rounded
+up, in whole hours (rounded up) when the wait is over an hour, or "shortly" when
+the response has no readable `Retry-After`. An attachment failure shows one
+toast. The editor does not report a refused image upload: an
+image pasted, dropped or picked into it keeps its local preview, though it was
+not stored, and the error goes only to the browser console. A refused copy of an
+existing image (pasting an image from another page) shows "Error loading image".
 
 Completing an upload (PATCH), reading, downloading, restoring, binding and
 deleting are not counted and never refused by this limit.

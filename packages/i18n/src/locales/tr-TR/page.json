@@ -120,6 +120,9 @@
       "label": "Koleksiyondan kaldır",
       "success_message": "Sayfa koleksiyondan kaldırıldı.",
       "error_message": "Sayfa koleksiyondan kaldırılamadı. Lütfen tekrar deneyin."
+    },
+    "duplicate": {
+      "too_many_images": "Bu sayfada aynı anda kopyalanabilecek olandan daha fazla görsel var. Bir yöneticiden yükleme sınırını artırmasını isteyin veya bazı görselleri kaldırın."
     }
   },
   "page_content_limit_banner": {
