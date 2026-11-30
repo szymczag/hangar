@@ -12,6 +12,7 @@ from drf_spectacular.utils import OpenApiExample, OpenApiRequest
 
 # Module Imports
 from plane.settings.storage import S3Storage
+from plane.throttles.asset import AssetUploadThrottleMixin
 from plane.db.models import FileAsset, Project, ProjectMember, User, Workspace
 from plane.app.permissions import WorkspaceUserPermission
 from plane.api.views.base import BaseAPIView
@@ -53,7 +54,7 @@ from plane.utils.file_asset_upload import (
 from plane.utils.file_asset_permissions import can_read_file_asset
 
 
-class UserAssetEndpoint(BaseAPIView):
+class UserAssetEndpoint(AssetUploadThrottleMixin, BaseAPIView):
     """This endpoint is used to upload user profile images."""
 
     def entity_asset_delete(self, entity_type, asset, request):
@@ -245,7 +246,7 @@ class UserAssetEndpoint(BaseAPIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class UserServerAssetEndpoint(BaseAPIView):
+class UserServerAssetEndpoint(AssetUploadThrottleMixin, BaseAPIView):
     """This endpoint is used to upload user profile images."""
 
     def entity_asset_delete(self, entity_type, asset, request):
@@ -399,7 +400,7 @@ class UserServerAssetEndpoint(BaseAPIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class GenericAssetEndpoint(BaseAPIView):
+class GenericAssetEndpoint(AssetUploadThrottleMixin, BaseAPIView):
     """This endpoint is used to upload generic assets that can be later bound to entities."""
 
     # The workspace is taken straight from the URL slug, so every method must

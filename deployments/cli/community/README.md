@@ -312,7 +312,11 @@ anonymous sign-in, sign-up and magic-link endpoints and for the signed-in
 password change, first password and email change, in DRF format
 `<count>/<second|minute|hour|day>`. Setting a first password is also limited to
 ten attempts an hour per account. `API_KEY_RATE_LIMIT` (default `60/minute`)
-limits requests made with an API key.
+limits requests made with an API key. `ASSET_UPLOAD_RATE_LIMIT` (default
+`60/minute`) limits new file uploads per user: every request that creates a file
+(an image, attachment, avatar, cover, logo or a copy of an existing file, from
+the app, the public board or the API) spends the same budget, and the request
+over it gets 429. Finishing, reading and deleting an upload are not counted.
 
 Restart the services after changing these values.
 

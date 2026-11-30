@@ -26,6 +26,39 @@ separate configured public endpoint, or the trusted `WEB_URL` compatibility
 fallback for the bundled object storage (`USE_MINIO=1`). Request `Host` headers never select an outbound storage
 destination.
 
+## Upload rate limit
+
+Every request that creates a file asset spends one per-user budget: the
+`asset_upload` rate, read from `ASSET_UPLOAD_RATE_LIMIT` (DRF format
+`<count>/<second|minute|hour|day>`, default `60/minute`). The request over the
+budget gets 429 with a `Retry-After` header. The budget is shared, so moving to
+another upload endpoint does not reset it, and a session and an API key of the
+same user spend the same budget. It covers the create (POST) method of:
+
+- the v2 user, workspace and project asset uploads and work item attachments
+  (`/api/assets/v2/...`);
+- asset duplication (`/api/assets/v2/workspaces/<slug>/duplicate-assets/<id>/`),
+  which also keeps its limit of five copies a minute per source asset;
+- the legacy multipart workspace, user and work item attachment uploads;
+- the public API user, server user and generic asset uploads and work item
+  attachments (`/api/v1/...`), on top of `API_KEY_RATE_LIMIT`;
+- the public board's comment image upload (`/api/public/assets/v2/anchor/...`);
+- the instance administrator's branding images.
+
+Completing an upload (PATCH), reading, downloading, restoring, binding and
+deleting are not counted and never refused by this limit. The budget is keyed
+on the signed-in user; no upload endpoint accepts an anonymous request, and
+one that did would be keyed on the client address (see `NUM_PROXIES`).
+Server-side copies made when a page, a project or a work item is duplicated are
+not counted: they copy only assets the caller can already read, as part of one
+duplication request, and project duplication has its own per-user limit.
+
+The default leaves room for ordinary use: each pasted or dropped image or
+attachment is one request, and moving a create dialog to another project copies
+each of its pending images once, so the dialog's images count twice. Lower it to
+tighten abuse protection, or raise it for an integration that uploads in bulk
+through the public API.
+
 ## Rendering policy
 
 Only validated JPEG, PNG, GIF, and WebP assets used as avatars, logos, or covers
@@ -134,8 +167,8 @@ they are open, so a description image pasted or dropped there
 with no `entity_identifier` (the field is left out; empty is still a 400) and,
 after the project-member check every project upload has, held as its uploader's
 pending image of the URL project. No other entity type accepts a missing
-identifier. Creating an upload is also limited per user (`asset_upload` rate,
-`ASSET_UPLOAD_RATE_LIMIT`, default 60 a minute). Only the uploader may delete,
+identifier. Creating an upload spends the per-user upload budget described
+under [Upload rate limit](#upload-rate-limit). Only the uploader may delete,
 restore or complete a pending image; administrators get the 404 a missing one
 gets. Every path that saves a record from the dialog (create, create more, save
 as draft) binds the dialog's images through the bulk association, retried once;
