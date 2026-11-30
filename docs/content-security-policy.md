@@ -168,6 +168,24 @@ the object-storage origin itself. With Caddy (`apps/proxy/Caddyfile.ce`)
 everything, object storage included, is same-origin and nothing needs to be set.
 The all-in-one image adds its object-storage origin itself, as the chart does.
 
+On Docker Compose and Docker Swarm (`deployments/cli/community`), only
+`HANGAR_SPACE_FRAME_ANCESTORS` can be set, in `plane.env`; the compose file
+passes it to the `space` service alone, and an empty value (the template's) is
+`'self'`. The `HANGAR_CSP_*` variables are not passed to any container there,
+so web, admin and space keep the defaults above. Wrap the value in double
+quotes. Compose's env-file parser and the shell `swarm.sh` sources `plane.env`
+with both read unquoted single quotes as quoting rather than as part of the
+value, so `'none'` would reach space as an invalid `none` and fall back to
+`'self'`, and a list with a space in it would be cut short or misread:
+
+```
+HANGAR_SPACE_FRAME_ANCESTORS="'self' https://intranet.example.com"
+```
+
+Restart (Compose) or redeploy (Swarm) after changing it. Releases up to
+0.8.0-rc.1 did not pass it, so setting it there had no effect, and installs
+upgraded from them get an empty entry, which keeps `'self'`.
+
 A reverse proxy in front of Hangar should not add a Content-Security-Policy of
 its own. A browser enforces every policy it receives, so a second one can only
 narrow this one or conflict with it.
