@@ -288,6 +288,9 @@
       },
       "deleted": {
         "success": "Đã xóa bản nháp"
+      },
+      "moved": {
+        "changed": "Bản nháp đã thay đổi. Hãy tải lại bản nháp và thử lại."
       }
     },
     "properties_not_kept": "Bản nháp không lưu thuộc tính của mục công việc. Hãy đặt chúng khi bạn chuyển bản nháp vào một dự án."

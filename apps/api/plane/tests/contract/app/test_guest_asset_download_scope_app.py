@@ -255,6 +255,7 @@ class TestGuestHiddenIssueAssets:
                 project_id=project.id,
                 asset_ids=[foreign_image.id, own_image.id],
                 user_id=guest.id,
+                max_copies=2,
             )
         assert [entry["old_asset_id"] for entry in copied] == [str(own_image.id)]
         storage.return_value.copy_object.assert_called_once()

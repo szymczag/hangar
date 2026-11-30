@@ -120,5 +120,14 @@ test("saving a draft with property values typed says they are not kept", () => {
 });
 
 test("a refused move says why", () => {
-  assert.match(moveHandler(), /message: getPropertyValuesErrorMessage\(error\) \?\?/);
+  assert.match(moveHandler(), /\(getPropertyValuesErrorMessage\(error\) \?\?/);
+});
+
+test("a draft changed during the move gets its own message, not the generic failure", () => {
+  const handler = moveHandler();
+  assert.match(
+    handler,
+    /isDraftChangedError\(error\)\s*\?\s*t\("workspace_draft_issues\.toasts\.moved\.changed"\)/,
+    "a 409 from draft-to-issue must tell the user to reload the draft"
+  );
 });

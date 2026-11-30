@@ -7,6 +7,17 @@ from plane.app.permissions import ROLE, issue_hidden_from_user
 from plane.db.models import FileAsset, Issue, IssueComment, ProjectMember, ProjectPage, WorkspaceMember
 
 
+# Set in ``storage_metadata`` on an asset retired for good, such as a
+# description copy a retried copy task made for an image the record no longer
+# embeds: its stored object is gone, so it must not be restored (FORK.md row 222).
+RETIRED_MARKER = "RetiredBy"
+
+
+def is_retired_asset(asset: FileAsset) -> bool:
+    """Whether the asset was retired for good and may not be restored."""
+    return bool((asset.storage_metadata or {}).get(RETIRED_MARKER))
+
+
 def is_workspace_asset_admin(*, user_id, workspace_id) -> bool:
     return WorkspaceMember.objects.filter(
         workspace_id=workspace_id,

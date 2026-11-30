@@ -46,7 +46,7 @@ import {
 // helpers
 import { replaceEditorAssetSources } from "@/helpers/pending-editor-asset";
 import { getPropertyValuesErrorMessage } from "@/helpers/work-item-property-values";
-import { moveWorkspaceDraftToProject } from "@/helpers/workspace-draft-move";
+import { isDraftChangedError, moveWorkspaceDraftToProject } from "@/helpers/workspace-draft-move";
 // hooks
 import { useIssueModal } from "@/hooks/context/use-issue-modal";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -369,7 +369,9 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
       setToast({
         type: "error",
         title: "Error!",
-        message: getPropertyValuesErrorMessage(error) ?? "Failed to move work item to project. Please try again.",
+        message: isDraftChangedError(error)
+          ? t("workspace_draft_issues.toasts.moved.changed")
+          : (getPropertyValuesErrorMessage(error) ?? "Failed to move work item to project. Please try again."),
       });
     } finally {
       setIsMoving(false);

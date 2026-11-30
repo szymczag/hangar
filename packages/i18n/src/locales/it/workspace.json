@@ -288,6 +288,9 @@
       },
       "deleted": {
         "success": "Bozza eliminata"
+      },
+      "moved": {
+        "changed": "La bozza è stata modificata. La ricarichi e riprovi."
       }
     },
     "properties_not_kept": "Le bozze non conservano le proprietà degli elementi di lavoro. Le imposti quando sposta la bozza in un progetto."

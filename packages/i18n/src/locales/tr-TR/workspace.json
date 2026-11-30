@@ -288,6 +288,9 @@
       },
       "deleted": {
         "success": "Taslak silindi"
+      },
+      "moved": {
+        "changed": "Taslak değişti. Taslağı yeniden yükleyip tekrar deneyin."
       }
     },
     "properties_not_kept": "Taslaklar iş öğesi özelliklerini saklamaz. Bunları taslağı bir projeye taşırken ayarlayın."

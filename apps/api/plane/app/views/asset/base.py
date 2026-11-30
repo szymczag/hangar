@@ -37,6 +37,7 @@ from plane.utils.file_asset_permissions import (
     can_manage_project_cover,
     can_mutate_file_asset,
     can_read_file_asset,
+    is_retired_asset,
     editable_comment_fields,
     visible_work_item_fields,
 )
@@ -280,6 +281,9 @@ class FileAssetViewSet(BaseViewSet):
             user_id=request.user.id,
             asset=file_asset,
         ):
+            return Response({"error": "Asset not found."}, status=status.HTTP_404_NOT_FOUND)
+        # Fork (FORK.md row 222): a retired asset's object is gone.
+        if is_retired_asset(file_asset):
             return Response({"error": "Asset not found."}, status=status.HTTP_404_NOT_FOUND)
         file_asset.is_deleted = False
         file_asset.deleted_at = None

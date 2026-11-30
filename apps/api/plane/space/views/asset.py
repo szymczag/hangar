@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from plane.db.models import DeployBoard, FileAsset, Issue, IssueComment, ProjectMember
 from plane.settings.storage import S3Storage
 from plane.throttles.asset import AssetUploadThrottleMixin
+from plane.utils.file_asset_permissions import is_retired_asset
 from plane.utils.file_asset_upload import (
     UPLOAD_URL_EXPIRATION_SECONDS,
     UPLOAD_VALIDATION_VERSION,
@@ -355,7 +356,8 @@ class AssetRestoreEndpoint(BaseAPIView):
             project_id=deploy_board.project_id,
             created_by=request.user,
         ).first()
-        if asset is None:
+        # Fork (FORK.md row 222): a retired asset's object is gone.
+        if asset is None or is_retired_asset(asset):
             return Response(
                 {"error": "The requested asset could not be found."},
                 status=status.HTTP_404_NOT_FOUND,

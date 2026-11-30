@@ -17,9 +17,14 @@ from uuid import uuid4
 import pytest
 from rest_framework import status
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from plane.db.models import (
+    Cycle,
+    CycleIssue,
     DraftIssue,
     FileAsset,
     Issue,
@@ -32,6 +37,7 @@ from plane.db.models import (
 )
 from plane.db.models.issue_type import ProjectIssueType
 from plane.ext.models import IssueProperty, IssuePropertyValue
+from plane.utils.file_asset_permissions import bind_embedded_pending_assets
 from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
 
 DESCRIPTION = FileAsset.EntityTypeContext.ISSUE_DESCRIPTION
@@ -234,3 +240,126 @@ class TestDraftMoveRefusals:
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert not IssuePropertyValue.objects.filter(issue=issue).exists()
+
+
+def _delete_draft(draft):
+    """What a concurrent request that moved or deleted the draft leaves."""
+    now = timezone.now()
+    DraftIssue.all_objects.filter(pk=draft.pk).update(deleted_at=now, updated_at=now)
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestDraftMoveDoubleSubmit:
+    """Two requests for one draft create one work item (FORK.md row 222).
+
+    The draft row is locked and re-checked at the start of the move, and the
+    final soft delete takes only a live draft and must take it. A real race
+    needs two connections; these tests put the other request's write at each
+    point the view can observe it.
+    """
+
+    def test_a_second_submit_after_the_first_is_refused_and_creates_nothing(
+        self, session_client, workspace, project, create_user, default_type
+    ):
+        draft = _untyped_draft(project, create_user)
+
+        first = _convert(session_client, workspace, draft, {"name": "Draft"})
+        second = _convert(session_client, workspace, draft, {"name": "Draft"})
+
+        assert first.status_code == status.HTTP_201_CREATED, first.data
+        assert second.status_code == status.HTTP_404_NOT_FOUND
+        assert Issue.all_objects.filter(project=project, name="Draft").count() == 1
+
+    def test_the_draft_row_is_locked_before_the_work_item_is_written(
+        self, session_client, workspace, project, create_user, default_type
+    ):
+        draft = _untyped_draft(project, create_user)
+
+        with CaptureQueriesContext(connection) as queries:
+            response = _convert(session_client, workspace, draft, {"name": "Draft"})
+
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        sql = [query["sql"] for query in queries.captured_queries]
+        # FOR NO KEY UPDATE: plain FOR UPDATE would also block the KEY SHARE
+        # lock a row referencing the draft takes, and could deadlock.
+        assert not any(" FOR UPDATE" in q and '"draft_issues"' in q for q in sql)
+        lock = next(i for i, q in enumerate(sql) if "FOR NO KEY UPDATE" in q and '"draft_issues"' in q)
+        assert '"deleted_at" IS NULL' in sql[lock]
+        first_insert = next(i for i, q in enumerate(sql) if q.startswith('INSERT INTO "issues"'))
+        assert lock < first_insert
+
+    def test_a_draft_deleted_after_the_read_is_refused_before_anything_is_written(
+        self, session_client, workspace, project, create_user, default_type
+    ):
+        draft = _untyped_draft(project, create_user)
+
+        # The permission check runs after the draft is read and before the
+        # move: the other request commits its move in between.
+        def check_then_lose_the_race(*args, **kwargs):
+            _delete_draft(draft)
+            return True
+
+        with mock.patch("plane.app.views.workspace.draft.can_write_project", side_effect=check_then_lose_the_race):
+            response = _convert(session_client, workspace, draft, {"name": "Draft"})
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert response.data == {"error": "Draft issue not found."}
+        assert not Issue.all_objects.filter(project=project, name="Draft").exists()
+
+    def test_a_draft_deleted_before_the_soft_delete_rolls_the_move_back(
+        self, session_client, workspace, project, create_user, default_type
+    ):
+        cycle = Cycle.objects.create(name="Sprint", project=project, workspace=workspace, owned_by=create_user)
+        image = _pending_image(create_user, project)
+        draft = _untyped_draft(project, create_user, f'<image-component src="{image.id}"></image-component>')
+        issues_before = set(Issue.all_objects.values_list("id", flat=True))
+
+        # The draft disappears after the work item, its cycle and its images
+        # are written, just before the move marks it deleted.
+        def bind_then_lose_the_draft(**kwargs):
+            bound = bind_embedded_pending_assets(**kwargs)
+            _delete_draft(draft)
+            return bound
+
+        with (
+            mock.patch(
+                "plane.app.views.workspace.draft.bind_embedded_pending_assets", side_effect=bind_then_lose_the_draft
+            ),
+            mock.patch("plane.app.views.workspace.draft.issue_activity") as issue_activity,
+            mock.patch("plane.app.views.workspace.draft.soft_delete_related_objects") as cascade,
+        ):
+            response = _convert(session_client, workspace, draft, {"name": "Draft", "cycle_id": str(cycle.id)})
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert set(Issue.all_objects.values_list("id", flat=True)) == issues_before
+        assert not CycleIssue.all_objects.filter(cycle=cycle).exists()
+        image.refresh_from_db()
+        assert image.issue_id is None
+        issue_activity.delay.assert_not_called()
+        cascade.delay.assert_not_called()
+
+    @pytest.mark.parametrize("change", ["edited", "moved"])
+    def test_a_draft_changed_after_the_checks_is_refused_and_creates_nothing(
+        self, session_client, workspace, project, create_user, default_type, change
+    ):
+        """The permission and cycle/module checks hold only for the draft they read."""
+        other = Project.objects.create(name="Other", identifier="OTH", workspace=workspace, created_by=create_user)
+        ProjectMember.objects.create(workspace=workspace, project=other, member=create_user, role=20, is_active=True)
+        draft = _untyped_draft(project, create_user)
+
+        def check_then_the_draft_changes(*args, **kwargs):
+            if change == "edited":
+                edited = DraftIssue.objects.get(pk=draft.pk)
+                edited.description_html = "<p>edited</p>"
+                edited.save()
+            else:
+                DraftIssue.objects.filter(pk=draft.pk).update(project=other)
+            return True
+
+        with mock.patch("plane.app.views.workspace.draft.can_write_project", side_effect=check_then_the_draft_changes):
+            response = _convert(session_client, workspace, draft, {"name": "Draft"})
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert not Issue.all_objects.filter(name="Draft").exists()
+        assert DraftIssue.objects.filter(pk=draft.pk).exists()

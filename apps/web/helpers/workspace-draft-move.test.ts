@@ -9,6 +9,7 @@ import type { TIssue, TWorkspaceDraftIssue } from "@plane/types";
 import {
   buildDraftToIssuePayload,
   hasEnteredPropertyValues,
+  isDraftChangedError,
   moveWorkspaceDraftToProject,
 } from "./workspace-draft-move";
 
@@ -106,5 +107,18 @@ describe("hasEnteredPropertyValues", () => {
   it("is true when any property holds a value", () => {
     expect(hasEnteredPropertyValues({ a: [], b: ["Acme"] })).toBe(true);
     expect(hasEnteredPropertyValues({ a: ["0"] })).toBe(true);
+  });
+});
+
+describe("isDraftChangedError", () => {
+  it("recognises the 409 draft-to-issue answers when the draft changed under the move", () => {
+    expect(isDraftChangedError({ status: 409, data: { error: "The draft changed." } })).toBe(true);
+  });
+
+  it("leaves every other failure to the generic message", () => {
+    expect(isDraftChangedError({ status: 404 })).toBe(false);
+    expect(isDraftChangedError({ status: 400, data: { property_values: ["missing"] } })).toBe(false);
+    expect(isDraftChangedError(undefined)).toBe(false);
+    expect(isDraftChangedError("409")).toBe(false);
   });
 });

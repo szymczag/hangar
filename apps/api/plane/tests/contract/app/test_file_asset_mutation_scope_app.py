@@ -525,6 +525,45 @@ class TestFileAssetMutationScope:
         assert asset.is_deleted is False
 
     @pytest.mark.django_db
+    @pytest.mark.parametrize("legacy", [True, False])
+    def test_a_retired_asset_is_not_restored(self, legacy, member, workspace, project):
+        """Its stored object is gone (FORK.md row 222); a plain deleted one still restores."""
+        admin = User.objects.create(
+            email=f"retire-admin-{uuid4().hex[:8]}@plane.so", username=f"retire_admin_{uuid4().hex[:8]}"
+        )
+        WorkspaceMember.objects.create(workspace=workspace, member=admin, role=ROLE.MEMBER.value, is_active=True)
+        ProjectMember.objects.create(
+            project=project, workspace=workspace, member=admin, role=ROLE.ADMIN.value, is_active=True
+        )
+        client = APIClient()
+        client.force_authenticate(user=admin)
+        retired, deleted = (
+            create_asset(
+                workspace=workspace,
+                project=project,
+                creator=member,
+                entity_type=FileAsset.EntityTypeContext.PROJECT_COVER,
+            )
+            for _ in range(2)
+        )
+        FileAsset.all_objects.filter(pk__in=[retired.pk, deleted.pk]).update(is_deleted=True)
+        FileAsset.all_objects.filter(pk=retired.pk).update(storage_metadata={"RetiredBy": "description-copy"})
+
+        def restore(asset):
+            asset_key = asset.asset.name.split("/", 1)[1]
+            url = (
+                f"/api/workspaces/file-assets/{workspace.id}/{asset_key}/restore/"
+                if legacy
+                else f"/api/assets/v2/workspaces/{workspace.slug}/restore/{asset.id}/"
+            )
+            return client.post(url)
+
+        assert restore(retired).status_code == status.HTTP_404_NOT_FOUND
+        assert FileAsset.all_objects.get(pk=retired.pk).is_deleted is True
+        assert restore(deleted).status_code == status.HTTP_204_NO_CONTENT
+        assert FileAsset.all_objects.get(pk=deleted.pk).is_deleted is False
+
+    @pytest.mark.django_db
     def test_guest_cannot_duplicate_asset_as_project_cover(
         self,
         guest_client,
