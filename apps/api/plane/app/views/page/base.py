@@ -638,7 +638,7 @@ class PageDuplicateEndpoint(AssetUploadThrottleMixin, BaseAPIView):
 
         # Copy the s3 objects uploaded in the page. The copy stores at most
         # what the request was charged for; the bound is always explicit
-        # (FORK.md row 220). With the upload rate unset nothing is charged,
+        # (FORK.md row 222). With the upload rate unset nothing is charged,
         # so the bound is the source's image count when the request was made.
         max_copies = self.charged_upload_cost
         if max_copies is None:

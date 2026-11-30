@@ -83,15 +83,18 @@ The background copy re-reads the new page and sorts each embedded image:
   the copy was bounded.
 - **Storage errors** (no ETag on the source, a copy that fails or cannot be
   read back) are retried three times, after 10, 20 and 40 seconds. A retry
-  reuses the copies already made, so no image is copied twice and the charged
-  count is never exceeded. An image that still fails is kept pointing at the
-  source.
+  reuses the copies already made, so no image is copied twice, and every copy
+  any attempt stored counts toward the charged count, so it is never exceeded,
+  even when the page changes between attempts. A copy made for an image the
+  page no longer embeds is retired by the last attempt: its record is deleted
+  and its stored file removed. An image that still fails is kept pointing at
+  the source.
 
 The page duplicate has no notice back to the user. The worker returns the
-counts (`copied`, `dropped`, `truncated`, `kept`, `failed`) as the task result
-and logs them as `page:assets-copied`; it also logs `page:assets-truncated`
-for images over the count and `page:assets-dropped` when any were removed or
-kept after storage errors.
+counts (`copied`, `dropped`, `truncated`, `kept`, `failed`, `retired`) as the
+task result and logs them as `page:assets-copied`; it also logs
+`page:assets-truncated` for images over the count and `page:assets-dropped`
+when any were removed or kept after storage errors.
 
 The API exposes `Retry-After` to cross-origin clients (`CORS_EXPOSE_HEADERS`),
 and the web app reads it on a 429. Page duplication refused with

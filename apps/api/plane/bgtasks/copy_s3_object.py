@@ -48,7 +48,7 @@ def get_entity_id_field(entity_type, entity_id):
 def normalise_asset_id(value):
     """The canonical spelling of an asset id ``src``, or None if it is not one.
 
-    Fork (FORK.md row 220): ``uuid.UUID`` also reads upper case, no dashes and
+    Fork (FORK.md row 222): ``uuid.UUID`` also reads upper case, no dashes and
     braces, and the database matches those spellings too. Every step of a copy
     (the charged cost, the copy bound, the rewrite and the removal of uncopied
     images) compares this form, so an image cannot be copied and charged but
@@ -137,7 +137,7 @@ def sync_with_external_service(entity_name, description_html):
 
 
 class CopyOutcome:
-    """What ``copy_assets`` did with each asset id it was given (FORK.md row 220).
+    """What ``copy_assets`` did with each asset id it was given (FORK.md row 222).
 
     - ``copied``: ``{"old_asset_id", "new_asset_id"}`` pairs, the return value;
     - ``truncated``: over ``max_copies``; the caller removes them;
@@ -149,12 +149,18 @@ class CopyOutcome:
     - anything else (another entity type, a legacy or unvalidated upload,
       another project, no such asset) is left alone: its ``src`` keeps pointing
       at the source asset, whose reads are authorised per asset.
+
+    ``copies`` lists every copy the task has made, in any attempt, for the
+    next retry to carry forward; ``stale`` the earlier copies whose source the
+    description no longer embeds, which the last attempt retires.
     """
 
     def __init__(self):
         self.truncated = []
         self.dropped = []
         self.failed = []
+        self.copies = []
+        self.stale = []
 
 
 def copy_assets(
@@ -172,13 +178,18 @@ def copy_assets(
 
     ``max_copies`` bounds the files stored: the request that queued the copy
     was charged for that many (fork, FORK.md row 218), and the description is
-    re-read here, so it may have gained images since. The bound counts only
-    copies that succeeded, including ``already_copied`` (``{old id: new id}``
-    from an earlier attempt of the same task), which are reused, not copied
-    again, so a retry neither copies an image twice nor exceeds the bound.
-    ``outcome`` (a ``CopyOutcome``) receives the ids not copied, by reason.
+    re-read here, so it may have gained images since, or lost some. The bound
+    counts every copy stored for this task, in any attempt: ``already_copied``
+    (``{old id: new id}`` from earlier attempts of the same task) counts in
+    full, whether or not the description still embeds its source, so a retry
+    never stores more than was charged. Earlier copies whose source is still
+    embedded are reused, not copied again; the others end up in
+    ``outcome.stale``. An earlier copy is accepted only when its row is a
+    validated description copy of this entity made for ``user_id``, so the
+    argument cannot point the rewrite at another file. ``outcome`` (a
+    ``CopyOutcome``) receives the ids not copied, by reason.
 
-    The bound is required (FORK.md row 220): a caller must say how many files
+    The bound is required (FORK.md row 222): a caller must say how many files
     it may store. Only the task's compatibility path for tasks queued by an
     older release passes ``max_copies=None``, meaning no bound.
     """
@@ -186,12 +197,6 @@ def copy_assets(
     # ``max_copies=None`` here too (raise), so no caller can copy unbounded.
     outcome = outcome if outcome is not None else CopyOutcome()
     wanted = {normalise_asset_id(str(asset_id)) for asset_id in asset_ids} - {None}
-    duplicated_assets = [
-        {"old_asset_id": old, "new_asset_id": str(new)}
-        for old, new in ((normalise_asset_id(str(old)), new) for old, new in (already_copied or {}).items())
-        if old in wanted
-    ]
-    reused = {entry["old_asset_id"] for entry in duplicated_assets}
     workspace = entity.workspace
     storage = S3Storage()
     expected_entity_type = (
@@ -199,6 +204,19 @@ def copy_assets(
         if isinstance(entity, Page)
         else FileAsset.EntityTypeContext.ISSUE_DESCRIPTION
     )
+    earlier = _earlier_copies(
+        already_copied,
+        workspace=workspace,
+        project_id=project_id,
+        entity_type=expected_entity_type,
+        entity_identifier=entity_identifier,
+        user_id=user_id,
+    )
+    outcome.copies.extend(earlier)
+    duplicated_assets = [entry for entry in earlier if entry["old_asset_id"] in wanted]
+    outcome.stale.extend(entry for entry in earlier if entry["old_asset_id"] not in wanted)
+    reused = {entry["old_asset_id"] for entry in duplicated_assets}
+    stored = len(earlier)
     original_assets = FileAsset.objects.filter(
         workspace=workspace,
         project_id=project_id,
@@ -210,7 +228,7 @@ def copy_assets(
 
     for original_asset in original_assets:
         asset_id = str(original_asset.id)
-        if max_copies is not None and len(duplicated_assets) >= max_copies:
+        if max_copies is not None and stored >= max_copies:
             outcome.truncated.append(asset_id)
             continue
         if not can_read_file_asset(user_id=user_id, asset=original_asset):
@@ -256,7 +274,10 @@ def copy_assets(
             outcome.dropped.append(asset_id)
             continue
         try:
-            duplicated_asset = FileAsset.objects.create(
+            # Saved with ``created_by_id``: ``objects.create(created_by_id=...)``
+            # is overwritten by ``BaseModel.save`` with the current user, who is
+            # nobody in a worker, so the copy would have no creator.
+            duplicated_asset = FileAsset(
                 attributes={
                     "name": metadata.name,
                     "type": metadata.mime_type,
@@ -265,7 +286,6 @@ def copy_assets(
                 asset=destination_key,
                 size=metadata.size,
                 workspace=workspace,
-                created_by_id=user_id,
                 entity_type=expected_entity_type,
                 project_id=project_id,
                 storage_metadata={
@@ -282,16 +302,62 @@ def copy_assets(
                 upload_validation_version=UPLOAD_VALIDATION_VERSION,
                 **get_entity_id_field(expected_entity_type, entity_identifier),
             )
+            duplicated_asset.save(created_by_id=user_id)
         except Exception:
             storage.delete_files([destination_key])
             raise
-        duplicated_assets.append(
-            {
-                "new_asset_id": str(duplicated_asset.id),
-                "old_asset_id": asset_id,
-            }
-        )
+        entry = {"new_asset_id": str(duplicated_asset.id), "old_asset_id": asset_id}
+        stored += 1
+        duplicated_assets.append(entry)
+        outcome.copies.append(entry)
     return duplicated_assets
+
+
+def _earlier_copies(already_copied, *, workspace, project_id, entity_type, entity_identifier, user_id):
+    """The entries of ``already_copied`` that are real copies made for this task."""
+    pairs = {}
+    for old, new in (already_copied or {}).items():
+        old, new = normalise_asset_id(str(old)), normalise_asset_id(str(new))
+        if old and new:
+            pairs[new] = old
+    if not pairs:
+        return []
+    genuine = FileAsset.objects.filter(
+        id__in=list(pairs),
+        workspace=workspace,
+        project_id=project_id,
+        entity_type=entity_type,
+        created_by_id=user_id,
+        is_deleted=False,
+        storage_metadata__ValidationSource="validated-description-copy",
+        **get_entity_id_field(entity_type, entity_identifier),
+    ).values_list("id", flat=True)
+    return [{"old_asset_id": pairs[str(new)], "new_asset_id": str(new)} for new in genuine]
+
+
+def retire_copies(new_asset_ids):
+    """Retire copies a retried task made for images its entity no longer embeds.
+
+    The row is soft-deleted as the asset endpoints delete an asset
+    (``is_deleted``, ``deleted_at``). Its object was stored by this task for
+    this row alone, so it is deleted from storage too unless another live row
+    names the same key; a failed storage delete is logged and leaves the row
+    deleted.
+    """
+    assets = list(FileAsset.objects.filter(id__in=list(new_asset_ids), is_deleted=False))
+    if not assets:
+        return 0
+    now = timezone.now()
+    FileAsset.objects.filter(id__in=[asset.id for asset in assets]).update(is_deleted=True, deleted_at=now)
+    keys = [
+        asset.asset.name
+        for asset in assets
+        if asset.asset.name
+        and not FileAsset.objects.filter(asset=asset.asset.name, is_deleted=False).exclude(id=asset.id).exists()
+    ]
+    if keys and not S3Storage().delete_files(keys):
+        log.warning("description-copy:retire-storage-failed %d objects left in storage", len(keys))
+    return len(assets)
 
 
 def drop_images(html, asset_ids, tag="image-component"):
@@ -360,7 +426,7 @@ def copy_s3_objects_of_description_and_assets(
     Step 4: Request the live server to generate the description_binary and description for the entity
 
     ``max_copies`` (keyword only) is the number of files the request was
-    charged for; the copy stores no more (FORK.md rows 218 and 220).
+    charged for; the copy stores no more (FORK.md rows 218 and 222).
     ``copied`` is set only by the task's own retry: the copies an earlier
     attempt made, reused rather than copied again.
 
@@ -387,13 +453,17 @@ def copy_s3_objects_of_description_and_assets(
             user_id,
             max_copies=bound,
             outcome=outcome,
-            already_copied={entry["old_asset_id"]: entry["new_asset_id"] for entry in (copied or [])},
+            already_copied={
+                entry.get("old_asset_id"): entry.get("new_asset_id")
+                for entry in (copied or [])
+                if isinstance(entry, dict)
+            },
         )
         if outcome.failed and self.request.retries < self.max_retries:
             # Nothing is written yet: the retry re-reads the description and
             # reuses these copies, so it neither copies twice nor exceeds the
             # bound, which counts copies that succeeded.
-            retry_kwargs = {"copied": duplicated_assets}
+            retry_kwargs = {"copied": outcome.copies}
             if max_copies is not _NOT_GIVEN:
                 retry_kwargs["max_copies"] = bound
             raise self.retry(
@@ -412,6 +482,9 @@ def copy_s3_objects_of_description_and_assets(
                 len(duplicated_assets),
                 len(outcome.truncated),
             )
+        # Last attempt: copies earlier attempts made for images the
+        # description has since lost are retired, not left bound to it.
+        retired = retire_copies(entry["new_asset_id"] for entry in outcome.stale) if outcome.stale else 0
         removed = set(outcome.truncated) | set(outcome.dropped)
         if removed:
             entity.description_html = drop_images(entity.description_html or "", removed)
@@ -424,6 +497,7 @@ def copy_s3_objects_of_description_and_assets(
             "truncated": len(outcome.truncated),
             "kept": len(set(asset_ids)) - len(duplicated_assets) - len(removed),
             "failed": len(outcome.failed),
+            "retired": retired,
         }
         log.info(
             "%s:assets-copied %s copied %d, dropped %d, truncated %d, kept %d (storage errors %d)",

@@ -73,7 +73,7 @@ def _drop_images(html: str, asset_ids) -> str:
     Leaving the ``src`` pointing at the source project is worse than losing the
     image: it renders as a broken request for everyone outside that project,
     which looks like the copy is faulty rather than incomplete. Ids are
-    compared in their canonical spelling (FORK.md row 220).
+    compared in their canonical spelling (FORK.md row 222).
     """
     return drop_images(html, asset_ids, IMAGE_TAG)
 
@@ -124,7 +124,7 @@ def copy_descriptions(*, job, target_project, ids, tally) -> None:
         duplicated, unreadable, over_cap = [], [], []
         for asset_id in dict.fromkeys(asset_ids):
             # The cap holds per image, not only per work item: one item with
-            # many images must not run past it (FORK.md row 220). In the item
+            # many images must not run past it (FORK.md row 222). In the item
             # that reaches the cap, the images over it are removed, so the item
             # reads as complete and a resumed pass does not copy it again.
             # Work items after it are not touched at all and keep pointing at

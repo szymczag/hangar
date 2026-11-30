@@ -72,7 +72,7 @@ class DraftAlreadyMoved(Exception):
 
 
 class DraftChanged(Exception):
-    """The draft was edited between the checks and the lock (FORK.md row 220)."""
+    """The draft was edited between the checks and the lock (FORK.md row 222)."""
 
 
 class WorkspaceDraftIssueViewSet(BaseViewSet):
@@ -318,7 +318,7 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
                     request, draft_issue, serializer, requested_data, cycle_id, module_ids, origin, actor_id
                 )
         except DraftAlreadyMoved:
-            # Fork (FORK.md row 220): a concurrent request moved or deleted
+            # Fork (FORK.md row 222): a concurrent request moved or deleted
             # the draft first. Same answer as a request that arrives after it,
             # and this one created nothing (the block rolled back).
             return Response(

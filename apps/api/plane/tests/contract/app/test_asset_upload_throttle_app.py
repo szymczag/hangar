@@ -565,7 +565,7 @@ class TestPageDuplicateSpendsOneUnitPerImage:
         assert queued[0]["max_copies"] == 0
 
     def test_one_image_spelled_three_ways_costs_one_unit(self, setup):
-        """The cost counts the ids the copy and the rewrite use (FORK.md row 220)."""
+        """The cost counts the ids the copy and the rewrite use (FORK.md row 222)."""
         image = uuid4()
         page = _page(setup, [str(image), str(image).upper(), image.hex])
         queued = []

@@ -251,7 +251,7 @@ def _delete_draft(draft):
 @pytest.mark.contract
 @pytest.mark.django_db
 class TestDraftMoveDoubleSubmit:
-    """Two requests for one draft create one work item (FORK.md row 220).
+    """Two requests for one draft create one work item (FORK.md row 222).
 
     The draft row is locked and re-checked at the start of the move, and the
     final soft delete takes only a live draft and must take it. A real race

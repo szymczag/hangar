@@ -533,7 +533,7 @@ def test_an_unreadable_image_is_removed_rather_than_left_pointing_at_the_source(
 @pytest.mark.contract
 @pytest.mark.django_db
 def test_the_copy_cap_holds_inside_one_work_items_images(session_client, workspace, source_with_image, create_user):
-    """An item with more images than the cap left does not run past it (FORK.md row 220)."""
+    """An item with more images than the cap left does not run past it (FORK.md row 222)."""
     second_id = uuid.UUID("22222222-2222-2222-2222-222222222222")
     issue = Issue.objects.get(project=source_with_image, name="Parent")
     Issue.objects.filter(pk=issue.pk).update(
