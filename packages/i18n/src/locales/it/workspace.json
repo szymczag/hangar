@@ -288,9 +288,6 @@
       },
       "deleted": {
         "success": "Bozza eliminata"
-      },
-      "moved": {
-        "properties_not_saved": "L'elemento di lavoro è stato creato, ma non è stato possibile salvarne le proprietà. Le imposti nell'elemento di lavoro."
       }
     },
     "properties_not_kept": "Le bozze non conservano le proprietà degli elementi di lavoro. Le imposti quando sposta la bozza in un progetto."

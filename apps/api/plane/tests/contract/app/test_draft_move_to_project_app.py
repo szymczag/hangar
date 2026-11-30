@@ -183,6 +183,23 @@ class TestDraftMoveRefusals:
         assert DraftIssue.objects.filter(pk=draft.id).exists()
         assert not Issue.objects.filter(project=project, name="Draft").exists()
 
+    def test_a_workspace_member_who_is_a_project_guest_cannot_convert(self, workspace, project, default_type):
+        # The workspace-level decorator admits a workspace MEMBER, so the 403
+        # comes from can_write_project alone: a project GUEST cannot create
+        # work items there.
+        user = User.objects.create(email=f"g-{uuid4().hex[:8]}@hangar.test", username=uuid4().hex)
+        WorkspaceMember.objects.create(workspace=workspace, member=user, role=15, is_active=True)
+        ProjectMember.objects.create(workspace=workspace, project=project, member=user, role=5, is_active=True)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        draft = _untyped_draft(project, user)
+
+        response = _convert(client, workspace, draft, {"name": "Draft"})
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert DraftIssue.objects.filter(pk=draft.id).exists()
+        assert not Issue.objects.filter(project=project, name="Draft").exists()
+
     def test_a_member_cannot_convert_another_users_draft(self, workspace, project, create_user, default_type):
         _, client = _member(workspace, project, role=15)
         draft = _untyped_draft(project, create_user)

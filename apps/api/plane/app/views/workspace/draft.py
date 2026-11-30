@@ -282,6 +282,10 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
                 "project_id": draft_issue.project_id,
                 "workspace_id": draft_issue.project.workspace_id,
                 "default_assignee_id": draft_issue.project.default_assignee_id,
+                # Fork (see FORK.md): the dialog's custom property values are
+                # written with the work item. can_write_project above is the
+                # property-values endpoint's ADMIN/MEMBER rule.
+                "property_values_actor": request.user,
             },
         )
 

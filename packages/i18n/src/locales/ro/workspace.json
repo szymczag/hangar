@@ -288,9 +288,6 @@
       },
       "deleted": {
         "success": "Schiță ștearsă"
-      },
-      "moved": {
-        "properties_not_saved": "Activitatea a fost creată, dar proprietățile ei nu au putut fi salvate. Setați-le în activitate."
       }
     },
     "properties_not_kept": "Schițele nu păstrează proprietățile activităților. Setați-le când mutați schița într-un proiect."

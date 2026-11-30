@@ -288,9 +288,6 @@
       },
       "deleted": {
         "success": "Entwurf gelöscht"
-      },
-      "moved": {
-        "properties_not_saved": "Das Arbeitselement wurde erstellt, seine Eigenschaften konnten jedoch nicht gespeichert werden. Legen Sie diese im Arbeitselement fest."
       }
     },
     "properties_not_kept": "Entwürfe speichern keine Eigenschaften von Arbeitselementen. Legen Sie diese beim Verschieben des Entwurfs in ein Projekt fest."

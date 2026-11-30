@@ -45,6 +45,7 @@ import {
 } from "@/components/issues/issue-modal/components";
 // helpers
 import { replaceEditorAssetSources } from "@/helpers/pending-editor-asset";
+import { getPropertyValuesErrorMessage } from "@/helpers/work-item-property-values";
 import { moveWorkspaceDraftToProject } from "@/helpers/workspace-draft-move";
 // hooks
 import { useIssueModal } from "@/hooks/context/use-issue-modal";
@@ -140,7 +141,8 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     getIssueTypeIdOnProjectChange,
     handleProjectEntitiesFetch,
     handlePropertyValuesValidation,
-    handleCreateUpdatePropertyValues,
+    getPropertyValuesBundle,
+    setIssuePropertyValues,
     handleTemplateChange,
   } = useIssueModal();
   const { isMobile } = usePlatformOS();
@@ -347,33 +349,27 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     if (!handlePropertyValuesValidation({ projectId, workspaceSlug: workspaceSlug?.toString(), watch })) return;
     setIsMoving(true);
     try {
-      // Fork (see FORK.md): a draft has no property values; they are saved
-      // against the work item the conversion creates.
-      const result = await moveWorkspaceDraftToProject({
-        draft: data as Partial<TWorkspaceDraftIssue>,
-        formValues: getValues(),
-        moveIssue: (payload) => moveIssue(workspaceSlug.toString(), draftId, payload),
-        savePropertyValues: ({ issueId, projectId: issueProjectId, issueTypeId }) =>
-          handleCreateUpdatePropertyValues({
-            issueId,
-            issueTypeId,
-            projectId: issueProjectId,
-            workspaceSlug: workspaceSlug?.toString(),
-          }),
+      // Fork (see FORK.md): a draft has no property values. They travel inline
+      // with the conversion and are written with the work item it creates, so
+      // the move succeeds with them or not at all.
+      const formValues = getValues();
+      const propertyValues = await getPropertyValuesBundle({
+        projectId: formValues.project_id ?? data.project_id,
+        workspaceSlug: workspaceSlug?.toString(),
+        issueTypeId: formValues.type_id,
       });
-      if (result.status === "moved_without_properties") {
-        console.error(result.error);
-        setToast({
-          type: "warning",
-          title: t("warning"),
-          message: t("workspace_draft_issues.toasts.moved.properties_not_saved"),
-        });
-      }
-    } catch {
+      await moveWorkspaceDraftToProject({
+        draft: data as Partial<TWorkspaceDraftIssue>,
+        formValues,
+        propertyValues,
+        moveIssue: (payload) => moveIssue(workspaceSlug.toString(), draftId, payload),
+      });
+      setIssuePropertyValues({});
+    } catch (error) {
       setToast({
         type: "error",
         title: "Error!",
-        message: "Failed to move work item to project. Please try again.",
+        message: getPropertyValuesErrorMessage(error) ?? "Failed to move work item to project. Please try again.",
       });
     } finally {
       setIsMoving(false);

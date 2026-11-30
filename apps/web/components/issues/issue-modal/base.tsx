@@ -34,6 +34,8 @@ import {
   relocatePendingEditorAssets,
 } from "@/helpers/pending-editor-asset";
 import type { TPendingEditorAsset } from "@/helpers/pending-editor-asset";
+import { getPropertyValuesErrorMessage, withInlinePropertyValues } from "@/helpers/work-item-property-values";
+import type { TWorkItemCreatePayload } from "@/helpers/work-item-property-values";
 import { hasEnteredPropertyValues } from "@/helpers/workspace-draft-move";
 // local imports
 import { useCreateIssueToastActions } from "../create-issue-toast-action-items";
@@ -86,8 +88,14 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const { issues: projectIssues } = useIssues(EIssuesStoreType.PROJECT);
   const { issues: draftIssues } = useIssues(EIssuesStoreType.WORKSPACE_DRAFT);
   const { fetchIssue } = useIssueDetail();
-  const { allowedProjectIds, handleCreateUpdatePropertyValues, handleCreateSubWorkItem, issuePropertyValues } =
-    useIssueModal();
+  const {
+    allowedProjectIds,
+    getPropertyValuesBundle,
+    handleCreateUpdatePropertyValues,
+    handleCreateSubWorkItem,
+    issuePropertyValues,
+    setIssuePropertyValues,
+  } = useIssueModal();
   const { getProjectByIdentifier } = useProject();
   // current store details
   const { createIssue, updateIssue } = useIssuesActions(storeType);
@@ -233,6 +241,20 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
 
     try {
       let response: TIssue | undefined;
+      // Fork (see FORK.md): a work item is created with its custom property
+      // values inline, so the server writes both in one transaction and refuses
+      // the create when a required value is missing. A draft keeps no values.
+      const createsWorkItem = !is_draft_issue && !isDraft;
+      const createPayload: TWorkItemCreatePayload = createsWorkItem
+        ? withInlinePropertyValues(
+            payload,
+            await getPropertyValuesBundle({
+              projectId: payload.project_id,
+              workspaceSlug: workspaceSlug.toString(),
+              issueTypeId: payload.type_id,
+            })
+          )
+        : payload;
       // if draft issue, use draft issue store to create issue
       if (is_draft_issue) {
         response = (await draftIssues.createIssue(workspaceSlug.toString(), payload)) as TIssue;
@@ -244,10 +266,10 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
         (payload.cycle_id !== cycleId && storeType === EIssuesStoreType.CYCLE) ||
         (!payload.module_ids?.includes(moduleId?.toString()) && storeType === EIssuesStoreType.MODULE)
       ) {
-        response = await projectIssues.createIssue(workspaceSlug.toString(), payload.project_id, payload);
+        response = await projectIssues.createIssue(workspaceSlug.toString(), payload.project_id, createPayload);
       } // else just use the existing store type's create method
       else if (createIssue) {
-        response = await createIssue(payload.project_id, payload);
+        response = await createIssue(payload.project_id, createPayload);
       }
 
       if (!response) throw new Error();
@@ -272,16 +294,10 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
         }
       }
 
-      // add other property values
-      if (response.id && response.project_id) {
-        await handleCreateUpdatePropertyValues({
-          issueId: response.id,
-          issueTypeId: response.type_id,
-          projectId: response.project_id,
-          workspaceSlug: workspaceSlug?.toString(),
-          isDraft: is_draft_issue,
-        });
+      // The property values were saved with the work item.
+      if (createsWorkItem) setIssuePropertyValues({});
 
+      if (response.id && response.project_id) {
         // create sub work item
         await handleCreateSubWorkItem({
           workspaceSlug: workspaceSlug?.toString(),
@@ -308,7 +324,10 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       setToast({
         type: "error",
         title: t("error"),
-        message: error?.error ?? t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed"),
+        message:
+          error?.error ??
+          getPropertyValuesErrorMessage(error) ??
+          t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed"),
       });
       throw error;
     }

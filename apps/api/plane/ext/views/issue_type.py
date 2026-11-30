@@ -18,8 +18,13 @@ from plane.db.models.issue_type import ProjectIssueType
 from plane.ext.models import IssueProperty, IssuePropertyOption, IssuePropertyValue, PropertyTypeChoices
 from plane.ext.serializers.issue_property import IssuePropertyOptionSerializer, IssuePropertySerializer
 from plane.ext.serializers.issue_type import IssueTypeSerializer
-from plane.ext.services.workshop_properties import sync_trainer_assignees
-from plane.ext.utils.property_validators import validate_property_values
+from plane.ext.services.property_values import (
+    PropertyValuesError,
+    check_property_values_bundle,
+    replace_property_values,
+    resolve_property_value_rows,
+    writable_properties,
+)
 from plane.ext.services import ensure_project_system_types
 
 
@@ -260,65 +265,25 @@ class IssuePropertyValuesEndpoint(BaseAPIView):
     def post(self, request, slug, project_id, issue_id):
         issue = self.get_issue(slug, project_id, issue_id)
         payload = request.data or {}
-        if not isinstance(payload, dict):
-            return Response({"error": "Expected a property→values map"}, status=status.HTTP_400_BAD_REQUEST)
 
         # A property is writable only when it belongs to this issue's type.
         # Project-level scoping alone would let clients attach values from a
         # different type and create data that no issue UI can interpret.
-        writable = {
-            str(prop.id): prop
-            for prop in IssueProperty.objects.filter(
-                workspace__slug=slug,
-                issue_type__project_issue_types__project_id=project_id,
-                issue_type_id=issue.type_id,
-                is_active=True,
-                deleted_at__isnull=True,
-            )
-        }
-
-        unknown = [key for key in payload.keys() if key not in writable]
-        if unknown:
-            return Response({"error": f"Unknown properties: {unknown}"}, status=status.HTTP_400_BAD_REQUEST)
-
-        missing_required = [
-            prop.display_name
-            for key, prop in writable.items()
-            if prop.is_required
-            and (
-                key not in payload
-                or not isinstance(payload[key], list)
-                or not any(v not in (None, "") for v in payload[key])
-            )
-        ]
-        if missing_required:
-            return Response(
-                {"error": f"Required properties missing: {missing_required}"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        writable = writable_properties(
+            workspace_id=issue.workspace_id,
+            project_id=project_id,
+            issue_type_id=issue.type_id,
+        )
+        try:
+            check_property_values_bundle(payload, writable)
+        except PropertyValuesError as exc:
+            return Response({"error": exc.message}, status=status.HTTP_400_BAD_REQUEST)
 
         with transaction.atomic():
             # Serialize bundle replacement for this issue. Without a row lock,
             # concurrent requests can both delete then insert scalar rows;
             # scalar/multi cardinality cannot be expressed as one DB constraint.
             Issue.objects.select_for_update().get(pk=issue.pk)
-            IssuePropertyValue.objects.filter(issue=issue).exclude(property__issue_type_id=issue.type_id).delete()
-            for key, raw_values in payload.items():
-                prop = writable[key]
-                rows = validate_property_values(prop, raw_values, project_id)
-                IssuePropertyValue.objects.filter(issue=issue, property=prop).delete()
-                IssuePropertyValue.objects.bulk_create(
-                    IssuePropertyValue(
-                        issue=issue,
-                        property=prop,
-                        project_id=project_id,
-                        workspace=issue.workspace,
-                        **row,
-                    )
-                    for row in rows
-                )
-            # Naming somebody as a trainer of a Workshop assigns them to it: the
-            # ledger, the planner and the schedule editor all ask the work item's
-            # assignees who is delivering it.
-            sync_trainer_assignees(issue, actor=request.user)
+            resolved = resolve_property_value_rows(payload, writable, project_id)
+            replace_property_values(issue, resolved, actor=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)

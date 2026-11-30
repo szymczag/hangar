@@ -6,10 +6,11 @@
 
 // Fork (see FORK.md): implements the custom-property handlers upstream ships
 // as no-ops. Property definitions are fetched per project; values are held in
-// modal state and written through the bundle endpoint after the work item is
-// created or updated. A workspace draft is not a work item and has no
-// property values: nothing is read or written under a draft's id, and moving a
-// draft saves the values against the work item it becomes.
+// modal state. A new work item, and a draft moved to its project, carry them
+// inline in the create request, so the server writes them with the work item
+// or refuses both. An existing work item's values go through the bundle
+// endpoint after it is updated. A workspace draft is not a work item and has
+// no property values: nothing is read or written under a draft's id.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { observer } from "mobx-react";
@@ -24,11 +25,13 @@ import type {
   TCreateUpdatePropertyValuesProps,
   THandleProjectEntitiesFetchProps,
   TIssueModalContext,
+  TPropertyValuesBundleProps,
   TPropertyValuesValidationProps,
 } from "@/components/issues/issue-modal/context";
 import { IssueModalContext } from "@/components/issues/issue-modal/context";
 // hooks
 import { useUser } from "@/hooks/store/user/user-user";
+import { buildPropertyValuesBundle } from "@/helpers/work-item-property-values";
 // Hangar extensions
 import { getIssueTypesKey } from "@/plane-web/hooks/use-issue-types";
 import { issueTypeService } from "@/plane-web/services/issue-type.service";
@@ -185,6 +188,20 @@ export const IssueModalProvider = observer(function IssueModalProvider(props: TI
     [getActiveProperties, issuePropertyValues]
   );
 
+  const getPropertyValuesBundle = useCallback(
+    async ({ projectId, workspaceSlug, issueTypeId }: TPropertyValuesBundleProps) => {
+      await handleProjectEntitiesFetch({
+        workspaceSlug,
+        workItemProjectId: projectId,
+        workItemTypeId: issueTypeId ?? undefined,
+      });
+      // An empty type is the project's default, which the server applies too.
+      const typeId = issueTypeId || getIssueTypeIdOnProjectChange(projectId);
+      return buildPropertyValuesBundle(getActiveProperties(projectId, typeId), issuePropertyValues);
+    },
+    [getActiveProperties, getIssueTypeIdOnProjectChange, handleProjectEntitiesFetch, issuePropertyValues]
+  );
+
   const handleCreateUpdatePropertyValues = useCallback(
     async ({
       issueId,
@@ -195,20 +212,11 @@ export const IssueModalProvider = observer(function IssueModalProvider(props: TI
     }: TCreateUpdatePropertyValuesProps) => {
       // Drafts hold no property values (the endpoint is for work items only).
       if (targetIsDraft) return;
-      await handleProjectEntitiesFetch({
-        workspaceSlug,
-        workItemProjectId: projectId,
-        workItemTypeId: issueTypeId ?? undefined,
-      });
-      const properties = getActiveProperties(projectId, issueTypeId);
-      const payload: TIssuePropertyValues = {};
-      for (const property of properties) {
-        payload[property.id] = issuePropertyValues[property.id] ?? [];
-      }
+      const payload = await getPropertyValuesBundle({ projectId, workspaceSlug, issueTypeId });
       await issueTypeService.updatePropertyValues(workspaceSlug, projectId, issueId, payload);
       setIssuePropertyValues({});
     },
-    [getActiveProperties, handleProjectEntitiesFetch, issuePropertyValues]
+    [getPropertyValuesBundle]
   );
 
   const contextValue = useMemo<TIssueModalContext>(
@@ -228,6 +236,7 @@ export const IssueModalProvider = observer(function IssueModalProvider(props: TI
       getActiveAdditionalPropertiesLength,
       handlePropertyValuesValidation,
       handleCreateUpdatePropertyValues,
+      getPropertyValuesBundle,
       handleProjectEntitiesFetch,
       handleTemplateChange: () => Promise.resolve(),
       handleConvert: () => Promise.resolve(),
@@ -237,6 +246,7 @@ export const IssueModalProvider = observer(function IssueModalProvider(props: TI
       allowedProjectIds,
       getActiveAdditionalPropertiesLength,
       getIssueTypeIdOnProjectChange,
+      getPropertyValuesBundle,
       handleCreateUpdatePropertyValues,
       handleProjectEntitiesFetch,
       handlePropertyValuesValidation,

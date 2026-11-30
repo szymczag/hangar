@@ -423,6 +423,9 @@ class IssueViewSet(BaseViewSet):
                 "project_id": project_id,
                 "workspace_id": project.workspace_id,
                 "default_assignee_id": project.default_assignee_id,
+                # Fork (see FORK.md): accept custom property values inline; the
+                # role check above matches the property-values endpoint.
+                "property_values_actor": request.user,
             },
         )
 

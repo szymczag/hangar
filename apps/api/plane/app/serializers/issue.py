@@ -6,7 +6,7 @@
 from django.utils import timezone
 from django.core.validators import URLValidator
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 
 # Third Party imports
 from rest_framework import serializers
@@ -45,6 +45,12 @@ from plane.db.models import (
     IssueType,
 )
 from plane.ext.services import WorkItemInvariantError, project_default_issue_type, validate_work_item_assignment
+from plane.ext.services.property_values import (
+    PropertyValuesError,
+    replace_property_values,
+    resolve_property_value_rows,
+    writable_properties,
+)
 from plane.utils.content_validator import (
     validate_html_content,
     validate_binary_data,
@@ -129,6 +135,12 @@ class IssueCreateSerializer(BaseSerializer):
         # is_draft is set when a work item is created, not changed afterwards.
         if self.instance is not None:
             fields["is_draft"].read_only = True
+        # Fork (see FORK.md): custom property values written with the work item,
+        # so it is never committed without its required values. Only endpoints
+        # that allow nothing below a project MEMBER opt in, by naming the actor;
+        # everywhere else the key is ignored, as it always was.
+        if self.instance is None and self.context.get("property_values_actor") is not None:
+            fields["property_values"] = serializers.JSONField(write_only=True, required=False)
         return fields
 
     def to_representation(self, instance):
@@ -193,7 +205,19 @@ class IssueCreateSerializer(BaseSerializer):
         ):
             raise serializers.ValidationError("State is not valid please pass a valid state_id")
 
+        # The type a new work item will have is settled before any check that
+        # depends on it: the one the endpoint fixes, else the one asked for, else
+        # the project's default. Checking against "no type" and applying the
+        # default afterwards would let a default Epic type take a parent.
         effective_type = attrs.get("type", getattr(self.instance, "type", None))
+        if self.instance is None:
+            forced_type = self.context.get("issue_type")
+            if forced_type is not None:
+                effective_type = forced_type
+            elif effective_type is None and self.context.get("project_id") is not None:
+                effective_type = project_default_issue_type(self.context.get("project_id"))
+            if effective_type is not None:
+                attrs["type"] = effective_type
         effective_parent = attrs.get("parent", getattr(self.instance, "parent", None))
         try:
             scoped_parent = validate_work_item_assignment(
@@ -217,11 +241,35 @@ class IssueCreateSerializer(BaseSerializer):
         ):
             raise serializers.ValidationError("Estimate point is not valid please pass a valid estimate_point_id")
 
+        if "property_values" in attrs:
+            # Same rules as the property-values endpoint, against the type
+            # resolved above rather than one the client names.
+            writable = writable_properties(
+                workspace_id=self.context.get("workspace_id"),
+                project_id=self.context.get("project_id"),
+                issue_type_id=effective_type.id if effective_type is not None else None,
+            )
+            try:
+                attrs["property_values"] = resolve_property_value_rows(
+                    attrs["property_values"], writable, self.context.get("project_id")
+                )
+            except PropertyValuesError as exc:
+                raise serializers.ValidationError({"property_values": exc.message}) from exc
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({"property_values": exc.detail}) from exc
+
         return attrs
 
     def create(self, validated_data):
+        # The work item, its assignees, labels and custom property values are
+        # committed together: a failure in any of them leaves no work item.
+        with transaction.atomic():
+            return self._create(validated_data)
+
+    def _create(self, validated_data):
         assignees = validated_data.pop("assignee_ids", None)
         labels = validated_data.pop("label_ids", None)
+        property_values = validated_data.pop("property_values", None)
 
         project_id = self.context["project_id"]
         workspace_id = self.context["workspace_id"]
@@ -245,20 +293,21 @@ class IssueCreateSerializer(BaseSerializer):
 
         if assignees is not None and len(assignees):
             try:
-                IssueAssignee.objects.bulk_create(
-                    [
-                        IssueAssignee(
-                            assignee_id=assignee_id,
-                            issue=issue,
-                            project_id=project_id,
-                            workspace_id=workspace_id,
-                            created_by_id=created_by_id,
-                            updated_by_id=updated_by_id,
-                        )
-                        for assignee_id in assignees
-                    ],
-                    batch_size=10,
-                )
+                with transaction.atomic():
+                    IssueAssignee.objects.bulk_create(
+                        [
+                            IssueAssignee(
+                                assignee_id=assignee_id,
+                                issue=issue,
+                                project_id=project_id,
+                                workspace_id=workspace_id,
+                                created_by_id=created_by_id,
+                                updated_by_id=updated_by_id,
+                            )
+                            for assignee_id in assignees
+                        ],
+                        batch_size=10,
+                    )
             except IntegrityError:
                 pass
         else:
@@ -273,35 +322,40 @@ class IssueCreateSerializer(BaseSerializer):
                 ).exists()
             ):
                 try:
-                    IssueAssignee.objects.create(
-                        assignee_id=default_assignee_id,
-                        issue=issue,
-                        project_id=project_id,
-                        workspace_id=workspace_id,
-                        created_by_id=created_by_id,
-                        updated_by_id=updated_by_id,
-                    )
-                except IntegrityError:
-                    pass
-
-        if labels is not None and len(labels):
-            try:
-                IssueLabel.objects.bulk_create(
-                    [
-                        IssueLabel(
-                            label_id=label_id,
+                    with transaction.atomic():
+                        IssueAssignee.objects.create(
+                            assignee_id=default_assignee_id,
                             issue=issue,
                             project_id=project_id,
                             workspace_id=workspace_id,
                             created_by_id=created_by_id,
                             updated_by_id=updated_by_id,
                         )
-                        for label_id in labels
-                    ],
-                    batch_size=10,
-                )
+                except IntegrityError:
+                    pass
+
+        if labels is not None and len(labels):
+            try:
+                with transaction.atomic():
+                    IssueLabel.objects.bulk_create(
+                        [
+                            IssueLabel(
+                                label_id=label_id,
+                                issue=issue,
+                                project_id=project_id,
+                                workspace_id=workspace_id,
+                                created_by_id=created_by_id,
+                                updated_by_id=updated_by_id,
+                            )
+                            for label_id in labels
+                        ],
+                        batch_size=10,
+                    )
             except IntegrityError:
                 pass
+
+        if property_values is not None:
+            replace_property_values(issue, property_values, actor=self.context.get("property_values_actor"))
 
         return issue
 

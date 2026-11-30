@@ -1,13 +1,16 @@
 // Copyright (c) 2026-present Maciej Szymczak and contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Source-shape contract for moving a workspace draft to a project.
+// Source-shape contract for moving a workspace draft to a project, and for
+// creating a work item, with its custom property values.
 //
 // A draft is not a work item. The property-values endpoint looks the id up as a
 // work item and answers 404 for a draft, and the move dialog used to write the
-// values under the draft's id before converting, so every move failed. These
-// checks keep the values off the draft and on the work item the conversion
-// returns.
+// values under the draft's id before converting, so every move failed. Writing
+// them in a second call after the conversion fixed that but could still leave a
+// work item without its required values when that call failed. The values now
+// travel inline in the create and move requests, and the server writes them
+// with the work item in one transaction.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -34,16 +37,41 @@ function moveHandler() {
   return handler[0];
 }
 
-test("the move dialog converts through the helper and saves values against the new work item", () => {
+test("the move dialog sends the property values inline with the conversion", () => {
   const handler = moveHandler();
   assert.match(handler, /moveWorkspaceDraftToProject\(/, "the move must go through moveWorkspaceDraftToProject");
   assert.match(
     handler,
-    /savePropertyValues: \(\{ issueId, projectId: issueProjectId, issueTypeId \}\) =>\s*handleCreateUpdatePropertyValues\(\{\s*issueId,/,
-    "property values must be written for the id the conversion returns"
+    /const propertyValues = await getPropertyValuesBundle\(\{[\s\S]*?issueTypeId: formValues\.type_id,/,
+    "the bundle must follow the type the dialog converts to"
+  );
+  assert.match(handler, /moveWorkspaceDraftToProject\(\{[\s\S]*?propertyValues,/, "the bundle must go with the move");
+  assert.doesNotMatch(
+    handler,
+    /handleCreateUpdatePropertyValues/,
+    "no second write after the conversion: it could leave a work item without its required values"
   );
   assert.doesNotMatch(handler, /issueId: data\.id/, "property values must never be written under the draft's id");
-  assert.doesNotMatch(handler, /isDraft: true/, "the post-conversion write targets a work item, not a draft");
+});
+
+test("the create dialog sends the property values inline with a new work item", () => {
+  const handler = base.match(/const handleCreateIssue = async \([\s\S]*?\n {2}\};/);
+  assert.ok(handler, "handleCreateIssue is missing from the issue modal");
+  const body = handler[0];
+  assert.match(body, /const createsWorkItem = !is_draft_issue && !isDraft;/, "a draft keeps no property values");
+  assert.match(
+    body,
+    /withInlinePropertyValues\(\s*payload,\s*await getPropertyValuesBundle\(/,
+    "the create body must carry the bundle"
+  );
+  assert.match(body, /createIssue\(payload\.project_id, createPayload\)/, "the store create must send the bundle");
+  assert.match(
+    body,
+    /projectIssues\.createIssue\(workspaceSlug\.toString\(\), payload\.project_id, createPayload\)/,
+    "the project store create must send the bundle"
+  );
+  assert.match(body, /draftIssues\.createIssue\(workspaceSlug\.toString\(\), payload\)/, "a draft is sent without it");
+  assert.doesNotMatch(body, /handleCreateUpdatePropertyValues/, "no second write after the work item exists");
 });
 
 test("required properties are checked before the draft is converted", () => {
@@ -91,6 +119,6 @@ test("saving a draft with property values typed says they are not kept", () => {
   assert.match(form, /\{\(!isDraft \|\| moveToIssue\) && \(\s*<WorkItemModalAdditionalProperties/);
 });
 
-test("the post-conversion warning is translated", () => {
-  assert.match(moveHandler(), /message: t\("workspace_draft_issues\.toasts\.moved\.properties_not_saved"\)/);
+test("a refused move says why", () => {
+  assert.match(moveHandler(), /message: getPropertyValuesErrorMessage\(error\) \?\?/);
 });

@@ -160,6 +160,8 @@ class EpicViewSet(IssueViewSet):
                 "project_id": project_id,
                 "workspace_id": project.workspace_id,
                 "default_assignee_id": project.default_assignee_id,
+                # Validate against the type the epic will have, not the default.
+                "issue_type": epic_type,
             },
         )
         if not serializer.is_valid():
