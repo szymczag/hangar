@@ -151,6 +151,9 @@ services:
       ACCOUNT_SIGNIN_RATE_LIMIT: 10000/minute
       ACCOUNT_MAGIC_RATE_LIMIT: 10000/minute
       ADMIN_SIGNIN_RATE_LIMIT: 10000/minute
+      ACCOUNT_RESET_RATE_LIMIT: 10000/minute
+      PASSWORD_RESET_RATE_LIMIT: 10000/minute
+      SESSION_PASSWORD_RATE_LIMIT: 10000/minute
       # Contract tests share an API-key fixture. Keep its aggregate requests
       # from tripping the production API-key throttle during the full suite.
       API_KEY_RATE_LIMIT: 10000/minute

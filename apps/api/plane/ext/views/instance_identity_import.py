@@ -32,6 +32,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
 # Module imports
+from plane.authentication.rate_limit import throttle_session_password
 from plane.authentication.session import BaseSessionAuthentication
 from plane.db.models import FederatedIdentity
 from plane.ext.services.federated_import import (
@@ -65,6 +66,8 @@ class InstanceIdentityImportEndpoint(BaseAPIView):
     parser_classes = [MultiPartParser, FormParser]
 
     @method_decorator(csrf_protect)
+    # Fork (see FORK.md): a submitted current password spends the account's budget.
+    @throttle_session_password("password")
     def post(self, request):
         upload = request.FILES.get("file")
         if upload is None:

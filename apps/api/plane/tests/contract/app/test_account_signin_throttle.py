@@ -477,7 +477,7 @@ class TestClearCommand:
 
         call_command("clear_signin_budget", f" {KNOWN.upper()}", "--scope", "admin", stdout=out)
 
-        assert self._keys(KNOWN) == {"account", "magic"}
+        assert self._keys(KNOWN) == set(account_throttle.BUDGETS) - {"admin"}
         assert self._keys(UNKNOWN) == set(account_throttle.BUDGETS)
         assert "Cleared 1" in out.getvalue()
         assert KNOWN not in out.getvalue()

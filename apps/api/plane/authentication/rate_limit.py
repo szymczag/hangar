@@ -181,6 +181,82 @@ def throttle_auth_redirect(*, is_app=False, is_space=False, budget="account"):
     return decorator
 
 
+class PasswordResetThrottle(SimpleRateThrottle):
+    """Fork (see FORK.md): per-address limit on setting a password from a reset link.
+
+    Its own scope, so a person finishing a reset never spends the sign-in
+    limit and a run against the reset form never locks sign-in.
+    """
+
+    rate = settings.PASSWORD_RESET_RATE_LIMIT
+    scope = "password_reset"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+
+def _mark_gate(wrapper, gate):
+    # The marker the route inventory test reads for gates that are not
+    # per-account sign-in budgets: "reset_token" or "session".
+    wrapper.password_gate = gate
+    return wrapper
+
+
+def throttle_reset_redirect(*, is_app=False, is_space=False):
+    """Fork (see FORK.md): gate the form POST that sets a password from a reset link.
+
+    Per address, before the link is decoded or checked. The refusal is the
+    reset page's redirect carrying ``RATE_LIMIT_EXCEEDED``, as for an invalid link.
+    """
+    if is_app == is_space:
+        raise ValueError("exactly one authentication surface must be selected")
+
+    def decorator(post_method):
+        @wraps(post_method)
+        def wrapper(self, request, *args, **kwargs):
+            if not PasswordResetThrottle().allow_request(request, None):
+                exc = AuthenticationException(
+                    error_code=AUTHENTICATION_ERROR_CODES["RATE_LIMIT_EXCEEDED"],
+                    error_message="RATE_LIMIT_EXCEEDED",
+                )
+                params = urlencode(exc.get_error_dict())
+                if is_app:
+                    url = urljoin(base_host(request=request, is_app=True), "accounts/reset-password?" + params)
+                else:
+                    url = f"{base_host(request=request, is_space=True)}/accounts/reset-password/?{params}"
+                return HttpResponseRedirect(url)
+            return post_method(self, request, *args, **kwargs)
+
+        return _mark_gate(wrapper, "reset_token")
+
+    return decorator
+
+
+def throttle_session_password(field):
+    """Fork (see FORK.md): gate a signed-in handler that checks the current password.
+
+    A request that submits ``field`` (the current password) spends one unit of
+    the signed-in account's ``SESSION_PASSWORD_RATE_LIMIT`` budget before the
+    handler runs, wherever the request comes from. A request without it cannot
+    reach a password check and spends nothing. The refusal is DRF's 429
+    ``RATE_LIMIT_EXCEEDED``.
+    """
+
+    def decorator(method):
+        @wraps(method)
+        def wrapper(self, request, *args, **kwargs):
+            data = request.data
+            submitted = data.get(field) if hasattr(data, "get") else None
+            user_id = getattr(request.user, "id", None)
+            if submitted and user_id is not None and not account_throttle.spend_session_password(user_id):
+                self.throttled(request, account_throttle.session_password_rate()[1])
+            return method(self, request, *args, **kwargs)
+
+        return _mark_gate(wrapper, "session")
+
+    return decorator
+
+
 class EmailVerificationThrottle(UserRateThrottle):
     """
     Throttle for email verification code generation.

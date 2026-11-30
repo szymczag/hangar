@@ -27,6 +27,7 @@ SCOPES = {
     "account": ("account",),
     "magic": ("magic",),
     "admin": ("admin",),
+    "reset": ("reset",),
     "all": tuple(account_throttle.BUDGETS),
 }
 
@@ -42,7 +43,8 @@ class Command(BaseCommand):
             default="all",
             help=(
                 "account: password sign-in and sign-up; magic: magic codes; "
-                "admin: God Mode sign-in; all (default): every budget"
+                "admin: God Mode sign-in; reset: forgotten-password requests; "
+                "all (default): every budget"
             ),
         )
 

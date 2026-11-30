@@ -26,6 +26,7 @@ from plane.app.serializers.email_security import (
     OpenPGPKeyUploadSerializer,
 )
 from plane.app.views.base import BaseAPIView
+from plane.authentication.rate_limit import throttle_session_password
 from plane.db.models import EmailOutbox, EmailSuppression, OpenPGPKeyChallenge, User, UserOpenPGPKey
 from plane.ext.models import UserOpenPGPPolicy
 from plane.mailer.audit import email_receipt
@@ -212,6 +213,8 @@ class EmailSecurityReceiptEndpoint(BaseAPIView):
 class EmailSecurityKeyUploadEndpoint(BaseAPIView):
     throttle_classes = [OpenPGPUploadThrottle]
 
+    # Fork (see FORK.md): a submitted current password spends the account's budget.
+    @throttle_session_password("password")
     def post(self, request):
         serializer = OpenPGPKeyUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -394,6 +397,8 @@ class EmailSecurityChallengeVerifyEndpoint(BaseAPIView):
 
 
 class EmailSecurityKeyEndpoint(BaseAPIView):
+    # Fork (see FORK.md): a submitted current password spends the account's budget.
+    @throttle_session_password("password")
     def delete(self, request, key_id):
         serializer = OpenPGPKeyRemovalSerializer(data=request.data or {})
         serializer.is_valid(raise_exception=True)

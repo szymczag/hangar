@@ -1,15 +1,18 @@
 # Sign-in rate limits
 
-Hangar limits password and magic-code sign-in per client address and per
-account. A request has to pass the per-address limit and the account budget for
-its route.
+Hangar limits password and magic-code sign-in, password resets and in-session
+password confirmations per client address and per account. A request has to pass
+the per-address limit and the account budget for its route.
 
-| Limit                   | Variable                    | Default     | Keyed on                     |
-| ----------------------- | --------------------------- | ----------- | ---------------------------- |
-| Per address             | `AUTHENTICATION_RATE_LIMIT` | `10/minute` | The client address           |
-| Per account, passwords  | `ACCOUNT_SIGNIN_RATE_LIMIT` | `20/hour`   | The submitted email (hashed) |
-| Per account, magic code | `ACCOUNT_MAGIC_RATE_LIMIT`  | `30/hour`   | The submitted email (hashed) |
-| Per account, God Mode   | `ADMIN_SIGNIN_RATE_LIMIT`   | `10/hour`   | The submitted email (hashed) |
+| Limit                            | Variable                      | Default     | Keyed on                     |
+| -------------------------------- | ----------------------------- | ----------- | ---------------------------- |
+| Per address                      | `AUTHENTICATION_RATE_LIMIT`   | `10/minute` | The client address           |
+| Per account, passwords           | `ACCOUNT_SIGNIN_RATE_LIMIT`   | `20/hour`   | The submitted email (hashed) |
+| Per account, magic code          | `ACCOUNT_MAGIC_RATE_LIMIT`    | `30/hour`   | The submitted email (hashed) |
+| Per account, God Mode            | `ADMIN_SIGNIN_RATE_LIMIT`     | `10/hour`   | The submitted email (hashed) |
+| Per account, forgotten password  | `ACCOUNT_RESET_RATE_LIMIT`    | `5/hour`    | The submitted email (hashed) |
+| Per address, reset link          | `PASSWORD_RESET_RATE_LIMIT`   | `10/minute` | The client address           |
+| Per account, in-session password | `SESSION_PASSWORD_RATE_LIMIT` | `10/hour`   | The signed-in account        |
 
 All take DRF's `<count>/<period>` format, where the period is `second`,
 `minute`, `hour` or `day` (or any word starting with `s`, `m`, `h` or `d`). A
@@ -52,6 +55,12 @@ Nothing else changes: the warning is informational.
   because the administrator's password works in the app too, but a God Mode
   attempt is never refused by the password budget.
 
+- **Forgotten password** (`ACCOUNT_RESET_RATE_LIMIT`): the forgotten-password
+  request, in the app and on published boards. Each request may send a reset
+  email, so the budget bounds both the mail one address can be sent and the
+  reset links in circulation for it. The request keeps the per-address limit
+  (`AUTHENTICATION_RATE_LIMIT`) in front of it.
+
 Within a budget, every route shares one count per email: three password attempts
 in the app and two on a board spend five units of the same password budget. The
 budgets are separate from each other: a spent password budget does not block
@@ -65,14 +74,49 @@ every ten minutes with no longer window; the magic-code budget bounds them over
 the hour.
 
 A route inventory test fails when an anonymous route that checks a password or
-a magic code does not spend the matching budget.
+a magic code does not spend the matching budget, when a route that issues a
+reset email does not spend the forgotten-password budget, when a route that
+checks a reset link does not carry the reset-link limit, or when a signed-in
+route that checks the account's current password does not carry the in-session
+limit (below).
 
-These routes are not covered, because they do not check a password or code for
-an email from an anonymous caller: the email check that decides which sign-in
-form to show, forgotten-password and reset-password links, OAuth, OIDC and SAML
-sign-in (the identity provider checks the credentials), the God Mode
-second-factor steps (they have their own limits), and password and email
-changes, which need a signed-in session.
+These routes are not covered by an account budget, because they do not check a
+password or code for an email from an anonymous caller: the email check that
+decides which sign-in form to show, OAuth, OIDC and SAML sign-in (the identity
+provider checks the credentials) and the God Mode second-factor steps (they
+have their own limits).
+
+## Reset links
+
+Setting a new password from a reset link is limited per client address
+(`PASSWORD_RESET_RATE_LIMIT`, default `10/minute`), in its own scope: finishing
+a reset never spends the sign-in limit, and attempts against the reset form
+never lock sign-in. The limit applies before the link is decoded or checked. A
+refusal redirects to the reset page with error code `5900`
+(`RATE_LIMIT_EXCEEDED`), like any other refusal of the link.
+
+## In-session password confirmations
+
+Some signed-in actions ask for the account's current password again: changing
+the password, adding or removing an email encryption key, and the God Mode
+account-linking and identity-import confirmations. Each request that submits
+the current password spends one unit of the signed-in account's budget
+(`SESSION_PASSWORD_RATE_LIMIT`, default `10/hour`) before the password is
+checked:
+
+- The budget is keyed on the account, not the client address, so requests from
+  many addresses share it. All of these actions share one budget per account.
+- A request that does not submit the current password spends nothing; it cannot
+  reach a password check.
+- A correct password spends a unit too, and does not clear the budget.
+- A refusal is `429` with error code `5900` (`RATE_LIMIT_EXCEEDED`) and a
+  `Retry-After` equal to the budget's window.
+- The count uses the same atomic sliding window as the account budgets. The
+  key holds the account id, not the email.
+- Password change also keeps its per-address limit (`AUTHENTICATION_RATE_LIMIT`).
+
+The budget recovers as attempts age out; `clear_signin_budget` does not clear
+it.
 
 ## How the budgets behave
 
@@ -109,6 +153,9 @@ changes, which need a signed-in session.
 - **A password reset does not end a lockout either.** The budget counts
   attempts against the email, not the password; it recovers with time or with
   the command below.
+- **The forgotten-password answer does not depend on the account.** Known and
+  unknown emails get the same answer while the budget lasts, spend it alike and
+  are refused alike, and a refused request sends no email.
 
 ## The cost: budgets others can spend
 
@@ -116,8 +163,13 @@ Because a budget does not depend on who is asking, anyone who knows an email
 address can spend it. While the password budget is spent, password sign-in for
 that account is refused from every address; magic codes and God Mode are
 unaffected. While the magic-code budget is spent, magic-code sign-in is refused;
-passwords still work. Sessions already signed in are unaffected, and so are
+passwords still work. While the forgotten-password budget is spent, no reset
+email can be requested for that address; sign-in is unaffected. Sessions already signed in are unaffected, and so are
 OAuth, OIDC and SAML sign-in.
+
+There is no exemption for a browser that signed in before: a spent budget
+refuses every attempt for that email, from every browser, until it recovers or
+is cleared.
 
 A refusal lasts as long as someone keeps spending the budget, not one window: a
 window only ends after the attempts in it age out, and someone who sends a new
@@ -170,8 +222,8 @@ same `SECRET_KEY` as the API, and deletes only that email's keys:
 python manage.py clear_signin_budget admin@example.com --scope admin
 ```
 
-`--scope` is `account` (passwords), `magic`, `admin` (God Mode) or `all`, the
-default. It refuses to run, with a non-zero exit, when `SECRET_KEY` is not set
+`--scope` is `account` (passwords), `magic`, `admin` (God Mode), `reset`
+(forgotten password) or `all`, the default. It refuses to run, with a non-zero exit, when `SECRET_KEY` is not set
 in its environment. When it finds no budget for the email it says so ("No
 budget found for this email under this SECRET_KEY") instead of reporting
 success: either the email has no spent budget, or the command is not running

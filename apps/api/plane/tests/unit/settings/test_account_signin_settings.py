@@ -40,6 +40,9 @@ RATES = {
     "ACCOUNT_SIGNIN_RATE_LIMIT": "20/hour",
     "ACCOUNT_MAGIC_RATE_LIMIT": "30/hour",
     "ADMIN_SIGNIN_RATE_LIMIT": "10/hour",
+    "ACCOUNT_RESET_RATE_LIMIT": "5/hour",
+    "PASSWORD_RESET_RATE_LIMIT": "10/minute",
+    "SESSION_PASSWORD_RATE_LIMIT": "10/hour",
 }
 
 

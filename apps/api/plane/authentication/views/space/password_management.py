@@ -33,7 +33,12 @@ from plane.authentication.adapter.error import (
     AuthenticationException,
     AUTHENTICATION_ERROR_CODES,
 )
-from plane.authentication.rate_limit import AuthenticationThrottle
+from plane.authentication import account_throttle
+from plane.authentication.rate_limit import (
+    AuthenticationThrottle,
+    throttle_account_budget,
+    throttle_reset_redirect,
+)
 from plane.authentication.utils.federated_password import (
     federated_password_exception,
     is_password_managed_by_provider,
@@ -52,8 +57,12 @@ class ForgotPasswordSpaceEndpoint(APIView):
 
     throttle_classes = [AuthenticationThrottle]
 
+    # Fork (see FORK.md): per address (above), then per submitted email, before
+    # anything else; a known and an unknown email spend and are refused alike.
+    @throttle_account_budget("reset")
     def post(self, request):
-        email = request.data.get("email")
+        # Fork (see FORK.md): compared as sign-in compares it.
+        email = account_throttle.normalise_identifier(request.data.get("email"))
 
         # Check instance configuration
         instance = Instance.objects.first()
@@ -113,6 +122,8 @@ class ForgotPasswordSpaceEndpoint(APIView):
 
 
 class ResetPasswordSpaceEndpoint(View):
+    # Fork (see FORK.md): per address, before the link is decoded or checked.
+    @throttle_reset_redirect(is_space=True)
     def post(self, request, uidb64, token):
         try:
             # Decode the id from the uidb64
