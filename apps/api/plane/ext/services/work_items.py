@@ -124,7 +124,12 @@ def parent_ancestry_ids(*, parent_id, project_id, workspace_id):
     return {row[0] for row in rows}
 
 
-def project_default_issue_type(project_id):
+def configured_default_issue_type(project_id):
+    """The project's active default type if one is linked, else None. Read-only.
+
+    None means :func:`project_default_issue_type` would provision the system
+    types and return the Task type, which is never an epic.
+    """
     link = (
         ProjectIssueType.objects.filter(
             project_id=project_id,
@@ -134,8 +139,14 @@ def project_default_issue_type(project_id):
         .select_related("issue_type")
         .first()
     )
-    if link:
-        return link.issue_type
+    return link.issue_type if link else None
+
+
+def project_default_issue_type(project_id):
+    """The project's default type, provisioning the system types if none is set."""
+    default_type = configured_default_issue_type(project_id)
+    if default_type is not None:
+        return default_type
 
     from plane.db.models import Project
     from plane.ext.services.issue_types import ensure_project_system_types

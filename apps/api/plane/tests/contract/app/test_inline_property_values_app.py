@@ -336,3 +336,157 @@ class TestInlinePropertyValuesOnDraftMove:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert DraftIssue.objects.filter(pk=draft.id).exists()
         assert not IssuePropertyValue.objects.filter(property=foreign_prop).exists()
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestDraftMoveIsOneUnit:
+    def test_a_failure_after_the_work_item_is_written_keeps_the_draft(
+        self, session_client, workspace, project, create_user, default_type, required_prop
+    ):
+        draft = _draft(project, create_user)
+
+        # The images are rebound after the work item, its values and the
+        # cycle/module rows are written; failing there must undo all of it.
+        with (
+            mock.patch(
+                "plane.app.views.workspace.draft.bind_embedded_pending_assets", side_effect=RuntimeError("boom")
+            ),
+            mock.patch("plane.app.views.base.log_exception"),
+            mock.patch("plane.app.views.workspace.draft.issue_activity") as issue_activity,
+        ):
+            response = _convert(
+                session_client,
+                workspace,
+                draft,
+                {"name": "Draft", "property_values": {str(required_prop.id): ["Acme"]}},
+            )
+
+        assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+        assert DraftIssue.objects.filter(pk=draft.id).exists()
+        assert not Issue.all_objects.filter(project=project, name="Draft").exists()
+        assert not IssuePropertyValue.objects.filter(property=required_prop).exists()
+        issue_activity.delay.assert_not_called()
+
+    def test_activity_is_queued_only_once_the_move_commits(
+        self, session_client, workspace, project, create_user, default_type, django_capture_on_commit_callbacks
+    ):
+        draft = _draft(project, create_user)
+
+        with mock.patch("plane.app.views.workspace.draft.issue_activity") as issue_activity:
+            with django_capture_on_commit_callbacks(execute=False) as callbacks:
+                response = _convert(session_client, workspace, draft, {"name": "Draft"})
+            assert response.status_code == status.HTTP_201_CREATED, response.data
+            issue_activity.delay.assert_not_called()
+            for callback in callbacks:
+                callback()
+
+        issue_activity.delay.assert_called_once()
+        assert issue_activity.delay.call_args.kwargs["type"] == "issue.activity.created"
+
+
+@pytest.fixture
+def multi_select_prop(db, workspace, default_type):
+    return IssueProperty.objects.create(
+        workspace=workspace,
+        issue_type=default_type,
+        display_name="Regions",
+        property_type="multi_select",
+        is_multi=True,
+    )
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestValueSpellings:
+    def test_one_option_spelled_several_ways_is_one_value(
+        self, session_client, workspace, project, required_prop, multi_select_prop
+    ):
+        option = IssuePropertyOption.objects.create(workspace=workspace, property=multi_select_prop, name="EU")
+        spellings = [str(option.id), str(option.id).upper(), option.id.hex, option.id.hex.upper()]
+
+        response = _create(
+            session_client,
+            workspace,
+            project,
+            {
+                "name": "Spelled",
+                "property_values": {str(required_prop.id): ["Acme"], str(multi_select_prop.id): spellings},
+            },
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        rows = IssuePropertyValue.objects.filter(issue_id=response.data["id"], property=multi_select_prop)
+        assert [row.value_option_id for row in rows] == [option.id]
+
+    def test_the_values_endpoint_accepts_the_same_spellings(
+        self, session_client, workspace, project, default_type, required_prop, multi_select_prop
+    ):
+        option = IssuePropertyOption.objects.create(workspace=workspace, property=multi_select_prop, name="EU")
+        issue = Issue.objects.create(name="Existing", project=project, workspace=workspace, type=default_type)
+
+        response = session_client.post(
+            f"/api/workspaces/{workspace.slug}/projects/{project.id}/issues/{issue.id}/property-values/",
+            {str(required_prop.id): ["Acme"], str(multi_select_prop.id): [str(option.id).upper(), option.id.hex]},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT, response.data
+        assert IssuePropertyValue.objects.filter(issue=issue, property=multi_select_prop).count() == 1
+
+    def test_an_unparsable_id_is_a_400(self, session_client, workspace, project, required_prop, multi_select_prop):
+        response = _create(
+            session_client,
+            workspace,
+            project,
+            {
+                "name": "Garbled",
+                "property_values": {str(required_prop.id): ["Acme"], str(multi_select_prop.id): ["not-an-id"]},
+            },
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "Regions" in str(response.data["property_values"])
+        assert not Issue.objects.filter(project=project, name="Garbled").exists()
+
+    def test_a_whitespace_only_required_value_is_missing(self, session_client, workspace, project, required_prop):
+        response = _create(
+            session_client, workspace, project, {"name": "Spaces", "property_values": {str(required_prop.id): ["  \t"]}}
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "Customer" in str(response.data["property_values"])
+        assert not Issue.objects.filter(project=project, name="Spaces").exists()
+
+    def test_text_with_nul_is_refused(self, session_client, workspace, project, required_prop):
+        response = _create(
+            session_client,
+            workspace,
+            project,
+            {"name": "Nul", "property_values": {str(required_prop.id): ["Ac\x00me"]}},
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert not Issue.objects.filter(project=project, name="Nul").exists()
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestValidationWritesNothing:
+    def test_validating_in_a_project_without_types_provisions_nothing(self, workspace, project):
+        before = (IssueType.objects.count(), ProjectIssueType.objects.count())
+        serializer = IssueCreateSerializer(
+            data={"name": "Untyped project"},
+            context={"project_id": project.id, "workspace_id": workspace.id, "default_assignee_id": None},
+        )
+
+        assert serializer.is_valid(), serializer.errors
+        assert "type" not in serializer.validated_data
+        assert (IssueType.objects.count(), ProjectIssueType.objects.count()) == before
+
+    def test_create_provisions_the_task_type_and_uses_it(self, session_client, workspace, project):
+        response = _create(session_client, workspace, project, {"name": "First", "property_values": {}})
+
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        task_type = IssueType.objects.get(workspace=workspace, system_key=IssueType.SystemKey.TASK)
+        assert str(response.data["type_id"]) == str(task_type.id)

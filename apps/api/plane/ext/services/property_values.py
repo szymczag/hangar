@@ -22,7 +22,7 @@ ADMINs and MEMBERs, as the ``property-values`` endpoint does.
 
 from plane.ext.models import IssueProperty, IssuePropertyValue
 from plane.ext.services.workshop_properties import sync_trainer_assignees
-from plane.ext.utils.property_validators import validate_property_values
+from plane.ext.utils.property_validators import is_blank_value, validate_property_values
 
 
 class PropertyValuesError(Exception):
@@ -62,11 +62,7 @@ def check_property_values_bundle(payload, writable: dict) -> None:
         prop.display_name
         for key, prop in writable.items()
         if prop.is_required
-        and (
-            key not in payload
-            or not isinstance(payload[key], list)
-            or not any(v not in (None, "") for v in payload[key])
-        )
+        and (key not in payload or not isinstance(payload[key], list) or all(is_blank_value(v) for v in payload[key]))
     ]
     if missing_required:
         raise PropertyValuesError(f"Required properties missing: {missing_required}")

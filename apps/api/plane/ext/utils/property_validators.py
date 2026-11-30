@@ -9,6 +9,7 @@ Values arrive from the client as lists of strings keyed by property id
 returns the kwargs for one IssuePropertyValue row or raises ValidationError.
 """
 
+import uuid
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
@@ -23,8 +24,17 @@ from plane.db.models import ProjectMember
 from plane.ext.models import IssueProperty, IssuePropertyOption, PropertyTypeChoices
 
 
+def is_blank_value(raw) -> bool:
+    """No value: None, or text that is empty once whitespace is stripped."""
+    return raw is None or str(raw).strip() == ""
+
+
 def _validate_text(prop, raw, _project_id):
-    return {"value_text": str(raw)}
+    value = str(raw)
+    # PostgreSQL text cannot hold NUL; refuse it rather than fail on insert.
+    if "\x00" in value:
+        raise ValidationError({prop.display_name: "Text cannot contain NUL characters"})
+    return {"value_text": value}
 
 
 def _validate_number(prop, raw, _project_id):
@@ -90,6 +100,18 @@ VALIDATORS = {
 
 MULTI_VALUE_TYPES = {PropertyTypeChoices.MULTI_SELECT, PropertyTypeChoices.MEMBER}
 
+# Values that are ids: one id has many spellings (case, dashes, braces), so
+# they are compared in canonical form, or the same id passes the duplicate
+# check twice and the second row breaks the unique constraint.
+ID_VALUE_TYPES = {PropertyTypeChoices.SELECT, PropertyTypeChoices.MULTI_SELECT, PropertyTypeChoices.MEMBER}
+
+
+def _canonical_id(prop, raw) -> str:
+    try:
+        return str(uuid.UUID(str(raw).strip()))
+    except (TypeError, ValueError, AttributeError):
+        raise ValidationError({prop.display_name: f"'{raw}' is not a valid id"})
+
 
 def validate_property_values(prop: IssueProperty, raw_values: list, project_id) -> list[dict]:
     """Validate the raw string values for one property.
@@ -99,7 +121,9 @@ def validate_property_values(prop: IssueProperty, raw_values: list, project_id) 
     if not isinstance(raw_values, list):
         raise ValidationError({prop.display_name: "Values must be a list"})
 
-    values = [v for v in raw_values if v not in (None, "")]
+    values = [v for v in raw_values if not is_blank_value(v)]
+    if prop.property_type in ID_VALUE_TYPES:
+        values = [_canonical_id(prop, v) for v in values]
 
     if prop.is_required and not values:
         raise ValidationError({prop.display_name: "This property is required"})

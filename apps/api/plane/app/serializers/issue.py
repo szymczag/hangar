@@ -44,7 +44,12 @@ from plane.db.models import (
     EstimatePoint,
     IssueType,
 )
-from plane.ext.services import WorkItemInvariantError, project_default_issue_type, validate_work_item_assignment
+from plane.ext.services import (
+    WorkItemInvariantError,
+    configured_default_issue_type,
+    project_default_issue_type,
+    validate_work_item_assignment,
+)
 from plane.ext.services.property_values import (
     PropertyValuesError,
     replace_property_values,
@@ -209,13 +214,16 @@ class IssueCreateSerializer(BaseSerializer):
         # depends on it: the one the endpoint fixes, else the one asked for, else
         # the project's default. Checking against "no type" and applying the
         # default afterwards would let a default Epic type take a parent.
+        # Validation writes nothing: when the project has no default type linked
+        # yet, create() provisions the system types and uses Task, which is never
+        # an epic, so checking against no type here gives the same answer.
         effective_type = attrs.get("type", getattr(self.instance, "type", None))
         if self.instance is None:
             forced_type = self.context.get("issue_type")
             if forced_type is not None:
                 effective_type = forced_type
             elif effective_type is None and self.context.get("project_id") is not None:
-                effective_type = project_default_issue_type(self.context.get("project_id"))
+                effective_type = configured_default_issue_type(self.context.get("project_id"))
             if effective_type is not None:
                 attrs["type"] = effective_type
         effective_parent = attrs.get("parent", getattr(self.instance, "parent", None))
@@ -241,24 +249,28 @@ class IssueCreateSerializer(BaseSerializer):
         ):
             raise serializers.ValidationError("Estimate point is not valid please pass a valid estimate_point_id")
 
-        if "property_values" in attrs:
-            # Same rules as the property-values endpoint, against the type
-            # resolved above rather than one the client names.
-            writable = writable_properties(
-                workspace_id=self.context.get("workspace_id"),
-                project_id=self.context.get("project_id"),
-                issue_type_id=effective_type.id if effective_type is not None else None,
-            )
-            try:
-                attrs["property_values"] = resolve_property_value_rows(
-                    attrs["property_values"], writable, self.context.get("project_id")
-                )
-            except PropertyValuesError as exc:
-                raise serializers.ValidationError({"property_values": exc.message}) from exc
-            except serializers.ValidationError as exc:
-                raise serializers.ValidationError({"property_values": exc.detail}) from exc
-
+        # property_values is checked in create(), inside the transaction that
+        # writes it, against the type the work item is actually given.
         return attrs
+
+    def _resolve_property_values(self, payload, issue_type):
+        """Check the inline bundle with the property-values endpoint's rules.
+
+        Runs inside create()'s transaction, so the properties, options and
+        members it reads are the ones the rows are written against. A refusal
+        is a serializer error (400) and rolls the work item back.
+        """
+        writable = writable_properties(
+            workspace_id=self.context.get("workspace_id"),
+            project_id=self.context.get("project_id"),
+            issue_type_id=issue_type.id if issue_type is not None else None,
+        )
+        try:
+            return resolve_property_value_rows(payload, writable, self.context.get("project_id"))
+        except PropertyValuesError as exc:
+            raise serializers.ValidationError({"property_values": [exc.message]}) from exc
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({"property_values": exc.detail}) from exc
 
     def create(self, validated_data):
         # The work item, its assignees, labels and custom property values are
@@ -281,9 +293,17 @@ class IssueCreateSerializer(BaseSerializer):
             if default_state is not None:
                 validated_data["state"] = default_state
         if "type" not in validated_data:
+            # No default type was linked when validating: provision the system
+            # types now, inside this transaction, and take the Task type.
             default_type = project_default_issue_type(project_id)
             if default_type is not None:
                 validated_data["type"] = default_type
+
+        resolved_property_values = (
+            self._resolve_property_values(property_values, validated_data.get("type"))
+            if property_values is not None
+            else None
+        )
 
         issue = Issue.objects.create(**validated_data, project_id=project_id)
 
@@ -354,8 +374,8 @@ class IssueCreateSerializer(BaseSerializer):
             except IntegrityError:
                 pass
 
-        if property_values is not None:
-            replace_property_values(issue, property_values, actor=self.context.get("property_values_actor"))
+        if resolved_property_values is not None:
+            replace_property_values(issue, resolved_property_values, actor=self.context.get("property_values_actor"))
 
         return issue
 
