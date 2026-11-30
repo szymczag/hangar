@@ -135,10 +135,11 @@ class ComposeEnvironmentTests(unittest.TestCase):
                 self.assertEqual(forwarded.group(1), f"${{{name}:-{variables[name]}}}")
 
     def test_the_authentication_rate_limit_is_the_one_the_api_reads(self):
-        rate_limit = (
-            REPOSITORY_ROOT / "apps" / "api" / "plane" / "authentication" / "rate_limit.py"
-        ).read_text(encoding="utf-8")
-        self.assertIn('os.environ.get("AUTHENTICATION_RATE_LIMIT"', rate_limit)
+        api = REPOSITORY_ROOT / "apps" / "api" / "plane"
+        settings = (api / "settings" / "common.py").read_text(encoding="utf-8")
+        rate_limit = (api / "authentication" / "rate_limit.py").read_text(encoding="utf-8")
+        self.assertIn('_rate_setting("AUTHENTICATION_RATE_LIMIT", "10/minute")', settings)
+        self.assertIn("rate = settings.AUTHENTICATION_RATE_LIMIT", rate_limit)
 
 
 if __name__ == "__main__":
