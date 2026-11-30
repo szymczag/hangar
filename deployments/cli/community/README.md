@@ -312,12 +312,17 @@ match the chain of HTTP proxies in front of the API:
 - **Clients reach the bundled proxy directly**, or through a port forward or
   layer-4 load balancer that adds no HTTP headers: `NUM_PROXIES=1`. The API
   then uses the address the bundled proxy saw. `TRUSTED_PROXIES=private_ranges`
-  also stops the bundled proxy passing on a header a client wrote.
+  also stops the bundled proxy passing on a header a client wrote. Before
+  setting `NUM_PROXIES=1`, confirm in the proxy's access log that `remote_ip`
+  shows real client addresses, not a gateway or load-balancer address.
 - **An HTTP load balancer, reverse proxy or CDN in front of the bundled
   proxy:** add its ranges to `TRUSTED_PROXIES` (space-separated, e.g.
   `TRUSTED_PROXIES=private_ranges 203.0.113.0/24`) so the bundled proxy keeps
   the address it forwarded, and add one to `NUM_PROXIES` per such hop (e.g.
   `NUM_PROXIES=2`). Each hop must append to `X-Forwarded-For`.
+
+`NUM_PROXIES` must be empty or an integer from 0 to 10; anything else stops
+the API, the migrator and the workers at startup.
 
 What goes wrong when it does not match:
 
@@ -356,9 +361,13 @@ deleting an upload are not counted. `PAGE_DUPLICATE_RATE_LIMIT` (default
 `30/minute`) also limits page duplicate requests per user. Every rate variable
 takes DRF's `<count>/<period>` format (a count of at least one; the period is
 read by its first letter, so `10/m`, `10/min` and `10/minute` are the same),
-and a malformed value, `0/minute` included, stops the API at startup. Up to
-Hangar 0.8.0, `AUTHENTICATION_RATE_LIMIT` and `API_KEY_RATE_LIMIT` were read
-unchecked, and a malformed value broke the requests they limit instead.
+and a malformed value, `0/minute` included, stops the API, the migrator, the
+workers and beat at startup, since they all load the same settings. The check
+is stricter than DRF's own parser: `10 /minute`, `+10/minute` and `1_0/minute`
+are refused. Up to Hangar 0.8.0, `AUTHENTICATION_RATE_LIMIT`,
+`API_KEY_RATE_LIMIT`, `ANON_RATE_LIMIT`, the `ADMIN_WEBAUTHN_*_RATE` and the
+`RUNNER_API_*_RATE` variables were read unchecked, and a malformed value broke
+the requests they limit instead.
 
 Restart the services after changing these values.
 

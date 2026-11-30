@@ -11,6 +11,7 @@ them.
 
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -186,6 +187,13 @@ OPERATOR_RATES = [
 ]
 
 
+# An environment read of a rate-like name: RATE or THROTTLE in it, or a _LIMIT suffix.
+RAW_RATE_READ = re.compile(
+    r"os\.(?:environ\.get\(|getenv\(|environ\[)\s*[\"']"
+    r"([A-Z0-9_]*(?:RATE|THROTTLE)[A-Z0-9_]*|[A-Z0-9_]*_LIMIT)[\"']"
+)
+
+
 def _loaded_rate(name, setting, value):
     if setting.startswith("REST_FRAMEWORK."):
         loaded = _fresh_settings(["REST_FRAMEWORK"], **{name: value})
@@ -218,19 +226,41 @@ class TestOperatorRates:
         assert name in raised.value.stderr
 
     def test_no_rate_is_read_raw(self):
-        """A new rate must go through _rate_setting too."""
-        import pathlib
-        import re
+        """A new rate must go through _rate_setting too.
 
+        Catches `os.environ.get(...)`, `os.getenv(...)` and `os.environ[...]` of
+        any name with RATE or THROTTLE in it or ending in _LIMIT, except the
+        limits below, which are not DRF rates.
+        """
+        import pathlib
+
+        not_rates = {
+            # Bytes, parsed with int() for the upload size limit.
+            "FILE_SIZE_LIMIT",
+        }
         plane = pathlib.Path(common.BASE_DIR)
-        raw = re.compile(r"os\.(?:environ\.get|getenv)\(\s*[\"']([A-Z_]*(?:RATE|THROTTLE)[A-Z_]*)[\"']")
+        raw = RAW_RATE_READ
         offenders = sorted(
             f"{path.relative_to(plane)}: {match.group(1)}"
             for path in plane.rglob("*.py")
             if "tests" not in path.parts
             for match in raw.finditer(path.read_text(encoding="utf-8"))
+            if match.group(1) not in not_rates
         )
         assert offenders == []
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            'os.environ.get("NEW_RATE", "1/minute")',
+            "os.getenv('OTHER_THROTTLE')",
+            'os.environ["SIGNUP_LIMIT"]',
+            'os.environ[ "X_RATE_LIMIT" ]',
+        ],
+    )
+    def test_the_raw_read_check_catches_each_form(self, line):
+        raw = RAW_RATE_READ
+        assert raw.search(line)
 
     def test_the_throttles_use_the_validated_settings(self):
         from plane.api.rate_limit import ApiKeyRateThrottle

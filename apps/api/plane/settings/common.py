@@ -373,12 +373,15 @@ REST_FRAMEWORK = {
 }
 
 # Number of reverse proxies in front of the API. DRF throttles use it to pick the
-# client IP from X-Forwarded-For. Unset keeps DRF's default (None).
+# client IP from X-Forwarded-For. Unset or empty keeps DRF's default (None).
+# Fork (see FORK.md row 220): any other value must be an integer from 0 to 10,
+# the Helm chart's bound; a typo stops startup rather than silently leaving every
+# per-address limit keyed on the client-written header.
 _num_proxies_raw = os.environ.get("NUM_PROXIES", "").strip()
-if _num_proxies_raw.isdecimal() and len(_num_proxies_raw) <= 3:
+if _num_proxies_raw:
+    if not (re.fullmatch(r"[0-9]{1,2}", _num_proxies_raw) and int(_num_proxies_raw) <= 10):
+        raise ImproperlyConfigured("NUM_PROXIES must be empty or an integer from 0 to 10")
     REST_FRAMEWORK["NUM_PROXIES"] = int(_num_proxies_raw)
-elif _num_proxies_raw:
-    _logger.warning("NUM_PROXIES: ignoring invalid value %r", _num_proxies_raw)
 
 # API key throttle rate (DRF SimpleRateThrottle format, e.g. "60/minute")
 API_KEY_RATE_LIMIT = _rate_setting("API_KEY_RATE_LIMIT", "60/minute")

@@ -179,6 +179,9 @@ depends on you, so `NUM_PROXIES` is unset by default and must be set to match:
 
 - Clients reach the container's port directly, or through a port forward or
   layer-4 load balancer that adds no HTTP headers: `-e NUM_PROXIES=1`.
+  Before setting `NUM_PROXIES=1`, confirm in the proxy's access log that
+  `remote_ip` shows real client addresses, not a gateway or load-balancer
+  address.
 - One more per HTTP load balancer, reverse proxy or CDN in front of the
   container that appends to `X-Forwarded-For`, for example `-e NUM_PROXIES=2`,
   with its ranges in `TRUSTED_PROXIES` (`-e TRUSTED_PROXIES="private_ranges"`)
@@ -189,7 +192,14 @@ default and appends to the header the client sent, so a client that varies it
 gets a fresh budget with each request and is never limited, sign-in included.
 Too low a value keys every client on your proxy's address, so they share one
 budget and lock each other out; too high a value takes an entry the client
-wrote. Neither variable is in `/app/plane.env`, so `-e` applies them.
+wrote. `NUM_PROXIES` must be empty or an integer from 0 to 10; anything else
+stops the container's API and workers at startup. Neither variable is in
+`/app/plane.env`, so `-e` applies them.
+
+Every rate variable (`API_KEY_RATE_LIMIT`, `AUTHENTICATION_RATE_LIMIT` and the
+others) takes DRF's `<count>/<period>` format with a count of at least one; a
+malformed value, `0/minute`, `10 /minute`, `+10/minute` or `1_0/minute`
+included, stops the API and the workers at startup.
 
 ## Port Mapping
 

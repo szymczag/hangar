@@ -13,6 +13,7 @@ never counted or refused by it, and one user's budget never limits another's.
 """
 
 import ast
+import functools
 import inspect
 import sys
 import textwrap
@@ -26,7 +27,7 @@ from django.test import RequestFactory
 from django.urls import URLPattern, URLResolver, get_resolver
 from rest_framework.exceptions import NotAuthenticated
 from django.contrib.auth.models import AnonymousUser
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.test import APIClient
 
 from plane.api.views.asset import GenericAssetEndpoint, UserAssetEndpoint, UserServerAssetEndpoint
@@ -59,6 +60,7 @@ from plane.db.models import (
 )
 from plane.ext.views.instance_branding import InstanceLogoEndpoint
 from plane.license.models import InstanceAdmin
+from plane.settings.storage import S3Storage
 from plane.space.views.asset import AssetRestoreEndpoint as SpaceAssetRestoreEndpoint
 from plane.space.views.asset import EntityAssetEndpoint, EntityBulkAssetEndpoint
 from plane.tests.contract.app import test_google_auth as _google_auth
@@ -624,11 +626,13 @@ SERVER_SIDE_COPY_ALLOWLIST = {
     "plane.ext.auth.views.saml.SAMLCallbackEndpoint",
 }
 
-# What stores a file, as the objects themselves rather than their names, so an
-# alias (`Asset = FileAsset`), a manager reached another way
-# (`FileAsset._base_manager`, `self.model.objects` where `model` is FileAsset) or
-# a related manager (`workspace.assets.create(...)`) is recognised.
+# What stores a file. Callees are resolved to the objects themselves rather than
+# matched by name, so an alias (`Asset = FileAsset`), a manager reached another
+# way (`FileAsset._base_manager`, `self.model.objects` where `model` is
+# FileAsset) or a related manager (`workspace.assets.create(...)`) is recognised.
 FILE_ASSET_MANAGER_CALLS = {"create", "bulk_create", "get_or_create", "update_or_create"}
+# S3Storage's storing methods. The name counts whatever the call resolves to, so
+# a subclass that overrides one is still recognised.
 STORAGE_CALLS = {"generate_presigned_post", "upload_file", "copy_object"}
 # Manager and queryset methods that return a queryset of the same model, so a
 # chain through them still reaches FileAsset's manager calls.
@@ -647,13 +651,69 @@ QUERYSET_CHAIN = {
     "select_related",
     "using",
 }
-SCAN_DEPTH = 8
+# Manager methods that return one instance of the manager's model.
+INSTANCE_CALLS = {"get", "first", "last", "earliest", "latest", "create"}
+SCAN_DEPTH = 16
+
+# Raw boto3 object writes (`put_object`, `upload_fileobj`) bypass S3Storage, so
+# the scan does not see them by method name. Only these modules may make one;
+# none stores a FileAsset or an upload the budget is for.
+RAW_OBJECT_WRITE_MODULES = {
+    # S3Storage.upload_file wraps upload_fileobj; the scan matches upload_file.
+    "settings/storage.py",
+    # The Todoist import source, in the private imports bucket and never a
+    # FileAsset. Reached from the routed TodoistImportPreviewEndpoint POST, which
+    # is limited per user and per workspace (TODOIST_IMPORT_PREVIEW_*_RATE) and
+    # by TODOIST_IMPORT_MAX_ACTIVE_SOURCE_BYTES_PER_WORKSPACE.
+    "ext/utils/import_storage.py",
+    # The server-generated export file, written by a Celery task, not by a
+    # caller's upload.
+    "bgtasks/export_task.py",
+    # A management command's permission probe; not routed.
+    "db/management/commands/update_bucket.py",
+}
+RAW_OBJECT_WRITES = {"put_object", "upload_fileobj"}
+
+# A create-like call on an object the scan cannot resolve counts as storing.
+# These are the ones that create something else, as "<where>: <callee>".
+UNRESOLVED_CREATE_ALLOWLIST = {
+    # The OpenAI client's chat completion: a request to the provider, no object.
+    "plane.app.views.external.base.get_llm_response: client.chat.completions.create": "LLM request",
+    # Called only with ImportWorkspaceBudget and ImportUserBudget, the Todoist
+    # import admission rows.
+    "plane.ext.imports.services._create_budget_row: model.objects.create": "import budget row",
+}
+
+# `getattr(...)(...)` in a routed creating view hides its callee from the scan.
+DYNAMIC_CALL_ALLOWLIST: dict[str, str] = {}
+
+# Routed callbacks without a view class: plain functions, never a file upload.
+CLASSLESS_ROUTES = {
+    "plane.web.views.csp_report": "logs a CSP violation report; stores no file",
+    "plane.web.views.health_check": "answers GET only",
+    "plane.web.views.robots_txt": "answers GET only",
+}
 
 
-def _storage_methods():
-    from plane.settings.storage import S3Storage
+class _Unknown:
+    """An object the scan cannot know (a parameter, a call's result)."""
 
-    return [inspect.getattr_static(S3Storage, name) for name in STORAGE_CALLS]
+    def __repr__(self):
+        return "<unknown>"
+
+
+UNKNOWN = _Unknown()
+
+
+class _Choices(tuple):
+    """A local name bound to different objects: any of them."""
+
+
+class _SuperOf:
+    """`super()` inside a method of ``owner``: its attributes come from the MRO after it."""
+
+    def __init__(self, owner):
+        self.owner = owner
 
 
 def _storing_functions():
@@ -663,23 +723,34 @@ def _storing_functions():
     return [save_validated_multipart_asset, duplicate_file_asset]
 
 
-def _file_asset_accessors():
-    """Names of the related managers that create FileAsset rows (`<obj>.assets`)."""
-    from plane.db.models import FileAsset
+@functools.lru_cache(maxsize=1)
+def _related_accessors():
+    """Every related-manager name in the project, with the models it creates."""
+    from django.apps import apps
 
-    names = set()
-    for field in FileAsset._meta.get_fields():
-        if field.many_to_one and not field.auto_created:
-            names.add(field.remote_field.get_accessor_name())
-        elif field.many_to_many and field.auto_created:
-            names.add(field.field.name)
-    return names
+    accessors = {}
+    for model in apps.get_models():
+        for field in model._meta.get_fields():
+            if not (field.one_to_many or field.many_to_many) or field.related_model is None:
+                continue
+            name = field.get_accessor_name() if field.auto_created else field.name
+            if name:
+                accessors.setdefault(name, set()).add(field.related_model)
+    return accessors
 
 
 def _is_file_asset(model):
     from plane.db.models import FileAsset
 
     return inspect.isclass(model) and issubclass(model, FileAsset)
+
+
+def _is_file_asset_serializer(obj):
+    from rest_framework import serializers
+
+    if not (inspect.isclass(obj) and issubclass(obj, serializers.ModelSerializer)):
+        return False
+    return _is_file_asset(getattr(getattr(obj, "Meta", None), "model", None))
 
 
 def _related_manager_model(descriptor):
@@ -711,82 +782,121 @@ def _chain(node):
     return None
 
 
-def _resolve(chain, namespace, owner):
-    """The object a name chain refers to, or None when it cannot be known.
+def _called(obj):
+    """What calling `obj` gives: a class stands for its instance, else unknown."""
+    return obj if inspect.isclass(obj) else UNKNOWN
 
-    The result of calling a class stands for the class (an instance has its
-    methods); a queryset method on a manager stands for the manager. Any other
-    call's result is unknown.
-    """
+
+def _step(obj, name, called):
     from django.db import models
 
-    if not chain:
-        return None
-    (head, called), rest = chain[0], chain[1:]
-    if head == "self" and owner is not None:
-        obj = owner
-    elif head in namespace:
-        obj = namespace[head]
-    else:
-        return None
-    if called:
-        if not inspect.isclass(obj):
-            return None
-    for name, called in rest:
-        if hasattr(obj, "delay") and hasattr(obj, "run"):
-            # A Celery task: `.delay(...)` and friends run its body.
+    if obj is UNKNOWN:
+        return UNKNOWN
+    if isinstance(obj, _SuperOf):
+        for klass in obj.owner.__mro__[1:]:
+            if name in vars(klass):
+                value = vars(klass)[name]
+                if isinstance(value, (staticmethod, classmethod)):
+                    value = value.__func__
+                return _called(value) if called else value
+        return UNKNOWN
+    if hasattr(obj, "delay") and hasattr(obj, "run"):
+        # A Celery task: `.delay(...)` and friends run its body.
+        return obj
+    if isinstance(obj, (models.Manager, models.QuerySet)):
+        if name in QUERYSET_CHAIN:
             return obj
-        if isinstance(obj, (models.Manager, models.QuerySet)) and name in QUERYSET_CHAIN:
-            continue
-        try:
-            if inspect.isclass(obj) and not issubclass(obj, models.Model):
-                obj = inspect.getattr_static(obj, name)
-            else:
-                # A model's managers (`objects`, `_base_manager`) and related
-                # descriptors are what plain attribute access returns.
-                obj = getattr(obj, name)
-        except AttributeError:
-            return None
-        if isinstance(obj, (staticmethod, classmethod)):
-            obj = obj.__func__
-        if called and not inspect.isclass(obj):
-            return None
-    return obj
+        if called and name in INSTANCE_CALLS:
+            return obj.model
+    try:
+        if inspect.isclass(obj) and not issubclass(obj, models.Model):
+            value = inspect.getattr_static(obj, name)
+        else:
+            # A model's managers (`objects`, `_base_manager`) and related
+            # descriptors are what plain attribute access returns.
+            value = getattr(obj, name)
+    except AttributeError:
+        return UNKNOWN
+    if isinstance(value, (staticmethod, classmethod)):
+        value = value.__func__
+    return _called(value) if called else value
+
+
+def _resolve(chain, namespace, owner):
+    """Every object a name chain may refer to; UNKNOWN where it cannot be known.
+
+    The result of calling a class stands for the class (an instance has its
+    methods); a queryset method on a manager stands for the manager, and
+    `get`, `first` and the like for the manager's model. Any other call's
+    result is unknown.
+    """
+    (head, called), rest = chain[0], chain[1:]
+    if head == "super" and called and inspect.isclass(owner):
+        objects, called = [_SuperOf(owner)], False
+    elif head in ("self", "cls") and owner is not None:
+        objects = [owner]
+    elif head in namespace:
+        value = namespace[head]
+        objects = list(value) if isinstance(value, _Choices) else [value]
+    else:
+        return [UNKNOWN]
+    if called:
+        objects = [UNKNOWN if obj is UNKNOWN else _called(obj) for obj in objects]
+    for name, called in rest:
+        objects = [_step(obj, name, called) for obj in objects]
+    unique = []
+    for obj in objects:
+        if not any(obj is seen for seen in unique):
+            unique.append(obj)
+    return unique
+
+
+def _unresolved_create_may_store(chain):
+    """A create-like call on an unresolvable object, unless the related manager
+    it goes through is known and creates something other than FileAsset."""
+    if len(chain) >= 3:
+        models_created = _related_accessors().get(chain[-2][0])
+        if models_created and not any(_is_file_asset(model) for model in models_created):
+            return False
+    return True
 
 
 def _call_stores(call, owner, namespace):
-    """Whether one call node stores a FileAsset row or an object.
+    """How one call node stores a FileAsset row or an object, or None.
 
-    The callee is resolved to the real object and compared by identity. Only
-    when the object the method is called on cannot be resolved (a local
-    variable or a parameter) does the method name decide: a storage method, or
-    a manager call on a related manager to FileAsset.
+    Returns "stores" when it does, "unresolved" when a create-like call on an
+    object the scan cannot resolve might.
     """
-    from django.db import models
-
     chain = _chain(call.func)
     if not chain:
-        return False
-    callee = _resolve(chain, namespace, owner)
-    if callee is not None:
-        if _is_file_asset(callee):
-            return True
-        if any(callee is known for known in (*_storage_methods(), *_storing_functions())):
-            return True
-        bound_to = getattr(callee, "__self__", None)
-        return (
-            isinstance(bound_to, (models.Manager, models.QuerySet))
-            and _is_file_asset(bound_to.model)
-            and chain[-1][0] in FILE_ASSET_MANAGER_CALLS
-        )
+        return None
     name = chain[-1][0]
-    if len(chain) > 1:
-        base = _resolve(chain[:-1], namespace, owner)
-        if base is not None:
-            return name in FILE_ASSET_MANAGER_CALLS and _is_file_asset(_related_manager_model(base))
     if name in STORAGE_CALLS:
-        return True
-    return len(chain) > 2 and name in FILE_ASSET_MANAGER_CALLS and chain[-2][0] in _file_asset_accessors()
+        return "stores"
+    for callee in _resolve(chain, namespace, owner):
+        if callee is UNKNOWN:
+            continue
+        if _is_file_asset(callee) or any(callee is known for known in _storing_functions()):
+            return "stores"
+        bound_to = getattr(callee, "__self__", None)
+        if name in FILE_ASSET_MANAGER_CALLS and _is_file_asset(getattr(bound_to, "model", None)):
+            return "stores"
+    if len(chain) == 1:
+        return None
+    verdict = None
+    for base in _resolve(chain[:-1], namespace, owner):
+        if base is UNKNOWN:
+            if name in FILE_ASSET_MANAGER_CALLS and _unresolved_create_may_store(chain):
+                verdict = verdict or "unresolved"
+            if name == "save" and _is_file_asset_serializer(getattr(owner, "serializer_class", None)):
+                return "stores"
+        elif name in FILE_ASSET_MANAGER_CALLS and _is_file_asset(_related_manager_model(base)):
+            return "stores"
+        elif name == "save" and _is_file_asset_serializer(base):
+            return "stores"
+        elif isinstance(base, _SuperOf) and name in ("create", "save") and _is_file_asset_serializer(base.owner):
+            return "stores"
+    return verdict
 
 
 def _source_tree(obj):
@@ -804,6 +914,8 @@ def _scannable(obj):
     """Fork or upstream application code, not a model, Django or DRF."""
     from django.db import models
 
+    if obj is UNKNOWN:
+        return None
     target = getattr(obj, "run", obj) if hasattr(obj, "delay") else obj
     module = getattr(target, "__module__", "") or ""
     if not module.startswith("plane."):
@@ -815,8 +927,23 @@ def _scannable(obj):
     return None
 
 
+def _assigned_names(target):
+    if isinstance(target, ast.Name):
+        return [target.id]
+    if isinstance(target, (ast.Tuple, ast.List)):
+        return [name for element in target.elts for name in _assigned_names(element)]
+    if isinstance(target, ast.Starred):
+        return _assigned_names(target.value)
+    return []
+
+
 def _namespace(obj, tree, owner):
-    """Module globals, imports made inside the body and plain local aliases."""
+    """Module globals, imports made inside the body and local bindings.
+
+    A name bound in the body keeps every object it is bound to, the module
+    global of that name included: one object when they are all the same,
+    otherwise any of them.
+    """
     module = sys.modules.get(obj.__module__)
     namespace = dict(vars(module)) if module else {}
     for node in ast.walk(tree):
@@ -832,64 +959,131 @@ def _namespace(obj, tree, owner):
                         )
                     except ImportError:
                         pass
-    # `Asset = FileAsset` or `storage = S3Storage(...)` in the body. A name bound
-    # to different objects is left unresolved, so its method names decide.
     bindings = {}
     for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            chain = _chain(node.value)
-            value = _resolve(chain, namespace, owner) if chain else None
-            bindings.setdefault(node.targets[0].id, []).append(value)
+        if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    chain = _chain(node.value)
+                    values = _resolve(chain, namespace, owner) if chain else [UNKNOWN]
+                else:
+                    values = [UNKNOWN]
+                for name in _assigned_names(target):
+                    bindings.setdefault(name, []).extend(values)
+        elif isinstance(node, (ast.For, ast.AsyncFor, ast.withitem, ast.NamedExpr)):
+            target = node.optional_vars if isinstance(node, ast.withitem) else node.target
+            for name in _assigned_names(target) if target is not None else []:
+                bindings.setdefault(name, []).append(UNKNOWN)
     for name, values in bindings.items():
-        if len(values) == 1 and values[0] is not None:
-            namespace[name] = values[0]
-        else:
-            namespace.pop(name, None)
+        if name in namespace:
+            current = namespace[name]
+            values = [*values, *(current if isinstance(current, _Choices) else [current])]
+        unique = []
+        for value in values:
+            if not any(value is seen for seen in unique):
+                unique.append(value)
+        namespace[name] = unique[0] if len(unique) == 1 else _Choices(unique)
     return namespace
 
 
-def _stores_files(view_class):
-    """Whether the view, or anything it references transitively, stores a file.
+def _is_dynamic_call(node):
+    """`getattr(...)(...)`: a callee chosen at run time."""
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Call)
+        and isinstance(node.func.func, ast.Name)
+        and node.func.func.id == "getattr"
+    )
 
-    Scans every application class in the view's MRO, then follows the names each
-    scanned body references (module globals, imports made inside the body,
-    ``self`` attributes, Celery tasks through ``run``) up to SCAN_DEPTH levels.
+
+class ScanResult:
+    def __init__(self):
+        self.stores = []  # (where, callee) of calls that store
+        self.unresolved = []  # (where, callee) of create-like calls on unknown objects
+        self.dynamic = []  # (where, callee) of getattr(...)(...) in the view's classes
+        self.truncated = []  # objects left unscanned at SCAN_DEPTH
+
+    def __bool__(self):
+        return bool(self.stores or self.unresolved)
+
+
+def _enclosing_class(function):
+    """The class a method scanned on its own was defined in, for `self` and `cls`."""
+    module = sys.modules.get(getattr(function, "__module__", ""))
+    path = getattr(function, "__qualname__", "").split(".")[:-1]
+    obj = module
+    for part in path:
+        obj = getattr(obj, part, None)
+    return obj if inspect.isclass(obj) else None
+
+
+def _where(obj):
+    return f"{obj.__module__}.{obj.__qualname__}"
+
+
+def _scan(view_class):
+    """What the view, or anything it references transitively, stores.
+
+    Scans every application class in the view's MRO, then follows every name
+    each scanned body references and every callee it calls, whatever the call's
+    result is used for (module globals, imports made inside the body, local
+    bindings, ``self`` attributes, Celery tasks through ``run``), breadth first
+    up to SCAN_DEPTH levels. Anything deeper is reported in ``truncated``.
     """
-    pending = [(klass, view_class, 0) for klass in view_class.__mro__ if _scannable(klass)]
-    visited = set()
+    from collections import deque
+
+    result = ScanResult()
+    roots = [klass for klass in view_class.__mro__ if _scannable(klass)]
+    pending = deque((klass, view_class, 0) for klass in roots)
+    queued = {id(klass) for klass in roots}
     while pending:
-        obj, owner, depth = pending.pop()
-        if obj in visited or depth > SCAN_DEPTH:
-            continue
-        visited.add(obj)
+        obj, owner, depth = pending.popleft()
         tree = _source_tree(obj)
         if tree is None:
             continue
-        next_owner = obj if inspect.isclass(obj) else owner
+        next_owner = obj if inspect.isclass(obj) else (owner or _enclosing_class(obj))
         namespace = _namespace(obj, tree, next_owner)
-        # Follow only whole references: `Other.helper` means the helper, not
-        # every method of `Other`.
+        # `Other.helper` means the helper, not every method of `Other`.
         inner = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
-        inner |= {id(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
+
+        def follow(chain):
+            for candidate in _resolve(chain, namespace, next_owner):
+                target = _scannable(candidate)
+                if target is None or id(target) in queued:
+                    continue
+                if depth + 1 > SCAN_DEPTH:
+                    if _where(target) not in result.truncated:
+                        result.truncated.append(_where(target))
+                    continue
+                queued.add(id(target))
+                pending.append((target, next_owner if chain[0][0] in ("self", "cls") else None, depth + 1))
+
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and _call_stores(node, next_owner, namespace):
-                return True
-            if isinstance(node, (ast.Name, ast.Attribute)) and id(node) not in inner:
-                chain = _chain(node)
-                if not chain:
-                    continue
-                target = _scannable(_resolve(chain, namespace, next_owner))
-                if target is not None and target not in visited:
-                    pending.append((target, next_owner if chain[0][0] == "self" else None, depth + 1))
-            elif isinstance(node, ast.Call) and id(node) not in inner:
-                # `helper(...)`, `Other.method(...)`, `Task.delay(...)`: the callee.
+            if isinstance(node, ast.Call):
+                if depth == 0 and _is_dynamic_call(node):
+                    result.dynamic.append((_where(obj), ast.unparse(node.func)))
+                verdict = _call_stores(node, next_owner, namespace)
+                if verdict is not None:
+                    entry = (_where(obj), ast.unparse(node.func))
+                    if verdict == "stores":
+                        result.stores.append(entry)
+                        return result
+                    if f"{entry[0]}: {entry[1]}" not in UNRESOLVED_CREATE_ALLOWLIST:
+                        result.unresolved.append(entry)
+                # Every callee, however its result is used (`helper(x).data`).
                 chain = _chain(node.func)
-                if not chain:
-                    continue
-                target = _scannable(_resolve(chain, namespace, next_owner))
-                if target is not None and target not in visited:
-                    pending.append((target, next_owner if chain[0][0] == "self" else None, depth + 1))
-    return False
+                if chain:
+                    follow(chain)
+            elif isinstance(node, (ast.Name, ast.Attribute)) and id(node) not in inner:
+                chain = _chain(node)
+                if chain:
+                    follow(chain)
+    return result
+
+
+def _stores_files(view_class):
+    return bool(_scan(view_class))
 
 
 def _post_handlers(view_class, callback):
@@ -905,20 +1099,25 @@ def _post_handlers(view_class, callback):
 
 
 def _routed_post_handlers():
-    """Every routed view class, with the handlers POST reaches it through."""
+    """Every routed view class with the handlers POST reaches it through, and
+    the qualified names of routed callbacks that have no view class."""
     found = {}
+    classless = set()
 
     def walk(patterns):
         for pattern in patterns:
             if isinstance(pattern, URLResolver):
                 walk(pattern.url_patterns)
             elif isinstance(pattern, URLPattern):
-                view = getattr(pattern.callback, "view_class", None) or getattr(pattern.callback, "cls", None)
-                if view is not None:
-                    found.setdefault(view, set()).update(_post_handlers(view, pattern.callback))
+                callback = pattern.callback
+                view = getattr(callback, "view_class", None) or getattr(callback, "cls", None)
+                if view is None:
+                    classless.add(f"{callback.__module__}.{callback.__qualname__}")
+                else:
+                    found.setdefault(view, set()).update(_post_handlers(view, callback))
 
     walk(get_resolver().url_patterns)
-    return found
+    return found, classless
 
 
 def _creates(view_class, handlers=()):
@@ -956,13 +1155,62 @@ def _stores_in_storage(storage, key):
     return storage.upload_file(b"", key)
 
 
+def _make_asset(request):
+    return FileAsset.objects.create(asset="x")
+
+
+def _scan_depth_one():
+    return _scan_depth_two()
+
+
+def _scan_depth_two():
+    return FileAsset.objects.create(asset="x")
+
+
+class _AssetSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FileAsset
+        fields = ["id"]
+
+
+class _SuperAssetSerializer(_AssetSerializer):
+    def create(self, validated_data):
+        return super().create(validated_data)
+
+
+class _OverridingStorage(S3Storage):
+    def upload_file(self, *args, **kwargs):
+        return super().upload_file(*args, **kwargs)
+
+
 @pytest.mark.contract
 class TestEveryRoutedStoringViewIsThrottled:
+    """Only POST is checked: it is the one method that creates an upload.
+
+    Completion (PATCH), reads and deletion never spend the budget, which
+    ``TestWhichMethodsAreThrottled`` checks for the known endpoints.
+    """
+
     def test_every_routed_view_whose_post_stores_files_spends_the_upload_budget(self):
-        routed = _routed_post_handlers()
-        storing = {
-            view: handlers for view, handlers in routed.items() if _creates(view, handlers) and _stores_files(view)
-        }
+        routed, classless = _routed_post_handlers()
+        assert classless <= set(CLASSLESS_ROUTES), sorted(classless - set(CLASSLESS_ROUTES))
+
+        storing, truncated, dynamic = {}, {}, {}
+        for view, handlers in routed.items():
+            if not _creates(view, handlers):
+                continue
+            result = _scan(view)
+            if result:
+                storing[view] = handlers
+            elif result.truncated:
+                # A verdict of "stores nothing" is only as deep as the scan went.
+                truncated[_name(view)] = result.truncated
+            unlisted = [f"{where}: {callee}" for where, callee in result.dynamic]
+            unlisted = [entry for entry in unlisted if entry not in DYNAMIC_CALL_ALLOWLIST]
+            if unlisted:
+                dynamic[_name(view)] = unlisted
+        assert truncated == {}
+        assert dynamic == {}
         names = {_name(view) for view in storing}
 
         # The scan must find what is known, or it is checking nothing.
@@ -976,6 +1224,40 @@ class TestEveryRoutedStoringViewIsThrottled:
             if _name(view) not in SERVER_SIDE_COPY_ALLOWLIST and not _spends_upload_budget(view, handlers)
         )
         assert unthrottled == []
+
+    def test_no_allowlist_entry_is_stale(self):
+        routed, classless = _routed_post_handlers()
+        assert set(CLASSLESS_ROUTES) <= classless
+        seen_unresolved, seen_dynamic = set(), set()
+        for view, handlers in routed.items():
+            if not _creates(view, handlers):
+                continue
+            with mock.patch(f"{__name__}.UNRESOLVED_CREATE_ALLOWLIST", {}):
+                result = _scan(view)
+            seen_unresolved |= {f"{where}: {callee}" for where, callee in result.unresolved}
+            seen_dynamic |= {f"{where}: {callee}" for where, callee in result.dynamic}
+        assert set(UNRESOLVED_CREATE_ALLOWLIST) <= seen_unresolved
+        assert set(DYNAMIC_CALL_ALLOWLIST) <= seen_dynamic
+
+    def test_raw_object_writes_stay_in_their_modules(self):
+        import pathlib
+
+        from django.conf import settings as django_settings
+
+        plane = pathlib.Path(django_settings.BASE_DIR)
+        writers = set()
+        for path in plane.rglob("*.py"):
+            if "tests" in path.parts:
+                continue
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and node.func.attr in RAW_OBJECT_WRITES
+                ):
+                    writers.add(path.relative_to(plane).as_posix())
+        assert writers == RAW_OBJECT_WRITE_MODULES
 
     @pytest.mark.parametrize(
         "source",
@@ -991,26 +1273,28 @@ class TestEveryRoutedStoringViewIsThrottled:
             "storage.copy_object(a, b)",
             "S3Storage().generate_presigned_post(object_name='x')",
             "S3Storage(request=r).upload_file(data, key)",
-            "workspace.assets.create(asset='x')",
-            "request.user.assets.get_or_create(asset='x')",
+            # A subclass that overrides a storing method: the name counts.
+            "_OverridingStorage().upload_file(data, key)",
             "Workspace.assets.create(asset='x')",
+            "Workspace.objects.get(slug='x').assets.create(asset='x')",
             "save_validated_multipart_asset(request)",
+            "_AssetSerializer(data=d).save()",
         ],
     )
     def test_the_scan_recognises_each_storing_call(self, source):
-        from plane.db.models import Workspace
-        from plane.settings.storage import S3Storage
-        from plane.utils.file_asset_upload import save_validated_multipart_asset
+        assert "stores" in self._verdicts(source)
 
-        namespace = {
-            "FileAsset": FileAsset,
-            "AliasedAsset": AliasedAsset,
-            "S3Storage": S3Storage,
-            "Workspace": Workspace,
-            "save_validated_multipart_asset": save_validated_multipart_asset,
-        }
-        calls = [node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Call)]
-        assert any(_call_stores(node, None, namespace) for node in calls)
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "workspace.assets.create(asset='x')",
+            "request.user.assets.get_or_create(asset='x')",
+            "manager.create(asset='x')",
+            "apps.get_model('db', 'FileAsset').objects.bulk_create(rows)",
+        ],
+    )
+    def test_a_create_on_an_object_the_scan_cannot_resolve_counts(self, source):
+        assert "unresolved" in self._verdicts(source)
 
     @pytest.mark.parametrize(
         "source",
@@ -1018,18 +1302,32 @@ class TestEveryRoutedStoringViewIsThrottled:
             # A name is not enough when the object is known: these are not FileAsset.
             "Workspace.objects.create(name='x')",
             "Workspace.objects.filter(a=1).update_or_create(name='x')",
+            "Workspace.objects.get(slug='x').members.create(member=m)",
             "FileAsset.objects.filter(asset='x').first()",
+            # A related manager known to create something else.
             "workspace.members.create(member=m)",
             "S3Storage().generate_presigned_url(object_name='x')",
         ],
     )
     def test_the_scan_ignores_calls_that_store_nothing(self, source):
-        from plane.db.models import Workspace
-        from plane.settings.storage import S3Storage
+        assert self._verdicts(source) == set()
 
-        namespace = {"FileAsset": FileAsset, "S3Storage": S3Storage, "Workspace": Workspace}
+    @staticmethod
+    def _verdicts(source):
+        from plane.db.models import Workspace
+        from plane.utils.file_asset_upload import save_validated_multipart_asset
+
+        namespace = {
+            "FileAsset": FileAsset,
+            "AliasedAsset": AliasedAsset,
+            "S3Storage": S3Storage,
+            "Workspace": Workspace,
+            "_OverridingStorage": _OverridingStorage,
+            "_AssetSerializer": _AssetSerializer,
+            "save_validated_multipart_asset": save_validated_multipart_asset,
+        }
         calls = [node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Call)]
-        assert not any(_call_stores(node, None, namespace) for node in calls)
+        return {_call_stores(node, None, namespace) for node in calls} - {None}
 
     def test_the_scan_follows_self_model_helpers_and_bases(self):
         class Base:
@@ -1052,6 +1350,18 @@ class TestEveryRoutedStoringViewIsThrottled:
 
         assert not _stores_files(Unrelated)
 
+    def test_the_scan_follows_a_helper_whose_result_is_used(self):
+        class Attribute:
+            def post(self, request):
+                return _make_asset(request).id
+
+        class Method:
+            def post(self, request):
+                return _make_asset(request).save()
+
+        assert _stores_files(Attribute)
+        assert _stores_files(Method)
+
     def test_the_scan_sees_through_an_alias(self):
         class ModuleAlias:
             def post(self, request):
@@ -1073,6 +1383,37 @@ class TestEveryRoutedStoringViewIsThrottled:
         assert _stores_files(LocalAlias)
         assert _stores_files(LocalStorage)
 
+    def test_a_name_bound_more_than_once_keeps_every_binding(self):
+        class Rebound:
+            def post(self, request):
+                model = FileAsset
+                model = FileAsset
+                return model.objects.create(asset="x")
+
+        class EitherModel:
+            def post(self, request):
+                from plane.db.models import Workspace
+
+                if request.data:
+                    model = Workspace
+                else:
+                    model = FileAsset
+                return model.objects.create(name="x")
+
+        class Neither:
+            def post(self, request):
+                from plane.db.models import Workspace
+
+                if request.data:
+                    model = Workspace
+                else:
+                    model = Workspace
+                return model.objects.create(name="x")
+
+        assert _stores_files(Rebound)
+        assert _stores_files(EitherModel)
+        assert not _stores_files(Neither)
+
     def test_the_scan_sees_a_related_manager(self):
         class Reverse:
             def post(self, request):
@@ -1090,6 +1431,61 @@ class TestEveryRoutedStoringViewIsThrottled:
         assert _stores_files(Reverse)
         assert _stores_files(Helper)
         assert not _stores_files(Members)
+
+    def test_a_file_asset_serializer_save_stores(self):
+        class Explicit:
+            def post(self, request):
+                serializer = _AssetSerializer(data=request.data)
+                serializer.is_valid(raise_exception=True)
+                return serializer.save()
+
+        class FromTheView:
+            serializer_class = _AssetSerializer
+
+            def post(self, request):
+                serializer = self.get_serializer(data=request.data)
+                return serializer.save()
+
+        assert _stores_files(Explicit)
+        assert _stores_files(FromTheView)
+
+    def test_super_and_cls_resolve_to_the_class(self):
+        class ViaSuper:
+            def post(self, request):
+                return _SuperAssetSerializer().create({})
+
+        assert [callee for _, callee in _scan(ViaSuper).stores] == ["super().create"]
+
+        class Factory:
+            # `cls` inside a classmethod reached through `self`.
+            model = FileAsset
+
+            @classmethod
+            def make(cls):
+                return cls.model.objects.create(asset="x")
+
+            def post(self, request):
+                return self.make()
+
+        assert _stores_files(Factory)
+
+    def test_a_dynamic_callee_is_reported(self):
+        class Dynamic:
+            def post(self, request):
+                return getattr(self, request.data["handler"])(request)
+
+        assert _scan(Dynamic).dynamic == [(_where(Dynamic), "getattr(self, request.data['handler'])")]
+
+    def test_reaching_the_scan_depth_is_reported_not_passed(self, monkeypatch):
+        class Deep:
+            def post(self, request):
+                return _scan_depth_one()
+
+        assert _stores_files(Deep)
+        monkeypatch.setattr(sys.modules[__name__], "SCAN_DEPTH", 1)
+        result = _scan(Deep)
+        assert not result
+        assert result.truncated == [f"{__name__}._scan_depth_two"]
 
     def test_a_viewset_create_is_a_creating_view(self):
         from rest_framework import viewsets

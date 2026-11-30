@@ -107,7 +107,8 @@ Every per-address throttle of the API picks the client address from
 change requests, and the God Mode second-factor limits. `application.numProxies`
 renders as `NUM_PROXIES` and tells them how many trusted proxies appended to
 that header. The chart cannot know the chain in front of the controller, so it
-leaves the value unset and it must be set to match:
+leaves the value unset and it must be set to match. The schema accepts `null` or
+an integer from 0 to 10, and the API refuses anything else at startup:
 
 - `null` (default) keeps the API default: the whole header is the client
   identity. Behind a controller or load balancer that appends to a
