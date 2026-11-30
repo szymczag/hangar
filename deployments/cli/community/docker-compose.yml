@@ -182,6 +182,11 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    # Who may embed a published board (docs/content-security-policy.md).
+    # Empty means 'self', the instance itself; an invalid value is logged and
+    # also means 'self'. Only space reads it, so only space receives it.
+    environment:
+      HANGAR_SPACE_FRAME_ANCESTORS: ${HANGAR_SPACE_FRAME_ANCESTORS:-}
     deploy:
       replicas: ${SPACE_REPLICAS:-1}
       restart_policy:

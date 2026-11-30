@@ -325,6 +325,35 @@ fixed it at `1` and `AUTHENTICATION_RATE_LIMIT` was not passed to the API, so
 changing either in `plane.env` had no effect; both now apply after a restart.
 Docker Swarm deploys the same file and reads the same values.
 
+#### Embedding published boards
+
+`HANGAR_SPACE_FRAME_ANCESTORS` decides which sites may show a published board
+(Spaces) in a frame. Empty, the default, means `'self'`: only this instance.
+It takes `'self'`, `'none'` on its own (nobody), or `https://host[:port]`
+origins separated by spaces; a host may start with a `*.` wildcard, for a domain
+you control only. A wildcard over a public suffix, such as `*.github.io` or
+`*.co.uk`, lets any tenant of that suffix frame your boards. Wrap the value in
+double quotes, or the single quotes around `'self'` and `'none'` are lost: both
+`setup.sh` (`startServices`) and `swarm.sh` source `plane.env` as shell. For the
+same reason the value must not contain `$`, a backtick or `\`; a valid value
+never needs them:
+
+```
+HANGAR_SPACE_FRAME_ANCESTORS="'self' https://intranet.example.com"
+```
+
+Only the board follows the list; the sign-in page and every other space page
+can still be framed by this instance only. An invalid value is logged by the
+`space` container and treated as `'self'`. Only `space` receives it. Restart
+the services (Compose) or redeploy the stack (Swarm) after changing it. The
+other Content-Security-Policy settings (`HANGAR_CSP_*`) are not configurable on
+this deployment. See
+[content-security-policy.md](../../../docs/content-security-policy.md#configuration)
+for the full grammar and the headers that result. Up to Hangar 0.8.0-rc.1 the
+Compose file did not pass this variable, so setting it had no effect. An
+upgraded install gets an empty entry unless `plane.env` already set it, in which
+case that value now applies: check any existing value before upgrading.
+
 ---
 
 ### Continue with setup - Start Server (Docker Compose)
