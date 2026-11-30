@@ -288,9 +288,6 @@
       },
       "deleted": {
         "success": "Borrador eliminado"
-      },
-      "moved": {
-        "properties_not_saved": "Se creó el elemento de trabajo, pero no se pudieron guardar sus propiedades. Establézcalas en el elemento de trabajo."
       }
     },
     "properties_not_kept": "Los borradores no conservan las propiedades del elemento de trabajo. Establézcalas al mover el borrador a un proyecto."

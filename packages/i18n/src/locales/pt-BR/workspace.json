@@ -288,9 +288,6 @@
       },
       "deleted": {
         "success": "Rascunho excluído"
-      },
-      "moved": {
-        "properties_not_saved": "O item de trabalho foi criado, mas não foi possível salvar suas propriedades. Defina-as no item de trabalho."
       }
     },
     "properties_not_kept": "Rascunhos não guardam as propriedades do item de trabalho. Defina-as ao mover o rascunho para um projeto."

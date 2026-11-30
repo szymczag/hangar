@@ -288,9 +288,6 @@
       },
       "deleted": {
         "success": "Szkic usunięto"
-      },
-      "moved": {
-        "properties_not_saved": "Element pracy został utworzony, ale nie udało się zapisać jego właściwości. Ustaw je w elemencie pracy."
       }
     },
     "properties_not_kept": "Szkice nie przechowują właściwości elementów pracy. Ustaw je podczas przenoszenia szkicu do projektu."

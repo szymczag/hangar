@@ -6,8 +6,9 @@
 
 // Fork (see FORK.md): renders custom-property inputs for the selected work
 // item type inside the create/update modal. Values live in the issue-modal
-// context and are persisted by handleCreateUpdatePropertyValues after the
-// work item is saved.
+// context; a new work item carries them inline in its create request
+// (getPropertyValuesBundle), an existing one has them saved by
+// handleCreateUpdatePropertyValues after it is updated.
 
 import { useEffect, useRef } from "react";
 import { observer } from "mobx-react";

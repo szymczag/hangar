@@ -11,6 +11,7 @@ from django.core import serializers
 from django.core.serializers.json import DjangoJSONEncoder
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.contrib.postgres.fields import ArrayField
+from django.db import transaction
 from django.db.models import Q, UUIDField, Value, Subquery, OuterRef
 from django.db.models.functions import Coalesce
 from django.utils.decorators import method_decorator
@@ -42,6 +43,7 @@ from plane.db.models import (
 )
 from .. import BaseViewSet
 from plane.bgtasks.issue_activities_task import issue_activity
+from plane.bgtasks.deletion_task import soft_delete_related_objects
 from plane.utils.issue_filters import issue_filters
 from plane.utils.host import base_host
 
@@ -282,87 +284,112 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
                 "project_id": draft_issue.project_id,
                 "workspace_id": draft_issue.project.workspace_id,
                 "default_assignee_id": draft_issue.project.default_assignee_id,
+                # Fork (see FORK.md): the dialog's custom property values are
+                # written with the work item. can_write_project above is the
+                # property-values endpoint's ADMIN/MEMBER rule.
+                "property_values_actor": request.user,
             },
         )
 
-        if serializer.is_valid():
-            serializer.save()
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-            issue_activity.delay(
-                type="issue.activity.created",
-                requested_data=json.dumps(self.request.data, cls=DjangoJSONEncoder),
-                actor_id=str(request.user.id),
-                issue_id=str(serializer.data.get("id", None)),
-                project_id=str(draft_issue.project_id),
-                current_instance=None,
-                epoch=int(timezone.now().timestamp()),
-                notification=True,
-                origin=base_host(request=request, is_app=True),
+        # Fork (see FORK.md): the conversion is one unit. The work item, its
+        # property values, cycle and modules, the rebound images and the removal
+        # of the draft commit together, so a failure at any step leaves the
+        # draft and no work item. Background tasks are queued only once it has
+        # committed, so they never see a work item that was rolled back.
+        requested_data = json.dumps(self.request.data, cls=DjangoJSONEncoder)
+        cycle_id = request.data.get("cycle_id", None)
+        module_ids = request.data.get("module_ids", [])
+        origin = base_host(request=request, is_app=True)
+        actor_id = str(request.user.id)
+        with transaction.atomic():
+            serializer.save()
+            created_issue_id = serializer.data.get("id", None)
+
+            transaction.on_commit(
+                lambda: issue_activity.delay(
+                    type="issue.activity.created",
+                    requested_data=requested_data,
+                    actor_id=actor_id,
+                    issue_id=str(created_issue_id),
+                    project_id=str(draft_issue.project_id),
+                    current_instance=None,
+                    epoch=int(timezone.now().timestamp()),
+                    notification=True,
+                    origin=origin,
+                )
             )
 
-            if request.data.get("cycle_id", None):
+            if cycle_id:
                 created_records = CycleIssue.objects.create(
-                    cycle_id=request.data.get("cycle_id", None),
-                    issue_id=serializer.data.get("id", None),
+                    cycle_id=cycle_id,
+                    issue_id=created_issue_id,
                     project_id=draft_issue.project_id,
                     workspace_id=draft_issue.workspace_id,
                     created_by_id=draft_issue.created_by_id,
                     updated_by_id=draft_issue.updated_by_id,
                 )
+                cycle_instance = json.dumps(
+                    {
+                        "updated_cycle_issues": None,
+                        "created_cycle_issues": serializers.serialize("json", [created_records]),
+                    }
+                )
                 # Capture Issue Activity
-                issue_activity.delay(
-                    type="cycle.activity.created",
-                    requested_data=None,
-                    actor_id=str(self.request.user.id),
-                    issue_id=None,
-                    project_id=str(self.kwargs.get("project_id", None)),
-                    current_instance=json.dumps(
-                        {
-                            "updated_cycle_issues": None,
-                            "created_cycle_issues": serializers.serialize("json", [created_records]),
-                        }
-                    ),
-                    epoch=int(timezone.now().timestamp()),
-                    notification=True,
-                    origin=base_host(request=request, is_app=True),
+                transaction.on_commit(
+                    lambda: issue_activity.delay(
+                        type="cycle.activity.created",
+                        requested_data=None,
+                        actor_id=actor_id,
+                        issue_id=None,
+                        project_id=str(draft_issue.project_id),
+                        current_instance=cycle_instance,
+                        epoch=int(timezone.now().timestamp()),
+                        notification=True,
+                        origin=origin,
+                    )
                 )
 
-            if request.data.get("module_ids", []):
+            if module_ids:
                 # bulk create the module
                 ModuleIssue.objects.bulk_create(
                     [
                         ModuleIssue(
                             module_id=module,
-                            issue_id=serializer.data.get("id", None),
+                            issue_id=created_issue_id,
                             workspace_id=draft_issue.workspace_id,
                             project_id=draft_issue.project_id,
                             created_by_id=draft_issue.created_by_id,
                             updated_by_id=draft_issue.updated_by_id,
                         )
-                        for module in request.data.get("module_ids", [])
+                        for module in module_ids
                     ],
                     batch_size=10,
                 )
+
                 # Update the activity
-                _ = [
-                    issue_activity.delay(
-                        type="module.activity.created",
-                        requested_data=json.dumps({"module_id": str(module)}),
-                        actor_id=str(request.user.id),
-                        issue_id=serializer.data.get("id", None),
-                        project_id=draft_issue.project_id,
-                        current_instance=None,
-                        epoch=int(timezone.now().timestamp()),
-                        notification=True,
-                        origin=base_host(request=request, is_app=True),
-                    )
-                    for module in request.data.get("module_ids", [])
-                ]
+                def queue_module_activities():
+                    for module in module_ids:
+                        issue_activity.delay(
+                            type="module.activity.created",
+                            requested_data=json.dumps({"module_id": str(module)}),
+                            actor_id=actor_id,
+                            issue_id=created_issue_id,
+                            project_id=draft_issue.project_id,
+                            current_instance=None,
+                            epoch=int(timezone.now().timestamp()),
+                            notification=True,
+                            origin=origin,
+                        )
+
+                transaction.on_commit(queue_module_activities)
 
             # Update file assets
             file_assets = FileAsset.objects.filter(draft_issue_id=draft_id)
             file_assets.update(
-                issue_id=serializer.data.get("id", None),
+                issue_id=created_issue_id,
                 entity_type=FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
                 draft_issue_id=None,
             )
@@ -370,7 +397,6 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
             # create dialog's bind failed or never ran) still belong with the
             # work item that now shows them: the ones its description embeds,
             # that the draft's creator uploaded, in the draft's project.
-            created_issue_id = serializer.data.get("id", None)
             for html in {draft_issue.description_html, serializer.data.get("description_html")}:
                 bind_embedded_pending_assets(
                     html=html,
@@ -381,9 +407,21 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
                     entity_type=FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
                 )
 
-            # delete the draft issue
-            draft_issue.delete()
+            # Soft-delete the draft without DraftIssue.delete(): that queues the
+            # cascade over the draft's children at once, from inside this
+            # transaction. A worker could run it before the commit and save
+            # stale asset rows over the rebinding above, or soft-delete the
+            # children of a draft a failed commit kept. Mark the draft as
+            # delete() does, and queue the same cascade once the move commits.
+            now = timezone.now()
+            DraftIssue.all_objects.filter(pk=draft_issue.pk).update(
+                deleted_at=now, updated_at=now, updated_by_id=request.user.id
+            )
+            transaction.on_commit(
+                lambda: soft_delete_related_objects.delay(
+                    DraftIssue._meta.app_label, DraftIssue._meta.model_name, draft_issue.pk, using=None
+                )
+            )
 
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

@@ -31,6 +31,13 @@ export type TCreateUpdatePropertyValuesProps = {
   isDraft?: boolean;
 };
 
+export type TPropertyValuesBundleProps = {
+  projectId: string;
+  workspaceSlug: string;
+  /** The type the work item will have; empty means the project's default. */
+  issueTypeId: string | null | undefined;
+};
+
 export type TCreateSubWorkItemProps = {
   workspaceSlug: string;
   projectId: string;
@@ -72,6 +79,8 @@ export type TIssueModalContext = {
   getActiveAdditionalPropertiesLength: (props: TActiveAdditionalPropertiesProps) => number;
   handlePropertyValuesValidation: (props: TPropertyValuesValidationProps) => boolean;
   handleCreateUpdatePropertyValues: (props: TCreateUpdatePropertyValuesProps) => Promise<void>;
+  /** The property values bundle to send inline with a create or a draft move. */
+  getPropertyValuesBundle: (props: TPropertyValuesBundleProps) => Promise<TIssuePropertyValues>;
   handleProjectEntitiesFetch: (props: THandleProjectEntitiesFetchProps) => Promise<void>;
   handleTemplateChange: (props: THandleTemplateChangeProps) => Promise<void>;
   handleConvert: (workspaceSlug: string, data: Partial<TIssue>) => Promise<void>;

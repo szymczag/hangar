@@ -46,70 +46,53 @@ describe("buildDraftToIssuePayload", () => {
     const html = '<p><image-component src="asset-2"></image-component></p>';
     expect(buildDraftToIssuePayload(draft(), { description_html: html })).toHaveProperty("description_html", html);
   });
+
+  it("carries the property values inline, for the server to write with the work item", () => {
+    const values = { "prop-1": ["Acme"], "prop-2": [] };
+    expect(buildDraftToIssuePayload(draft(), {}, values)).toHaveProperty("property_values", values);
+  });
+
+  it("sends no property values key when the dialog has none to send", () => {
+    expect(buildDraftToIssuePayload(draft(), {})).not.toHaveProperty("property_values");
+  });
 });
 
 describe("moveWorkspaceDraftToProject", () => {
-  it("converts first, then saves property values against the new work item, not the draft", async () => {
-    const calls: string[] = [];
-    const moveIssue = vi.fn(async () => {
-      calls.push("move");
-      return createdIssue({ type_id: "typed" });
-    });
-    const savePropertyValues = vi.fn(async () => {
-      calls.push("save");
-    });
+  it("converts once, with the property values inline, and writes nothing under the draft's id", async () => {
+    const moveIssue = vi.fn(async () => createdIssue({ type_id: "typed" }));
+    const values = { "prop-1": ["Acme"] };
 
-    const result = await moveWorkspaceDraftToProject({
+    const issue = await moveWorkspaceDraftToProject({
       draft: draft({ type_id: "typed" }),
       formValues: { name: "Renamed" },
+      propertyValues: values,
       moveIssue,
-      savePropertyValues,
     });
 
-    expect(calls).toEqual(["move", "save"]);
-    expect(result).toEqual({ status: "moved", issue: createdIssue({ type_id: "typed" }) });
-    expect(moveIssue).toHaveBeenCalledWith(expect.objectContaining({ name: "Renamed", type_id: "typed" }));
-    expect(savePropertyValues).toHaveBeenCalledWith({
-      issueId: "issue-1",
-      projectId: PROJECT_ID,
-      issueTypeId: "typed",
-    });
-    expect(savePropertyValues).not.toHaveBeenCalledWith(expect.objectContaining({ issueId: DRAFT_ID }));
+    expect(issue).toEqual(createdIssue({ type_id: "typed" }));
+    expect(moveIssue).toHaveBeenCalledTimes(1);
+    expect(moveIssue).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Renamed", type_id: "typed", property_values: values })
+    );
   });
 
-  it("uses the type the API assigned when the draft had none", async () => {
-    const savePropertyValues = vi.fn(async () => {});
-    await moveWorkspaceDraftToProject({
-      draft: draft(),
-      formValues: { type_id: null },
-      moveIssue: async () => createdIssue(),
-      savePropertyValues,
-    });
-    expect(savePropertyValues).toHaveBeenCalledWith(expect.objectContaining({ issueTypeId: "default-type" }));
+  it("leaves an empty type out, so the server applies the project default it validates against", async () => {
+    const moveIssue = vi.fn(async () => createdIssue());
+    await moveWorkspaceDraftToProject({ draft: draft(), formValues: { type_id: null }, propertyValues: {}, moveIssue });
+    expect(moveIssue).toHaveBeenCalledWith(expect.not.objectContaining({ type_id: null }));
+    expect(moveIssue).toHaveBeenCalledWith(expect.objectContaining({ property_values: {} }));
   });
 
-  it("rejects when the conversion fails, and writes no property values", async () => {
-    const savePropertyValues = vi.fn(async () => {});
+  it("rejects when the server refuses the values, so the draft is kept", async () => {
+    const refusal = { status: 400, data: { property_values: ["Required properties missing: ['Customer']"] } };
     await expect(
       moveWorkspaceDraftToProject({
         draft: draft(),
         formValues: {},
-        moveIssue: async () => Promise.reject({ status: 400 }),
-        savePropertyValues,
+        propertyValues: {},
+        moveIssue: async () => Promise.reject(refusal),
       })
-    ).rejects.toEqual({ status: 400 });
-    expect(savePropertyValues).not.toHaveBeenCalled();
-  });
-
-  it("reports a failed property write as a completed move, since the draft is gone", async () => {
-    const failure = { error: "Required properties missing" };
-    const result = await moveWorkspaceDraftToProject({
-      draft: draft(),
-      formValues: {},
-      moveIssue: async () => createdIssue(),
-      savePropertyValues: async () => Promise.reject(failure),
-    });
-    expect(result).toEqual({ status: "moved_without_properties", issue: createdIssue(), error: failure });
+    ).rejects.toEqual(refusal);
   });
 });
 
