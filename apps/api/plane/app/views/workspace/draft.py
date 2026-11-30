@@ -43,6 +43,7 @@ from plane.db.models import (
 )
 from .. import BaseViewSet
 from plane.bgtasks.issue_activities_task import issue_activity
+from plane.bgtasks.deletion_task import soft_delete_related_objects
 from plane.utils.issue_filters import issue_filters
 from plane.utils.host import base_host
 
@@ -343,7 +344,7 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
                         requested_data=None,
                         actor_id=actor_id,
                         issue_id=None,
-                        project_id=str(self.kwargs.get("project_id", None)),
+                        project_id=str(draft_issue.project_id),
                         current_instance=cycle_instance,
                         epoch=int(timezone.now().timestamp()),
                         notification=True,
@@ -406,8 +407,21 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
                     entity_type=FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
                 )
 
-            # delete the draft issue
-            draft_issue.delete()
+            # Soft-delete the draft without DraftIssue.delete(): that queues the
+            # cascade over the draft's children at once, from inside this
+            # transaction. A worker could run it before the commit and save
+            # stale asset rows over the rebinding above, or soft-delete the
+            # children of a draft a failed commit kept. Mark the draft as
+            # delete() does, and queue the same cascade once the move commits.
+            now = timezone.now()
+            DraftIssue.all_objects.filter(pk=draft_issue.pk).update(
+                deleted_at=now, updated_at=now, updated_by_id=request.user.id
+            )
+            transaction.on_commit(
+                lambda: soft_delete_related_objects.delay(
+                    DraftIssue._meta.app_label, DraftIssue._meta.model_name, draft_issue.pk, using=None
+                )
+            )
 
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 

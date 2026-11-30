@@ -22,10 +22,24 @@ import pytest
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from rest_framework.exceptions import ValidationError
+
 from plane.app.serializers import IssueCreateSerializer
-from plane.db.models import DraftIssue, Issue, IssueType, Project, ProjectMember, State, User, WorkspaceMember
+from plane.bgtasks.deletion_task import soft_delete_related_objects
+from plane.db.models import (
+    DraftIssue,
+    FileAsset,
+    Issue,
+    IssueType,
+    Project,
+    ProjectMember,
+    State,
+    User,
+    WorkspaceMember,
+)
 from plane.db.models.issue_type import ProjectIssueType
 from plane.ext.models import IssueProperty, IssuePropertyOption, IssuePropertyValue
+from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
 
 
 @pytest.fixture(autouse=True)
@@ -490,3 +504,134 @@ class TestValidationWritesNothing:
         assert response.status_code == status.HTTP_201_CREATED, response.data
         task_type = IssueType.objects.get(workspace=workspace, system_key=IssueType.SystemKey.TASK)
         assert str(response.data["type_id"]) == str(task_type.id)
+
+
+def _draft_image(draft, owner):
+    asset = FileAsset(
+        attributes={"name": "pasted.png", "type": "image/png", "size": 10},
+        asset=f"{draft.workspace_id}/{uuid4().hex}-pasted.png",
+        size=10,
+        workspace=draft.workspace,
+        project_id=draft.project_id,
+        draft_issue=draft,
+        entity_type=FileAsset.EntityTypeContext.DRAFT_ISSUE_DESCRIPTION,
+        is_uploaded=True,
+        upload_validation_version=UPLOAD_VALIDATION_VERSION,
+    )
+    asset.save(created_by_id=owner.id)
+    return asset
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestDraftRemovalAfterCommit:
+    def test_the_draft_cascade_is_queued_only_once_the_move_commits(
+        self, session_client, workspace, project, create_user, default_type, django_capture_on_commit_callbacks
+    ):
+        draft = _draft(project, create_user)
+
+        with mock.patch("plane.app.views.workspace.draft.soft_delete_related_objects") as cascade:
+            with django_capture_on_commit_callbacks(execute=False) as callbacks:
+                response = _convert(session_client, workspace, draft, {"name": "Draft"})
+            assert response.status_code == status.HTTP_201_CREATED, response.data
+            # The draft is marked deleted in the transaction, the cascade waits.
+            assert DraftIssue.all_objects.get(pk=draft.pk).deleted_at is not None
+            cascade.delay.assert_not_called()
+            for callback in callbacks:
+                callback()
+
+        cascade.delay.assert_called_once_with("db", "draftissue", draft.pk, using=None)
+
+    def test_images_stay_bound_to_the_work_item_after_the_cascade(
+        self, session_client, workspace, project, create_user, default_type, django_capture_on_commit_callbacks
+    ):
+        draft = _draft(project, create_user)
+        image = _draft_image(draft, create_user)
+
+        with mock.patch("plane.app.views.workspace.draft.soft_delete_related_objects") as cascade:
+            # The worker, run synchronously once the move has committed.
+            cascade.delay.side_effect = soft_delete_related_objects
+            with django_capture_on_commit_callbacks(execute=True):
+                response = _convert(session_client, workspace, draft, {"name": "Draft"})
+
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        cascade.delay.assert_called_once()
+        image = FileAsset.all_objects.get(pk=image.pk)
+        assert str(image.issue_id) == str(response.data["id"])
+        assert image.draft_issue_id is None
+        assert image.deleted_at is None
+        assert image.entity_type == FileAsset.EntityTypeContext.ISSUE_DESCRIPTION
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestTypeRulesAtCreate:
+    def _validated(self, workspace, project, data):
+        serializer = IssueCreateSerializer(
+            data=data,
+            context={"project_id": project.id, "workspace_id": workspace.id, "default_assignee_id": None},
+        )
+        assert serializer.is_valid(), serializer.errors
+        return serializer
+
+    def test_a_type_deactivated_after_validation_is_refused(self, workspace, project, default_type):
+        serializer = self._validated(workspace, project, {"name": "Late"})
+        IssueType.objects.filter(pk=default_type.pk).update(is_active=False)
+
+        with pytest.raises(ValidationError) as excinfo:
+            serializer.save()
+
+        assert "type_id" in excinfo.value.detail
+        assert not Issue.objects.filter(project=project, name="Late").exists()
+
+    def test_a_type_turned_epic_after_validation_cannot_take_a_parent(self, workspace, project, default_type):
+        parent = Issue.objects.create(name="Parent", project=project, workspace=workspace, type=default_type)
+        serializer = self._validated(workspace, project, {"name": "Child", "parent_id": str(parent.id)})
+        IssueType.objects.filter(pk=default_type.pk).update(is_epic=True)
+
+        with pytest.raises(ValidationError) as excinfo:
+            serializer.save()
+
+        assert "parent_id" in excinfo.value.detail
+        assert not Issue.objects.filter(project=project, name="Child").exists()
+
+
+@pytest.fixture
+def date_prop(db, workspace, default_type):
+    return IssueProperty.objects.create(
+        workspace=workspace, issue_type=default_type, display_name="Due", property_type="date"
+    )
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestImpossibleDates:
+    @pytest.mark.parametrize("value", ["2020-02-30", "2020-13-01T10:00:00"])
+    def test_an_impossible_date_is_a_400_on_create(
+        self, session_client, workspace, project, required_prop, date_prop, value
+    ):
+        response = _create(
+            session_client,
+            workspace,
+            project,
+            {"name": "Dated", "property_values": {str(required_prop.id): ["Acme"], str(date_prop.id): [value]}},
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "Due" in str(response.data["property_values"])
+        assert not Issue.objects.filter(project=project, name="Dated").exists()
+
+    @pytest.mark.parametrize("value", ["2020-02-30", "2020-13-01T10:00:00"])
+    def test_an_impossible_date_is_a_400_on_the_values_endpoint(
+        self, session_client, workspace, project, default_type, required_prop, date_prop, value
+    ):
+        issue = Issue.objects.create(name="Existing", project=project, workspace=workspace, type=default_type)
+
+        response = session_client.post(
+            f"/api/workspaces/{workspace.slug}/projects/{project.id}/issues/{issue.id}/property-values/",
+            {str(required_prop.id): ["Acme"], str(date_prop.id): [value]},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert not IssuePropertyValue.objects.filter(issue=issue).exists()

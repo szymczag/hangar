@@ -58,11 +58,16 @@ def _validate_boolean(prop, raw, _project_id):
 
 
 def _validate_date(prop, raw, _project_id):
-    parsed = parse_datetime(str(raw))
-    if parsed is None:
-        date_only = parse_date(str(raw))
-        if date_only is not None:
-            parsed = datetime(date_only.year, date_only.month, date_only.day)
+    # parse_date/parse_datetime return None for the wrong shape but raise
+    # ValueError for a well-formed impossible date ("2020-02-30").
+    try:
+        parsed = parse_datetime(str(raw))
+        if parsed is None:
+            date_only = parse_date(str(raw))
+            if date_only is not None:
+                parsed = datetime(date_only.year, date_only.month, date_only.day)
+    except ValueError:
+        parsed = None
     if parsed is None:
         raise ValidationError({prop.display_name: f"'{raw}' is not a valid date"})
     if timezone.is_naive(parsed):

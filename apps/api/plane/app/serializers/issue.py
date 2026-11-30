@@ -299,6 +299,25 @@ class IssueCreateSerializer(BaseSerializer):
             if default_type is not None:
                 validated_data["type"] = default_type
 
+        # The type is final now. The project's default may have changed since
+        # validate() ran, or been provisioned just above, so the type rules are
+        # checked again against the type the work item is actually given, read
+        # afresh: the instance validate() saw may be stale.
+        if validated_data.get("type") is not None:
+            current_type = IssueType.objects.filter(pk=validated_data["type"].pk).first()
+            if current_type is None:
+                raise serializers.ValidationError({"type_id": "Work item type is not active for this project"})
+            validated_data["type"] = current_type
+        try:
+            validate_work_item_assignment(
+                project_id=project_id,
+                workspace_id=workspace_id,
+                issue_type=validated_data.get("type"),
+                parent=validated_data.get("parent"),
+            )
+        except WorkItemInvariantError as exc:
+            raise serializers.ValidationError({exc.field: exc.message}) from exc
+
         resolved_property_values = (
             self._resolve_property_values(property_values, validated_data.get("type"))
             if property_values is not None
