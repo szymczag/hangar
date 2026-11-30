@@ -2,36 +2,42 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-"""Every anonymous route that checks a password or a magic code spends a budget.
+"""Every route reachable without a session that checks a credential spends a budget.
 
-Walks the URL resolver, finds each view an anonymous caller can reach whose
-code checks a password (``check_password``, ``EmailProvider``) or a magic code
-(``MagicCodeProvider``), and requires the per-account budget that fits it
-(FORK.md row 223), unless the view is allowlisted with a reason. A new or
-upstream route that checks a credential without one fails here.
+Walks the URL resolver. For every HTTP method handler of every view a caller
+without a session can reach, it looks for a password check (``check_password``,
+``EmailProvider``) or a magic-code check (``MagicCodeProvider``) in the handler
+or in the view's other methods, and requires the per-account budget that fits it
+(FORK.md row 223). The budget is read from the ``signin_budget`` marker that
+only the gating decorators in plane.authentication.rate_limit set on the handler
+they gate, not from the source text. A view is allowlisted only with a reason.
 """
 
 import inspect
 import re
 
 import pytest
+from django.contrib.auth.models import AnonymousUser
+from django.test import RequestFactory
 from django.urls import URLPattern, URLResolver, get_resolver
 from django.views import View
-from rest_framework.permissions import AllowAny
+from rest_framework.exceptions import APIException
+from rest_framework.request import Request
 from rest_framework.views import APIView
+
+from plane.authentication import rate_limit
 
 pytestmark = pytest.mark.unit
 
 PASSWORD_CHECK = re.compile(r"\bcheck_password\(|\bEmailProvider\(")
 MAGIC_CHECK = re.compile(r"\bMagicCodeProvider\(")
 
-# Views that reach a credential check without a per-account budget, and why.
+# Views reachable without a session that check a credential without a
+# per-account budget, and why. Empty: every such view is gated.
 ALLOWLIST = {}
 
-# The God Mode views gate themselves through this call in `_throttled`.
-ADMIN_GATE = "admin_signin_throttles_allow("
-# The magic-code generation endpoints spend the magic budget in `post`.
-MAGIC_GATE = 'account_throttle.spend("magic"'
+# Handlers that never check a credential, whatever the view's other methods do.
+SAFE_METHODS = {"get", "head", "options", "trace"}
 
 
 def _views(patterns, prefix=""):
@@ -44,92 +50,133 @@ def _views(patterns, prefix=""):
                 yield prefix + str(pattern.pattern), view
 
 
-def _anonymous(view):
-    if issubclass(view, APIView):
-        return any(permission is AllowAny for permission in view.permission_classes)
-    return issubclass(view, View)
+def _reachable_without_session(view):
+    """True unless every permission class refuses a caller with no session.
+
+    A plain Django view has no permission classes: anyone can reach it. A DRF
+    view is asked as an anonymous caller would be; anything other than a clean
+    refusal counts as reachable, so the inventory errs towards including a view.
+    """
+    if not issubclass(view, APIView):
+        return issubclass(view, View)
+    django_request = RequestFactory().post("/")
+    django_request.user = AnonymousUser()
+    request = Request(django_request)
+    request.user = AnonymousUser()
+    instance = view()
+    instance.request = request
+    instance.kwargs = {}
+    instance.args = ()
+    for permission_class in view.permission_classes:
+        try:
+            if not permission_class().has_permission(request, instance):
+                return False
+        except APIException:
+            return False
+        except Exception:
+            continue
+    return True
 
 
 def _name(view):
     return f"{view.__module__}.{view.__qualname__}"
 
 
-def _credential_views():
-    found = {}
+def _kinds(source):
+    kinds = set()
+    if PASSWORD_CHECK.search(source):
+        kinds.add("password")
+    if MAGIC_CHECK.search(source):
+        kinds.add("magic")
+    return kinds
+
+
+def _handler_findings():
+    """(route, view name, method, credential kinds, marker) for every handler that checks one."""
+    findings = []
     for route, view in _views(get_resolver().url_patterns):
-        if not _anonymous(view):
+        if not _reachable_without_session(view):
             continue
-        try:
-            source = inspect.getsource(view)
-        except (OSError, TypeError):
-            continue
-        kinds = set()
-        if PASSWORD_CHECK.search(source):
-            kinds.add("password")
-        if MAGIC_CHECK.search(source):
-            kinds.add("magic")
-        if kinds:
-            found[_name(view)] = (route, view, kinds, source)
-    return found
+        handlers = {m: getattr(view, m) for m in view.http_method_names if m != "options" and hasattr(view, m)}
+        helper_source = ""
+        for attribute, member in inspect.getmembers(view, inspect.isfunction):
+            if attribute in handlers or not member.__module__ == view.__module__:
+                continue
+            try:
+                helper_source += inspect.getsource(member)
+            except (OSError, TypeError):
+                pass
+        helper_kinds = _kinds(helper_source)
+        for method, handler in handlers.items():
+            try:
+                kinds = _kinds(inspect.getsource(inspect.unwrap(handler)))
+            except (OSError, TypeError):
+                kinds = set()
+            if method not in SAFE_METHODS:
+                kinds |= helper_kinds
+            if kinds:
+                findings.append((route, _name(view), method, kinds, getattr(handler, "signin_budget", None)))
+    return findings
 
 
-def _budgets(view, source):
-    budgets = set()
-    post = getattr(view, "post", None)
-    if getattr(post, "signin_budget", None):
-        budgets.add(post.signin_budget)
-    if ADMIN_GATE in source:
-        budgets.add("admin")
-    if MAGIC_GATE in source:
-        budgets.add("magic")
-    return budgets
-
-
-def test_every_anonymous_credential_check_spends_the_right_budget():
+def test_every_credential_check_without_a_session_spends_the_right_budget():
     missing = []
-    for name, (route, view, kinds, source) in sorted(_credential_views().items()):
+    for route, name, method, kinds, budget in _handler_findings():
         if name in ALLOWLIST:
             continue
-        budgets = _budgets(view, source)
-        if "admin" in budgets:
+        if budget == "admin":
             # God Mode: its own budget, whatever it checks.
             continue
-        if "password" in kinds and "account" not in budgets:
-            missing.append(f"{route} ({name}): password check without the account budget")
-        if "magic" in kinds and "magic" not in budgets:
-            missing.append(f"{route} ({name}): magic code without the magic budget")
+        if "password" in kinds and budget != "account":
+            missing.append(f"{method.upper()} {route} ({name}): password check without the account budget")
+        if "magic" in kinds and budget != "magic":
+            missing.append(f"{method.upper()} {route} ({name}): magic code without the magic budget")
     assert missing == []
 
 
 def test_the_scan_sees_every_known_sign_in_route():
-    names = set(_credential_views())
+    found = {(name, method) for _, name, method, _, _ in _handler_findings()}
     expected = {
-        "plane.authentication.views.app.email.SignInAuthEndpoint",
-        "plane.authentication.views.app.email.SignUpAuthEndpoint",
-        "plane.authentication.views.space.email.SignInAuthSpaceEndpoint",
-        "plane.authentication.views.space.email.SignUpAuthSpaceEndpoint",
-        "plane.authentication.views.app.magic.MagicGenerateEndpoint",
-        "plane.authentication.views.app.magic.MagicSignInEndpoint",
-        "plane.authentication.views.app.magic.MagicSignUpEndpoint",
-        "plane.authentication.views.space.magic.MagicGenerateSpaceEndpoint",
-        "plane.authentication.views.space.magic.MagicSignInSpaceEndpoint",
-        "plane.authentication.views.space.magic.MagicSignUpSpaceEndpoint",
-        "plane.license.api.views.admin.InstanceAdminSignInEndpoint",
+        ("plane.authentication.views.app.email.SignInAuthEndpoint", "post"),
+        ("plane.authentication.views.app.email.SignUpAuthEndpoint", "post"),
+        ("plane.authentication.views.space.email.SignInAuthSpaceEndpoint", "post"),
+        ("plane.authentication.views.space.email.SignUpAuthSpaceEndpoint", "post"),
+        ("plane.authentication.views.app.magic.MagicGenerateEndpoint", "post"),
+        ("plane.authentication.views.app.magic.MagicSignInEndpoint", "post"),
+        ("plane.authentication.views.app.magic.MagicSignUpEndpoint", "post"),
+        ("plane.authentication.views.space.magic.MagicGenerateSpaceEndpoint", "post"),
+        ("plane.authentication.views.space.magic.MagicSignInSpaceEndpoint", "post"),
+        ("plane.authentication.views.space.magic.MagicSignUpSpaceEndpoint", "post"),
+        ("plane.license.api.views.admin.InstanceAdminSignInEndpoint", "post"),
     }
-    assert expected <= names
+    assert expected <= found
 
 
-def test_god_mode_sign_up_is_gated_too():
+def test_god_mode_sign_up_is_gated_by_the_admin_budget():
     from plane.license.api.views.admin import InstanceAdminSignUpEndpoint
 
-    assert ADMIN_GATE in inspect.getsource(InstanceAdminSignUpEndpoint)
+    assert InstanceAdminSignUpEndpoint.post.signin_budget == "admin"
 
 
-def test_signed_in_credential_checks_are_out_of_scope():
+def test_only_the_gates_set_the_marker():
+    """The marker names the budget the gate spends; a bare attribute would not gate."""
+
+    def handler(self, request):
+        return None
+
+    assert rate_limit.throttle_auth_redirect(is_app=True, budget="magic")(handler).signin_budget == "magic"
+    assert rate_limit.throttle_account_budget("magic")(handler).signin_budget == "magic"
+    assert rate_limit.throttle_admin_redirect(handler).signin_budget == "admin"
+    assert not hasattr(handler, "signin_budget")
+
+
+def test_views_that_need_a_session_are_out_of_scope():
     """In-session password checks need a session; they are not in this inventory."""
-    names = set(_credential_views())
+    names = {name for _, name, _, _, _ in _handler_findings()}
     assert "plane.authentication.views.common.ChangePasswordEndpoint" not in names
+    assert "plane.app.views.user.email_security.EmailSecurityKeyEndpoint" not in names
 
 
 def test_the_allowlist_has_no_stale_entries():
-    assert set(ALLOWLIST) <= set(_credential_views())
+    names = {name for _, name, _, _, _ in _handler_findings()}
+    assert set(ALLOWLIST) <= names

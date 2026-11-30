@@ -114,14 +114,34 @@ changes, which need a signed-in session.
 
 Because a budget does not depend on who is asking, anyone who knows an email
 address can spend it. While the password budget is spent, password sign-in for
-that account is refused for up to one window, from every address; magic codes
-and God Mode are unaffected. While the magic-code budget is spent, magic-code
-sign-in is refused; passwords still work. Sessions already signed in are
-unaffected, and so are OAuth, OIDC and SAML sign-in.
+that account is refused from every address; magic codes and God Mode are
+unaffected. While the magic-code budget is spent, magic-code sign-in is refused;
+passwords still work. Sessions already signed in are unaffected, and so are
+OAuth, OIDC and SAML sign-in.
 
-The God Mode budget is the costly one: anyone who knows an administrator's
-email can hold the console's sign-in off for up to an hour at a time. Use the
-command below to clear it.
+A refusal lasts as long as someone keeps spending the budget, not one window: a
+window only ends after the attempts in it age out, and someone who sends a new
+attempt as each one ages out keeps the budget spent indefinitely.
+
+The God Mode budget is the costly one: anyone who can reach the God Mode
+sign-in and knows an administrator's email can keep the console's sign-in
+refused for as long as they keep trying. Clearing the budget (below) gives only
+temporary relief: it lasts until the next attempts spend it again.
+
+The lasting fix is to keep untrusted clients from reaching the God Mode sign-in
+at all. Hangar has no built-in address allowlist for it: the bundled proxy
+(Caddy) and the Helm chart's Ingress and Gateway routes forward `/god-mode/` and
+`/api/` to anyone who can reach the site. Restrict them in the proxy, load
+balancer or firewall you run in front of Hangar, allowing only the networks your
+administrators use, for these paths:
+
+- `/god-mode/` (the console itself);
+- `/api/instances/admins/` (its sign-in, sign-up, sign-out and second-factor
+  endpoints).
+
+Requiring a security key for God Mode, which is the default (see
+[god-mode-second-factor.md](god-mode-second-factor.md)), limits what a guessed
+password is worth, but it does not stop a lockout.
 
 The defaults are set so that a person who mistypes a password several times, or
 asks for a few magic codes, stays well inside them, while a sustained guessing
@@ -138,8 +158,15 @@ python manage.py clear_signin_budget admin@example.com --scope admin
 ```
 
 `--scope` is `account` (passwords), `magic`, `admin` (God Mode) or `all`, the
-default. This is the recovery path when an administrator is locked out of God
-Mode.
+default. It refuses to run, with a non-zero exit, when `SECRET_KEY` is not set
+in its environment. When it finds no budget for the email it says so ("No
+budget found for this email under this SECRET_KEY") instead of reporting
+success: either the email has no spent budget, or the command is not running
+with the API's `SECRET_KEY`.
+
+This is the recovery path when an administrator is locked out of God Mode. It
+gives temporary relief only; see above for keeping the lockout from coming
+back.
 
 ## Setting the values
 

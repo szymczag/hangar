@@ -14,6 +14,7 @@ and that the budgets stay apart.
 """
 
 import threading
+import time
 import uuid
 from contextlib import contextmanager
 from io import StringIO
@@ -23,7 +24,8 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 from django.core.cache import cache
-from django.core.management import CommandError, call_command
+from django.conf import settings
+from django.core.management import CommandError, call_command, execute_from_command_line
 from django.test import Client, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -453,6 +455,11 @@ class TestConcurrency:
 @pytest.mark.contract
 @pytest.mark.django_db
 class TestClearCommand:
+    @pytest.fixture(autouse=True)
+    def api_secret_key(self, monkeypatch):
+        # The command insists on SECRET_KEY in its environment, as the API has it.
+        monkeypatch.setenv("SECRET_KEY", settings.SECRET_KEY)
+
     def _spend_all(self, email):
         with _budget(account="100/hour", magic="100/hour", admin="100/hour"):
             for budget in account_throttle.BUDGETS:
@@ -492,6 +499,53 @@ class TestClearCommand:
     def test_refuses_something_that_is_not_an_email(self):
         with pytest.raises(CommandError):
             call_command("clear_signin_budget", "not-an-email", stdout=StringIO())
+
+    def test_refuses_to_run_without_secret_key_in_the_environment(self, monkeypatch):
+        self._spend_all(KNOWN)
+        monkeypatch.delenv("SECRET_KEY")
+
+        with pytest.raises(CommandError, match="SECRET_KEY is not set"):
+            call_command("clear_signin_budget", KNOWN, stdout=StringIO())
+        assert self._keys(KNOWN) == set(account_throttle.BUDGETS)
+
+    def test_refuses_with_a_non_zero_exit_from_the_command_line(self, monkeypatch):
+        monkeypatch.delenv("SECRET_KEY")
+        with pytest.raises(SystemExit) as exited:
+            execute_from_command_line(["manage.py", "clear_signin_budget", KNOWN])
+        assert exited.value.code != 0
+
+    def test_says_so_when_nothing_matched(self):
+        out = StringIO()
+
+        call_command("clear_signin_budget", UNKNOWN, stdout=out)
+
+        assert "No budget found for this email under this SECRET_KEY" in out.getvalue()
+        assert "Cleared" not in out.getvalue()
+
+
+@pytest.mark.contract
+class TestWindow:
+    @pytest.mark.parametrize("budget", sorted(account_throttle.BUDGETS))
+    @pytest.mark.parametrize("rate,window", [("5/minute", 60), ("5/hour", 3600), ("5/day", 86400)])
+    def test_every_key_expires_within_its_window(self, budget, rate, window):
+        setting = account_throttle.BUDGETS[budget][1]
+        with override_settings(**{setting: rate}):
+            assert account_throttle.spend(budget, KNOWN)
+        ttl = redis_instance().ttl(account_throttle.budget_key(budget, account_throttle.account_ident(KNOWN)))
+
+        assert 0 < ttl <= window
+
+    @pytest.mark.parametrize("budget", sorted(account_throttle.BUDGETS))
+    def test_an_attempt_older_than_the_window_no_longer_counts(self, budget):
+        setting = account_throttle.BUDGETS[budget][1]
+        key = account_throttle.budget_key(budget, account_throttle.account_ident(KNOWN))
+        with override_settings(**{setting: "1/second"}):
+            assert account_throttle.spend(budget, KNOWN)
+            assert not account_throttle.spend(budget, KNOWN)
+            time.sleep(1.2)
+            assert account_throttle.spend(budget, KNOWN)
+        # Only the fresh attempt is left in the window.
+        assert redis_instance().zcard(key) == 1
 
 
 @pytest.mark.unit

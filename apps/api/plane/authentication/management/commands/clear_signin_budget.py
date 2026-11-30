@@ -8,7 +8,14 @@ The recovery path when a budget is spent, most importantly for the God Mode
 console: ``python manage.py clear_signin_budget admin@example.com --scope admin``.
 It computes the same keyed hash the API uses, so it must run with the API's
 ``SECRET_KEY``, and deletes only that email's keys.
+
+It refuses to run without ``SECRET_KEY`` in its environment: the settings would
+fall back to a random key, every hash would differ from the API's, and nothing
+would be cleared.
 """
+
+# Python imports
+import os
 
 # Django imports
 from django.core.management.base import BaseCommand, CommandError
@@ -40,8 +47,19 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        if not os.environ.get("SECRET_KEY"):
+            raise CommandError(
+                "SECRET_KEY is not set in this environment. Run the command with the "
+                "API's environment, so it hashes the email with the API's SECRET_KEY."
+            )
         try:
             cleared = account_throttle.clear(options["email"], SCOPES[options["scope"]])
         except ValueError as error:
             raise CommandError(str(error)) from error
+        if cleared == 0:
+            self.stdout.write(
+                f"No budget found for this email under this SECRET_KEY ({options['scope']}). "
+                "Nothing was cleared: check the address and that this is the API's SECRET_KEY."
+            )
+            return
         self.stdout.write(f"Cleared {cleared} sign-in budget(s) ({options['scope']}).")
