@@ -44,21 +44,31 @@ def get_entity_id_field(entity_type, entity_id):
     return entity_mapping.get(entity_type, {})
 
 
-def _is_uuid(value):
-    # Any version: plane.utils.uuid.is_valid_uuid accepts only version 4 and
-    # would silently drop an uploaded asset whose id is not one.
+def normalise_asset_id(value):
+    """The canonical spelling of an asset id ``src``, or None if it is not one.
+
+    Fork (FORK.md row 220): ``uuid.UUID`` also reads upper case, no dashes and
+    braces, and the database matches those spellings too. Every step of a copy
+    (the charged cost, the copy bound, the rewrite and the removal of uncopied
+    images) compares this form, so an image cannot be copied and charged but
+    then left pointing at the source because its ``src`` was spelled otherwise.
+
+    Any version: plane.utils.uuid.is_valid_uuid accepts only version 4 and
+    would silently drop an uploaded asset whose id is not one.
+    """
     try:
-        uuid.UUID(value)
-        return True
+        return str(uuid.UUID(value))
     except (TypeError, ValueError, AttributeError):
-        return False
+        return None
 
 
 def extract_asset_ids(html, tag):
+    """The asset ids the ``tag`` elements of ``html`` embed, canonical spelling."""
     try:
         soup = BeautifulSoup(html, "html.parser")
         # Only uploaded assets carry a UUID src; external image URLs must not reach id__in
-        return [tag.get("src") for tag in soup.find_all(tag) if tag.get("src") and _is_uuid(tag.get("src"))]
+        ids = (normalise_asset_id(element.get("src")) for element in soup.find_all(tag) if element.get("src"))
+        return [asset_id for asset_id in ids if asset_id]
     except Exception as e:
         log_exception(e)
         return []
@@ -67,10 +77,14 @@ def extract_asset_ids(html, tag):
 def replace_asset_ids(html, tag, duplicated_assets):
     try:
         soup = BeautifulSoup(html, "html.parser")
+        replacements = {
+            normalise_asset_id(str(asset["old_asset_id"])): asset["new_asset_id"] for asset in duplicated_assets
+        }
+        replacements.pop(None, None)
         for mention_tag in soup.find_all(tag):
-            for asset in duplicated_assets:
-                if mention_tag.get("src") == asset["old_asset_id"]:
-                    mention_tag["src"] = asset["new_asset_id"]
+            new_asset_id = replacements.get(normalise_asset_id(mention_tag.get("src")))
+            if new_asset_id is not None:
+                mention_tag["src"] = new_asset_id
         return str(soup)
     except Exception as e:
         log_exception(e)
@@ -121,13 +135,17 @@ def sync_with_external_service(entity_name, description_html):
     return {}
 
 
-def copy_assets(entity, entity_identifier, project_id, asset_ids, user_id, max_copies=None, truncated=None):
+def copy_assets(entity, entity_identifier, project_id, asset_ids, user_id, *, max_copies, truncated=None):
     """Copy the readable description assets ``asset_ids`` onto ``entity``.
 
     ``max_copies`` bounds the files stored: the request that queued the copy
     was charged for that many (fork, FORK.md row 218), and the description is
     re-read here, so it may have gained images since. Assets left uncopied by
     the bound are appended to ``truncated`` when a list is given.
+
+    The bound is required (FORK.md row 220): a caller must say how many files
+    it may store. Only the task's compatibility path for tasks queued by an
+    older release passes ``max_copies=None``, meaning no bound.
     """
     duplicated_assets = []
     workspace = entity.workspace
@@ -231,16 +249,49 @@ def drop_images(html, asset_ids, tag="image-component"):
     """
     if not asset_ids:
         return html
+    asset_ids = {normalise_asset_id(str(asset_id)) for asset_id in asset_ids} - {None}
     soup = BeautifulSoup(html, "html.parser")
     for element in soup.find_all(tag):
-        if element.get("src") in asset_ids:
+        if normalise_asset_id(element.get("src")) in asset_ids:
             element.decompose()
     return str(soup)
 
 
+# Marks a task queued without ``max_copies``: only a web pod of a release
+# before the bound (0.1.3 and earlier) queues one.
+_NOT_GIVEN = object()
+
+
+def _resolve_max_copies(max_copies, entity_name, entity_identifier):
+    """The bound to copy with; None only for a task queued by an older release.
+
+    Fails closed: anything that is not a non-negative integer copies nothing.
+    """
+    if max_copies is _NOT_GIVEN:
+        # TODO(next release): remove this compatibility path and the default,
+        # making ``max_copies`` a required keyword. It exists only for tasks
+        # queued by a web pod of the previous release before the upgrade.
+        log.warning(
+            "%s:copy-unbounded-deprecated %s queued without max_copies; copying every image. "
+            "Callers must pass max_copies; this path is removed in the next release.",
+            str(entity_name).lower(),
+            entity_identifier,
+        )
+        return None
+    if isinstance(max_copies, bool) or not isinstance(max_copies, int) or max_copies < 0:
+        log.error(
+            "%s:copy-bound-invalid %s max_copies=%r; copying no image",
+            str(entity_name).lower(),
+            entity_identifier,
+            max_copies,
+        )
+        return 0
+    return max_copies
+
+
 @shared_task
 def copy_s3_objects_of_description_and_assets(
-    entity_name, entity_identifier, project_id, slug, user_id, max_copies=None
+    entity_name, entity_identifier, project_id, slug, user_id, *, max_copies=_NOT_GIVEN
 ):
     """
     Step 1: Extract asset ids from the description_html of the entity
@@ -248,8 +299,11 @@ def copy_s3_objects_of_description_and_assets(
     Step 3: Update the description_html of the entity with the new asset ids (change the src of img tag)
     Step 4: Request the live server to generate the description_binary and description for the entity
 
+    ``max_copies`` (keyword only) is the number of files the request was
+    charged for; the copy stores no more (FORK.md rows 218 and 220).
     """
     try:
+        max_copies = _resolve_max_copies(max_copies, entity_name, entity_identifier)
         model_class = {"PAGE": Page, "ISSUE": Issue}.get(entity_name)
         if not model_class:
             raise ValueError(f"Unsupported entity_name: {entity_name}")

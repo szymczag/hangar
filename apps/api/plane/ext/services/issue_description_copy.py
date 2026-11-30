@@ -27,10 +27,10 @@ from __future__ import annotations
 import base64
 import logging
 
-from bs4 import BeautifulSoup
 from django.utils.html import strip_tags
 
 from plane.bgtasks.copy_s3_object import (
+    drop_images,
     extract_asset_ids,
     replace_asset_ids,
     sync_with_external_service,
@@ -72,15 +72,10 @@ def _drop_images(html: str, asset_ids) -> str:
 
     Leaving the ``src`` pointing at the source project is worse than losing the
     image: it renders as a broken request for everyone outside that project,
-    which looks like the copy is faulty rather than incomplete.
+    which looks like the copy is faulty rather than incomplete. Ids are
+    compared in their canonical spelling (FORK.md row 220).
     """
-    if not asset_ids:
-        return html
-    soup = BeautifulSoup(html, "html.parser")
-    for element in soup.find_all(IMAGE_TAG):
-        if element.get("src") in asset_ids:
-            element.decompose()
-    return str(soup)
+    return drop_images(html, asset_ids, IMAGE_TAG)
 
 
 def copy_descriptions(*, job, target_project, ids, tally) -> None:

@@ -2,16 +2,20 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+import inspect
 import uuid
 
 import pytest
 from plane.db.models import Project, ProjectMember, Issue, FileAsset
 from unittest.mock import patch, MagicMock
 from plane.bgtasks.copy_s3_object import (
+    drop_images,
     extract_asset_ids,
     copy_s3_objects_of_description_and_assets,
     copy_assets,
+    replace_asset_ids,
 )
+from plane.ext.services.issue_description_copy import _drop_images
 from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
 import base64
 
@@ -112,7 +116,9 @@ class TestCopyS3Objects:
             }
 
             # Call the actual function (not .delay())
-            copy_s3_objects_of_description_and_assets("ISSUE", issue.id, project.id, "test-workspace", create_user.id)
+            copy_s3_objects_of_description_and_assets(
+                "ISSUE", issue.id, project.id, "test-workspace", create_user.id, max_copies=2
+            )
 
         # Assert that copy_object was called for each asset
         assert mock_storage_instance.copy_object.call_count == 2
@@ -175,7 +181,7 @@ class TestCopyS3Objects:
 
     @pytest.mark.django_db
     @patch("plane.bgtasks.copy_s3_object.S3Storage")
-    def test_no_bound_copies_everything_and_notes_nothing(
+    def test_a_bound_covering_every_image_copies_everything_and_notes_nothing(
         self, mock_s3_storage, create_user, workspace, project, issue, file_asset
     ):
         self._second_asset(workspace, project, issue, create_user)
@@ -191,6 +197,102 @@ class TestCopyS3Objects:
             )
         assert storage.copy_object.call_count == 2
         log.warning.assert_not_called()
+
+    @pytest.mark.django_db
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_a_task_queued_without_a_bound_copies_everything_with_a_deprecation_warning(
+        self, mock_s3_storage, create_user, workspace, project, issue, file_asset
+    ):
+        """Compatibility for tasks queued by the previous release; removed in the next."""
+        self._second_asset(workspace, project, issue, create_user)
+        storage = MagicMock()
+        mock_s3_storage.return_value = storage
+        self.configure_storage(storage)
+        with (
+            patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}),
+            patch("plane.bgtasks.copy_s3_object.log") as log,
+        ):
+            copy_s3_objects_of_description_and_assets("ISSUE", issue.id, project.id, "test-workspace", create_user.id)
+        assert storage.copy_object.call_count == 2
+        log.warning.assert_called_once()
+        assert "copy-unbounded-deprecated" in log.warning.call_args.args[0]
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("bound", [None, -1, "2", 1.5, True])
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_an_invalid_bound_fails_closed(
+        self, mock_s3_storage, bound, create_user, workspace, project, issue, file_asset
+    ):
+        """Only a missing bound (an old task) copies everything; a bad one copies nothing."""
+        self._second_asset(workspace, project, issue, create_user)
+        storage = MagicMock()
+        mock_s3_storage.return_value = storage
+        self.configure_storage(storage)
+        with (
+            patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}),
+            patch("plane.bgtasks.copy_s3_object.log") as log,
+        ):
+            copy_s3_objects_of_description_and_assets(
+                "ISSUE", issue.id, project.id, "test-workspace", create_user.id, max_copies=bound
+            )
+        storage.copy_object.assert_not_called()
+        assert FileAsset.objects.filter(issue=issue).count() == 2
+        assert "image-component src=" not in Issue.objects.get(id=issue.id).description_html
+        log.error.assert_called_once()
+
+    def test_the_bound_is_keyword_only(self):
+        for function in (copy_assets, copy_s3_objects_of_description_and_assets.run):
+            parameter = inspect.signature(function).parameters["max_copies"]
+            assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+        assert inspect.signature(copy_assets).parameters["max_copies"].default is inspect.Parameter.empty
+        with pytest.raises(TypeError):
+            copy_s3_objects_of_description_and_assets.run("ISSUE", uuid.uuid4(), uuid.uuid4(), "slug", uuid.uuid4(), 3)
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("spell", [str.upper, lambda value: value.replace("-", "")])
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_an_image_spelled_otherwise_is_copied_and_rewritten(
+        self, mock_s3_storage, spell, create_user, workspace, project, issue, file_asset
+    ):
+        """Mixed case and dashless srcs name the same asset: copied once and re-pointed."""
+        second = self._second_asset(workspace, project, issue, create_user)
+        Issue.objects.filter(id=issue.id).update(
+            description_html=(
+                f'<image-component src="{spell(str(file_asset.id))}"></image-component>'
+                f'<image-component src="{spell(str(second.id))}"></image-component>'
+            )
+        )
+        storage = MagicMock()
+        mock_s3_storage.return_value = storage
+        self.configure_storage(storage)
+        with patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}):
+            copy_s3_objects_of_description_and_assets(
+                "ISSUE", issue.id, project.id, "test-workspace", create_user.id, max_copies=2
+            )
+        assert storage.copy_object.call_count == 2
+        html = Issue.objects.get(id=issue.id).description_html
+        copies = set(extract_asset_ids(html, "image-component"))
+        assert len(copies) == 2
+        assert not copies & {str(file_asset.id), str(second.id)}
+        assert set(map(str, FileAsset.objects.filter(issue=issue).values_list("id", flat=True))) >= copies
+
+    @pytest.mark.django_db
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_an_image_spelled_otherwise_beyond_the_bound_is_dropped(
+        self, mock_s3_storage, create_user, workspace, project, issue, file_asset
+    ):
+        Issue.objects.filter(id=issue.id).update(
+            description_html=f'<p>x</p><image-component src="{str(file_asset.id).upper()}"></image-component>'
+        )
+        storage = MagicMock()
+        mock_s3_storage.return_value = storage
+        self.configure_storage(storage)
+        with patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}):
+            copy_s3_objects_of_description_and_assets(
+                "ISSUE", issue.id, project.id, "test-workspace", create_user.id, max_copies=0
+            )
+        storage.copy_object.assert_not_called()
+        assert "image-component" not in Issue.objects.get(id=issue.id).description_html
 
     @pytest.mark.django_db
     @patch("plane.bgtasks.copy_s3_object.S3Storage")
@@ -216,6 +318,7 @@ class TestCopyS3Objects:
             project_id=project.id,
             asset_ids=[file_asset.id],
             user_id=create_user.id,
+            max_copies=1,
         )
 
         # Assert
@@ -251,6 +354,7 @@ class TestCopyS3Objects:
             project_id=project.id,
             asset_ids=[],
             user_id=issue.created_by_id,
+            max_copies=1,
         )
 
         # Assert
@@ -273,6 +377,7 @@ class TestCopyS3Objects:
             project_id=project.id,
             asset_ids=[non_existent_id],
             user_id=issue.created_by_id,
+            max_copies=1,
         )
 
         # Assert
@@ -306,6 +411,7 @@ class TestCopyS3Objects:
             project_id=project.id,
             asset_ids=[file_asset.id],
             user_id=issue.created_by_id,
+            max_copies=1,
         )
 
         assert result == []
@@ -333,3 +439,35 @@ def test_extract_asset_ids_keeps_uuids_of_any_version():
     html = "".join(f'<image-component src="{asset_id}"></image-component>' for asset_id in asset_ids)
 
     assert extract_asset_ids(html, "image-component") == asset_ids
+
+
+ASSET_ID = "35e8b958-6ee5-43ce-ae56-fb0e776f421e"
+SPELLINGS = [ASSET_ID, ASSET_ID.upper(), ASSET_ID.replace("-", ""), ASSET_ID.upper().replace("-", "")]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("src", SPELLINGS)
+def test_extract_asset_ids_returns_the_canonical_spelling(src):
+    html = f'<image-component src="{src}"></image-component>'
+    assert extract_asset_ids(html, "image-component") == [ASSET_ID]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("src", SPELLINGS)
+def test_replace_asset_ids_matches_any_spelling(src):
+    new_id = str(uuid.uuid4())
+    external = '<image-component src="https://x.test/a.png"></image-component>'
+    html = f'<image-component src="{src}"></image-component>{external}'
+    updated = replace_asset_ids(html, "image-component", [{"old_asset_id": ASSET_ID, "new_asset_id": new_id}])
+    assert f'src="{new_id}"' in updated
+    assert src not in updated
+    assert 'src="https://x.test/a.png"' in updated
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("src", SPELLINGS)
+@pytest.mark.parametrize("helper", [drop_images, _drop_images])
+def test_drop_images_matches_any_spelling(src, helper):
+    html = f'<p>keep</p><image-component src="{src}"></image-component>'
+    assert helper(html, {ASSET_ID}) == "<p>keep</p>"
+    assert helper(html, {ASSET_ID.upper()}) == "<p>keep</p>"

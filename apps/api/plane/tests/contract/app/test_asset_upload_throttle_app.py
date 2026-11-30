@@ -557,6 +557,23 @@ class TestPageDuplicateSpendsOneUnitPerImage:
         assert _duplicate_page(setup["session"], setup, empty, queued).status_code == status.HTTP_201_CREATED
         assert queued[0]["max_copies"] == 0
 
+    def test_one_image_spelled_three_ways_costs_one_unit(self, setup):
+        """The cost counts the ids the copy and the rewrite use (FORK.md row 220)."""
+        image = uuid4()
+        page = _page(setup, [str(image), str(image).upper(), image.hex])
+        queued = []
+        assert _duplicate_page(setup["session"], setup, page, queued).status_code == status.HTTP_201_CREATED
+        assert len(cache.get(_key(setup["user"]))) == 1
+        assert queued[0]["max_copies"] == 1
+
+    def test_the_bound_is_explicit_when_the_upload_rate_is_unset(self, setup):
+        """Nothing is charged without a rate; the copy is still bounded."""
+        page = _page(setup, [uuid4(), uuid4()])
+        queued = []
+        with mock.patch.object(AssetUploadRateThrottle, "get_rate", return_value=None):
+            assert _duplicate_page(setup["session"], setup, page, queued).status_code == status.HTTP_201_CREATED
+        assert queued[0]["max_copies"] == 2
+
     def test_page_duplicates_have_their_own_per_user_rate(self, setup):
         page = _page(setup, [])
         with mock.patch.object(PageDuplicateRateThrottle, "rate", "2/minute", create=True):

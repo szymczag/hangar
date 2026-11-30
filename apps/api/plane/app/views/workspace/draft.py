@@ -67,6 +67,10 @@ def can_write_project(user, slug, project_id):
     )
 
 
+class DraftAlreadyMoved(Exception):
+    """The draft was deleted (or moved by another request) while this one ran."""
+
+
 class WorkspaceDraftIssueViewSet(BaseViewSet):
     model = DraftIssue
 
@@ -304,124 +308,159 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
         module_ids = request.data.get("module_ids", [])
         origin = base_host(request=request, is_app=True)
         actor_id = str(request.user.id)
-        with transaction.atomic():
-            serializer.save()
-            created_issue_id = serializer.data.get("id", None)
+        try:
+            with transaction.atomic():
+                self._move_draft_to_issue(
+                    request, draft_issue, serializer, requested_data, cycle_id, module_ids, origin, actor_id
+                )
+        except DraftAlreadyMoved:
+            # Fork (FORK.md row 220): a concurrent request moved or deleted
+            # the draft first. Same answer as a request that arrives after it,
+            # and this one created nothing (the block rolled back).
+            return Response(
+                {"error": "Draft issue not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    def _move_draft_to_issue(
+        self, request, draft_issue, serializer, requested_data, cycle_id, module_ids, origin, actor_id
+    ):
+        """The success branch of ``create_draft_to_issue``; runs in its transaction.
+
+        Two requests for the same draft (a double submit) must not both create
+        a work item. The draft row is locked first and must still be live; a
+        second request waits on the lock and then finds it deleted. The final
+        soft delete also only takes a live draft and must take it, so a draft
+        deleted by any other path in between rolls the whole move back.
+        """
+        draft_id = draft_issue.pk
+        if (
+            not DraftIssue.all_objects.select_for_update()
+            .filter(pk=draft_id, deleted_at__isnull=True)
+            .values_list("pk", flat=True)
+            .first()
+        ):
+            raise DraftAlreadyMoved()
+
+        serializer.save()
+        created_issue_id = serializer.data.get("id", None)
+
+        transaction.on_commit(
+            lambda: issue_activity.delay(
+                type="issue.activity.created",
+                requested_data=requested_data,
+                actor_id=actor_id,
+                issue_id=str(created_issue_id),
+                project_id=str(draft_issue.project_id),
+                current_instance=None,
+                epoch=int(timezone.now().timestamp()),
+                notification=True,
+                origin=origin,
+            )
+        )
+
+        if cycle_id:
+            created_records = CycleIssue.objects.create(
+                cycle_id=cycle_id,
+                issue_id=created_issue_id,
+                project_id=draft_issue.project_id,
+                workspace_id=draft_issue.workspace_id,
+                created_by_id=draft_issue.created_by_id,
+                updated_by_id=draft_issue.updated_by_id,
+            )
+            cycle_instance = json.dumps(
+                {
+                    "updated_cycle_issues": None,
+                    "created_cycle_issues": serializers.serialize("json", [created_records]),
+                }
+            )
+            # Capture Issue Activity
             transaction.on_commit(
                 lambda: issue_activity.delay(
-                    type="issue.activity.created",
-                    requested_data=requested_data,
+                    type="cycle.activity.created",
+                    requested_data=None,
                     actor_id=actor_id,
-                    issue_id=str(created_issue_id),
+                    issue_id=None,
                     project_id=str(draft_issue.project_id),
-                    current_instance=None,
+                    current_instance=cycle_instance,
                     epoch=int(timezone.now().timestamp()),
                     notification=True,
                     origin=origin,
                 )
             )
 
-            if cycle_id:
-                created_records = CycleIssue.objects.create(
-                    cycle_id=cycle_id,
-                    issue_id=created_issue_id,
-                    project_id=draft_issue.project_id,
-                    workspace_id=draft_issue.workspace_id,
-                    created_by_id=draft_issue.created_by_id,
-                    updated_by_id=draft_issue.updated_by_id,
-                )
-                cycle_instance = json.dumps(
-                    {
-                        "updated_cycle_issues": None,
-                        "created_cycle_issues": serializers.serialize("json", [created_records]),
-                    }
-                )
-                # Capture Issue Activity
-                transaction.on_commit(
-                    lambda: issue_activity.delay(
-                        type="cycle.activity.created",
-                        requested_data=None,
+        if module_ids:
+            # bulk create the module
+            ModuleIssue.objects.bulk_create(
+                [
+                    ModuleIssue(
+                        module_id=module,
+                        issue_id=created_issue_id,
+                        workspace_id=draft_issue.workspace_id,
+                        project_id=draft_issue.project_id,
+                        created_by_id=draft_issue.created_by_id,
+                        updated_by_id=draft_issue.updated_by_id,
+                    )
+                    for module in module_ids
+                ],
+                batch_size=10,
+            )
+
+            # Update the activity
+            def queue_module_activities():
+                for module in module_ids:
+                    issue_activity.delay(
+                        type="module.activity.created",
+                        requested_data=json.dumps({"module_id": str(module)}),
                         actor_id=actor_id,
-                        issue_id=None,
-                        project_id=str(draft_issue.project_id),
-                        current_instance=cycle_instance,
+                        issue_id=created_issue_id,
+                        project_id=draft_issue.project_id,
+                        current_instance=None,
                         epoch=int(timezone.now().timestamp()),
                         notification=True,
                         origin=origin,
                     )
-                )
 
-            if module_ids:
-                # bulk create the module
-                ModuleIssue.objects.bulk_create(
-                    [
-                        ModuleIssue(
-                            module_id=module,
-                            issue_id=created_issue_id,
-                            workspace_id=draft_issue.workspace_id,
-                            project_id=draft_issue.project_id,
-                            created_by_id=draft_issue.created_by_id,
-                            updated_by_id=draft_issue.updated_by_id,
-                        )
-                        for module in module_ids
-                    ],
-                    batch_size=10,
-                )
+            transaction.on_commit(queue_module_activities)
 
-                # Update the activity
-                def queue_module_activities():
-                    for module in module_ids:
-                        issue_activity.delay(
-                            type="module.activity.created",
-                            requested_data=json.dumps({"module_id": str(module)}),
-                            actor_id=actor_id,
-                            issue_id=created_issue_id,
-                            project_id=draft_issue.project_id,
-                            current_instance=None,
-                            epoch=int(timezone.now().timestamp()),
-                            notification=True,
-                            origin=origin,
-                        )
-
-                transaction.on_commit(queue_module_activities)
-
-            # Update file assets
-            file_assets = FileAsset.objects.filter(draft_issue_id=draft_id)
-            file_assets.update(
-                issue_id=created_issue_id,
+        # Update file assets
+        file_assets = FileAsset.objects.filter(draft_issue_id=draft_id)
+        file_assets.update(
+            issue_id=created_issue_id,
+            entity_type=FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
+            draft_issue_id=None,
+        )
+        # Images pasted into the draft that were never bound to it (the
+        # create dialog's bind failed or never ran) still belong with the
+        # work item that now shows them: the ones its description embeds,
+        # that the draft's creator uploaded, in the draft's project.
+        for html in {draft_issue.description_html, serializer.data.get("description_html")}:
+            bind_embedded_pending_assets(
+                html=html,
+                workspace_id=draft_issue.workspace_id,
+                project_id=draft_issue.project_id,
+                uploader_id=draft_issue.created_by_id,
+                fields={"issue_id": created_issue_id},
                 entity_type=FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
-                draft_issue_id=None,
-            )
-            # Images pasted into the draft that were never bound to it (the
-            # create dialog's bind failed or never ran) still belong with the
-            # work item that now shows them: the ones its description embeds,
-            # that the draft's creator uploaded, in the draft's project.
-            for html in {draft_issue.description_html, serializer.data.get("description_html")}:
-                bind_embedded_pending_assets(
-                    html=html,
-                    workspace_id=draft_issue.workspace_id,
-                    project_id=draft_issue.project_id,
-                    uploader_id=draft_issue.created_by_id,
-                    fields={"issue_id": created_issue_id},
-                    entity_type=FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
-                )
-
-            # Soft-delete the draft without DraftIssue.delete(): that queues the
-            # cascade over the draft's children at once, from inside this
-            # transaction. A worker could run it before the commit and save
-            # stale asset rows over the rebinding above, or soft-delete the
-            # children of a draft a failed commit kept. Mark the draft as
-            # delete() does, and queue the same cascade once the move commits.
-            now = timezone.now()
-            DraftIssue.all_objects.filter(pk=draft_issue.pk).update(
-                deleted_at=now, updated_at=now, updated_by_id=request.user.id
-            )
-            transaction.on_commit(
-                lambda: soft_delete_related_objects.delay(
-                    DraftIssue._meta.app_label, DraftIssue._meta.model_name, draft_issue.pk, using=None
-                )
             )
 
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
-
+        # Soft-delete the draft without DraftIssue.delete(): that queues the
+        # cascade over the draft's children at once, from inside this
+        # transaction. A worker could run it before the commit and save
+        # stale asset rows over the rebinding above, or soft-delete the
+        # children of a draft a failed commit kept. Mark the draft as
+        # delete() does, and queue the same cascade once the move commits.
+        now = timezone.now()
+        deleted = DraftIssue.all_objects.filter(pk=draft_issue.pk, deleted_at__isnull=True).update(
+            deleted_at=now, updated_at=now, updated_by_id=request.user.id
+        )
+        if deleted != 1:
+            # Raised inside the transaction: everything above rolls back.
+            raise DraftAlreadyMoved()
+        transaction.on_commit(
+            lambda: soft_delete_related_objects.delay(
+                DraftIssue._meta.app_label, DraftIssue._meta.model_name, draft_issue.pk, using=None
+            )
+        )
