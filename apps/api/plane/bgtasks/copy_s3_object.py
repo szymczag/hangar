@@ -20,7 +20,7 @@ from plane.settings.storage import S3Storage
 from celery import shared_task
 from celery.exceptions import Retry
 from plane.utils.url import normalize_url_path
-from plane.utils.file_asset_permissions import can_read_file_asset
+from plane.utils.file_asset_permissions import RETIRED_MARKER, can_read_file_asset
 from plane.utils.file_asset_upload import (
     UPLOAD_VALIDATION_VERSION,
     UploadError,
@@ -173,6 +173,7 @@ def copy_assets(
     max_copies,
     outcome=None,
     already_copied=None,
+    task_id=None,
 ):
     """Copy the readable description assets ``asset_ids`` onto ``entity``.
 
@@ -182,12 +183,16 @@ def copy_assets(
     counts every copy stored for this task, in any attempt: ``already_copied``
     (``{old id: new id}`` from earlier attempts of the same task) counts in
     full, whether or not the description still embeds its source, so a retry
-    never stores more than was charged. Earlier copies whose source is still
-    embedded are reused, not copied again; the others end up in
-    ``outcome.stale``. An earlier copy is accepted only when its row is a
-    validated description copy of this entity made for ``user_id``, so the
-    argument cannot point the rewrite at another file. ``outcome`` (a
-    ``CopyOutcome``) receives the ids not copied, by reason.
+    never stores more than was charged, including copies since deleted. Live
+    earlier copies whose source is still embedded are reused, not copied
+    again; live ones whose source is gone end up in ``outcome.stale``, unless
+    the description embeds the copy itself (a run that already completed).
+    An earlier copy is accepted only when its row is a validated description
+    copy of this entity, made for ``user_id`` by this task (``task_id``, the
+    Celery id, kept across retries and stamped on every copy as
+    ``CopyTaskId``), so the argument cannot point the rewrite at another file
+    or retire another run's copies. ``outcome`` (a ``CopyOutcome``) receives
+    the ids not copied, by reason.
 
     The bound is required (FORK.md row 222): a caller must say how many files
     it may store. Only the task's compatibility path for tasks queued by an
@@ -211,16 +216,31 @@ def copy_assets(
         entity_type=expected_entity_type,
         entity_identifier=entity_identifier,
         user_id=user_id,
+        task_id=task_id,
     )
-    outcome.copies.extend(earlier)
-    duplicated_assets = [entry for entry in earlier if entry["old_asset_id"] in wanted]
-    outcome.stale.extend(entry for entry in earlier if entry["old_asset_id"] not in wanted)
+    # Every earlier copy counts and travels on, deleted or not; only live ones
+    # are reused or retired, and never one the description embeds itself.
+    outcome.copies.extend({"old_asset_id": e["old_asset_id"], "new_asset_id": e["new_asset_id"]} for e in earlier)
+    live = [entry for entry in earlier if entry["live"]]
+    duplicated_assets = [
+        {"old_asset_id": e["old_asset_id"], "new_asset_id": e["new_asset_id"]}
+        for e in live
+        if e["old_asset_id"] in wanted
+    ]
+    outcome.stale.extend(
+        {"old_asset_id": e["old_asset_id"], "new_asset_id": e["new_asset_id"]}
+        for e in live
+        if e["old_asset_id"] not in wanted and e["new_asset_id"] not in wanted
+    )
     reused = {entry["old_asset_id"] for entry in duplicated_assets}
+    # The description already embeds these copies (a run that completed):
+    # they are in place, already counted, and never copied again.
+    in_place = {entry["new_asset_id"] for entry in earlier} & wanted
     stored = len(earlier)
     original_assets = FileAsset.objects.filter(
         workspace=workspace,
         project_id=project_id,
-        id__in=wanted - reused,
+        id__in=wanted - reused - in_place,
         entity_type=expected_entity_type,
         is_uploaded=True,
         upload_validation_version=UPLOAD_VALIDATION_VERSION,
@@ -297,6 +317,7 @@ def copy_assets(
                     "ValidatedAt": timezone.now().isoformat(),
                     "ValidationVersion": UPLOAD_VALIDATION_VERSION,
                     "ValidationSource": "validated-description-copy",
+                    "CopyTaskId": str(task_id) if task_id else None,
                 },
                 is_uploaded=True,
                 upload_validation_version=UPLOAD_VALIDATION_VERSION,
@@ -313,8 +334,14 @@ def copy_assets(
     return duplicated_assets
 
 
-def _earlier_copies(already_copied, *, workspace, project_id, entity_type, entity_identifier, user_id):
-    """The entries of ``already_copied`` that are real copies made for this task."""
+def _earlier_copies(already_copied, *, workspace, project_id, entity_type, entity_identifier, user_id, task_id):
+    """The entries of ``already_copied`` that are real copies made by this task.
+
+    Deleted copies are included (``live`` False): they were stored, so they
+    count toward the bound.
+    """
+    if not task_id:
+        return []
     pairs = {}
     for old, new in (already_copied or {}).items():
         old, new = normalise_asset_id(str(old)), normalise_asset_id(str(new))
@@ -322,41 +349,60 @@ def _earlier_copies(already_copied, *, workspace, project_id, entity_type, entit
             pairs[new] = old
     if not pairs:
         return []
-    genuine = FileAsset.objects.filter(
+    genuine = FileAsset.all_objects.filter(
         id__in=list(pairs),
         workspace=workspace,
         project_id=project_id,
         entity_type=entity_type,
         created_by_id=user_id,
-        is_deleted=False,
         storage_metadata__ValidationSource="validated-description-copy",
+        storage_metadata__CopyTaskId=str(task_id),
         **get_entity_id_field(entity_type, entity_identifier),
-    ).values_list("id", flat=True)
-    return [{"old_asset_id": pairs[str(new)], "new_asset_id": str(new)} for new in genuine]
+    ).values_list("id", "is_deleted", "deleted_at")
+    return [
+        {
+            "old_asset_id": pairs[str(new)],
+            "new_asset_id": str(new),
+            "live": not is_deleted and deleted_at is None,
+        }
+        for new, is_deleted, deleted_at in genuine
+    ]
 
 
-def retire_copies(new_asset_ids):
+def retire_copies(new_asset_ids, *, embedded_html):
     """Retire copies a retried task made for images its entity no longer embeds.
 
-    The row is soft-deleted as the asset endpoints delete an asset
-    (``is_deleted``, ``deleted_at``). Its object was stored by this task for
-    this row alone, so it is deleted from storage too unless another live row
-    names the same key; a failed storage delete is logged and leaves the row
-    deleted.
+    A copy whose own id ``embedded_html`` embeds is never retired, whatever
+    the caller says. The row is soft-deleted as the asset endpoints delete an
+    asset (``is_deleted``, ``deleted_at``) and marked ``RetiredBy`` in its
+    storage metadata, which the restore endpoints refuse. Its object was
+    stored by this task for this row alone, so it is deleted from storage too
+    unless another live row names the same key; a failed storage delete is
+    logged with the ids and keys and leaves the row retired.
     """
-    assets = list(FileAsset.objects.filter(id__in=list(new_asset_ids), is_deleted=False))
+    embedded = set(extract_asset_ids(embedded_html or "", "image-component"))
+    ids = [asset_id for asset_id in new_asset_ids if normalise_asset_id(str(asset_id)) not in embedded]
+    assets = list(FileAsset.objects.filter(id__in=ids, is_deleted=False))
     if not assets:
         return 0
     now = timezone.now()
-    FileAsset.objects.filter(id__in=[asset.id for asset in assets]).update(is_deleted=True, deleted_at=now)
-    keys = [
-        asset.asset.name
+    for asset in assets:
+        asset.is_deleted = True
+        asset.deleted_at = now
+        asset.storage_metadata = {**(asset.storage_metadata or {}), RETIRED_MARKER: "description-copy"}
+        asset.save(update_fields=["is_deleted", "deleted_at", "storage_metadata"], disable_auto_set_user=True)
+    retired = {
+        str(asset.id): asset.asset.name
         for asset in assets
         if asset.asset.name
         and not FileAsset.objects.filter(asset=asset.asset.name, is_deleted=False).exclude(id=asset.id).exists()
-    ]
-    if keys and not S3Storage().delete_files(keys):
-        log.warning("description-copy:retire-storage-failed %d objects left in storage", len(keys))
+    }
+    if retired and not S3Storage().delete_files(list(retired.values())):
+        log.warning(
+            "description-copy:retire-storage-failed assets %s left in storage as %s",
+            ", ".join(retired),
+            ", ".join(retired.values()),
+        )
     return len(assets)
 
 
@@ -453,6 +499,7 @@ def copy_s3_objects_of_description_and_assets(
             user_id,
             max_copies=bound,
             outcome=outcome,
+            task_id=self.request.id,
             already_copied={
                 entry.get("old_asset_id"): entry.get("new_asset_id")
                 for entry in (copied or [])
@@ -484,7 +531,14 @@ def copy_s3_objects_of_description_and_assets(
             )
         # Last attempt: copies earlier attempts made for images the
         # description has since lost are retired, not left bound to it.
-        retired = retire_copies(entry["new_asset_id"] for entry in outcome.stale) if outcome.stale else 0
+        retired = (
+            retire_copies(
+                [entry["new_asset_id"] for entry in outcome.stale],
+                embedded_html=entity.description_html,
+            )
+            if outcome.stale
+            else 0
+        )
         removed = set(outcome.truncated) | set(outcome.dropped)
         if removed:
             entity.description_html = drop_images(entity.description_html or "", removed)

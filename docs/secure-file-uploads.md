@@ -85,10 +85,13 @@ The background copy re-reads the new page and sorts each embedded image:
   read back) are retried three times, after 10, 20 and 40 seconds. A retry
   reuses the copies already made, so no image is copied twice, and every copy
   any attempt stored counts toward the charged count, so it is never exceeded,
-  even when the page changes between attempts. A copy made for an image the
-  page no longer embeds is retired by the last attempt: its record is deleted
-  and its stored file removed. An image that still fails is kept pointing at
-  the source.
+  even when the page changes between attempts. Copies deleted by the user in
+  the meantime still count. A copy made for an image the page no longer embeds
+  is retired by the last attempt: its record is deleted and marked so it
+  cannot be restored, and its stored file removed. A copy the page embeds
+  itself is never retired, and each copy carries the id of the task that made
+  it, so a repeated or forged task message cannot retire another run's copies.
+  An image that still fails is kept pointing at the source.
 
 The page duplicate has no notice back to the user. The worker returns the
 counts (`copied`, `dropped`, `truncated`, `kept`, `failed`, `retired`) as the

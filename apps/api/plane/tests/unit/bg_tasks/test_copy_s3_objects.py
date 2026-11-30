@@ -9,6 +9,7 @@ import uuid
 from pathlib import Path
 
 import pytest
+from django.utils import timezone
 from plane.db.models import Project, ProjectMember, Issue, FileAsset, User
 from unittest.mock import patch, MagicMock
 from plane.bgtasks.copy_s3_object import (
@@ -22,6 +23,9 @@ from plane.bgtasks.copy_s3_object import (
 from plane.ext.services.issue_description_copy import _drop_images
 from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
 import base64
+
+
+TASK_ID = "copy-task-1"
 
 
 @pytest.mark.unit
@@ -440,6 +444,18 @@ class TestCopyS3Objects:
         assert result == {"copied": 1, "dropped": 0, "truncated": 0, "kept": 1, "failed": 1, "retired": 0}
         assert any("assets-dropped" in call.args[0] for call in log.warning.call_args_list)
 
+    def _apply(self, issue, project, create_user, *, max_copies, copied=None, task_id=TASK_ID):
+        """Run the task as a worker would, under a task id (kept across retries)."""
+        kwargs = {"max_copies": max_copies}
+        if copied is not None:
+            kwargs["copied"] = copied
+        with patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}):
+            return copy_s3_objects_of_description_and_assets.apply(
+                args=["ISSUE", str(issue.id), str(project.id), "test-workspace", str(create_user.id)],
+                kwargs=kwargs,
+                task_id=task_id,
+            ).get()
+
     def _earlier_copy(self, workspace, project, issue, create_user, **overrides):
         """A copy an earlier attempt of the task made, as ``copy_assets`` stores it."""
         fields = {
@@ -453,7 +469,7 @@ class TestCopyS3Objects:
             "created_by": create_user,
             "is_uploaded": True,
             "upload_validation_version": UPLOAD_VALIDATION_VERSION,
-            "storage_metadata": {"ValidationSource": "validated-description-copy"},
+            "storage_metadata": {"ValidationSource": "validated-description-copy", "CopyTaskId": TASK_ID},
         }
         fields.update(overrides)
         creator = fields.pop("created_by")
@@ -470,10 +486,7 @@ class TestCopyS3Objects:
         earlier = self._earlier_copy(workspace, project, issue, create_user)
         self.configure_storage(mock_s3_storage.return_value)
         copied = [{"old_asset_id": str(file_asset.id), "new_asset_id": str(earlier.id)}]
-        with patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}):
-            result = copy_s3_objects_of_description_and_assets(
-                "ISSUE", issue.id, project.id, "test-workspace", create_user.id, max_copies=1, copied=copied
-            )
+        result = self._apply(issue, project, create_user, max_copies=1, copied=copied)
         mock_s3_storage.return_value.copy_object.assert_not_called()
         html = Issue.objects.get(id=issue.id).description_html
         assert f'src="{earlier.id}"' in html
@@ -495,10 +508,7 @@ class TestCopyS3Objects:
         storage.delete_files.return_value = True
         copied = [{"old_asset_id": str(uuid.uuid4()), "new_asset_id": str(earlier.id)}]  # A, no longer embedded
 
-        with patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}):
-            result = copy_s3_objects_of_description_and_assets(
-                "ISSUE", issue.id, project.id, "test-workspace", create_user.id, max_copies=2, copied=copied
-            )
+        result = self._apply(issue, project, create_user, max_copies=2, copied=copied)
 
         assert storage.copy_object.call_count == 1
         html = Issue.objects.get(id=issue.id).description_html
@@ -510,7 +520,7 @@ class TestCopyS3Objects:
         assert result["copied"] == 1 and result["truncated"] == 1 and result["retired"] == 1
 
     @pytest.mark.django_db
-    @pytest.mark.parametrize("forgery", ["no_row", "not_a_copy", "another_user", "another_record"])
+    @pytest.mark.parametrize("forgery", ["no_row", "not_a_copy", "another_user", "another_record", "another_task"])
     @patch("plane.bgtasks.copy_s3_object.S3Storage")
     def test_a_copied_entry_that_is_not_this_tasks_copy_is_ignored(
         self, mock_s3_storage, forgery, create_user, workspace, project, issue, file_asset
@@ -524,21 +534,116 @@ class TestCopyS3Objects:
         elif forgery == "another_user":
             other = User.objects.create(email=f"o-{uuid.uuid4().hex[:8]}@hangar.test", username=uuid.uuid4().hex)
             new_id = self._earlier_copy(workspace, project, issue, create_user, created_by=other).id
-        else:
+        elif forgery == "another_record":
             elsewhere = Issue.objects.create(name="Other", workspace=workspace, project_id=project.id)
             new_id = self._earlier_copy(workspace, project, elsewhere, create_user).id
+        else:
+            new_id = self._earlier_copy(
+                workspace,
+                project,
+                issue,
+                create_user,
+                storage_metadata={"ValidationSource": "validated-description-copy", "CopyTaskId": "another-task"},
+            ).id
         self.configure_storage(mock_s3_storage.return_value)
         copied = [{"old_asset_id": str(file_asset.id), "new_asset_id": str(new_id)}]
 
-        with patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}):
-            result = copy_s3_objects_of_description_and_assets(
-                "ISSUE", issue.id, project.id, "test-workspace", create_user.id, max_copies=2, copied=copied
-            )
+        result = self._apply(issue, project, create_user, max_copies=2, copied=copied)
 
         assert mock_s3_storage.return_value.copy_object.call_count == 2
         html = Issue.objects.get(id=issue.id).description_html
         assert str(new_id) not in html
         assert result["copied"] == 2 and result["retired"] == 0
+
+    @pytest.mark.django_db
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_a_deleted_earlier_copy_still_counts_but_is_not_reused(
+        self, mock_s3_storage, create_user, workspace, project, issue, file_asset
+    ):
+        """The user may delete a copy; it was stored, so it still spends the bound."""
+        self._second_asset(workspace, project, issue, create_user)
+        earlier = self._earlier_copy(workspace, project, issue, create_user)
+        FileAsset.objects.filter(pk=earlier.pk).update(is_deleted=True, deleted_at=timezone.now())
+        storage = mock_s3_storage.return_value
+        self.configure_storage(storage)
+        copied = [{"old_asset_id": str(file_asset.id), "new_asset_id": str(earlier.id)}]
+
+        result = self._apply(issue, project, create_user, max_copies=2, copied=copied)
+
+        assert storage.copy_object.call_count == 1
+        storage.delete_files.assert_not_called()
+        html = Issue.objects.get(id=issue.id).description_html
+        assert str(earlier.id) not in html
+        assert html.count("<image-component") == 1
+        assert result["copied"] == 1 and result["truncated"] == 1 and result["retired"] == 0
+
+    @pytest.mark.django_db
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_running_a_completed_message_again_destroys_nothing(
+        self, mock_s3_storage, create_user, workspace, project, issue, file_asset
+    ):
+        """Duplicate delivery or a re-queue of a message with ``copied=``: the
+        description now embeds the copies themselves, which must stay."""
+        self._second_asset(workspace, project, issue, create_user)
+        storage = mock_s3_storage.return_value
+        self.configure_storage(storage)
+        self._apply(issue, project, create_user, max_copies=2)
+        copies = FileAsset.objects.filter(issue=issue, storage_metadata__CopyTaskId=TASK_ID)
+        assert copies.count() == 2
+        html = Issue.objects.get(id=issue.id).description_html
+        sources = {"35e8b958-6ee5-43ce-ae56-fb0e776f421e", "97988198-274f-4dfe-aa7a-4c0ffc684214"}
+        new_ids = set(extract_asset_ids(html, "image-component"))
+        assert not new_ids & sources
+        copied = [
+            {"old_asset_id": old, "new_asset_id": new}
+            for old, new in zip(sorted(sources), sorted(new_ids))  # pairing is irrelevant: no source is embedded
+        ]
+        storage.reset_mock()
+        self.configure_storage(storage)
+
+        result = self._apply(issue, project, create_user, max_copies=2, copied=copied)
+
+        storage.delete_files.assert_not_called()
+        storage.copy_object.assert_not_called()
+        assert not FileAsset.all_objects.filter(pk__in=new_ids, is_deleted=True).exists()
+        assert Issue.objects.get(id=issue.id).description_html == html
+        assert result["retired"] == 0 and result["truncated"] == 0
+
+    @pytest.mark.django_db
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_a_message_carrying_another_tasks_copies_retires_nothing(
+        self, mock_s3_storage, create_user, workspace, project, issue, file_asset
+    ):
+        earlier = self._earlier_copy(workspace, project, issue, create_user)  # made by TASK_ID
+        storage = mock_s3_storage.return_value
+        self.configure_storage(storage)
+        copied = [{"old_asset_id": str(uuid.uuid4()), "new_asset_id": str(earlier.id)}]
+
+        result = self._apply(issue, project, create_user, max_copies=2, copied=copied, task_id="forged-task")
+
+        storage.delete_files.assert_not_called()
+        earlier = FileAsset.all_objects.get(pk=earlier.pk)
+        assert earlier.is_deleted is False and earlier.deleted_at is None
+        assert result["retired"] == 0
+
+    @pytest.mark.django_db
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_a_retired_copy_is_marked_and_a_failed_storage_delete_names_it(
+        self, mock_s3_storage, create_user, workspace, project, issue, file_asset
+    ):
+        earlier = self._earlier_copy(workspace, project, issue, create_user)
+        storage = mock_s3_storage.return_value
+        self.configure_storage(storage)
+        storage.delete_files.return_value = False
+        copied = [{"old_asset_id": str(uuid.uuid4()), "new_asset_id": str(earlier.id)}]
+
+        with patch("plane.bgtasks.copy_s3_object.log") as log:
+            self._apply(issue, project, create_user, max_copies=2, copied=copied)
+
+        retired = FileAsset.all_objects.get(pk=earlier.pk)
+        assert retired.is_deleted and retired.storage_metadata.get("RetiredBy") == "description-copy"
+        failure = next(c for c in log.warning.call_args_list if "retire-storage-failed" in c.args[0])
+        assert str(earlier.id) in failure.args[1] and earlier.asset.name in failure.args[2]
 
     @pytest.mark.django_db
     @patch("plane.bgtasks.copy_s3_object.S3Storage")

@@ -455,7 +455,7 @@ def source_with_image(db, workspace, source, create_user):
 
 @pytest.mark.contract
 @pytest.mark.django_db
-def test_a_copied_image_belongs_to_the_copy(session_client, workspace, source_with_image):
+def test_a_copied_image_belongs_to_the_copy(session_client, workspace, source_with_image, create_user):
     """The test that fails if the upstream `copy_assets` is ever reused.
 
     That helper filters candidates by `project_id`, which across projects is the
@@ -480,6 +480,8 @@ def test_a_copied_image_belongs_to_the_copy(session_client, workspace, source_wi
     assert duplicated.count() == 1
     new_asset = duplicated.first()
     assert new_asset.issue_id == copied.id
+    # The copy records who made it, as an upload records its uploader (FORK.md row 222).
+    assert new_asset.created_by_id == create_user.id
     assert str(new_asset.id) in copied.description_html
 
     # The source is untouched: this copies, it does not move.
