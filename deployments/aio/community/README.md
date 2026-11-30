@@ -163,6 +163,43 @@ too; a value with a quote, backslash, backtick or brace stops the container.
 #### API Configuration
 
 - `API_KEY_RATE_LIMIT`: API key rate limit (default: `60/minute`)
+- `NUM_PROXIES`: HTTP proxies in front of the API that append to
+  `X-Forwarded-For` (default: unset). See below.
+- `TRUSTED_PROXIES`: address ranges Caddy accepts `X-Forwarded-For` from
+  (default: `0.0.0.0/0`).
+
+#### Client IP and rate limiting
+
+Every per-address limit keys on the client address the API reads from
+`X-Forwarded-For`: the anonymous limit on unauthenticated API requests,
+`AUTHENTICATION_RATE_LIMIT` on sign-in, sign-up, magic links and password and
+email changes, and the God Mode second-factor limits. Inside the container
+Caddy is the one proxy in front of the API; what sits in front of the container
+depends on you, so `NUM_PROXIES` is unset by default and must be set to match:
+
+- Clients reach the container's port directly, or through a port forward or
+  layer-4 load balancer that adds no HTTP headers: `-e NUM_PROXIES=1`.
+  Before setting `NUM_PROXIES=1`, confirm in the proxy's access log that
+  `remote_ip` shows real client addresses, not a gateway or load-balancer
+  address.
+- One more per HTTP load balancer, reverse proxy or CDN in front of the
+  container that appends to `X-Forwarded-For`, for example `-e NUM_PROXIES=2`,
+  with its ranges in `TRUSTED_PROXIES` (`-e TRUSTED_PROXIES="private_ranges"`)
+  so Caddy keeps the address it forwarded.
+
+Unset, the whole header is the client identity. Caddy trusts every IPv4 peer by
+default and appends to the header the client sent, so a client that varies it
+gets a fresh budget with each request and is never limited, sign-in included.
+Too low a value keys every client on your proxy's address, so they share one
+budget and lock each other out; too high a value takes an entry the client
+wrote. `NUM_PROXIES` must be empty or an integer from 0 to 10; anything else
+stops the container's API and workers at startup. Neither variable is in
+`/app/plane.env`, so `-e` applies them.
+
+Every rate variable (`API_KEY_RATE_LIMIT`, `AUTHENTICATION_RATE_LIMIT` and the
+others) takes DRF's `<count>/<period>` format with a count of at least one; a
+malformed value, `0/minute`, `10 /minute`, `+10/minute` or `1_0/minute`
+included, stops the API and the workers at startup.
 
 ## Port Mapping
 

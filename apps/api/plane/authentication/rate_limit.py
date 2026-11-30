@@ -3,7 +3,6 @@
 # See the LICENSE file for details.
 
 # Python imports
-import os
 from functools import wraps
 
 # Third party imports
@@ -12,6 +11,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 # Django imports
+from django.conf import settings
 from django.http import HttpResponseRedirect
 
 # Module imports
@@ -25,8 +25,9 @@ from plane.utils.path_validator import get_safe_redirect_url
 
 class AuthenticationThrottle(SimpleRateThrottle):
     # Rate is configurable per-deployment via the AUTHENTICATION_RATE_LIMIT
-    # env var (DRF format: "<num>/<period>" where period is second/minute/hour/day).
-    rate = os.environ.get("AUTHENTICATION_RATE_LIMIT", "10/minute")
+    # env var (DRF format: "<num>/<period>" where period is second/minute/hour/day),
+    # validated at startup in plane.settings.common.
+    rate = settings.AUTHENTICATION_RATE_LIMIT
     scope = "authentication"
 
     def get_cache_key(self, request, view):
@@ -150,15 +151,15 @@ class _AdminWebAuthnThrottle(AnonRateThrottle):
 
 
 class AdminWebAuthnOptionsThrottle(_AdminWebAuthnThrottle):
-    rate = os.environ.get("ADMIN_WEBAUTHN_OPTIONS_RATE", "10/minute")
+    rate = settings.ADMIN_WEBAUTHN_OPTIONS_RATE
     scope = "admin_webauthn_options"
 
 
 class AdminWebAuthnVerifyThrottle(_AdminWebAuthnThrottle):
-    rate = os.environ.get("ADMIN_WEBAUTHN_VERIFY_RATE", "10/minute")
+    rate = settings.ADMIN_WEBAUTHN_VERIFY_RATE
     scope = "admin_webauthn_verify"
 
 
 class AdminWebAuthnRegisterThrottle(_AdminWebAuthnThrottle):
-    rate = os.environ.get("ADMIN_WEBAUTHN_REGISTER_RATE", "10/minute")
+    rate = settings.ADMIN_WEBAUTHN_REGISTER_RATE
     scope = "admin_webauthn_register"
