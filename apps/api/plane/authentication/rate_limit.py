@@ -252,6 +252,8 @@ def throttle_session_password(field):
                 self.throttled(request, account_throttle.session_password_rate()[1])
             return method(self, request, *args, **kwargs)
 
+        # The inventory checks that the handler reads this field.
+        wrapper.password_field = field
         return _mark_gate(wrapper, "session")
 
     return decorator

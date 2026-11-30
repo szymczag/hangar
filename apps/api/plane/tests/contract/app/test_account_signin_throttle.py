@@ -203,8 +203,9 @@ def test_each_code_generation_route_refuses_once_the_magic_budget_is_spent(
     assert refused.status_code == 429
     assert refused.json() == expected.json()
     assert refused.json()["error_message"] == "RATE_LIMIT_EXCEEDED"
-    # The wait is the per-address window, not derived from the account's history.
-    assert refused.headers.get("Retry-After") == expected.headers.get("Retry-After") == "60"
+    # The wait is the whole per-address window (60 seconds for 1000/minute), a
+    # constant: never derived from the account's history or from timing.
+    assert refused.headers.get("Retry-After") == str(AuthenticationThrottle().duration) == "60"
 
 
 @pytest.mark.contract

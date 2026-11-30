@@ -52,6 +52,18 @@ def generate_password_token(user):
     return uidb64, token
 
 
+def _user_from_uid(uidb64):
+    """Fork (see FORK.md): the account a reset link names, or None.
+
+    Every uid that does not name an account -- not base64, not UTF-8, not a
+    UUID, or no such user -- gets the same answer as a bad token.
+    """
+    try:
+        return User.objects.filter(id=smart_str(urlsafe_base64_decode(uidb64))).first()
+    except (ValueError, TypeError, OverflowError, ValidationError):
+        return None
+
+
 class ForgotPasswordEndpoint(APIView):
     permission_classes = [AllowAny]
 
@@ -115,10 +127,8 @@ class ResetPasswordEndpoint(View):
     def post(self, request, uidb64, token):
         try:
             # Decode the id from the uidb64
-            try:
-                id = smart_str(urlsafe_base64_decode(uidb64))
-                user = User.objects.get(id=id)
-            except (ValueError, User.DoesNotExist):
+            user = _user_from_uid(uidb64)
+            if user is None:
                 exc = AuthenticationException(
                     error_code=AUTHENTICATION_ERROR_CODES["INVALID_PASSWORD_TOKEN"],
                     error_message="INVALID_PASSWORD_TOKEN",

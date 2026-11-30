@@ -40,7 +40,8 @@ Rules:
 - The count is a sliding window kept by one Lua script (prune, count, add,
   expire), so concurrent attempts cannot overrun it.
 - A successful sign-in does not clear a budget. ``manage.py
-  clear_signin_budget`` clears one email's budgets.
+  clear_signin_budget`` clears one email's budgets, and that account's
+  in-session budget.
 """
 
 # Python imports
@@ -161,6 +162,11 @@ def spend_session_password(user_id):
     """Record one in-session password check for ``user_id``; False when the budget is spent."""
     limit, window = session_password_rate()
     return _spend_key(session_password_key(user_id), limit, window)
+
+
+def clear_session_password(user_id):
+    """Delete the in-session password budget of ``user_id``; returns how many keys existed."""
+    return int(redis_instance().delete(session_password_key(user_id)))
 
 
 def clear(identifier, budgets=tuple(BUDGETS)):

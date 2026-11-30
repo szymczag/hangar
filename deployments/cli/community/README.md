@@ -401,7 +401,9 @@ submitted email, counted and refused alike whether the account exists or not
 (default `10/minute`) for new passwords set from a reset link, per client
 address; and `SESSION_PASSWORD_RATE_LIMIT` (default `10/hour`) for confirmations
 of the current password per signed-in account, such as a password change or
-adding an email encryption key.
+adding an email encryption key. A reset link is not limited by that last budget,
+and the new password ends the account's other sessions;
+`clear_signin_budget <email> --scope session` also clears it.
 
 Restart the services after changing these values.
 

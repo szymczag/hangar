@@ -13,6 +13,7 @@
   in-session budget before the password is checked, wherever it comes from.
 """
 
+import io
 import uuid
 from contextlib import contextmanager
 from io import StringIO
@@ -23,7 +24,7 @@ import pytest
 from django.conf import settings
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core.cache import cache
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.test import Client, override_settings
 from django.utils.encoding import smart_bytes
 from django.utils.http import urlsafe_base64_encode
@@ -32,6 +33,9 @@ from rest_framework.test import APIClient
 from plane.authentication import account_throttle
 from plane.authentication.rate_limit import AuthenticationThrottle, PasswordResetThrottle
 from plane.db.models import Profile, User
+from plane.ext.auth.sessions import mint_app_session
+from plane.license.models import InstanceAdmin
+from plane.tests.support.admin_session import authenticate_admin
 from plane.settings.redis import redis_instance
 from plane.tests.contract.app import test_google_auth as _google_auth
 from plane.tests.contract.app.test_account_signin_throttle import _clear_budgets, _fresh_address
@@ -51,6 +55,10 @@ RESET_URLS = {
 SIGN_IN_URL = "/auth/sign-in/"
 CHANGE_URL = "/auth/change-password/"
 KEY_URL = "/api/users/me/email-security/keys/{key_id}/"
+UPLOAD_URL = "/api/users/me/email-security/keys/"
+LINK_URL = "/api/instances/identity-import/link-authorizations/"
+IMPORT_URL = "/api/instances/identity-import/"
+ISSUER = "https://accounts.google.com"
 
 
 @pytest.fixture(autouse=True)
@@ -131,10 +139,24 @@ def test_each_forgot_route_refuses_once_the_reset_budget_is_spent(setup_instance
 
     assert [response.status_code for response in allowed] == [200, 200]
     assert refused.status_code == 429
-    # Same body and wait as the per-address refusal.
+    # Same body as the per-address refusal.
     assert refused.json() == expected.json()
     assert refused.json()["error_message"] == "RATE_LIMIT_EXCEEDED"
-    assert refused.headers.get("Retry-After") == expected.headers.get("Retry-After") == "60"
+    # Retry-After is the whole per-address window: 60 seconds for /minute.
+    assert refused.headers.get("Retry-After") == "60"
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+@pytest.mark.parametrize("address,seconds", [("1000/minute", "60"), ("1000/hour", "3600"), ("1000/day", "86400")])
+def test_the_refusals_retry_after_is_the_per_address_period(setup_instance, known_user, mail, address, seconds):
+    """A constant: the per-address period, whatever the reset window or the account's history."""
+    with _rates(reset="1/day", address=address):
+        _forgot(FORGOT_URLS[0], KNOWN)
+        refused = _forgot(FORGOT_URLS[0], KNOWN)
+
+    assert refused.status_code == 429
+    assert refused.headers["Retry-After"] == seconds
 
 
 @pytest.mark.contract
@@ -446,3 +468,225 @@ class TestSessionWindow:
             assert account_throttle.session_password_rate() == (7, 86400)
         with override_settings(ACCOUNT_RESET_RATE_LIMIT="3/minute"):
             assert account_throttle.budget_rate("reset") == (3, 60)
+
+
+# -- Every in-session handler: over budget is refused before the check --------
+
+
+@pytest.fixture
+def admin(setup_instance, known_user):
+    InstanceAdmin.objects.create(instance=setup_instance, user=known_user, role=20)
+    return known_user
+
+
+def _csv():
+    upload = io.BytesIO(b"email,subject,subject_format\nperson@corp.com,sub-1,\n")
+    upload.name = "mappings.csv"
+    return upload
+
+
+def _change_request(user):
+    return _change(_session(user))
+
+
+def _upload_request(user):
+    return _session(user).post(
+        UPLOAD_URL, {"certificate": "not-a-certificate", "password": "wrong-password"}, format="json"
+    )
+
+
+def _removal_request(user):
+    return _session(user).delete(KEY_URL.format(key_id=uuid.uuid4()), {"password": "wrong-password"}, format="json")
+
+
+def _link_request(user):
+    client = APIClient()
+    authenticate_admin(client, user)
+    return client.post(
+        LINK_URL,
+        {"provider": "google", "issuer": ISSUER, "emails": "person@corp.com", "confirm": "true", "password": "wrong"},
+        format="json",
+    )
+
+
+def _import_request(user):
+    client = APIClient()
+    authenticate_admin(client, user)
+    return client.post(
+        IMPORT_URL,
+        {"file": _csv(), "provider": "google", "issuer": ISSUER, "confirm": "true", "grant": "x", "password": "wrong"},
+        format="multipart",
+    )
+
+
+# Every handler in the inventory's SESSION_EXPECTED, by the request that reaches it.
+SESSION_HANDLERS = {
+    "ChangePasswordEndpoint.post": _change_request,
+    "EmailSecurityKeyUploadEndpoint.post": _upload_request,
+    "EmailSecurityKeyEndpoint.delete": _removal_request,
+    "InstanceLinkAuthorizationEndpoint.post": _link_request,
+    "InstanceIdentityImportEndpoint.post": _import_request,
+}
+
+
+def test_every_inventoried_session_handler_has_a_case_here():
+    from plane.tests.unit.authentication.test_signin_budget_inventory import SESSION_EXPECTED
+
+    assert {f"{dotted.rsplit('.', 1)[1]}.{method}" for dotted, method in SESSION_EXPECTED} == set(SESSION_HANDLERS)
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+@pytest.mark.parametrize("handler", sorted(SESSION_HANDLERS))
+def test_over_budget_is_refused_and_never_reaches_check_password(admin, handler):
+    send = SESSION_HANDLERS[handler]
+    with _rates(session="2/hour"):
+        for _ in range(2):
+            assert account_throttle.spend_session_password(admin.id)
+        with patch.object(User, "check_password", autospec=True, return_value=False) as check:
+            refused = send(admin)
+
+    assert refused.status_code == 429, refused.content
+    assert refused.json()["error_message"] == "RATE_LIMIT_EXCEEDED"
+    assert refused.headers["Retry-After"] == "3600"
+    assert check.call_count == 0
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+@pytest.mark.parametrize("handler", sorted(SESSION_HANDLERS))
+def test_within_budget_the_request_spends_one_unit(admin, handler):
+    send = SESSION_HANDLERS[handler]
+    with _rates(session="2/hour"):
+        response = send(admin)
+
+    assert response.status_code != 429, response.content
+    assert redis_instance().zcard(account_throttle.session_password_key(admin.id)) == 1
+
+
+# -- Reset links that name no account ---------------------------------------
+
+
+def _uid(raw):
+    return urlsafe_base64_encode(raw)
+
+
+BAD_LINKS = {
+    "not base64": ("@@@@", "bad-token"),
+    "not utf-8": (_uid(b"\xff\xfe\xfd"), "bad-token"),
+    "not a uuid": (_uid(b"not-a-uuid"), "bad-token"),
+    "unknown user": (_uid(str(uuid.uuid4()).encode()), "bad-token"),
+}
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+@pytest.mark.parametrize("case", sorted([*BAD_LINKS, "bad token"]))
+@pytest.mark.parametrize("url,page", sorted(RESET_URLS.items()))
+def test_every_unusable_link_gets_the_invalid_token_redirect(known_user, url, page, case):
+    if case == "bad token":
+        uidb64, token = _uid(str(known_user.id).encode()), "bad-token"
+    else:
+        uidb64, token = BAD_LINKS[case]
+    with _rates():
+        response = Client().post(url.format(uidb64=uidb64, token=token), {"password": "Tr0ub4dor&3-quite-long-reset"})
+
+    assert response.status_code == 302
+    assert _query(response)["error_code"] == [INVALID_TOKEN]
+    assert urlsplit(response["Location"]).path.endswith(page)
+
+
+# -- Recovering from a spent in-session budget ------------------------------
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_a_reset_link_still_works_while_the_session_budget_is_spent_and_ends_other_sessions(known_user):
+    stolen = Client()
+    stolen.cookies[settings.SESSION_COOKIE_NAME] = mint_app_session(known_user)
+    assert stolen.get("/api/users/me/").status_code == 200
+
+    url = next(iter(RESET_URLS))
+    token = PasswordResetTokenGenerator().make_token(known_user)
+    with _rates(session="1/hour"):
+        account_throttle.spend_session_password(known_user.id)
+        assert _change(_session(known_user)).status_code == 429
+        reset = _reset_post(url, known_user, token, "203.0.113.70")
+
+    assert "error_code" not in _query(reset)
+    # The new password ends every other session, the one that spent the budget included.
+    assert stolen.get("/api/users/me/").status_code in (401, 403)
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestClearSessionBudget:
+    @pytest.fixture(autouse=True)
+    def api_secret_key(self, monkeypatch):
+        monkeypatch.setenv("SECRET_KEY", settings.SECRET_KEY)
+
+    def _spent(self, user):
+        with _rates(session="1/hour"):
+            account_throttle.spend_session_password(user.id)
+            assert not account_throttle.spend_session_password(user.id)
+
+    def _exists(self, user):
+        return bool(redis_instance().exists(account_throttle.session_password_key(user.id)))
+
+    def test_clears_it_by_the_accounts_email(self, known_user):
+        self._spent(known_user)
+        out = StringIO()
+
+        call_command("clear_signin_budget", f" {KNOWN.upper()} ", "--scope", "session", stdout=out)
+
+        assert not self._exists(known_user)
+        assert "Cleared 1" in out.getvalue()
+
+    def test_clears_it_by_user_id(self, known_user):
+        self._spent(known_user)
+
+        call_command("clear_signin_budget", "--scope", "session", "--user-id", str(known_user.id), stdout=StringIO())
+
+        assert not self._exists(known_user)
+
+    def test_all_clears_it_with_the_email_budgets(self, known_user):
+        self._spent(known_user)
+        with _rates():
+            account_throttle.spend("reset", KNOWN)
+
+        call_command("clear_signin_budget", KNOWN, stdout=StringIO())
+
+        assert not self._exists(known_user)
+        ident = account_throttle.account_ident(KNOWN)
+        assert not redis_instance().exists(account_throttle.budget_key("reset", ident))
+
+    def test_session_scope_leaves_the_email_budgets(self, known_user):
+        self._spent(known_user)
+        with _rates():
+            account_throttle.spend("reset", KNOWN)
+
+        call_command("clear_signin_budget", KNOWN, "--scope", "session", stdout=StringIO())
+
+        ident = account_throttle.account_ident(KNOWN)
+        assert redis_instance().exists(account_throttle.budget_key("reset", ident))
+
+    def test_another_accounts_budget_is_untouched(self, known_user):
+        other = User.objects.create(email="reset-other2@plane.so", username=uuid.uuid4().hex)
+        self._spent(known_user)
+        self._spent(other)
+
+        call_command("clear_signin_budget", KNOWN, "--scope", "session", stdout=StringIO())
+
+        assert self._exists(other)
+
+    def test_refuses_an_email_with_no_account(self):
+        with pytest.raises(CommandError, match="No account"):
+            call_command("clear_signin_budget", UNKNOWN, "--scope", "session", stdout=StringIO())
+
+    def test_refuses_a_malformed_user_id(self):
+        with pytest.raises(CommandError, match="not an account id"):
+            call_command("clear_signin_budget", "--scope", "session", "--user-id", "nope", stdout=StringIO())
+
+    def test_user_id_is_only_for_the_session_scope(self, known_user):
+        with pytest.raises(CommandError, match="only used with --scope session"):
+            call_command("clear_signin_budget", KNOWN, "--user-id", str(known_user.id), stdout=StringIO())

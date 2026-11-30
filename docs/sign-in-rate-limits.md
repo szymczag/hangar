@@ -110,13 +110,19 @@ checked:
   reach a password check.
 - A correct password spends a unit too, and does not clear the budget.
 - A refusal is `429` with error code `5900` (`RATE_LIMIT_EXCEEDED`) and a
-  `Retry-After` equal to the budget's window.
+  `Retry-After` equal to the whole window of `SESSION_PASSWORD_RATE_LIMIT` in
+  seconds (`3600` with the default `10/hour`). It is a constant, not the time
+  until the oldest attempt ages out: an attempt may be allowed earlier.
 - The count uses the same atomic sliding window as the account budgets. The
   key holds the account id, not the email.
 - Password change also keeps its per-address limit (`AUTHENTICATION_RATE_LIMIT`).
 
-The budget recovers as attempts age out; `clear_signin_budget` does not clear
-it.
+Only someone holding a signed-in session of the account can spend this budget:
+the account holder, or whoever has taken one of its sessions. The way out does
+not depend on it: a reset link (requested from the sign-in page) is not limited
+by this budget, and setting a new password ends every other session of the
+account, the one spending the budget included. The budget also recovers as
+attempts age out, and `clear_signin_budget --scope session` clears it (below).
 
 ## How the budgets behave
 
@@ -139,11 +145,19 @@ it.
 - **Unknown emails count the same as known ones.** An email that has no account
   spends budget exactly as one that has, and is refused at the same point. The
   budgets therefore say nothing about whether an account exists.
-- **A refusal looks like the per-address refusal.** The JSON route answers `429`
-  with error code `5900` (`RATE_LIMIT_EXCEEDED`) and a `Retry-After` equal to
-  the per-address window, whatever the account's history; the form routes
-  redirect back to the sign-in page with the same code. The sign-in screens show
-  "Please try again later".
+- **A refusal looks like the per-address refusal.** The JSON routes (magic-code
+  generation and the forgotten-password request) answer `429` with error code
+  `5900` (`RATE_LIMIT_EXCEEDED`), the same body as the per-address refusal; the
+  form routes redirect back to the sign-in page with the same code. The sign-in
+  screens show "Please try again later".
+- **`Retry-After` is the whole per-address period.** A per-email refusal sends
+  `Retry-After` equal to the period of `AUTHENTICATION_RATE_LIMIT` in seconds:
+  `60` with the default `10/minute` (`3600` for an `/hour` rate, `86400` for
+  `/day`). It is a constant. It is not derived from the email's attempts, their
+  age or the budget's window, so it says nothing about the account, whether it
+  exists, or how far its budget is spent. A client that retries after it may
+  still be refused while the budget stays spent. (The per-address refusal itself
+  sends the time left in the address's window, which is at most this value.)
 - **A request the per-address limit refuses spends nothing of a budget.** One a
   budget refuses has still spent its per-address unit.
 - **A successful sign-in does not clear a budget.** Clearing it would let
@@ -159,21 +173,115 @@ it.
 
 ## The cost: budgets others can spend
 
-Because a budget does not depend on who is asking, anyone who knows an email
-address can spend it. While the password budget is spent, password sign-in for
-that account is refused from every address; magic codes and God Mode are
-unaffected. While the magic-code budget is spent, magic-code sign-in is refused;
-passwords still work. While the forgotten-password budget is spent, no reset
-email can be requested for that address; sign-in is unaffected. Sessions already signed in are unaffected, and so are
-OAuth, OIDC and SAML sign-in.
+A budget that does not depend on who is asking can be spent by someone other
+than the account holder. For each one, this is what such a party can block,
+what the account holder can still do, how to recover, and why it is built that
+way. Sessions already signed in are unaffected by every budget except the
+in-session one, and OAuth, OIDC and SAML sign-in are unaffected by all of them.
 
-There is no exemption for a browser that signed in before: a spent budget
-refuses every attempt for that email, from every browser, until it recovers or
-is cleared.
+**Passwords** (`ACCOUNT_SIGNIN_RATE_LIMIT`): spent by anyone who knows the
+email.
 
-A refusal lasts as long as someone keeps spending the budget, not one window: a
-window only ends after the attempts in it age out, and someone who sends a new
-attempt as each one ages out keeps the budget spent indefinitely.
+- Blocks: password sign-in and sign-up for that email, in the app and on
+  published boards, from every address.
+- Still works: magic-code sign-in, OAuth, OIDC and SAML, and sessions already
+  signed in. God Mode is not affected.
+- Recovery: wait for the attempts to age out, or
+  `clear_signin_budget <email> --scope account`. A password reset does not end
+  this lockout: the new password is refused the same way until the budget
+  recovers.
+- Decision: one email's guessing rate is bounded wherever the attempts come
+  from. Passwords and magic codes have separate budgets, so one outside party
+  cannot close both.
+
+**Magic codes** (`ACCOUNT_MAGIC_RATE_LIMIT`): spent by anyone who knows the
+email.
+
+- Blocks: requesting and using magic codes for that email, in the app and on
+  published boards.
+- Still works: password sign-in, OAuth, OIDC and SAML.
+- Recovery: wait, or `clear_signin_budget <email> --scope magic`.
+- Decision: the per-code caps allow many checks over the hour, and this budget
+  bounds them. It is separate from the password budget for the same reason as
+  above.
+
+**God Mode** (`ADMIN_SIGNIN_RATE_LIMIT`): spent by anyone who can reach the
+console sign-in and knows an administrator's email.
+
+- Blocks: God Mode sign-in for that email.
+- Still works: sign-in to the app (the app never spends or checks this
+  budget), and console sessions already signed in.
+- Recovery: `clear_signin_budget <email> --scope admin`, together with the
+  network restriction below.
+- Decision: the console holds instance-wide settings, so its guessing rate is
+  the lowest. Its own budget means a lockout of the app cannot lock the
+  console.
+
+**Forgotten password** (`ACCOUNT_RESET_RATE_LIMIT`): spent by anyone who knows
+the email.
+
+- Blocks: requesting further reset emails for that address.
+- What the spending does: every allowed request, including one made by someone
+  else, mails a reset link to the account's own inbox. Each link stays valid for
+  one hour (`PASSWORD_RESET_TIMEOUT`, 3600 seconds), or until the password
+  changes.
+- Still works: every way of signing in.
+- Recovery: a refused account holder should use the latest reset email already
+  in the inbox. It is the link with the most time left, and it works whoever
+  asked for it. The budget otherwise recovers as requests age out, or with
+  `clear_signin_budget <email> --scope reset`.
+- Decision: the budget bounds the mail one inbox can be sent and the reset links
+  in circulation for it. Someone else who spends it cannot read the links it
+  sends.
+
+**In-session password** (`SESSION_PASSWORD_RATE_LIMIT`): spent only from a
+signed-in session of the account, by its holder or by whoever has taken one of
+its sessions.
+
+- Blocks: password change, adding or removing an email encryption key, and the
+  God Mode account-linking and identity-import confirmations for that account.
+- Still works: everything else in the session, signing in, and the reset link.
+- Recovery: reset the password with a reset link. The link is not limited by
+  this budget, and the new password ends every other session of the account,
+  the one spending the budget included. The budget also recovers as attempts
+  age out, or with `clear_signin_budget <email> --scope session` (or
+  `--user-id <id>`).
+- Decision: a taken session can try the current password no faster than the
+  sign-in form allows, and the holder's way out does not depend on this
+  budget.
+
+**Reset-link submissions** (`PASSWORD_RESET_RATE_LIMIT`): per client address,
+spent by anyone sharing that address.
+
+- Blocks: setting a password from a reset link from that address for the rest
+  of the window.
+- Still works: the same link from another address, or after the window.
+- Recovery: one window (a minute with the default).
+- Decision: reset links cannot be guessed, so this is defence in depth. It has
+  its own scope so that it never touches the sign-in limit.
+
+### No exemption for a known device
+
+Hangar does not let a browser that signed in before bypass a spent budget:
+
+- The exemption would be a bearer credential. Whoever copies it gets past the
+  budget, so it would need its own budget, and the budgets are what it exists
+  to bypass.
+- It would have to be bound to the account, and revoked when the password
+  changes or the sessions end. Every sign-in surface would have to issue and
+  honour it the same way: password, magic code, OAuth, OIDC, SAML, published
+  boards and God Mode.
+- A browser without it is still locked out: a new device, cleared cookies, or a
+  private window. So it would not replace the recovery paths above.
+- The cases it would help have another way in. Magic codes still work while
+  the password budget is spent, the reset link works while the in-session
+  budget is spent, and the command clears any budget.
+
+### How long a refusal lasts
+
+A refusal lasts as long as someone keeps spending the budget, not one window.
+A window only ends after the attempts in it age out, and someone who sends a
+new attempt as each one ages out keeps the budget spent indefinitely.
 
 The God Mode budget is the costly one: anyone who can reach the God Mode
 sign-in and knows an administrator's email can keep the console's sign-in
@@ -223,11 +331,19 @@ python manage.py clear_signin_budget admin@example.com --scope admin
 ```
 
 `--scope` is `account` (passwords), `magic`, `admin` (God Mode), `reset`
-(forgotten password) or `all`, the default. It refuses to run, with a non-zero exit, when `SECRET_KEY` is not set
+(forgotten password), `session` (in-session password checks) or `all`, the
+default. `session` finds the account by its email; give `--user-id <id>`
+instead of the email to name the account directly. `all` also clears the
+in-session budget when the email belongs to an account. It refuses to run, with a non-zero exit, when `SECRET_KEY` is not set
 in its environment. When it finds no budget for the email it says so ("No
 budget found for this email under this SECRET_KEY") instead of reporting
 success: either the email has no spent budget, or the command is not running
 with the API's `SECRET_KEY`.
+
+```sh
+python manage.py clear_signin_budget person@example.com --scope session
+python manage.py clear_signin_budget --scope session --user-id 7f2c0d8e-0c1b-4f36-9a51-2b0f6c1d9e43
+```
 
 This is the recovery path when an administrator is locked out of God Mode. It
 gives temporary relief only; see above for keeping the lockout from coming
