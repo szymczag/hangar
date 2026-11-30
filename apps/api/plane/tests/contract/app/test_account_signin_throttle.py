@@ -537,15 +537,25 @@ class TestWindow:
 
     @pytest.mark.parametrize("budget", sorted(account_throttle.BUDGETS))
     def test_an_attempt_older_than_the_window_no_longer_counts(self, budget):
+        """The window slides: an aged-out attempt is pruned while the key lives on.
+
+        At 2/second, attempts at t and t+0.6 fill the window, and the second
+        keeps the key alive past t+1. At t+1.2 only the first has aged out, so
+        the attempt is allowed only because it was pruned.
+        """
         setting = account_throttle.BUDGETS[budget][1]
         key = account_throttle.budget_key(budget, account_throttle.account_ident(KNOWN))
-        with override_settings(**{setting: "1/second"}):
+        ri = redis_instance()
+        with override_settings(**{setting: "2/second"}):
+            assert account_throttle.spend(budget, KNOWN)
+            time.sleep(0.6)
             assert account_throttle.spend(budget, KNOWN)
             assert not account_throttle.spend(budget, KNOWN)
-            time.sleep(1.2)
+            time.sleep(0.6)
+            assert ri.exists(key), "the later attempt must keep the key alive"
             assert account_throttle.spend(budget, KNOWN)
-        # Only the fresh attempt is left in the window.
-        assert redis_instance().zcard(key) == 1
+        # The aged-out attempt is gone; the t+0.6 and t+1.2 attempts remain.
+        assert ri.zcard(key) == 2
 
 
 @pytest.mark.unit

@@ -139,6 +139,19 @@ administrators use, for these paths:
 - `/api/instances/admins/` (its sign-in, sign-up, sign-out and second-factor
   endpoints).
 
+A restriction only holds if a client cannot get around it:
+
+- **Match an address the client cannot set.** Use the TCP peer address of the
+  connection the restricting proxy receives (`remote_ip` in Caddy, not
+  `client_ip`). Match a forwarded address (`X-Forwarded-For`, `client_ip`) only
+  when that proxy accepts forwarded headers solely from the real proxies in
+  front of it; for the bundled Caddy that means `TRUSTED_PROXIES` lists exactly
+  those proxies, not its default `0.0.0.0/0`.
+- **Match the decoded, normalised path.** Apply the rule to the path prefix after
+  percent-decoding and normalisation (dot segments and repeated slashes
+  resolved), the form the application routes on, so that no other spelling of
+  `/god-mode/` or `/api/instances/admins/` reaches the application unmatched.
+
 Requiring a security key for God Mode, which is the default (see
 [god-mode-second-factor.md](god-mode-second-factor.md)), limits what a guessed
 password is worth, but it does not stop a lockout.

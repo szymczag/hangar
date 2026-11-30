@@ -7,10 +7,11 @@
 Walks the URL resolver. For every HTTP method handler of every view a caller
 without a session can reach, it looks for a password check (``check_password``,
 ``EmailProvider``) or a magic-code check (``MagicCodeProvider``) in the handler
-or in the view's other methods, and requires the per-account budget that fits it
-(FORK.md row 223). The budget is read from the ``signin_budget`` marker that
-only the gating decorators in plane.authentication.rate_limit set on the handler
-they gate, not from the source text. A view is allowlisted only with a reason.
+or in any other method of any class in the view's MRO, and requires the
+per-account budget that fits it (FORK.md row 223). The budget is read from the
+``signin_budget`` marker that only the gating decorators in
+plane.authentication.rate_limit set on the handler they gate, not from the
+source text. A view is allowlisted only with a reason.
 """
 
 import inspect
@@ -98,14 +99,17 @@ def _handler_findings():
         if not _reachable_without_session(view):
             continue
         handlers = {m: getattr(view, m) for m in view.http_method_names if m != "options" and hasattr(view, m)}
+        # Every method of every class in the view's MRO, inherited ones included,
+        # except the handlers themselves (checked one by one below).
         helper_source = ""
-        for attribute, member in inspect.getmembers(view, inspect.isfunction):
-            if attribute in handlers or not member.__module__ == view.__module__:
-                continue
-            try:
-                helper_source += inspect.getsource(member)
-            except (OSError, TypeError):
-                pass
+        for klass in view.__mro__:
+            for attribute, member in vars(klass).items():
+                if attribute in handlers or not inspect.isfunction(member):
+                    continue
+                try:
+                    helper_source += inspect.getsource(inspect.unwrap(member))
+                except (OSError, TypeError):
+                    pass
         helper_kinds = _kinds(helper_source)
         for method, handler in handlers.items():
             try:

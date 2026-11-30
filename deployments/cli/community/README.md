@@ -387,7 +387,9 @@ docker compose exec api python manage.py clear_signin_budget admin@example.com -
 Clearing is temporary relief while someone keeps trying: to keep a God Mode
 lockout from returning, allow only your administrators' networks to reach
 `/god-mode/` and `/api/instances/admins/` in the proxy or firewall in front of
-Hangar. The per-IP limit is only as good as `NUM_PROXIES`: while it is empty the API
+Hangar. Match the TCP peer address (`remote_ip` in Caddy), or a forwarded address
+only when `TRUSTED_PROXIES` lists exactly the real proxies, and match the
+decoded, normalised path prefix. The per-IP limit is only as good as `NUM_PROXIES`: while it is empty the API
 logs a `SECURITY:` warning at startup. See
 [docs/sign-in-rate-limits.md](../../../docs/sign-in-rate-limits.md) for the rules
 and the cost of a per-account budget.
