@@ -120,6 +120,9 @@
       "label": "從集合中移除",
       "success_message": "頁面已從集合中移除。",
       "error_message": "無法將頁面從集合中移除。請再試一次。"
+    },
+    "duplicate": {
+      "too_many_images": "此頁面包含的圖片超過一次可複製的數量。請聯絡管理員提高上傳限制，或刪除部分圖片。"
     }
   },
   "page_content_limit_banner": {

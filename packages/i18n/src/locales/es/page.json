@@ -120,6 +120,9 @@
       "label": "Quitar de la colección",
       "success_message": "Página quitada de la colección.",
       "error_message": "No se pudo quitar la página de la colección. Inténtalo de nuevo."
+    },
+    "duplicate": {
+      "too_many_images": "Esta página tiene más imágenes de las que se pueden copiar a la vez. Pida a un administrador que aumente el límite de carga o elimine algunas imágenes."
     }
   },
   "page_content_limit_banner": {

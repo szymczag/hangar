@@ -120,6 +120,9 @@
       "label": "Rimuovi dalla raccolta",
       "success_message": "Pagina rimossa dalla raccolta.",
       "error_message": "Non è stato possibile rimuovere la pagina dalla raccolta. Riprova."
+    },
+    "duplicate": {
+      "too_many_images": "Questa pagina contiene più immagini di quante se ne possano copiare in una volta. Chieda a un amministratore di aumentare il limite di caricamento oppure rimuova alcune immagini."
     }
   },
   "page_content_limit_banner": {

@@ -389,6 +389,27 @@ if _num_proxies_raw:
         raise ImproperlyConfigured("NUM_PROXIES must be empty or an integer from 0 to 10")
     REST_FRAMEWORK["NUM_PROXIES"] = int(_num_proxies_raw)
 
+
+def warn_if_num_proxies_unset():
+    """Fork (see FORK.md row 223): name the sign-in exposure of an unset NUM_PROXIES.
+
+    plane.settings.production calls this once at startup. An invalid value has
+    already stopped startup above; this changes nothing, because the right value
+    depends on the proxies in front of the deployment and a wrong one would key
+    every client on one proxy's address.
+    """
+    if _num_proxies_raw:
+        return
+    _logger.warning(
+        "SECURITY: NUM_PROXIES is not set, so per-address rate limits, sign-in "
+        "included (AUTHENTICATION_RATE_LIMIT), read the client address from a "
+        "header the client can write; only the per-account sign-in limit "
+        "(ACCOUNT_SIGNIN_RATE_LIMIT) then bounds password and magic-code attempts. "
+        "Set NUM_PROXIES to the number of proxies in front of the API. "
+        "See docs/sign-in-rate-limits.md in the Hangar repository."
+    )
+
+
 # API key throttle rate (DRF SimpleRateThrottle format, e.g. "60/minute")
 API_KEY_RATE_LIMIT = _rate_setting("API_KEY_RATE_LIMIT", "60/minute")
 
@@ -427,6 +448,10 @@ else:
     CORS_ALLOW_ALL_ORIGINS = True
 
 CORS_ALLOW_HEADERS = [*default_headers, "X-API-Key"]
+# A cross-origin client can read only safelisted response headers. The web app
+# reads Retry-After on a 429 to tell an upload that has to wait from one too
+# large for the upload budget.
+CORS_EXPOSE_HEADERS = ["Retry-After"]
 
 # Application Settings
 WSGI_APPLICATION = "plane.wsgi.application"

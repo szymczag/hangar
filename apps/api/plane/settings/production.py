@@ -4,7 +4,6 @@
 
 """Production settings"""
 
-import logging
 import os
 
 from .common import *  # noqa
@@ -141,16 +140,5 @@ LOGGING = {
 }
 
 # Fork (see FORK.md): say at startup when the per-address sign-in limit can be
-# sidestepped. Without NUM_PROXIES, DRF reads the client address from the whole
-# X-Forwarded-For header, which the client can write. Nothing changes here: the
-# right value depends on the proxies in front of this deployment, and a wrong
-# one would key every client on one proxy's address.
-if REST_FRAMEWORK.get("NUM_PROXIES") is None:  # noqa: F405
-    logging.getLogger("plane.security").warning(
-        "SECURITY: NUM_PROXIES is not set, so per-address rate limits, sign-in "
-        "included (AUTHENTICATION_RATE_LIMIT), read the client address from a "
-        "header the client can write; only the per-account sign-in limit "
-        "(ACCOUNT_SIGNIN_RATE_LIMIT) then bounds password and magic-code attempts. "
-        "Set NUM_PROXIES to the number of proxies in front of the API. "
-        "See docs/sign-in-rate-limits.md in the Hangar repository."
-    )
+# sidestepped. The check sits beside the NUM_PROXIES validation in common.py.
+warn_if_num_proxies_unset()  # noqa: F405
