@@ -17,12 +17,12 @@ from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.http import HttpResponseRedirect
-from django.utils.encoding import DjangoUnicodeDecodeError, smart_bytes, smart_str
-from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.encoding import DjangoUnicodeDecodeError, smart_str
+from django.utils.http import urlsafe_base64_decode
 from django.views import View
 
 # Module imports
-from plane.bgtasks.forgot_password_task import forgot_password
+from plane.bgtasks.forgot_password_task import log_reset_enqueue_failure, send_password_reset_email
 from plane.license.models import Instance
 from plane.db.models import User
 from plane.license.utils.instance_value import get_configuration_value
@@ -39,17 +39,7 @@ from plane.authentication.rate_limit import (
     throttle_account_budget,
     throttle_reset_redirect,
 )
-from plane.authentication.utils.federated_password import (
-    federated_password_exception,
-    is_password_managed_by_provider,
-)
-
-
-def generate_password_token(user):
-    uidb64 = urlsafe_base64_encode(smart_bytes(user.id))
-    token = PasswordResetTokenGenerator().make_token(user)
-
-    return uidb64, token
+from plane.authentication.utils.password_reset import may_reset_password
 
 
 def _user_from_uid(uidb64):
@@ -103,18 +93,16 @@ class ForgotPasswordEndpoint(APIView):
             )
             return Response(exc.get_error_dict(), status=status.HTTP_400_BAD_REQUEST)
 
-        # Fork (see FORK.md): the answer is the same whether or not an account
-        # exists, so this form cannot be used to find out who has one.
-        user = User.objects.filter(email=email).first()
-        # Fork (see FORK.md): an account bound to an identity provider has no
-        # Hangar password, so no reset link is issued for it. The answer below
-        # stays the same, so this does not reveal which accounts are federated.
-        if user and not is_password_managed_by_provider(user):
-            # Get the reset token for user
-            uidb64, token = generate_password_token(user=user)
-            current_site = base_host(request=request, is_app=True)
-            # send the forgot password email
-            forgot_password.delay(user.first_name, user.email, uidb64, token, current_site)
+        # Fork (see FORK.md): the request does the same work for every valid
+        # email. It never looks the account up: it enqueues one task with the
+        # normalised email and the surface, and the task decides whether a link
+        # is sent. If the broker refuses the task, the failure is logged without
+        # the email and the answer is unchanged, so it cannot depend on the
+        # account either.
+        try:
+            send_password_reset_email.delay(email, "app")
+        except Exception as e:
+            log_reset_enqueue_failure(e)
         return Response(
             {"message": "Check your email to reset your password"},
             status=status.HTTP_200_OK,
@@ -140,8 +128,14 @@ class ResetPasswordEndpoint(View):
                 )
                 return HttpResponseRedirect(url)
 
-            # check if the token is valid for the user
-            if not PasswordResetTokenGenerator().check_token(user, token):
+            # Fork (see FORK.md): the token first, then whether the account may
+            # reset its password at all, with one answer for both. An account
+            # that may not be sent a link (deactivated, service, federated) may
+            # not use one either, and gets the same answer as a bad link. Both
+            # checks run for every account the uid names.
+            token_valid = PasswordResetTokenGenerator().check_token(user, token)
+            eligible = may_reset_password(user)
+            if not (token_valid and eligible):
                 exc = AuthenticationException(
                     error_code=AUTHENTICATION_ERROR_CODES["INVALID_PASSWORD_TOKEN"],
                     error_message="INVALID_PASSWORD_TOKEN",
@@ -150,18 +144,6 @@ class ResetPasswordEndpoint(View):
                 url = urljoin(
                     base_host(request=request, is_app=True),
                     "accounts/reset-password?" + urlencode(params),
-                )
-                return HttpResponseRedirect(url)
-
-            # Fork (see FORK.md): a valid link is not enough for an account bound
-            # to an identity provider -- one may have been issued before the
-            # identity was linked. Checked after the token, so only the holder of
-            # a valid link learns that the account is federated.
-            if is_password_managed_by_provider(user):
-                exc = federated_password_exception()
-                url = urljoin(
-                    base_host(request=request, is_app=True),
-                    "accounts/reset-password?" + urlencode(exc.get_error_dict()),
                 )
                 return HttpResponseRedirect(url)
 

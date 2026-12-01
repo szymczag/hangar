@@ -271,6 +271,20 @@ the client identity; behind a proxy that appends to a client-supplied header, a
 client can then change its throttle identity by sending its own `X-Forwarded-For`. See the
 [configuration reference](configuration.md#client-ip-for-rate-limits).
 
+## Background tasks across an upgrade
+
+When a release's API enqueues a background task that the previous release's
+workers do not register, the workers are upgraded before the API: the current
+workers are stopped before `helm upgrade`, and the new ones start on the target
+image. The release that introduces `send_password_reset_email`, the
+forgotten-password email, is such a release. A worker older than the API
+discards the new task and logs the whole message, including the email address.
+[Workers before the API](operations.md#workers-before-the-api) gives the
+commands. A rollback from such a release has the reverse problem; see
+[Rolling back from a release that added a background task](operations.md#rolling-back-from-a-release-that-added-a-background-task). The compatibility task `forgot_password` stays registered until Hangar
+`0.10.0`, which removes it; upgrade through a release that has both before
+installing `0.10.0` or later.
+
 ## Release identity
 
 The product, chart, and Git identifiers are deliberately different:

@@ -92,7 +92,114 @@ decides which sign-in form to show, OAuth, OIDC and SAML sign-in (the identity
 provider checks the credentials) and the God Mode second-factor steps (they
 have their own limits).
 
+## Forgotten-password requests
+
+The forgotten-password request, in the app and on published boards, does the
+same work for every email. In order:
+
+1. The per-address limit (`AUTHENTICATION_RATE_LIMIT`).
+2. The per-email `reset` budget (`ACCOUNT_RESET_RATE_LIMIT`).
+3. The instance check: an instance that is not set up answers `400`
+   `INSTANCE_NOT_CONFIGURED`.
+4. The mail check: an instance without mail delivery answers `400`
+   `SMTP_NOT_CONFIGURED`.
+5. Email validation: an invalid email answers `400` `INVALID_EMAIL`.
+6. One background task, `send_password_reset_email`, is enqueued with the
+   trimmed, lowercased email and the surface (`app` or `space`), and the
+   request answers `200` with `Check your email to reset your password`.
+
+None of these steps reads the account. Steps 3 to 5 depend only on the instance
+and on the email's syntax. The answer -- status, body and headers -- and the
+enqueued call are the same for an email with an account and one without, for a
+federated account and for a deactivated one.
+
+The task looks the account up and decides whether it gets a reset link. Issuing
+a link and using one follow the same rule:
+
+- An account that exists, is not deactivated, is not a service account and is
+  not bound to an identity provider gets one email with a link. That includes
+  an account whose password was set automatically, such as one that signs in
+  with magic codes (the link is how it chooses a password), and a provisioned
+  account that has not signed in yet.
+- An account is deactivated when it is inactive and has a recorded sign-out
+  time, which deactivation always sets. Sign-in uses the same definition, so an
+  account that sign-in refuses as deactivated gets no link, and one that
+  sign-in would activate gets one.
+- An unknown email, a deactivated account, a service account and an account
+  bound to an identity provider get no email, and no reset token is created
+  for them.
+- The link's base URL comes from the instance settings for the surface
+  (`APP_BASE_URL` or `WEB_URL` for the app, `SPACE_BASE_URL` and
+  `SPACE_BASE_PATH` for published boards), never from the task message. A
+  message naming any other surface is dropped and logged without its content.
+- The link is valid for one hour (`PASSWORD_RESET_TIMEOUT`), or until the
+  password changes.
+- A retried task sends one email: the email's idempotency key is derived from
+  the task id and the account, not from the token, so a retry finds the
+  message the first attempt recorded.
+
+If the task cannot be enqueued, for example because the message broker is down,
+the request still answers `200` with the same body, for every email, and logs
+the failure by its exception type. While the broker is down, each request waits
+for the enqueue to give up (a few seconds), which the per-address and per-email
+limits bound. No reset email is sent while the broker is down; the person asking
+can request again once it is back.
+
+Neither the request nor the task writes the email to the log. A failure inside
+the task is logged by its exception type only, because a mail error can carry
+the recipient's address. The worker's log redacts task arguments from the
+lines it writes for a task it runs, and rewrites the lines its consumer writes
+for a message it cannot run -- an unregistered task name, an invalid or
+undecodable message, or one with no known destination -- to name only the task
+or the error type, without the message body, headers or delivery information.
+These redactions are in the worker of this release; an older worker does not
+have the second one.
+
+### Upgrading: workers before the API
+
+A release whose API enqueues a task name that the previous release's worker does
+not register is deployed workers first, then the API: no worker of the previous
+release may consume from the queue once the new API serves requests. The
+release that introduces `send_password_reset_email` is one. A worker older than
+the API discards a message for a task it does not know, so a reset request
+handled during that window sends no email, and the older worker writes the whole
+message, including the email, to its error log, because its consumer lines are
+not yet redacted.
+
+The safe sequence is to stop the old workers, then upgrade: messages wait in the
+broker, and the new workers consume them once they start. Background work is
+delayed for the length of the upgrade, not lost.
+
+- Docker Compose: `docker compose stop worker mail-worker import-worker` (the
+  ones that run), then pull and `docker compose up -d` as usual. The migrator
+  runs first and the workers start on the new image.
+- The all-in-one image runs the API and the workers in one container, so
+  replacing the container upgrades both together and needs no extra step.
+- Kubernetes: see
+  [Workers before the API](kubernetes/operations.md#workers-before-the-api).
+
+Rolling back from such a release has the reverse problem: the queue can still
+hold messages for the added task, which the older worker discards and logs
+whole. Before rolling back, stop the API and let the newer workers drain the
+queue. If messages for the added task remain, keep the older workers stopped
+until they have drained; older workers never drain them. Drain them with a
+worker of the newer release, or purge that task's messages; otherwise roll
+forward instead. The same applies after an automatic rollback of a failed
+upgrade if new API pods served requests before it: check the queue before the
+older workers run. For Kubernetes, see
+[Rolling back from a release that added a background task](kubernetes/operations.md#rolling-back-from-a-release-that-added-a-background-task).
+
+The earlier task, `forgot_password`, stays registered so that messages already
+queued when the new release is deployed are still delivered. It is removed in
+Hangar 0.10.0; upgrade through a release that has both before installing 0.10.0
+or later, so the queue drains first.
+
 ## Reset links
+
+A reset link works only for an account that may be sent one (see
+"Forgotten-password requests" above). A valid link for a deactivated, service
+or federated account gets the same answer as a bad link:
+`INVALID_PASSWORD_TOKEN`, and the password does not change.
 
 Setting a new password from a reset link is limited per client address
 (`PASSWORD_RESET_RATE_LIMIT`, default `10/minute`), in its own scope: finishing
@@ -175,7 +282,9 @@ attempts age out, and `clear_signin_budget --scope session` clears it (below).
   the command below.
 - **The forgotten-password answer does not depend on the account.** Known and
   unknown emails get the same answer while the budget lasts, spend it alike and
-  are refused alike, and a refused request sends no email.
+  are refused alike, and a refused request sends no email. An allowed request
+  enqueues the same task for every email and never reads the account (see
+  "Forgotten-password requests" above).
 
 ## The cost: budgets others can spend
 
@@ -228,7 +337,8 @@ the email.
 
 - Blocks: requesting further reset emails for that address.
 - What the spending does: every allowed request, including one made by someone
-  else, mails a reset link to the account's own inbox. Each link stays valid for
+  else, mails a reset link to the account's own inbox when the account can
+  receive one (see "Forgotten-password requests" above). Each link stays valid for
   one hour (`PASSWORD_RESET_TIMEOUT`, 3600 seconds), or until the password
   changes.
 - Still works: every way of signing in.

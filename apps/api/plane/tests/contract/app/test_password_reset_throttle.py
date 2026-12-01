@@ -36,6 +36,7 @@ from plane.db.models import Profile, User
 from plane.ext.auth.sessions import mint_app_session
 from plane.license.models import InstanceAdmin
 from plane.tests.support.admin_session import authenticate_admin
+from plane.tests.support.reset_mail import reset_mail
 from plane.settings.redis import redis_instance
 from plane.tests.contract.app import test_google_auth as _google_auth
 from plane.tests.contract.app.test_account_signin_throttle import _clear_budgets, _fresh_address
@@ -81,14 +82,9 @@ def known_user(db):
 
 @pytest.fixture
 def mail():
-    """Both forgot-password endpoints with mail delivery on and the send captured."""
-    with (
-        patch("plane.authentication.views.app.password_management.is_email_delivery_configured", return_value=True),
-        patch("plane.authentication.views.space.password_management.is_email_delivery_configured", return_value=True),
-        patch("plane.authentication.views.app.password_management.forgot_password.delay") as app_mail,
-        patch("plane.authentication.views.space.password_management.forgot_password.delay") as space_mail,
-    ):
-        yield lambda: [*app_mail.call_args_list, *space_mail.call_args_list]
+    """Both forgot-password endpoints with mail delivery on, the task run in-process and the mail captured."""
+    with reset_mail() as captured:
+        yield captured
 
 
 @contextmanager
@@ -183,7 +179,7 @@ def test_a_refused_request_sends_no_email(setup_instance, known_user, mail):
 
     assert first.status_code == 200
     assert refused.status_code == 429
-    assert len(mail()) == 1
+    assert len(mail.sent) == 1
 
 
 @pytest.mark.contract
@@ -196,9 +192,7 @@ def test_the_email_is_normalised_for_the_budget_and_the_lookup(setup_instance, k
 
     assert [first.status_code, second.status_code, third.status_code] == [200, 200, 429]
     # The mixed-case address found the account, as sign-in would.
-    sent = mail()
-    assert len(sent) == 2
-    assert all(call.args[1] == KNOWN for call in sent)
+    assert mail.recipients == [KNOWN, KNOWN]
 
 
 @pytest.mark.contract

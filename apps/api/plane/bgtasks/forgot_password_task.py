@@ -3,6 +3,8 @@
 # See the LICENSE file for details.
 
 # Python imports
+import logging
+import uuid
 from datetime import timedelta
 
 # Third party imports
@@ -10,49 +12,154 @@ from celery import shared_task
 from django.db import OperationalError
 
 # Django imports
-# Third party imports
+from django.core.exceptions import ValidationError
 from django.template.loader import render_to_string
+from django.utils.encoding import smart_str
+from django.utils.http import urlsafe_base64_decode
 
 # Module imports
+from plane.authentication.account_throttle import normalise_identifier
+from plane.authentication.utils.password_reset import (
+    RESET_SURFACES,
+    is_reset_surface,
+    generate_password_token,
+    may_reset_password,
+    reset_link,
+    reset_site,
+)
 from plane.db.models import User
 from plane.mailer.service import enqueue_rendered_email
 from plane.mailer.tokens import email_idempotency_token
 from plane.utils.email import generate_plain_text_from_html
-from plane.utils.exception_logger import log_exception
+
+# Fork (see FORK.md): failures are logged by exception type only. A mail error
+# can carry the recipient address in its text (an SMTP refusal names it), and
+# the reset path never writes an address to the log.
+logger = logging.getLogger("plane.exception")
+
+# Fork (see FORK.md): the release that deletes the compatibility task below.
+LEGACY_FORGOT_PASSWORD_TASK_REMOVED_IN = "0.10.0"
+
+
+def _send_reset_link(user, uidb64, token, site, idempotency_key):
+    abs_url = reset_link(site, uidb64, token, user.email)
+
+    context = {
+        "first_name": user.first_name,
+        "forgot_password_url": abs_url,
+        "email": user.email,
+    }
+
+    html_content = render_to_string("emails/auth/forgot_password.html", context)
+
+    text_content = generate_plain_text_from_html(html_content)
+
+    enqueue_rendered_email(
+        recipient_email=user.email,
+        recipient_user=user,
+        template_key="auth.forgot_password",
+        subject="Reset your Hangar password",
+        text_body=text_content,
+        html_body=html_content,
+        expires_in=timedelta(hours=1),
+        idempotency_key=f"forgot-password:{idempotency_key}",
+    )
+
+
+def _log_failure(error):
+    logger.error("Password reset email failed: %s", type(error).__name__)
+
+
+def log_reset_enqueue_failure(error):
+    """The forgotten-password request could not enqueue its task (broker down)."""
+    logger.error("Password reset task could not be queued: %s", type(error).__name__)
+
+
+@shared_task(bind=True, autoretry_for=(OperationalError,), retry_backoff=True, retry_jitter=True, max_retries=5)
+def send_password_reset_email(self, email, surface):
+    """Fork (see FORK.md): the whole forgotten-password decision, off the request.
+
+    The request enqueues this for every valid email it accepts, with the
+    normalised email and the surface (``app`` or ``space``) and nothing about an
+    account, so its work and its answer do not depend on whether an account
+    exists. Looking the account up, deciding whether it gets a link, minting the
+    token and rendering the mail all happen here. The link's base URL comes
+    from settings; a message naming any other surface is dropped.
+
+    The mail's idempotency key is bound to this task's id and the account, so
+    a retry of one request (the token differs each time) sends one mail.
+    """
+    try:
+        if not is_reset_surface(surface):
+            logger.error("Password reset task dropped: surface not recognised")
+            return
+        site = reset_site(surface)
+        if site is None:
+            logger.error("Password reset task dropped: base URL not configured for the surface")
+            return
+        email = normalise_identifier(email)
+        if not email:
+            return
+        user = User.objects.filter(email=email).first()
+        if not may_reset_password(user):
+            return
+        uidb64, token = generate_password_token(user)
+        request_id = self.request.id or uuid.uuid4().hex
+        _send_reset_link(
+            user,
+            uidb64,
+            token,
+            site,
+            email_idempotency_token("forgot-password", "task", request_id, user.id),
+        )
+    except Exception as e:
+        _log_failure(e)
+        if isinstance(e, OperationalError):
+            raise
+
+
+def _legacy_user(uidb64, email):
+    try:
+        user = User.objects.filter(id=smart_str(urlsafe_base64_decode(uidb64))).first()
+    except (ValueError, TypeError, OverflowError, ValidationError):
+        return None
+    if user is None or normalise_identifier(user.email) != normalise_identifier(email):
+        return None
+    return user
 
 
 @shared_task(autoretry_for=(OperationalError,), retry_backoff=True, retry_jitter=True, max_retries=5)
 def forgot_password(first_name, email, uidb64, token, current_site):
+    """Deliver a reset link minted before an upgrade.
+
+    Fork (see FORK.md): compatibility only, removed in 0.10.0
+    (``LEGACY_FORGOT_PASSWORD_TASK_REMOVED_IN``). Nothing enqueues it any more;
+    it stays registered so messages already in the broker when a release with
+    ``send_password_reset_email`` is deployed are still delivered. The message
+    does not choose the link base: ``current_site`` only selects one of the
+    configured surfaces, and any other value drops the message. The account is
+    resolved from the link and must still be allowed to reset its password.
+    """
     try:
-        relative_link = f"/accounts/reset-password/?uidb64={uidb64}&token={token}&email={email}"
-        abs_url = str(current_site) + relative_link
-
-        subject = "Reset your Hangar password"
-
-        context = {
-            "first_name": first_name,
-            "forgot_password_url": abs_url,
-            "email": email,
-        }
-
-        html_content = render_to_string("emails/auth/forgot_password.html", context)
-
-        text_content = generate_plain_text_from_html(html_content)
-
-        recipient = User.objects.filter(email__iexact=email).first()
-        enqueue_rendered_email(
-            recipient_email=email,
-            recipient_user=recipient,
-            template_key="auth.forgot_password",
-            subject=subject,
-            text_body=text_content,
-            html_body=html_content,
-            expires_in=timedelta(hours=1),
-            idempotency_key=f"forgot-password:{email_idempotency_token('forgot-password', uidb64, token)}",
+        sites = [reset_site(surface) for surface in RESET_SURFACES]
+        site = next((site for site in sites if site is not None and site == str(current_site)), None)
+        if site is None:
+            # Either no surface has a configured base URL, or the message names
+            # a base no surface is configured with.
+            reason = "base URL not configured" if all(s is None for s in sites) else "surface not recognised"
+            logger.error("Password reset task dropped: %s", reason)
+            return
+        user = _legacy_user(uidb64, email)
+        if not may_reset_password(user):
+            return
+        _send_reset_link(
+            user,
+            uidb64,
+            token,
+            site,
+            email_idempotency_token("forgot-password", uidb64, token),
         )
-        return
     except Exception as e:
-        log_exception(e)
+        _log_failure(e)
         if isinstance(e, OperationalError):
             raise
-        return

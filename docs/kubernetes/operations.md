@@ -77,6 +77,43 @@ later to `rc.68` needs migration `db.0135` reversed first. The per-release notes
 compatibility, and rollback steps; read every release between the current and
 target versions before upgrading.
 
+### Workers before the API
+
+A release whose API enqueues a background task that the previous release's
+workers do not register must not run beside those workers. A worker older than
+the API discards such a message, so the work it asked for is lost, and writes
+the whole message, which can contain an email address, to its error log. The
+release notes say when a release adds such a task; the release that introduces
+`send_password_reset_email` (the forgotten-password email) is one.
+
+For such a release, stop the queue consumers of the current release before step
+5, [Upgrade atomically](#5-upgrade-atomically):
+
+```bash
+kubectl --namespace "$NAMESPACE" scale deployment \
+  --selector "app.kubernetes.io/instance=$RELEASE_NAME,app.kubernetes.io/component in (worker,mail-worker,import-worker)" \
+  --replicas 0
+kubectl --namespace "$NAMESPACE" wait pod \
+  --selector "app.kubernetes.io/instance=$RELEASE_NAME,app.kubernetes.io/component in (worker,mail-worker,import-worker)" \
+  --for delete --timeout 5m
+```
+
+If the workers have already stopped, `kubectl wait` reports that no resources
+match; that is the state it waits for. Then run the upgrade unchanged. Messages wait in the broker while no worker
+runs. `helm upgrade` sets each worker back to the replica count in the values,
+on the target image, and the new workers consume the waiting messages; the
+scheduler (`beat-worker`) does not consume and keeps running. Background work
+is delayed for the length of the upgrade, not lost. Check afterwards that every
+worker Deployment is back at its configured replica count.
+
+If the upgrade fails and Helm rolls back (`--rollback-on-failure`), the rollback
+restores the previous workers and their replica counts. If new API pods served
+requests before the rollback, the queue can hold messages for the added task,
+which the previous workers do not register: those messages are not delayed but
+discarded, and logged whole. Before the previous workers run, check the queue
+and follow
+[Rolling back from a release that added a background task](#rolling-back-from-a-release-that-added-a-background-task).
+
 ### Upgrade from `rc.47` to `rc.51`
 
 Upgrade directly from the immediately previous retained GitHub release, `rc.47`.
@@ -1173,6 +1210,9 @@ Rendered output must not contain Secret values.
 
 ### 5. Upgrade atomically
 
+If the target release adds a background task, first stop the current workers
+as described in [Workers before the API](#workers-before-the-api).
+
 ```bash
 helm upgrade "$RELEASE_NAME" oci://ghcr.io/szymczag/charts/hangar \
   --version "$TARGET_CHART_VERSION" \
@@ -1234,6 +1274,26 @@ helm --namespace "$NAMESPACE" rollback "$RELEASE_NAME" REVISION \
 ```
 
 Always repeat application-flow tests after rollback.
+
+### Rolling back from a release that added a background task
+
+A rollback has the reverse of the
+[workers before the API](#workers-before-the-api) problem: messages the newer
+API queued for a task the older workers do not register are still in the
+broker, and an older worker discards each one and logs it whole. The release
+notes say which releases add a task; the release that introduces
+`send_password_reset_email` is one.
+
+- Before rolling back, stop the API (scale it to 0) so it queues nothing more,
+  and let the newer workers drain the queue: no message for the added task may
+  remain.
+- If the queue still holds such messages, keep the older workers stopped after
+  the rollback until those messages have drained. Older workers never drain
+  them. Drain them by running a worker of the newer release against the queue
+  until no message for the added task remains, or by purging that task's
+  messages from the queue; otherwise roll forward instead of back.
+- Do not start an older worker against a queue that holds messages for a task
+  it does not register.
 
 ## Back up and restore
 
@@ -1302,7 +1362,11 @@ provider cannot support overlap.
 ## Scale workloads
 
 Change replicas through a values file and `helm upgrade`, not with an imperative
-`kubectl scale`, so Helm remains the source of desired state.
+`kubectl scale`, so Helm remains the source of desired state. The one exception
+is stopping the workers for an upgrade or rollback across a release that adds a
+background task; see [Workers before the API](#workers-before-the-api) and
+[Rolling back from a release that added a background task](#rolling-back-from-a-release-that-added-a-background-task).
+The next `helm upgrade` or `helm rollback` restores the replica counts.
 
 - Web, admin, space, Live, and task workers accept one or more replicas.
 - The Todoist import worker accepts one or more replicas only when imports are

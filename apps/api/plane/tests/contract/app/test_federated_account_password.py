@@ -21,7 +21,6 @@ refuse the same accounts, or the change-password refusal only moves the door.
 """
 
 import uuid
-from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -36,6 +35,7 @@ from rest_framework.test import APIClient
 from plane.authentication.adapter.error import AUTHENTICATION_ERROR_CODES
 from plane.db.models import FederatedIdentity, Profile, User
 from plane.license.models import Instance
+from plane.tests.support.reset_mail import reset_mail
 
 ISSUER = "https://accounts.google.com"
 CHANGE_URL = "/auth/change-password/"
@@ -47,6 +47,7 @@ RESET_URLS = [
 ]
 STRONG = "Tr0ub4dor&3-quite-long"
 REFUSED = str(AUTHENTICATION_ERROR_CODES["PASSWORD_MANAGED_BY_IDENTITY_PROVIDER"])
+INVALID_TOKEN = str(AUTHENTICATION_ERROR_CODES["INVALID_PASSWORD_TOKEN"])
 
 
 @pytest.fixture(autouse=True)
@@ -213,14 +214,9 @@ def instance(db):
 
 @pytest.fixture
 def mail():
-    """Both forgot-password endpoints with mail delivery on and the send captured."""
-    with (
-        patch("plane.authentication.views.app.password_management.is_email_delivery_configured", return_value=True),
-        patch("plane.authentication.views.space.password_management.is_email_delivery_configured", return_value=True),
-        patch("plane.authentication.views.app.password_management.forgot_password.delay") as app_mail,
-        patch("plane.authentication.views.space.password_management.forgot_password.delay") as space_mail,
-    ):
-        yield lambda: app_mail.call_count + space_mail.call_count
+    """Both forgot-password endpoints with mail delivery on, the task run in-process and the mail counted."""
+    with reset_mail() as captured:
+        yield lambda: len(captured.sent)
 
 
 @pytest.mark.contract
@@ -278,7 +274,8 @@ def test_a_link_issued_before_the_identity_was_linked_is_refused(url):
 
     error_code = _reset(url, user, token, STRONG)
 
-    assert error_code == REFUSED
+    # The same answer as a bad link: using a link follows the rule for issuing one.
+    assert error_code == INVALID_TOKEN
     user.refresh_from_db()
     assert not user.check_password(STRONG), "a reset link gave the provider-owned account a new password"
     assert user.check_password("OldPassw0rd!-long-enough")
@@ -291,7 +288,7 @@ def test_a_federated_account_with_no_password_cannot_be_given_one_by_link(url):
     _client, user = _account("person@corp.com", federated=True)
     token = PasswordResetTokenGenerator().make_token(user)
 
-    assert _reset(url, user, token, STRONG) == REFUSED
+    assert _reset(url, user, token, STRONG) == INVALID_TOKEN
     user.refresh_from_db()
     assert not user.has_usable_password()
 
@@ -300,10 +297,12 @@ def test_a_federated_account_with_no_password_cannot_be_given_one_by_link(url):
 @pytest.mark.django_db
 @pytest.mark.parametrize("url", RESET_URLS)
 def test_an_invalid_link_does_not_reveal_that_the_account_is_federated(url):
-    """Federation is checked after the token, so a guess learns only that the link is bad."""
+    """A bad link and a valid one for a federated account get the same answer."""
     _client, user = _account("person@corp.com", federated=True)
+    valid = PasswordResetTokenGenerator().make_token(user)
 
-    assert _reset(url, user, "not-a-token", STRONG) == str(AUTHENTICATION_ERROR_CODES["INVALID_PASSWORD_TOKEN"])
+    assert _reset(url, user, "not-a-token", STRONG) == INVALID_TOKEN
+    assert _reset(url, user, valid, STRONG) == INVALID_TOKEN
 
 
 @pytest.mark.contract

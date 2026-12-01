@@ -9,6 +9,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from plane.authentication.adapter.error import AUTHENTICATION_ERROR_CODES, AuthenticationException
+from plane.authentication.utils.account_state import is_deactivated
 from plane.db.models import Account, FederatedIdentity, Profile, User
 from plane.db.models.federated_identity import federated_binding_key
 
@@ -169,7 +170,7 @@ def authenticate_external_identity(adapter) -> FederatedAuthenticationResult:
                 # The outer IntegrityError handler fails closed and rolls back
                 # every user/invitation/account side effect from this attempt.
 
-            if not user.is_active and user.last_logout_time is not None:
+            if is_deactivated(user):
                 raise _auth_error("USER_ACCOUNT_DEACTIVATED", email)
             if user.is_bot:
                 raise _auth_error("BOT_USER_LOGIN_FORBIDDEN", email)
