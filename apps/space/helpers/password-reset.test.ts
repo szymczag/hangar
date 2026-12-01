@@ -1,0 +1,94 @@
+/**
+ * Copyright (c) 2026-present Maciej Szymczak and contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * See the LICENSE file for details.
+ */
+
+import { describe, expect, it, vi } from "vitest";
+import {
+  addressWithoutResetLink,
+  clearResetLinkFromAddressBar,
+  emailFromNavigation,
+  resetPasswordAction,
+} from "./password-reset";
+
+const API = "https://hangar.test";
+// A UUID's urlsafe_base64_encode and a PasswordResetTokenGenerator token.
+const UID = "MDE5MmY0YTAtN2U0Ny03YzNhLWI2NzQtNTZmYjM5ZDBjNjA4";
+const TOKEN = "cz1k2a-4b3c1f0e9d8c7b6a5f4e3d2c1b0a9f8e";
+
+describe("resetPasswordAction", () => {
+  it("posts a well-formed link to the space reset endpoint", () => {
+    expect(resetPasswordAction(API, UID, TOKEN)).toBe(`${API}/auth/spaces/reset-password/${UID}/${TOKEN}/`);
+  });
+
+  it.each([
+    ["no uid", null, TOKEN],
+    ["no token", UID, null],
+    ["an empty token", UID, ""],
+    ["a dot segment", UID, ".."],
+    ["a slash in the token", UID, "abc/../../sign-in"],
+    ["a query in the token", UID, "abc-12?next=x"],
+    ["padding in the uid", `${UID}==`, TOKEN],
+    ["an encoded slash in the uid", "MQ%2F", TOKEN],
+    ["upper-case hex", UID, "cz1k2a-ABCDEF"],
+  ])("refuses %s", (_case, uidb64, token) => {
+    expect(resetPasswordAction(API, uidb64, token)).toBeUndefined();
+  });
+});
+
+describe("addressWithoutResetLink", () => {
+  it("drops the uid and token and keeps the rest", () => {
+    expect(
+      addressWithoutResetLink(
+        `https://hangar.test/spaces/accounts/reset-password/?uidb64=${UID}&token=${TOKEN}&email=a%40b.c`
+      )
+    ).toBe("/spaces/accounts/reset-password/?email=a%40b.c");
+  });
+
+  it("leaves an address without a link as it is", () => {
+    expect(addressWithoutResetLink("https://hangar.test/spaces/accounts/reset-password/?error_code=5125")).toBe(
+      "/spaces/accounts/reset-password/?error_code=5125"
+    );
+  });
+});
+
+describe("clearResetLinkFromAddressBar", () => {
+  it("replaces the current history entry, keeping its state", () => {
+    const state = { idx: 3, key: "k" };
+    const replaceState = vi.fn();
+    clearResetLinkFromAddressBar({
+      history: { state, replaceState } as unknown as History,
+      location: {
+        href: `https://hangar.test/spaces/accounts/reset-password/?uidb64=${UID}&token=${TOKEN}`,
+      } as Location,
+    });
+
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(replaceState).toHaveBeenCalledWith(state, "", "/spaces/accounts/reset-password/");
+  });
+
+  it("leaves an address without a link alone", () => {
+    const replaceState = vi.fn();
+    clearResetLinkFromAddressBar({
+      history: { state: null, replaceState } as unknown as History,
+      location: { href: "https://hangar.test/spaces/accounts/reset-password/?email=a%40b.c" } as Location,
+    });
+    expect(replaceState).not.toHaveBeenCalled();
+  });
+});
+
+describe("emailFromNavigation", () => {
+  it("prefers the email the sign-in form passed in router state", () => {
+    expect(emailFromNavigation({ email: "ada@example.com" }, "other@example.com")).toBe("ada@example.com");
+  });
+
+  it.each([
+    [null, "typed@example.com", "typed@example.com"],
+    [{ email: 42 }, "typed@example.com", "typed@example.com"],
+    [{ email: "" }, null, ""],
+    [undefined, null, ""],
+  ])("falls back to the query parameter, then to empty (%j, %j)", (state, query, expected) => {
+    expect(emailFromNavigation(state, query)).toBe(expected);
+  });
+});

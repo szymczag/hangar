@@ -62,6 +62,7 @@ from plane.app.serializers.workspace import (
     ProjectRecentVisitSerializer,
 )
 from plane.bgtasks.issue_activities_task import _format_worklog_duration
+from plane.authentication.utils.password_reset import generate_password_token
 from plane.ext.auth.sessions import mint_admin_session, mint_app_session
 from plane.ext.models import (
     ImportJob,
@@ -379,6 +380,12 @@ class Command(BaseCommand):
                 "visible": [t for t, _, hidden in Command.SHARED_LINKS if not hidden],
                 "hidden": [t for t, _, hidden in Command.SHARED_LINKS if hidden],
             },
+            # A reset link for the dark user, as the forgotten-password task
+            # mints it. Only the security suite uses it, last and once: it sets
+            # a new password through the published board's reset page, which
+            # ends the dark user's sessions, and nothing runs as that user
+            # after it. Valid for PASSWORD_RESET_TIMEOUT (an hour) from the seed.
+            "passwordReset": self._password_reset_link(users["dark"]),
             "users": {
                 "light": {
                     "id": str(users["light"].id),
@@ -408,6 +415,11 @@ class Command(BaseCommand):
     # ------------------------------------------------------------------
     # the world
     # ------------------------------------------------------------------
+
+    def _password_reset_link(self, user) -> dict:
+        user = User.objects.get(pk=user.pk)
+        uidb64, token = generate_password_token(user)
+        return {"email": user.email, "uidb64": uidb64, "token": token}
 
     def _users(self) -> dict:
         made = {}

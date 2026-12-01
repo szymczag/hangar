@@ -109,6 +109,30 @@ test("the sign-in page's server HTML holds no credential input", async () => {
   assert.doesNotMatch(html, /<input\b/i);
 });
 
+test("the password reset pages are served, with no credential input or link in the server HTML", async () => {
+  // A space reset link opens /accounts/reset-password/ (FORK.md row 228). Two
+  // static segments outrank the project route's two dynamic ones, so neither
+  // page is matched as an embeddable board.
+  const token = "cz1k2a-4b3c1f0e9d8c7b6a5f4e";
+  const reset = await render(`/accounts/reset-password/?uidb64=MQ&token=${token}&email=a%40example.com`);
+  assert.equal(reset.response.status, 200);
+  assert.doesNotMatch(reset.html, /<input\b/i);
+  assert.ok(!reset.html.includes(token), "the server HTML does not repeat the link's token");
+  const forgot = await render("/accounts/forgot-password?email=a%40example.com");
+  assert.equal(forgot.response.status, 200);
+  assert.doesNotMatch(forgot.html, /<input\b/i);
+});
+
+test("the reset page sends only the origin as referrer; every other header is the baseline", async () => {
+  const { response } = await render("/accounts/reset-password/?uidb64=MQ&token=cz1k2a-4b3c");
+  // Only the origin, and never no-referrer, which makes the form's POST carry
+  // `Origin: null` and fail the API's CSRF check.
+  assert.equal(response.headers.get("referrer-policy"), "strict-origin");
+  for (const [name, value] of Object.entries(BASELINE))
+    if (name !== "referrer-policy") assert.equal(response.headers.get(name), value, name);
+  assertBaseline((await render("/accounts/forgot-password")).response, "/accounts/forgot-password");
+});
+
 test("each response gets a nonce of its own", async () => {
   const first = nonceOf((await render("/")).response.headers.get("content-security-policy"));
   const second = nonceOf((await render("/")).response.headers.get("content-security-policy"));
@@ -203,6 +227,9 @@ test("pages that are not boards may be framed by this instance only, whatever th
   await assertFrameOptions([
     [LIST, "/", "SAMEORIGIN", "'self'"],
     [LIST, "/no/such/page/here", "SAMEORIGIN", "'self'"],
+    [LIST, "/accounts/reset-password/", "SAMEORIGIN", "'self'"],
+    [LIST, "/accounts/forgot-password", "SAMEORIGIN", "'self'"],
+    ["'none'", "/accounts/reset-password/", "DENY", "'none'"],
     [LIST, "/issues/0123456789abcdef0123456789abcdef/extra", "SAMEORIGIN", "'self'"],
     ["https://intranet.example", "/", "SAMEORIGIN", "'self'"],
     ["'self'", "/", "SAMEORIGIN", "'self'"],
@@ -369,7 +396,7 @@ async function withServe(fn) {
         reject(new Error(`react-router-serve exited with ${code}: ${output}`));
       });
     });
-    return await fn(`http://127.0.0.1:${port}`);
+    return await fn(`http://127.0.0.1:${port}`, () => output);
   } finally {
     serve.kill("SIGTERM");
   }
@@ -436,4 +463,74 @@ test("Base UI's PrehydrationScript takes its nonce from Propel's CSPProvider", a
   const scripts = [...html.matchAll(/<script\b[^>]*>/gi)].map(([tag]) => tag);
   assert.ok(scripts.length > 0, "the indicator renders its prehydration script on the server");
   for (const tag of scripts) assert.equal(attribute(tag, "nonce"), "request-nonce", tag);
+});
+
+test("react-router-serve's access log carries no query and no reset link", async () => {
+  // morgan("tiny") prints `:method :url`; app/access-log-redaction.server.ts
+  // cuts the URL to its path once the response has finished.
+  const build = await import(new URL("build/server/index.js", SPACE).href);
+  const base = build.basename ?? "/";
+  const token = "cz1k2a-4b3c1f0e9d8c7b6a5f4e";
+  await withServe(async (origin, output) => {
+    const page = await fetch(`${origin}${base}accounts/reset-password/?uidb64=MQ&token=${token}&email=a%40example.com`);
+    assert.equal(page.status, 200);
+    await page.arrayBuffer();
+    const signIn = await fetch(`${origin}${base}?next_path=%2Fissues%2Fsecret-anchor`);
+    await signIn.arrayBuffer();
+    // morgan writes its line just after the response; wait for both lines.
+    const deadline = Date.now() + 10_000;
+    const logged = (line) => output().includes(line);
+    while (!(logged(`GET ${base}accounts/reset-password/ 200`) && logged(`GET ${base} 200`))) {
+      assert.ok(Date.now() < deadline, `no access log lines in: ${output()}`);
+      // oxlint-disable-next-line no-await-in-loop -- polling the child's output
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert.ok(!output().includes(token), output());
+    assert.ok(!output().includes("uidb64"), output());
+    assert.ok(!output().includes("secret-anchor"), output());
+    assert.ok(!output().includes("?"), output());
+  });
+});
+
+test("react-router-serve's access log carries no reset link for a request the client aborts", async () => {
+  // A request that ends with the connection, before the response finishes,
+  // is logged on the socket's close; morgan prints `-` for its status.
+  const { connect } = await import("node:net");
+  const build = await import(new URL("build/server/index.js", SPACE).href);
+  const base = build.basename ?? "/";
+  await withServe(async (origin, output) => {
+    const { hostname, port } = new URL(origin);
+    const tokens = [];
+    const abortedLine = new RegExp(`GET ${base}accounts/reset-password/ - `);
+    // The abort races the render; repeat until one request ended unanswered.
+    for (let attempt = 0; attempt < 20 && !abortedLine.test(output()); attempt++) {
+      const token = `cz1k2a-abort${attempt}f0e9d8c7b6a5f4e`;
+      tokens.push(token);
+      // oxlint-disable-next-line no-await-in-loop -- one aborted request at a time
+      await new Promise((resolve, reject) => {
+        const socket = connect(Number(port), hostname, () => {
+          socket.write(
+            `GET ${base}accounts/reset-password/?uidb64=MQ&token=${token} HTTP/1.1\r\nHost: ${hostname}\r\n\r\n`,
+            () => {
+              socket.resetAndDestroy();
+              resolve();
+            }
+          );
+        });
+        socket.once("error", reject);
+      });
+      const deadline = Date.now() + 3_000;
+      while (
+        !output().includes(`token=${token}`) &&
+        output().split(`${base}accounts/reset-password/`).length - 1 <= attempt
+      ) {
+        if (Date.now() > deadline) break;
+        // oxlint-disable-next-line no-await-in-loop -- polling the child's output
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    }
+    assert.match(output(), abortedLine, `no aborted request was logged: ${output()}`);
+    for (const token of tokens) assert.ok(!output().includes(token), output());
+    assert.ok(!output().includes("uidb64"), output());
+  });
 });

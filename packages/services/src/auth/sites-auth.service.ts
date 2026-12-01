@@ -52,4 +52,19 @@ export class SitesAuthService extends APIService {
         throw error?.response?.data;
       });
   }
+
+  /**
+   * Asks for a password reset link for space. The answer does not depend on
+   * whether an account exists; the link, if any, opens space's reset page.
+   * @param {{ email: string }} data - Object containing the email address
+   * @returns {Promise<{ message: string }>} The uniform acknowledgement
+   * @throws {Error} Throws response data (with `error_code`) if the request fails
+   */
+  async sendResetPasswordLink(data: { email: string }): Promise<{ message: string }> {
+    return this.post("/auth/spaces/forgot-password/", data, { headers: {} })
+      .then((response) => response?.data)
+      .catch((error) => {
+        throw error?.response?.data;
+      });
+  }
 }

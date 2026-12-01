@@ -6,6 +6,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { observer } from "mobx-react";
+import { Link } from "react-router";
 import { CloseCircleOutline, HideOutline, ShowOutline } from "@makeplane/propel/icons";
 // plane imports
 import { API_BASE_URL, E_PASSWORD_STRENGTH } from "@plane/constants";
@@ -13,6 +14,7 @@ import { Button } from "@makeplane/propel/components/button";
 import { Icon } from "@makeplane/propel/components/icon";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { Input } from "@makeplane/propel/components/input";
+import { useTranslation } from "@plane/i18n";
 import { AuthService } from "@plane/services";
 import { PasswordStrengthIndicator, usePasswordStrength } from "@plane/blocks/auth";
 // types
@@ -56,6 +58,7 @@ export const AuthPasswordForm = observer(function AuthPasswordForm(props: Props)
   const [isPasswordInputFocused, setIsPasswordInputFocused] = useState(false);
   const [isRetryPasswordInputFocused, setIsRetryPasswordInputFocused] = useState(false);
   const passwordStrength = usePasswordStrength(passwordFormData.password);
+  const { t } = useTranslation();
 
   const handleShowPassword = (key: keyof typeof showPassword) =>
     setShowPassword((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -184,6 +187,18 @@ export const AuthPasswordForm = observer(function AuthPasswordForm(props: Props)
           </span>
         </div>
         {passwordSupport}
+        {mode === EAuthModes.SIGN_IN && isSMTPConfigured && (
+          <div className="mt-1.5 flex w-full">
+            {/* The email goes in router state, not the URL (FORK.md row 228). */}
+            <Link
+              to="/accounts/forgot-password"
+              state={{ email }}
+              className="w-fit text-caption-md-medium leading-none text-accent-primary"
+            >
+              {t("auth.common.forgot_password")}
+            </Link>
+          </div>
+        )}
       </div>
 
       {mode === EAuthModes.SIGN_UP && (

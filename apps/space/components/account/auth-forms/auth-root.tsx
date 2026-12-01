@@ -25,6 +25,7 @@ import { AuthBanner } from "./auth-banner";
 import { AuthHeader } from "./auth-header";
 import { AuthEmailForm } from "./email";
 import { AuthPasswordForm } from "./password";
+import { PasswordResetNotice } from "./password-reset-notice";
 import { AuthUniqueCodeForm } from "./unique-code";
 
 const authService = new SitesAuthService();
@@ -152,6 +153,7 @@ export const AuthRoot = observer(function AuthRoot() {
         {errorInfo && errorInfo?.type === EErrorAlertType.BANNER_ALERT && (
           <AuthBanner bannerData={errorInfo} handleBannerData={(value) => setErrorInfo(value)} />
         )}
+        <PasswordResetNotice />
         <AuthHeader authMode={authMode} />
         {isOAuthEnabled && <OAuthOptions options={oAuthOptions} compact={authStep === EAuthSteps.PASSWORD} />}
 

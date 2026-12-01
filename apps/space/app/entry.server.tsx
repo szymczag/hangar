@@ -31,9 +31,11 @@ import {
   trustedTypesReportPolicy,
 } from "@plane/csp";
 import { initPromise } from "@plane/i18n";
+import { referrerPolicyFor } from "./auth-routes";
 import { isEmbeddableRoutePath } from "./embeddable-routes";
 import type { FrameAncestors } from "./frame-ancestors";
 import { describeRejected, frameAncestorsFor, frameOptionsFor, parseFrameAncestors } from "./frame-ancestors";
+import { installAccessLogRedaction } from "./access-log-redaction.server";
 import { installStaticFileHeaders } from "./static-file-headers.server";
 
 export const streamTimeout = 5_000;
@@ -95,6 +97,11 @@ const frameOptions = (env: Record<string, string | undefined>, embeddable: boole
 // build/server/index.js, so the client build is ../client from it.
 installStaticFileHeaders(fileURLToPath(new URL("../client/", import.meta.url)), import.meta.env.BASE_URL);
 
+// react-router-serve's access log (morgan "tiny") prints each request's URL; it
+// gets the path only, without the query, and nothing after a reset-password
+// segment (app/access-log-redaction.server.ts).
+installAccessLogRedaction();
+
 // The headers the web and admin images send on every response
 // (packages/csp/bin/nginx-headers.mjs), with X-Frame-Options as above because
 // a board may be embedded. Set here rather than in a route's `headers` export:
@@ -106,9 +113,16 @@ installStaticFileHeaders(fileURLToPath(new URL("../client/", import.meta.url)), 
 // image removes Strict-Transport-Security in front of space, as it does for
 // web and admin (apps/proxy/Caddyfile.aio.ce). Static files get
 // X-Content-Type-Options and Referrer-Policy from static-file-headers.server.ts.
-const setSecurityHeaders = (headers: Headers, env: Record<string, string | undefined>, embeddable: boolean) => {
+// Referrer-Policy is strict-origin-when-cross-origin, and strict-origin on the
+// password reset page (app/auth-routes.ts), whose address carried a reset link.
+const setSecurityHeaders = (
+  headers: Headers,
+  env: Record<string, string | undefined>,
+  embeddable: boolean,
+  matchedPath?: string
+) => {
   headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Referrer-Policy", referrerPolicyFor(matchedPath));
   headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   headers.set("X-XSS-Protection", "0");
   const options = frameOptions(env, embeddable);
@@ -121,6 +135,9 @@ const setSecurityHeaders = (headers: Headers, env: Record<string, string | undef
 // boundary renders an error page, which is not embeddable.
 const isEmbeddableDocument = ({ staticHandlerContext: { matches, errors } }: EntryContext) =>
   !errors && isEmbeddableRoutePath(matches.at(-1)?.route.path);
+
+// The path of the deepest route React Router matched, for the Referrer-Policy.
+const matchedRoutePath = ({ staticHandlerContext: { matches } }: EntryContext) => matches.at(-1)?.route.path;
 
 // Client-side navigations fetch loader data from `<path>.data`. A turbo-stream
 // response is never rendered as a page, so X-Frame-Options does nothing there;
@@ -156,7 +173,7 @@ export default async function handleRequest(
   const env = runtimeEnv();
   const nonce = randomBytes(16).toString("base64");
   const embeddable = isEmbeddableDocument(routerContext);
-  setSecurityHeaders(responseHeaders, env, embeddable);
+  setSecurityHeaders(responseHeaders, env, embeddable, matchedRoutePath(routerContext));
   responseHeaders.set(policyHeaderName(env), contentSecurityPolicy(nonce, env, embeddable));
   // Trusted Types: its own policy, report-only unless HANGAR_CSP_TRUSTED_TYPES
   // is enforce, appended so it sits beside the main policy instead of

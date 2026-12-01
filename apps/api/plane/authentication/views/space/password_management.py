@@ -4,7 +4,6 @@
 
 # Python imports
 import os
-from urllib.parse import urlencode
 
 # Third party imports
 from rest_framework import status
@@ -27,7 +26,6 @@ from plane.license.models import Instance
 from plane.db.models import User
 from plane.license.utils.instance_value import get_configuration_value
 from plane.mailer.configuration import is_email_delivery_configured
-from plane.authentication.utils.host import base_host
 from plane.authentication.utils.password import is_password_strong
 from plane.authentication.adapter.error import (
     AuthenticationException,
@@ -39,7 +37,11 @@ from plane.authentication.rate_limit import (
     throttle_account_budget,
     throttle_reset_redirect,
 )
-from plane.authentication.utils.password_reset import may_reset_password
+from plane.authentication.utils.password_reset import (
+    may_reset_password,
+    space_reset_page,
+    space_sign_in_after_reset,
+)
 
 
 def _user_from_uid(uidb64):
@@ -133,8 +135,7 @@ class ResetPasswordSpaceEndpoint(View):
                     error_code=AUTHENTICATION_ERROR_CODES["INVALID_PASSWORD_TOKEN"],
                     error_message="INVALID_PASSWORD_TOKEN",
                 )
-                url = f"{base_host(request=request, is_space=True)}/accounts/reset-password/?{urlencode(exc.get_error_dict())}"  # noqa: E501
-                return HttpResponseRedirect(url)
+                return HttpResponseRedirect(space_reset_page(request, exc.get_error_dict()))
 
             # Fork (see FORK.md): the token first, then whether the account may
             # reset its password at all, with one answer for both. An account
@@ -148,9 +149,7 @@ class ResetPasswordSpaceEndpoint(View):
                     error_code=AUTHENTICATION_ERROR_CODES["INVALID_PASSWORD_TOKEN"],
                     error_message="INVALID_PASSWORD_TOKEN",
                 )
-                params = exc.get_error_dict()
-                url = f"{base_host(request=request, is_space=True)}/accounts/reset-password/?{urlencode(params)}"
-                return HttpResponseRedirect(url)
+                return HttpResponseRedirect(space_reset_page(request, exc.get_error_dict()))
 
             password = request.POST.get("password", False)
 
@@ -159,8 +158,7 @@ class ResetPasswordSpaceEndpoint(View):
                     error_code=AUTHENTICATION_ERROR_CODES["INVALID_PASSWORD"],
                     error_message="INVALID_PASSWORD",
                 )
-                url = f"{base_host(request=request, is_space=True)}/accounts/reset-password/?{urlencode(exc.get_error_dict())}"  # noqa: E501
-                return HttpResponseRedirect(url)
+                return HttpResponseRedirect(space_reset_page(request, exc.get_error_dict()))
 
             # Check the password complexity
             if not is_password_strong(password):
@@ -168,19 +166,18 @@ class ResetPasswordSpaceEndpoint(View):
                     error_code=AUTHENTICATION_ERROR_CODES["PASSWORD_TOO_WEAK"],
                     error_message="PASSWORD_TOO_WEAK",
                 )
-                url = f"{base_host(request=request, is_space=True)}/accounts/reset-password/?{urlencode(exc.get_error_dict())}"  # noqa: E501
-                return HttpResponseRedirect(url)
+                return HttpResponseRedirect(space_reset_page(request, exc.get_error_dict()))
 
             # set_password also hashes the password that the user will get
             user.set_password(password)
             user.is_password_autoset = False
             user.save()
 
-            return HttpResponseRedirect(base_host(request=request, is_space=True))
+            # Fork (see FORK.md): back to space's sign-in, which says the password was reset.
+            return HttpResponseRedirect(space_sign_in_after_reset(request))
         except DjangoUnicodeDecodeError:
             exc = AuthenticationException(
                 error_code=AUTHENTICATION_ERROR_CODES["EXPIRED_PASSWORD_TOKEN"],
                 error_message="EXPIRED_PASSWORD_TOKEN",
             )
-            url = f"{base_host(request=request, is_space=True)}/accounts/reset-password/?{urlencode(exc.get_error_dict())}"  # noqa: E501
-            return HttpResponseRedirect(url)
+            return HttpResponseRedirect(space_reset_page(request, exc.get_error_dict()))
