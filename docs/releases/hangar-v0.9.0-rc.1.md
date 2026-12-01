@@ -16,9 +16,10 @@ account is looked up or a credential is checked:
   first-administrator sign-up. The app and the boards never check this budget,
   so a lockout in the app cannot lock the console.
 
-The budgets count from every address alike, and count an email that has no
-account exactly as one that has. A refusal is the same answer the per-address
-limit gives. A successful sign-in or a password reset does not reset a budget.
+Each budget counts the attempts from every address together, and counts an
+email that has no account exactly as one that has. A refusal is the same answer
+the per-address limit gives. A successful sign-in or a password reset does not
+reset a budget.
 OAuth, OIDC and SAML sign-in, and sessions already signed in, are not affected.
 Because anyone who knows an email can spend its budget, the
 [sign-in rate limits guide](../sign-in-rate-limits.md) lists, for each budget,
@@ -182,8 +183,9 @@ move is refused and the dialog asks you to reload the draft and try again.
    not know it: it discards the message, so no reset email is sent, and it logs
    the whole message, including the email address. The page copy bound needs
    the same order: a `0.8.0` worker fails a page copy this release's API
-   queues, and the copied page keeps pointing at the original's images. Stop the old workers before the new API serves requests; the
-   messages wait in the broker and the new workers handle them.
+   queues, and the copied page keeps pointing at the original's images. Stop
+   the old workers before the new API serves requests; the messages wait in the
+   broker and the new workers handle them.
    - Docker Compose: `./setup.sh upgrade` stops every service and leaves them
      stopped, and `./setup.sh start` starts them on the new images, so the
      scripted upgrade keeps this order. If you upgrade with `docker compose`
