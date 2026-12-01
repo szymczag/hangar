@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { setTimeout as sleep } from "node:timers/promises";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { seed, slug } from "../src/app";
@@ -39,6 +40,20 @@ function countNavigations(page: Page) {
   return urls;
 }
 
+/**
+ * After the landing, the page must stay idle: no further navigation over a
+ * fixed window. Deliberately a wait, not a readiness check -- there is nothing
+ * to wait *for*; the assertion is that nothing happens. The loop made a
+ * navigation every few milliseconds, so this window catches it with room to spare.
+ */
+const IDLE_WINDOW_MS = 1500;
+
+async function expectNoFurtherNavigation(navigations: string[]) {
+  const settled = navigations.length;
+  await sleep(IDLE_WINDOW_MS);
+  expect(navigations, "navigations during the idle window after landing").toHaveLength(settled);
+}
+
 /** The workspace home has rendered: a page the loop never committed. */
 async function expectWorkspaceHome(page: Page) {
   await expect(page.getByRole("main").last().getByText(seed.sharedLinks.visible[0]).first()).toBeVisible();
@@ -66,6 +81,7 @@ test("signing in to the web app with a password", async ({ page }) => {
   await expectWorkspaceHome(page);
   expect(navigations.filter((path) => path === `/${slug}/`).length).toBe(1);
   expect(navigations.length).toBeLessThanOrEqual(4);
+  await expectNoFurtherNavigation(navigations);
   await reports.expectNoViolations();
   await page.reload();
   await expect(page.getByRole("main").last()).toBeVisible();
@@ -77,6 +93,7 @@ test("signing in to the web app with a password", async ({ page }) => {
   await expectWorkspaceHome(page);
   expect(fromRoot.filter((path) => path === `/${slug}/`).length).toBe(1);
   expect(fromRoot.length).toBeLessThanOrEqual(4);
+  await expectNoFurtherNavigation(fromRoot);
 
   await reports.expectClean();
   expect(reports.observations).toEqual([]);

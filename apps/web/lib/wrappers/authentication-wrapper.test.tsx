@@ -41,6 +41,8 @@ const state = vi.hoisted(() => ({
   workspaces: {} as Record<string, { slug: string }>,
   pathname: "/accounts/set-password",
   nextPath: null as string | null,
+  // Any other query on the committed location; changing it changes the location.
+  search: "",
   calls: [] as { method: "push" | "replace"; to: string }[],
   router: undefined as unknown,
 }));
@@ -49,7 +51,11 @@ vi.mock("mobx-react", () => ({ observer: (component: unknown) => component }));
 vi.mock("swr", () => ({ default: () => ({ isLoading: false }) }));
 vi.mock("next/navigation", () => ({
   usePathname: () => state.pathname,
-  useSearchParams: () => ({ get: (key: string) => (key === "next_path" ? state.nextPath : null) }),
+  useSearchParams: () => {
+    const params = new URLSearchParams(state.search);
+    if (state.nextPath !== null) params.set("next_path", state.nextPath);
+    return params;
+  },
 }));
 // The real helper pulls in next/link for its error messages; only the enum matters here.
 vi.mock("@/helpers/authentication.helper", () => ({
@@ -92,6 +98,7 @@ beforeEach(() => {
   state.workspaces = {};
   state.pathname = "/accounts/set-password";
   state.nextPath = null;
+  state.search = "";
   state.calls = [];
   state.router = createRouter(state.calls);
 });
@@ -183,6 +190,61 @@ describe("signed-in visitor on the sign-in page", () => {
     state.profile = undefined;
     const html = render(EPageTypes.NON_AUTHENTICATED);
     expect(html).toContain("content");
+    expect(state.calls).toEqual([]);
+  });
+});
+
+describe("a redirect that is lost", () => {
+  beforeEach(() => {
+    state.pathname = "/";
+    state.user = { id: "u1", is_password_autoset: false };
+    state.profile = { id: "p1", is_onboarded: true };
+    state.settings = { workspace: { last_workspace_slug: "hangar-vr" } };
+    state.workspaces = { w1: { slug: "hangar-vr" } };
+  });
+
+  it("is asked for once more when the location changes without reaching it", () => {
+    // The router records the replace and never navigates: the first one is dropped.
+    const view = renderClient(page(EPageTypes.NON_AUTHENTICATED));
+    view.rerender(page(EPageTypes.NON_AUTHENTICATED));
+    expect(state.calls).toEqual([{ method: "replace", to: "/hangar-vr" }]);
+
+    // The page is still here, at a new location that is not the destination.
+    state.search = "?ref=bookmark";
+    for (let i = 0; i < 10; i++) view.rerender(page(EPageTypes.NON_AUTHENTICATED));
+    expect(state.calls).toEqual([
+      { method: "replace", to: "/hangar-vr" },
+      { method: "replace", to: "/hangar-vr" },
+    ]);
+    expect(view.container.innerHTML).not.toContain("content");
+  });
+});
+
+describe("authenticated page gate", () => {
+  beforeEach(() => {
+    state.pathname = "/hangar-vr/projects";
+  });
+
+  it("sends a visitor without a session to sign-in, returning to the page", () => {
+    const view = renderClient(page(EPageTypes.AUTHENTICATED));
+    view.rerender(page(EPageTypes.AUTHENTICATED));
+    expect(view.container.innerHTML).not.toContain("content");
+    expect(state.calls).toEqual([{ method: "replace", to: "/?next_path=/hangar-vr/projects" }]);
+  });
+
+  it("sends a signed-in account that has not finished onboarding to onboarding", () => {
+    state.user = { id: "u1", is_password_autoset: false };
+    state.profile = { id: "p1", is_onboarded: false };
+    const view = renderClient(page(EPageTypes.AUTHENTICATED));
+    view.rerender(page(EPageTypes.AUTHENTICATED));
+    expect(view.container.innerHTML).not.toContain("content");
+    expect(state.calls).toEqual([{ method: "replace", to: "/onboarding" }]);
+  });
+
+  it("shows the page to an onboarded account", () => {
+    state.user = { id: "u1", is_password_autoset: false };
+    state.profile = { id: "p1", is_onboarded: true };
+    expect(render(EPageTypes.AUTHENTICATED)).toContain("content");
     expect(state.calls).toEqual([]);
   });
 });

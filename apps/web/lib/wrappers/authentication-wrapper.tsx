@@ -135,20 +135,27 @@ export const AuthenticationWrapper = observer(function AuthenticationWrapper(pro
   };
 
   const redirectRoute = getRedirectRoute();
-  // The last destination this page asked for. A redirect is a replace, made
-  // once per destination: a router whose identity changes, or a re-render
-  // while the navigation is still pending, must not ask again.
-  const requestedRouteRef = useRef<string | null>(null);
+  // The page this wrapper was rendered for, as React Router has committed it.
+  const location = `${pathname}?${searchParams.toString()}`;
+  // The last redirect this page asked for: its destination, from this location.
+  // A redirect is a replace, made once per destination and location. A router
+  // whose identity changes, or a re-render while the navigation is still
+  // pending (the outgoing page keeps its committed location), must not ask
+  // again; that is what looped in 0.9.0-rc.1. A location change that did not
+  // reach the destination asks again, so a redirect that was lost is retried
+  // rather than leaving this page blank.
+  const requestedRedirectRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!redirectRoute) {
-      requestedRouteRef.current = null;
+      requestedRedirectRef.current = null;
       return;
     }
-    if (requestedRouteRef.current === redirectRoute) return;
-    requestedRouteRef.current = redirectRoute;
+    const request = `${redirectRoute}\n${location}`;
+    if (requestedRedirectRef.current === request) return;
+    requestedRedirectRef.current = request;
     router.replace(redirectRoute);
-  }, [redirectRoute, router]);
+  }, [location, redirectRoute, router]);
 
   if (isResolving)
     return (
