@@ -148,7 +148,7 @@ catalog:
   "react-is": "^18.2.0"
   "react-markdown": "10.1.0"
   "react-masonry-component": "^6.3.0"
-  "react-router": "8.3.0"
+  "react-router": "8.5.1"
   "recharts": "^2.15.1"
   "reflect-metadata": "^0.2.2"
   "rehype-parse": "^9.0.1"
