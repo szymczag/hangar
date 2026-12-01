@@ -64,20 +64,12 @@ function PasswordVisibilityToggle({ isVisible, onToggle }: { isVisible: boolean;
 }
 
 /**
- * Sets a new password from the link the API mailed. The form posts natively to
- * the app reset endpoint, which answers with a redirect: to sign-in on
- * success, or back here with an `error_code`. Fork: the link's uid and token
- * are read once, kept in memory and only used as the path of that POST; the
- * address bar drops them straight after mount (useResetLink). A missing or
- * malformed link renders no form, only the bad-link banner and a way to ask
- * for a new one.
+ * The new-password form for a well-formed link. It posts natively to
+ * `action`, the app reset endpoint for that link, which answers with a
+ * redirect: to sign-in on success, or back to the page with an `error_code`.
+ * Submit stays disabled until the CSRF token has arrived (fork).
  */
-export const ResetPasswordForm = observer(function ResetPasswordForm() {
-  // search params
-  const searchParams = useSearchParams();
-  const { uidb64, token, email } = useResetLink();
-  const error_code = searchParams.get("error_code");
-  const action = resetPasswordAction(API_BASE_URL, uidb64, token);
+function ResetPasswordLinkForm({ action, email }: { action: string; email: string }) {
   // states
   const [showPassword, setShowPassword] = useState({
     password: false,
@@ -90,7 +82,6 @@ export const ResetPasswordForm = observer(function ResetPasswordForm() {
   const [csrfToken, setCsrfToken] = useState<string | undefined>(undefined);
   const [isPasswordInputFocused, setIsPasswordInputFocused] = useState(false);
   const [isRetryPasswordInputFocused, setIsRetryPasswordInputFocused] = useState(false);
-  const [isBannerDismissed, setIsBannerDismissed] = useState(false);
   const passwordStrength = usePasswordStrength(resetFormData.password);
   // plane hooks
   const { t } = useTranslation();
@@ -102,19 +93,13 @@ export const ResetPasswordForm = observer(function ResetPasswordForm() {
     setResetFormData((prev) => ({ ...prev, [key]: value }));
 
   useEffect(() => {
-    if (!action || csrfToken !== undefined) return;
+    if (csrfToken !== undefined) return;
     authService
       .requestCSRFToken()
       .then((data) => data?.csrf_token && setCsrfToken(data.csrf_token))
       .catch(() => setCsrfToken(undefined));
-  }, [action, csrfToken]);
+  }, [csrfToken]);
 
-  // An answer from the reset endpoint, or a page opened without a usable link.
-  const bannerCode = error_code ?? (action ? undefined : EAuthenticationErrorCodes.INVALID_PASSWORD_TOKEN);
-  const errorInfo: TAuthErrorInfo | undefined =
-    bannerCode && !isBannerDismissed ? authErrorHandler(bannerCode as EAuthenticationErrorCodes) : undefined;
-
-  // Fork: not before the CSRF token has arrived, without which the post is refused.
   const isButtonDisabled = useMemo(
     () =>
       !csrfToken ||
@@ -127,6 +112,109 @@ export const ResetPasswordForm = observer(function ResetPasswordForm() {
   const password = resetFormData?.password ?? "";
   const confirmPassword = resetFormData?.confirm_password ?? "";
   const renderPasswordMatchError = !isRetryPasswordInputFocused || confirmPassword.length >= password.length;
+
+  return (
+    <form className="space-y-4" method="POST" action={action}>
+      <input type="hidden" name="csrfmiddlewaretoken" value={csrfToken ?? ""} />
+      <InputField
+        size="xl"
+        orientation="vertical"
+        label={t("auth.common.email.label")}
+        id="email"
+        name="email"
+        type="email"
+        value={resetFormData.email}
+        placeholder={t("auth.common.email.placeholder")}
+        autoComplete="off"
+        disabled
+      />
+      <div className="space-y-1">
+        <InputField
+          size="xl"
+          orientation="vertical"
+          label={t("auth.common.password.label")}
+          type={showPassword.password ? "text" : "password"}
+          name="password"
+          id="password"
+          aria-describedby="reset-password-support"
+          value={resetFormData.password}
+          onChange={(e) => handleFormChange("password", e.target.value)}
+          placeholder={t("auth.common.password.placeholder")}
+          minLength={PASSWORD_MIN_LENGTH}
+          onFocus={() => setIsPasswordInputFocused(true)}
+          onBlur={() => setIsPasswordInputFocused(false)}
+          autoComplete="new-password"
+          endIcon={
+            <PasswordVisibilityToggle
+              isVisible={showPassword.password}
+              onToggle={() => handleShowPassword("password")}
+            />
+          }
+        />
+        <div id="reset-password-support">
+          <PasswordStrengthIndicator
+            password={resetFormData.password}
+            strengthResult={passwordStrength}
+            isFocused={isPasswordInputFocused}
+          />
+        </div>
+      </div>
+      <InputField
+        size="xl"
+        orientation="vertical"
+        label={t("auth.common.password.confirm_password.label")}
+        type={showPassword.retypePassword ? "text" : "password"}
+        name="confirm_password"
+        id="confirm_password"
+        value={resetFormData.confirm_password}
+        onChange={(e) => handleFormChange("confirm_password", e.target.value)}
+        placeholder={t("auth.common.password.confirm_password.placeholder")}
+        onFocus={() => setIsRetryPasswordInputFocused(true)}
+        onBlur={() => setIsRetryPasswordInputFocused(false)}
+        autoComplete="new-password"
+        endIcon={
+          <PasswordVisibilityToggle
+            isVisible={showPassword.retypePassword}
+            onToggle={() => handleShowPassword("retypePassword")}
+          />
+        }
+        error={
+          !!confirmPassword && password !== confirmPassword && renderPasswordMatchError
+            ? t("auth.common.password.errors.match")
+            : undefined
+        }
+      />
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        stretch="full"
+        label={t("auth.common.password.submit")}
+        disabled={isButtonDisabled}
+      />
+    </form>
+  );
+}
+
+/**
+ * Sets a new password from the link the API mailed. Fork: the link's uid and
+ * token are read once, kept in memory and only used as the path of the form's
+ * POST; the address bar drops them straight after mount (useResetLink). A
+ * missing or malformed link renders no form, only the bad-link banner and a
+ * way to ask for a new one.
+ */
+export const ResetPasswordForm = observer(function ResetPasswordForm() {
+  const searchParams = useSearchParams();
+  const { uidb64, token, email } = useResetLink();
+  const errorCode = searchParams.get("error_code");
+  const action = resetPasswordAction(API_BASE_URL, uidb64, token);
+  const [isBannerDismissed, setIsBannerDismissed] = useState(false);
+  const { t } = useTranslation();
+
+  // An answer from the reset endpoint, or a page opened without a usable link.
+  const bannerCode = errorCode ?? (action ? undefined : EAuthenticationErrorCodes.INVALID_PASSWORD_TOKEN);
+  const errorInfo: TAuthErrorInfo | undefined =
+    bannerCode && !isBannerDismissed ? authErrorHandler(bannerCode as EAuthenticationErrorCodes) : undefined;
 
   return (
     <FormContainer>
@@ -143,85 +231,7 @@ export const ResetPasswordForm = observer(function ResetPasswordForm() {
         />
       )}
       {action ? (
-        <form className="space-y-4" method="POST" action={action}>
-          <input type="hidden" name="csrfmiddlewaretoken" value={csrfToken ?? ""} />
-          <InputField
-            size="xl"
-            orientation="vertical"
-            label={t("auth.common.email.label")}
-            id="email"
-            name="email"
-            type="email"
-            value={resetFormData.email}
-            placeholder={t("auth.common.email.placeholder")}
-            autoComplete="off"
-            disabled
-          />
-          <div className="space-y-1">
-            <InputField
-              size="xl"
-              orientation="vertical"
-              label={t("auth.common.password.label")}
-              type={showPassword.password ? "text" : "password"}
-              name="password"
-              id="password"
-              aria-describedby="reset-password-support"
-              value={resetFormData.password}
-              onChange={(e) => handleFormChange("password", e.target.value)}
-              placeholder={t("auth.common.password.placeholder")}
-              minLength={PASSWORD_MIN_LENGTH}
-              onFocus={() => setIsPasswordInputFocused(true)}
-              onBlur={() => setIsPasswordInputFocused(false)}
-              autoComplete="new-password"
-              endIcon={
-                <PasswordVisibilityToggle
-                  isVisible={showPassword.password}
-                  onToggle={() => handleShowPassword("password")}
-                />
-              }
-            />
-            <div id="reset-password-support">
-              <PasswordStrengthIndicator
-                password={resetFormData.password}
-                strengthResult={passwordStrength}
-                isFocused={isPasswordInputFocused}
-              />
-            </div>
-          </div>
-          <InputField
-            size="xl"
-            orientation="vertical"
-            label={t("auth.common.password.confirm_password.label")}
-            type={showPassword.retypePassword ? "text" : "password"}
-            name="confirm_password"
-            id="confirm_password"
-            value={resetFormData.confirm_password}
-            onChange={(e) => handleFormChange("confirm_password", e.target.value)}
-            placeholder={t("auth.common.password.confirm_password.placeholder")}
-            onFocus={() => setIsRetryPasswordInputFocused(true)}
-            onBlur={() => setIsRetryPasswordInputFocused(false)}
-            autoComplete="new-password"
-            endIcon={
-              <PasswordVisibilityToggle
-                isVisible={showPassword.retypePassword}
-                onToggle={() => handleShowPassword("retypePassword")}
-              />
-            }
-            error={
-              !!confirmPassword && password !== confirmPassword && renderPasswordMatchError
-                ? t("auth.common.password.errors.match")
-                : undefined
-            }
-          />
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            stretch="full"
-            label={t("auth.common.password.submit")}
-            disabled={isButtonDisabled}
-          />
-        </form>
+        <ResetPasswordLinkForm action={action} email={email} />
       ) : (
         <AnchorButton
           variant="primary"
