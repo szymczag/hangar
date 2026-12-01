@@ -4,8 +4,10 @@
 
 """Cross-origin access fails closed (FORK.md row 226).
 
-The settings are read when the module is imported, so each case imports it in a
-fresh interpreter with only the variables under test set.
+The settings are read when the module is imported. Every combination the tests
+need is evaluated in one fresh interpreter, which re-executes the settings
+module for each with only the variables under test set; starting an
+interpreter per case made the suite too slow for CI.
 """
 
 import json
@@ -29,37 +31,91 @@ NAMES = [
     "CORS_EXPOSE_HEADERS",
     "CSRF_TRUSTED_ORIGINS",
 ]
-URL_VARIABLES = ["WEB_URL", "APP_BASE_URL", "ADMIN_BASE_URL", "SPACE_BASE_URL", "LIVE_BASE_URL"]
+CLEARED = [
+    "CORS_ALLOWED_ORIGINS",
+    "DEBUG",
+    "WEB_URL",
+    "APP_BASE_URL",
+    "ADMIN_BASE_URL",
+    "SPACE_BASE_URL",
+    "LIVE_BASE_URL",
+]
 LOCALHOST = common.LOCAL_DEVELOPMENT_CORS_ORIGIN_REGEXES
+MODULES = ["plane.settings.common", "plane.settings.production", "plane.settings.local"]
+
+# Runs in the child interpreter: for each case, reset the environment, re-execute
+# common.py (and the settings module on top of it), and record the values or
+# the error that stopped it.
+_EVALUATE = """
+import importlib, json, os, sys
+cases = json.loads(sys.stdin.read())
+cleared = json.loads(sys.argv[1])
+names = json.loads(sys.argv[2])
+base = {key: value for key, value in os.environ.items() if key not in cleared}
+import plane.settings.common as common
+results = []
+for module, environment in cases:
+    os.environ.clear()
+    os.environ.update(base)
+    os.environ.update(environment)
+    try:
+        loaded = importlib.reload(common)
+        if module != "plane.settings.common":
+            loaded = importlib.reload(importlib.import_module(module))
+        results.append({"values": {name: getattr(loaded, name) for name in names}})
+    except Exception as error:
+        results.append({"error": f"{type(error).__name__}: {error}"})
+print(json.dumps(results))
+"""
+
+_CASES = []
+_RESULTS = {}
 
 
-def _load(module="plane.settings.common", **environment):
-    """Import ``module`` with the URL and CORS variables cleared, then ``environment`` applied."""
-    cleared = {"CORS_ALLOWED_ORIGINS", "DEBUG", *URL_VARIABLES}
-    env = {key: value for key, value in os.environ.items() if key not in cleared}
-    env.update({key: value for key, value in environment.items() if value is not None})
-    env["DJANGO_SETTINGS_MODULE"] = module
-    script = f"import json, {module} as s; print(json.dumps({{n: getattr(s, n) for n in {NAMES!r}}}))"
-    return subprocess.run(
-        [sys.executable, "-c", script],
+def _key(module, environment):
+    return (module, tuple(sorted((k, v) for k, v in environment.items() if v is not None)))
+
+
+def _register(module="plane.settings.common", **environment):
+    key = _key(module, environment)
+    if key not in _CASES:
+        _CASES.append(key)
+    return key
+
+
+def _evaluate_all():
+    completed = subprocess.run(
+        [sys.executable, "-c", _EVALUATE, json.dumps(CLEARED), json.dumps(NAMES)],
+        input=json.dumps([[module, dict(environment)] for module, environment in _CASES]),
         cwd=os.path.dirname(common.BASE_DIR),
-        env=env,
+        env={**os.environ, "DJANGO_SETTINGS_MODULE": "plane.settings.common"},
         capture_output=True,
         text=True,
+        check=True,
     )
+    results = json.loads(completed.stdout.strip().splitlines()[-1])
+    _RESULTS.update(zip(_CASES, results))
+
+
+def _result(module, environment):
+    key = _key(module, environment)
+    assert key in _CASES, f"case not registered at import: {key}"
+    if key not in _RESULTS:
+        _evaluate_all()
+    return _RESULTS[key]
 
 
 def _settings(module="plane.settings.common", **environment):
-    completed = _load(module, **environment)
-    assert completed.returncode == 0, completed.stderr
-    return json.loads(completed.stdout.strip().splitlines()[-1])
+    result = _result(module, environment)
+    assert "values" in result, result.get("error")
+    return result["values"]
 
 
 def _refused(module="plane.settings.common", **environment):
-    completed = _load(module, **environment)
-    assert completed.returncode != 0
-    assert "ImproperlyConfigured" in completed.stderr
-    return completed.stderr
+    result = _result(module, environment)
+    assert "error" in result, result
+    assert result["error"].startswith("ImproperlyConfigured")
+    return result["error"]
 
 
 def _allows(loaded, origin):
@@ -317,3 +373,44 @@ class TestBundledDeploymentValues:
     def test_development_env_example(self, parse):
         value = "http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:3100"
         assert parse(value) == value.split(",")
+
+
+# Every settings combination the tests above read, registered at import so one
+# interpreter evaluates them all.
+for _module in MODULES:
+    for _debug in (None, "0", "1"):
+        for _origins in (None, "", "https://hangar.example.com"):
+            _register(_module, DEBUG=_debug, CORS_ALLOWED_ORIGINS=_origins)
+for _module in MODULES[:2]:
+    for _origins in (None, "", " , ,"):
+        _register(_module, DEBUG="0", CORS_ALLOWED_ORIGINS=_origins)
+    for _debug in (None, "0", "1", "2"):
+        for _origins in (None, "", "https://hangar.example.com"):
+            _register(_module, DEBUG=_debug, CORS_ALLOWED_ORIGINS=_origins)
+    for _value in ("*", "null", "https://hangar.example.com/app", "https://*.example.com"):
+        _register(_module, CORS_ALLOWED_ORIGINS=f"https://hangar.example.com,{_value}")
+_register(CORS_ALLOWED_ORIGINS=None)
+_register(
+    "plane.settings.production",
+    WEB_URL="https://hangar.example.com/",
+    APP_BASE_URL="https://hangar.example.com",
+    ADMIN_BASE_URL="https://admin.example.com:8443/god-mode/",
+    SPACE_BASE_URL="https://boards.example.com",
+    LIVE_BASE_URL="https://live.example.com",
+)
+_register("plane.settings.production", DEBUG="0", WEB_URL="https://hangar.example.com")
+_register(LIVE_BASE_URL="https://live.example.com")
+_register("plane.settings.local", DEBUG=None)
+_register("plane.settings.local", CORS_ALLOWED_ORIGINS="http://localhost:3000")
+_register("plane.settings.local", DEBUG="0")
+_register(
+    "plane.settings.production",
+    CORS_ALLOWED_ORIGINS=" HTTPS://Hangar.Example.com/ ,http://hangar.example.com:80,"
+    "https://hangar.example.com,http://10.0.0.1:8080,http://[2001:DB8::1]:3000,",
+    WEB_URL="https://other.example.com",
+)
+_register(CORS_ALLOWED_ORIGINS="https://a.example.com,https://b.example.com/path,https://c.example.com")
+_register(CORS_ALLOWED_ORIGINS="https://user:hunter2@hangar.example.com")
+for _value in INVALID:
+    _register(CORS_ALLOWED_ORIGINS=_value)
+_register(WEB_URL="not a url", ADMIN_BASE_URL="ftp://files.example.com")

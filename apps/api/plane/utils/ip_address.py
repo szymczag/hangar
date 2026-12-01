@@ -4,7 +4,6 @@
 
 # Python imports
 import ipaddress
-import re
 import socket
 from urllib.parse import urlparse
 
@@ -231,8 +230,30 @@ def validate_url(url, allowed_ips=None, allowed_hosts=None):
 _MAX_FORWARDED_ENTRIES = 11
 # The longest entry kept as a throttle key when it is not an address.
 _MAX_THROTTLE_ENTRY_LENGTH = 64
-_IPV4_WITH_PORT = re.compile(r"([0-9.]+):[0-9]{1,5}")
-_IPV6_WITH_PORT = re.compile(r"\[([^\]]*)\](?::[0-9]{1,5})?")
+# The longest entry parsed as an address: a bracketed IPv6 address with a
+# scope ID and a port is well within it.
+_MAX_ADDRESS_ENTRY_LENGTH = 64
+
+
+def _is_port(value):
+    return 1 <= len(value) <= 5 and value.isascii() and value.isdigit()
+
+
+def _host_part(candidate):
+    """The address part of ``addr``, ``addr:port``, ``[v6]`` or ``[v6]:port``, or None.
+
+    Plain string operations, no regular expression: the input is bounded by
+    the caller and parsed in one pass.
+    """
+    if candidate.startswith("["):
+        inner, closed, rest = candidate[1:].partition("]")
+        if not closed or (rest and not (rest[:1] == ":" and _is_port(rest[1:]))):
+            return None
+        return inner
+    if candidate.count(":") == 1:
+        host, _, port = candidate.partition(":")
+        return host if _is_port(port) else None
+    return candidate
 
 
 def _ip_or_empty(value):
@@ -243,13 +264,15 @@ def _ip_or_empty(value):
     """
     if not isinstance(value, str):
         return ""
-    candidate = value.strip()
-    if not candidate or len(candidate) > 64:
+    if not value or len(value) > _MAX_ADDRESS_ENTRY_LENGTH * 4:
         return ""
-    match = _IPV6_WITH_PORT.fullmatch(candidate) or _IPV4_WITH_PORT.fullmatch(candidate)
-    if match:
-        candidate = match.group(1)
-    candidate = candidate.split("%", 1)[0]
+    candidate = value.strip()
+    if not candidate or len(candidate) > _MAX_ADDRESS_ENTRY_LENGTH:
+        return ""
+    candidate = _host_part(candidate)
+    if not candidate:
+        return ""
+    candidate = candidate.partition("%")[0]
     try:
         address = ipaddress.ip_address(candidate)
     except ValueError:
