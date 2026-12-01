@@ -18,6 +18,7 @@ from plane.utils.url_security import pinned_fetch_following_redirects
 from django.utils import timezone
 
 from plane.bgtasks.user_activation_email_task import user_activation_email
+from plane.authentication.utils.account_state import is_deactivated
 from plane.authentication.utils.password import is_password_strong
 from plane.authentication.utils.sso_domain_policy import allowed_providers_for_email
 
@@ -433,7 +434,7 @@ class Adapter:
         # and is allowed through for its first login; an account deactivated via
         # the API has last_logout_time set and is blocked regardless of whether
         # it had previously logged in.
-        if user and not user.is_active and user.last_logout_time is not None:
+        if user and is_deactivated(user):
             raise AuthenticationException(
                 error_code=AUTHENTICATION_ERROR_CODES["USER_ACCOUNT_DEACTIVATED"],
                 error_message="USER_ACCOUNT_DEACTIVATED",
