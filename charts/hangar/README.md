@@ -7,8 +7,10 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.8.0` (`appVersion: v0.8.0`). The release
-candidate `0.8.0-rc.1` is superseded by it, and so are the release candidates
+The latest stable chart is `0.8.0` (`appVersion: v0.8.0`). Release candidate
+`0.9.0-rc.1` is also published; Helm installs it only when you name its version.
+The release candidate `0.8.0-rc.1` is superseded by `0.8.0`, and so are the
+release candidates
 `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
 `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
 `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do not install those, and upgrade
@@ -55,7 +57,34 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.8.0`. It adds no migration and changes no chart template or Secret
+Use `0.8.0`, or name `0.9.0-rc.1` to test the release candidate. The
+candidate adds no migration and changes nothing in the chart: its templates,
+values, schema and Secrets are those of `0.8.0`, and it exposes none of the
+rate settings its `api` image adds, so on Kubernetes they keep their defaults.
+Stop the `worker`, `mail-worker` and `import-worker` Deployments before
+`helm upgrade` to it: its API hands forgotten-password requests to a background
+task that `0.8.0` workers discard and log whole, email included
+([Workers before the API](../../docs/kubernetes/operations.md#workers-before-the-api)).
+Its `api` image limits sign-in, magic codes, God Mode, forgotten-password
+requests and current-password checks per account, answers every
+forgotten-password request the same way and mails a link only to accounts that
+may use it, refuses a malformed `CORS_ALLOWED_ORIGINS` at startup and never
+allows every origin, records the client address that `numProxies` selects
+(the rightmost `X-Forwarded-For` entry when it is unset), keys IPv6 clients on
+their /64 for every rate limit, checks every rate at startup, and applies the
+per-user upload limit to every route that stores a file. Its `web` and `space`
+images serve password reset pages that drop the link from the address bar and
+send `Referrer-Policy: strict-origin`, and `space` adds the boards'
+forgot-password and reset pages. The `web` and `admin` access logs record the
+path only, without query string or Referer. Rolling back from `0.9.0-rc.1` to
+`0.8.0` needs no schema change and no values change, but first stop the API and
+let the candidate's workers drain the queue, as
+[Rolling back from a release that added a background task](../../docs/kubernetes/operations.md#rolling-back-from-a-release-that-added-a-background-task)
+describes; it brings back sign-in limited per address only, reset mail for
+deactivated and bot accounts, an empty origin list that allows every origin,
+client addresses taken from the leftmost `X-Forwarded-For` entry, and the
+combined access log format with query strings and Referer.
+`0.8.0` adds no migration and changes no chart template or Secret
 compared with `0.7.0`, but its values schema now
 refuses a `contentSecurityPolicy.spaceFrameAncestors` value other than
 `'self'`, `'none'` on its own, or `https://host[:port]` origins separated by
