@@ -196,6 +196,19 @@ or later, so the queue drains first.
 
 ## Reset links
 
+Each surface's link opens a page that surface serves: the app's reset page
+(`/accounts/reset-password`) for a request from the app, and the published
+boards' reset page (`<SPACE_BASE_URL><SPACE_BASE_PATH>accounts/reset-password/`)
+for a request from a board's sign-in page, where "Forgot your password?" opens
+the request form when email delivery is configured. Each page posts the new
+password, with the link's uid and token as the path, to its own surface's reset
+endpoint. The published boards' reset page drops the uid and token from the
+address bar as its form is sent, and is served with
+`Referrer-Policy: no-referrer`. A successful reset lands on that surface's
+sign-in page (`?success=True`, which the boards' sign-in page shows as a
+notice); every refusal returns to the same surface's reset page with an
+`error_code`, never with the link.
+
 A reset link works only for an account that may be sent one (see
 "Forgotten-password requests" above). A valid link for a deactivated, service
 or federated account gets the same answer as a bad link:

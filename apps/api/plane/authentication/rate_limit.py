@@ -22,6 +22,7 @@ from plane.authentication.adapter.error import (
 )
 from plane.authentication import account_throttle
 from plane.authentication.utils.host import base_host
+from plane.authentication.utils.password_reset import space_reset_page
 from plane.utils.path_validator import get_safe_redirect_url
 
 
@@ -223,7 +224,7 @@ def throttle_reset_redirect(*, is_app=False, is_space=False):
                 if is_app:
                     url = urljoin(base_host(request=request, is_app=True), "accounts/reset-password?" + params)
                 else:
-                    url = f"{base_host(request=request, is_space=True)}/accounts/reset-password/?{params}"
+                    url = space_reset_page(request, exc.get_error_dict())
                 return HttpResponseRedirect(url)
             return post_method(self, request, *args, **kwargs)
 

@@ -109,6 +109,30 @@ test("the sign-in page's server HTML holds no credential input", async () => {
   assert.doesNotMatch(html, /<input\b/i);
 });
 
+test("the password reset pages are served, with no credential input or link in the server HTML", async () => {
+  // A space reset link opens /accounts/reset-password/ (FORK.md row 228). Two
+  // static segments outrank the project route's two dynamic ones, so neither
+  // page is matched as an embeddable board.
+  const token = "cz1k2a-4b3c1f0e9d8c7b6a5f4e";
+  const reset = await render(`/accounts/reset-password/?uidb64=MQ&token=${token}&email=a%40example.com`);
+  assert.equal(reset.response.status, 200);
+  assert.match(reset.html, /<title>Reset password - Hangar<\/title>/);
+  assert.doesNotMatch(reset.html, /<input\b/i);
+  assert.ok(!reset.html.includes(token), "the server HTML does not repeat the link's token");
+  const forgot = await render("/accounts/forgot-password?email=a%40example.com");
+  assert.equal(forgot.response.status, 200);
+  assert.match(forgot.html, /<title>Forgot password - Hangar<\/title>/);
+  assert.doesNotMatch(forgot.html, /<input\b/i);
+});
+
+test("the reset page sends no referrer; every other header is the baseline", async () => {
+  const { response } = await render("/accounts/reset-password/?uidb64=MQ&token=cz1k2a-4b3c");
+  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  for (const [name, value] of Object.entries(BASELINE))
+    if (name !== "referrer-policy") assert.equal(response.headers.get(name), value, name);
+  assertBaseline((await render("/accounts/forgot-password")).response, "/accounts/forgot-password");
+});
+
 test("each response gets a nonce of its own", async () => {
   const first = nonceOf((await render("/")).response.headers.get("content-security-policy"));
   const second = nonceOf((await render("/")).response.headers.get("content-security-policy"));
@@ -203,6 +227,9 @@ test("pages that are not boards may be framed by this instance only, whatever th
   await assertFrameOptions([
     [LIST, "/", "SAMEORIGIN", "'self'"],
     [LIST, "/no/such/page/here", "SAMEORIGIN", "'self'"],
+    [LIST, "/accounts/reset-password/", "SAMEORIGIN", "'self'"],
+    [LIST, "/accounts/forgot-password", "SAMEORIGIN", "'self'"],
+    ["'none'", "/accounts/reset-password/", "DENY", "'none'"],
     [LIST, "/issues/0123456789abcdef0123456789abcdef/extra", "SAMEORIGIN", "'self'"],
     ["https://intranet.example", "/", "SAMEORIGIN", "'self'"],
     ["'self'", "/", "SAMEORIGIN", "'self'"],

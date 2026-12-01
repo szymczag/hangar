@@ -88,7 +88,10 @@ have required `'wasm-unsafe-eval'`.
   send beside the policy (`X-Content-Type-Options: nosniff`,
   `Referrer-Policy: strict-origin-when-cross-origin`,
   `Strict-Transport-Security: max-age=31536000; includeSubDomains`,
-  `X-XSS-Protection: 0`), whichever route matched.
+  `X-XSS-Protection: 0`), whichever route matched, except that the password
+  reset page (`app/auth-routes.ts`, `/accounts/reset-password/`), whose address
+  carries the reset link until its form is sent, gets
+  `Referrer-Policy: no-referrer`.
   `HANGAR_SPACE_FRAME_ANCESTORS` is parsed first (`app/frame-ancestors.ts`):
   split on ASCII whitespace, each token must be printable ASCII and then
   `'self'`, `'none'` or an `https://host[:port]` origin with a port from 1 to
@@ -126,7 +129,9 @@ have required `'wasm-unsafe-eval'`.
   it; the sign-in view itself (`components/account/sign-in-frame-gate.tsx`)
   renders no credential input when framed, only an action that opens sign-in
   in a new tab, and renders nothing on the server or during hydration, before
-  it knows. A sandboxed embedding `<iframe>` needs `allow-popups` and
+  it knows. The forgot-password and reset-password pages render their forms
+  through the same gate and are framed by this origin only, like the sign-in
+  page. A sandboxed embedding `<iframe>` needs `allow-popups` and
   `allow-popups-to-escape-sandbox` for that tab to open unsandboxed.
 
   The all-in-one image's Caddy removes `Strict-Transport-Security` from space's

@@ -71,6 +71,28 @@ def reset_site(surface):
     return site or None
 
 
+# The path of the reset page under each surface's base URL. The app serves
+# apps/web's accounts/reset-password; space serves apps/space's page of the
+# same path under its base path (apps/space/app/routes.ts).
+RESET_PAGE_PATH = "accounts/reset-password/"
+
+
 def reset_link(site, uidb64, token, email):
     query = urlencode({"uidb64": uidb64, "token": token, "email": email})
-    return f"{site.rstrip('/')}/accounts/reset-password/?{query}"
+    return f"{site.rstrip('/')}/{RESET_PAGE_PATH}?{query}"
+
+
+def space_reset_page(request, params):
+    """Space's reset page with ``params`` in its query: where a refused space reset returns.
+
+    Fork (see FORK.md): the space base URL ends in a slash, so the path is
+    joined after stripping it; the page is the one the mailed link opens.
+    """
+    site = base_host(request=request, is_space=True)
+    return f"{site.rstrip('/')}/{RESET_PAGE_PATH}?{urlencode(params)}"
+
+
+def space_sign_in_after_reset(request):
+    """Space's sign-in page, told that the password was reset (``success=True``)."""
+    site = base_host(request=request, is_space=True)
+    return f"{site.rstrip('/')}/?{urlencode({'success': True})}"

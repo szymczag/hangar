@@ -11,6 +11,8 @@ import { useSearchParams } from "next/navigation";
 import { SitesAuthService } from "@plane/services";
 import type { IEmailCheckData } from "@plane/types";
 import { OAuthOptions } from "@plane/blocks/auth";
+import { Banner } from "@makeplane/propel/components/banner";
+import { useTranslation } from "@plane/i18n";
 // helpers
 import type { TAuthErrorInfo } from "@/helpers/authentication.helper";
 import { EErrorAlertType, authErrorHandler, EAuthenticationErrorCodes } from "@/helpers/authentication.helper";
@@ -35,12 +37,16 @@ export const AuthRoot = observer(function AuthRoot() {
   const emailParam = searchParams.get("email") || undefined;
   const error_code = searchParams.get("error_code") || undefined;
   const nextPath = searchParams.get("next_path") || undefined;
+  // Set by the space reset endpoint after a password was reset.
+  const isPasswordReset = searchParams.get("success") === "True";
   // states
   const [authMode, setAuthMode] = useState<EAuthModes>(EAuthModes.SIGN_UP);
   const [authStep, setAuthStep] = useState<EAuthSteps>(EAuthSteps.EMAIL);
   const [email, setEmail] = useState(emailParam ? emailParam.toString() : "");
   const [errorInfo, setErrorInfo] = useState<TAuthErrorInfo | undefined>(undefined);
   const [isPasswordAutoset, setIsPasswordAutoset] = useState(true);
+  const [isResetNoticeDismissed, setIsResetNoticeDismissed] = useState(false);
+  const { t } = useTranslation();
   // hooks
   const { config } = useInstance();
 
@@ -151,6 +157,16 @@ export const AuthRoot = observer(function AuthRoot() {
       <div className="relative flex w-full max-w-[22.5rem] flex-col gap-6">
         {errorInfo && errorInfo?.type === EErrorAlertType.BANNER_ALERT && (
           <AuthBanner bannerData={errorInfo} handleBannerData={(value) => setErrorInfo(value)} />
+        )}
+        {isPasswordReset && !isResetNoticeDismissed && !errorInfo && (
+          <Banner
+            placement="inline"
+            variant="info"
+            role="status"
+            description={t("auth.reset_password.success")}
+            dismissLabel={t("close")}
+            onDismiss={() => setIsResetNoticeDismissed(true)}
+          />
         )}
         <AuthHeader authMode={authMode} />
         {isOAuthEnabled && <OAuthOptions options={oAuthOptions} compact={authStep === EAuthSteps.PASSWORD} />}
