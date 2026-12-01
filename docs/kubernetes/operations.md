@@ -102,11 +102,17 @@ If the workers have already stopped, `kubectl wait` reports that no resources
 match; that is the state it waits for. Then run the upgrade unchanged. Messages wait in the broker while no worker
 runs. `helm upgrade` sets each worker back to the replica count in the values,
 on the target image, and the new workers consume the waiting messages; the
-scheduler (`beat-worker`) does not consume and keeps running. If the upgrade
-fails and Helm rolls back, the rollback restores the previous workers and their
-replica counts. Background work is delayed for the length of the upgrade, not
-lost. Check afterwards that every worker Deployment is back at its configured
-replica count.
+scheduler (`beat-worker`) does not consume and keeps running. Background work
+is delayed for the length of the upgrade, not lost. Check afterwards that every
+worker Deployment is back at its configured replica count.
+
+If the upgrade fails and Helm rolls back (`--rollback-on-failure`), the rollback
+restores the previous workers and their replica counts. If new API pods served
+requests before the rollback, the queue can hold messages for the added task,
+which the previous workers do not register: those messages are not delayed but
+discarded, and logged whole. Before the previous workers run, check the queue
+and follow
+[Rolling back from a release that added a background task](#rolling-back-from-a-release-that-added-a-background-task).
 
 ### Upgrade from `rc.47` to `rc.51`
 
@@ -1282,8 +1288,10 @@ notes say which releases add a task; the release that introduces
   and let the newer workers drain the queue: no message for the added task may
   remain.
 - If the queue still holds such messages, keep the older workers stopped after
-  the rollback until those messages have drained, or roll forward instead of
-  back.
+  the rollback until those messages have drained. Older workers never drain
+  them. Drain them by running a worker of the newer release against the queue
+  until no message for the added task remains, or by purging that task's
+  messages from the queue; otherwise roll forward instead of back.
 - Do not start an older worker against a queue that holds messages for a task
   it does not register.
 
