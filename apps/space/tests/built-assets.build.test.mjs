@@ -123,9 +123,11 @@ test("the password reset pages are served, with no credential input or link in t
   assert.doesNotMatch(forgot.html, /<input\b/i);
 });
 
-test("the reset page sends no referrer; every other header is the baseline", async () => {
+test("the reset page sends only the origin as referrer; every other header is the baseline", async () => {
   const { response } = await render("/accounts/reset-password/?uidb64=MQ&token=cz1k2a-4b3c");
-  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  // Only the origin, and never no-referrer, which makes the form's POST carry
+  // `Origin: null` and fail the API's CSRF check.
+  assert.equal(response.headers.get("referrer-policy"), "strict-origin");
   for (const [name, value] of Object.entries(BASELINE))
     if (name !== "referrer-policy") assert.equal(response.headers.get(name), value, name);
   assertBaseline((await render("/accounts/forgot-password")).response, "/accounts/forgot-password");
@@ -394,7 +396,7 @@ async function withServe(fn) {
         reject(new Error(`react-router-serve exited with ${code}: ${output}`));
       });
     });
-    return await fn(`http://127.0.0.1:${port}`);
+    return await fn(`http://127.0.0.1:${port}`, () => output);
   } finally {
     serve.kill("SIGTERM");
   }
@@ -461,4 +463,31 @@ test("Base UI's PrehydrationScript takes its nonce from Propel's CSPProvider", a
   const scripts = [...html.matchAll(/<script\b[^>]*>/gi)].map(([tag]) => tag);
   assert.ok(scripts.length > 0, "the indicator renders its prehydration script on the server");
   for (const tag of scripts) assert.equal(attribute(tag, "nonce"), "request-nonce", tag);
+});
+
+test("react-router-serve's access log carries no query and no reset link", async () => {
+  // morgan("tiny") prints `:method :url`; app/access-log-redaction.server.ts
+  // cuts the URL to its path once the response has finished.
+  const build = await import(new URL("build/server/index.js", SPACE).href);
+  const base = build.basename ?? "/";
+  const token = "cz1k2a-4b3c1f0e9d8c7b6a5f4e";
+  await withServe(async (origin, output) => {
+    const page = await fetch(`${origin}${base}accounts/reset-password/?uidb64=MQ&token=${token}&email=a%40example.com`);
+    assert.equal(page.status, 200);
+    await page.arrayBuffer();
+    const signIn = await fetch(`${origin}${base}?next_path=%2Fissues%2Fsecret-anchor`);
+    await signIn.arrayBuffer();
+    // morgan writes its line just after the response; wait for both lines.
+    const deadline = Date.now() + 10_000;
+    const logged = (line) => output().includes(line);
+    while (!(logged(`GET ${base}accounts/reset-password/ 200`) && logged(`GET ${base} 200`))) {
+      assert.ok(Date.now() < deadline, `no access log lines in: ${output()}`);
+      // oxlint-disable-next-line no-await-in-loop -- polling the child's output
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert.ok(!output().includes(token), output());
+    assert.ok(!output().includes("uidb64"), output());
+    assert.ok(!output().includes("secret-anchor"), output());
+    assert.ok(!output().includes("?"), output());
+  });
 });

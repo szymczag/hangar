@@ -189,8 +189,10 @@ export const AuthPasswordForm = observer(function AuthPasswordForm(props: Props)
         {passwordSupport}
         {mode === EAuthModes.SIGN_IN && isSMTPConfigured && (
           <div className="mt-1.5 flex w-full">
+            {/* The email goes in router state, not the URL (FORK.md row 228). */}
             <Link
-              to={`/accounts/forgot-password?email=${encodeURIComponent(email)}`}
+              to="/accounts/forgot-password"
+              state={{ email }}
               className="w-fit text-caption-md-medium leading-none text-accent-primary"
             >
               {t("auth.common.forgot_password")}

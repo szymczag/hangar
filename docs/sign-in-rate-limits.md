@@ -202,9 +202,13 @@ boards' reset page (`<SPACE_BASE_URL><SPACE_BASE_PATH>accounts/reset-password/`)
 for a request from a board's sign-in page, where "Forgot your password?" opens
 the request form when email delivery is configured. Each page posts the new
 password, with the link's uid and token as the path, to its own surface's reset
-endpoint. The published boards' reset page drops the uid and token from the
-address bar as its form is sent, and is served with
-`Referrer-Policy: no-referrer`. A successful reset lands on that surface's
+endpoint. The published boards' reset page reads the uid and token once when it
+opens and immediately removes them from the address bar and the history entry
+(`history.replaceState`), keeping the email. It is served with
+`Referrer-Policy: strict-origin`: requests from it carry only the origin, never
+its path or query. `no-referrer` must not be used there, because the browser
+then sends `Origin: null` with the form's POST and the API's CSRF check refuses
+it. A successful reset lands on that surface's
 sign-in page (`?success=True`, which the boards' sign-in page shows as a
 notice); every refusal returns to the same surface's reset page with an
 `error_code`, never with the link.

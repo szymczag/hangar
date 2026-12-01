@@ -35,9 +35,20 @@ export const addressWithoutResetLink = (href: string): string => {
 
 /**
  * Removes the uid and token from the address bar and from this history entry,
- * so neither stays visible, nor reachable with Back, once the form is sent.
- * The router's own state for the entry is kept.
+ * so neither stays visible, nor reachable with Back or a history search, once
+ * the page has read them. Other parameters (the email) and the router's own
+ * state for the entry are kept; an address without them is left alone.
  */
 export const clearResetLinkFromAddressBar = (win: Pick<Window, "history" | "location"> = window) => {
-  win.history.replaceState(win.history.state, "", addressWithoutResetLink(win.location.href));
+  const address = addressWithoutResetLink(win.location.href);
+  const url = new URL(win.location.href);
+  if (address === `${url.pathname}${url.search}${url.hash}`) return;
+  win.history.replaceState(win.history.state, "", address);
+};
+
+/** The email the sign-in form handed over in router state, else the `email` query parameter. */
+export const emailFromNavigation = (state: unknown, queryEmail: string | null): string => {
+  const fromState = (state as { email?: unknown } | null)?.email;
+  if (typeof fromState === "string" && fromState) return fromState;
+  return queryEmail ?? "";
 };

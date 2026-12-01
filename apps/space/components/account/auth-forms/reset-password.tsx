@@ -21,7 +21,9 @@ import { AuthService } from "@plane/services";
 // helpers
 import type { TAuthErrorInfo } from "@/helpers/authentication.helper";
 import { EAuthenticationErrorCodes, EErrorAlertType, authErrorHandler } from "@/helpers/authentication.helper";
-import { clearResetLinkFromAddressBar, resetPasswordAction } from "@/helpers/password-reset";
+import { resetPasswordAction } from "@/helpers/password-reset";
+// hooks
+import { useResetLink } from "@/hooks/use-reset-link";
 // local imports
 import { AuthBanner } from "./auth-banner";
 
@@ -49,18 +51,15 @@ function PasswordVisibilityToggle({ isVisible, onToggle }: { isVisible: boolean;
  * Sets a new password from the link the API mailed to a space user. The form
  * posts natively to the space reset endpoint, which answers with a redirect:
  * to space's sign-in on success, or back here with an `error_code`. The link's
- * uid and token are read once and only used as the path of that POST; the
- * address bar drops them as the form is sent.
+ * uid and token are read once, kept in memory and only used as the path of
+ * that POST; the address bar drops them straight after mount (useResetLink).
  */
 export const ResetPasswordForm = observer(function ResetPasswordForm() {
   // search params
   const searchParams = useSearchParams();
   const errorCode = searchParams.get("error_code");
-  // The link is read on the first render only: the address is cleared on submit.
-  const [action] = useState(() =>
-    resetPasswordAction(API_BASE_URL, searchParams.get("uidb64"), searchParams.get("token"))
-  );
-  const [email] = useState(() => searchParams.get("email") ?? "");
+  const { uidb64, token, email } = useResetLink();
+  const action = resetPasswordAction(API_BASE_URL, uidb64, token);
   // states
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -121,7 +120,6 @@ export const ResetPasswordForm = observer(function ResetPasswordForm() {
                 return;
               }
               setIsSubmitting(true);
-              clearResetLinkFromAddressBar();
             }}
           >
             <input type="hidden" name="csrfmiddlewaretoken" value={csrfToken ?? ""} />

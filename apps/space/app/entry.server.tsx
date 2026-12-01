@@ -35,6 +35,7 @@ import { referrerPolicyFor } from "./auth-routes";
 import { isEmbeddableRoutePath } from "./embeddable-routes";
 import type { FrameAncestors } from "./frame-ancestors";
 import { describeRejected, frameAncestorsFor, frameOptionsFor, parseFrameAncestors } from "./frame-ancestors";
+import { installAccessLogRedaction } from "./access-log-redaction.server";
 import { installStaticFileHeaders } from "./static-file-headers.server";
 
 export const streamTimeout = 5_000;
@@ -96,6 +97,11 @@ const frameOptions = (env: Record<string, string | undefined>, embeddable: boole
 // build/server/index.js, so the client build is ../client from it.
 installStaticFileHeaders(fileURLToPath(new URL("../client/", import.meta.url)), import.meta.env.BASE_URL);
 
+// react-router-serve's access log (morgan "tiny") prints each request's URL; it
+// gets the path only, without the query, and nothing after a reset-password
+// segment (app/access-log-redaction.server.ts).
+installAccessLogRedaction();
+
 // The headers the web and admin images send on every response
 // (packages/csp/bin/nginx-headers.mjs), with X-Frame-Options as above because
 // a board may be embedded. Set here rather than in a route's `headers` export:
@@ -107,8 +113,8 @@ installStaticFileHeaders(fileURLToPath(new URL("../client/", import.meta.url)), 
 // image removes Strict-Transport-Security in front of space, as it does for
 // web and admin (apps/proxy/Caddyfile.aio.ce). Static files get
 // X-Content-Type-Options and Referrer-Policy from static-file-headers.server.ts.
-// Referrer-Policy is strict-origin-when-cross-origin, and no-referrer on the
-// password reset page (app/auth-routes.ts), whose address carries a reset link.
+// Referrer-Policy is strict-origin-when-cross-origin, and strict-origin on the
+// password reset page (app/auth-routes.ts), whose address carried a reset link.
 const setSecurityHeaders = (
   headers: Headers,
   env: Record<string, string | undefined>,

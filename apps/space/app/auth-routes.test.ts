@@ -42,9 +42,11 @@ describe("password reset routes", () => {
 });
 
 describe("referrerPolicyFor", () => {
-  it("sends no referrer from the reset page", () => {
-    expect(referrerPolicyFor(AUTH_ROUTE_PATHS.resetPassword)).toBe("no-referrer");
-    expect(RESET_PAGE_REFERRER_POLICY).toBe("no-referrer");
+  it("sends only the origin from the reset page, never no-referrer", () => {
+    // no-referrer would make the form's POST carry `Origin: null`, which the
+    // API's CSRF check refuses (test_space_password_reset_flow.py).
+    expect(referrerPolicyFor(AUTH_ROUTE_PATHS.resetPassword)).toBe("strict-origin");
+    expect(RESET_PAGE_REFERRER_POLICY).toBe("strict-origin");
   });
 
   it.each([undefined, AUTH_ROUTE_PATHS.forgotPassword, EMBEDDABLE_ROUTE_PATHS.board, "*"])(

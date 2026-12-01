@@ -190,3 +190,50 @@ def test_a_configured_space_origin_is_used_for_every_answer(user):
 
     assert refused["Location"].startswith("https://space.hangar.test/spaces/accounts/reset-password/?")
     assert reset["Location"] == "https://space.hangar.test/spaces/?success=True"
+
+
+# -- The form's POST as a browser sends it -------------------------------------
+#
+# The reset page posts a native form, so Django's CSRF check applies in full:
+# the CSRF cookie and token, and the request's Origin. The page is served with
+# Referrer-Policy: strict-origin, under which a browser sends the page's origin;
+# under no-referrer it sends `Origin: null`, which the check refuses.
+
+
+def _browser_post(uidb64, token, origin):
+    client = Client(enforce_csrf_checks=True)
+    csrf_token = client.get("/auth/get-csrf-token/").json()["csrf_token"]
+    response = client.post(
+        SPACE_RESET_URL.format(uidb64=uidb64, token=token),
+        {"password": NEW, "csrfmiddlewaretoken": csrf_token},
+        HTTP_ORIGIN=origin,
+        HTTP_X_FORWARDED_FOR=_fresh_address(),
+    )
+    return response
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_the_form_post_from_the_space_origin_passes_the_csrf_check(user):
+    token = PasswordResetTokenGenerator().make_token(user)
+    with override_settings(CSRF_TRUSTED_ORIGINS=[SITE]):
+        response = _browser_post(_uid(user), token, SITE)
+
+    location, query = _location(response)
+    assert location.path == SPACE_SIGN_IN
+    assert query == {"success": ["True"]}
+    user.refresh_from_db()
+    assert user.check_password(NEW)
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_the_form_post_with_a_null_origin_is_refused(user):
+    """What a page served with Referrer-Policy: no-referrer would send."""
+    token = PasswordResetTokenGenerator().make_token(user)
+    with override_settings(CSRF_TRUSTED_ORIGINS=[SITE]):
+        response = _browser_post(_uid(user), token, "null")
+
+    assert response.status_code == 403
+    user.refresh_from_db()
+    assert user.check_password(ORIGINAL)

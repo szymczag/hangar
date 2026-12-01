@@ -61,6 +61,8 @@ export type VisualFixtures = {
   /** Email addresses of the seeded, unanswered workspace invitations. */
   invitations: string[];
   users: Record<string, { id: string; email: string; sessionCookie?: string; adminSessionCookie?: string }>;
+  /** A reset link for the dark user; used once, by the security suite's reset story. */
+  passwordReset: { email: string; uidb64: string; token: string };
 };
 
 let cached: VisualFixtures | undefined;

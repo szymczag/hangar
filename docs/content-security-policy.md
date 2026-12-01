@@ -90,8 +90,9 @@ have required `'wasm-unsafe-eval'`.
   `Strict-Transport-Security: max-age=31536000; includeSubDomains`,
   `X-XSS-Protection: 0`), whichever route matched, except that the password
   reset page (`app/auth-routes.ts`, `/accounts/reset-password/`), whose address
-  carries the reset link until its form is sent, gets
-  `Referrer-Policy: no-referrer`.
+  carries the reset link when it opens, gets `Referrer-Policy: strict-origin`:
+  only the origin, never the path or query. Not `no-referrer`, which makes the
+  form's POST carry `Origin: null` and fail the API's CSRF check.
   `HANGAR_SPACE_FRAME_ANCESTORS` is parsed first (`app/frame-ancestors.ts`):
   split on ASCII whitespace, each token must be printable ASCII and then
   `'self'`, `'none'` or an `https://host[:port]` origin with a port from 1 to
