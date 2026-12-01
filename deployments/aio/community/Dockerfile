@@ -84,6 +84,8 @@ COPY dist/Caddyfile /app/proxy/Caddyfile
 # start-up hook that gives its variables their values. start.sh renders them
 # into the Caddy snippets the Caddyfile imports.
 COPY --from=web-img /etc/nginx/templates/security-headers.conf.template /app/proxy/security-headers/web.conf.template
+# The web password reset page's: the same headers with Referrer-Policy: strict-origin.
+COPY --from=web-img /etc/nginx/templates/reset-page-headers.conf.template /app/proxy/security-headers/web-reset-page.conf.template
 COPY --from=admin-img /etc/nginx/templates/security-headers.conf.template /app/proxy/security-headers/admin.conf.template
 COPY --from=web-img /docker-entrypoint.d/15-hangar-csp.envsh /app/proxy/security-headers/15-hangar-csp.envsh
 COPY render-security-headers.py /app/proxy/render-security-headers.py

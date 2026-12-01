@@ -7,6 +7,8 @@
 import { defineConfig } from "@playwright/test";
 import visual from "../playwright.config";
 
+const WEB_PASSWORD_RESET = /web-password-reset\.spec\.ts$/;
+
 /**
  * The security suite: the real application with its Content-Security-Policy
  * and Trusted Types enforced (docs/trusted-types-plan.md, phases 3 and 4).
@@ -30,9 +32,30 @@ export default defineConfig({
   // Each test runs twice: with the default policy observing (the default,
   // HANGAR_CSP_TRUSTED_TYPES=report) and sanitizing (=enforce). The browser
   // enforces Trusted Types in both; what differs is what the policy returns.
+  //
+  // The web app's reset story sets a new password for the admin, which ends
+  // the admin's sessions, so it runs last, in a project of its own that waits
+  // for both of the others.
   projects: [
-    { ...visual.projects![0], name: "trusted-types-report", metadata: { trustedTypes: "report" } },
-    { ...visual.projects![0], name: "trusted-types-enforce", metadata: { trustedTypes: "enforce" } },
+    {
+      ...visual.projects![0],
+      name: "trusted-types-report",
+      metadata: { trustedTypes: "report" },
+      testIgnore: WEB_PASSWORD_RESET,
+    },
+    {
+      ...visual.projects![0],
+      name: "trusted-types-enforce",
+      metadata: { trustedTypes: "enforce" },
+      testIgnore: WEB_PASSWORD_RESET,
+    },
+    {
+      ...visual.projects![0],
+      name: "web-password-reset",
+      metadata: { trustedTypes: "enforce" },
+      testMatch: WEB_PASSWORD_RESET,
+      dependencies: ["trusted-types-report", "trusted-types-enforce"],
+    },
   ],
   use: {
     ...visual.use,

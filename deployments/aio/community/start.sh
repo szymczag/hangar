@@ -334,6 +334,10 @@ configure_security_headers(){
         . "$dir/15-hangar-csp.envsh"
         python3 "$renderer" render --template "$dir/web.conf.template" --out "$dir/web.caddy" \
             --root "$web_root" --pristine "$dir/pristine/web"
+        # The web password reset page (Referrer-Policy: strict-origin). Its
+        # page rewrite is web's own, applied again from the same pristine copy.
+        python3 "$renderer" render --template "$dir/web-reset-page.conf.template" --out "$dir/web-reset-page.caddy" \
+            --root "$web_root" --pristine "$dir/pristine/web"
         python3 "$renderer" render --template "$dir/admin.conf.template" --out "$dir/admin.caddy" \
             --root "$admin_root" --pristine "$dir/pristine/admin"
     )

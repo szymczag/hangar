@@ -214,16 +214,32 @@ the request form when email delivery is configured (the email typed on the
 sign-in form goes to it in the browser's navigation state, not in the URL; an
 `email` query parameter is still read when the page is opened by hand). Each page posts the new
 password, with the link's uid and token as the path, to its own surface's reset
-endpoint. The published boards' reset page reads the uid and token once when it
-opens and immediately removes them from the address bar and the history entry
-(`history.replaceState`), keeping the email. It is served with
-`Referrer-Policy: strict-origin`: requests from it carry only the origin, never
-its path or query. `no-referrer` must not be used there, because the browser
-then sends `Origin: null` with the form's POST and the API's CSRF check refuses
-it. A successful reset lands on that surface's
-sign-in page (`?success=True`, which the boards' sign-in page shows as a
-notice); every refusal returns to the same surface's reset page with an
-`error_code`, never with the link.
+endpoint. Both reset pages follow the same rules:
+
+- The page reads the uid and token once when it opens and immediately removes
+  them from the address bar and the history entry (`history.replaceState`,
+  `hooks/use-reset-link.ts` in `apps/web` and `apps/space`), keeping the email
+  and the router's state for the entry.
+- The page is served with `Referrer-Policy: strict-origin`: requests from it
+  carry only the origin, never its path or query. The web image's nginx sends
+  it from a block of its own for `/accounts/reset-password` (with or without
+  the trailing slash), the all-in-one image's Caddy from a route for exactly
+  those two paths, and
+  space's server from `entry.server.tsx`; every other page keeps
+  `strict-origin-when-cross-origin`. No bundled proxy or the Helm ingress sets
+  `Referrer-Policy`; a proxy you put in front of Hangar must not replace it
+  either. `no-referrer` must not be used there, because the browser then sends
+  `Origin: null` with the form's POST and the API's CSRF check refuses it.
+- The page builds the form's target only from a well-formed link: a uid of
+  `^[A-Za-z0-9_-]{1,64}$` and a token of `^[0-9a-z]{1,16}-[0-9a-f]{1,64}$`,
+  each percent-encoded into the path. A missing or malformed link renders no
+  form, only the `INVALID_PASSWORD_TOKEN` banner and a link to request a new
+  one.
+- The form's submit button stays disabled until the CSRF token has arrived.
+
+A successful reset lands on that surface's sign-in page (`?success=True`, which
+the boards' sign-in page shows as a notice); every refusal returns to the same
+surface's reset page with an `error_code`, never with the link.
 
 No bundled component writes a reset link to a log:
 

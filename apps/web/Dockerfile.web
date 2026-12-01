@@ -91,6 +91,9 @@ COPY --chown=101:101 --from=installer /app/apps/web/build/client /usr/share/ngin
 # index.html (inline script hashes), and the start-up hook that fills in the
 # runtime origins and renders it under /tmp (read-only root filesystem).
 COPY --chown=101:101 --from=installer /app/apps/web/build/csp/security-headers.conf.template /etc/nginx/templates/security-headers.conf.template
+# The same headers with Referrer-Policy: strict-origin, for the password reset
+# page (nginx.conf).
+COPY --chown=101:101 --from=installer /app/apps/web/build/csp/reset-page-headers.conf.template /etc/nginx/templates/reset-page-headers.conf.template
 COPY --chmod=755 --from=installer /app/packages/csp/nginx/15-hangar-csp.envsh /docker-entrypoint.d/15-hangar-csp.envsh
 
 USER 101:101

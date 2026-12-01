@@ -140,8 +140,59 @@ class NginxImageTests(unittest.TestCase):
                 # nginx drops inherited add_header directives in a block that sets
                 # its own, so a block with add_header must include them again.
                 for block in re.findall(r"location[^{]*\{[^}]*\}", config):
-                    if "add_header" in block:
-                        self.assertIn("security-headers.conf", block, block)
+                    if "add_header" in block or "headers.conf" in block:
+                        self.assertRegex(block, r"include /tmp/nginx-conf\.d/(security|reset-page)-headers\.conf;")
+
+    def test_the_web_reset_page_sends_only_the_origin_as_referrer(self):
+        # FORK.md row 229. The web reset page opens with the reset link in its
+        # query: it gets the full header set with Referrer-Policy: strict-origin.
+        # Never no-referrer, which makes the form's POST carry `Origin: null`.
+        config = re.sub(r"#[^\n]*", "", (REPOSITORY_ROOT / "apps" / "web" / "nginx" / "nginx.conf").read_text())
+        blocks = {
+            match.group(1).strip(): match.group(2)
+            for match in re.finditer(r"location\s+([^{]*)\{([^}]*)\}", config)
+        }
+        reset = [pattern for pattern, body in blocks.items() if "reset-page-headers.conf" in body]
+        self.assertEqual(reset, ["~* ^/accounts/reset-password/?$"])
+        body = blocks[reset[0]]
+        self.assertIn("include /tmp/nginx-conf.d/reset-page-headers.conf;", body)
+        self.assertNotIn("security-headers.conf", body)
+        self.assertNotIn("add_header", body)
+        # Served in this block: a try_files fallback is an internal redirect to
+        # `location /`, whose headers would be sent instead.
+        self.assertIn("rewrite ^ /index.html break;", body)
+        self.assertNotIn("try_files", body)
+        pattern = re.compile(reset[0].split(None, 1)[1], re.IGNORECASE)
+        for path in ("/accounts/reset-password", "/accounts/reset-password/", "/Accounts/Reset-Password/"):
+            self.assertRegex(path, pattern)
+        for path in ("/", "/accounts/forgot-password/", "/accounts/reset-password/x", "/x/accounts/reset-password/"):
+            self.assertNotRegex(path, pattern)
+        self.assertNotIn("reset-page-headers", (REPOSITORY_ROOT / "apps" / "admin" / "nginx" / "nginx.conf").read_text())
+
+        # The template is generated from the build and installed where the
+        # start-up hook renders it.
+        build = json.loads((REPOSITORY_ROOT / "apps" / "web" / "package.json").read_text())["scripts"]["build"]
+        self.assertIn(
+            "hangar-csp-nginx --html build/client/index.html --out build/csp/reset-page-headers.conf.template "
+            "--referrer-policy strict-origin",
+            build,
+        )
+        self.assertIn(
+            "reset-page-headers.conf.template /etc/nginx/templates/reset-page-headers.conf.template",
+            stages(WEB_DOCKERFILE)[-1][1],
+        )
+
+    def test_no_bundled_proxy_overrides_the_referrer_policy(self):
+        # The frontends set Referrer-Policy themselves; a proxy that set it too
+        # would replace or duplicate the reset page's strict-origin.
+        sources = [REPOSITORY_ROOT / "apps" / "proxy" / name for name in ("Caddyfile.ce", "Caddyfile.aio.ce")]
+        sources += sorted((CHART / "templates").glob("*.yaml"))
+        sources += [REPOSITORY_ROOT / "apps" / app / "nginx" / "nginx.conf" for app in ("web", "admin")]
+        for source in sources:
+            with self.subTest(source=source.name):
+                text = source.read_text()
+                self.assertNotRegex(text, r"(?im)^\s*[^#\n]*referrer-policy")
+                self.assertNotIn("no-referrer", text.replace("Not no-referrer", ""))
 
     def test_access_logs_record_the_path_only(self):
         # A reset link carries its uid and token in the query, and the pages it
