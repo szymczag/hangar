@@ -7,16 +7,12 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.8.0` (`appVersion: v0.8.0`). Release candidate
-`0.9.0-rc.2` is also published; Helm installs it only when you name its version.
-It supersedes `0.9.0-rc.1`; do not install that, and upgrade an installation on
-it to `0.9.0-rc.2`.
-The release candidate `0.8.0-rc.1` is superseded by `0.8.0`, and so are the
-release candidates
-`0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
-`0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
-`0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do not install those, and upgrade
-an installation on any of them to `0.8.0`.
+The latest stable chart is `0.9.0` (`appVersion: v0.9.0`). The release
+candidates `0.9.0-rc.1` and `0.9.0-rc.2` are superseded by it, and so are the
+release candidates `0.8.0-rc.1`, `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`,
+`0.5.0-rc.1`, `0.4.0-rc.1`, `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`,
+`0.3.0-rc.1`, `0.3.0-rc.2`, `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do
+not install those, and upgrade an installation on any of them to `0.9.0`.
 There is no chart `0.6.0-rc.1`: that publication stopped before the chart was
 pushed because its `live` image does not start, so do not deploy its images. The chart's evaluation profile is live-qualified on AMD64. The
 chart is qualified for evaluation only and is not yet supported for production. Release packaging stages these versions and immutable
@@ -46,7 +42,7 @@ Inspect the published chart without registry credentials:
 
 ```bash
 helm show chart oci://ghcr.io/szymczag/charts/hangar \
-  --version 0.8.0
+  --version 0.9.0
 ```
 
 Do not use `0.1.0-rc.1`, `0.1.0-rc.2`, `0.1.0-rc.20`, `0.1.0-rc.24`,
@@ -59,16 +55,16 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.8.0`, or name `0.9.0-rc.2` to test the release candidate. The
-candidate adds no migration and changes nothing in the chart: its templates,
-values, schema and Secrets are those of `0.8.0`, and it exposes none of the
-rate settings its `api` image adds, so on Kubernetes they keep their defaults.
-Stop the `worker`, `mail-worker` and `import-worker` Deployments before
-`helm upgrade` to it from `0.8.0`: its API hands forgotten-password requests to
-a background task that `0.8.0` workers discard and log whole, email included
+Use `0.9.0`. It adds no migration and changes nothing in the chart compared
+with `0.8.0`: its templates, values, schema and Secrets are those of `0.8.0`,
+and it exposes none of the rate settings its `api` image adds, so on
+Kubernetes they keep their defaults. Stop the `worker`, `mail-worker` and
+`import-worker` Deployments before `helm upgrade` to it from `0.8.0`: its API
+hands forgotten-password requests to a background task that `0.8.0` workers
+discard and log whole, email included
 ([Workers before the API](../../docs/kubernetes/operations.md#workers-before-the-api)).
-From `0.9.0-rc.1`, whose workers already run that task, upgrade without
-stopping them.
+From `0.9.0-rc.1` or `0.9.0-rc.2`, whose workers already run that task,
+upgrade without stopping them.
 Its `api` image limits sign-in, magic codes, God Mode, forgotten-password
 requests and current-password checks per account, answers every
 forgotten-password request the same way and mails a link only to accounts that
@@ -81,17 +77,20 @@ file. Its `web` and `space` images serve password reset pages that drop the
 link from the address bar and send `Referrer-Policy: strict-origin`, and
 `space` adds the boards' forgot-password and reset pages. The `web` and
 `admin` access logs record the path only, without query string or Referer.
-Compared with `0.9.0-rc.1`, only the `web` image changes: signing in to the web
-app with a password could freeze the page in `0.9.0-rc.1`, and no longer does,
-and its sign-in shows a notice after a password reset. Rolling back from
-`0.9.0-rc.2` to `0.8.0` needs no schema change and no values change, but first
-stop the API and let the candidate's workers drain the queue, as
+Its `web` image makes each redirect once, after rendering, replacing the
+history entry, and its sign-in shows a notice after a password reset. Compared
+with `0.9.0-rc.2`, the chart and the application code are unchanged; the
+`0.9.0-rc.1` `web` image could freeze the page after a password sign-in, which
+`0.9.0-rc.2` fixed. `0.8.0` is the previous stable release and the supported
+rollback target; rolling back from `0.9.0` to it needs no schema change and no
+values change, but first stop the API and let this release's workers drain the
+queue, as
 [Rolling back from a release that added a background task](../../docs/kubernetes/operations.md#rolling-back-from-a-release-that-added-a-background-task)
 describes; it brings back sign-in limited per address only, reset mail for
 deactivated and bot accounts, an empty origin list that allows every origin,
 client addresses taken from the leftmost `X-Forwarded-For` entry, and the
-combined access log format with query strings and Referer. `0.9.0-rc.1` is
-not a rollback target.
+combined access log format with query strings and Referer. `0.9.0-rc.1` and
+`0.9.0-rc.2` are not rollback targets.
 `0.8.0` adds no migration and changes no chart template or Secret
 compared with `0.7.0`, but its values schema now
 refuses a `contentSecurityPolicy.spaceFrameAncestors` value other than
@@ -113,9 +112,8 @@ items or drafts, and limits uploads per user. Compared with `0.8.0-rc.1`, the
 chart is unchanged and only the `web` image changes in behaviour, with the
 draft move to a project; its new translations also ship in the shared
 translation files of the `space` and `admin` images. The `live`, `api` and
-`proxy` code is unchanged since `0.8.0-rc.1`. `0.7.0` is the previous stable release and the supported rollback
-target; rolling back to it needs no schema change and no values change, but
-brings back the previous Spaces headers and embedding rules, copy buttons that
+`proxy` code is unchanged since `0.8.0-rc.1`. Rolling back further, to
+`0.7.0`, needs no schema change and no values change, but brings back the previous Spaces headers and embedding rules, copy buttons that
 do nothing over plain http, the `api` logs with query strings, password-reset
 tokens in the path, credential headers other than `X-Api-Key`,
 `Authorization` and `Cookie`, and request and response bodies, the 400 when a
@@ -280,8 +278,8 @@ digests for the five Hangar application images. The source chart intentionally
 contains all-zero application digests so an unstaged source checkout fails
 closed.
 
-Release `0.8.0` is available from the
-[GitHub Release](https://github.com/szymczag/hangar/releases/tag/hangar-v0.8.0)
+Release `0.9.0` is available from the
+[GitHub Release](https://github.com/szymczag/hangar/releases/tag/hangar-v0.9.0)
 and GHCR. Follow the [verification guide](../../docs/kubernetes/security.md)
 before admitting the package to a controlled environment.
 
