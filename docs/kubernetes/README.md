@@ -351,8 +351,8 @@ the project asset endpoint only, page copies without a bound, required property
 values written after the work item, the reset and current-password limits
 removed, no forgot-password link on the boards' sign-in, no
 `clear_signin_budget`, no reset notice on the web app's sign-in, web app
-redirects that add a history entry, and `react-router` 8.3.0 and `cross-spawn` 7.0.6 with
-the advisories the release notes list.
+sign-in and workspace redirects that add a history entry, and `react-router`
+8.3.0 and `cross-spawn` 7.0.6 with the advisories the release notes list.
 Rolling back further, to `0.7.0`, needs no schema change or values change
 either, and only the images change: every
 `contentSecurityPolicy.spaceFrameAncestors` value that `0.8.0` accepts,

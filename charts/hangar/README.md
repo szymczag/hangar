@@ -80,11 +80,12 @@ link from the address bar and send `Referrer-Policy: strict-origin`, and
 Its `web` image makes each redirect once, after rendering, replacing the
 history entry, and its sign-in shows a notice after a password reset. Compared
 with `0.9.0-rc.2`, the chart and the application code are unchanged; the
-`0.9.0-rc.1` `web` image could freeze the page after a password sign-in, which
-`0.9.0-rc.2` fixed. `0.8.0` is the previous stable release and the supported
-rollback target; rolling back from `0.9.0` to it needs no schema change and no
-values change, but first stop the API and let this release's workers drain the
-queue, as
+`0.9.0-rc.1` `web` image could freeze the page for a signed-in user on `/`
+(where every password sign-in ends) or on the sign-up, forgot-password,
+reset-password or onboarding page, which `0.9.0-rc.2` fixed. `0.8.0` is the
+previous stable release and the supported rollback target; rolling back from
+`0.9.0` to it needs no schema change and no values change, but first stop the
+API and let this release's workers drain the queue, as
 [Rolling back from a release that added a background task](../../docs/kubernetes/operations.md#rolling-back-from-a-release-that-added-a-background-task)
 describes; it brings back sign-in limited per address only, reset mail for
 deactivated and bot accounts, an empty origin list that allows every origin,

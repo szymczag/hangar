@@ -165,14 +165,15 @@ GHSA-qhgm-jj2j-75wj and GHSA-ghv9-86vm-4v8m. The published boards render on
 the server, so the server-rendering fix applies to them directly. The
 `react-router` update changes behaviour: from 8.5, the router renders the
 outgoing page again while a navigation is under way. The web app therefore
-makes its redirects after a page has rendered, never while rendering, as the
-first item under Migrations and compatibility describes.
+makes its sign-in, onboarding and workspace redirects after the page has
+rendered, not while rendering, as the first item under Migrations and
+compatibility describes.
 
 ## Migrations and compatibility
 
-**The web app's redirects no longer add a history entry.** The web app now
-makes its sign-in, onboarding and workspace redirects once, after the page has
-rendered:
+**The web app's sign-in, onboarding and workspace redirects no longer add a
+history entry.** The web app now makes its sign-in, onboarding and workspace
+redirects once, after the page has rendered:
 
 - it sends a signed-in user from `/` to their workspace, and a user who is not
   signed in, or not yet onboarded, from a workspace page to the sign-in or
@@ -569,8 +570,8 @@ project asset endpoint only, page copies without a bound, required property
 values written after the work item, the double draft move, the reset and
 current-password limits removed, no forgot-password link on the boards' sign-in,
 no `clear_signin_budget`, no reset notice on the web app's sign-in, web app
-redirects that add a history entry, and
-`react-router` 8.3.0 and `cross-spawn` 7.0.6 with the advisories above. The
+sign-in and workspace redirects that add a history entry, and `react-router`
+8.3.0 and `cross-spawn` 7.0.6 with the advisories above. The
 Compose file of `0.8.0` does not pass the new rate settings, so their keys in
 `plane.env` have no effect there. The release check in this release's script
 never refuses an older release, so it does not stand in the way of a rollback.
