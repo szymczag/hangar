@@ -11,7 +11,11 @@ import { useTheme } from "next-themes";
 import { useLocation, useNavigate, useParams } from "react-router";
 // helpers
 import { applyCustomTheme, clearCustomTheme } from "@plane/utils";
-import { RoutePolicyProvider, normalizeDefaultWorkspacePath } from "@/app/compat/next/route-policy-context";
+import {
+  RoutePolicyProvider,
+  normalizeDefaultWorkspacePath,
+  useStableRouteParams,
+} from "@/app/compat/next/route-policy-context";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useInstance } from "@/hooks/store/use-instance";
@@ -28,7 +32,8 @@ function StoreWrapper(props: TStoreWrapper) {
   // theme
   const { setTheme } = useTheme();
   // router
-  const params = useParams();
+  // Same object while the values are equal; see useStableRouteParams.
+  const params = useStableRouteParams(useParams());
   const location = useLocation();
   const navigate = useNavigate();
   // store hooks

@@ -23,7 +23,7 @@ function ProjectSettingsLayout({ params }: Route.ComponentProps) {
   useEffect(() => {
     if (projectId) return;
     if (joinedProjectIds.length > 0) {
-      router.push(`/${workspaceSlug}/settings/projects/${joinedProjectIds[0]}`);
+      router.replace(`/${workspaceSlug}/settings/projects/${joinedProjectIds[0]}`);
     }
   }, [joinedProjectIds, router, workspaceSlug, projectId]);
 

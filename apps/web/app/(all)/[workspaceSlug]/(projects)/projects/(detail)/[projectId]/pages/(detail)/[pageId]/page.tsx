@@ -146,7 +146,7 @@ function PageDetailsPage({ params }: Route.ComponentProps) {
 
   useEffect(() => {
     if (page?.deleted_at && page?.id) {
-      router.push(pageRootHandlers.getRedirectionLink());
+      router.replace(pageRootHandlers.getRedirectionLink());
     }
   }, [page?.deleted_at, page?.id, router, pageRootHandlers]);
 
