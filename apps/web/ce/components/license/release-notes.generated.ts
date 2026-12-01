@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.0-rc.2",
+  version: "0.9.0",
   highlights: [
     "Sign-in is limited per account as well as per address.",
     "Forgot-password now answers the same way for every address, and only accounts that may use a reset link get one.",
