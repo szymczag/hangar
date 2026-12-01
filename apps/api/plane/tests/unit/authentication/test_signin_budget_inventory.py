@@ -54,6 +54,9 @@ ANONYMOUS_CHECKERS = {
     "generate_password_token": "reset_request",
     "forgot_password": "reset_request",
     "send_password_reset_email": "reset_request",
+    # By dotted name too, as send_task() or a signature would spell it.
+    "plane.bgtasks.forgot_password_task.send_password_reset_email": "reset_request",
+    "plane.bgtasks.forgot_password_task.forgot_password": "reset_request",
 }
 SESSION_CHECKERS = {
     "check_password": "session_password",
@@ -366,10 +369,22 @@ def test_a_checker_is_found_however_the_call_is_written():
 
         return authenticate(request, password=request.data.get("password"))
 
+    def reset_by_dotted_name(self, request):
+        from celery import current_app
+
+        return current_app.send_task(
+            "plane.bgtasks.forgot_password_task.send_password_reset_email", args=(request.data.get("email"), "app")
+        )
+
     for handler in (aliased, by_getattr, module_level, token, django_authenticate):
         view = type("Probe", (APIView,), {"post": handler, "__module__": "probe"})
         assert _missing(_view_findings("probe/", view, anonymous=False)) != [], handler.__name__
         assert _missing(_view_findings("probe/", view, anonymous=True)) != [], handler.__name__
+
+    view = type("Probe", (APIView,), {"post": reset_by_dotted_name, "__module__": "probe"})
+    assert _missing(_view_findings("probe/", view, anonymous=True)) == [
+        "POST probe/ (probe.Probe): password reset request without the reset budget"
+    ]
 
 
 def _view_class(dotted):

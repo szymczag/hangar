@@ -39,10 +39,7 @@ from plane.authentication.rate_limit import (
     throttle_account_budget,
     throttle_reset_redirect,
 )
-from plane.authentication.utils.federated_password import (
-    federated_password_exception,
-    is_password_managed_by_provider,
-)
+from plane.authentication.utils.password_reset import may_reset_password
 
 
 def _user_from_uid(uidb64):
@@ -98,11 +95,12 @@ class ForgotPasswordEndpoint(APIView):
 
         # Fork (see FORK.md): the request does the same work for every valid
         # email. It never looks the account up: it enqueues one task with the
-        # normalised email, and the task decides whether a link is sent. If the
-        # broker refuses the task, the failure is logged without the email and
-        # the answer is unchanged, so it cannot depend on the account either.
+        # normalised email and the surface, and the task decides whether a link
+        # is sent. If the broker refuses the task, the failure is logged without
+        # the email and the answer is unchanged, so it cannot depend on the
+        # account either.
         try:
-            send_password_reset_email.delay(email, base_host(request=request, is_app=True))
+            send_password_reset_email.delay(email, "app")
         except Exception as e:
             log_reset_enqueue_failure(e)
         return Response(
@@ -118,7 +116,10 @@ class ResetPasswordEndpoint(View):
         try:
             # Decode the id from the uidb64
             user = _user_from_uid(uidb64)
-            if user is None:
+            # Fork (see FORK.md): an account that may not be sent a reset link
+            # may not use one either -- deactivated, service and federated
+            # accounts get the same answer as a bad link.
+            if not may_reset_password(user):
                 exc = AuthenticationException(
                     error_code=AUTHENTICATION_ERROR_CODES["INVALID_PASSWORD_TOKEN"],
                     error_message="INVALID_PASSWORD_TOKEN",
@@ -140,18 +141,6 @@ class ResetPasswordEndpoint(View):
                 url = urljoin(
                     base_host(request=request, is_app=True),
                     "accounts/reset-password?" + urlencode(params),
-                )
-                return HttpResponseRedirect(url)
-
-            # Fork (see FORK.md): a valid link is not enough for an account bound
-            # to an identity provider -- one may have been issued before the
-            # identity was linked. Checked after the token, so only the holder of
-            # a valid link learns that the account is federated.
-            if is_password_managed_by_provider(user):
-                exc = federated_password_exception()
-                url = urljoin(
-                    base_host(request=request, is_app=True),
-                    "accounts/reset-password?" + urlencode(exc.get_error_dict()),
                 )
                 return HttpResponseRedirect(url)
 

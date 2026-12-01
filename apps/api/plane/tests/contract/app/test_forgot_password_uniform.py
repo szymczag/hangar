@@ -18,16 +18,23 @@
 
 import logging
 import uuid
+from contextlib import ExitStack
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.core.cache import cache
-from django.db import connection
+from django.db import connections
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from kombu.exceptions import OperationalError as BrokerError
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
+from django.utils import timezone
+from django.utils.encoding import smart_bytes
+from django.utils.http import urlsafe_base64_encode
 from rest_framework.test import APIClient
+
+from plane.authentication.adapter.error import AUTHENTICATION_ERROR_CODES
 
 from plane.authentication.utils.host import base_host
 from plane.bgtasks import forgot_password_task
@@ -41,9 +48,11 @@ setup_instance = _google_auth.setup_instance
 PASSWORD = "correct-horse-battery-staple-42"
 NEW_PASSWORD = "another-horse-battery-staple-43"
 SURFACES = {
-    "/auth/forgot-password/": ("/auth/reset-password/{uidb64}/{token}/", {"is_app": True}),
-    "/auth/spaces/forgot-password/": ("/auth/spaces/reset-password/{uidb64}/{token}/", {"is_space": True}),
+    "/auth/forgot-password/": ("/auth/reset-password/{uidb64}/{token}/", "app"),
+    "/auth/spaces/forgot-password/": ("/auth/spaces/reset-password/{uidb64}/{token}/", "space"),
 }
+RESET_URLS = [reset_url for reset_url, _surface in SURFACES.values()]
+INVALID_TOKEN = str(AUTHENTICATION_ERROR_CODES["INVALID_PASSWORD_TOKEN"])
 FORGOT_URLS = list(SURFACES)
 UNKNOWN = "forgot-nobody@plane.so"
 KINDS = ("known", "unknown", "federated", "inactive")
@@ -80,7 +89,7 @@ def emails(setup_instance):
         email_at_link=federated.email,
         last_email=federated.email,
     )
-    _user("forgot-inactive@plane.so", is_active=False)
+    _user("forgot-inactive@plane.so", is_active=False, last_logout_time=timezone.now())
     return {
         "known": "forgot-known@plane.so",
         "unknown": UNKNOWN,
@@ -101,7 +110,7 @@ def _answer(response):
 @pytest.mark.django_db
 @pytest.mark.parametrize("url", FORGOT_URLS)
 def test_every_kind_of_email_gets_the_same_answer_and_the_same_enqueue(emails, url):
-    site = base_host(request=None, **SURFACES[url][1])
+    surface = SURFACES[url][1]
 
     with reset_mail(run_task=False) as mail:
         answers = {kind: _answer(_forgot(url, emails[kind])) for kind in KINDS}
@@ -110,8 +119,8 @@ def test_every_kind_of_email_gets_the_same_answer_and_the_same_enqueue(emails, u
     assert answers["known"][1] == b'{"message":"Check your email to reset your password"}'
     for kind in KINDS:
         assert answers[kind] == answers["known"], kind
-    # One call per request, the same shape for every email: the email and the site.
-    assert mail.enqueued == [((emails[kind], site), {}) for kind in KINDS]
+    # One call per request, the same shape for every email: the email and the surface.
+    assert mail.enqueued == [((emails[kind], surface), {}) for kind in KINDS]
 
 
 @pytest.mark.contract
@@ -130,15 +139,18 @@ def test_the_submitted_email_is_enqueued_normalised(emails, url):
 @pytest.mark.parametrize("url", FORGOT_URLS)
 @pytest.mark.parametrize("kind", KINDS)
 def test_the_request_never_reads_the_account(emails, url, kind):
-    """No query touches the users or the identity tables: the lookup is the task's."""
+    """No query on any connection touches the users or the identity tables: the lookup is the task's."""
     tables = (User._meta.db_table, FederatedIdentity._meta.db_table)
 
-    with reset_mail(run_task=False), CaptureQueriesContext(connection) as queries:
+    with reset_mail(run_task=False), ExitStack() as stack:
+        captures = [stack.enter_context(CaptureQueriesContext(c)) for c in connections.all()]
         response = _forgot(url, emails[kind])
 
     assert response.status_code == 200
-    touched = [q["sql"] for q in queries.captured_queries if any(f'"{table}"' in q["sql"] for table in tables)]
-    assert touched == []
+    assert captures, "no database connection was captured"
+    sql = [q["sql"] for capture in captures for q in capture.captured_queries]
+    assert sql, "the capture saw no query at all; the instance check reads the database"
+    assert [q for q in sql if any(f'"{table}"' in q for table in tables)] == []
 
 
 @pytest.mark.contract
@@ -200,7 +212,7 @@ def test_the_mailed_link_resets_the_password(emails, url):
     (sent,) = mail.sent
     assert sent["template_key"] == "auth.forgot_password"
     uidb64, token = reset_link_params(sent)
-    assert sent["html_body"].count(base_host(request=None, **host)) >= 1
+    assert sent["html_body"].count(base_host(request=None, **{f"is_{host}": True})) >= 1
 
     response = Client().post(
         reset_url.format(uidb64=uidb64, token=token), {"password": NEW_PASSWORD}, HTTP_X_FORWARDED_FOR=_fresh_address()
@@ -234,3 +246,66 @@ def test_the_gates_still_run_before_the_enqueue(emails, url):
     assert {answer[0] for answer in no_smtp} == {400}
     assert all(answer == no_smtp[0] for answer in no_smtp)
     assert mail.enqueued == []
+
+
+# -- Using a reset link: the same eligibility as issuing one ------------------
+
+
+def _reset(reset_url, user, token):
+    uidb64 = urlsafe_base64_encode(smart_bytes(user.id))
+    response = Client().post(
+        reset_url.format(uidb64=uidb64, token=token), {"password": NEW_PASSWORD}, HTTP_X_FORWARDED_FOR=_fresh_address()
+    )
+    assert response.status_code == 302
+    return response["Location"]
+
+
+def _ineligible(kind):
+    if kind == "bot":
+        return _user("reset-bot@plane.so", is_bot=True)
+    if kind == "deactivated":
+        return _user("reset-deactivated@plane.so", is_active=False, last_logout_time=timezone.now())
+    user = _user("reset-federated@plane.so")
+    FederatedIdentity.objects.create(
+        user=user,
+        provider="google",
+        issuer="https://accounts.google.com",
+        subject=uuid.uuid4().hex,
+        subject_format="",
+        email_at_link=user.email,
+        last_email=user.email,
+    )
+    return user
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+@pytest.mark.parametrize("reset_url", RESET_URLS)
+@pytest.mark.parametrize("kind", ["bot", "deactivated", "federated"])
+def test_an_account_that_gets_no_link_cannot_use_one(setup_instance, reset_url, kind):
+    """A valid link for an ineligible account gets exactly the bad-link answer, and changes nothing."""
+    user = _ineligible(kind)
+    valid = PasswordResetTokenGenerator().make_token(user)
+
+    refused = _reset(reset_url, user, valid)
+    bad_link = _reset(reset_url, user, "not-a-token")
+
+    assert refused == bad_link
+    assert parse_qs(urlsplit(refused).query)["error_code"] == [INVALID_TOKEN]
+    user.refresh_from_db()
+    assert not user.check_password(NEW_PASSWORD)
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+@pytest.mark.parametrize("reset_url", RESET_URLS)
+def test_a_provisioned_account_that_has_not_signed_in_can_use_a_link(setup_instance, reset_url):
+    """Inactive without a logout is not deactivated: sign-in would let it in, and so does the link."""
+    user = _user("reset-provisioned@plane.so", is_active=False)
+    token = PasswordResetTokenGenerator().make_token(user)
+
+    location = _reset(reset_url, user, token)
+
+    assert "error_code" not in parse_qs(urlsplit(location).query)
+    user.refresh_from_db()
+    assert user.check_password(NEW_PASSWORD)

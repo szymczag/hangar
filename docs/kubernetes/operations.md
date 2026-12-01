@@ -77,6 +77,37 @@ later to `rc.68` needs migration `db.0135` reversed first. The per-release notes
 compatibility, and rollback steps; read every release between the current and
 target versions before upgrading.
 
+### Workers before the API
+
+A release whose API enqueues a background task that the previous release's
+workers do not register must not run beside those workers. A worker older than
+the API discards such a message, so the work it asked for is lost, and writes
+the whole message, which can contain an email address, to its error log. The
+release notes say when a release adds such a task; the release that introduces
+`send_password_reset_email` (the forgotten-password email) is one.
+
+For such a release, stop the queue consumers of the current release before step
+5, [Upgrade atomically](#5-upgrade-atomically):
+
+```bash
+kubectl --namespace "$NAMESPACE" scale deployment \
+  --selector "app.kubernetes.io/instance=$RELEASE_NAME,app.kubernetes.io/component in (worker,mail-worker,import-worker)" \
+  --replicas 0
+kubectl --namespace "$NAMESPACE" wait pod \
+  --selector "app.kubernetes.io/instance=$RELEASE_NAME,app.kubernetes.io/component in (worker,mail-worker,import-worker)" \
+  --for delete --timeout 5m
+```
+
+If the workers have already stopped, `kubectl wait` reports that no resources
+match; that is the state it waits for. Then run the upgrade unchanged. Messages wait in the broker while no worker
+runs. `helm upgrade` sets each worker back to the replica count in the values,
+on the target image, and the new workers consume the waiting messages; the
+scheduler (`beat-worker`) does not consume and keeps running. If the upgrade
+fails and Helm rolls back, the rollback restores the previous workers and their
+replica counts. Background work is delayed for the length of the upgrade, not
+lost. Check afterwards that every worker Deployment is back at its configured
+replica count.
+
 ### Upgrade from `rc.47` to `rc.51`
 
 Upgrade directly from the immediately previous retained GitHub release, `rc.47`.
@@ -1172,6 +1203,9 @@ NetworkPolicies, security contexts, resource changes, and migration settings.
 Rendered output must not contain Secret values.
 
 ### 5. Upgrade atomically
+
+If the target release adds a background task, first stop the current workers
+as described in [Workers before the API](#workers-before-the-api).
 
 ```bash
 helm upgrade "$RELEASE_NAME" oci://ghcr.io/szymczag/charts/hangar \

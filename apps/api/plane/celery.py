@@ -15,7 +15,7 @@ from celery.schedules import crontab, schedule
 
 # Module imports
 from plane.settings.redis import redis_instance
-from plane.utils.logging import RedactTaskArgumentsFilter
+from plane.utils.logging import RedactTaskArgumentsFilter, install_consumer_redaction
 
 # Set the default Django settings module for the 'celery' program.
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "plane.settings.production")
@@ -202,12 +202,17 @@ def _json_handler():
 @after_setup_logger.connect
 def setup_loggers(logger, *args, **kwargs):
     logger.addHandler(_json_handler())
+    install_consumer_redaction()
 
 
 @after_setup_task_logger.connect
 def setup_task_loggers(logger, *args, **kwargs):
     logger.addHandler(_json_handler())
 
+
+# Fork (see FORK.md): the consumer logs a message it cannot run with its whole
+# body; redact those lines for every handler, before the worker consumes.
+install_consumer_redaction()
 
 # Load task modules from all registered Django app configs.
 app.autodiscover_tasks()

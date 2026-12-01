@@ -400,10 +400,11 @@ Omit `--provider` for a general view of how everyone signs in today.
 ### Federated accounts that still hold a password
 
 An account bound to an identity provider has no Hangar password and cannot
-obtain one: changing a password, setting a first one, asking for a reset link
-and using one are all refused for it (`PASSWORD_MANAGED_BY_IDENTITY_PROVIDER`;
-the forgot-password form answers as it does for any other address, so it does
-not reveal which accounts are federated). A local password would sign in without
+obtain one: changing a password and setting a first one are refused for it
+(`PASSWORD_MANAGED_BY_IDENTITY_PROVIDER`), no reset link is sent to it, and a
+reset link for it gets the same answer as a bad link (`INVALID_PASSWORD_TOKEN`).
+The forgot-password form answers as it does for any other address, so neither
+step reveals which accounts are federated. A local password would sign in without
 the provider, so its second factor, lockout and deprovisioning would no longer be
 the only way in.
 
