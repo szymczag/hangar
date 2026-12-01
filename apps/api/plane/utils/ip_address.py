@@ -196,10 +196,94 @@ def validate_url(url, allowed_ips=None, allowed_hosts=None):
     resolve_and_validate(hostname, allowed_ips=allowed_ips)
 
 
+# Fork (see FORK.md row 226): one reading of the client address for request
+# logs, API activity logs, session and sign-in records, the runner audit trail
+# and every DRF throttle, so they all name the same address.
+#
+# X-Forwarded-For is a list each proxy appends to, so only its right end is
+# written by infrastructure; everything to the left of the entries the trusted
+# proxies wrote is whatever the client sent. NUM_PROXIES (settings/common.py,
+# 0 through 10) says how many proxies append, as in DRF:
+#
+# - 0: the TCP peer (REMOTE_ADDR); the header is ignored.
+# - N: the entry N from the right, the one the outermost trusted proxy wrote.
+# - unset: the recorded address is the rightmost entry, the one the proxy
+#   nearest the API wrote (the bundled Caddy, or REMOTE_ADDR without a header).
+#   Behind more proxies that is a proxy's address, never a client-chosen one.
+#   The throttle key keeps DRF's unset behaviour, the whole header, because
+#   keying every client on one proxy would share one sign-in budget among them
+#   (FORK.md row 220); production logs a SECURITY warning for this case.
+#
+# An entry that is not an IP address, or an empty one, falls back to
+# REMOTE_ADDR. The leftmost entry is never used.
+
+# NUM_PROXIES is at most 10, so the eleven rightmost entries are all that can
+# ever be read; a long header is not split in full.
+_MAX_FORWARDED_ENTRIES = 11
+
+
+def _ip_or_empty(value):
+    """``value`` as a canonical IP address string, or "" when it is not one."""
+    if not isinstance(value, str):
+        return ""
+    candidate = value.strip()
+    if not candidate or len(candidate) > 64:
+        return ""
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        return ""
+
+
+def _num_proxies():
+    """The validated NUM_PROXIES (an int from 0 to 10), or None when unset."""
+    # Imported here: DRF's settings read Django settings on first access.
+    from rest_framework.settings import api_settings
+
+    value = api_settings.NUM_PROXIES
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 10:
+        # settings/common.py refuses anything else at startup; a value set
+        # another way is treated as unset rather than trusted.
+        return None
+    return value
+
+
+def _forwarded_entry(forwarded_for, from_right):
+    """The entry ``from_right`` places from the end of the header (1 = last)."""
+    entries = forwarded_for.rsplit(",", _MAX_FORWARDED_ENTRIES)
+    return entries[-min(from_right, len(entries))]
+
+
 def get_client_ip(request):
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        ip = x_forwarded_for.split(",")[0]
-    else:
-        ip = request.META.get("REMOTE_ADDR")
-    return ip
+    """The client address as a canonical IP string, or "" when none is valid.
+
+    Used for logs, API activity logs, session device records, last sign-in and
+    sign-out addresses, security key use and the runner audit trail.
+    """
+    meta = request.META
+    remote_addr = _ip_or_empty(meta.get("REMOTE_ADDR"))
+    forwarded_for = meta.get("HTTP_X_FORWARDED_FOR")
+    num_proxies = _num_proxies()
+    if num_proxies == 0 or not isinstance(forwarded_for, str) or not forwarded_for.strip():
+        return remote_addr
+    entry = _forwarded_entry(forwarded_for, num_proxies if num_proxies is not None else 1)
+    return _ip_or_empty(entry) or remote_addr
+
+
+def throttle_ident(request):
+    """The key every DRF throttle uses for the client address.
+
+    With NUM_PROXIES set it is ``get_client_ip``. Unset, it is DRF's own key,
+    the whole X-Forwarded-For header without whitespace (see above).
+    """
+    if _num_proxies() is None:
+        forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
+        if isinstance(forwarded_for, str) and forwarded_for.strip():
+            return "".join(forwarded_for.split())
+        return request.META.get("REMOTE_ADDR") or ""
+    return get_client_ip(request)
+
+
+def throttle_get_ident(throttle, request):
+    """``BaseThrottle.get_ident`` for every throttle; installed in AuthConfig.ready."""
+    return throttle_ident(request)

@@ -198,6 +198,23 @@ wrote. `NUM_PROXIES` must be empty or an integer from 0 to 10; anything else
 stops the container's API and workers at startup. Neither variable is in
 `/app/plane.env`, so `-e` applies them.
 
+`NUM_PROXIES` also decides the address the API records in its request logs,
+the API activity log, session and last sign-in records and the runner audit
+trail. They never take the first, client-written entry of the header; unset,
+they record its last entry, the address Caddy saw. See
+[docs/cross-origin-and-client-address.md](../../../docs/cross-origin-and-client-address.md#the-client-address).
+
+#### Cross-origin access
+
+The container serves the web app, published boards, God Mode, live and the API
+on one origin, so none of them needs cross-origin access. The start script sets
+`CORS_ALLOWED_ORIGINS` to `http://` and `https://` of `DOMAIN_NAME`. Each
+comma-separated entry must be an origin, a scheme and host with an optional
+port; a path, a `*` wildcard or `null` stops the API at startup. Left empty,
+the API allows the origin of `WEB_URL` and nothing else; it never allows every
+origin. See
+[docs/cross-origin-and-client-address.md](../../../docs/cross-origin-and-client-address.md).
+
 Every rate variable (`API_KEY_RATE_LIMIT`, `AUTHENTICATION_RATE_LIMIT` and the
 others) takes DRF's `<count>/<period>` format with a count of at least one; a
 malformed value, `0/minute`, `10 /minute`, `+10/minute` or `1_0/minute`

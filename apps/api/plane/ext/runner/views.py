@@ -3,13 +3,13 @@
 # See the LICENSE file for details.
 
 from functools import wraps
-from ipaddress import ip_address
 from uuid import uuid4
 
 from rest_framework import status
 from rest_framework.response import Response
 
 from plane.app.views.base import BaseAPIView
+from plane.utils.ip_address import get_client_ip
 
 from .serializers import RunnerActivationSerializer, RunnerInstallationSerializer, installation_snapshot
 from .services import (
@@ -96,11 +96,9 @@ def audit_context_from_request(request) -> RunnerAuditContext:
     supplied_request_id = request.headers.get("X-Request-ID", "")
     request_id = supplied_request_id if RunnerAuditContext.is_valid_request_id(supplied_request_id) else str(uuid4())
 
-    remote_addr = request.META.get("REMOTE_ADDR")
-    try:
-        source_ip = str(ip_address(remote_addr)) if remote_addr else None
-    except ValueError:
-        source_ip = None
+    # The same client address the request log and throttles use (FORK.md row
+    # 226): X-Forwarded-For read as NUM_PROXIES says, never its leftmost entry.
+    source_ip = get_client_ip(request) or None
 
     user_agent = "".join(character for character in request.headers.get("User-Agent", "") if character.isprintable())
     return RunnerAuditContext(

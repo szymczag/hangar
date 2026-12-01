@@ -42,6 +42,11 @@ When the production settings load with `NUM_PROXIES` unset, the API logs a
 `SECURITY:` warning at startup that names this exposure and points here.
 Nothing else changes: the warning is informational.
 
+The logs, sign-in records and audit trail read the client address with the same
+`NUM_PROXIES`, never from the first, client-written entry of the header; unset,
+they record its last entry. See
+[cross-origin-and-client-address.md](cross-origin-and-client-address.md#the-client-address).
+
 ## Which routes spend which budget
 
 - **Passwords** (`ACCOUNT_SIGNIN_RATE_LIMIT`): password sign-in and sign-up, in
