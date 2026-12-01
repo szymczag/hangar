@@ -83,8 +83,10 @@ A release whose API enqueues a background task that the previous release's
 workers do not register must not run beside those workers. A worker older than
 the API discards such a message, so the work it asked for is lost, and writes
 the whole message, which can contain an email address, to its error log. The
-release notes say when a release adds such a task; the release that introduces
-`send_password_reset_email` (the forgotten-password email) is one.
+release notes say when a release adds such a task; `0.9.0-rc.1`, the release
+that introduces `send_password_reset_email` (the forgotten-password email), is
+one, so stop the workers for any upgrade from `0.8.0` or earlier to it or a
+later release.
 
 For such a release, stop the queue consumers of the current release before step
 5, [Upgrade atomically](#5-upgrade-atomically):
@@ -1281,8 +1283,9 @@ A rollback has the reverse of the
 [workers before the API](#workers-before-the-api) problem: messages the newer
 API queued for a task the older workers do not register are still in the
 broker, and an older worker discards each one and logs it whole. The release
-notes say which releases add a task; the release that introduces
-`send_password_reset_email` is one.
+notes say which releases add a task; `0.9.0-rc.1`, the release that
+introduces `send_password_reset_email`, is one, so a rollback from it or a later
+release to `0.8.0` or earlier follows these steps.
 
 - Before rolling back, stop the API (scale it to 0) so it queues nothing more,
   and let the newer workers drain the queue: no message for the added task may
@@ -1290,8 +1293,9 @@ notes say which releases add a task; the release that introduces
 - If the queue still holds such messages, keep the older workers stopped after
   the rollback until those messages have drained. Older workers never drain
   them. Drain them by running a worker of the newer release against the queue
-  until no message for the added task remains, or by purging that task's
-  messages from the queue; otherwise roll forward instead of back.
+  until no message for the added task remains, or by purging the queue;
+  otherwise roll forward instead of back. Purging empties the whole queue,
+  including unrelated background work.
 - Do not start an older worker against a queue that holds messages for a task
   it does not register.
 

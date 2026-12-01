@@ -6,10 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.8.0`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
-release.
+The current release is `0.9.0-rc.1`. It is a release candidate for `0.9.0`;
+the current stable Hangar release for Docker Compose, Docker Swarm and the
+all-in-one image remains `0.8.0`. Helm installs a release candidate only when
+you name its version. On Kubernetes, both are qualified for evaluation on AMD64
+clusters only and are not yet a supported production release.
 
 > [!IMPORTANT]
 > Do not use the upstream Plane `plane-ce` chart for Hangar. It does not contain
@@ -63,7 +64,7 @@ names the same versions and rollback targets. Each guide renders the chart with
 
 ## Compatibility
 
-The `0.8.0` qualification boundary is:
+The `0.9.0-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -276,8 +277,9 @@ client can then change its throttle identity by sending its own `X-Forwarded-For
 When a release's API enqueues a background task that the previous release's
 workers do not register, the workers are upgraded before the API: the current
 workers are stopped before `helm upgrade`, and the new ones start on the target
-image. The release that introduces `send_password_reset_email`, the
-forgotten-password email, is such a release. A worker older than the API
+image. `0.9.0-rc.1`, the release that introduces `send_password_reset_email`,
+the forgotten-password email, is such a release, so stop the workers for any
+upgrade from `0.8.0` or earlier to it or a later release. A worker older than the API
 discards the new task and logs the whole message, including the email address.
 [Workers before the API](operations.md#workers-before-the-api) gives the
 commands. A rollback from such a release has the reverse problem; see
@@ -289,12 +291,12 @@ installing `0.10.0` or later.
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                          |
-| ------------------ | -------------------------------------- |
-| Product version    | `v0.8.0`                               |
-| Helm chart version | `0.8.0`                                |
-| Git tag            | `hangar-v0.8.0`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.8.0` |
+| Identifier         | Current value                               |
+| ------------------ | ------------------------------------------- |
+| Product version    | `v0.9.0-rc.1`                               |
+| Helm chart version | `0.9.0-rc.1`                                |
+| Git tag            | `hangar-v0.9.0-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.0-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -321,12 +323,38 @@ The `0.7.0` release candidates, `0.7.0-rc.1` and `0.7.0-rc.2`, are superseded
 by `0.7.0` and are not rollback targets.
 The `0.8.0` release candidate, `0.8.0-rc.1`, is superseded by `0.8.0` and is
 not a rollback target.
-`0.7.0` is the previous stable release and the supported rollback target for
+`0.8.0` is the current stable release and the supported rollback target for
 this one; rolling back to it needs no schema change and no change to the
-values, only the images change: every `contentSecurityPolicy.spaceFrameAncestors`
-value that `0.8.0` accepts, `0.7.0` accepts too. An all-in-one installation
-that follows the `stable` tag has to name `v0.7.0` to roll back, because
-`stable` now points to `0.8.0`. The rollback brings back
+values, only the images change. Before rolling back, stop the API (scale it
+to 0) and let the `0.9.0-rc.1` workers drain the queue: a `0.8.0` worker
+discards a forgotten-password message and logs it whole, email included, and
+fails a page copy that the `0.9.0-rc.1` API queued. If such messages remain,
+keep the `0.8.0` workers stopped until they are drained by a `0.9.0-rc.1`
+worker or purged, or roll forward instead, as
+[Rolling back from a release that added a background task](operations.md#rolling-back-from-a-release-that-added-a-background-task)
+describes. The rollback brings back sign-in limited per client address only,
+forgotten-password requests whose work depends on the account, reset emails
+and usable reset links for deactivated and bot accounts, a published board's
+reset link that opens a 404 page, a web reset page that keeps the link in the
+address bar and sends `strict-origin-when-cross-origin`, `web` and `admin`
+access logs in nginx's combined format with query strings and Referer, a
+`space` access log with query strings, an empty `CORS_ALLOWED_ORIGINS` that
+allows every origin with credentials (the chart always sets it), unchecked
+origin entries, recorded client addresses taken from the leftmost
+`X-Forwarded-For` entry, IPv6 clients limited per address when
+`application.numProxies` is set, the Content-Security-Policy report cap shared
+by everyone behind the proxy, rate settings read unchecked, the upload limit on
+the project asset endpoint only, page copies without a bound, required property
+values written after the work item, the reset and current-password limits
+removed, no forgot-password link on the boards' sign-in, no
+`clear_signin_budget`, and `react-router` 8.3.0 and `cross-spawn` 7.0.6 with
+the advisories the release notes list.
+Rolling back further, to `0.7.0`, needs no schema change or values change
+either, and only the images change: every
+`contentSecurityPolicy.spaceFrameAncestors` value that `0.8.0` accepts,
+`0.7.0` accepts too. An all-in-one installation that follows the `stable` tag
+has to name `v0.7.0` to roll back that far, because `stable` points to
+`0.8.0`. Rolling back to `0.7.0` also brings back
 the Spaces start page without `X-Content-Type-Options` and `Referrer-Policy`,
 the board pages' older header set (`Referrer-Policy: origin-when-cross-origin`,
 HSTS with `preload`, no `X-Frame-Options`), an embedding list that the `space`
@@ -433,7 +461,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.8.0` notes](../releases/hangar-v0.8.0.md) — review
+- [Release `v0.9.0-rc.1` notes](../releases/hangar-v0.9.0-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -465,15 +493,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.8.0-rc.1`, tag `hangar-v0.8.0-rc.1`, and chart
-`ghcr.io/szymczag/charts/hangar:0.8.0-rc.1`, the release candidate for
-`0.8.0`, which `0.8.0` supersedes and which is not a rollback target. The
-previous stable release and the rollback target is `0.7.0`, tag
-`hangar-v0.7.0`, and chart `ghcr.io/szymczag/charts/hangar:0.7.0`. The stable
-release before it is `0.6.0`, tag `hangar-v0.6.0`, and chart
-`ghcr.io/szymczag/charts/hangar:0.6.0`. The `0.7.0` release candidates,
-`0.7.0-rc.1` and `0.7.0-rc.2`, are superseded by `0.7.0` and are not rollback
-targets. Anybody still on rc.62 with
+The previous release is `0.8.0`, tag `hangar-v0.8.0`, and chart
+`ghcr.io/szymczag/charts/hangar:0.8.0`, which is also the current stable
+release and the rollback target. The stable release before it is `0.7.0`, tag
+`hangar-v0.7.0`, and chart `ghcr.io/szymczag/charts/hangar:0.7.0`. The `0.8.0`
+release candidate, `0.8.0-rc.1`, is superseded by `0.8.0` and is not a
+rollback target. Anybody still on rc.62 with
 calendar capacity enabled should leave it immediately: every Google request fails
 on that release.
 
@@ -540,6 +565,49 @@ by it; do not install it, and upgrade an installation on it to `0.8.0` with
 values and runs no migration; only the images change. `0.8.0` is built from the
 `0.8.0-rc.1` source plus the Compose and Swarm embedding setting and the draft
 move fix the 0.8.0 paragraph below describes and the in-app release notes.
+
+Release 0.9.0-rc.1 adds no database or license migration compared with 0.8.0
+and changes nothing in the chart: its templates, values, schema and Secrets
+are those of 0.8.0. Its API hands forgotten-password requests to a new
+background task, `send_password_reset_email`, so upgrade the workers before
+the API: scale the `worker`, `mail-worker` and `import-worker` Deployments to 0
+and wait for their pods to go, as
+[Workers before the API](operations.md#workers-before-the-api) shows, then
+upgrade from 0.8.0 with `helm upgrade` and `--version 0.9.0-rc.1`; Helm does
+not select a release candidate otherwise, and it restores the worker replica
+counts on the new image. No change to the values is required. Every release
+rebuilds all its images, so every image digest changes. Of the application
+code, the `api` image limits sign-in, magic codes and God Mode sign-in per
+submitted email (`ACCOUNT_SIGNIN_RATE_LIMIT`, `ACCOUNT_MAGIC_RATE_LIMIT`,
+`ADMIN_SIGNIN_RATE_LIMIT`), forgotten-password requests per email
+(`ACCOUNT_RESET_RATE_LIMIT`), new passwords from a reset link per address
+(`PASSWORD_RESET_RATE_LIMIT`) and current-password checks per account
+(`SESSION_PASSWORD_RATE_LIMIT`); the chart sets none of them, so they keep
+their defaults (`20/hour`, `30/hour`, `10/hour`, `5/hour`, `10/minute`,
+`10/hour`). It answers every forgotten-password request the same way and
+mails a link only to an account that is not deactivated, not a bot and not
+federated, the same rule a link must meet when it is used. It refuses a
+malformed `CORS_ALLOWED_ORIGINS` entry at startup and never allows every
+origin; the chart sets the list to the `publicUrl` origin, which passes. It
+records the client address that `application.numProxies` selects, counted from
+the right, and the rightmost `X-Forwarded-For` entry when it is unset, so set
+it as [Client IP and rate limiting](#client-ip-and-rate-limiting) describes.
+With `application.numProxies` set, its rate limits key an IPv6 client on its
+/64; unset, they keep keying on the whole `X-Forwarded-For` header, and only the
+Content-Security-Policy report cap is per /64. The chart cannot set
+`THROTTLE_IPV6_PREFIX`, so the API uses 64. It checks every rate setting at
+startup and applies the per-user upload limit to every route that stores a
+file. The `web` and `space` images serve password reset pages that drop the
+link from the address bar and send `Referrer-Policy: strict-origin`, and
+`space` adds the published boards' forgot-password and reset pages. The `web`
+and `admin` images log the requested path only, without query string or
+Referer, instead of nginx's combined format; update log parsers that read it.
+The `web`, `space` and `admin` images carry `react-router` 8.5.1. The `live`
+and `proxy` code is unchanged. From a release older than 0.8.0, including
+0.8.0-rc.1, read the 0.8.0 paragraph below first. Rolling back to 0.8.0 needs
+no schema change and no change to the values, but the queue must be drained
+first; [Release identity](#release-identity) lists the steps and what the
+rollback brings back.
 
 Release 0.8.0 adds no database or license migration compared with 0.7.0 and
 changes nothing in the chart's templates or Secrets; its values schema checks

@@ -11,13 +11,13 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.8.0",
+  version: "0.9.0-rc.1",
   highlights: [
-    "Spaces sends the web app's security headers, and other sites may frame only its boards.",
-    "Behaviour change: the list of sites that may embed a published board is now validated.",
-    "The API request log drops query strings, and the API activity log redacts credentials and no longer stores response bodies.",
-    "An image pasted before its work item exists is visible only to its uploader until it is bound.",
-    "Pasting or dropping an image into the create work item and intake dialogs works.",
+    "Sign-in is limited per account as well as per address.",
+    "Forgot-password now answers the same way for every address, and only accounts that may use a reset link get one.",
+    "Password reset links stay out of the address bar, the Referer and the access logs.",
+    "Password resets and current-password confirmations have their own limits.",
+    "Behaviour change: the API refuses a malformed origin list at startup and never allows every origin.",
   ],
   upstream: {
     version: "1.4.3",
