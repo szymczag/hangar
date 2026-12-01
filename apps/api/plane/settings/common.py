@@ -402,7 +402,10 @@ if _num_proxies_raw:
 
 
 def _ipv6_prefix_setting(name: str, default: int) -> int:
-    """An IPv6 prefix length from 32 to 128, refused at startup otherwise.
+    """An IPv6 prefix length from 48 to 128, refused at startup otherwise.
+
+    Every bit below 64 widens the set of users one client can lock out; a
+    longer prefix is the safe direction.
 
     Plain ASCII digits with surrounding whitespace only, as NUM_PROXIES; empty
     or unset gives ``default``.
@@ -410,8 +413,8 @@ def _ipv6_prefix_setting(name: str, default: int) -> int:
     raw_value = os.environ.get(name, "").strip()
     if not raw_value:
         return default
-    if not (re.fullmatch(r"[0-9]{1,3}", raw_value) and 32 <= int(raw_value) <= 128):
-        raise ImproperlyConfigured(f"{name} must be empty or an integer from 32 to 128")
+    if not (re.fullmatch(r"[0-9]{1,3}", raw_value) and 48 <= int(raw_value) <= 128):
+        raise ImproperlyConfigured(f"{name} must be empty or an integer from 48 to 128")
     return int(raw_value)
 
 

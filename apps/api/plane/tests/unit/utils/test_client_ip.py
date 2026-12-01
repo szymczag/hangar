@@ -282,7 +282,7 @@ class TestBoundedBeforeCharacterWork:
                 seen.append(len(part))
                 return part
 
-        monkeypatch.setattr(ip_address, "_selected_entry", lambda request: Spy("x" * 100000))
+        monkeypatch.setattr(ip_address, "_forwarded_entry", lambda forwarded_for, from_right: Spy("x" * 100000))
         with _num_proxies(1):
             ident = throttle_ident(_request("ignored"))
         assert ident == "xff:" + "x" * 64
@@ -322,6 +322,32 @@ class TestBoundedBeforeCharacterWork:
         header = ",".join(["x" * 1000] + [padded] * 11)
         with _num_proxies(10):
             assert get_client_ip(_request(header)) == CLIENT
+
+
+class TestBlankHeader:
+    """A header that is present but blank keys a throttle on ``xff:``, never on the peer."""
+
+    @pytest.mark.parametrize(
+        "header",
+        ["", " ", "\t \t", "a," + " " * ip_address._MAX_FORWARDED_HEADER_LENGTH, "\u00a0"],
+    )
+    @pytest.mark.parametrize("num_proxies", [None, 1, 2])
+    def test_a_blank_readable_part_keys_on_a_fixed_token(self, header, num_proxies):
+        with _num_proxies(num_proxies):
+            request = _request(header)
+            assert throttle_ident(request) == "xff:"
+            assert throttle_ident(request) != PEER
+            # The recorded address still falls back to the peer.
+            assert get_client_ip(request) == PEER
+
+    def test_num_proxies_zero_still_ignores_the_header(self):
+        with _num_proxies(0):
+            assert throttle_ident(_request(" ")) == PEER
+
+    def test_without_the_header_the_peer_is_used(self):
+        for num_proxies in (None, 1):
+            with _num_proxies(num_proxies):
+                assert throttle_ident(_request()) == PEER
 
 
 class TestIpv6Prefix:
@@ -388,10 +414,26 @@ class TestIpv6Prefix:
             assert throttle_ident(_request(f"{SPOOF}, 2001:db8:1:2ff::1")) == key
             assert throttle_ident(_request(f"{SPOOF}, 203.0.113.7")) == "203.0.113.7"
 
-    @pytest.mark.parametrize("value", [None, 0, 31, 129, "64", True, 64.0])
+    @pytest.mark.parametrize("value", [None, 0, 32, 47, 129, "64", True, 64.0])
     def test_a_prefix_set_outside_the_settings_check_counts_as_64(self, value):
         with _num_proxies(1), override_settings(THROTTLE_IPV6_PREFIX=value):
             assert throttle_ident(_request(f"{SPOOF}, 2001:db8:1:2::1")) == "2001:db8:1:2::/64"
+
+    def test_teredo_addresses_are_keyed_on_all_128_bits(self):
+        # 2001::/32: the upper 64 bits name the Teredo server, which every
+        # client of that server shares.
+        first = "2001:0:4136:e378:8000:63bf:3fff:fdd2"
+        second = "2001:0:4136:e378:8000:63bf:3fff:fdd3"
+        with _num_proxies(1):
+            first_key = throttle_ident(_request(f"{SPOOF}, {first}"))
+            second_key = throttle_ident(_request(f"{SPOOF}, [{second}]:443"))
+        assert first_key == "2001:0:4136:e378:8000:63bf:3fff:fdd2/128"
+        assert second_key == "2001:0:4136:e378:8000:63bf:3fff:fdd3/128"
+        with _num_proxies(1), override_settings(THROTTLE_IPV6_PREFIX=48):
+            assert throttle_ident(_request(f"{SPOOF}, {first}")) == first_key
+        # Next to 2001::/32, the prefix applies as usual.
+        with _num_proxies(1):
+            assert throttle_ident(_request(f"{SPOOF}, 2001:1::1")) == "2001:1::/64"
 
     @pytest.mark.parametrize("value", ["", "garbage", None, 7, "x" * 10000])
     def test_budget_address_key_of_a_non_address_is_empty(self, value):

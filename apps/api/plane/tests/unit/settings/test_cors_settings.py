@@ -34,6 +34,7 @@ NAMES = [
     "CSRF_TRUSTED_ORIGINS",
     # Assigned only with ENABLE_READ_REPLICA=1: proves each case starts afresh.
     "DATABASE_ROUTERS",
+    "THROTTLE_IPV6_PREFIX",
 ]
 CLEARED = [
     "CORS_ALLOWED_ORIGINS",
@@ -44,6 +45,7 @@ CLEARED = [
     "SPACE_BASE_URL",
     "LIVE_BASE_URL",
     "ENABLE_READ_REPLICA",
+    "THROTTLE_IPV6_PREFIX",
 ]
 LOCALHOST = common.LOCAL_DEVELOPMENT_CORS_ORIGIN_REGEXES
 MODULES = ["plane.settings.common", "plane.settings.production", "plane.settings.local"]
@@ -351,6 +353,24 @@ class TestEachCaseStartsAfresh:
         assert "DATABASE_ROUTERS" not in _settings(module, ENABLE_READ_REPLICA="0")
 
 
+THROTTLE_IPV6_PREFIX_INVALID = ["0", "32", "47", "129", "-64", "+64", "64.0", "sixty", "/64"]
+
+
+class TestThrottleIpv6PrefixAtStartup:
+    """The real settings modules refuse an invalid THROTTLE_IPV6_PREFIX (FORK.md row 227)."""
+
+    @pytest.mark.parametrize("module", MODULES)
+    @pytest.mark.parametrize("value", THROTTLE_IPV6_PREFIX_INVALID)
+    def test_an_invalid_prefix_stops_startup(self, module, value):
+        error = _refused(module, THROTTLE_IPV6_PREFIX=value)
+        assert "THROTTLE_IPV6_PREFIX must be empty or an integer from 48 to 128" in error
+
+    @pytest.mark.parametrize("module", MODULES)
+    @pytest.mark.parametrize("value, expected", [(None, 64), ("", 64), ("48", 48), ("128", 128)])
+    def test_a_valid_prefix_is_applied(self, module, value, expected):
+        assert _settings(module, THROTTLE_IPV6_PREFIX=value)["THROTTLE_IPV6_PREFIX"] == expected
+
+
 class TestBundledDeploymentValues:
     """Each value a bundled deployment writes parses unchanged (FORK.md row 226).
 
@@ -450,3 +470,6 @@ _register(WEB_URL="not a url", ADMIN_BASE_URL="ftp://files.example.com")
 for _module in MODULES[:2]:
     _register(_module, ENABLE_READ_REPLICA="1")
     _register(_module, ENABLE_READ_REPLICA="0")
+for _module in MODULES:
+    for _value in THROTTLE_IPV6_PREFIX_INVALID + [None, "", "48", "128"]:
+        _register(_module, THROTTLE_IPV6_PREFIX=_value)

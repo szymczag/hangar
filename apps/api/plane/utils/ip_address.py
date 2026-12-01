@@ -252,6 +252,10 @@ _MAX_FORWARDED_HEADER_LENGTH = _MAX_FORWARDED_ENTRIES * (_MAX_RAW_ENTRY_LENGTH +
 # The IPv6 prefix a per-address budget is keyed on when the setting is absent
 # or invalid; settings/common.py refuses an invalid THROTTLE_IPV6_PREFIX.
 _DEFAULT_THROTTLE_IPV6_PREFIX = 64
+_MIN_THROTTLE_IPV6_PREFIX = 48
+# The throttle key when X-Forwarded-For is present but its readable part is
+# blank: a fixed token, never REMOTE_ADDR (behind a proxy, the proxy's address).
+_BLANK_FORWARDED_KEY = "xff:"
 
 
 def _is_port(value):
@@ -318,20 +322,20 @@ def _num_proxies():
 
 
 def _throttle_ipv6_prefix():
-    """The validated THROTTLE_IPV6_PREFIX (an int from 32 to 128), else 64."""
+    """The validated THROTTLE_IPV6_PREFIX (an int from 48 to 128), else 64."""
     from django.conf import settings
 
     value = getattr(settings, "THROTTLE_IPV6_PREFIX", _DEFAULT_THROTTLE_IPV6_PREFIX)
-    if isinstance(value, bool) or not isinstance(value, int) or not 32 <= value <= 128:
+    if isinstance(value, bool) or not isinstance(value, int) or not _MIN_THROTTLE_IPV6_PREFIX <= value <= 128:
         # settings/common.py refuses anything else at startup.
         return _DEFAULT_THROTTLE_IPV6_PREFIX
     return value
 
 
 def _forwarded_header(request):
-    """X-Forwarded-For cut to its rightmost characters, or None when absent."""
+    """X-Forwarded-For cut to its rightmost characters ("" when empty), or None when absent."""
     forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if not isinstance(forwarded_for, str) or not forwarded_for:
+    if not isinstance(forwarded_for, str):
         return None
     return forwarded_for[-_MAX_FORWARDED_HEADER_LENGTH:]
 
@@ -378,7 +382,9 @@ def budget_address_key(address):
 
     IPv4 (an IPv4-mapped IPv6 address included) is keyed per address. IPv6 is
     keyed on its THROTTLE_IPV6_PREFIX network, written ``<network>/<length>``,
-    because one client usually holds a whole /64. Only for budget keys: a
+    because one client usually holds a whole /64. A Teredo address
+    (2001::/32) is keyed on all 128 bits: its upper 64 bits name the Teredo
+    server, shared by every client of that server. Only for budget keys: a
     recorded address keeps the full address from get_client_ip.
     """
     address = _ip_or_empty(address)
@@ -387,7 +393,8 @@ def budget_address_key(address):
     parsed = ipaddress.ip_address(address)
     if parsed.version == 4:
         return address
-    return ipaddress.ip_network((parsed, _throttle_ipv6_prefix()), strict=False).compressed
+    prefix = 128 if parsed.teredo is not None else _throttle_ipv6_prefix()
+    return ipaddress.ip_network((parsed, prefix), strict=False).compressed
 
 
 def _peer_throttle_ident(request):
@@ -398,21 +405,24 @@ def _peer_throttle_ident(request):
 def throttle_ident(request):
     """The key every DRF throttle uses for the client address.
 
-    NUM_PROXIES unset: DRF's own key, the whole X-Forwarded-For header (its
-    readable rightmost part) without whitespace. Set: the selected entry's
-    budget key (an IPv6 address by its prefix); when that entry is not an
-    address, the trimmed entry itself (bounded), never REMOTE_ADDR, which
-    behind a proxy is the proxy's address shared by every client. Without the
-    header, or with NUM_PROXIES 0, REMOTE_ADDR's budget key.
+    Without the header, or with NUM_PROXIES 0, REMOTE_ADDR's budget key. With
+    the header present but its readable part blank, the fixed key ``xff:``.
+    Otherwise, NUM_PROXIES unset: DRF's own key, the whole X-Forwarded-For
+    header (its readable rightmost part) without whitespace. Set: the selected
+    entry's budget key (an IPv6 address by its prefix); when that entry is not
+    an address, the trimmed entry itself (bounded). Never REMOTE_ADDR while the
+    header is read: behind a proxy that is the proxy's address, shared by
+    every client.
     """
-    if _num_proxies() is None:
-        forwarded_for = _forwarded_header(request)
-        if forwarded_for is not None and forwarded_for.strip():
-            return "".join(forwarded_for.split())
+    num_proxies = _num_proxies()
+    forwarded_for = _forwarded_header(request)
+    if num_proxies == 0 or forwarded_for is None:
         return _peer_throttle_ident(request)
-    entry = _selected_entry(request)
-    if entry is None:
-        return _peer_throttle_ident(request)
+    if not forwarded_for.strip():
+        return _BLANK_FORWARDED_KEY
+    if num_proxies is None:
+        return "".join(forwarded_for.split())
+    entry = _forwarded_entry(forwarded_for, num_proxies)
     address = budget_address_key(entry)
     if address:
         return address

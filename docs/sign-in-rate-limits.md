@@ -52,8 +52,10 @@ rightmost entry. With `NUM_PROXIES` set, a throttle never falls back to the
 connection's peer address when the selected entry is not an address.
 
 The per-address limits key an IPv6 client on its /64 (`THROTTLE_IPV6_PREFIX`,
-32 to 128), so every address in one /64 shares one budget; IPv4 is keyed per
-address. The account budgets are not affected. See
+48 to 128), so every address in one /64 shares one budget; IPv4 is keyed per
+address, and a Teredo address (`2001::/32`) on all 128 bits. Every bit below 64
+widens the set of users one client can lock out; a longer prefix is the safe
+direction. The account budgets are not affected. See
 [cross-origin-and-client-address.md](cross-origin-and-client-address.md#the-client-address).
 
 ## Which routes spend which budget

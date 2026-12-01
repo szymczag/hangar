@@ -177,6 +177,10 @@ works this way: it passes on the header the client sent and appends to it.
   - a **throttle** keys on the trimmed entry itself (at most 64 characters),
     never on the TCP peer. Behind a proxy the peer is the proxy, and keying on
     it would put every client in one bucket.
+- When `X-Forwarded-For` is present but its readable part (see
+  [Long values](#long-values)) is empty or only whitespace, whatever
+  `NUM_PROXIES` is unless it is `0`, a throttle keys on the fixed key `xff:`,
+  never on the TCP peer; the recorded address falls back to the TCP peer.
 
 `NUM_PROXIES` must be empty or an integer from 0 to 10; anything else stops
 startup.
@@ -202,15 +206,34 @@ report cap, key a client by:
 - **IPv6:** its network prefix, `THROTTLE_IPV6_PREFIX` bits long (default
   `64`), written as `2001:db8:1:2::/64`. A scope ID is dropped first. One
   client usually holds a whole /64, so every address in it shares one budget.
+- **Teredo (`2001::/32`):** all 128 bits, written as `<address>/128`, whatever
+  `THROTTLE_IPV6_PREFIX` is. The upper 64 bits of a Teredo address name the
+  Teredo server, which all of its clients share.
 - **An entry that is not an address:** unchanged, the trimmed entry itself.
 - **`NUM_PROXIES` unset:** the throttle key is still DRF's whole-header key,
   which no prefix applies to. The prefix applies to the peer address used when
   there is no header.
 
-`THROTTLE_IPV6_PREFIX` must be empty or an integer from 32 to 128; anything
-else stops startup. `128` keys each IPv6 address on its own. It is read from
-the API's environment; the bundled Compose file and Helm chart do not pass it,
-so those deployments use `64`. Recorded addresses
+`THROTTLE_IPV6_PREFIX` must be empty or an integer from 48 to 128; anything
+else stops the API, the migrator and the workers at startup. Every bit below
+64 widens the set of users one client can lock out: at `48`, one client's
+failed sign-ins spend the budget of every address in a /48, often a whole
+site. A longer prefix is the safe direction; `128` keys each IPv6 address on
+its own, at the cost of letting a client that holds a /64 rotate addresses.
+
+The API reads it from its environment. How each bundled deployment sets it:
+
+- **Docker Compose and Docker Swarm** (`deployments/cli/community`): cannot
+  set it. The Compose file passes the API an explicit list of variables, and
+  this is not one of them, so a line in `plane.env` has no effect; the API
+  uses `64`.
+- **All-in-one image:** `-e THROTTLE_IPV6_PREFIX=<n>` on the container, or a
+  `THROTTLE_IPV6_PREFIX=<n>` line in `/app/plane.env`. The start script
+  exports `plane.env`, and the API inherits the container's environment.
+- **Helm chart:** cannot set it. The chart has no value for it and the API
+  reads its settings from the chart's ConfigMap, so the API uses `64`.
+
+Recorded addresses
 (logs, `last_login_ip`, `last_used_ip`, the API activity log, the session
 record) always keep the full address. The per-account sign-in budgets do not
 depend on the address and are not affected.
@@ -230,11 +253,19 @@ depend on the address and are not affected.
   client could vary to lift the cap.
 - **IPv6 clients in one /64 now share a per-address budget.** Every throttle
   and the Content-Security-Policy report cap used to key an IPv6 client on its
-  full address. They now key it on its /64 (`THROTTLE_IPV6_PREFIX`), so
+  full address. They now key it on its /64 (`THROTTLE_IPV6_PREFIX`; Teredo
+  addresses on all 128 bits), so
   clients behind one IPv6 /64, for example the users of one office network,
   spend one budget together. Raise the rate or set a longer prefix if that
-  is too tight; `128` restores per-address keys. IPv4 clients and recorded
-  addresses are unchanged.
-- An entry with brackets around an IPv4 address, or a port of 0 or above
-  65535, used to be read as an address. It is now not an address: the recorded
-  address falls back to the TCP peer and a throttle keys on the entry itself.
+  is too tight; `128` restores per-address keys. IPv4 clients keep their
+  per-address keys. Recorded addresses keep the full address and are otherwise
+  unchanged, except for the entries in the next item.
+- An entry with brackets around an IPv4 address (`[203.0.113.7]`,
+  `[203.0.113.7]:443`), or with a port of 0 or above 65535 (`203.0.113.7:0`,
+  `[2001:db8::1]:65536`), used to be read as an address. It is now not an
+  address: the recorded address falls back to the TCP peer and a throttle keys
+  on `xff:` and the entry.
+- A present `X-Forwarded-For` whose readable part is empty or only whitespace
+  used to key a throttle on the TCP peer. It now keys on `xff:`; with
+  `NUM_PROXIES` at `0` the header is still ignored.
+- `THROTTLE_IPV6_PREFIX` is new; unset, it is `64`.
