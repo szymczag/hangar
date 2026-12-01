@@ -13,7 +13,7 @@ import { attachDiagnostics, enforceContentSecurityPolicy, watch } from "../src/e
 // Origin and must pass the API's CSRF check: under Referrer-Policy no-referrer
 // the browser sends `Origin: null` and the reset is refused. The seed mints the
 // link for the dark user, whom nothing uses after this story; it sets a new
-// password, so the link works once per seed.
+// password, so the link works once per seed and the story runs in one project.
 
 const NEW_PASSWORD = "Tr0ub4dor&3-visual-reset";
 
@@ -25,7 +25,10 @@ test.afterEach(async ({ page }, testInfo) => {
   await attachDiagnostics(page, testInfo);
 });
 
-test("resetting a password from a published board's reset link", async ({ page }) => {
+test("resetting a password from a published board's reset link", async ({ page }, testInfo) => {
+  // The link works once per seed and the suite runs every spec under both
+  // Trusted Types modes, so the story runs under the stricter one only.
+  test.skip(testInfo.project.name !== "trusted-types-enforce", "the seeded reset link works once");
   const { email, uidb64, token } = seed.passwordReset;
   const reports = watch(page);
   const query = new URLSearchParams({ uidb64, token, email });
