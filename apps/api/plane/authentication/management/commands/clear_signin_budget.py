@@ -60,7 +60,7 @@ class Command(BaseCommand):
         )
         parser.add_argument(
             "--user-id",
-            help="With --scope session: the account id, instead of looking the account up by email",
+            help="With --scope session, instead of the email: the account id",
         )
 
     def _session_user_id(self, email, user_id):
@@ -80,6 +80,8 @@ class Command(BaseCommand):
                 "API's environment, so it hashes the email with the API's SECRET_KEY."
             )
         email, user_id, scope = options["email"], options["user_id"], options["scope"]
+        if email and user_id:
+            raise CommandError("Give the account's email address or --user-id, not both.")
         if user_id and scope != "session":
             raise CommandError("--user-id is only used with --scope session")
         if not email and not user_id:
@@ -101,9 +103,13 @@ class Command(BaseCommand):
                 cleared += account_throttle.clear_session_password(target)
 
         if cleared == 0:
-            self.stdout.write(
-                f"No budget found for this email under this SECRET_KEY ({scope}). "
-                "Nothing was cleared: check the address and that this is the API's SECRET_KEY."
-            )
+            # Names the kind of input, never its value.
+            if user_id:
+                self.stdout.write(f"No budget found for this account id ({scope}). Nothing was cleared: check the id.")
+            else:
+                self.stdout.write(
+                    f"No budget found for this email under this SECRET_KEY ({scope}). "
+                    "Nothing was cleared: check the address and that this is the API's SECRET_KEY."
+                )
             return
         self.stdout.write(f"Cleared {cleared} sign-in budget(s) ({scope}).")

@@ -71,27 +71,33 @@ _SAML_CALLBACK = (
     "assertion for a pending request; no Hangar password or magic code is checked here."
 )
 
+# An allowlist entry names the view, the kinds of check its reason covers, and
+# the reason. Any other kind of check found in that view is still reported.
+_IDP_ALLOWED = ({"authenticate"}, _IDP_CALLBACK)
+_SAML_ALLOWED = ({"authenticate"}, _SAML_CALLBACK)
+
 # Views reachable without a session that use a checker without its gate, and why.
 ALLOWLIST = {
-    "plane.authentication.views.app.google.GoogleCallbackEndpoint": _IDP_CALLBACK,
-    "plane.authentication.views.space.google.GoogleCallbackSpaceEndpoint": _IDP_CALLBACK,
-    "plane.authentication.views.app.github.GitHubCallbackEndpoint": _IDP_CALLBACK,
-    "plane.authentication.views.space.github.GitHubCallbackSpaceEndpoint": _IDP_CALLBACK,
-    "plane.authentication.views.app.gitlab.GitLabCallbackEndpoint": _IDP_CALLBACK,
-    "plane.authentication.views.space.gitlab.GitLabCallbackSpaceEndpoint": _IDP_CALLBACK,
-    "plane.authentication.views.app.gitea.GiteaCallbackEndpoint": _IDP_CALLBACK,
-    "plane.authentication.views.space.gitea.GiteaCallbackSpaceEndpoint": _IDP_CALLBACK,
-    "plane.ext.auth.views.oidc.OIDCCallbackEndpoint": _IDP_CALLBACK,
-    "plane.ext.auth.views.oidc.OIDCCallbackSpaceEndpoint": _IDP_CALLBACK,
-    "plane.ext.auth.views.saml.SAMLCallbackEndpoint": _SAML_CALLBACK,
+    "plane.authentication.views.app.google.GoogleCallbackEndpoint": _IDP_ALLOWED,
+    "plane.authentication.views.space.google.GoogleCallbackSpaceEndpoint": _IDP_ALLOWED,
+    "plane.authentication.views.app.github.GitHubCallbackEndpoint": _IDP_ALLOWED,
+    "plane.authentication.views.space.github.GitHubCallbackSpaceEndpoint": _IDP_ALLOWED,
+    "plane.authentication.views.app.gitlab.GitLabCallbackEndpoint": _IDP_ALLOWED,
+    "plane.authentication.views.space.gitlab.GitLabCallbackSpaceEndpoint": _IDP_ALLOWED,
+    "plane.authentication.views.app.gitea.GiteaCallbackEndpoint": _IDP_ALLOWED,
+    "plane.authentication.views.space.gitea.GiteaCallbackSpaceEndpoint": _IDP_ALLOWED,
+    "plane.ext.auth.views.oidc.OIDCCallbackEndpoint": _IDP_ALLOWED,
+    "plane.ext.auth.views.oidc.OIDCCallbackSpaceEndpoint": _IDP_ALLOWED,
+    "plane.ext.auth.views.saml.SAMLCallbackEndpoint": _SAML_ALLOWED,
 }
 
 # Views that need a session and use a checker without the in-session gate, and why.
 SESSION_ALLOWLIST = {
     "plane.app.views.user.email_security.EmailSecurityChallengeVerifyEndpoint": (
+        {"session_password"},
         "check_password compares an emailed OpenPGP challenge code with its hash, not the "
         "account password; each challenge allows MAX_CHALLENGE_ATTEMPTS checks and the "
-        "endpoint has a per-user throttle (OpenPGPVerifyThrottle)."
+        "endpoint has a per-user throttle (OpenPGPVerifyThrottle).",
     ),
 }
 
@@ -243,20 +249,25 @@ def _session(findings):
     return [f for f in findings if "session_password" in f[3]]
 
 
+def _allowed(allowlist, name):
+    """The kinds of check an allowlist entry excuses in that view, and no other."""
+    entry = allowlist.get(name)
+    return set(entry[0]) if entry else set()
+
+
 def _missing(findings):
     missing = []
     for route, name, method, kinds, budget, gate, field_read in findings:
         where = f"{method.upper()} {route} ({name})"
         if "session_password" in kinds:
-            if name in SESSION_ALLOWLIST:
+            if not kinds - _allowed(SESSION_ALLOWLIST, name):
                 continue
             if gate != "session":
                 missing.append(f"{where}: in-session password check without the session gate")
             elif not field_read:
                 missing.append(f"{where}: the session gate names a field the handler does not read")
             continue
-        if name in ALLOWLIST:
-            continue
+        kinds = kinds - _allowed(ALLOWLIST, name)
         if "reset_request" in kinds and budget != "reset":
             missing.append(f"{where}: password reset request without the reset budget")
         if "reset_confirm" in kinds and gate != "reset_token":
@@ -451,8 +462,59 @@ def test_views_that_need_a_session_are_out_of_the_anonymous_inventory():
     assert "plane.app.views.user.email_security.EmailSecurityKeyEndpoint" not in names
 
 
-def test_the_allowlists_have_no_stale_entries():
+def test_the_allowlists_have_no_stale_or_broader_than_needed_entries():
+    """Every entry names kinds that are actually found in its view, and gives a reason."""
     findings = _all_findings()
-    assert set(ALLOWLIST) <= {name for _, name, *_ in _anonymous(findings)}
-    assert set(SESSION_ALLOWLIST) <= {name for _, name, *_ in _session(findings)}
-    assert all(reason.strip() for reason in {**ALLOWLIST, **SESSION_ALLOWLIST}.values())
+    for allowlist, scoped in ((ALLOWLIST, _anonymous(findings)), (SESSION_ALLOWLIST, _session(findings))):
+        for name, (kinds, reason) in allowlist.items():
+            found = set().union(*[f[3] for f in scoped if f[1] == name])
+            assert kinds and kinds <= found, f"{name}: allowlisted {sorted(kinds)}, found {sorted(found)}"
+            assert reason.strip(), name
+
+
+def test_an_allowlist_entry_excuses_only_its_kinds():
+    """A password check added to an allowlisted identity-provider callback is still reported."""
+    from plane.authentication.views.app.google import GoogleCallbackEndpoint as view
+
+    assert _missing(_view_findings("auth/google/callback/", view, anonymous=True)) == []
+
+    original = view.get
+
+    def get(self, request, *args, **kwargs):
+        if not request.user.check_password(request.GET.get("password")):
+            return None
+        return original(self, request, *args, **kwargs)
+
+    probe = type(view.__name__, (view,), {"get": get, "__module__": view.__module__})
+    assert _name(probe) in ALLOWLIST
+    missing = _missing(_view_findings("auth/google/callback/", probe, anonymous=True))
+    assert missing and all("password check" in line for line in missing)
+
+
+def test_a_session_allowlist_entry_excuses_only_its_kinds():
+    findings = [
+        (
+            "r/",
+            "plane.app.views.user.email_security.EmailSecurityChallengeVerifyEndpoint",
+            "post",
+            {"session_password"},
+            None,
+            None,
+            False,
+        )
+    ]
+    assert _missing(findings) == []
+    findings = [
+        (
+            "r/",
+            "plane.authentication.views.app.google.GoogleCallbackEndpoint",
+            "get",
+            {"authenticate", "magic"},
+            None,
+            None,
+            False,
+        )
+    ]
+    assert _missing(findings) == [
+        "GET r/ (plane.authentication.views.app.google.GoogleCallbackEndpoint): magic code without the magic budget"
+    ]

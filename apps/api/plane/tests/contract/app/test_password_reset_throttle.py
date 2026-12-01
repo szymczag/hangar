@@ -687,6 +687,34 @@ class TestClearSessionBudget:
         with pytest.raises(CommandError, match="not an account id"):
             call_command("clear_signin_budget", "--scope", "session", "--user-id", "nope", stdout=StringIO())
 
+    def test_refuses_an_email_and_a_user_id_together(self, known_user):
+        self._spent(known_user)
+
+        with pytest.raises(CommandError, match="not both"):
+            call_command(
+                "clear_signin_budget", KNOWN, "--scope", "session", "--user-id", str(known_user.id), stdout=StringIO()
+            )
+        assert self._exists(known_user)
+
+    def test_nothing_cleared_by_id_names_the_id_without_repeating_it(self):
+        user_id = str(uuid.uuid4())
+        out = StringIO()
+
+        call_command("clear_signin_budget", "--scope", "session", "--user-id", user_id, stdout=out)
+
+        assert "No budget found for this account id (session)" in out.getvalue()
+        assert "email" not in out.getvalue()
+        assert user_id not in out.getvalue()
+
+    def test_nothing_cleared_by_email_names_the_email_without_repeating_it(self, known_user):
+        out = StringIO()
+
+        call_command("clear_signin_budget", KNOWN, "--scope", "session", stdout=out)
+
+        assert "No budget found for this email" in out.getvalue()
+        assert "account id" not in out.getvalue()
+        assert KNOWN not in out.getvalue().lower()
+
     def test_user_id_is_only_for_the_session_scope(self, known_user):
         with pytest.raises(CommandError, match="only used with --scope session"):
-            call_command("clear_signin_budget", KNOWN, "--user-id", str(known_user.id), stdout=StringIO())
+            call_command("clear_signin_budget", "--user-id", str(known_user.id), stdout=StringIO())

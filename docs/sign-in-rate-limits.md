@@ -333,12 +333,14 @@ python manage.py clear_signin_budget admin@example.com --scope admin
 `--scope` is `account` (passwords), `magic`, `admin` (God Mode), `reset`
 (forgotten password), `session` (in-session password checks) or `all`, the
 default. `session` finds the account by its email; give `--user-id <id>`
-instead of the email to name the account directly. `all` also clears the
-in-session budget when the email belongs to an account. It refuses to run, with a non-zero exit, when `SECRET_KEY` is not set
-in its environment. When it finds no budget for the email it says so ("No
-budget found for this email under this SECRET_KEY") instead of reporting
-success: either the email has no spent budget, or the command is not running
-with the API's `SECRET_KEY`.
+instead of the email to name the account directly; the command takes one or
+the other, not both. `all` also clears the in-session budget when the email
+belongs to an account. It refuses to run, with a non-zero exit, when
+`SECRET_KEY` is not set in its environment. When it finds no budget it says so
+instead of reporting success, naming the kind of input it was given but not its
+value: "No budget found for this email under this SECRET_KEY" (either the email
+has no spent budget, or the command is not running with the API's
+`SECRET_KEY`), or "No budget found for this account id".
 
 ```sh
 python manage.py clear_signin_budget person@example.com --scope session
