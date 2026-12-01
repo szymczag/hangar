@@ -280,7 +280,8 @@ image. The release that introduces `send_password_reset_email`, the
 forgotten-password email, is such a release. A worker older than the API
 discards the new task and logs the whole message, including the email address.
 [Workers before the API](operations.md#workers-before-the-api) gives the
-commands. The compatibility task `forgot_password` stays registered until Hangar
+commands. A rollback from such a release has the reverse problem; see
+[Rolling back from a release that added a background task](operations.md#rolling-back-from-a-release-that-added-a-background-task). The compatibility task `forgot_password` stays registered until Hangar
 `0.10.0`, which removes it; upgrade through a release that has both before
 installing `0.10.0` or later.
 

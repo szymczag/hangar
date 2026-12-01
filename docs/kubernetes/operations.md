@@ -1269,6 +1269,24 @@ helm --namespace "$NAMESPACE" rollback "$RELEASE_NAME" REVISION \
 
 Always repeat application-flow tests after rollback.
 
+### Rolling back from a release that added a background task
+
+A rollback has the reverse of the
+[workers before the API](#workers-before-the-api) problem: messages the newer
+API queued for a task the older workers do not register are still in the
+broker, and an older worker discards each one and logs it whole. The release
+notes say which releases add a task; the release that introduces
+`send_password_reset_email` is one.
+
+- Before rolling back, stop the API (scale it to 0) so it queues nothing more,
+  and let the newer workers drain the queue: no message for the added task may
+  remain.
+- If the queue still holds such messages, keep the older workers stopped after
+  the rollback until those messages have drained, or roll forward instead of
+  back.
+- Do not start an older worker against a queue that holds messages for a task
+  it does not register.
+
 ## Back up and restore
 
 ### Production profile
@@ -1336,7 +1354,11 @@ provider cannot support overlap.
 ## Scale workloads
 
 Change replicas through a values file and `helm upgrade`, not with an imperative
-`kubectl scale`, so Helm remains the source of desired state.
+`kubectl scale`, so Helm remains the source of desired state. The one exception
+is stopping the workers for an upgrade or rollback across a release that adds a
+background task; see [Workers before the API](#workers-before-the-api) and
+[Rolling back from a release that added a background task](#rolling-back-from-a-release-that-added-a-background-task).
+The next `helm upgrade` or `helm rollback` restores the replica counts.
 
 - Web, admin, space, Live, and task workers accept one or more replicas.
 - The Todoist import worker accepts one or more replicas only when imports are

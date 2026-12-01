@@ -21,6 +21,7 @@ from django.utils.http import urlsafe_base64_decode
 from plane.authentication.account_throttle import normalise_identifier
 from plane.authentication.utils.password_reset import (
     RESET_SURFACES,
+    is_reset_surface,
     generate_password_token,
     may_reset_password,
     reset_link,
@@ -89,9 +90,12 @@ def send_password_reset_email(self, email, surface):
     a retry of one request (the token differs each time) sends one mail.
     """
     try:
+        if not is_reset_surface(surface):
+            logger.error("Password reset task dropped: surface not recognised")
+            return
         site = reset_site(surface)
         if site is None:
-            logger.error("Password reset task dropped: unknown surface")
+            logger.error("Password reset task dropped: base URL not configured for the surface")
             return
         email = normalise_identifier(email)
         if not email:
@@ -137,11 +141,13 @@ def forgot_password(first_name, email, uidb64, token, current_site):
     resolved from the link and must still be allowed to reset its password.
     """
     try:
-        site = next(
-            (reset_site(surface) for surface in RESET_SURFACES if reset_site(surface) == str(current_site)), None
-        )
+        sites = [reset_site(surface) for surface in RESET_SURFACES]
+        site = next((site for site in sites if site is not None and site == str(current_site)), None)
         if site is None:
-            logger.error("Password reset task dropped: unknown surface")
+            # Either no surface has a configured base URL, or the message names
+            # a base no surface is configured with.
+            reason = "base URL not configured" if all(s is None for s in sites) else "surface not recognised"
+            logger.error("Password reset task dropped: %s", reason)
             return
         user = _legacy_user(uidb64, email)
         if not may_reset_password(user):

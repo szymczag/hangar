@@ -116,10 +116,7 @@ class ResetPasswordEndpoint(View):
         try:
             # Decode the id from the uidb64
             user = _user_from_uid(uidb64)
-            # Fork (see FORK.md): an account that may not be sent a reset link
-            # may not use one either -- deactivated, service and federated
-            # accounts get the same answer as a bad link.
-            if not may_reset_password(user):
+            if user is None:
                 exc = AuthenticationException(
                     error_code=AUTHENTICATION_ERROR_CODES["INVALID_PASSWORD_TOKEN"],
                     error_message="INVALID_PASSWORD_TOKEN",
@@ -131,8 +128,14 @@ class ResetPasswordEndpoint(View):
                 )
                 return HttpResponseRedirect(url)
 
-            # check if the token is valid for the user
-            if not PasswordResetTokenGenerator().check_token(user, token):
+            # Fork (see FORK.md): the token first, then whether the account may
+            # reset its password at all, with one answer for both. An account
+            # that may not be sent a link (deactivated, service, federated) may
+            # not use one either, and gets the same answer as a bad link. Both
+            # checks run for every account the uid names.
+            token_valid = PasswordResetTokenGenerator().check_token(user, token)
+            eligible = may_reset_password(user)
+            if not (token_valid and eligible):
                 exc = AuthenticationException(
                     error_code=AUTHENTICATION_ERROR_CODES["INVALID_PASSWORD_TOKEN"],
                     error_message="INVALID_PASSWORD_TOKEN",

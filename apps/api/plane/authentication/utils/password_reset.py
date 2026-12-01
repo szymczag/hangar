@@ -48,15 +48,27 @@ def generate_password_token(user):
     return uidb64, token
 
 
-def reset_site(surface):
-    """The configured base URL for ``surface`` (``app`` or ``space``), or None for any other value.
+def is_reset_surface(surface) -> bool:
+    """Whether ``surface`` names a surface a reset link can point to."""
+    return isinstance(surface, str) and surface in RESET_SURFACES
 
-    Read from settings only; a task never takes a link base from its message.
+
+def reset_site(surface):
+    """The configured base URL for ``surface`` (``app`` or ``space``), or None.
+
+    None when the surface is not recognised (see ``is_reset_surface``) or when
+    the settings give it no base URL. Read from settings only; a task never
+    takes a link base from its message.
     """
-    flags = RESET_SURFACES.get(surface) if isinstance(surface, str) else None
-    if flags is None:
+    if not is_reset_surface(surface):
         return None
-    return base_host(request=None, **flags)
+    try:
+        site = base_host(request=None, **RESET_SURFACES[surface])
+    except TypeError:
+        # The space base is built by concatenation, which fails without a
+        # configured origin; the app base is then simply None.
+        return None
+    return site or None
 
 
 def reset_link(site, uidb64, token, email):

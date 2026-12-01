@@ -28,6 +28,7 @@ from django.utils.encoding import smart_str
 from django.utils.http import urlsafe_base64_decode
 
 from plane.bgtasks import forgot_password_task
+from plane.authentication.utils.password_reset import reset_site
 from plane.bgtasks.forgot_password_task import send_password_reset_email
 from plane.db.models import EmailOutbox, FederatedIdentity, User
 from plane.mailer.transports import TransportReceipt
@@ -211,8 +212,47 @@ def test_an_unknown_surface_drops_the_message(sent, caplog, surface):
 
     assert sent == []
     lookup.assert_not_called()
-    assert "unknown surface" in caplog.text
+    assert "surface not recognised" in caplog.text
     assert "task-dropped" not in caplog.text
+
+
+@pytest.mark.parametrize("surface", ["app", "space"])
+def test_a_surface_without_a_configured_base_drops_the_message(sent, caplog, surface):
+    _user("task-nobase@plane.so")
+
+    with (
+        override_settings(WEB_URL=None, APP_BASE_URL=None, SPACE_BASE_URL=None),
+        patch.object(User.objects, "filter") as lookup,
+        caplog.at_level(logging.DEBUG),
+    ):
+        assert reset_site(surface) is None
+        send_password_reset_email("task-nobase@plane.so", surface)
+
+    assert sent == []
+    lookup.assert_not_called()
+    assert "base URL not configured" in caplog.text
+    assert "surface not recognised" not in caplog.text
+    assert "task-nobase" not in caplog.text
+
+
+@pytest.mark.parametrize("surface", ["https://evil.example", None])
+def test_reset_site_returns_none_for_an_unrecognised_surface(surface):
+    assert reset_site(surface) is None
+
+
+def test_the_compatibility_task_says_why_it_drops_a_message(sent, caplog):
+    args, _ = _legacy_args(_user("task-legacy-why@plane.so"))
+    with caplog.at_level(logging.DEBUG):
+        forgot_password_task.forgot_password(*args[:4], "https://evil.example")
+        with override_settings(WEB_URL=None, APP_BASE_URL=None, SPACE_BASE_URL=None):
+            forgot_password_task.forgot_password(*args)
+
+    assert sent == []
+    messages = [r.getMessage() for r in caplog.records if "dropped" in r.getMessage()]
+    assert messages == [
+        "Password reset task dropped: surface not recognised",
+        "Password reset task dropped: base URL not configured",
+    ]
 
 
 def test_the_link_query_is_encoded(sent):

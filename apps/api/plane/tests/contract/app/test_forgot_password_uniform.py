@@ -309,3 +309,37 @@ def test_a_provisioned_account_that_has_not_signed_in_can_use_a_link(setup_insta
     assert "error_code" not in parse_qs(urlsplit(location).query)
     user.refresh_from_db()
     assert user.check_password(NEW_PASSWORD)
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+@pytest.mark.parametrize("reset_url", RESET_URLS)
+@pytest.mark.parametrize(
+    "token_valid,eligible", [(False, True), (True, False), (False, False)], ids=["bad-token", "ineligible", "both"]
+)
+def test_the_token_is_checked_first_then_eligibility_with_one_answer(setup_instance, reset_url, token_valid, eligible):
+    """Both checks run for every account the link names, token first, and either failure gets one answer."""
+    user = _user("reset-order@plane.so")
+    module = "plane.authentication.views.{}.password_management".format("space" if "/spaces/" in reset_url else "app")
+    calls = []
+
+    def check_token(_generator, _user, _token):
+        calls.append("token")
+        return token_valid
+
+    def may_reset(_user):
+        calls.append("eligibility")
+        return eligible
+
+    with (
+        patch.object(PasswordResetTokenGenerator, "check_token", autospec=True, side_effect=check_token),
+        patch(f"{module}.may_reset_password", side_effect=may_reset),
+    ):
+        location = _reset(reset_url, user, "any-token")
+    bad_link = _reset(reset_url, user, "not-a-token")
+
+    assert calls == ["token", "eligibility"]
+    assert location == bad_link
+    assert parse_qs(urlsplit(location).query)["error_code"] == [INVALID_TOKEN]
+    user.refresh_from_db()
+    assert not user.check_password(NEW_PASSWORD)

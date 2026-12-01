@@ -172,6 +172,13 @@ delayed for the length of the upgrade, not lost.
 - Kubernetes: see
   [Workers before the API](kubernetes/operations.md#workers-before-the-api).
 
+Rolling back from such a release has the reverse problem: the queue can still
+hold messages for the added task, which the older worker discards and logs
+whole. Before rolling back, stop the API and let the newer workers drain the
+queue. If messages for the added task remain, keep the older workers stopped
+until they have drained, or roll forward instead. For Kubernetes, see
+[Rolling back from a release that added a background task](kubernetes/operations.md#rolling-back-from-a-release-that-added-a-background-task).
+
 The earlier task, `forgot_password`, stays registered so that messages already
 queued when the new release is deployed are still delivered. It is removed in
 Hangar 0.10.0; upgrade through a release that has both before installing 0.10.0
