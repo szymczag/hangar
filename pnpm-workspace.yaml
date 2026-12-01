@@ -32,9 +32,9 @@ catalog:
   "@react-pdf/renderer": "^4.3.0"
   "@react-pdf/types": "^2.9.2"
   "@playwright/test": "1.62.1"
-  "@react-router/dev": "8.3.0"
-  "@react-router/node": "8.3.0"
-  "@react-router/serve": "8.3.0"
+  "@react-router/dev": "8.5.1"
+  "@react-router/node": "8.5.1"
+  "@react-router/serve": "8.5.1"
   "@sesamecare-oss/redlock": "1.4.0"
   "@tailwindcss/postcss": "4.2.4"
   "@tailwindcss/typography": "0.5.19"
@@ -148,7 +148,7 @@ catalog:
   "react-is": "^18.2.0"
   "react-markdown": "10.1.0"
   "react-masonry-component": "^6.3.0"
-  "react-router": "8.3.0"
+  "react-router": "8.5.1"
   "recharts": "^2.15.1"
   "reflect-metadata": "^0.2.2"
   "rehype-parse": "^9.0.1"
@@ -267,6 +267,10 @@ overrides:
   proxy-addr: 2.0.8
   # serve and @react-router/serve pin compression 1.8.1 (GHSA-vc2v-76pw-4v95).
   compression: "catalog:"
+  # serve pulls cross-spawn 7.0.6 through clipboardy > execa 5 (CVE-2026-137199,
+  # GHSA-ghv9-86vm-4v8m, fixed 7.1.0). Stay on 7.x: 8.0.0 is ESM-only and drops
+  # the default export execa 5 requires.
+  "cross-spawn@7": 7.1.2
   source-map-js: "catalog:"
   # vitest pins its mocker exactly; keep it on the fixed release with vitest.
   "@vitest/mocker": 4.1.12
