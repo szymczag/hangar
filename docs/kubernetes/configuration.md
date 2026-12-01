@@ -131,8 +131,12 @@ The same value decides the client address the API records: request logs, the
 API activity log, session and last sign-in records and security key use. The
 entry is chosen by its position counted from the right; unset, those record the
 rightmost entry, the controller's view. The runner audit trail records the
-connection's peer instead. The API Service is a ClusterIP Service: keep the API
-reachable only through the controller, which writes the entries the API reads.
+connection's peer instead. A controller that appends keeps the entries the
+client sent: only the rightmost entries, one per proxy that appends, come from
+your infrastructure, and everything to their left is what the client sent. The
+API Service is a ClusterIP Service: keep the API reachable only through the
+controller. Per-address limits key an IPv6 client on its /64, so clients in one
+/64 share a budget; IPv4 clients and recorded addresses keep the full address.
 See
 [cross-origin-and-client-address.md](../cross-origin-and-client-address.md#the-client-address).
 

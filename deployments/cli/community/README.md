@@ -344,9 +344,13 @@ at that position counted from the right (with fewer entries than
 `NUM_PROXIES`, the first one). With `NUM_PROXIES` empty they record the
 rightmost entry, which is the client behind the bundled proxy alone and your
 proxy's address behind another. The runner audit trail records the
-connection's peer instead. The API container publishes no port; keep it that
-way, so that every request reaches it through the bundled proxy, which writes
-the entries the API reads. See
+connection's peer instead. The bundled proxy keeps the `X-Forwarded-For`
+entries the client sent and appends its own on the right: only the rightmost
+entries, one per proxy that appends, come from your proxies, and everything to
+their left is what the client sent. The API container publishes no port; keep
+it that way, so that every request reaches it through the bundled proxy.
+Per-address limits key an IPv6 client on its /64, so clients in one /64 share
+a budget; IPv4 clients and recorded addresses keep the full address. See
 [docs/cross-origin-and-client-address.md](../../../docs/cross-origin-and-client-address.md#the-client-address).
 
 The Compose file keeps `NUM_PROXIES` empty because only the operator knows

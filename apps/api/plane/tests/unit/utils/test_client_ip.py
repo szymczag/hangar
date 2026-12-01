@@ -18,7 +18,8 @@ from django.urls import get_resolver
 from rest_framework.throttling import AnonRateThrottle, BaseThrottle, SimpleRateThrottle, UserRateThrottle
 
 from plane.ext.runner.views import audit_context_from_request
-from plane.utils.ip_address import get_client_ip, throttle_get_ident, throttle_ident
+from plane.utils import ip_address
+from plane.utils.ip_address import budget_address_key, get_client_ip, throttle_get_ident, throttle_ident
 
 pytestmark = pytest.mark.unit
 
@@ -173,22 +174,49 @@ class TestMalformedValues:
 
 class TestEntriesWithAPort:
     @pytest.mark.parametrize(
-        "entry, address",
+        "entry, address, key",
         [
-            ("203.0.113.7:443", "203.0.113.7"),
-            ("203.0.113.7:1", "203.0.113.7"),
-            ("[2001:db8::1]:8443", "2001:db8::1"),
-            ("[2001:DB8::1]", "2001:db8::1"),
-            (" [2001:db8::1]:8443 ", "2001:db8::1"),
+            ("203.0.113.7:443", "203.0.113.7", "203.0.113.7"),
+            ("203.0.113.7:1", "203.0.113.7", "203.0.113.7"),
+            ("203.0.113.7:65535", "203.0.113.7", "203.0.113.7"),
+            ("[2001:db8::1]:8443", "2001:db8::1", "2001:db8::/64"),
+            ("[2001:DB8::1]", "2001:db8::1", "2001:db8::/64"),
+            (" [2001:db8::1]:8443 ", "2001:db8::1", "2001:db8::/64"),
+            ("[::ffff:203.0.113.7]:80", "203.0.113.7", "203.0.113.7"),
         ],
     )
     @pytest.mark.parametrize("num_proxies", [None, 1])
-    def test_the_address_is_taken_from_host_and_port(self, entry, address, num_proxies):
+    def test_the_address_is_taken_from_host_and_port(self, entry, address, key, num_proxies):
         with _num_proxies(num_proxies):
             request = _request(f"{SPOOF}, {entry}")
             assert get_client_ip(request) == address
             if num_proxies is not None:
-                assert throttle_ident(request) == address
+                assert throttle_ident(request) == key
+
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            "[203.0.113.7]",
+            "[203.0.113.7]:443",
+            "[203.0.113.7%eth0]",
+            "203.0.113.7:0",
+            "203.0.113.7:00000",
+            "203.0.113.7:65536",
+            "203.0.113.7:99999",
+            "[2001:db8::1]:0",
+            "[2001:db8::1]:65536",
+            "[2001:db8::1]:99999",
+            "[2001:db8::1]:",
+            "203.0.113.7:",
+        ],
+    )
+    def test_brackets_hold_only_ipv6_and_ports_run_from_1_to_65535(self, entry):
+        # Not an address: the recorded address falls back to the peer and the
+        # throttle keys on the entry.
+        with _num_proxies(1):
+            request = _request(f"{SPOOF}, {entry}")
+            assert get_client_ip(request) == PEER
+            assert throttle_ident(request) == f"xff:{entry}"
 
     @pytest.mark.parametrize("num_proxies", [1, 2])
     def test_clients_behind_one_proxy_writing_ports_keep_their_own_buckets(self, num_proxies):
@@ -204,21 +232,21 @@ class TestPlainAddresses:
     """A client address has no scope ID and fits the narrowest column (45)."""
 
     @pytest.mark.parametrize(
-        "entry, address",
+        "entry, address, key",
         [
-            ("fe80::1%eth0", "fe80::1"),
-            ("[fe80::1%25eth0]:443", "fe80::1"),
-            ("fe80::1%" + "z" * 40, "fe80::1"),
-            ("::ffff:203.0.113.7", "203.0.113.7"),
-            ("[::ffff:203.0.113.7]:80", "203.0.113.7"),
-            ("0000:0000:0000:0000:0000:0000:0000:0001", "::1"),
-            ("2001:0db8:0000:0000:0000:ff00:0042:8329", "2001:db8::ff00:42:8329"),
+            ("fe80::1%eth0", "fe80::1", "fe80::/64"),
+            ("[fe80::1%25eth0]:443", "fe80::1", "fe80::/64"),
+            ("fe80::1%" + "z" * 40, "fe80::1", "fe80::/64"),
+            ("::ffff:203.0.113.7", "203.0.113.7", "203.0.113.7"),
+            ("[::ffff:203.0.113.7]:80", "203.0.113.7", "203.0.113.7"),
+            ("0000:0000:0000:0000:0000:0000:0000:0001", "::1", "::/64"),
+            ("2001:0db8:0000:0000:0000:ff00:0042:8329", "2001:db8::ff00:42:8329", "2001:db8::/64"),
         ],
     )
-    def test_scope_ids_are_dropped_and_mapped_addresses_become_ipv4(self, entry, address):
+    def test_scope_ids_are_dropped_and_mapped_addresses_become_ipv4(self, entry, address, key):
         with _num_proxies(1):
             assert get_client_ip(_request(f"{SPOOF}, {entry}")) == address
-            assert throttle_ident(_request(f"{SPOOF}, {entry}")) == address
+            assert throttle_ident(_request(f"{SPOOF}, {entry}")) == key
 
     @pytest.mark.parametrize(
         "entry",
@@ -240,6 +268,134 @@ class TestPlainAddresses:
     def test_the_peer_is_plain_too(self):
         with _num_proxies(0):
             assert get_client_ip(_request(remote_addr="fe80::2%lo")) == "fe80::2"
+
+
+class TestBoundedBeforeCharacterWork:
+    """Every value read from the request is cut before it is looked at."""
+
+    def test_a_non_address_entry_is_cut_before_it_is_filtered(self, monkeypatch):
+        seen = []
+
+        class Spy(str):
+            def __getitem__(self, index):
+                part = str.__getitem__(self, index)
+                seen.append(len(part))
+                return part
+
+        monkeypatch.setattr(ip_address, "_selected_entry", lambda request: Spy("x" * 100000))
+        with _num_proxies(1):
+            ident = throttle_ident(_request("ignored"))
+        assert ident == "xff:" + "x" * 64
+        # The only slice taken of the entry is the cut, before the filter.
+        assert seen == [ip_address._MAX_RAW_ENTRY_LENGTH]
+
+    def test_whitespace_padding_counts_towards_the_cut(self):
+        entry = " " * ip_address._MAX_RAW_ENTRY_LENGTH + "client-one"
+        with _num_proxies(1):
+            assert throttle_ident(_request(f"{SPOOF},{entry}")) == "xff:"
+
+    @pytest.mark.parametrize("num_proxies", [None, 1])
+    def test_only_the_rightmost_part_of_a_long_header_is_read(self, monkeypatch, num_proxies):
+        lengths = []
+        real = ip_address._forwarded_entry
+
+        def spy(forwarded_for, from_right):
+            lengths.append(len(forwarded_for))
+            return real(forwarded_for, from_right)
+
+        monkeypatch.setattr(ip_address, "_forwarded_entry", spy)
+        header = "x" * 200000 + f", {CLIENT}"
+        with _num_proxies(num_proxies):
+            request = _request(header)
+            assert get_client_ip(request) == CLIENT
+            ident = throttle_ident(request)
+        assert lengths and max(lengths) == ip_address._MAX_FORWARDED_HEADER_LENGTH
+        if num_proxies is None:
+            # DRF's whole-header key, from the part of the header that is read.
+            assert ident.endswith(f",{CLIENT}")
+            assert len(ident) <= ip_address._MAX_FORWARDED_HEADER_LENGTH
+        else:
+            assert ident == CLIENT
+
+    def test_the_readable_part_holds_eleven_entries_at_their_longest(self):
+        padded = " " * (ip_address._MAX_RAW_ENTRY_LENGTH - len(CLIENT)) + CLIENT
+        header = ",".join(["x" * 1000] + [padded] * 11)
+        with _num_proxies(10):
+            assert get_client_ip(_request(header)) == CLIENT
+
+
+class TestIpv6Prefix:
+    """Per-address budgets key IPv6 on its prefix; recorded addresses do not."""
+
+    def test_two_addresses_in_one_64_share_a_bucket(self):
+        with _num_proxies(1):
+            first = throttle_ident(_request(f"{SPOOF}, 2001:db8:1:2::1"))
+            second = throttle_ident(_request(f"{SPOOF}, 2001:db8:1:2:ffff:ffff:ffff:fffe"))
+        assert first == second == "2001:db8:1:2::/64"
+
+    def test_addresses_in_different_64s_get_separate_buckets(self):
+        with _num_proxies(1):
+            first = throttle_ident(_request(f"{SPOOF}, 2001:db8:1:2::1"))
+            second = throttle_ident(_request(f"{SPOOF}, 2001:db8:1:3::1"))
+        assert first != second
+        assert {first, second} == {"2001:db8:1:2::/64", "2001:db8:1:3::/64"}
+
+    def test_ipv4_is_keyed_per_address(self):
+        with _num_proxies(1):
+            first = throttle_ident(_request(f"{SPOOF}, 203.0.113.7"))
+            second = throttle_ident(_request(f"{SPOOF}, 203.0.113.8"))
+        assert (first, second) == ("203.0.113.7", "203.0.113.8")
+
+    @pytest.mark.parametrize("entry", ["::ffff:203.0.113.7", "[::ffff:203.0.113.7]:443", "::FFFF:cb00:7107"])
+    def test_ipv4_mapped_addresses_are_ipv4(self, entry):
+        with _num_proxies(1):
+            assert throttle_ident(_request(f"{SPOOF}, {entry}")) == "203.0.113.7"
+            assert throttle_ident(_request(f"{SPOOF}, ::ffff:203.0.113.8")) == "203.0.113.8"
+
+    @pytest.mark.parametrize("entry", ["unknown", "2001:db8::zz", "[2001:db8::1]:0"])
+    def test_the_xff_key_is_unchanged(self, entry):
+        with _num_proxies(1):
+            assert throttle_ident(_request(f"{SPOOF}, {entry}")) == f"xff:{entry}"
+
+    def test_zone_ids_are_dropped_before_the_prefix(self):
+        with _num_proxies(1):
+            first = throttle_ident(_request(f"{SPOOF}, fe80::1%eth0"))
+            second = throttle_ident(_request(f"{SPOOF}, [fe80::2%25eth1]:443"))
+        assert first == second == "fe80::/64"
+
+    @pytest.mark.parametrize("num_proxies", [0, None])
+    def test_the_peer_is_keyed_on_its_prefix_too(self, num_proxies):
+        with _num_proxies(num_proxies):
+            assert throttle_ident(_request(remote_addr="2001:db8:1:2::5")) == "2001:db8:1:2::/64"
+            assert throttle_ident(_request(remote_addr=PEER)) == PEER
+
+    def test_the_whole_header_key_is_unchanged_when_num_proxies_is_unset(self):
+        with _num_proxies(None):
+            assert throttle_ident(_request("2001:db8:1:2::1")) == "2001:db8:1:2::1"
+
+    def test_recorded_addresses_keep_the_full_address(self):
+        with _num_proxies(1):
+            assert get_client_ip(_request(f"{SPOOF}, 2001:db8:1:2::1")) == "2001:db8:1:2::1"
+        with _num_proxies(0):
+            assert get_client_ip(_request(remote_addr="2001:db8:1:2::5")) == "2001:db8:1:2::5"
+
+    @pytest.mark.parametrize(
+        "prefix, key",
+        [(48, "2001:db8:1::/48"), (56, "2001:db8:1:200::/56"), (128, "2001:db8:1:2ff::1/128")],
+    )
+    def test_the_prefix_follows_the_setting(self, prefix, key):
+        with _num_proxies(1), override_settings(THROTTLE_IPV6_PREFIX=prefix):
+            assert throttle_ident(_request(f"{SPOOF}, 2001:db8:1:2ff::1")) == key
+            assert throttle_ident(_request(f"{SPOOF}, 203.0.113.7")) == "203.0.113.7"
+
+    @pytest.mark.parametrize("value", [None, 0, 31, 129, "64", True, 64.0])
+    def test_a_prefix_set_outside_the_settings_check_counts_as_64(self, value):
+        with _num_proxies(1), override_settings(THROTTLE_IPV6_PREFIX=value):
+            assert throttle_ident(_request(f"{SPOOF}, 2001:db8:1:2::1")) == "2001:db8:1:2::/64"
+
+    @pytest.mark.parametrize("value", ["", "garbage", None, 7, "x" * 10000])
+    def test_budget_address_key_of_a_non_address_is_empty(self, value):
+        assert budget_address_key(value) == ""
 
 
 def _all_subclasses(cls):
@@ -310,5 +466,32 @@ class TestCspReportCap:
                 report(first)
             # Another client behind the same proxy still has its own budget.
             report(second)
+        logged = [record for record in caplog.records if record.name == "plane.security.csp"]
+        assert len(logged) == views.CSP_REPORT_PER_MINUTE + 1
+
+    def test_the_cap_is_per_ipv6_prefix(self, caplog):
+        from plane.web import views
+
+        network = f"2001:db8:{secrets.randbelow(65536):x}:{secrets.randbelow(65536):x}"
+        other = f"2001:db8:{secrets.randbelow(65536):x}:{secrets.randbelow(65536):x}"
+        while other == network:
+            other = f"2001:db8:{secrets.randbelow(65536):x}:{secrets.randbelow(65536):x}"
+
+        def report(address):
+            request = RequestFactory().post(
+                "/api/csp-report/",
+                '{"csp-report": {"effective-directive": "img-src"}}',
+                content_type="application/csp-report",
+                HTTP_X_FORWARDED_FOR=address,
+            )
+            request.META["REMOTE_ADDR"] = PEER
+            views.csp_report(request)
+
+        with _num_proxies(1), caplog.at_level("WARNING", logger="plane.security.csp"):
+            # A new address in the same /64 for every report shares one cap.
+            for index in range(views.CSP_REPORT_PER_MINUTE + 5):
+                report(f"{network}::{index + 1:x}")
+            # Another /64 has its own.
+            report(f"{other}::1")
         logged = [record for record in caplog.records if record.name == "plane.security.csp"]
         assert len(logged) == views.CSP_REPORT_PER_MINUTE + 1

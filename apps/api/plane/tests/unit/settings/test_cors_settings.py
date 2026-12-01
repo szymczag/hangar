@@ -5,9 +5,11 @@
 """Cross-origin access fails closed (FORK.md row 226).
 
 The settings are read when the module is imported. Every combination the tests
-need is evaluated in one fresh interpreter, which re-executes the settings
-module for each with only the variables under test set; starting an
-interpreter per case made the suite too slow for CI.
+need is evaluated in one fresh interpreter, which executes the settings modules
+for each case into new module objects, with only the variables under test set;
+starting an interpreter per case made the suite too slow for CI. A new module
+object per case, rather than importlib.reload, keeps a name one case assigned
+conditionally from showing up in the next (FORK.md row 227).
 """
 
 import json
@@ -30,6 +32,8 @@ NAMES = [
     "CORS_ALLOW_CREDENTIALS",
     "CORS_EXPOSE_HEADERS",
     "CSRF_TRUSTED_ORIGINS",
+    # Assigned only with ENABLE_READ_REPLICA=1: proves each case starts afresh.
+    "DATABASE_ROUTERS",
 ]
 CLEARED = [
     "CORS_ALLOWED_ORIGINS",
@@ -39,6 +43,7 @@ CLEARED = [
     "ADMIN_BASE_URL",
     "SPACE_BASE_URL",
     "LIVE_BASE_URL",
+    "ENABLE_READ_REPLICA",
 ]
 LOCALHOST = common.LOCAL_DEVELOPMENT_CORS_ORIGIN_REGEXES
 MODULES = ["plane.settings.common", "plane.settings.production", "plane.settings.local"]
@@ -47,22 +52,35 @@ MODULES = ["plane.settings.common", "plane.settings.production", "plane.settings
 # common.py (and the settings module on top of it), and record the values or
 # the error that stopped it.
 _EVALUATE = """
-import importlib, json, os, sys
+import importlib.util, json, os, sys
 cases = json.loads(sys.stdin.read())
 cleared = json.loads(sys.argv[1])
 names = json.loads(sys.argv[2])
 base = {key: value for key, value in os.environ.items() if key not in cleared}
-import plane.settings.common as common
+import plane.settings
+
+
+def execute(name):
+    # A new module object, installed where 'from .common import *' finds it, so
+    # nothing a previous case set survives into this one.
+    spec = importlib.util.find_spec(name)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 results = []
 for module, environment in cases:
     os.environ.clear()
     os.environ.update(base)
     os.environ.update(environment)
     try:
-        loaded = importlib.reload(common)
+        loaded = execute("plane.settings.common")
         if module != "plane.settings.common":
-            loaded = importlib.reload(importlib.import_module(module))
-        results.append({"values": {name: getattr(loaded, name) for name in names}})
+            loaded = execute(module)
+        values = {name: getattr(loaded, name) for name in names if hasattr(loaded, name)}
+        results.append({"values": values})
     except Exception as error:
         results.append({"error": f"{type(error).__name__}: {error}"})
 print(json.dumps(results))
@@ -318,6 +336,21 @@ class TestInvalidEntries:
         assert loaded["CORS_ALLOWED_ORIGINS"] == []
 
 
+class TestEachCaseStartsAfresh:
+    """A name one case assigns conditionally is absent from the next case."""
+
+    @pytest.mark.parametrize("module", ["plane.settings.common", "plane.settings.production"])
+    def test_a_conditional_name_does_not_leak_into_the_next_case(self, module):
+        assigned = _key(module, {"ENABLE_READ_REPLICA": "1"})
+        following = _key(module, {"ENABLE_READ_REPLICA": "0"})
+        # Evaluated one after the other in the same interpreter.
+        assert _CASES.index(following) == _CASES.index(assigned) + 1
+        assert _settings(module, ENABLE_READ_REPLICA="1")["DATABASE_ROUTERS"] == [
+            "plane.utils.core.dbrouters.ReadReplicaRouter"
+        ]
+        assert "DATABASE_ROUTERS" not in _settings(module, ENABLE_READ_REPLICA="0")
+
+
 class TestBundledDeploymentValues:
     """Each value a bundled deployment writes parses unchanged (FORK.md row 226).
 
@@ -414,3 +447,6 @@ _register(CORS_ALLOWED_ORIGINS="https://user:hunter2@hangar.example.com")
 for _value in INVALID:
     _register(CORS_ALLOWED_ORIGINS=_value)
 _register(WEB_URL="not a url", ADMIN_BASE_URL="ftp://files.example.com")
+for _module in MODULES[:2]:
+    _register(_module, ENABLE_READ_REPLICA="1")
+    _register(_module, ENABLE_READ_REPLICA="0")
