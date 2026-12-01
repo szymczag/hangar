@@ -169,6 +169,13 @@ PROJECT_DUPLICATE_WORKSPACE_RATE = _rate_setting("PROJECT_DUPLICATE_WORKSPACE_RA
 ACCOUNT_SIGNIN_RATE_LIMIT = _rate_setting("ACCOUNT_SIGNIN_RATE_LIMIT", "20/hour")
 ACCOUNT_MAGIC_RATE_LIMIT = _rate_setting("ACCOUNT_MAGIC_RATE_LIMIT", "30/hour")
 ADMIN_SIGNIN_RATE_LIMIT = _rate_setting("ADMIN_SIGNIN_RATE_LIMIT", "10/hour")
+# Forgotten-password requests per submitted email (each may send a reset email),
+# new passwords set from a reset link per client address, and current-password
+# confirmations per signed-in account (password change, email security, God Mode
+# re-authentication), so a session cannot try passwords faster than sign-in.
+ACCOUNT_RESET_RATE_LIMIT = _rate_setting("ACCOUNT_RESET_RATE_LIMIT", "5/hour")
+PASSWORD_RESET_RATE_LIMIT = _rate_setting("PASSWORD_RESET_RATE_LIMIT", "10/minute")
+SESSION_PASSWORD_RATE_LIMIT = _rate_setting("SESSION_PASSWORD_RATE_LIMIT", "10/hour")
 TODOIST_IMPORT_WORKER_CONCURRENCY = _bounded_integer_setting("TODOIST_IMPORT_WORKER_CONCURRENCY", 2, 1, 32)
 TODOIST_IMPORT_WORKER_PREFETCH_MULTIPLIER = _bounded_integer_setting(
     "TODOIST_IMPORT_WORKER_PREFETCH_MULTIPLIER", 1, 1, 4
@@ -407,8 +414,8 @@ def warn_if_num_proxies_unset():
         "SECURITY: NUM_PROXIES is not set, so per-address rate limits, sign-in "
         "included (AUTHENTICATION_RATE_LIMIT), read the client address from a "
         "header the client can write; only the per-account sign-in budgets "
-        "(ACCOUNT_SIGNIN_RATE_LIMIT, ACCOUNT_MAGIC_RATE_LIMIT, ADMIN_SIGNIN_RATE_LIMIT) "
-        "then bound password and magic-code attempts. "
+        "(ACCOUNT_SIGNIN_RATE_LIMIT, ACCOUNT_MAGIC_RATE_LIMIT, ADMIN_SIGNIN_RATE_LIMIT, "
+        "ACCOUNT_RESET_RATE_LIMIT) then bound password, magic-code and password-reset attempts. "
         "Set NUM_PROXIES to the number of proxies in front of the API. "
         "See docs/sign-in-rate-limits.md in the Hangar repository."
     )

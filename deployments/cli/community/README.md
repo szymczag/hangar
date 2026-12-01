@@ -394,6 +394,17 @@ logs a `SECURITY:` warning at startup. See
 [docs/sign-in-rate-limits.md](../../../docs/sign-in-rate-limits.md) for the rules
 and the cost of a per-account budget.
 
+Password resets and re-confirmations have their own limits, in the same format:
+`ACCOUNT_RESET_RATE_LIMIT` (default `5/hour`) for forgotten-password requests per
+submitted email, counted and refused alike whether the account exists or not
+(`clear_signin_budget --scope reset` clears it); `PASSWORD_RESET_RATE_LIMIT`
+(default `10/minute`) for new passwords set from a reset link, per client
+address; and `SESSION_PASSWORD_RATE_LIMIT` (default `10/hour`) for confirmations
+of the current password per signed-in account, such as a password change or
+adding an email encryption key. A reset link is not limited by that last budget,
+and the new password ends the account's other sessions;
+`clear_signin_budget <email> --scope session` also clears it.
+
 Restart the services after changing these values.
 
 #### API worker processes

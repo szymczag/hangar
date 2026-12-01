@@ -34,6 +34,7 @@ from rest_framework.response import Response
 
 # Module imports
 from plane.app.views.base import BaseAPIView
+from plane.authentication.rate_limit import throttle_session_password
 from plane.authentication.session import BaseSessionAuthentication
 from plane.authentication.utils.sso_domain_policy import allowed_providers_for_email
 from plane.db.models import FederatedIdentity, User
@@ -96,6 +97,8 @@ class InstanceLinkAuthorizationEndpoint(BaseAPIView):
         )
 
     @method_decorator(csrf_protect)
+    # Fork (see FORK.md): a submitted current password spends the account's budget.
+    @throttle_session_password("password")
     def post(self, request):
         provider = (request.data.get("provider") or "").strip().lower()
         issuer = (request.data.get("issuer") or "").strip()

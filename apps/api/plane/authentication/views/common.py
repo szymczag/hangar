@@ -27,7 +27,7 @@ from plane.authentication.adapter.error import (
 from django.middleware.csrf import get_token
 from plane.utils.cache import invalidate_cache
 from plane.authentication.utils.host import base_host
-from plane.authentication.rate_limit import AuthenticationThrottle, SetPasswordThrottle
+from plane.authentication.rate_limit import AuthenticationThrottle, SetPasswordThrottle, throttle_session_password
 
 
 class CSRFTokenEndpoint(APIView):
@@ -52,6 +52,8 @@ def csrf_failure(request, reason=""):
 class ChangePasswordEndpoint(APIView):
     throttle_classes = [AuthenticationThrottle]
 
+    # Fork (see FORK.md): per address (above) and per signed-in account.
+    @throttle_session_password("old_password")
     def post(self, request):
         user = User.objects.get(pk=request.user.id)
 

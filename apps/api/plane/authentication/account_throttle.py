@@ -10,7 +10,7 @@ that email. The address comes from ``X-Forwarded-For``, which a client can
 influence unless ``NUM_PROXIES`` matches the proxy chain; these budgets do not
 depend on it.
 
-Three budgets, so exhausting one never locks another:
+Four budgets, so exhausting one never locks another:
 
 - ``account`` (``ACCOUNT_SIGNIN_RATE_LIMIT``): password sign-in and sign-up in
   the app and on published boards.
@@ -19,6 +19,15 @@ Three budgets, so exhausting one never locks another:
 - ``admin`` (``ADMIN_SIGNIN_RATE_LIMIT``): the God Mode sign-in and first
   sign-up. A God Mode attempt also records one ``account`` unit, because the
   administrator's password works in the app too, but is never refused by it.
+- ``reset`` (``ACCOUNT_RESET_RATE_LIMIT``): forgotten-password requests in the
+  app and on published boards. Each one may send a reset email, so the budget
+  bounds the mail one address can be sent and the reset links in circulation.
+
+One more budget is keyed on the signed-in account rather than a submitted email:
+``SESSION_PASSWORD_RATE_LIMIT`` bounds how often a session can submit the
+account's current password for re-confirmation (password change, email
+security, God Mode re-authentication), so a session cannot be used to try
+passwords faster than the sign-in form allows.
 
 Rules:
 
@@ -31,7 +40,8 @@ Rules:
 - The count is a sliding window kept by one Lua script (prune, count, add,
   expire), so concurrent attempts cannot overrun it.
 - A successful sign-in does not clear a budget. ``manage.py
-  clear_signin_budget`` clears one email's budgets.
+  clear_signin_budget`` clears one email's budgets, and that account's
+  in-session budget.
 """
 
 # Python imports
@@ -58,7 +68,12 @@ BUDGETS = {
     "account": ("account_signin", "ACCOUNT_SIGNIN_RATE_LIMIT"),
     "magic": ("account_magic", "ACCOUNT_MAGIC_RATE_LIMIT"),
     "admin": ("admin_signin", "ADMIN_SIGNIN_RATE_LIMIT"),
+    "reset": ("account_reset", "ACCOUNT_RESET_RATE_LIMIT"),
 }
+
+# The per-account budget for in-session password checks, keyed on the user id.
+SESSION_PASSWORD_SCOPE = "session_password"
+SESSION_PASSWORD_SETTING = "SESSION_PASSWORD_RATE_LIMIT"
 
 # Sliding window in one round trip. Redis runs a script atomically, so two
 # attempts cannot both read the same count. TIME is the server's clock, the
@@ -106,10 +121,19 @@ def budget_key(budget, ident):
     return f"{KEY_PREFIX}:{scope}:{ident}"
 
 
+def _parse(setting):
+    return SimpleRateThrottle.parse_rate(None, getattr(settings, setting))
+
+
 def budget_rate(budget):
     """(attempts, window seconds) for a budget, from its validated setting."""
     _, setting = BUDGETS[budget]
-    return SimpleRateThrottle.parse_rate(None, getattr(settings, setting))
+    return _parse(setting)
+
+
+def _spend_key(key, limit, window):
+    recorded = redis_instance().eval(_SPEND_SCRIPT, 1, key, limit, window, secrets.token_hex(8))
+    return int(recorded) == 1
 
 
 def spend(budget, identifier):
@@ -122,8 +146,27 @@ def spend(budget, identifier):
     if ident is None:
         return True
     limit, window = budget_rate(budget)
-    recorded = redis_instance().eval(_SPEND_SCRIPT, 1, budget_key(budget, ident), limit, window, secrets.token_hex(8))
-    return int(recorded) == 1
+    return _spend_key(budget_key(budget, ident), limit, window)
+
+
+def session_password_key(user_id):
+    return f"{KEY_PREFIX}:{SESSION_PASSWORD_SCOPE}:{user_id}"
+
+
+def session_password_rate():
+    """(attempts, window seconds) for in-session password checks."""
+    return _parse(SESSION_PASSWORD_SETTING)
+
+
+def spend_session_password(user_id):
+    """Record one in-session password check for ``user_id``; False when the budget is spent."""
+    limit, window = session_password_rate()
+    return _spend_key(session_password_key(user_id), limit, window)
+
+
+def clear_session_password(user_id):
+    """Delete the in-session password budget of ``user_id``; returns how many keys existed."""
+    return int(redis_instance().delete(session_password_key(user_id)))
 
 
 def clear(identifier, budgets=tuple(BUDGETS)):
