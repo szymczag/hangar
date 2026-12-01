@@ -10,6 +10,13 @@ from .common import *  # noqa
 
 DEBUG = os.environ.get("DEBUG", "1") == "1"
 
+# Fork (see FORK.md row 226): the development front ends on localhost may call
+# the API with credentials when DEBUG is on and CORS_ALLOWED_ORIGINS is empty.
+# The only settings module that sets an origin pattern; never every origin.
+CORS_ALLOWED_ORIGIN_REGEXES = (  # noqa: F405
+    list(LOCAL_DEVELOPMENT_CORS_ORIGIN_REGEXES) if DEBUG and not cors_allowed_origins else []  # noqa: F405
+)
+
 # Debug Toolbar settings (set DEBUG=0 to skip its per-request SQL/panel instrumentation)
 if DEBUG:
     INSTALLED_APPS += ("debug_toolbar",)  # noqa

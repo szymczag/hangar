@@ -196,10 +196,169 @@ def validate_url(url, allowed_ips=None, allowed_hosts=None):
     resolve_and_validate(hostname, allowed_ips=allowed_ips)
 
 
+# Fork (see FORK.md row 226): one reading of the client address for request
+# logs, API activity logs, session and sign-in records, the CSP report cap and
+# every DRF throttle, so they all name the same address.
+#
+# X-Forwarded-For is a list each proxy appends to; NUM_PROXIES (settings/
+# common.py, 0 through 10) says how many proxies in front of the API append to
+# it, and the entry is chosen by its position counted from the right, as DRF
+# does:
+#
+# - 0: the TCP peer (REMOTE_ADDR); the header is ignored.
+# - N: the entry N places from the right. A header with fewer than N entries
+#   gives its first entry, which is then one the client may have written: N
+#   must match the chain.
+# - unset: the recorded address is the rightmost entry. The throttle key keeps
+#   DRF's unset behaviour, the whole header, because a default count would key
+#   every client behind an unexpected proxy on that proxy and share one
+#   sign-in budget among them (FORK.md row 220); production logs a SECURITY
+#   warning for this case.
+#
+# Whatever a proxy that appends wrote is only as trustworthy as that proxy: an
+# API port reachable without such a proxy lets the client write every entry.
+#
+# An entry may carry a port (``ip:port``, ``[v6]:port``); the address is taken
+# from it. A recorded address is a plain IPv4 or IPv6 address (no scope ID, an
+# IPv4-mapped IPv6 address as IPv4), at most 39 characters, so it fits every
+# column that stores one. When the chosen entry is not an address, a recorded
+# address falls back to REMOTE_ADDR, but a throttle key never does: behind a
+# proxy that would put every client in the proxy's one bucket.
+
+# NUM_PROXIES is at most 10, so the eleven rightmost entries are all that can
+# ever be read; a long header is not split in full.
+_MAX_FORWARDED_ENTRIES = 11
+# The longest entry kept as a throttle key when it is not an address.
+_MAX_THROTTLE_ENTRY_LENGTH = 64
+# The longest entry parsed as an address: a bracketed IPv6 address with a
+# scope ID and a port is well within it.
+_MAX_ADDRESS_ENTRY_LENGTH = 64
+
+
+def _is_port(value):
+    return 1 <= len(value) <= 5 and value.isascii() and value.isdigit()
+
+
+def _host_part(candidate):
+    """The address part of ``addr``, ``addr:port``, ``[v6]`` or ``[v6]:port``, or None.
+
+    Plain string operations, no regular expression: the input is bounded by
+    the caller and parsed in one pass.
+    """
+    if candidate.startswith("["):
+        inner, closed, rest = candidate[1:].partition("]")
+        if not closed or (rest and not (rest[:1] == ":" and _is_port(rest[1:]))):
+            return None
+        return inner
+    if candidate.count(":") == 1:
+        host, _, port = candidate.partition(":")
+        return host if _is_port(port) else None
+    return candidate
+
+
+def _ip_or_empty(value):
+    """``value`` as a plain canonical IP address string, or "" when it is not one.
+
+    Accepts a bare address, ``ipv4:port``, ``[ipv6]`` and ``[ipv6]:port``.
+    A scope ID is dropped and an IPv4-mapped IPv6 address becomes IPv4.
+    """
+    if not isinstance(value, str):
+        return ""
+    if not value or len(value) > _MAX_ADDRESS_ENTRY_LENGTH * 4:
+        return ""
+    candidate = value.strip()
+    if not candidate or len(candidate) > _MAX_ADDRESS_ENTRY_LENGTH:
+        return ""
+    candidate = _host_part(candidate)
+    if not candidate:
+        return ""
+    candidate = candidate.partition("%")[0]
+    try:
+        address = ipaddress.ip_address(candidate)
+    except ValueError:
+        return ""
+    if address.version == 6 and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    return address.compressed
+
+
+def _num_proxies():
+    """The validated NUM_PROXIES (an int from 0 to 10), or None when unset."""
+    # Imported here: DRF's settings read Django settings on first access.
+    from rest_framework.settings import api_settings
+
+    value = api_settings.NUM_PROXIES
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 10:
+        # settings/common.py refuses anything else at startup; a value set
+        # another way is treated as unset rather than trusted.
+        return None
+    return value
+
+
+def _forwarded_entry(forwarded_for, from_right):
+    """The entry ``from_right`` places from the end of the header (1 = last).
+
+    With fewer entries than that, the first entry, as DRF does.
+    """
+    entries = forwarded_for.rsplit(",", _MAX_FORWARDED_ENTRIES)
+    return entries[-min(from_right, len(entries))]
+
+
+def _selected_entry(request):
+    """The header entry NUM_PROXIES selects, or None when the peer is used instead."""
+    meta = request.META
+    forwarded_for = meta.get("HTTP_X_FORWARDED_FOR")
+    num_proxies = _num_proxies()
+    if num_proxies == 0 or not isinstance(forwarded_for, str) or not forwarded_for.strip():
+        return None
+    return _forwarded_entry(forwarded_for, num_proxies if num_proxies is not None else 1)
+
+
 def get_client_ip(request):
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        ip = x_forwarded_for.split(",")[0]
-    else:
-        ip = request.META.get("REMOTE_ADDR")
-    return ip
+    """The client address as a plain canonical IP string, or "" when none is valid.
+
+    Used for request logs, API activity logs, session device records, last
+    sign-in and sign-out addresses, security key use and the CSP report cap.
+    An entry that is not an address falls back to REMOTE_ADDR.
+    """
+    remote_addr = _ip_or_empty(request.META.get("REMOTE_ADDR"))
+    entry = _selected_entry(request)
+    if entry is None:
+        return remote_addr
+    return _ip_or_empty(entry) or remote_addr
+
+
+def get_peer_ip(request):
+    """The TCP peer (REMOTE_ADDR) as a plain canonical IP string, or ""."""
+    return _ip_or_empty(request.META.get("REMOTE_ADDR"))
+
+
+def throttle_ident(request):
+    """The key every DRF throttle uses for the client address.
+
+    NUM_PROXIES unset: DRF's own key, the whole X-Forwarded-For header without
+    whitespace. Set: the selected entry's address; when that entry is not an
+    address, the trimmed entry itself (bounded), never REMOTE_ADDR, which
+    behind a proxy is the proxy's address shared by every client. Without the
+    header, or with NUM_PROXIES 0, REMOTE_ADDR as in DRF.
+    """
+    if _num_proxies() is None:
+        forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
+        if isinstance(forwarded_for, str) and forwarded_for.strip():
+            return "".join(forwarded_for.split())
+        return request.META.get("REMOTE_ADDR") or ""
+    entry = _selected_entry(request)
+    if entry is None:
+        return get_peer_ip(request) or request.META.get("REMOTE_ADDR") or ""
+    address = _ip_or_empty(entry)
+    if address:
+        return address
+    # Not an address: key on what the trusted proxy wrote, made safe for a
+    # cache key (printable, no whitespace, bounded).
+    unparsed = "".join(character for character in entry if character.isprintable() and not character.isspace())
+    return "xff:" + unparsed[:_MAX_THROTTLE_ENTRY_LENGTH]
+
+
+def throttle_get_ident(throttle, request):
+    """``BaseThrottle.get_ident`` for every throttle; installed in AuthConfig.ready."""
+    return throttle_ident(request)

@@ -11,6 +11,10 @@ from .common import *  # noqa
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = int(os.environ.get("DEBUG", 0)) == 1
 
+# Fork (see FORK.md row 226): production never allows an origin by pattern,
+# whatever DEBUG is; only named origins (common.py) are allowed cross-origin.
+CORS_ALLOWED_ORIGIN_REGEXES = []
+
 # Honor the 'X-Forwarded-Proto' header for request.is_secure()
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # TLS terminates at the trusted ingress or Gateway. Use the canonical external

@@ -12,6 +12,7 @@ import re
 from urllib.parse import parse_qs
 from urllib.parse import urlparse
 from urllib.parse import urljoin
+from urllib.parse import urlsplit
 
 # Third party imports
 import dj_database_url
@@ -449,14 +450,125 @@ TEMPLATES = [
 
 
 # CORS Settings
+# Fork (see FORK.md row 226): cross-origin access fails closed. Credentials are
+# always allowed, so an origin is only ever allowed by name: never every origin,
+# never a wildcard, never the opaque "null" origin. CORS_ALLOWED_ORIGINS lists
+# them; each entry must be scheme://host[:port] and anything else stops startup.
+# Left empty, the allowed origins are derived from the instance's front-end
+# URLs below (after WEB_URL and the *_BASE_URL settings). Only the development
+# settings (plane.settings.local) add an origin pattern, for localhost. The
+# bundled deployments serve web, space, admin, live and the API on one origin
+# and need no cross-origin access at all.
 CORS_ALLOW_CREDENTIALS = True
-cors_origins_raw = os.environ.get("CORS_ALLOWED_ORIGINS", "")
-# filter out empty strings
-cors_allowed_origins = [origin.strip() for origin in cors_origins_raw.split(",") if origin.strip()]
-if cors_allowed_origins:
-    CORS_ALLOWED_ORIGINS = cors_allowed_origins
-else:
-    CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_ALL_ORIGINS = False
+
+_CORS_DEFAULT_PORTS = {"http": 80, "https": 443}
+_CORS_HOSTNAME = re.compile(r"(?:[a-z0-9_-]+\.)*[a-z0-9_-]+\.?")
+# A host a browser parses as IPv4: its last label is a number (decimal, or hex
+# with 0x). Such a host is accepted only in the dotted-decimal form the browser
+# sends.
+_CORS_NUMERIC_LAST_LABEL = re.compile(r"(?:[0-9]+|0x[0-9a-f]*)")
+# Local development front ends (pnpm dev) on any port of the loopback host.
+# Used by plane.settings.local only; \Z, not $, so a trailing newline cannot
+# match.
+LOCAL_DEVELOPMENT_CORS_ORIGIN_REGEXES = [r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:[0-9]{1,5})?\Z"]
+
+
+def _canonical_origin(value):
+    """``value`` as a browser would send it in Origin, or None when it is not one.
+
+    An origin is an http or https scheme and a host, with an optional port:
+    no user information, path, query or fragment. A single trailing slash is
+    accepted and dropped. The scheme and host are lowercased and a default
+    port (80 for http, 443 for https) is dropped, as browsers do, so the result
+    equals the browser's serialisation of the origin. Forms whose serialisation
+    differs from what Python produces are refused rather than rewritten: an
+    IPv6 zone ID, an IPv4-mapped IPv6 literal, and a numeric host that is not a
+    dotted-decimal IPv4 address (``127.1``, ``0x7f.0.0.1``).
+    """
+    entry = value.strip()
+    if not entry or "*" in entry or any(character.isspace() for character in entry):
+        return None
+    try:
+        parts = urlsplit(entry)
+        port = parts.port
+    except ValueError:
+        return None
+    scheme = parts.scheme.lower()
+    if scheme not in _CORS_DEFAULT_PORTS or not parts.hostname or "@" in parts.netloc:
+        return None
+    if parts.path not in ("", "/") or parts.query or parts.fragment or "?" in entry or "#" in entry:
+        return None
+    host = parts.hostname.lower()
+    if "%" in host:
+        return None
+    if host.startswith("[") or ":" in host:
+        try:
+            address = ipaddress.IPv6Address(host.strip("[]"))
+        except ValueError:
+            return None
+        if address.ipv4_mapped is not None or address.scope_id is not None:
+            return None
+        host = f"[{address.compressed}]"
+    elif not _CORS_HOSTNAME.fullmatch(host):
+        return None
+    elif _CORS_NUMERIC_LAST_LABEL.fullmatch(host.rstrip(".").rsplit(".", 1)[-1]):
+        try:
+            if str(ipaddress.IPv4Address(host)) != host:
+                return None
+        except ValueError:
+            return None
+    if port is not None and port != _CORS_DEFAULT_PORTS[scheme]:
+        return f"{scheme}://{host}:{port}"
+    return f"{scheme}://{host}"
+
+
+def _origin_list_setting(name):
+    """A comma-separated list of origins, refused at startup when any entry is not one.
+
+    Empty entries (a trailing comma, surrounding whitespace) are ignored, so
+    an empty or unset variable is an empty list. Duplicates are dropped.
+    """
+    origins = []
+    for position, raw_entry in enumerate(os.environ.get(name, "").split(","), start=1):
+        entry = raw_entry.strip()
+        if not entry:
+            continue
+        origin = _canonical_origin(entry)
+        if origin is None:
+            # The entry is named unless it carries user information, which may
+            # be a credential pasted into the wrong place.
+            shown = f"entry {position}" if "@" in entry else f"entry {position} ({entry!r})"
+            raise ImproperlyConfigured(
+                f"{name} {shown} is not an origin. Each comma-separated entry must be "
+                "an http or https scheme and a host with an optional port, such as "
+                "https://hangar.example.com or http://localhost:3000: no path, no '*' "
+                "wildcard and not 'null'."
+            )
+        if origin not in origins:
+            origins.append(origin)
+    return origins
+
+
+def _derived_origins(*urls):
+    """The distinct origins of the instance's own URLs, skipping unset or invalid ones."""
+    origins = []
+    for url in urls:
+        if not isinstance(url, str) or not url.strip():
+            continue
+        try:
+            parts = urlsplit(url.strip())
+        except ValueError:
+            continue
+        origin = _canonical_origin(f"{parts.scheme}://{parts.netloc}")
+        if origin is not None and origin not in origins:
+            origins.append(origin)
+    return origins
+
+
+# The operator's list, validated. It is also what CSRF trusts and what decides
+# the cookie Secure flag (below), exactly as before the fork's validation.
+cors_allowed_origins = _origin_list_setting("CORS_ALLOWED_ORIGINS")
 
 CORS_ALLOW_HEADERS = [*default_headers, "X-API-Key"]
 # A cross-origin client can read only safelisted response headers. The web app
@@ -731,7 +843,10 @@ if not ADMIN_WEBAUTHN_REQUIRED:
 # CSRF cookies
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
 CSRF_COOKIE_HTTPONLY = True
-CSRF_TRUSTED_ORIGINS = cors_allowed_origins
+# Only the operator's validated CORS_ALLOWED_ORIGINS: neither the origins
+# derived from the instance URLs nor the DEBUG localhost rule are added here
+# (FORK.md row 226). Same-origin requests pass Django's check without it.
+CSRF_TRUSTED_ORIGINS = list(cors_allowed_origins)
 CSRF_COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN", None)
 CSRF_FAILURE_VIEW = "plane.authentication.views.common.csrf_failure"
 
@@ -766,6 +881,17 @@ LIVE_SERVER_SECRET_KEY = os.environ.get("LIVE_SERVER_SECRET_KEY")
 
 # WEB URL
 WEB_URL = os.environ.get("WEB_URL")
+
+# Fork (see FORK.md row 226): the origins allowed cross-origin, with
+# credentials. CORS_ALLOWED_ORIGINS when set; otherwise the origins of the
+# URLs that serve the instance's front-end pages (web, app, God Mode, published
+# boards; not the live server, which serves no page), which in a bundled
+# deployment are all the one origin the browser already uses, so nothing
+# cross-origin is opened. With none of them set the list is empty and no
+# cross-origin request is allowed. No origin pattern is set here: only
+# plane.settings.local adds one, for localhost.
+CORS_ALLOWED_ORIGINS = cors_allowed_origins or _derived_origins(WEB_URL, APP_BASE_URL, ADMIN_BASE_URL, SPACE_BASE_URL)
+CORS_ALLOWED_ORIGIN_REGEXES = []
 
 HARD_DELETE_AFTER_DAYS = int(os.environ.get("HARD_DELETE_AFTER_DAYS", 60))
 
