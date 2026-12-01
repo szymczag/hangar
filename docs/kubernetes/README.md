@@ -6,7 +6,7 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.0-rc.1`. It is a release candidate for `0.9.0`;
+The current release is `0.9.0-rc.2`. It is a release candidate for `0.9.0`;
 the current stable Hangar release for Docker Compose, Docker Swarm and the
 all-in-one image remains `0.8.0`. Helm installs a release candidate only when
 you name its version. On Kubernetes, both are qualified for evaluation on AMD64
@@ -64,7 +64,7 @@ names the same versions and rollback targets. Each guide renders the chart with
 
 ## Compatibility
 
-The `0.9.0-rc.1` qualification boundary is:
+The `0.9.0-rc.2` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -293,10 +293,10 @@ The product, chart, and Git identifiers are deliberately different:
 
 | Identifier         | Current value                               |
 | ------------------ | ------------------------------------------- |
-| Product version    | `v0.9.0-rc.1`                               |
-| Helm chart version | `0.9.0-rc.1`                                |
-| Git tag            | `hangar-v0.9.0-rc.1`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.0-rc.1` |
+| Product version    | `v0.9.0-rc.2`                               |
+| Helm chart version | `0.9.0-rc.2`                                |
+| Git tag            | `hangar-v0.9.0-rc.2`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.0-rc.2` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -323,13 +323,15 @@ The `0.7.0` release candidates, `0.7.0-rc.1` and `0.7.0-rc.2`, are superseded
 by `0.7.0` and are not rollback targets.
 The `0.8.0` release candidate, `0.8.0-rc.1`, is superseded by `0.8.0` and is
 not a rollback target.
+`0.9.0-rc.1` is superseded by `0.9.0-rc.2` and is not a rollback target: its
+`web` image freezes the page after a password sign-in.
 `0.8.0` is the current stable release and the supported rollback target for
 this one; rolling back to it needs no schema change and no change to the
 values, only the images change. Before rolling back, stop the API (scale it
-to 0) and let the `0.9.0-rc.1` workers drain the queue: a `0.8.0` worker
+to 0) and let the `0.9.0-rc.2` workers drain the queue: a `0.8.0` worker
 discards a forgotten-password message and logs it whole, email included, and
-fails a page copy that the `0.9.0-rc.1` API queued. If such messages remain,
-keep the `0.8.0` workers stopped until they are drained by a `0.9.0-rc.1`
+fails a page copy that the `0.9.0-rc.2` API queued. If such messages remain,
+keep the `0.8.0` workers stopped until they are drained by a `0.9.0-rc.2`
 worker or purged, or roll forward instead, as
 [Rolling back from a release that added a background task](operations.md#rolling-back-from-a-release-that-added-a-background-task)
 describes. The rollback brings back sign-in limited per client address only,
@@ -347,7 +349,8 @@ by everyone behind the proxy, rate settings read unchecked, the upload limit on
 the project asset endpoint only, page copies without a bound, required property
 values written after the work item, the reset and current-password limits
 removed, no forgot-password link on the boards' sign-in, no
-`clear_signin_budget`, and `react-router` 8.3.0 and `cross-spawn` 7.0.6 with
+`clear_signin_budget`, no reset notice on the web app's sign-in, and
+`react-router` 8.3.0 and `cross-spawn` 7.0.6 with
 the advisories the release notes list.
 Rolling back further, to `0.7.0`, needs no schema change or values change
 either, and only the images change: every
@@ -461,7 +464,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.0-rc.1` notes](../releases/hangar-v0.9.0-rc.1.md) — review
+- [Release `v0.9.0-rc.2` notes](../releases/hangar-v0.9.0-rc.2.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -493,9 +496,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.8.0`, tag `hangar-v0.8.0`, and chart
-`ghcr.io/szymczag/charts/hangar:0.8.0`, which is also the current stable
-release and the rollback target. The stable release before it is `0.7.0`, tag
+The previous release is `0.9.0-rc.1`, tag `hangar-v0.9.0-rc.1`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.0-rc.1`, a release candidate that
+`0.9.0-rc.2` supersedes and that is not a rollback target. The previous stable
+release and the rollback target is `0.8.0`, tag `hangar-v0.8.0`, and chart
+`ghcr.io/szymczag/charts/hangar:0.8.0`. The stable release before it is
+`0.7.0`, tag
 `hangar-v0.7.0`, and chart `ghcr.io/szymczag/charts/hangar:0.7.0`. The `0.8.0`
 release candidate, `0.8.0-rc.1`, is superseded by `0.8.0` and is not a
 rollback target. Anybody still on rc.62 with
@@ -565,6 +571,40 @@ by it; do not install it, and upgrade an installation on it to `0.8.0` with
 values and runs no migration; only the images change. `0.8.0` is built from the
 `0.8.0-rc.1` source plus the Compose and Swarm embedding setting and the draft
 move fix the 0.8.0 paragraph below describes and the in-app release notes.
+
+Chart `0.9.0-rc.1` was the first release candidate for `0.9.0` and is
+superseded by `0.9.0-rc.2`; do not install it, and upgrade an installation on
+it to `0.9.0-rc.2` with `helm upgrade` and `--version 0.9.0-rc.2`. The
+upgrade needs no change to the values and runs no migration, and the workers
+need not be stopped first: the `0.9.0-rc.1` workers already run
+`send_password_reset_email`. Only the images change.
+
+Release 0.9.0-rc.2 adds no database or license migration compared with 0.8.0
+or 0.9.0-rc.1 and changes nothing in the chart: its templates, values, schema
+and Secrets are those of 0.8.0. Upgrade from 0.8.0 as the 0.9.0-rc.1
+paragraph below describes, stopping the `worker`, `mail-worker` and
+`import-worker` Deployments first, with `--version 0.9.0-rc.2`; from
+0.9.0-rc.1, run `helm upgrade` with `--version 0.9.0-rc.2` without that step.
+Helm does not select a release candidate otherwise. Every release rebuilds all
+its images, so every image digest changes. Compared with 0.9.0-rc.1, only the
+`web` image carries code changes. In 0.9.0-rc.1, signing in to the web app
+with a password could freeze the page: a signed-in user who landed on `/` was
+sent to their workspace again and again, and the workspace never opened. The
+`react-router` 8.5 update renders the outgoing page again during a
+navigation, which exposed a redirect the web app made while rendering. The
+`web` image now makes each of its redirects once, after rendering, and
+replaces the history entry instead of adding one, and keeps `react-router` at
+8.5.1. Its sign-in also shows a notice after a successful password reset. The
+`api`, `space`, `admin`, `live` and `proxy` code is unchanged since
+0.9.0-rc.1. Compared with 0.8.0, the release also carries everything the
+0.9.0-rc.1 paragraph below describes. The chart cannot set
+`ACCOUNT_SIGNIN_RATE_LIMIT`, which stays at `20/hour` per email; automation
+that signs in with an account's password reaches it quickly, so give such
+automation an API key where it can use one. From a release older than 0.8.0,
+including 0.8.0-rc.1, read the 0.8.0 paragraph below first. Rolling back to
+0.8.0 needs no schema change and no change to the values, but the queue must
+be drained first; [Release identity](#release-identity) lists the steps and
+what the rollback brings back.
 
 Release 0.9.0-rc.1 adds no database or license migration compared with 0.8.0
 and changes nothing in the chart: its templates, values, schema and Secrets
