@@ -70,8 +70,8 @@ requests and current-password checks per account, answers every
 forgotten-password request the same way and mails a link only to accounts that
 may use it, refuses a malformed `CORS_ALLOWED_ORIGINS` at startup and never
 allows every origin, records the client address that `numProxies` selects
-(the rightmost `X-Forwarded-For` entry when it is unset), keys IPv6 clients on
-their /64 for every rate limit, checks every rate at startup, and applies the
+(the rightmost `X-Forwarded-For` entry when it is unset), with `numProxies`
+set keys IPv6 clients on their /64 for its rate limits, checks every rate at startup, and applies the
 per-user upload limit to every route that stores a file. Its `web` and `space`
 images serve password reset pages that drop the link from the address bar and
 send `Referrer-Policy: strict-origin`, and `space` adds the boards'

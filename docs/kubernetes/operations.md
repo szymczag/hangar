@@ -1293,8 +1293,9 @@ release to `0.8.0` or earlier follows these steps.
 - If the queue still holds such messages, keep the older workers stopped after
   the rollback until those messages have drained. Older workers never drain
   them. Drain them by running a worker of the newer release against the queue
-  until no message for the added task remains, or by purging that task's
-  messages from the queue; otherwise roll forward instead of back.
+  until no message for the added task remains, or by purging the queue;
+  otherwise roll forward instead of back. Purging empties the whole queue,
+  including unrelated background work.
 - Do not start an older worker against a queue that holds messages for a task
   it does not register.
 

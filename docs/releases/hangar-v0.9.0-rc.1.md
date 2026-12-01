@@ -14,7 +14,10 @@ account is looked up or a credential is checked:
   magic-code sign-in, and the reverse.
 - `ADMIN_SIGNIN_RATE_LIMIT` (default `10/hour`): the God Mode sign-in and the
   first-administrator sign-up. The app and the boards never check this budget,
-  so a lockout in the app cannot lock the console.
+  so a lockout in the app cannot lock the console. A God Mode attempt also
+  counts once against the email's `ACCOUNT_SIGNIN_RATE_LIMIT` budget, because
+  the administrator's password works in the app too, but is never refused by
+  it.
 
 Each budget counts the attempts from every address together, and counts an
 email that has no account exactly as one that has. A refusal is the same answer
@@ -48,7 +51,9 @@ a link is sent:
 - With the message broker down, the request answers the same way for every
   email and logs `Password reset task could not be queued` with the error
   type. Before, it answered 500 for known accounts only, so alert on that log
-  line instead of on 5xx from this route.
+  line instead of on 5xx from this route, and alert on
+  `Password reset task dropped` too: the task sends nothing when the
+  instance's web or Spaces URL is not configured.
 - Neither the request nor the task logs the email. The workers' own log lines
   for a message they cannot handle no longer contain the message.
 - The link is built from the instance's configured addresses only, and its
@@ -62,7 +67,8 @@ logs.** The reset pages of the web app and of published boards now:
 - render no form for a missing or malformed link, only the invalid-link
   message and a way to ask for a new one;
 - send `Referrer-Policy: strict-origin`, so their requests name only the
-  origin. Every other page keeps `strict-origin-when-cross-origin`;
+  origin. Every other page of the web app and the boards keeps
+  `strict-origin-when-cross-origin`;
 - build the form's address only from a well-formed link. The web page keeps
   its button disabled until the CSRF token has arrived.
 
@@ -98,25 +104,28 @@ were used unchecked. Now:
   optional port. A path, query, fragment or user information, another or a
   missing scheme, `*`, `null`, an unreplaced `${...}`, an IPv6 zone ID, an
   IPv4-mapped IPv6 address, or a numeric host that is not dotted decimal (such
-  as `127.1`) stops the API, the migrator and the workers at startup, naming
-  the entry's position;
+  as `127.1`) stops the API, the migrator, the workers and the scheduler at
+  startup, and every management command, naming the entry's position;
 - an empty or unset list allows only the origins of `WEB_URL`,
   `APP_BASE_URL`, `ADMIN_BASE_URL` and `SPACE_BASE_URL`, and nothing when none
   is set;
-- the trusted origins of the CSRF check are exactly the validated entries of
-  `CORS_ALLOWED_ORIGINS`, never the derived ones.
+- the trusted origins of the CSRF check remain the operator's
+  `CORS_ALLOWED_ORIGINS` entries, now validated, and never the derived ones.
 
-**Behaviour change: recorded client addresses follow NUM_PROXIES, and IPv6
-clients in one /64 share a rate-limit budget.** The API now reads the client
-address in one place, for its request log, the API activity log, the session
-record, the last sign-in and sign-out addresses, security keys and every rate
-limit:
+**Behaviour change: recorded client addresses follow NUM_PROXIES, and with
+NUM_PROXIES set, IPv6 clients in one /64 share a rate-limit budget.** The API
+now reads the client address in one place, for its request log, the API
+activity log, the session record, the last sign-in and sign-out addresses,
+security keys and its per-address limits:
 
 - `NUM_PROXIES` selects the entry of `X-Forwarded-For` counted from the right.
   With it unset, recorded addresses use the rightmost entry. Before, they used
   the leftmost, which the client writes. Stored addresses are not rewritten.
-- Per-address limits key an IPv4 client on its address and an IPv6 client on
-  its /64 network (`THROTTLE_IPV6_PREFIX`). Teredo addresses stay per address.
+- With `NUM_PROXIES` set (or `0`, or no `X-Forwarded-For`), per-address limits
+  key an IPv4 client on its address and an IPv6 client on its /64 network
+  (`THROTTLE_IPV6_PREFIX`). With it unset they keep keying on the whole
+  `X-Forwarded-For` header, as before. The Content-Security-Policy report cap
+  is per /64 either way. Teredo addresses stay per address.
 - An entry with a port gives its address; an entry in brackets must be IPv6,
   and a port must be 1 to 65535. Long headers and entries are cut before they
   are parsed.
@@ -140,12 +149,13 @@ not counted.
   long to wait.
 
 **Behaviour change: every rate setting is checked at startup.**
-`AUTHENTICATION_RATE_LIMIT`, `API_KEY_RATE_LIMIT`, `ANON_RATE_LIMIT`, the
-`ADMIN_WEBAUTHN_*_RATE` and `RUNNER_API_*_RATE` variables were read unchecked
-up to `0.8.0`, so a malformed value broke the requests they limit. Every rate
-now takes DRF's `<count>/<period>` form with a count of at least one, and a
-malformed value stops the API, the migrator, the workers and the scheduler at
-startup, naming the variable. `NUM_PROXIES` must be empty or an integer from
+`AUTHENTICATION_RATE_LIMIT`, `API_KEY_RATE_LIMIT`, `ANON_RATE_LIMIT`,
+`ASSET_UPLOAD_RATE_LIMIT`, the `ADMIN_WEBAUTHN_*_RATE` and `RUNNER_API_*_RATE`
+variables were read unchecked up to `0.8.0`, so a malformed value broke the
+requests they limit. Every rate now takes DRF's `<count>/<period>` form with a
+count of at least one, and a malformed value stops the API, the migrator, the
+workers and the scheduler at startup, and every management command, naming
+the variable. `NUM_PROXIES` must be empty or an integer from
 0 to 10.
 
 The `react-router` packages are raised to 8.5.1 and `cross-spawn` to 7.1.2,
@@ -211,9 +221,9 @@ move is refused and the dialog asks you to reload the draft and try again.
    before installing `0.10.0` or later.
 
 2. **Malformed origins stop startup.** A malformed `CORS_ALLOWED_ORIGINS`
-   entry, as the security item above lists, now stops the API, the migrator
-   and the workers at startup; the CSRF trusted origins are that same validated
-   list. When `CORS_ALLOWED_ORIGINS` is empty, the allowed origins are derived
+   entry, as the security item above lists, now stops the API, the migrator,
+   the workers and the scheduler at startup, and every management command; the
+   CSRF trusted origins remain the operator's entries, now validated. When `CORS_ALLOWED_ORIGINS` is empty, the allowed origins are derived
    from `WEB_URL`, `APP_BASE_URL`, `ADMIN_BASE_URL` and `SPACE_BASE_URL`. A
    browser client that uses cookies from any other origin must be listed. The
    bundled deployments set the list to their public origin and need no change.
@@ -226,9 +236,12 @@ move is refused and the dialog asks you to reload the draft and try again.
    `X-Forwarded-For`; Compose publishes only the proxy, the chart's API Service
    is a ClusterIP Service, and the all-in-one image exposes only 80 and 443.
    While `NUM_PROXIES` is unset the API logs a `SECURITY:` warning at startup.
-4. **IPv6 clients in one /64 share a per-address budget,** for every limit,
-   sign-in included, and for the Content-Security-Policy report cap. If a
-   shared IPv6 network hits limits, raise the rate or set a longer
+4. **With `NUM_PROXIES` set, IPv6 clients in one /64 share a per-address
+   budget,** and the Content-Security-Policy report cap is per /64 either way;
+   while `NUM_PROXIES` is unset, `THROTTLE_IPV6_PREFIX` affects only the
+   Content-Security-Policy report cap, as
+   [the client address guide](../cross-origin-and-client-address.md) explains.
+   If a shared IPv6 network hits limits, raise the rate or set a longer
    `THROTTLE_IPV6_PREFIX` (48 to 128; `128` keys each address on its own; an
    invalid value stops startup). Only the all-in-one image can set it, with
    `-e THROTTLE_IPV6_PREFIX=<n>` or a line in `/app/plane.env`. The Compose and
@@ -349,6 +362,8 @@ own. On Compose and Swarm:
    `./setup.sh upgrade`. If you skip it, the upgrade refuses and tells you what
    to run.
 
+On Swarm, use `./swarm.sh` in place of `./setup.sh` in steps 1, 3 and 5.
+
 Use the `v0.9.0-rc.1` all-in-one image, or on Kubernetes stop the workers as
 the first upgrade note describes and run `helm upgrade` with
 `--version 0.9.0-rc.1`; the values need no change. Reload open web app and
@@ -385,9 +400,9 @@ upstream base stays Plane 1.4.0 with the 1.4.3 changes backported.
   editor, the editor shows no message; a refused copy of an existing image
   shows "Error loading image".
 - The Helm chart does not pass the upload, page duplicate, sign-in, reset and
-  session rates, and cannot set `THROTTLE_IPV6_PREFIX`; the all-in-one image's
-  `plane.env` has no upload or page duplicate rate. Those keep their defaults
-  there.
+  session rates and cannot set `THROTTLE_IPV6_PREFIX`; there they keep their
+  defaults. The all-in-one image's `plane.env` does not list the upload and
+  page duplicate rates; set them with `-e` or a line in `/app/plane.env`.
 - An image pasted into a create dialog that is closed without saving stays a
   pending image of its project, readable only by its uploader. Nothing sweeps
   such images yet.
@@ -441,7 +456,23 @@ are gone: drain them with a worker of this release or purge them, or roll
 forward instead. The same applies after an automatic rollback of a failed
 `helm upgrade` if new API pods served requests before it.
 [Rolling back from a release that added a background task](../kubernetes/operations.md#rolling-back-from-a-release-that-added-a-background-task)
-describes it for Kubernetes.
+describes it for Kubernetes. On the other deployments:
+
+- On Compose, in `plane-app`, run
+  `docker compose -f docker-compose.yaml --env-file plane.env stop api` and
+  wait until
+  `docker compose -f docker-compose.yaml --env-file plane.env exec plane-mq rabbitmqctl list_queues -p plane name messages`
+  shows the queues empty (use your `RABBITMQ_VHOST` if you changed it from
+  `plane`), and only then run `HANGAR_RELEASE=v0.8.0 ./setup.sh upgrade`,
+  which stops everything together.
+- On Swarm, scale the `api` service to 0
+  (`docker service scale <stack>_api=0`) and wait for the queues to empty
+  before `HANGAR_RELEASE=v0.8.0 ./swarm.sh upgrade`.
+- On the all-in-one image, run `supervisorctl stop api` in the container and
+  wait for the queues on the broker that `AMQP_URL` names to empty before
+  replacing the container.
+
+Purging empties the whole queue, including unrelated background work.
 
 Rolling back brings back sign-in limited per address only, forgotten-password
 requests whose work depends on the account, reset emails and working
@@ -451,11 +482,14 @@ sends `strict-origin-when-cross-origin`, `web` and `admin` access logs in the
 combined format with query strings and Referer, a `space` access log with
 query strings, an empty `CORS_ALLOWED_ORIGINS` that allows every origin with
 credentials, unchecked origin entries, recorded client addresses taken from the
-leftmost `X-Forwarded-For` entry, IPv6 clients limited per address, rate
-settings read unchecked, `NUM_PROXIES` up to 999, the upload limit on the
+leftmost `X-Forwarded-For` entry, IPv6 clients limited per address when
+`NUM_PROXIES` is set, the Content-Security-Policy report cap shared by everyone
+behind the proxy, rate settings read unchecked, `NUM_PROXIES` up to 999, the upload limit on the
 project asset endpoint only, page copies without a bound, required property
-values written after the work item, the double draft move, and `react-router`
-8.3.0 with the advisories above. The Compose file of `0.8.0` does not pass the
+values written after the work item, the double draft move, the reset and
+current-password limits removed, no forgot-password link on the boards'
+sign-in, no `clear_signin_budget`, and `react-router` 8.3.0 and `cross-spawn`
+7.0.6 with the advisories above. The Compose file of `0.8.0` does not pass the
 new rate settings, so their keys in `plane.env` have no effect there. The
 release check in this release's script never refuses an older release, so it
 does not stand in the way of a rollback.

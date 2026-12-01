@@ -278,8 +278,8 @@ When a release's API enqueues a background task that the previous release's
 workers do not register, the workers are upgraded before the API: the current
 workers are stopped before `helm upgrade`, and the new ones start on the target
 image. `0.9.0-rc.1`, the release that introduces `send_password_reset_email`,
-the forgotten-password email, is such a release, and so is an upgrade from
-`0.8.0` or earlier to any later release. A worker older than the API
+the forgotten-password email, is such a release, so stop the workers for any
+upgrade from `0.8.0` or earlier to it or a later release. A worker older than the API
 discards the new task and logs the whole message, including the email address.
 [Workers before the API](operations.md#workers-before-the-api) gives the
 commands. A rollback from such a release has the reverse problem; see
@@ -341,10 +341,14 @@ access logs in nginx's combined format with query strings and Referer, a
 `space` access log with query strings, an empty `CORS_ALLOWED_ORIGINS` that
 allows every origin with credentials (the chart always sets it), unchecked
 origin entries, recorded client addresses taken from the leftmost
-`X-Forwarded-For` entry, IPv6 clients limited per address, rate settings read
-unchecked, the upload limit on the project asset endpoint only, page copies
-without a bound, required property values written after the work item, and
-`react-router` 8.3.0.
+`X-Forwarded-For` entry, IPv6 clients limited per address when
+`application.numProxies` is set, the Content-Security-Policy report cap shared
+by everyone behind the proxy, rate settings read unchecked, the upload limit on
+the project asset endpoint only, page copies without a bound, required property
+values written after the work item, the reset and current-password limits
+removed, no forgot-password link on the boards' sign-in, no
+`clear_signin_budget`, and `react-router` 8.3.0 and `cross-spawn` 7.0.6 with
+the advisories the release notes list.
 Rolling back further, to `0.7.0`, needs no schema change or values change
 either, and only the images change: every
 `contentSecurityPolicy.spaceFrameAncestors` value that `0.8.0` accepts,
@@ -588,7 +592,9 @@ origin; the chart sets the list to the `publicUrl` origin, which passes. It
 records the client address that `application.numProxies` selects, counted from
 the right, and the rightmost `X-Forwarded-For` entry when it is unset, so set
 it as [Client IP and rate limiting](#client-ip-and-rate-limiting) describes.
-Its rate limits key an IPv6 client on its /64; the chart cannot set
+With `application.numProxies` set, its rate limits key an IPv6 client on its
+/64; unset, they keep keying on the whole `X-Forwarded-For` header, and only the
+Content-Security-Policy report cap is per /64. The chart cannot set
 `THROTTLE_IPV6_PREFIX`, so the API uses 64. It checks every rate setting at
 startup and applies the per-user upload limit to every route that stores a
 file. The `web` and `space` images serve password reset pages that drop the
