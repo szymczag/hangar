@@ -11,7 +11,7 @@ from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from plane.utils.ip_address import get_client_ip
+from plane.utils.ip_address import budget_address_key, get_client_ip
 
 
 def health_check(request):
@@ -52,12 +52,14 @@ def csp_report(request):
     if int(request.META.get("CONTENT_LENGTH") or 0) > CSP_REPORT_MAX_BYTES:
         return HttpResponse(status=413)
 
-    # Fork (see FORK.md row 226): per client address, read as the request log
-    # reads it. Behind a proxy REMOTE_ADDR made this one cap for everyone. Not
-    # the throttle key: with NUM_PROXIES unset that is the whole header, which a
-    # client could vary to lift the cap; here an unreadable address only folds
-    # reports into the peer's bucket, which drops log lines, never adds them.
-    client = get_client_ip(request) or "unknown"
+    # Fork (see FORK.md rows 226, 227): per client address, read as the request
+    # log reads it, and keyed as a budget: an IPv6 client by its
+    # THROTTLE_IPV6_PREFIX network. Behind a proxy REMOTE_ADDR made this one cap
+    # for everyone. Not the throttle key: with NUM_PROXIES unset that is the
+    # whole header, which a client could vary to lift the cap; here an
+    # unreadable address only folds reports into the peer's bucket, which drops
+    # log lines, never adds them.
+    client = budget_address_key(get_client_ip(request)) or "unknown"
     bucket = f"csp-report:{client}:{int(time.time() // 60)}"
     # add() counts the first report of the minute; incr() every later one.
     if not cache.add(bucket, 1, timeout=60) and cache.incr(bucket) > CSP_REPORT_PER_MINUTE:

@@ -203,8 +203,13 @@ the API activity log, and session, last sign-in and security key records: the
 entry at that position counted from the right (with fewer entries than
 `NUM_PROXIES`, the first one). Unset, they record the rightmost entry, the
 address Caddy saw. The runner audit trail records the connection's peer
-instead. Publish only the container's proxy port, never the API's, so that
-Caddy writes the entries the API reads. See
+instead. Caddy keeps the `X-Forwarded-For` entries the client sent and
+appends its own on the right: only the rightmost entries, one per proxy that
+appends, come from your proxies, and everything to their left is what the
+client sent. Publish only the container's proxy port, never the API's, so that
+every request passes through Caddy. Per-address limits key an IPv6 client on
+its /64, so clients in one /64 share a budget; IPv4 clients and recorded
+addresses keep the full address. See
 [docs/cross-origin-and-client-address.md](../../../docs/cross-origin-and-client-address.md#the-client-address).
 
 #### Cross-origin access
