@@ -9,8 +9,9 @@ import { fileURLToPath } from "node:url";
 export default {
   resolve: {
     tsconfigPaths: true,
-    // The Next.js navigation shim, aliased as in vite.config.ts.
+    // The Next.js shims, aliased as in vite.config.ts.
     alias: {
+      "next/link": fileURLToPath(new URL("app/compat/next/link.tsx", import.meta.url)),
       "next/navigation": fileURLToPath(new URL("app/compat/next/navigation.ts", import.meta.url)),
     },
   },

@@ -63,7 +63,11 @@ export type VisualFixtures = {
   users: Record<string, { id: string; email: string; sessionCookie?: string; adminSessionCookie?: string }>;
   /** A reset link for the dark user; used once, by the security suite's reset story. */
   passwordReset: { email: string; uidb64: string; token: string };
-  /** A reset link for the admin; used once, by the security suite's last project. */
+  /**
+   * A reset link for the admin; used once, by the security suite's last
+   * project. No story that runs before it may complete an interactive sign-in
+   * as the admin: the login updates last_login, which the token covers.
+   */
   webPasswordReset: { email: string; uidb64: string; token: string };
 };
 

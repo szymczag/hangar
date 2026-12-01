@@ -66,15 +66,46 @@ class CaddyfileTests(unittest.TestCase):
     def test_the_web_reset_page_gets_its_own_rendered_headers(self):
         # FORK.md row 229: the web image's nginx sends the reset page its
         # headers with Referrer-Policy: strict-origin; so does this image.
-        body = self.blocks["/accounts/reset-password*"]
+        body = self.blocks["@web_reset_page"]
         self.assertIn("import /app/proxy/security-headers/web-reset-page.caddy", body)
         self.assertNotIn("web.caddy", body)
         self.assertIn("root * /app/web", body)
         self.assertIn("rewrite * /index.html", body)
         self.assertIn("file_server", body)
-        # A plain `handle` with one path: Caddy runs `handle` blocks before
-        # `handle_path` ones, so the catch-all `handle_path /*` never sees it.
-        self.assertRegex(CADDYFILE.read_text(), r"(?m)^\s*handle /accounts/reset-password\* \{$")
+        # A plain `handle`: Caddy runs `handle` blocks before `handle_path`
+        # ones, so the catch-all `handle_path /*` never sees these paths.
+        self.assertRegex(CADDYFILE.read_text(), r"(?m)^\s*handle @web_reset_page \{$")
+
+    def test_the_web_reset_route_matches_the_paths_nginx_does(self):
+        # The same paths in every proxy: with and without the slash, in any
+        # case (Caddy's path matcher ignores case, as nginx's `~*` does), and
+        # nothing next to or below them.
+        matcher = re.search(r"(?m)^\s*@web_reset_page\s+path\s+(.+)$", CADDYFILE.read_text())
+        self.assertIsNotNone(matcher)
+        paths = matcher.group(1).split()
+        self.assertEqual(paths, ["/accounts/reset-password", "/accounts/reset-password/"])
+        nginx = (REPOSITORY_ROOT / "apps" / "web" / "nginx" / "nginx.conf").read_text()
+        location = re.compile(r"^/accounts/reset-password/?$", re.IGNORECASE)
+        self.assertIn("location ~* ^/accounts/reset-password/?$ {", nginx)
+
+        def caddy_matches(path):
+            return any("*" not in pattern and path.lower() == pattern.lower() for pattern in paths)
+
+        for path in ("/accounts/reset-password", "/accounts/reset-password/", "/Accounts/Reset-Password/"):
+            with self.subTest(path=path):
+                self.assertTrue(caddy_matches(path))
+                self.assertTrue(location.match(path))
+        for path in (
+            "/accounts/reset-password/x",
+            "/accounts/reset-passwordx",
+            "/accounts/reset-password-old/",
+            "/x/accounts/reset-password/",
+            "/accounts/",
+            "/",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(caddy_matches(path))
+                self.assertFalse(location.match(path))
 
     def test_proxied_services_keep_their_own_headers(self):
         # space sends its own nonce-based policy; the API and live are not pages.

@@ -223,12 +223,18 @@ endpoint. Both reset pages follow the same rules:
 - The page is served with `Referrer-Policy: strict-origin`: requests from it
   carry only the origin, never its path or query. The web image's nginx sends
   it from a block of its own for `/accounts/reset-password` (with or without
-  the trailing slash), the all-in-one image's Caddy from a matching route, and
+  the trailing slash), the all-in-one image's Caddy from a route for exactly
+  those two paths, and
   space's server from `entry.server.tsx`; every other page keeps
   `strict-origin-when-cross-origin`. No bundled proxy or the Helm ingress sets
   `Referrer-Policy`; a proxy you put in front of Hangar must not replace it
   either. `no-referrer` must not be used there, because the browser then sends
   `Origin: null` with the form's POST and the API's CSRF check refuses it.
+- The page builds the form's target only from a well-formed link: a uid of
+  `^[A-Za-z0-9_-]{1,64}$` and a token of `^[0-9a-z]{1,16}-[0-9a-f]{1,64}$`,
+  each percent-encoded into the path. A missing or malformed link renders no
+  form, only the `INVALID_PASSWORD_TOKEN` banner and a link to request a new
+  one.
 - The form's submit button stays disabled until the CSRF token has arrived.
 
 A successful reset lands on that surface's sign-in page (`?success=True`, which

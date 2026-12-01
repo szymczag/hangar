@@ -126,7 +126,8 @@ test("forgot password", async ({ page }) => {
 });
 
 test("reset password", async ({ page }) => {
-  await page.goto(`/accounts/reset-password?uidb64=MQ&token=vr-token&email=${encodeURIComponent(EMAIL)}`);
+  // A well-formed link (FORK.md row 229): the page renders no form for a malformed one.
+  await page.goto(`/accounts/reset-password?uidb64=MQ&token=vr0-0123456789abcdef&email=${encodeURIComponent(EMAIL)}`);
   await capture(page, "reset-password", { ready: page.locator("#password") });
 });
 

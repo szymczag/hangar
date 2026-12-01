@@ -9,6 +9,22 @@
 // them only as the path of the form's POST to the app reset endpoint. The same
 // rules hold for space's reset page (apps/space/helpers/password-reset.ts).
 
+// Django's urlsafe_base64_encode of a UUID, and PasswordResetTokenGenerator's
+// "<timestamp>-<hash>": both are unpadded base64url / base36 and hex. Anything
+// else is not a link this API minted, and is never put in a URL.
+const UIDB64 = /^[A-Za-z0-9_-]{1,64}$/;
+const TOKEN = /^[0-9a-z]{1,16}-[0-9a-f]{1,64}$/;
+
+/** The app reset endpoint for this link, or undefined when the link is missing or malformed. */
+export const resetPasswordAction = (
+  apiBaseUrl: string,
+  uidb64: string | null | undefined,
+  token: string | null | undefined
+): string | undefined => {
+  if (!uidb64 || !token || !UIDB64.test(uidb64) || !TOKEN.test(token)) return undefined;
+  return `${apiBaseUrl}/auth/reset-password/${encodeURIComponent(uidb64)}/${encodeURIComponent(token)}/`;
+};
+
 /** The reset page's address without the link's uid and token; other parameters stay. */
 export const addressWithoutResetLink = (href: string): string => {
   const url = new URL(href);

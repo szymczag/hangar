@@ -14,6 +14,12 @@ import { attachDiagnostics, enforceContentSecurityPolicy, watch } from "../src/e
 // CSRF check. The seed mints the link for the admin; setting a new password
 // ends the admin's sessions, so this story runs in the suite's last project,
 // once (playwright.config.ts).
+//
+// Rule: no story that runs before this project may complete an interactive
+// sign-in as the admin. A completed sign-in updates the admin's last_login,
+// which the reset token covers, and the seeded link would then be refused.
+// The console sign-in story (sign-in.spec.ts) stops at the security key,
+// before the login; sessions minted by the seed do not touch last_login.
 
 const NEW_PASSWORD = "Tr0ub4dor&3-visual-web-reset";
 

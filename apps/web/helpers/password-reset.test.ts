@@ -5,11 +5,38 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
-import { addressWithoutResetLink, clearResetLinkFromAddressBar } from "./password-reset";
+import { addressWithoutResetLink, clearResetLinkFromAddressBar, resetPasswordAction } from "./password-reset";
 
+const API = "https://hangar.test";
 // A UUID's urlsafe_base64_encode and a PasswordResetTokenGenerator token.
 const UID = "MDE5MmY0YTAtN2U0Ny03YzNhLWI2NzQtNTZmYjM5ZDBjNjA4";
 const TOKEN = "cz1k2a-4b3c1f0e9d8c7b6a5f4e3d2c1b0a9f8e";
+
+describe("resetPasswordAction", () => {
+  it("posts a well-formed link to the app reset endpoint", () => {
+    expect(resetPasswordAction(API, UID, TOKEN)).toBe(`${API}/auth/reset-password/${UID}/${TOKEN}/`);
+  });
+
+  it("keeps a relative API base relative", () => {
+    expect(resetPasswordAction("", UID, TOKEN)).toBe(`/auth/reset-password/${UID}/${TOKEN}/`);
+  });
+
+  it.each([
+    ["no uid", null, TOKEN],
+    ["no token", UID, null],
+    ["an empty token", UID, ""],
+    ["a dot segment", UID, ".."],
+    ["a slash in the token", UID, "abc/../../sign-in"],
+    ["a query in the token", UID, "abc-12?next=x"],
+    ["padding in the uid", `${UID}==`, TOKEN],
+    ["an encoded slash in the uid", "MQ%2F", TOKEN],
+    ["upper-case hex", UID, "cz1k2a-ABCDEF"],
+    ["a uid longer than 64 characters", "A".repeat(65), TOKEN],
+    ["a token without its hash", UID, "cz1k2a-"],
+  ])("refuses %s", (_case, uidb64, token) => {
+    expect(resetPasswordAction(API, uidb64, token)).toBeUndefined();
+  });
+});
 
 describe("addressWithoutResetLink", () => {
   it("drops the uid and token and keeps the rest", () => {

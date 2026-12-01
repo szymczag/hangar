@@ -88,7 +88,8 @@ have required `'wasm-unsafe-eval'`.
   `start.sh` renders them into Caddy snippets
   (`deployments/aio/community/render-security-headers.py`) that
   `Caddyfile.aio.ce` imports for `/` and `/god-mode/`, and web's reset-page
-  template into the snippet it imports for `/accounts/reset-password*`. The hook's variables
+  template into the snippet it imports for `/accounts/reset-password` and
+  `/accounts/reset-password/`, the paths web's nginx block matches. The hook's variables
   apply unchanged; `Strict-Transport-Security` is left out, and the object
   storage origin is added because uploads are not proxied through the
   instance's origin.
