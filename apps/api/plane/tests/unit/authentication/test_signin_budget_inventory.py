@@ -53,6 +53,7 @@ ANONYMOUS_CHECKERS = {
     "authenticate": "authenticate",
     "generate_password_token": "reset_request",
     "forgot_password": "reset_request",
+    "send_password_reset_email": "reset_request",
 }
 SESSION_CHECKERS = {
     "check_password": "session_password",

@@ -21,7 +21,6 @@ refuse the same accounts, or the change-password refusal only moves the door.
 """
 
 import uuid
-from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -36,6 +35,7 @@ from rest_framework.test import APIClient
 from plane.authentication.adapter.error import AUTHENTICATION_ERROR_CODES
 from plane.db.models import FederatedIdentity, Profile, User
 from plane.license.models import Instance
+from plane.tests.support.reset_mail import reset_mail
 
 ISSUER = "https://accounts.google.com"
 CHANGE_URL = "/auth/change-password/"
@@ -213,14 +213,9 @@ def instance(db):
 
 @pytest.fixture
 def mail():
-    """Both forgot-password endpoints with mail delivery on and the send captured."""
-    with (
-        patch("plane.authentication.views.app.password_management.is_email_delivery_configured", return_value=True),
-        patch("plane.authentication.views.space.password_management.is_email_delivery_configured", return_value=True),
-        patch("plane.authentication.views.app.password_management.forgot_password.delay") as app_mail,
-        patch("plane.authentication.views.space.password_management.forgot_password.delay") as space_mail,
-    ):
-        yield lambda: app_mail.call_count + space_mail.call_count
+    """Both forgot-password endpoints with mail delivery on, the task run in-process and the mail counted."""
+    with reset_mail() as captured:
+        yield lambda: len(captured.sent)
 
 
 @pytest.mark.contract

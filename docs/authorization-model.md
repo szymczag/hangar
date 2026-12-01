@@ -345,7 +345,9 @@ A console session that has passed the password but not the second factor is
 authenticated yet gets the public answer: the full payload follows
 `InstanceAdminPermission`, not `is_authenticated`.
 
-Forgot-password answers the same way whether or not an account exists. The
+Forgot-password answers the same way, and does the same work in the request,
+whether or not an account exists: the account is looked up in a background
+task (see [Sign-in rate limits](sign-in-rate-limits.md#forgotten-password-requests)). The
 email check on the sign-in form still says whether an address has an account,
 because the form chooses the next step from that answer; it is rate-limited by
 `AuthenticationThrottle`.

@@ -28,6 +28,7 @@ from plane.license.api.views.instance import (
 )
 from plane.license.models import Instance, InstanceAdmin, InstanceConfiguration
 from plane.tests.support.admin_session import authenticate_admin
+from plane.tests.support.reset_mail import reset_mail
 from plane.utils.cache import generate_cache_key
 
 INSTANCE_URL = "/api/instances/"
@@ -196,19 +197,15 @@ class TestConsoleAndMemberPayload:
 @pytest.mark.contract
 @pytest.mark.django_db
 @pytest.mark.parametrize("url", ["/auth/forgot-password/", "/auth/spaces/forgot-password/"])
-@patch("plane.authentication.views.app.password_management.is_email_delivery_configured", return_value=True)
-@patch("plane.authentication.views.space.password_management.is_email_delivery_configured", return_value=True)
-@patch("plane.authentication.views.app.password_management.forgot_password.delay")
-@patch("plane.authentication.views.space.password_management.forgot_password.delay")
-def test_forgot_password_does_not_reveal_whether_an_account_exists(
-    space_mail, app_mail, _space_smtp, _app_smtp, url, instance
-):
+def test_forgot_password_does_not_reveal_whether_an_account_exists(url, instance):
     existing = _user("existing")
     client = APIClient()
 
-    known = client.post(url, {"email": existing.email}, format="json")
-    unknown = client.post(url, {"email": "nobody-here@corp.example"}, format="json")
+    with reset_mail() as mail:
+        known = client.post(url, {"email": existing.email}, format="json")
+        unknown = client.post(url, {"email": "nobody-here@corp.example"}, format="json")
 
     assert known.status_code == unknown.status_code == 200
     assert known.json() == unknown.json()
-    assert app_mail.call_count + space_mail.call_count == 1
+    assert len(mail.enqueued) == 2
+    assert mail.recipients == [existing.email]

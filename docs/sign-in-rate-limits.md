@@ -86,6 +86,48 @@ decides which sign-in form to show, OAuth, OIDC and SAML sign-in (the identity
 provider checks the credentials) and the God Mode second-factor steps (they
 have their own limits).
 
+## Forgotten-password requests
+
+The forgotten-password request, in the app and on published boards, does the
+same work for every email. In order:
+
+1. The per-address limit (`AUTHENTICATION_RATE_LIMIT`).
+2. The per-email `reset` budget (`ACCOUNT_RESET_RATE_LIMIT`).
+3. The instance check: an instance that is not set up answers `400`
+   `INSTANCE_NOT_CONFIGURED`.
+4. The mail check: an instance without mail delivery answers `400`
+   `SMTP_NOT_CONFIGURED`.
+5. Email validation: an invalid email answers `400` `INVALID_EMAIL`.
+6. One background task is enqueued with the trimmed, lowercased email and the
+   surface's base URL, and the request answers `200` with
+   `Check your email to reset your password`.
+
+None of these steps reads the account. Steps 3 to 5 depend only on the instance
+and on the email's syntax. The answer -- status, body and headers -- and the
+enqueued call are the same for an email with an account and one without, for a
+federated account and for a deactivated one.
+
+The task looks the account up and decides whether it gets a reset link:
+
+- An account that exists, is active, is not a service account and is not bound
+  to an identity provider gets one email with a link. That includes an account
+  whose password was set automatically, such as one that signs in with magic
+  codes: the link is how it chooses a password.
+- An unknown email, a deactivated account, a service account and an account
+  bound to an identity provider get no email, and no reset token is created
+  for them.
+- The link is valid for one hour (`PASSWORD_RESET_TIMEOUT`), or until the
+  password changes.
+
+If the task cannot be enqueued, for example because the message broker is down,
+the request still answers `200` with the same body, for every email, and logs
+the failure by its exception type. No reset email is sent while the broker is
+down; the person asking can request again once it is back.
+
+Neither the request nor the task writes the email to the log. A failure inside
+the task is logged by its exception type only, because a mail error can carry
+the recipient's address. The worker log redacts task arguments.
+
 ## Reset links
 
 Setting a new password from a reset link is limited per client address
@@ -169,7 +211,9 @@ attempts age out, and `clear_signin_budget --scope session` clears it (below).
   the command below.
 - **The forgotten-password answer does not depend on the account.** Known and
   unknown emails get the same answer while the budget lasts, spend it alike and
-  are refused alike, and a refused request sends no email.
+  are refused alike, and a refused request sends no email. An allowed request
+  enqueues the same task for every email and never reads the account (see
+  "Forgotten-password requests" above).
 
 ## The cost: budgets others can spend
 
@@ -222,7 +266,8 @@ the email.
 
 - Blocks: requesting further reset emails for that address.
 - What the spending does: every allowed request, including one made by someone
-  else, mails a reset link to the account's own inbox. Each link stays valid for
+  else, mails a reset link to the account's own inbox when the account can
+  receive one (see "Forgotten-password requests" above). Each link stays valid for
   one hour (`PASSWORD_RESET_TIMEOUT`, 3600 seconds), or until the password
   changes.
 - Still works: every way of signing in.
