@@ -11,8 +11,6 @@ import { PasswordResetView } from "@/components/views/password-reset";
 // The page a space reset link opens (AUTH_ROUTE_PATHS.resetPassword). It is
 // served with Referrer-Policy: no-referrer (entry.server.tsx) and is framed by
 // this origin only, like the sign-in page.
-export const meta = () => [{ title: "Reset password - Hangar" }];
-
 function ResetPasswordPage() {
   return (
     <PasswordResetView>

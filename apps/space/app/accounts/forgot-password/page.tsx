@@ -8,8 +8,6 @@
 import { ForgotPasswordForm } from "@/components/account/auth-forms/forgot-password";
 import { PasswordResetView } from "@/components/views/password-reset";
 
-export const meta = () => [{ title: "Forgot password - Hangar" }];
-
 function ForgotPasswordPage() {
   return (
     <PasswordResetView>

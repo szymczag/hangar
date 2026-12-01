@@ -116,12 +116,10 @@ test("the password reset pages are served, with no credential input or link in t
   const token = "cz1k2a-4b3c1f0e9d8c7b6a5f4e";
   const reset = await render(`/accounts/reset-password/?uidb64=MQ&token=${token}&email=a%40example.com`);
   assert.equal(reset.response.status, 200);
-  assert.match(reset.html, /<title>Reset password - Hangar<\/title>/);
   assert.doesNotMatch(reset.html, /<input\b/i);
   assert.ok(!reset.html.includes(token), "the server HTML does not repeat the link's token");
   const forgot = await render("/accounts/forgot-password?email=a%40example.com");
   assert.equal(forgot.response.status, 200);
-  assert.match(forgot.html, /<title>Forgot password - Hangar<\/title>/);
   assert.doesNotMatch(forgot.html, /<input\b/i);
 });
 
