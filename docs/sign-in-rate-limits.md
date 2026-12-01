@@ -210,7 +210,9 @@ Each surface's link opens a page that surface serves: the app's reset page
 (`/accounts/reset-password`) for a request from the app, and the published
 boards' reset page (`<SPACE_BASE_URL><SPACE_BASE_PATH>accounts/reset-password/`)
 for a request from a board's sign-in page, where "Forgot your password?" opens
-the request form when email delivery is configured. Each page posts the new
+the request form when email delivery is configured (the email typed on the
+sign-in form goes to it in the browser's navigation state, not in the URL; an
+`email` query parameter is still read when the page is opened by hand). Each page posts the new
 password, with the link's uid and token as the path, to its own surface's reset
 endpoint. The published boards' reset page reads the uid and token once when it
 opens and immediately removes them from the address bar and the history entry
@@ -222,6 +224,23 @@ it. A successful reset lands on that surface's
 sign-in page (`?success=True`, which the boards' sign-in page shows as a
 notice); every refusal returns to the same surface's reset page with an
 `error_code`, never with the link.
+
+No bundled component writes a reset link to a log:
+
+- The bundled Caddy (`apps/proxy/Caddyfile.ce`, `Caddyfile.aio.ce`) has no
+  `log` directive, so it writes no access log.
+- The web and admin images' nginx logs the request path only: no query string
+  and no `Referer`, which on the app's reset page would repeat the link.
+- Space's server (`react-router-serve`) logs each request with its path only,
+  cut after a `reset-password` segment (`app/access-log-redaction.server.ts`).
+- The API runs without gunicorn or uvicorn access logs; its request log
+  (`plane.api.request`) has no query string and replaces the token segment of
+  `/auth/reset-password/…` and `/auth/spaces/reset-password/…`. Django's own
+  `django.request` and `django.security.csrf` lines, which name the path,
+  print only with `DEBUG` on.
+
+A proxy or ingress you put in front of Hangar has its own access log; configure
+it the same way.
 
 A reset link works only for an account that may be sent one (see
 "Forgotten-password requests" above). A valid link for a deactivated, service

@@ -143,6 +143,29 @@ class NginxImageTests(unittest.TestCase):
                     if "add_header" in block:
                         self.assertIn("security-headers.conf", block, block)
 
+    def test_access_logs_record_the_path_only(self):
+        # A reset link carries its uid and token in the query, and the pages it
+        # opens send that address as the Referer of every asset they load.
+        for app in ("web", "admin"):
+            with self.subTest(app=app):
+                config = (REPOSITORY_ROOT / "apps" / app / "nginx" / "nginx.conf").read_text()
+                access_logs = re.findall(r"^\s*access_log\s+([^;]+);", config, re.MULTILINE)
+                self.assertEqual(access_logs, ["/dev/stdout hangar_path_only"])
+                log_format = re.search(r"log_format\s+hangar_path_only\s+([^;]+);", config)
+                self.assertIsNotNone(log_format)
+                for variable in ("$request ", "$request\"", "$request_uri", "$args", "$query_string", "$http_referer"):
+                    self.assertNotIn(variable, log_format.group(1))
+                self.assertIn("$uri", log_format.group(1))
+
+    def test_the_bundled_caddy_writes_no_access_log(self):
+        # Caddy logs requests only where a site has a `log` directive; its
+        # access log records the full URI, query string included.
+        for name in ("Caddyfile.ce", "Caddyfile.aio.ce"):
+            with self.subTest(caddyfile=name):
+                config = (REPOSITORY_ROOT / "apps" / "proxy" / name).read_text()
+                directives = [line.split("#", 1)[0].strip() for line in config.splitlines()]
+                self.assertFalse([line for line in directives if re.match(r"^log(\s|\{|$)", line)])
+
     def test_the_hook_ships_where_the_images_copy_it_from(self):
         self.assertTrue((REPOSITORY_ROOT / "packages" / "csp" / "nginx" / "15-hangar-csp.envsh").is_file())
 

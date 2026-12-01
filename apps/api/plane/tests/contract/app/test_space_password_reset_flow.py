@@ -234,6 +234,9 @@ def test_the_form_post_with_a_null_origin_is_refused(user):
     with override_settings(CSRF_TRUSTED_ORIGINS=[SITE]):
         response = _browser_post(_uid(user), token, "null")
 
-    assert response.status_code == 403
+    # CSRF_FAILURE_VIEW renders its page instead of running the view: no
+    # redirect, and the password is unchanged.
+    assert response.status_code != 302
+    assert "csrf_failure.html" in [template.name for template in response.templates]
     user.refresh_from_db()
     assert user.check_password(ORIGINAL)
