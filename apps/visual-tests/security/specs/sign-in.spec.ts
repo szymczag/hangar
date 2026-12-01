@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { seed, slug } from "../src/app";
 import { attachDiagnostics, enforceContentSecurityPolicy, watch } from "../src/enforce";
@@ -20,6 +21,29 @@ import { attachDiagnostics, enforceContentSecurityPolicy, watch } from "../src/e
 
 const PASSWORD = "visual-regression";
 
+/**
+ * Every navigation of the page's main frame, same-document ones included.
+ *
+ * Sign-in lands on "/", which sends a signed-in visitor on to the workspace.
+ * In 0.9.0-rc.1 that hand-off never finished: the sign-in page pushed the
+ * workspace on every render, about 4,000 times in 15 seconds, with the
+ * renderer at 100% CPU (FORK.md row 230). The address bar showed the
+ * workspace throughout, so a URL assertion passed, and the reload that
+ * follows broke the loop.
+ */
+function countNavigations(page: Page) {
+  const urls: string[] = [];
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) urls.push(new URL(frame.url()).pathname);
+  });
+  return urls;
+}
+
+/** The workspace home has rendered: a page the loop never committed. */
+async function expectWorkspaceHome(page: Page) {
+  await expect(page.getByRole("main").last().getByText(seed.sharedLinks.visible[0]).first()).toBeVisible();
+}
+
 test.beforeEach(async ({ context }) => {
   await enforceContentSecurityPolicy(context);
 });
@@ -34,11 +58,25 @@ test("signing in to the web app with a password", async ({ page }) => {
   await page.getByRole("textbox", { name: "Email" }).fill(seed.users.light.email);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("textbox", { name: "Password" }).fill(PASSWORD);
+  const navigations = countNavigations(page);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(new RegExp(`/${slug}/`));
+  // The landing settles: the workspace renders, reached by the post's
+  // redirect to "/" and one replace from there. The loop made thousands.
+  await expectWorkspaceHome(page);
+  expect(navigations.filter((path) => path === `/${slug}/`).length).toBe(1);
+  expect(navigations.length).toBeLessThanOrEqual(4);
   await reports.expectNoViolations();
   await page.reload();
   await expect(page.getByRole("main").last()).toBeVisible();
+
+  // A signed-in visitor opening "/" is sent on the same way.
+  const fromRoot = countNavigations(page);
+  await page.goto("/");
+  await expect(page).toHaveURL(new RegExp(`/${slug}/`));
+  await expectWorkspaceHome(page);
+  expect(fromRoot.filter((path) => path === `/${slug}/`).length).toBe(1);
+  expect(fromRoot.length).toBeLessThanOrEqual(4);
 
   await reports.expectClean();
   expect(reports.observations).toEqual([]);

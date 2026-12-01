@@ -5,6 +5,7 @@
  */
 
 import type { ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { observer } from "mobx-react";
 import { useSearchParams, usePathname } from "next/navigation";
 import useSWR from "swr";
@@ -90,70 +91,73 @@ export const AuthenticationWrapper = observer(function AuthenticationWrapper(pro
     return redirectionRoute;
   };
 
-  if ((isUserSWRLoading || isUserLoading || workspacesLoader) && !currentUser?.id)
+  const isResolving = (isUserSWRLoading || isUserLoading || workspacesLoader) && !currentUser?.id;
+
+  // Where this page sends the visitor instead of rendering, or null to render it.
+  //
+  // Fork (see FORK.md row 230): decided here, followed in an effect. Upstream
+  // called router.push() during render, so every render of the page asked for
+  // another navigation. React Router 8.5 re-renders the outgoing page while the
+  // next one is still in its transition (HydratedRouter recreates its framework
+  // context on each location change, and the route tree re-renders with fresh
+  // params), so a signed-in visitor on "/" pushed the workspace again on every
+  // one of those renders: thousands of navigations a second, and the
+  // destination never committed.
+  const getRedirectRoute = (): string | null => {
+    if (isResolving || pageType === EPageTypes.PUBLIC) return null;
+    const signInRoute = `/${pathname ? `?next_path=${pathname}` : ``}`;
+
+    if (pageType === EPageTypes.NON_AUTHENTICATED) {
+      if (!currentUser?.id) return null;
+      return currentUserProfile?.id && isUserOnboard ? getWorkspaceRedirectionUrl() : "/onboarding";
+    }
+
+    if (pageType === EPageTypes.ONBOARDING) {
+      if (!currentUser?.id) return signInRoute;
+      return currentUserProfile?.id && isUserOnboard ? getWorkspaceRedirectionUrl() : null;
+    }
+
+    if (pageType === EPageTypes.SET_PASSWORD) {
+      if (!currentUser?.id) return signInRoute;
+      // Fork (see FORK.md): an account that already has a password changes it
+      // in the security settings, onboarded or not. Upstream sent only an
+      // onboarded one away (to its workspace) and showed the rest a form that
+      // set-password refuses with PASSWORD_ALREADY_SET.
+      return currentUser.is_password_autoset ? null : PROFILE_SECURITY_SETTINGS_PATH;
+    }
+
+    if (pageType === EPageTypes.AUTHENTICATED) {
+      if (!currentUser?.id) return signInRoute;
+      return currentUserProfile?.id && isUserOnboard ? null : "/onboarding";
+    }
+
+    return null;
+  };
+
+  const redirectRoute = getRedirectRoute();
+  // The last destination this page asked for. A redirect is a replace, made
+  // once per destination: a router whose identity changes, or a re-render
+  // while the navigation is still pending, must not ask again.
+  const requestedRouteRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!redirectRoute) {
+      requestedRouteRef.current = null;
+      return;
+    }
+    if (requestedRouteRef.current === redirectRoute) return;
+    requestedRouteRef.current = redirectRoute;
+    router.replace(redirectRoute);
+  }, [redirectRoute, router]);
+
+  if (isResolving)
     return (
       <div className="relative flex h-screen w-full items-center justify-center">
         <LogoSpinner />
       </div>
     );
 
-  if (pageType === EPageTypes.PUBLIC) return <>{children}</>;
-
-  if (pageType === EPageTypes.NON_AUTHENTICATED) {
-    if (!currentUser?.id) return <>{children}</>;
-    else {
-      if (currentUserProfile?.id && isUserOnboard) {
-        const currentRedirectRoute = getWorkspaceRedirectionUrl();
-        router.push(currentRedirectRoute);
-        return <></>;
-      } else {
-        router.push("/onboarding");
-        return <></>;
-      }
-    }
-  }
-
-  if (pageType === EPageTypes.ONBOARDING) {
-    if (!currentUser?.id) {
-      router.push(`/${pathname ? `?next_path=${pathname}` : ``}`);
-      return <></>;
-    } else {
-      if (currentUser && currentUserProfile?.id && isUserOnboard) {
-        const currentRedirectRoute = getWorkspaceRedirectionUrl();
-        router.replace(currentRedirectRoute);
-        return <></>;
-      } else return <>{children}</>;
-    }
-  }
-
-  if (pageType === EPageTypes.SET_PASSWORD) {
-    if (!currentUser?.id) {
-      router.push(`/${pathname ? `?next_path=${pathname}` : ``}`);
-      return <></>;
-    } else {
-      // Fork (see FORK.md): an account that already has a password changes it
-      // in the security settings, onboarded or not. Upstream sent only an
-      // onboarded one away (to its workspace) and showed the rest a form that
-      // set-password refuses with PASSWORD_ALREADY_SET.
-      if (currentUser && !currentUser?.is_password_autoset) {
-        router.replace(PROFILE_SECURITY_SETTINGS_PATH);
-        return <></>;
-      } else return <>{children}</>;
-    }
-  }
-
-  if (pageType === EPageTypes.AUTHENTICATED) {
-    if (currentUser?.id) {
-      if (currentUserProfile && currentUserProfile?.id && isUserOnboard) return <>{children}</>;
-      else {
-        router.push(`/onboarding`);
-        return <></>;
-      }
-    } else {
-      router.push(`/${pathname ? `?next_path=${pathname}` : ``}`);
-      return <></>;
-    }
-  }
+  if (redirectRoute) return <></>;
 
   return <>{children}</>;
 });

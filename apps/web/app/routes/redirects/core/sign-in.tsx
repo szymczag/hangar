@@ -5,9 +5,13 @@
  */
 
 import { redirect } from "react-router";
+import type { Route } from "./+types/sign-in";
 
-export const clientLoader = () => {
-  throw redirect("/");
+// Fork (see FORK.md row 230): the query goes along. A password reset that
+// succeeded lands here as /sign-in?success=True, and sign-in (served at "/")
+// shows its notice from that query; dropping it lost the notice.
+export const clientLoader = ({ request }: Route.ClientLoaderArgs) => {
+  throw redirect(`/${new URL(request.url).search}`);
 };
 
 export default function SignIn() {

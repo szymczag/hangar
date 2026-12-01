@@ -30,6 +30,7 @@ import { useInstance } from "@/hooks/store/use-instance";
 import { TermsAndConditions } from "../terms-and-conditions";
 import { AuthHeader, AuthHeaderBase } from "./auth-header";
 import { AuthFormRoot } from "./form-root";
+import { PasswordResetNotice } from "./password-reset-notice";
 
 type TAuthRoot = {
   authMode: EAuthModes;
@@ -159,6 +160,7 @@ export const AuthRoot = observer(function AuthRoot(props: TAuthRoot) {
           onDismiss={() => setErrorInfo(undefined)}
         />
       )}
+      <PasswordResetNotice />
       <AuthHeader
         workspaceSlug={workspaceSlug?.toString() || undefined}
         invitationId={invitation_id?.toString() || undefined}

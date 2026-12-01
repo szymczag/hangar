@@ -55,6 +55,9 @@ test("resetting a password from the web app's reset link", async ({ page }) => {
   // which the web app serves at its root.
   await expect(page).not.toHaveURL(/reset-password|error_code=/);
   await expect(page.getByRole("textbox", { name: "Email" })).toBeEditable();
+  // And says so: /sign-in keeps the API's success flag on its way to "/"
+  // (FORK.md row 230), as space does.
+  await expect(page.getByRole("status").filter({ hasText: "Your password has been reset." })).toBeVisible();
   await reports.expectNoViolations();
 
   // The new password signs in.
