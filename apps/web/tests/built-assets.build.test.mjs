@@ -17,6 +17,7 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { builtCss, builtFile, missingVariantClasses } from "../../../scripts/propel/built-css.mjs";
@@ -47,4 +48,31 @@ test("the prerendered index.html carries the HydrateFallback loader", () => {
   const html = builtFile("web", "index.html");
   const body = html.slice(html.indexOf("<body"), html.indexOf("window.__reactRouterContext"));
   assert.match(body, /<img src="[^"]*\/assets\/logo-loader-[^"]+\.png" alt="Hangar"/);
+});
+
+const REFERRER_POLICY = "add_header Referrer-Policy ";
+// A header template without its first line, which names the page it was made from.
+const headerTemplate = (name) =>
+  readFileSync(new URL(`../build/csp/${name}.conf.template`, import.meta.url), "utf8")
+    .split("\n")
+    .slice(1);
+
+test("the build writes the reset page's headers, which differ in Referrer-Policy only", () => {
+  // FORK.md row 229: nginx.conf serves /accounts/reset-password with this
+  // template, so requests from the page that holds the reset link name only
+  // the origin. Never no-referrer: the form's POST would carry `Origin: null`.
+  const standard = headerTemplate("security-headers");
+  const resetPage = headerTemplate("reset-page-headers");
+  assert.deepEqual(
+    standard.filter((line) => line.startsWith(REFERRER_POLICY)),
+    ['add_header Referrer-Policy "strict-origin-when-cross-origin" always;']
+  );
+  assert.deepEqual(
+    resetPage.filter((line) => line.startsWith(REFERRER_POLICY)),
+    ['add_header Referrer-Policy "strict-origin" always;']
+  );
+  assert.deepEqual(
+    resetPage.filter((line) => !line.startsWith(REFERRER_POLICY)),
+    standard.filter((line) => !line.startsWith(REFERRER_POLICY))
+  );
 });

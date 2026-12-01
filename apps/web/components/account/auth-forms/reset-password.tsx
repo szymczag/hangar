@@ -19,6 +19,8 @@ import { PasswordStrengthIndicator, usePasswordStrength } from "@plane/blocks/au
 // helpers
 import type { EAuthenticationErrorCodes, TAuthErrorInfo } from "@/helpers/authentication.helper";
 import { EErrorAlertType, authErrorHandler } from "@/helpers/authentication.helper";
+// hooks
+import { useResetLink } from "@/hooks/use-reset-link";
 // services
 import { AuthService } from "@/services/auth.service";
 // local imports
@@ -58,12 +60,17 @@ function PasswordVisibilityToggle({ isVisible, onToggle }: { isVisible: boolean;
   );
 }
 
+/**
+ * Sets a new password from the link the API mailed. The form posts natively to
+ * the app reset endpoint, which answers with a redirect: to sign-in on
+ * success, or back here with an `error_code`. Fork: the link's uid and token
+ * are read once, kept in memory and only used as the path of that POST; the
+ * address bar drops them straight after mount (useResetLink).
+ */
 export const ResetPasswordForm = observer(function ResetPasswordForm() {
   // search params
   const searchParams = useSearchParams();
-  const uidb64 = searchParams.get("uidb64");
-  const token = searchParams.get("token");
-  const email = searchParams.get("email");
+  const { uidb64, token, email } = useResetLink();
   const error_code = searchParams.get("error_code");
   // states
   const [showPassword, setShowPassword] = useState({
@@ -72,7 +79,7 @@ export const ResetPasswordForm = observer(function ResetPasswordForm() {
   });
   const [resetFormData, setResetFormData] = useState<TResetPasswordFormValues>({
     ...defaultValues,
-    email: email ? email.toString() : "",
+    email,
   });
   const [csrfToken, setCsrfToken] = useState<string | undefined>(undefined);
   const [isPasswordInputFocused, setIsPasswordInputFocused] = useState(false);
@@ -93,12 +100,14 @@ export const ResetPasswordForm = observer(function ResetPasswordForm() {
       authService.requestCSRFToken().then((data) => data?.csrf_token && setCsrfToken(data.csrf_token));
   }, [csrfToken]);
 
+  // Fork: not before the CSRF token has arrived, without which the post is refused.
   const isButtonDisabled = useMemo(
     () =>
+      !csrfToken ||
       !resetFormData.password ||
       passwordStrength.strength !== E_PASSWORD_STRENGTH.STRENGTH_VALID ||
       resetFormData.password !== resetFormData.confirm_password,
-    [resetFormData, passwordStrength.strength]
+    [csrfToken, resetFormData, passwordStrength.strength]
   );
 
   useEffect(() => {

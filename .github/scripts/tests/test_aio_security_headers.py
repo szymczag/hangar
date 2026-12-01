@@ -63,6 +63,19 @@ class CaddyfileTests(unittest.TestCase):
                 self.assertIn(f"import /app/proxy/security-headers/{snippet}", body)
                 self.assertIn("file_server", body)
 
+    def test_the_web_reset_page_gets_its_own_rendered_headers(self):
+        # FORK.md row 229: the web image's nginx sends the reset page its
+        # headers with Referrer-Policy: strict-origin; so does this image.
+        body = self.blocks["/accounts/reset-password*"]
+        self.assertIn("import /app/proxy/security-headers/web-reset-page.caddy", body)
+        self.assertNotIn("web.caddy", body)
+        self.assertIn("root * /app/web", body)
+        self.assertIn("rewrite * /index.html", body)
+        self.assertIn("file_server", body)
+        # A plain `handle` with one path: Caddy runs `handle` blocks before
+        # `handle_path` ones, so the catch-all `handle_path /*` never sees it.
+        self.assertRegex(CADDYFILE.read_text(), r"(?m)^\s*handle /accounts/reset-password\* \{$")
+
     def test_proxied_services_keep_their_own_headers(self):
         # space sends its own nonce-based policy; the API and live are not pages.
         for matcher in ("/spaces/*", "/live/*", "/api/*", "/auth/*"):
@@ -94,6 +107,8 @@ class DockerfileTests(unittest.TestCase):
         for line in (
             "COPY --from=web-img /etc/nginx/templates/security-headers.conf.template "
             "/app/proxy/security-headers/web.conf.template",
+            "COPY --from=web-img /etc/nginx/templates/reset-page-headers.conf.template "
+            "/app/proxy/security-headers/web-reset-page.conf.template",
             "COPY --from=admin-img /etc/nginx/templates/security-headers.conf.template "
             "/app/proxy/security-headers/admin.conf.template",
             "COPY --from=web-img /docker-entrypoint.d/15-hangar-csp.envsh "
@@ -109,6 +124,8 @@ class DockerfileTests(unittest.TestCase):
                 body = (REPOSITORY_ROOT / dockerfile).read_text()
                 self.assertIn("/etc/nginx/templates/security-headers.conf.template", body)
                 self.assertIn("/docker-entrypoint.d/15-hangar-csp.envsh", body)
+        web = (REPOSITORY_ROOT / "apps/web/Dockerfile.web").read_text()
+        self.assertIn("/etc/nginx/templates/reset-page-headers.conf.template", web)
 
     def test_start_renders_before_supervisord(self):
         main = re.search(r"^main\(\)\s*\{.*?^}$", START.read_text(), re.DOTALL | re.MULTILINE).group(0)
@@ -141,6 +158,21 @@ class RenderTests(unittest.TestCase):
                 capture_output=True,
             )
             self.roots[app] = root
+        # The web image's reset page template, made as apps/web's build makes it.
+        subprocess.run(
+            [
+                "node",
+                str(GENERATOR),
+                "--html",
+                str(self.work / "web-build" / "index.html"),
+                "--out",
+                str(self.dir / "web-reset-page.conf.template"),
+                "--referrer-policy",
+                "strict-origin",
+            ],
+            check=True,
+            capture_output=True,
+        )
         self.functions = re.sub(r'^main "\$@"\s*$', "", START.read_text(), flags=re.MULTILINE)
 
     def configure(self, **environment) -> subprocess.CompletedProcess:
@@ -194,6 +226,21 @@ class RenderTests(unittest.TestCase):
                     "require-trusted-types-for 'script'; trusted-types hangar-inert default dompurify; "
                     "report-uri /api/csp-report/",
                 )
+
+    def test_the_web_reset_page_differs_in_its_referrer_policy_only(self):
+        web = self.headers("web")
+        reset = self.headers("web-reset-page", HANGAR_CSP_TRUSTED_TYPES="report")
+        self.assertEqual(web["Referrer-Policy"], "strict-origin-when-cross-origin")
+        self.assertEqual(reset["Referrer-Policy"], "strict-origin")
+        self.assertEqual({**reset, "Referrer-Policy": web["Referrer-Policy"]}, web)
+
+    def test_the_web_reset_page_keeps_the_pages_trusted_types_mode(self):
+        # Both web snippets rewrite the same index.html from one pristine copy.
+        index = self.roots["web"] / "index.html"
+        self.headers(HANGAR_CSP_TRUSTED_TYPES="enforce")
+        self.assertIn('<meta name="hangar-trusted-types" content="enforce"/>', index.read_text())
+        self.headers()
+        self.assertEqual(index.read_text(), PAGE)
 
     def test_the_policy_carries_the_builds_inline_script_hash(self):
         template = (self.dir / "web.conf.template").read_text()

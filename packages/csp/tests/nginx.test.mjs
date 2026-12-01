@@ -63,12 +63,19 @@ test("the hook's Trusted Types header and page mode follow HANGAR_CSP_TRUSTED_TY
   assert.equal(header({ HANGAR_CSP_REPORT_ONLY: "false" }), "Content-Security-Policy-Report-Only");
 });
 
-const generate = (html) => {
+const generate = (html, ...options) => {
   const dir = mkdtempSync(join(tmpdir(), "hangar-csp-"));
   writeFileSync(join(dir, "index.html"), html);
   execFileSync(
     process.execPath,
-    [join(here, "bin/nginx-headers.mjs"), "--html", join(dir, "index.html"), "--out", join(dir, "out.template")],
+    [
+      join(here, "bin/nginx-headers.mjs"),
+      "--html",
+      join(dir, "index.html"),
+      "--out",
+      join(dir, "out.template"),
+      ...options,
+    ],
     { stdio: "pipe" }
   );
   return readFileSync(join(dir, "out.template"), "utf8");
@@ -115,4 +122,33 @@ test("the generated template sends the transport and framing headers on every re
   assert.equal(headers.get("Referrer-Policy"), "strict-origin-when-cross-origin");
   assert.ok(headers.has("${HANGAR_CSP_HEADER}"), "the policy header is missing");
   assert.match(headers.get("${HANGAR_CSP_HEADER}"), /frame-ancestors 'none'/);
+});
+
+const headersOf = (template) =>
+  new Map([...template.matchAll(/^add_header (\S+) "([^"]*)" always;$/gm)].map(([, name, value]) => [name, value]));
+
+// The first line names the (temporary) page a template was made from.
+const withoutSource = (template) => template.slice(template.indexOf("\n"));
+
+test("the reset page's template differs from the default in its Referrer-Policy only", () => {
+  // A password reset page opens with the link in its address: requests from it
+  // name only the origin (FORK.md row 229).
+  const standard = withoutSource(generate(BUILT_HTML));
+  const resetPage = withoutSource(generate(BUILT_HTML, "--referrer-policy", "strict-origin"));
+  assert.equal(headersOf(resetPage).get("Referrer-Policy"), "strict-origin");
+  assert.equal(
+    resetPage,
+    standard.replace(
+      'add_header Referrer-Policy "strict-origin-when-cross-origin" always;',
+      'add_header Referrer-Policy "strict-origin" always;'
+    )
+  );
+});
+
+test("the generator refuses any other Referrer-Policy, no-referrer included", () => {
+  // no-referrer makes a native form POST carry `Origin: null`, which the API's
+  // CSRF check refuses.
+  for (const policy of ["no-referrer", "unsafe-url", "", "strict-origin; x"]) {
+    assert.throws(() => generate(BUILT_HTML, "--referrer-policy", policy), /referrer-policy/, policy);
+  }
 });

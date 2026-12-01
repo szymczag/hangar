@@ -386,6 +386,13 @@ class Command(BaseCommand):
             # ends the dark user's sessions, and nothing runs as that user
             # after it. Valid for PASSWORD_RESET_TIMEOUT (an hour) from the seed.
             "passwordReset": self._password_reset_link(users["dark"]),
+            # A reset link for the admin, followed through the web app's reset
+            # page by the security suite's last project, after every other
+            # story that uses the admin (its console sign-in stops at the
+            # security key, before a login that would change last_login, which
+            # the token covers). Setting the new password ends the admin's
+            # sessions.
+            "webPasswordReset": self._password_reset_link(users["admin"]),
             "users": {
                 "light": {
                     "id": str(users["light"].id),

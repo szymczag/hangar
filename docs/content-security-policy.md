@@ -68,12 +68,27 @@ have required `'wasm-unsafe-eval'`.
   nginx image renders the file into `/tmp/nginx-conf.d/` (the only writable path
   on a read-only root filesystem). `nginx.conf` includes it in every block that
   sets headers, because nginx does not inherit `add_header` into a block that
-  has its own.
+  has its own. web's build also writes
+  `build/csp/reset-page-headers.conf.template`, the same headers with
+  `Referrer-Policy: strict-origin`
+  (`hangar-csp-nginx --referrer-policy strict-origin`), which web's
+  `nginx.conf` includes, instead of the other, in its block for the password
+  reset page (`location ~* ^/accounts/reset-password/?$`).
+  That page opens with the reset link in its address, so requests from it carry
+  only the origin, never its path or query. Not `no-referrer`, which makes the
+  form's POST carry `Origin: null` and fail the API's CSRF check; the generator
+  accepts only `strict-origin-when-cross-origin` (the default) and
+  `strict-origin`. The block serves `index.html` itself rather than through
+  `try_files`, whose fallback is an internal redirect to `location /` and would
+  send that block's headers. No bundled proxy (Compose Caddy, all-in-one Caddy,
+  the Helm ingress) sets `Referrer-Policy`, so the page's value reaches the
+  browser unchanged.
 - **all-in-one image:** Caddy serves the same web and admin builds, so the image
   copies both header templates and the hook from the web and admin images, and
   `start.sh` renders them into Caddy snippets
   (`deployments/aio/community/render-security-headers.py`) that
-  `Caddyfile.aio.ce` imports for `/` and `/god-mode/`. The hook's variables
+  `Caddyfile.aio.ce` imports for `/` and `/god-mode/`, and web's reset-page
+  template into the snippet it imports for `/accounts/reset-password*`. The hook's variables
   apply unchanged; `Strict-Transport-Security` is left out, and the object
   storage origin is added because uploads are not proxied through the
   instance's origin.

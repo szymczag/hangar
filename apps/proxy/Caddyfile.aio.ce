@@ -37,6 +37,17 @@
         try_files {path} {path}/ /index.html
         file_server
     }
+    # The web password reset page, opened with a reset link in its query: the
+    # same headers with Referrer-Policy: strict-origin, so requests from it name
+    # only the origin. Not no-referrer, under which the form's POST carries
+    # `Origin: null` and the API's CSRF check refuses it. One path, so Caddy
+    # orders this block ahead of the shorter catch-all below.
+    handle /accounts/reset-password* {
+        import /app/proxy/security-headers/web-reset-page.caddy
+        root * /app/web
+        rewrite * /index.html
+        file_server
+    }
     handle_path /* {
         import /app/proxy/security-headers/web.caddy
         root * /app/web

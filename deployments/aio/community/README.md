@@ -132,8 +132,10 @@ Web and God Mode send the same security headers as the web and admin images of
 a Compose or Helm installation: the Content-Security-Policy generated from each
 build (with `frame-ancestors 'none'`), the Trusted Types policy (report-only by
 default), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and
-`Referrer-Policy: strict-origin-when-cross-origin`. The container renders them
-from those images' templates when it starts and refuses to start if it cannot.
+`Referrer-Policy: strict-origin-when-cross-origin` (`strict-origin` on the web
+password reset page, `/accounts/reset-password`, whose address carries the
+reset link). The container renders them from those images' templates when it
+starts and refuses to start if it cannot.
 Space sends its own policy and the same `X-Content-Type-Options` and
 `Referrer-Policy`, with `X-Frame-Options: SAMEORIGIN` (`DENY` when
 `HANGAR_SPACE_FRAME_ANCESTORS` is `'none'`; a published board under an enforced

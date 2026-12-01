@@ -4,9 +4,15 @@
  * See the LICENSE file for details.
  */
 
+import { fileURLToPath } from "node:url";
+
 export default {
   resolve: {
     tsconfigPaths: true,
+    // The Next.js navigation shim, aliased as in vite.config.ts.
+    alias: {
+      "next/navigation": fileURLToPath(new URL("app/compat/next/navigation.ts", import.meta.url)),
+    },
   },
   test: {
     environment: "node",

@@ -234,6 +234,13 @@ env.VR_CSP_WEB = edgePolicy("web");
 env.VR_CSP_ADMIN = edgePolicy("admin");
 env.VR_SCREENSHOT_STYLE = SCREENSHOT_STYLE;
 env.VR_CSP_TRUSTED_TYPES = `${TRUSTED_TYPES_MEASUREMENT}; report-uri ${DEFAULT_REPORT_URI}`;
+// The Referrer-Policy the web image sends its password reset page, from the
+// template its build generated for that page (apps/web/nginx/nginx.conf).
+const RESET_PAGE_TEMPLATE = path.join(ROOT, "apps/web/build/csp/reset-page-headers.conf.template");
+env.VR_RESET_PAGE_REFERRER_POLICY = /^add_header Referrer-Policy "([^"]+)" always;$/m.exec(
+  readFileSync(RESET_PAGE_TEMPLATE, "utf8")
+)?.[1];
+if (!env.VR_RESET_PAGE_REFERRER_POLICY) throw new Error(`No Referrer-Policy in ${RESET_PAGE_TEMPLATE}.`);
 
 const EDGE = process.env.VR_HOST_URL ?? "http://localhost:8100";
 

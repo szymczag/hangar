@@ -58,6 +58,18 @@
 		file_server
 	}
 
+	# The web password reset page, with the Referrer-Policy the web image's
+	# nginx sends it (strict-origin, from the build's reset-page template; see
+	# scripts/vr.mjs). One path, so Caddy orders it ahead of the catch-all.
+	handle /accounts/reset-password* {
+		header Content-Security-Policy "{$VR_CSP_WEB}"
+		header Content-Security-Policy-Report-Only "{$VR_CSP_TRUSTED_TYPES}"
+		header Referrer-Policy "{$VR_RESET_PAGE_REFERRER_POLICY}"
+		root * /srv/web
+		rewrite * /index.html
+		file_server
+	}
+
 	handle {
 		header Content-Security-Policy "{$VR_CSP_WEB}"
 		header Content-Security-Policy-Report-Only "{$VR_CSP_TRUSTED_TYPES}"
