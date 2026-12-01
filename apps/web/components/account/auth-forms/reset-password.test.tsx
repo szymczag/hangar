@@ -15,7 +15,8 @@ import { ResetPasswordForm } from "./reset-password";
 // not have; these stand-ins render the attributes the assertions read.
 vi.mock("@plane/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("@plane/constants", () => ({
-  API_BASE_URL: "https://hangar.test",
+  // Same-origin, as every bundled deployment serves the API.
+  API_BASE_URL: "",
   E_PASSWORD_STRENGTH: { STRENGTH_VALID: "strength_valid" },
   PASSWORD_MIN_LENGTH: 8,
   SUPPORT_EMAIL: "support@hangar.test",
@@ -65,7 +66,7 @@ describe("ResetPasswordForm", () => {
   it("posts a well-formed link to the app reset endpoint and nowhere else", () => {
     const html = render(`?uidb64=${UID}&token=${TOKEN}&email=ada%40example.com`);
 
-    expect(html).toContain(`action="https://hangar.test/auth/reset-password/${UID}/${TOKEN}/"`);
+    expect(html).toContain(`action="/auth/reset-password/${UID}/${TOKEN}/"`);
     expect(html).toMatch(/<form[^>]*method="POST"/);
     // The token and uid appear once: in the form's action, never in a link or a field.
     expect(occurrences(html, TOKEN)).toBe(1);
