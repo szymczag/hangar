@@ -491,3 +491,46 @@ test("react-router-serve's access log carries no query and no reset link", async
     assert.ok(!output().includes("?"), output());
   });
 });
+
+test("react-router-serve's access log carries no reset link for a request the client aborts", async () => {
+  // A request that ends with the connection, before the response finishes,
+  // is logged on the socket's close; morgan prints `-` for its status.
+  const { connect } = await import("node:net");
+  const build = await import(new URL("build/server/index.js", SPACE).href);
+  const base = build.basename ?? "/";
+  await withServe(async (origin, output) => {
+    const { hostname, port } = new URL(origin);
+    const tokens = [];
+    const abortedLine = new RegExp(`GET ${base}accounts/reset-password/ - `);
+    // The abort races the render; repeat until one request ended unanswered.
+    for (let attempt = 0; attempt < 20 && !abortedLine.test(output()); attempt++) {
+      const token = `cz1k2a-abort${attempt}f0e9d8c7b6a5f4e`;
+      tokens.push(token);
+      // oxlint-disable-next-line no-await-in-loop -- one aborted request at a time
+      await new Promise((resolve, reject) => {
+        const socket = connect(Number(port), hostname, () => {
+          socket.write(
+            `GET ${base}accounts/reset-password/?uidb64=MQ&token=${token} HTTP/1.1\r\nHost: ${hostname}\r\n\r\n`,
+            () => {
+              socket.resetAndDestroy();
+              resolve();
+            }
+          );
+        });
+        socket.once("error", reject);
+      });
+      const deadline = Date.now() + 3_000;
+      while (
+        !output().includes(`token=${token}`) &&
+        output().split(`${base}accounts/reset-password/`).length - 1 <= attempt
+      ) {
+        if (Date.now() > deadline) break;
+        // oxlint-disable-next-line no-await-in-loop -- polling the child's output
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    }
+    assert.match(output(), abortedLine, `no aborted request was logged: ${output()}`);
+    for (const token of tokens) assert.ok(!output().includes(token), output());
+    assert.ok(!output().includes("uidb64"), output());
+  });
+});

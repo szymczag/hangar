@@ -10,16 +10,25 @@
 // /accounts/reset-password/?uidb64=…&token=…, so that line would carry the
 // link; other pages carry codes, ids or search text in their query too.
 //
-// The log line is written after the response has finished, while the request
-// itself needs the full address (React Router's Express adapter builds the
-// Request from `req.originalUrl`). So the address is only rewritten for the log,
-// on Node's `http.server.response.finish` channel, which is published before the
-// response's `finish` listeners run and therefore before morgan reads it: the
-// query and fragment are dropped, and nothing is logged after a path segment
-// named in REDACTED_PATH_SEGMENTS.
+// morgan writes its line once the request has ended -- the response finished,
+// or the connection closed first (a client that aborts) -- and always a tick
+// later (on-finished defers through setImmediate). The request itself needs the
+// full address until then (React Router's Express adapter builds the Request
+// from `req.originalUrl`), so the address is only rewritten for the log, on
+// every path that ends a request:
+//
+// - Node's `http.server.response.finish` channel, published before the
+//   response's `finish` listeners run;
+// - the response's `close` event, which Node emits for every response, the
+//   finished ones and the aborted ones (where `finish` never comes), in a
+//   nextTick that runs before morgan's deferred write. The listener is added on
+//   `http.server.request.start`, before any middleware runs.
+//
+// The query and fragment are dropped, and nothing is logged after a path
+// segment named in REDACTED_PATH_SEGMENTS.
 
 import { subscribe } from "node:diagnostics_channel";
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 
 /** Path segments whose remainder is never logged (a reset link's uid and token, should one ever be a path). */
 export const REDACTED_PATH_SEGMENTS = new Set(["reset-password"]);
@@ -35,16 +44,35 @@ export const loggableUrl = (url: string | undefined): string => {
   return rest === "" ? path : `${segments.slice(0, index + 1).join("/")}/[redacted]`;
 };
 
-type ResponseFinish = { request: IncomingMessage & { originalUrl?: string } };
+type LoggedRequest = IncomingMessage & { originalUrl?: string };
+type RequestEvent = { request: LoggedRequest; response?: ServerResponse };
 
-export const createAccessLogRedactionListener = () => (message: unknown) => {
+const redact = (request: LoggedRequest) => {
   try {
-    const { request } = message as ResponseFinish;
     const redacted = loggableUrl(request.originalUrl ?? request.url);
     request.originalUrl = redacted;
     request.url = redacted;
   } catch {
-    // The response is already sent; a failure here must not reach the server.
+    // The request has ended; a failure here must not reach the server.
+  }
+};
+
+/** For `http.server.response.finish`: the response was sent in full. */
+export const createAccessLogRedactionListener = () => (message: unknown) => {
+  try {
+    redact((message as RequestEvent).request);
+  } catch {
+    // As above.
+  }
+};
+
+/** For `http.server.request.start`: redact when the response closes, finished or aborted. */
+export const createAccessLogCloseListener = () => (message: unknown) => {
+  try {
+    const { request, response } = message as RequestEvent;
+    response?.once("close", () => redact(request));
+  } catch {
+    // A failure here must not reach the server.
   }
 };
 
@@ -55,4 +83,5 @@ export const installAccessLogRedaction = () => {
   if (installed) return;
   installed = true;
   subscribe("http.server.response.finish", createAccessLogRedactionListener());
+  subscribe("http.server.request.start", createAccessLogCloseListener());
 };

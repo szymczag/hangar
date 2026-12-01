@@ -5,7 +5,12 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { createAccessLogRedactionListener, loggableUrl } from "./access-log-redaction.server";
+import { EventEmitter } from "node:events";
+import {
+  createAccessLogCloseListener,
+  createAccessLogRedactionListener,
+  loggableUrl,
+} from "./access-log-redaction.server";
 
 describe("loggableUrl", () => {
   it.each([
@@ -35,5 +40,25 @@ describe("createAccessLogRedactionListener", () => {
 
   it("never throws", () => {
     expect(() => createAccessLogRedactionListener()(undefined)).not.toThrow();
+  });
+});
+
+describe("createAccessLogCloseListener", () => {
+  it("rewrites the URL when the response closes, as for a request the client aborted", () => {
+    const request = {
+      url: "/spaces/accounts/reset-password/?token=abc-123",
+      originalUrl: undefined as string | undefined,
+    };
+    const response = new EventEmitter();
+    createAccessLogCloseListener()({ request, response });
+    // Still the full address while the request is handled.
+    expect(request.url).toBe("/spaces/accounts/reset-password/?token=abc-123");
+    response.emit("close");
+    expect(request.originalUrl).toBe("/spaces/accounts/reset-password/");
+    expect(request.url).toBe("/spaces/accounts/reset-password/");
+  });
+
+  it("never throws", () => {
+    expect(() => createAccessLogCloseListener()(undefined)).not.toThrow();
   });
 });

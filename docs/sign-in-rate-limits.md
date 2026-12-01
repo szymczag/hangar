@@ -229,10 +229,12 @@ No bundled component writes a reset link to a log:
 
 - The bundled Caddy (`apps/proxy/Caddyfile.ce`, `Caddyfile.aio.ce`) has no
   `log` directive, so it writes no access log.
-- The web and admin images' nginx logs the request path only: no query string
-  and no `Referer`, which on the app's reset page would repeat the link.
+- The web and admin images' nginx logs the path the client requested, as sent
+  (from `$request_uri`, cut at `?`): no query string and no `Referer`, which on
+  the app's reset page would repeat the link.
 - Space's server (`react-router-serve`) logs each request with its path only,
-  cut after a `reset-password` segment (`app/access-log-redaction.server.ts`).
+  cut after a `reset-password` segment (`app/access-log-redaction.server.ts`),
+  whether the response finished or the client aborted the request.
 - The API runs without gunicorn or uvicorn access logs; its request log
   (`plane.api.request`) has no query string and replaces the token segment of
   `/auth/reset-password/…` and `/auth/spaces/reset-password/…`. Django's own

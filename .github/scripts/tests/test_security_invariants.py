@@ -153,9 +153,22 @@ class NginxImageTests(unittest.TestCase):
                 self.assertEqual(access_logs, ["/dev/stdout hangar_path_only"])
                 log_format = re.search(r"log_format\s+hangar_path_only\s+([^;]+);", config)
                 self.assertIsNotNone(log_format)
-                for variable in ("$request ", "$request\"", "$request_uri", "$args", "$query_string", "$http_referer"):
+                for variable in (
+                    "$request ",
+                    "$request\"",
+                    "$request_uri",
+                    "$uri",
+                    "$args",
+                    "$query_string",
+                    "$http_referer",
+                ):
                     self.assertNotIn(variable, log_format.group(1))
-                self.assertIn("$uri", log_format.group(1))
+                # The requested path: $request_uri up to its query, through a map.
+                # $uri is percent-decoded and becomes /index.html for client routes.
+                self.assertIn("$hangar_logged_path", log_format.group(1))
+                path_map = re.search(r"map\s+\$request_uri\s+\$hangar_logged_path\s*\{([^}]*)\}", config)
+                self.assertIsNotNone(path_map)
+                self.assertIn('"~^(?<hangar_path>[^?]*)" $hangar_path;', path_map.group(1))
 
     def test_the_bundled_caddy_writes_no_access_log(self):
         # Caddy logs requests only where a site has a `log` directive; its
