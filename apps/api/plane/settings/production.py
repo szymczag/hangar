@@ -11,11 +11,9 @@ from .common import *  # noqa
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = int(os.environ.get("DEBUG", 0)) == 1
 
-# Fork (see FORK.md row 226): common.py read DEBUG as any non-zero integer;
-# here only DEBUG=1 is debug. Without it no localhost rule is left behind, so
-# only named origins are ever allowed cross-origin.
-if not DEBUG:
-    CORS_ALLOWED_ORIGIN_REGEXES = []
+# Fork (see FORK.md row 226): production never allows an origin by pattern,
+# whatever DEBUG is; only named origins (common.py) are allowed cross-origin.
+CORS_ALLOWED_ORIGIN_REGEXES = []
 
 # Honor the 'X-Forwarded-Proto' header for request.is_secure()
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

@@ -454,17 +454,24 @@ TEMPLATES = [
 # always allowed, so an origin is only ever allowed by name: never every origin,
 # never a wildcard, never the opaque "null" origin. CORS_ALLOWED_ORIGINS lists
 # them; each entry must be scheme://host[:port] and anything else stops startup.
-# Left empty, the allowed origins are derived from the instance's own URLs
-# below (after WEB_URL and the *_BASE_URL settings), and a DEBUG instance also
-# allows http(s) on localhost. The bundled deployments serve web, space, admin,
-# live and the API on one origin and need no cross-origin access at all.
+# Left empty, the allowed origins are derived from the instance's front-end
+# URLs below (after WEB_URL and the *_BASE_URL settings). Only the development
+# settings (plane.settings.local) add an origin pattern, for localhost. The
+# bundled deployments serve web, space, admin, live and the API on one origin
+# and need no cross-origin access at all.
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_ALL_ORIGINS = False
 
 _CORS_DEFAULT_PORTS = {"http": 80, "https": 443}
 _CORS_HOSTNAME = re.compile(r"(?:[a-z0-9_-]+\.)*[a-z0-9_-]+\.?")
+# A host a browser parses as IPv4: its last label is a number (decimal, or hex
+# with 0x). Such a host is accepted only in the dotted-decimal form the browser
+# sends.
+_CORS_NUMERIC_LAST_LABEL = re.compile(r"(?:[0-9]+|0x[0-9a-f]*)")
 # Local development front ends (pnpm dev) on any port of the loopback host.
-LOCAL_DEVELOPMENT_CORS_ORIGIN_REGEXES = [r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:[0-9]{1,5})?$"]
+# Used by plane.settings.local only; \Z, not $, so a trailing newline cannot
+# match.
+LOCAL_DEVELOPMENT_CORS_ORIGIN_REGEXES = [r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:[0-9]{1,5})?\Z"]
 
 
 def _canonical_origin(value):
@@ -473,7 +480,11 @@ def _canonical_origin(value):
     An origin is an http or https scheme and a host, with an optional port:
     no user information, path, query or fragment. A single trailing slash is
     accepted and dropped. The scheme and host are lowercased and a default
-    port (80 for http, 443 for https) is dropped, as browsers do.
+    port (80 for http, 443 for https) is dropped, as browsers do, so the result
+    equals the browser's serialisation of the origin. Forms whose serialisation
+    differs from what Python produces are refused rather than rewritten: an
+    IPv6 zone ID, an IPv4-mapped IPv6 literal, and a numeric host that is not a
+    dotted-decimal IPv4 address (``127.1``, ``0x7f.0.0.1``).
     """
     entry = value.strip()
     if not entry or "*" in entry or any(character.isspace() for character in entry):
@@ -489,13 +500,24 @@ def _canonical_origin(value):
     if parts.path not in ("", "/") or parts.query or parts.fragment or "?" in entry or "#" in entry:
         return None
     host = parts.hostname.lower()
+    if "%" in host:
+        return None
     if host.startswith("[") or ":" in host:
         try:
-            host = f"[{ipaddress.IPv6Address(host.strip('[]')).compressed}]"
+            address = ipaddress.IPv6Address(host.strip("[]"))
         except ValueError:
             return None
+        if address.ipv4_mapped is not None or address.scope_id is not None:
+            return None
+        host = f"[{address.compressed}]"
     elif not _CORS_HOSTNAME.fullmatch(host):
         return None
+    elif _CORS_NUMERIC_LAST_LABEL.fullmatch(host.rstrip(".").rsplit(".", 1)[-1]):
+        try:
+            if str(ipaddress.IPv4Address(host)) != host:
+                return None
+        except ValueError:
+            return None
     if port is not None and port != _CORS_DEFAULT_PORTS[scheme]:
         return f"{scheme}://{host}:{port}"
     return f"{scheme}://{host}"
@@ -862,16 +884,14 @@ WEB_URL = os.environ.get("WEB_URL")
 
 # Fork (see FORK.md row 226): the origins allowed cross-origin, with
 # credentials. CORS_ALLOWED_ORIGINS when set; otherwise the origins of the
-# instance's own URLs, which in a bundled deployment are all the one origin the
-# browser already uses, so nothing cross-origin is opened. With none of them
-# set the list is empty and no cross-origin request is allowed. A DEBUG
-# instance without CORS_ALLOWED_ORIGINS also allows localhost on any port
-# (plane.settings.local applies the same rule with its own DEBUG default, and
-# plane.settings.production removes it whenever DEBUG is off).
-CORS_ALLOWED_ORIGINS = cors_allowed_origins or _derived_origins(
-    WEB_URL, APP_BASE_URL, ADMIN_BASE_URL, SPACE_BASE_URL, LIVE_BASE_URL
-)
-CORS_ALLOWED_ORIGIN_REGEXES = list(LOCAL_DEVELOPMENT_CORS_ORIGIN_REGEXES) if DEBUG and not cors_allowed_origins else []
+# URLs that serve the instance's front-end pages (web, app, God Mode, published
+# boards; not the live server, which serves no page), which in a bundled
+# deployment are all the one origin the browser already uses, so nothing
+# cross-origin is opened. With none of them set the list is empty and no
+# cross-origin request is allowed. No origin pattern is set here: only
+# plane.settings.local adds one, for localhost.
+CORS_ALLOWED_ORIGINS = cors_allowed_origins or _derived_origins(WEB_URL, APP_BASE_URL, ADMIN_BASE_URL, SPACE_BASE_URL)
+CORS_ALLOWED_ORIGIN_REGEXES = []
 
 HARD_DELETE_AFTER_DAYS = int(os.environ.get("HARD_DELETE_AFTER_DAYS", 60))
 

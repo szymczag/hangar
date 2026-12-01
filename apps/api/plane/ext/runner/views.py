@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+import logging
 from functools import wraps
 from uuid import uuid4
 
@@ -9,7 +10,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from plane.app.views.base import BaseAPIView
-from plane.utils.ip_address import get_client_ip
+from plane.utils.ip_address import get_client_ip, get_peer_ip
 
 from .serializers import RunnerActivationSerializer, RunnerInstallationSerializer, installation_snapshot
 from .services import (
@@ -29,6 +30,8 @@ from .throttles import (
     RunnerUserMutationThrottle,
     RunnerUserReadThrottle,
 )
+
+logger = logging.getLogger("plane.api")
 
 
 RUNNER_PUBLIC_ERROR_MESSAGES = {
@@ -96,9 +99,16 @@ def audit_context_from_request(request) -> RunnerAuditContext:
     supplied_request_id = request.headers.get("X-Request-ID", "")
     request_id = supplied_request_id if RunnerAuditContext.is_valid_request_id(supplied_request_id) else str(uuid4())
 
-    # The same client address the request log and throttles use (FORK.md row
-    # 226): X-Forwarded-For read as NUM_PROXIES says, never its leftmost entry.
-    source_ip = get_client_ip(request) or None
+    # FORK.md row 226: the audit row keeps the TCP peer, an address no request
+    # header can change. The client address read from X-Forwarded-For (as
+    # NUM_PROXIES says, the address the request log records) is logged with
+    # the request ID, so the two can be joined without trusting the header in
+    # the append-only record.
+    source_ip = get_peer_ip(request) or None
+    logger.info(
+        "runner audit request",
+        extra={"request_id": request_id, "source_ip": source_ip, "client_ip": get_client_ip(request) or None},
+    )
 
     user_agent = "".join(character for character in request.headers.get("User-Agent", "") if character.isprintable())
     return RunnerAuditContext(

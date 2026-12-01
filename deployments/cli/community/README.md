@@ -269,7 +269,7 @@ Below are the most import keys you must refer to. _<span style="color: #fcba03">
 
 > `WEB_URL` - This is default set to `http://${APP_DOMAIN}`. Change this to the FQDN you plan to use along with LISTEN_HTTP_PORT (eg. `https://plane.example.com:8080` or `http://[IP-ADDRESS]:8080`)
 
-> `CORS_ALLOWED_ORIGINS` - This is default set to `http://${APP_DOMAIN}`. Change this to the FQDN you plan to use along with LISTEN_HTTP_PORT (eg. `https://plane.example.com:8080` or `http://[IP-ADDRESS]:8080`). Each comma-separated entry must be an origin, a scheme and host with an optional port: a path, a `*` wildcard or `null` stops the API at startup. The bundled proxy serves every part of Hangar on one origin, so nothing here needs cross-origin access; list an origin only for a front end or browser client on another origin. Left empty, the API allows the origins of `WEB_URL` and the `*_BASE_URL` settings and nothing else; it never allows every origin. See [docs/cross-origin-and-client-address.md](../../../docs/cross-origin-and-client-address.md).
+> `CORS_ALLOWED_ORIGINS` - This is default set to `http://${APP_DOMAIN}`. Change this to the FQDN you plan to use along with LISTEN_HTTP_PORT (eg. `https://plane.example.com:8080` or `http://[IP-ADDRESS]:8080`). Each comma-separated entry must be an origin, a scheme and host with an optional port: a path, a `*` wildcard or `null` stops the API at startup. The bundled proxy serves every part of Hangar on one origin, so nothing here needs cross-origin access; list an origin only for a front end or browser client on another origin. Left empty, the API allows the origins of `WEB_URL`, `APP_BASE_URL`, `ADMIN_BASE_URL` and `SPACE_BASE_URL` and nothing else; it never allows every origin. See [docs/cross-origin-and-client-address.md](../../../docs/cross-origin-and-client-address.md).
 
 > `TODOIST_IMPORTS_ENABLED` - This defaults to `0`. Enable it only after the
 > dedicated private import bucket is verified and API, `import-worker`, and Beat
@@ -339,10 +339,14 @@ What goes wrong when it does not match:
   client chooses its key again.
 
 The same value decides the address the API records in its request logs, the
-API activity log, session and last sign-in records and the runner audit trail.
-They never take the first, client-written entry of the header; with
-`NUM_PROXIES` empty they record its last entry, which is the client behind the
-bundled proxy alone and your proxy's address behind another. See
+API activity log, and session, last sign-in and security key records: the entry
+at that position counted from the right (with fewer entries than
+`NUM_PROXIES`, the first one). With `NUM_PROXIES` empty they record the
+rightmost entry, which is the client behind the bundled proxy alone and your
+proxy's address behind another. The runner audit trail records the
+connection's peer instead. The API container publishes no port; keep it that
+way, so that every request reaches it through the bundled proxy, which writes
+the entries the API reads. See
 [docs/cross-origin-and-client-address.md](../../../docs/cross-origin-and-client-address.md#the-client-address).
 
 The Compose file keeps `NUM_PROXIES` empty because only the operator knows

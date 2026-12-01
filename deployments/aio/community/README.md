@@ -199,9 +199,12 @@ stops the container's API and workers at startup. Neither variable is in
 `/app/plane.env`, so `-e` applies them.
 
 `NUM_PROXIES` also decides the address the API records in its request logs,
-the API activity log, session and last sign-in records and the runner audit
-trail. They never take the first, client-written entry of the header; unset,
-they record its last entry, the address Caddy saw. See
+the API activity log, and session, last sign-in and security key records: the
+entry at that position counted from the right (with fewer entries than
+`NUM_PROXIES`, the first one). Unset, they record the rightmost entry, the
+address Caddy saw. The runner audit trail records the connection's peer
+instead. Publish only the container's proxy port, never the API's, so that
+Caddy writes the entries the API reads. See
 [docs/cross-origin-and-client-address.md](../../../docs/cross-origin-and-client-address.md#the-client-address).
 
 #### Cross-origin access
@@ -210,7 +213,8 @@ The container serves the web app, published boards, God Mode, live and the API
 on one origin, so none of them needs cross-origin access. The start script sets
 `CORS_ALLOWED_ORIGINS` to `http://` and `https://` of `DOMAIN_NAME`. Each
 comma-separated entry must be an origin, a scheme and host with an optional
-port; a path, a `*` wildcard or `null` stops the API at startup. Left empty,
+port, in the form a browser sends it; a path, a `*` wildcard, `null`, an IPv6
+zone ID or an IPv4-mapped IPv6 literal stops the API at startup. Left empty,
 the API allows the origin of `WEB_URL` and nothing else; it never allows every
 origin. See
 [docs/cross-origin-and-client-address.md](../../../docs/cross-origin-and-client-address.md).

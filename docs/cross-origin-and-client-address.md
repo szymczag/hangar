@@ -17,21 +17,29 @@ call the API with the user's cookies, and `NUM_PROXIES`, which entry of
   `https://hangar.example.com`, `http://localhost:3000`,
   `http://[2001:db8::1]:8080`. A trailing `/` is accepted and dropped; scheme and
   host are lowercased and a default port (`:80` for http, `:443` for https) is
-  dropped, as browsers send them.
+  dropped, so the stored value is exactly what a browser sends in `Origin`.
 - Any other entry stops the API, the migrator and the workers at startup with
   `CORS_ALLOWED_ORIGINS entry <n> is not an origin`: a path
   (`https://hangar.example.com/app`), a query or fragment, user information,
   another scheme, a missing scheme (`hangar.example.com`), `*` anywhere, or
   `null`. An entry with user information is named by its position only.
-- **Empty or unset:** the allowed origins are derived from the instance's own
-  URLs, `WEB_URL`, `APP_BASE_URL`, `ADMIN_BASE_URL`, `SPACE_BASE_URL` and
-  `LIVE_BASE_URL`, each reduced to its origin. With none of them set the list is
-  empty and no cross-origin request is allowed.
-- **Development:** with `DEBUG` on and `CORS_ALLOWED_ORIGINS` empty, `http` and
-  `https` on `localhost`, `127.0.0.1` and `[::1]` are also allowed, on any port.
-  `plane.settings.production` applies this only when `DEBUG=1`. The
-  `apps/api/.env.example` used for development lists the dev servers' origins
-  explicitly, which replaces this rule.
+- Forms a browser would send differently are refused too, rather than
+  rewritten: an IPv6 zone ID (`http://[fe80::1%25eth0]`), an IPv4-mapped IPv6
+  literal (`http://[::ffff:192.0.2.10]`), and a numeric host that is not plain
+  dotted decimal (`http://127.1`, `http://0x7f.0.0.1`, `http://192.0.2.010`).
+- **Empty or unset:** the allowed origins are derived from the URLs that serve
+  the instance's pages, `WEB_URL`, `APP_BASE_URL`, `ADMIN_BASE_URL` and
+  `SPACE_BASE_URL`, each reduced to its origin. `LIVE_BASE_URL` is not used: the
+  live server serves no page that calls the API. With none of them set the list
+  is empty and no cross-origin request is allowed.
+- **Development:** only the development settings (`plane.settings.local`, which
+  `apps/api/bin/docker-entrypoint-api-local.sh` runs) allow an origin by
+  pattern: with `DEBUG` on (its default) and `CORS_ALLOWED_ORIGINS` empty,
+  `http` and `https` on `localhost`, `127.0.0.1` and `[::1]`, on any port. The
+  pattern is anchored at both ends (`^...\Z`). The production settings never
+  set a pattern, whatever `DEBUG` is. The `apps/api/.env.example` used for
+  development lists the dev servers' origins explicitly, which replaces the
+  pattern.
 - `Retry-After` stays readable cross-origin (`CORS_EXPOSE_HEADERS`); the web app
   reads it on a `429` from the upload budget.
 
@@ -76,9 +84,12 @@ is https, or when every entry of `CORS_ALLOWED_ORIGINS` is https.
 - **An entry that is not an origin** used to be passed on as written and never
   matched. It now stops startup: remove the path, wildcard or `null`, or add the
   missing scheme.
-- **A development setup without the variable and with `DEBUG` on** keeps
-  working for front ends on `localhost`. One on another host name must list its
-  origin.
+- **A development setup without the variable** keeps working for front ends
+  on `localhost` under `plane.settings.local` with `DEBUG` on. One on another
+  host name, or one that runs the production settings with `DEBUG=1`, must list
+  its origins.
+- **An instance whose front end is served from `LIVE_BASE_URL`'s origin only**
+  (no bundled deployment does this) must list that origin.
 
 The live server (`apps/live`) reads its own `CORS_ALLOWED_ORIGINS`; empty
 there matches no origin.
@@ -94,49 +105,80 @@ The API reads the client's address in one place
 - the last sign-in and sign-out address of a user (`last_login_ip`,
   `last_logout_ip`), the app, published boards and God Mode included;
 - the last use of a God Mode security key (`last_used_ip`);
-- the Hangar Runner audit trail (`source_ip`);
+- the cap on logged Content-Security-Policy reports (30 a minute per client);
 - every DRF throttle's per-address key, DRF's own anonymous throttle included.
 
-`X-Forwarded-For` is a list each proxy appends to, so only its right end is
-written by infrastructure. `NUM_PROXIES` says how many HTTP proxies between the
-client and the API append to it; see
+The Hangar Runner audit trail is the exception: its append-only `source_ip`
+keeps the TCP peer (`REMOTE_ADDR`), an address no request header can change.
+The address read from the header is logged next to it (`runner audit request`
+in `plane.api`, with the same `request_id`), so the two can be joined.
+
+### Which entry is used
+
+`X-Forwarded-For` is a list each proxy appends to. `NUM_PROXIES` says how many
+HTTP proxies between the client and the API append to it, and the API takes the
+entry at that position counted from the right; see
 [sign-in-rate-limits.md](sign-in-rate-limits.md) for choosing the value.
 
-| `NUM_PROXIES` | Address used                                                                 |
-| ------------- | ---------------------------------------------------------------------------- |
-| `0`           | The TCP peer (`REMOTE_ADDR`); the header is ignored                          |
-| `N` (1-10)    | The entry `N` places from the end, the one the outermost trusted proxy wrote |
-| unset         | Recorded address: the last entry. Throttles: the whole header, as DRF does   |
+| `NUM_PROXIES` | Address used                                                                     |
+| ------------- | -------------------------------------------------------------------------------- |
+| `0`           | The TCP peer (`REMOTE_ADDR`); the header is ignored                              |
+| `N` (1-10)    | The entry `N` places from the right; with fewer than `N` entries, the first one  |
+| unset         | Recorded address: the rightmost entry. Throttles: the whole header, as DRF does  |
 
-With `NUM_PROXIES` unset:
+- With `N` equal to the number of proxies that append, the selected entry is the
+  one the outermost of them wrote. With fewer entries in the header than `N`,
+  the first entry is used, as DRF does, and that entry may be one the client
+  wrote: `N` must match the chain.
+- With `NUM_PROXIES` unset, the **recorded address** (logs and records above)
+  is the rightmost entry, the one the proxy nearest the API appended. Behind
+  the bundled proxy alone that is the client; behind more proxies it is a
+  proxy's address.
+- With `NUM_PROXIES` unset, the **per-address throttles** keep DRF's key, the
+  whole header. A default proxy count would key every client behind an
+  unexpected extra proxy on that proxy and lock them out of sign-in together,
+  so none is assumed; production logs a `SECURITY:` warning at startup instead.
 
-- The **recorded address** (logs and records above) is the last entry, the one
-  the proxy nearest the API wrote. Behind the bundled proxy alone that is the
-  client; behind more proxies it is a proxy's address. It is never an entry to
-  the left of what that proxy wrote, so a client cannot choose it through the
-  header.
-- The **per-address throttles** keep DRF's key, the whole header. A default
-  proxy count would key every client behind an unexpected extra proxy on that
-  proxy and lock them out of sign-in together, so none is assumed; production
-  logs a `SECURITY:` warning at startup instead.
+### Deployment requirement
 
-The first entry of the header is never used: it is whatever the client sent.
+The API port must be reachable only through a proxy that appends the address
+of the connection it received to `X-Forwarded-For` (the bundled Caddy, the
+chart's Ingress or Gateway). Every entry, the rightmost included, is then
+written by a proxy, so with `NUM_PROXIES` matching the chain the recorded
+address (`last_login_ip`, `last_used_ip` and the rest) is not one the client
+chose. A client that can reach the API port directly writes the whole header
+itself and can set any of these addresses; the runner audit trail's
+`source_ip` is the only one it cannot.
 
-An entry that is not an IP address (empty, a host name, `unknown`, an address
-with a port) falls back to the TCP peer. When no address is valid at all, logs
-and records hold an empty value and the runner audit trail none; the request is
-never refused for it.
+### Addresses that are not plain
 
-A value too high for the real chain reads an entry the client wrote, so the
-client chooses its address again; too low reads a proxy's address.
+- An entry may carry a port, `203.0.113.7:443` or `[2001:db8::1]:443`; the
+  address is taken from it.
+- A client address is a plain IPv4 or IPv6 address: an IPv6 scope ID
+  (`fe80::1%eth0`) is dropped and an IPv4-mapped IPv6 address
+  (`::ffff:203.0.113.7`) is recorded as IPv4. An address is at most 39
+  characters, within every column that stores one.
+- When the selected entry is still not an address (empty, a host name,
+  `unknown`):
+  - the **recorded address** falls back to the TCP peer, and is empty when that
+    is not valid either; the request is never refused for it;
+  - a **throttle** keys on the trimmed entry itself (at most 64 characters),
+    never on the TCP peer. Behind a proxy the peer is the proxy, and keying on
+    it would put every client in one bucket.
+
 `NUM_PROXIES` must be empty or an integer from 0 to 10; anything else stops
 startup.
 
 ### Upgrading
 
-Logs and records used to hold the first entry of `X-Forwarded-For`. They now
-hold the entry `NUM_PROXIES` selects, or the last one when it is unset, so
-behind the bundled proxy alone they still show the client, and behind more
-proxies without `NUM_PROXIES` they show the nearest of those proxies. Set
-`NUM_PROXIES` to match the proxy chain to record client addresses. Addresses
-already stored are not changed.
+- Logs and records used to hold the first entry of `X-Forwarded-For`. They now
+  hold the entry `NUM_PROXIES` selects, or the rightmost one when it is unset,
+  so behind the bundled proxy alone they still show the client, and behind
+  more proxies without `NUM_PROXIES` they show the nearest of those proxies.
+  Set `NUM_PROXIES` to match the proxy chain to record client addresses.
+  Addresses already stored are not changed.
+- The runner audit trail keeps recording the TCP peer, as before.
+- The Content-Security-Policy report cap was keyed on the TCP peer, which
+  behind a proxy made it one cap for everyone. It is now per client address.
+  It does not use the throttle key, which with `NUM_PROXIES` unset is a header a
+  client could vary to lift the cap.

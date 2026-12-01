@@ -128,9 +128,12 @@ sign-ins anywhere lock everyone out of signing in for the rest of the minute. Th
 must see the real client address: with a layer-4 load balancer, use
 `externalTrafficPolicy: Local` or the PROXY protocol on the controller Service.
 The same value decides the client address the API records: request logs, the
-API activity log, session and last sign-in records, security key use and the
-runner audit trail. Unset, those record the last header entry, the controller's
-view; see
+API activity log, session and last sign-in records and security key use. The
+entry is chosen by its position counted from the right; unset, those record the
+rightmost entry, the controller's view. The runner audit trail records the
+connection's peer instead. The API Service is a ClusterIP Service: keep the API
+reachable only through the controller, which writes the entries the API reads.
+See
 [cross-origin-and-client-address.md](../cross-origin-and-client-address.md#the-client-address).
 
 The chart sets `CORS_ALLOWED_ORIGINS` for the API and the live server to the

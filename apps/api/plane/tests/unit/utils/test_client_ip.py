@@ -9,6 +9,8 @@ and every DRF throttle read the address through plane.utils.ip_address. The
 leftmost X-Forwarded-For entry, which the client writes, is never used.
 """
 
+import secrets
+
 import pytest
 from django.conf import settings
 from django.test import RequestFactory, override_settings
@@ -113,8 +115,9 @@ class TestMalformedValues:
             ",",
             f"{SPOOF},",
             f"{SPOOF}, not-an-ip",
-            f"{SPOOF}, 203.0.113.7:443",
             f"{SPOOF}, 999.1.1.1",
+            f"{SPOOF}, 203.0.113.7:99999999",
+            f"{SPOOF}, [2001:db8::1",
             f"{SPOOF}, unknown",
             f"{SPOOF}, " + "1" * 10000,
             "\x00",
@@ -125,10 +128,29 @@ class TestMalformedValues:
         with _num_proxies(num_proxies):
             assert get_client_ip(_request(header)) == PEER
 
-    @pytest.mark.parametrize("header", [f"{SPOOF}, nonsense", f"{SPOOF},,"])
-    def test_the_throttle_falls_back_to_the_peer_too(self, header):
+    @pytest.mark.parametrize(
+        "header, key",
+        [
+            (f"{SPOOF}, nonsense", "xff:nonsense"),
+            (f"{SPOOF}, unknown", "xff:unknown"),
+            (f"{SPOOF}, 999.1.1.1", "xff:999.1.1.1"),
+            (f"{SPOOF}, _hidden", "xff:_hidden"),
+            (f"{SPOOF}, not an\tip", "xff:notanip"),
+            (f"{SPOOF}, " + "x" * 5000, "xff:" + "x" * 64),
+        ],
+    )
+    def test_the_throttle_keys_on_the_entry_never_on_the_proxy(self, header, key):
+        # REMOTE_ADDR is the proxy here: falling back to it would put every
+        # client in one bucket.
         with _num_proxies(1):
-            assert throttle_ident(_request(header)) == PEER
+            ident = throttle_ident(_request(header))
+        assert ident == key
+        assert ident != PEER
+        assert len(ident) <= 68
+
+    def test_different_unparsable_entries_get_different_buckets(self):
+        with _num_proxies(1):
+            assert throttle_ident(_request("a, client-one")) != throttle_ident(_request("a, client-two"))
 
     def test_a_long_header_is_read_from_the_right(self):
         with _num_proxies(1):
@@ -147,6 +169,77 @@ class TestMalformedValues:
             request = _request(f"{SPOOF}, {CLIENT}")
             assert get_client_ip(request) == CLIENT
             assert throttle_ident(request) == f"{SPOOF},{CLIENT}"
+
+
+class TestEntriesWithAPort:
+    @pytest.mark.parametrize(
+        "entry, address",
+        [
+            ("203.0.113.7:443", "203.0.113.7"),
+            ("203.0.113.7:1", "203.0.113.7"),
+            ("[2001:db8::1]:8443", "2001:db8::1"),
+            ("[2001:DB8::1]", "2001:db8::1"),
+            (" [2001:db8::1]:8443 ", "2001:db8::1"),
+        ],
+    )
+    @pytest.mark.parametrize("num_proxies", [None, 1])
+    def test_the_address_is_taken_from_host_and_port(self, entry, address, num_proxies):
+        with _num_proxies(num_proxies):
+            request = _request(f"{SPOOF}, {entry}")
+            assert get_client_ip(request) == address
+            if num_proxies is not None:
+                assert throttle_ident(request) == address
+
+    @pytest.mark.parametrize("num_proxies", [1, 2])
+    def test_clients_behind_one_proxy_writing_ports_keep_their_own_buckets(self, num_proxies):
+        tail = ", 192.0.2.20" * (num_proxies - 1)
+        with _num_proxies(num_proxies):
+            first = throttle_ident(_request(f"203.0.113.7:50000{tail}"))
+            second = throttle_ident(_request(f"203.0.113.8:50001{tail}"))
+        assert {first, second} == {"203.0.113.7", "203.0.113.8"}
+        assert PEER not in {first, second}
+
+
+class TestPlainAddresses:
+    """A client address has no scope ID and fits the narrowest column (45)."""
+
+    @pytest.mark.parametrize(
+        "entry, address",
+        [
+            ("fe80::1%eth0", "fe80::1"),
+            ("[fe80::1%25eth0]:443", "fe80::1"),
+            ("fe80::1%" + "z" * 40, "fe80::1"),
+            ("::ffff:203.0.113.7", "203.0.113.7"),
+            ("[::ffff:203.0.113.7]:80", "203.0.113.7"),
+            ("0000:0000:0000:0000:0000:0000:0000:0001", "::1"),
+            ("2001:0db8:0000:0000:0000:ff00:0042:8329", "2001:db8::ff00:42:8329"),
+        ],
+    )
+    def test_scope_ids_are_dropped_and_mapped_addresses_become_ipv4(self, entry, address):
+        with _num_proxies(1):
+            assert get_client_ip(_request(f"{SPOOF}, {entry}")) == address
+            assert throttle_ident(_request(f"{SPOOF}, {entry}")) == address
+
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+            "1111:2222:3333:4444:5555:6666:7777:8888%" + "s" * 20,
+            "[1111:2222:3333:4444:5555:6666:7777:8888]:65535",
+            "255.255.255.255:65535",
+            "::ffff:255.255.255.255",
+        ],
+    )
+    def test_every_address_fits_the_narrowest_column(self, entry):
+        with _num_proxies(1):
+            address = get_client_ip(_request(f"{SPOOF}, {entry}"))
+        assert address
+        assert "%" not in address
+        assert len(address) <= 39 <= 45
+
+    def test_the_peer_is_plain_too(self):
+        with _num_proxies(0):
+            assert get_client_ip(_request(remote_addr="fe80::2%lo")) == "fe80::2"
 
 
 def _all_subclasses(cls):
@@ -176,12 +269,46 @@ class TestEveryThrottleAgrees:
 
 
 class TestRunnerAudit:
-    def test_the_audit_trail_records_the_shared_address(self):
-        with _num_proxies(1):
+    @pytest.mark.parametrize("num_proxies", [None, 0, 1, 2])
+    def test_the_audit_row_keeps_the_peer_no_header_can_change(self, num_proxies):
+        with _num_proxies(num_proxies):
+            context = audit_context_from_request(_request(f"{SPOOF}, {SPOOF}, {CLIENT}"))
+        assert context.source_ip == PEER
+
+    def test_the_derived_address_is_logged_with_the_request_id(self, caplog):
+        with _num_proxies(1), caplog.at_level("INFO", logger="plane.api"):
             context = audit_context_from_request(_request(f"{SPOOF}, {CLIENT}"))
-        assert context.source_ip == CLIENT
+        record = next(r for r in caplog.records if r.getMessage() == "runner audit request")
+        assert record.request_id == context.request_id
+        assert record.client_ip == CLIENT
+        assert record.source_ip == PEER
 
     def test_no_valid_address_records_none(self):
         with _num_proxies(0):
             context = audit_context_from_request(_request(remote_addr="not-an-ip"))
         assert context.source_ip is None
+
+
+class TestCspReportCap:
+    def test_the_cap_is_per_client_not_per_proxy(self, caplog):
+        from plane.web import views
+
+        first, second = (f"198.18.{secrets.randbelow(256)}.{index}" for index in (1, 2))
+
+        def report(address):
+            request = RequestFactory().post(
+                "/api/csp-report/",
+                '{"csp-report": {"effective-directive": "img-src"}}',
+                content_type="application/csp-report",
+                HTTP_X_FORWARDED_FOR=address,
+            )
+            request.META["REMOTE_ADDR"] = PEER
+            views.csp_report(request)
+
+        with _num_proxies(1), caplog.at_level("WARNING", logger="plane.security.csp"):
+            for _ in range(views.CSP_REPORT_PER_MINUTE + 5):
+                report(first)
+            # Another client behind the same proxy still has its own budget.
+            report(second)
+        logged = [record for record in caplog.records if record.name == "plane.security.csp"]
+        assert len(logged) == views.CSP_REPORT_PER_MINUTE + 1

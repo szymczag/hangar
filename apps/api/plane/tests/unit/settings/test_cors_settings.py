@@ -100,8 +100,9 @@ class TestEmptyInProduction:
             APP_BASE_URL="https://hangar.example.com",
             ADMIN_BASE_URL="https://admin.example.com:8443/god-mode/",
             SPACE_BASE_URL="https://boards.example.com",
-            LIVE_BASE_URL="https://hangar.example.com:443",
+            LIVE_BASE_URL="https://live.example.com",
         )
+        # The live server serves no page, so its URL is not an allowed origin.
         assert loaded["CORS_ALLOWED_ORIGINS"] == [
             "https://hangar.example.com",
             "https://admin.example.com:8443",
@@ -115,24 +116,38 @@ class TestEmptyInProduction:
         loaded = _settings("plane.settings.production", DEBUG="0", WEB_URL="https://hangar.example.com")
         assert not _allows(loaded, "http://localhost:3000")
 
-    def test_a_debug_value_production_does_not_treat_as_debug_leaves_no_localhost_rule(self):
-        loaded = _settings("plane.settings.production", DEBUG="2")
+    def test_only_live_base_url_allows_nothing(self):
+        assert _settings(LIVE_BASE_URL="https://live.example.com")["CORS_ALLOWED_ORIGINS"] == []
+
+
+class TestOnlyLocalSettingsUseAPattern:
+    @pytest.mark.parametrize("module", ["plane.settings.common", "plane.settings.production"])
+    @pytest.mark.parametrize("debug", [None, "0", "1", "2"])
+    @pytest.mark.parametrize("origins", [None, "", "https://hangar.example.com"])
+    def test_no_pattern_outside_local_settings(self, module, debug, origins):
+        loaded = _settings(module, DEBUG=debug, CORS_ALLOWED_ORIGINS=origins)
         assert loaded["CORS_ALLOWED_ORIGIN_REGEXES"] == []
+        assert not _allows(loaded, "http://localhost:3000")
 
 
 class TestDebug:
-    @pytest.mark.parametrize(
-        "module, debug",
-        [("plane.settings.common", "1"), ("plane.settings.production", "1"), ("plane.settings.local", None)],
-    )
-    def test_localhost_on_any_port_is_allowed_without_a_list(self, module, debug):
-        loaded = _settings(module, DEBUG=debug)
+    def test_local_settings_allow_localhost_on_any_port_without_a_list(self):
+        loaded = _settings("plane.settings.local", DEBUG=None)
         assert loaded["CORS_ALLOWED_ORIGIN_REGEXES"] == LOCALHOST
         for origin in ("http://localhost:3000", "http://127.0.0.1:3001", "https://localhost", "http://[::1]:3002"):
             assert _allows(loaded, origin), origin
-        for origin in ("http://localhost.example.com", "http://evil.localhost", "http://localhost:3000.example"):
-            assert not _allows(loaded, origin), origin
+        for origin in (
+            "http://localhost.example.com",
+            "http://evil.localhost",
+            "http://localhost:3000.example",
+            "http://localhost:3000\n",
+            "http://localhost\n",
+        ):
+            assert not _allows(loaded, origin), repr(origin)
         assert loaded["CSRF_TRUSTED_ORIGINS"] == []
+
+    def test_the_pattern_is_anchored_with_backslash_z(self):
+        assert all(pattern.startswith("^") and pattern.endswith("\\Z") for pattern in LOCALHOST)
 
     def test_an_explicit_list_replaces_the_localhost_rule(self):
         loaded = _settings("plane.settings.local", CORS_ALLOWED_ORIGINS="http://localhost:3000")
@@ -173,6 +188,10 @@ class TestValidEntries:
             ("http://plane_api:8000", "http://plane_api:8000"),
             ("http://vr-edge", "http://vr-edge"),
             ("http://[::1]", "http://[::1]"),
+            ("http://[2001:DB8:0:0::1]:8080", "http://[2001:db8::1]:8080"),
+            ("http://192.0.2.10", "http://192.0.2.10"),
+            ("http://hangar.example.com:080", "http://hangar.example.com"),
+            ("https://hangar.example.com.", "https://hangar.example.com."),
         ],
     )
     def test_canonical_origin(self, value, expected):
@@ -201,6 +220,16 @@ INVALID = [
     "http://${APP_DOMAIN}",
     "https://hangar example.com",
     "https://[not-ipv6]",
+    # Forms a browser serialises differently from the entry.
+    "http://[fe80::1%25eth0]",
+    "http://[fe80::1%eth0]:3000",
+    "http://[::ffff:192.0.2.10]",
+    "http://[::ffff:c000:20a]",
+    "http://127.1",
+    "http://0x7f.0.0.1",
+    "http://0177.0.0.1",
+    "http://192.0.2.010",
+    "http://example.123",
 ]
 
 
@@ -231,3 +260,60 @@ class TestInvalidEntries:
     def test_an_invalid_instance_url_is_skipped_not_derived(self):
         loaded = _settings(WEB_URL="not a url", ADMIN_BASE_URL="ftp://files.example.com")
         assert loaded["CORS_ALLOWED_ORIGINS"] == []
+
+
+class TestBundledDeploymentValues:
+    """Each value a bundled deployment writes parses unchanged (FORK.md row 226).
+
+    The templates are pinned in .github/scripts/tests/test_cors_deployment_values.py:
+    AIO deployments/aio/community/start.sh writes ``http://$DOMAIN_NAME,https://$DOMAIN_NAME``,
+    Compose and Swarm deployments/cli/community/variables.env ``http://${APP_DOMAIN}``,
+    and Helm charts/hangar/templates/_helpers.tpl ``publicOrigin`` ``<scheme>://<host>``.
+    """
+
+    @pytest.fixture
+    def parse(self, monkeypatch):
+        def _parse(value):
+            monkeypatch.setenv("CORS_ALLOWED_ORIGINS", value)
+            return common._origin_list_setting("CORS_ALLOWED_ORIGINS")
+
+        return _parse
+
+    @pytest.mark.parametrize(
+        "domain_name",
+        [
+            "localhost",
+            "hangar.example.com",
+            "hangar.example.com:8080",
+            "192.0.2.10",
+            "192.0.2.10:8080",
+            "hangar.example.com.",
+        ],
+    )
+    def test_all_in_one(self, parse, domain_name):
+        value = f"http://{domain_name},https://{domain_name}"
+        assert parse(value) == [f"http://{domain_name}", f"https://{domain_name}"]
+
+    @pytest.mark.parametrize("app_domain", ["localhost", "hangar.example.com", "192.0.2.10"])
+    def test_compose_and_swarm(self, parse, app_domain):
+        assert parse(f"http://{app_domain}") == [f"http://{app_domain}"]
+
+    @pytest.mark.parametrize("scheme", ["https", "http"])
+    @pytest.mark.parametrize("host", ["hangar.example.com", "hangar-01.internal.example", "192.0.2.10"])
+    def test_helm_public_origin(self, parse, scheme, host):
+        assert parse(f"{scheme}://{host}") == [f"{scheme}://{host}"]
+
+    def test_helm_host_in_capitals_is_lowercased_as_the_browser_sends_it(self, parse):
+        assert parse("https://Hangar.Example.COM") == ["https://hangar.example.com"]
+
+    def test_the_variables_env_template_uninterpolated_is_refused(self, parse):
+        with pytest.raises(Exception, match="CORS_ALLOWED_ORIGINS entry 1"):
+            parse("http://${APP_DOMAIN}")
+
+    @pytest.mark.parametrize("value", ["http://vr-edge,http://localhost:8100", "http://vr-edge"])
+    def test_visual_regression_stack(self, parse, value):
+        assert parse(value) == value.split(",")
+
+    def test_development_env_example(self, parse):
+        value = "http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:3100"
+        assert parse(value) == value.split(",")
