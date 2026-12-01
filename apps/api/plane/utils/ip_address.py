@@ -215,15 +215,24 @@ def validate_url(url, allowed_ips=None, allowed_hosts=None):
 #   sign-in budget among them (FORK.md row 220); production logs a SECURITY
 #   warning for this case.
 #
-# Whatever a proxy that appends wrote is only as trustworthy as that proxy: an
-# API port reachable without such a proxy lets the client write every entry.
+# Only the rightmost entries, one per proxy that appends, come from
+# infrastructure; everything to their left is what the client sent, because a
+# proxy that appends keeps the entries it received. An API port reachable
+# without such a proxy lets the client write every entry.
 #
-# An entry may carry a port (``ip:port``, ``[v6]:port``); the address is taken
-# from it. A recorded address is a plain IPv4 or IPv6 address (no scope ID, an
-# IPv4-mapped IPv6 address as IPv4), at most 39 characters, so it fits every
-# column that stores one. When the chosen entry is not an address, a recorded
-# address falls back to REMOTE_ADDR, but a throttle key never does: behind a
-# proxy that would put every client in the proxy's one bucket.
+# An entry may carry a port (``ip:port``, ``[v6]:port``, port 1 to 65535);
+# brackets enclose only an IPv6 address. A recorded address is a plain IPv4 or
+# IPv6 address (no scope ID, an IPv4-mapped IPv6 address as IPv4), at most 39
+# characters, so it fits every column that stores one. When the chosen entry is
+# not an address, a recorded address falls back to REMOTE_ADDR, but a throttle
+# key never does: behind a proxy that would put every client in the proxy's
+# one bucket.
+#
+# Fork (see FORK.md row 227): every value read from the request is cut to a
+# fixed length before any per-character work, and a per-address budget key
+# (every throttle, the CSP report cap) names an IPv6 client by its
+# THROTTLE_IPV6_PREFIX network (default /64); IPv4 stays per address. Recorded
+# addresses keep the full address.
 
 # NUM_PROXIES is at most 10, so the eleven rightmost entries are all that can
 # ever be read; a long header is not split in full.
@@ -233,27 +242,42 @@ _MAX_THROTTLE_ENTRY_LENGTH = 64
 # The longest entry parsed as an address: a bracketed IPv6 address with a
 # scope ID and a port is well within it.
 _MAX_ADDRESS_ENTRY_LENGTH = 64
+# The longest raw value (an entry with surrounding whitespace, or REMOTE_ADDR)
+# looked at in any way; anything longer is not an address.
+_MAX_RAW_ENTRY_LENGTH = _MAX_ADDRESS_ENTRY_LENGTH * 4
+# The part of X-Forwarded-For that is read: its rightmost characters, enough
+# for the eleven readable entries at their longest raw length. Proxies append
+# on the right, so cutting from the left never drops an entry a proxy wrote.
+_MAX_FORWARDED_HEADER_LENGTH = _MAX_FORWARDED_ENTRIES * (_MAX_RAW_ENTRY_LENGTH + 1)
+# The IPv6 prefix a per-address budget is keyed on when the setting is absent
+# or invalid; settings/common.py refuses an invalid THROTTLE_IPV6_PREFIX.
+_DEFAULT_THROTTLE_IPV6_PREFIX = 64
+_MIN_THROTTLE_IPV6_PREFIX = 48
+# The throttle key when X-Forwarded-For is present but its readable part is
+# blank: a fixed token, never REMOTE_ADDR (behind a proxy, the proxy's address).
+_BLANK_FORWARDED_KEY = "xff:"
 
 
 def _is_port(value):
-    return 1 <= len(value) <= 5 and value.isascii() and value.isdigit()
+    return 1 <= len(value) <= 5 and value.isascii() and value.isdigit() and 1 <= int(value) <= 65535
 
 
 def _host_part(candidate):
-    """The address part of ``addr``, ``addr:port``, ``[v6]`` or ``[v6]:port``, or None.
+    """The address part of ``addr``, ``addr:port``, ``[v6]`` or ``[v6]:port``.
 
-    Plain string operations, no regular expression: the input is bounded by
-    the caller and parsed in one pass.
+    Returns ``(host, bracketed)``, or ``(None, False)`` when the form is not
+    one of these. Plain string operations, no regular expression: the input is
+    bounded by the caller and parsed in one pass.
     """
     if candidate.startswith("["):
         inner, closed, rest = candidate[1:].partition("]")
         if not closed or (rest and not (rest[:1] == ":" and _is_port(rest[1:]))):
-            return None
-        return inner
+            return None, False
+        return inner, True
     if candidate.count(":") == 1:
         host, _, port = candidate.partition(":")
-        return host if _is_port(port) else None
-    return candidate
+        return (host, False) if _is_port(port) else (None, False)
+    return candidate, False
 
 
 def _ip_or_empty(value):
@@ -264,18 +288,20 @@ def _ip_or_empty(value):
     """
     if not isinstance(value, str):
         return ""
-    if not value or len(value) > _MAX_ADDRESS_ENTRY_LENGTH * 4:
+    if not value or len(value) > _MAX_RAW_ENTRY_LENGTH:
         return ""
     candidate = value.strip()
     if not candidate or len(candidate) > _MAX_ADDRESS_ENTRY_LENGTH:
         return ""
-    candidate = _host_part(candidate)
+    candidate, bracketed = _host_part(candidate)
     if not candidate:
         return ""
     candidate = candidate.partition("%")[0]
     try:
         address = ipaddress.ip_address(candidate)
     except ValueError:
+        return ""
+    if bracketed and address.version != 6:
         return ""
     if address.version == 6 and address.ipv4_mapped is not None:
         address = address.ipv4_mapped
@@ -295,6 +321,25 @@ def _num_proxies():
     return value
 
 
+def _throttle_ipv6_prefix():
+    """The validated THROTTLE_IPV6_PREFIX (an int from 48 to 128), else 64."""
+    from django.conf import settings
+
+    value = getattr(settings, "THROTTLE_IPV6_PREFIX", _DEFAULT_THROTTLE_IPV6_PREFIX)
+    if isinstance(value, bool) or not isinstance(value, int) or not _MIN_THROTTLE_IPV6_PREFIX <= value <= 128:
+        # settings/common.py refuses anything else at startup.
+        return _DEFAULT_THROTTLE_IPV6_PREFIX
+    return value
+
+
+def _forwarded_header(request):
+    """X-Forwarded-For cut to its rightmost characters ("" when empty), or None when absent."""
+    forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
+    if not isinstance(forwarded_for, str):
+        return None
+    return forwarded_for[-_MAX_FORWARDED_HEADER_LENGTH:]
+
+
 def _forwarded_entry(forwarded_for, from_right):
     """The entry ``from_right`` places from the end of the header (1 = last).
 
@@ -306,10 +351,9 @@ def _forwarded_entry(forwarded_for, from_right):
 
 def _selected_entry(request):
     """The header entry NUM_PROXIES selects, or None when the peer is used instead."""
-    meta = request.META
-    forwarded_for = meta.get("HTTP_X_FORWARDED_FOR")
+    forwarded_for = _forwarded_header(request)
     num_proxies = _num_proxies()
-    if num_proxies == 0 or not isinstance(forwarded_for, str) or not forwarded_for.strip():
+    if num_proxies == 0 or forwarded_for is None or not forwarded_for.strip():
         return None
     return _forwarded_entry(forwarded_for, num_proxies if num_proxies is not None else 1)
 
@@ -333,29 +377,60 @@ def get_peer_ip(request):
     return _ip_or_empty(request.META.get("REMOTE_ADDR"))
 
 
+def budget_address_key(address):
+    """The per-address budget key for a client address, or "" when it is not one.
+
+    IPv4 (an IPv4-mapped IPv6 address included) is keyed per address. IPv6 is
+    keyed on its THROTTLE_IPV6_PREFIX network, written ``<network>/<length>``,
+    because one client usually holds a whole /64. A Teredo address
+    (2001::/32) is keyed on all 128 bits: its upper 64 bits name the Teredo
+    server, shared by every client of that server. Only for budget keys: a
+    recorded address keeps the full address from get_client_ip.
+    """
+    address = _ip_or_empty(address)
+    if not address:
+        return ""
+    parsed = ipaddress.ip_address(address)
+    if parsed.version == 4:
+        return address
+    prefix = 128 if parsed.teredo is not None else _throttle_ipv6_prefix()
+    return ipaddress.ip_network((parsed, prefix), strict=False).compressed
+
+
+def _peer_throttle_ident(request):
+    """The throttle key for the TCP peer: its budget key, else REMOTE_ADDR as given."""
+    return budget_address_key(request.META.get("REMOTE_ADDR")) or request.META.get("REMOTE_ADDR") or ""
+
+
 def throttle_ident(request):
     """The key every DRF throttle uses for the client address.
 
-    NUM_PROXIES unset: DRF's own key, the whole X-Forwarded-For header without
-    whitespace. Set: the selected entry's address; when that entry is not an
-    address, the trimmed entry itself (bounded), never REMOTE_ADDR, which
-    behind a proxy is the proxy's address shared by every client. Without the
-    header, or with NUM_PROXIES 0, REMOTE_ADDR as in DRF.
+    Without the header, or with NUM_PROXIES 0, REMOTE_ADDR's budget key. With
+    the header present but its readable part blank, the fixed key ``xff:``.
+    Otherwise, NUM_PROXIES unset: DRF's own key, the whole X-Forwarded-For
+    header (its readable rightmost part) without whitespace. Set: the selected
+    entry's budget key (an IPv6 address by its prefix); when that entry is not
+    an address, the trimmed entry itself (bounded). Never REMOTE_ADDR while the
+    header is read: behind a proxy that is the proxy's address, shared by
+    every client.
     """
-    if _num_proxies() is None:
-        forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-        if isinstance(forwarded_for, str) and forwarded_for.strip():
-            return "".join(forwarded_for.split())
-        return request.META.get("REMOTE_ADDR") or ""
-    entry = _selected_entry(request)
-    if entry is None:
-        return get_peer_ip(request) or request.META.get("REMOTE_ADDR") or ""
-    address = _ip_or_empty(entry)
+    num_proxies = _num_proxies()
+    forwarded_for = _forwarded_header(request)
+    if num_proxies == 0 or forwarded_for is None:
+        return _peer_throttle_ident(request)
+    if not forwarded_for.strip():
+        return _BLANK_FORWARDED_KEY
+    if num_proxies is None:
+        return "".join(forwarded_for.split())
+    entry = _forwarded_entry(forwarded_for, num_proxies)
+    address = budget_address_key(entry)
     if address:
         return address
     # Not an address: key on what the trusted proxy wrote, made safe for a
-    # cache key (printable, no whitespace, bounded).
-    unparsed = "".join(character for character in entry if character.isprintable() and not character.isspace())
+    # cache key (printable, no whitespace, bounded). The entry is cut before
+    # it is filtered.
+    bounded = entry[:_MAX_RAW_ENTRY_LENGTH]
+    unparsed = "".join(character for character in bounded if character.isprintable() and not character.isspace())
     return "xff:" + unparsed[:_MAX_THROTTLE_ENTRY_LENGTH]
 
 

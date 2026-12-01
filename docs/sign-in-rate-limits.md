@@ -42,10 +42,20 @@ When the production settings load with `NUM_PROXIES` unset, the API logs a
 `SECURITY:` warning at startup that names this exposure and points here.
 Nothing else changes: the warning is informational.
 
+Only the rightmost entries of `X-Forwarded-For`, one per proxy that appends,
+come from your proxies. The bundled proxy keeps the entries the client sent and
+appends to them, so everything left of those entries is what the client sent.
+
 The logs and sign-in records read the client address with the same
 `NUM_PROXIES`, by position counted from the right; unset, they record the
 rightmost entry. With `NUM_PROXIES` set, a throttle never falls back to the
-connection's peer address when the selected entry is not an address. See
+connection's peer address when the selected entry is not an address.
+
+The per-address limits key an IPv6 client on its /64 (`THROTTLE_IPV6_PREFIX`,
+48 to 128), so every address in one /64 shares one budget; IPv4 is keyed per
+address, and a Teredo address (`2001::/32`) on all 128 bits. Every bit below 64
+widens the set of users one client can lock out; a longer prefix is the safe
+direction. The account budgets are not affected. See
 [cross-origin-and-client-address.md](cross-origin-and-client-address.md#the-client-address).
 
 ## Which routes spend which budget
