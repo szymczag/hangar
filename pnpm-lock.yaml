@@ -472,8 +472,8 @@ catalogs:
       specifier: ^3.17.0
       version: 3.17.0
     ws:
-      specifier: 8.21.0
-      version: 8.21.0
+      specifier: 8.23.0
+      version: 8.23.0
     y-indexeddb:
       specifier: ^9.0.12
       version: 9.0.12
@@ -800,7 +800,7 @@ importers:
         version: 14.0.0
       ws:
         specifier: 'catalog:'
-        version: 8.21.0
+        version: 8.23.0
       y-protocols:
         specifier: 'catalog:'
         version: 1.0.6(yjs@13.6.27)
@@ -8093,6 +8093,18 @@ packages:
       utf-8-validate:
         optional: true
 
+  ws@8.23.0:
+    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   xml-name-validator@5.0.0:
     resolution: {integrity: sha512-EvGK8EJ3DhaHfbRlETOWAS5pO9MZITeauHKJyb8wyajUfQUenkIg2MvLDTZ4T/TgIcm3HU0TFBgWWboAZ30UHg==}
     engines: {node: '>=18'}
@@ -14256,6 +14268,8 @@ snapshots:
   ws@7.5.11: {}
 
   ws@8.21.0: {}
+
+  ws@8.23.0: {}
 
   xml-name-validator@5.0.0: {}
 
