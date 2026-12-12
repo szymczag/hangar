@@ -58,6 +58,18 @@ describe("FileService legacy editor assets", () => {
     expect(spies.post).toHaveBeenCalledWith(`/api/workspaces/file-assets/${WORKSPACE_ID}/${LEGACY_KEY}/restore/`);
   });
 
+  it("deletes only an asset id", async () => {
+    const service = new FileService();
+    const spies = requests(service);
+
+    await expect(service.deleteWorkspaceAsset("ws", "../../users/me")).rejects.toThrow("Invalid asset id");
+    await expect(service.deleteUserAsset("..")).rejects.toThrow("Invalid asset id");
+    expect(spies.delete).not.toHaveBeenCalled();
+
+    await service.deleteWorkspaceAsset("ws", WORKSPACE_ID);
+    expect(spies.delete).toHaveBeenCalledWith(`/api/assets/v2/workspaces/ws/${WORKSPACE_ID}/`);
+  });
+
   it("checks only an asset id", async () => {
     const service = new FileService();
     const spies = requests(service);
@@ -70,7 +82,8 @@ describe("FileService legacy editor assets", () => {
   });
 });
 
-// @plane/services cannot depend on @plane/utils, so each keeps a copy of the parser. They must not drift.
+// @plane/services cannot depend on @plane/utils, so each keeps a copy of the parser and of
+// isAssetId. They must not drift.
 describe("getAssetIdFromUrl copies", () => {
   const source = (path: string) => {
     const text = readFileSync(new URL(path, import.meta.url), "utf8");
@@ -85,5 +98,20 @@ describe("getAssetIdFromUrl copies", () => {
 
   it.each([LEGACY_SRC, `${LEGACY_SRC}/`, ...CRAFTED_SRCS])("agree on %j", (src) => {
     expect(servicesGetAssetIdFromUrl(src)).toBe(utilsGetAssetIdFromUrl(src));
+  });
+});
+
+describe("isAssetId copies", () => {
+  const source = (path: string) => {
+    const text = readFileSync(new URL(path, import.meta.url), "utf8");
+    return [/\nconst ASSET_ID_REGEX = .*\n/, /\nexport const isAssetId = .*\n/].map(
+      (pattern) => pattern.exec(text)?.[0]
+    );
+  };
+
+  it("are the same code", () => {
+    const utilsCopy = source("../../../packages/utils/src/asset-id.ts");
+    expect(utilsCopy.every(Boolean)).toBe(true);
+    expect(source("../../../packages/services/src/file/asset-id.ts")).toEqual(utilsCopy);
   });
 });

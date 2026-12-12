@@ -10,6 +10,7 @@ import { API_BASE_URL } from "@plane/constants";
 import type { TFileEntityInfo, TFileSignedURLResponse } from "@plane/types";
 import { FileUploadService } from "./file-upload.service";
 // helpers
+import { isAssetId } from "./asset-id";
 import { FileService } from "./file.service";
 import { generateFileUploadPayload, getAssetIdFromUrl, getFileMetaDataForUpload } from "./helper";
 
@@ -42,6 +43,7 @@ export class SitesFileService extends FileService {
    * @throws {Error} If the request fails
    */
   private async updateAssetUploadStatus(anchor: string, assetId: string): Promise<void> {
+    if (!isAssetId(assetId)) throw new Error("Invalid asset id");
     return this.patch(`/api/public/assets/v2/anchor/${anchor}/${assetId}/`)
       .then((response) => response?.data)
       .catch((error) => {
@@ -107,6 +109,7 @@ export class SitesFileService extends FileService {
   async restoreNewAsset(anchor: string, src: string): Promise<void> {
     // remove the last slash and get the asset id
     const assetId = getAssetIdFromUrl(src);
+    if (!isAssetId(assetId)) throw new Error("Invalid asset id");
     return this.post(`/api/public/assets/v2/anchor/${anchor}/restore/${assetId}/`)
       .then((response) => response?.data)
       .catch((error) => {
