@@ -17,7 +17,7 @@ work item in the project. Now:
 - admins, members and guests in a project with "Guest access" on see what they
   saw before.
 
-The sub-work item list now accepts `group_by` only for assignees, state, state
+The sub-work item list of the web app's API now accepts `group_by` only for assignees, state, state
 group, priority, cycle, work item type, estimate point and creator
 (`assignees__ids`, `state_id`, `state_group`, `priority`, `cycle_id`,
 `type_id`, `estimate_point`, `created_by`). Any other value answers 400.
@@ -69,7 +69,7 @@ leaves out `user_data.email` when a workspace guest views another member.
 Every caller still gets their own email address.
 
 **Behaviour change: the connected-accounts API returns no provider tokens.**
-`/api/users/me/accounts/`, list and detail, now returns an explicit set of
+The web app's `/api/users/me/accounts/`, list and detail, now returns an explicit set of
 fields: `id`, `provider`, `provider_account_id`, `last_connected_at`,
 `access_token_expired_at`, `refresh_token_expired_at`, `created_at` and
 `updated_at`, all read-only. The provider's access, refresh and id tokens, the
@@ -117,19 +117,24 @@ These clear the findings that the image scan reported for the `0.9.0` images.
 
 **Upgrade notes.** Read these before you upgrade from `0.9.0`:
 
-1. **v1 API clients see these changes.**
-   - An API key of a workspace guest no longer gets `email` from the project
-     member endpoints, and a guest no longer gets other members' email from
-     the workspace user profile. Clients that read the field must treat it as
-     optional.
-   - Removed project members no longer appear in the project member list,
-     and their member detail answers 404, for every caller.
-   - A workspace guest's API key no longer lists public projects the guest
+1. **API clients see these changes.** In the public v1 API (`/api/v1/`,
+   used with API keys):
+   - a workspace guest's API key no longer gets `email` from the project
+     member endpoints. Clients that read the field must treat it as optional;
+   - removed project members no longer appear in the project member list, and
+     their member detail answers 404, for every caller;
+   - a workspace guest's API key no longer lists public projects the guest
      does not belong to, and their detail answers 404.
+
+   In the web app's own API (`/api/`, used with a session), which the web app
+   already handles:
+   - a workspace guest no longer gets other members' email from the workspace
+     user profile;
    - `/api/users/me/accounts/` no longer returns tokens, provider metadata,
-     the identity link or `user`.
-   - The sub-work item list answers 400 for a `group_by` outside the list
+     the identity link or `user`;
+   - the sub-work item list answers 400 for a `group_by` outside the list
      above. The web app uses only those values.
+
 2. **The `api` image runs Django 5.2.20** instead of 5.2.17. No setting
    changes. The cached time zone list is rebuilt once after the upgrade.
 3. **The `proxy` image is rebuilt** with the raised `compress` module, and the
@@ -165,8 +170,9 @@ each names (`SCRIPT_RELEASE`), which the release workflow writes into them.
 The in-app release notes in the web app name this release.
 
 Before you upgrade, check any client that uses the v1 API with a guest's API
-key, reads removed project members, or reads `/api/users/me/accounts/`,
-against the first upgrade note.
+key or reads removed project members, and any script that calls the web app's
+API for connected accounts, the user profile or sub-work items, against the
+first upgrade note.
 
 Upgrade from `0.9.0`. This is a release candidate, so the installers do not
 pick it on their own, and the `0.9.0` script refuses a newer release than its
