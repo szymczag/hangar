@@ -26,6 +26,8 @@ re-validating and re-pinning every hop.
 
 # Python imports
 import ipaddress
+import socket
+import threading
 import time
 from urllib.parse import unquote, urljoin, urlsplit
 
@@ -273,25 +275,62 @@ def pinned_fetch_following_redirects(
         current_url = urljoin(current_url, location)
 
 
+def _response_socket(response):
+    """The socket under a streamed ``requests`` response, or None if it cannot be found."""
+    connection = getattr(getattr(response, "raw", None), "_connection", None)
+    return getattr(connection, "sock", None)
+
+
 def read_capped_body(response, max_bytes, max_seconds):
     """
     Read the body of a response fetched with ``stream=True`` and close it,
     stopping once the body exceeds ``max_bytes`` or ``max_seconds`` have passed,
-    so what is held in memory does not depend on the remote server.
+    so neither what is held in memory nor how long the read takes depends on the
+    remote server.
 
     ``iter_content`` decodes ``Content-Encoding``, so the cap counts bytes after
     decompression. Returns ``(content, truncated)``; ``content`` is at most
     ``max_bytes`` long. The response is closed on every path.
+
+    The time limit is a wall-clock deadline for the whole read. Checking it
+    between chunks alone is not enough: a chunk is only complete once 8 KiB have
+    arrived, and the request's read timeout bounds each socket read, not the
+    chunk, so a server sending a byte just inside the timeout would hold the
+    read far beyond the limit. A timer therefore shuts the socket down at the
+    deadline, which ends a blocked read at once. The connect and header phases
+    happen before this function runs; the calling Celery task's time limit
+    bounds those.
     """
     deadline = time.monotonic() + max_seconds
     content = bytearray()
+    timed_out = threading.Event()
+    sock = _response_socket(response)
+
+    def _abort():
+        timed_out.set()
+        if sock is not None:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    timer = threading.Timer(max_seconds, _abort)
+    timer.daemon = True
+    timer.start()
     try:
-        # The time limit is checked between chunks, so it is approximate; each
-        # socket read is still bounded by the request's own read timeout.
         for chunk in response.iter_content(chunk_size=8192):
             content += chunk
-            if len(content) > max_bytes or time.monotonic() > deadline:
+            if len(content) > max_bytes or timed_out.is_set() or time.monotonic() > deadline:
                 return bytes(content[:max_bytes]), True
+        if timed_out.is_set():
+            # The shutdown ended the stream early; the body is incomplete.
+            return bytes(content[:max_bytes]), True
         return bytes(content), False
+    except Exception:
+        if timed_out.is_set():
+            # Whatever the interrupted read raised, the cause is the deadline.
+            return bytes(content[:max_bytes]), True
+        raise
     finally:
+        timer.cancel()
         response.close()

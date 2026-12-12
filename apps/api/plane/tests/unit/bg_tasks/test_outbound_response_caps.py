@@ -10,12 +10,20 @@ counted after decompression, and always close the response.
   response, otherwise the default icon is used.
 - Webhook delivery: the webhook log keeps at most 10 KB of the response body;
   retry behaviour is unchanged.
+- A read is bounded by wall-clock time whatever the server's pacing: a server
+  that drips bytes just inside the read timeout is cut off at the deadline, and
+  the Celery tasks carry soft and hard time limits for the connect and header
+  phases. A crawl that hits its soft limit stores the default title and icon; a
+  delivery that hits it is logged and retried like any transport failure.
 - Streaming does not bypass the SSRF checks: every redirect hop is still
   validated, and a hop that is not followed is closed.
 """
 
 import base64
 import io
+import socket
+import threading
+import time
 import tracemalloc
 import zlib
 from unittest.mock import MagicMock, patch
@@ -23,11 +31,23 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 import urllib3
+from celery.exceptions import SoftTimeLimitExceeded
 from requests.structures import CaseInsensitiveDict
 
 from plane.bgtasks import webhook_task, work_item_link_task
-from plane.bgtasks.webhook_task import MAX_WEBHOOK_RESPONSE_BYTES, webhook_send_task
+from plane.bgtasks.webhook_task import (
+    MAX_WEBHOOK_RESPONSE_BYTES,
+    MAX_WEBHOOK_RESPONSE_SECONDS,
+    WEBHOOK_SOFT_TIME_LIMIT,
+    WEBHOOK_TIME_LIMIT,
+    webhook_send_task,
+)
 from plane.bgtasks.work_item_link_task import (
+    CRAWL_SOFT_TIME_LIMIT,
+    CRAWL_TIME_LIMIT,
+    MAX_BODY_READ_SECONDS,
+    MAX_REDIRECTS,
+    crawl_work_item_link_title,
     DEFAULT_FAVICON,
     MAX_FAVICON_BYTES,
     MAX_TITLE_HTML_BYTES,
@@ -46,18 +66,19 @@ class FakeResponse:
     """A streamed response that records how much of its body was read and
     whether it was closed. ``fail_after`` raises a transport error mid-stream."""
 
-    def __init__(self, body, headers=None, status_code=200, fail_after=None):
+    def __init__(self, body, headers=None, status_code=200, fail_after=None, fail_with=None):
         self.body = body
         self.headers = CaseInsensitiveDict(headers or {})
         self.status_code = status_code
         self.bytes_read = 0
         self.closed = False
         self.fail_after = fail_after
+        self.fail_with = fail_with or requests.exceptions.ChunkedEncodingError("connection broken")
 
     def iter_content(self, chunk_size):
         for start in range(0, len(self.body), chunk_size):
             if self.fail_after is not None and self.bytes_read >= self.fail_after:
-                raise requests.exceptions.ChunkedEncodingError("connection broken")
+                raise self.fail_with
             chunk = self.body[start : start + chunk_size]
             self.bytes_read += len(chunk)
             yield chunk
@@ -337,3 +358,151 @@ class TestWebhookResponseBodyCap:
     def test_rejected_url_is_still_not_retried(self, workspace):
         _, log = self._deliver(workspace, {"side_effect": ValueError("blocked")})
         assert log.response_status == "400"
+
+
+# Response bodies a slow-drip server sends one byte at a time after its headers.
+_DRIP_BODIES = {
+    "content-length": (b"Content-Length: 10000000\r\n", b"x"),
+    "chunked": (b"Transfer-Encoding: chunked\r\n", b"1\r\nx\r\n"),
+    # A gzip header followed by empty stored deflate blocks: the stream never
+    # decodes to a byte, so a reader waiting for decoded output never returns.
+    "gzip-no-output": (
+        b"Content-Encoding: gzip\r\nContent-Length: 10000000\r\n",
+        b"\x00\x00\x00\xff\xff",
+    ),
+}
+_GZIP_HEADER = b"\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\xff"
+
+
+class SlowDripServer:
+    """A real HTTP server on loopback that sends its headers at once and then the
+    body one byte every ``interval`` seconds, always inside the client's read
+    timeout, until the client goes away."""
+
+    def __init__(self, kind, interval=0.02):
+        self.headers, self.unit = _DRIP_BODIES[kind]
+        self.prefix = _GZIP_HEADER if kind == "gzip-no-output" else b""
+        self.interval = interval
+        self.listener = socket.create_server(("127.0.0.1", 0))
+        self.stopped = threading.Event()
+        self.thread = threading.Thread(target=self._serve, daemon=True)
+
+    @property
+    def url(self):
+        return f"http://127.0.0.1:{self.listener.getsockname()[1]}/"
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.stopped.set()
+        self.listener.close()
+        self.thread.join(timeout=5)
+
+    def _serve(self):
+        try:
+            conn, _ = self.listener.accept()
+        except OSError:
+            return
+        with conn:
+            conn.recv(65536)
+            try:
+                conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n" + self.headers + b"\r\n")
+                for byte in self.prefix:
+                    conn.sendall(bytes([byte]))
+                while not self.stopped.is_set():
+                    for byte in self.unit:
+                        conn.sendall(bytes([byte]))
+                        time.sleep(self.interval)
+            except OSError:
+                return
+
+
+def _read_in_thread(url, max_seconds, wait):
+    """Read ``url`` through read_capped_body in a thread; return (result, elapsed),
+    or (None, None) if it is still reading after ``wait`` seconds."""
+    outcome = {}
+
+    def run():
+        response = requests.get(url, stream=True, timeout=1)
+        start = time.monotonic()
+        outcome["result"] = read_capped_body(response, max_bytes=MAX_TITLE_HTML_BYTES, max_seconds=max_seconds)
+        outcome["elapsed"] = time.monotonic() - start
+
+    reader = threading.Thread(target=run, daemon=True)
+    reader.start()
+    reader.join(timeout=wait)
+    if reader.is_alive():
+        return None, None
+    return outcome["result"], outcome["elapsed"]
+
+
+@pytest.mark.unit
+class TestWallClockBound:
+    @pytest.mark.parametrize("kind", sorted(_DRIP_BODIES))
+    def test_slow_drip_body_is_cut_off_at_the_deadline(self, kind):
+        with SlowDripServer(kind) as server:
+            result, elapsed = _read_in_thread(server.url, max_seconds=0.5, wait=5)
+        assert result is not None, "the read outlived its deadline"
+        content, truncated = result
+        assert truncated is True
+        assert len(content) <= MAX_TITLE_HTML_BYTES
+        assert elapsed < 2
+
+    def test_task_time_limits_cover_the_read_limits(self):
+        # The crawl reads two bodies (page and favicon) over up to
+        # MAX_REDIRECTS + 1 hops each; a delivery reads one body after a
+        # connect and first-byte wait of the request timeout (30 s).
+        assert crawl_work_item_link_title.soft_time_limit == CRAWL_SOFT_TIME_LIMIT
+        assert crawl_work_item_link_title.time_limit == CRAWL_TIME_LIMIT
+        assert CRAWL_SOFT_TIME_LIMIT >= 2 * MAX_BODY_READ_SECONDS + 2 * (MAX_REDIRECTS + 1)
+        assert CRAWL_TIME_LIMIT > CRAWL_SOFT_TIME_LIMIT
+
+        assert webhook_send_task.soft_time_limit == WEBHOOK_SOFT_TIME_LIMIT
+        assert webhook_send_task.time_limit == WEBHOOK_TIME_LIMIT
+        assert WEBHOOK_SOFT_TIME_LIMIT >= 30 + 30 + MAX_WEBHOOK_RESPONSE_SECONDS
+        assert WEBHOOK_TIME_LIMIT > WEBHOOK_SOFT_TIME_LIMIT
+
+    def test_crawl_soft_limit_on_the_page_stores_the_defaults(self):
+        page = FakeResponse(PAGE_HTML + b" " * 100_000, fail_after=8192, fail_with=SoftTimeLimitExceeded())
+        result = _crawl(page, _favicon())
+        assert result == {"title": None, "favicon": DEFAULT_FAVICON_URI, "url": PAGE_URL, "favicon_url": None}
+        assert page.closed
+
+    def test_crawl_soft_limit_on_the_favicon_stores_the_defaults(self):
+        favicon = _favicon(b"x" * 50_000, fail_after=8192, fail_with=SoftTimeLimitExceeded())
+        result = _crawl(FakeResponse(PAGE_HTML), favicon)
+        assert result == {"title": None, "favicon": DEFAULT_FAVICON_URI, "url": PAGE_URL, "favicon_url": None}
+        assert favicon.closed
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+class TestWebhookSoftTimeLimit:
+    def _deliver(self, workspace, **fetch):
+        webhook = Webhook.objects.create(workspace=workspace, url="https://example.com/hook")
+        with patch.object(webhook_task, "pinned_fetch", **fetch):
+            webhook_send_task(
+                webhook_id=str(webhook.id),
+                slug=workspace.slug,
+                event="issue",
+                event_data={"id": "1"},
+                action="POST",
+                current_site="https://hangar.example.com",
+                activity=None,
+            )
+
+    def test_soft_limit_during_connect_is_logged_and_retried(self, workspace):
+        with pytest.raises(requests.RequestException):
+            self._deliver(workspace, side_effect=SoftTimeLimitExceeded())
+        assert WebhookLog.objects.get().response_status == "500"
+        assert Webhook.objects.get().is_active is True
+
+    def test_soft_limit_during_the_body_is_logged_retried_and_closes(self, workspace):
+        response = FakeResponse(b"x" * 100_000, fail_after=8192, fail_with=SoftTimeLimitExceeded())
+        with pytest.raises(requests.RequestException):
+            self._deliver(workspace, return_value=response)
+        assert response.closed
+        assert WebhookLog.objects.get().response_status == "500"
+        assert Webhook.objects.get().is_active is True

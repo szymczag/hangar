@@ -8,6 +8,7 @@ import socket
 
 # Third party imports
 from celery import shared_task
+from celery.exceptions import SoftTimeLimitExceeded
 import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urlparse, urljoin
@@ -71,10 +72,21 @@ def validate_url_ip(url: str) -> None:
 
 MAX_REDIRECTS = 5
 
-# Limits on what is read from a crawled page and its favicon
+# Limits on what is read from a crawled page and its favicon. Each body read is
+# held to MAX_BODY_READ_SECONDS of wall-clock time by read_capped_body.
 MAX_TITLE_HTML_BYTES = 1024 * 1024
 MAX_FAVICON_BYTES = 100 * 1024
 MAX_BODY_READ_SECONDS = 10
+
+# Wall-clock bound on the whole crawl, enforced by Celery on
+# crawl_work_item_link_title. It also covers what read_capped_body cannot: DNS,
+# connect and response headers on up to MAX_REDIRECTS + 1 hops for the page and
+# again for the favicon, plus the favicon HEAD check. The honest worst case is
+# two body reads (20 s) and about 2 s per hop (about 26 s); the soft limit leaves
+# headroom above that, and the hard limit gives the soft-limit handler time to
+# store the default metadata.
+CRAWL_SOFT_TIME_LIMIT = 60
+CRAWL_TIME_LIMIT = 75
 
 # A favicon is stored only with a bare image media type (no parameters).
 _IMAGE_CONTENT_TYPE = re.compile(r"image/[a-z0-9.+-]+")
@@ -162,6 +174,14 @@ def crawl_work_item_link_title_and_favicon(url: str) -> Dict[str, Any]:
 
         return result
 
+    except SoftTimeLimitExceeded:
+        logger.warning(f"Link crawl for {url} hit its time limit; storing the default title and icon")
+        return {
+            "title": None,
+            "favicon": f"data:image/svg+xml;base64,{DEFAULT_FAVICON}",
+            "url": url,
+            "favicon_url": None,
+        }
     except Exception as e:
         log_exception(e)
         return {
@@ -261,6 +281,9 @@ def fetch_and_encode_favicon(
             "favicon_base64": f"data:{content_type};base64,{favicon_base64}",
         }
 
+    except SoftTimeLimitExceeded:
+        # The whole crawl is out of time: stop here, not just the favicon.
+        raise
     except Exception as e:
         logger.warning(f"Failed to fetch favicon: {e}")
         return {
@@ -269,7 +292,7 @@ def fetch_and_encode_favicon(
         }
 
 
-@shared_task
+@shared_task(soft_time_limit=CRAWL_SOFT_TIME_LIMIT, time_limit=CRAWL_TIME_LIMIT)
 def crawl_work_item_link_title(id: str, url: str) -> None:
     meta_data = crawl_work_item_link_title_and_favicon(url)
 

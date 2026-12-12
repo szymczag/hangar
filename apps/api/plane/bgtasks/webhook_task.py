@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional, Union
 
 # Third party imports
 from celery import shared_task
+from celery.exceptions import SoftTimeLimitExceeded
 
 # Django imports
 from django.conf import settings
@@ -81,9 +82,20 @@ MODEL_MAPPER = {
 
 logger = logging.getLogger("plane.worker")
 
-# Limits on how much of a webhook response is read and stored in the webhook log
+# Limits on how much of a webhook response is read and stored in the webhook log.
+# The body read is held to MAX_WEBHOOK_RESPONSE_SECONDS of wall-clock time by
+# read_capped_body.
 MAX_WEBHOOK_RESPONSE_BYTES = 10 * 1024
 MAX_WEBHOOK_RESPONSE_SECONDS = 30
+
+# Wall-clock bound on one delivery attempt, enforced by Celery on
+# webhook_send_task. It also covers what read_capped_body cannot: DNS, connect
+# and the response headers. The honest worst case is the 30 s connect timeout,
+# 30 s to the first response byte and the 30 s body read (90 s); the soft limit
+# leaves headroom above that, and the hard limit gives the soft-limit handler
+# time to log the failure and schedule the retry.
+WEBHOOK_SOFT_TIME_LIMIT = 120
+WEBHOOK_TIME_LIMIT = 150
 
 
 def get_issue_prefetches():
@@ -220,6 +232,8 @@ def send_webhook_deactivation_email(webhook_id: str, receiver_id: str, current_s
     retry_backoff=600,
     max_retries=5,
     retry_jitter=True,
+    soft_time_limit=WEBHOOK_SOFT_TIME_LIMIT,
+    time_limit=WEBHOOK_TIME_LIMIT,
 )
 def webhook_send_task(
     self,
@@ -324,8 +338,10 @@ def webhook_send_task(
             event_type=event,
         )
         logger.info(f"Webhook {webhook.id} sent successfully")
-    except requests.RequestException as e:
-        # Log the failed webhook request
+    except (requests.RequestException, SoftTimeLimitExceeded) as e:
+        # Log the failed webhook request. A delivery that runs out of time is a
+        # transport failure like any other: logged, retried, and deactivated
+        # only once the retries are spent.
         save_webhook_log(
             webhook=webhook,
             request_method=action,
