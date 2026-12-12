@@ -31,6 +31,7 @@ from plane.db.models import (
     State,
     DEFAULT_STATES,
     Workspace,
+    WorkspaceMember,
     UserFavorite,
     Label,
     Issue,
@@ -50,6 +51,7 @@ from plane.api.serializers import (
     ProjectUpdateSerializer,
 )
 from plane.app.permissions import (
+    ROLE,
     ProjectArchiveUnarchivePermission,
     ProjectBasePermission,
     WorkSpaceAdminPermission,
@@ -78,6 +80,13 @@ from plane.utils.openapi import (
 )
 
 
+def has_workspace_role(user, **role):
+    """Exists(): the user is an active member of the project's workspace with a role matching the lookup."""
+    return Exists(
+        WorkspaceMember.objects.filter(workspace_id=OuterRef("workspace_id"), member=user, is_active=True, **role)
+    )
+
+
 class ProjectListCreateAPIEndpoint(BaseAPIView):
     """Project List and Create Endpoint"""
 
@@ -94,8 +103,10 @@ class ProjectListCreateAPIEndpoint(BaseAPIView):
                 Q(
                     project_projectmember__member=self.request.user,
                     project_projectmember__is_active=True,
+                    project_projectmember__deleted_at__isnull=True,
                 )
-                | Q(network=2)
+                # Workspace guests only see the projects they belong to, as in the web app
+                | (Q(network=2) & has_workspace_role(self.request.user, role__gt=ROLE.GUEST.value))
             )
             .select_related("project_lead")
             .annotate(
@@ -353,15 +364,17 @@ class ProjectListLiteAPIEndpoint(BaseAPIView):
 
     def get_queryset(self):
         # Projects the user can access: those they are an active member of, plus
-        # public (network=2) ones.
+        # public (network=2) ones unless they are a workspace guest.
         return (
             Project.objects.filter(workspace__slug=self.kwargs.get("slug"))
             .filter(
                 Q(
                     project_projectmember__member=self.request.user,
                     project_projectmember__is_active=True,
+                    project_projectmember__deleted_at__isnull=True,
                 )
-                | Q(network=2)
+                # Workspace guests only see the projects they belong to, as in the web app
+                | (Q(network=2) & has_workspace_role(self.request.user, role__gt=ROLE.GUEST.value))
             )
             .distinct()
         )
@@ -448,8 +461,10 @@ class ProjectDetailAPIEndpoint(BaseAPIView):
                 Q(
                     project_projectmember__member=self.request.user,
                     project_projectmember__is_active=True,
+                    project_projectmember__deleted_at__isnull=True,
                 )
-                | Q(network=2)
+                # Workspace guests only see the projects they belong to, as in the web app
+                | (Q(network=2) & has_workspace_role(self.request.user, role__gt=ROLE.GUEST.value))
             )
             .select_related("workspace", "workspace__owner", "default_assignee", "project_lead")
             .annotate(
