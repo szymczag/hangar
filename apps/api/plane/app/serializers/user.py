@@ -233,5 +233,17 @@ class ProfileSerializer(BaseSerializer):
 class AccountSerializer(BaseSerializer):
     class Meta:
         model = Account
-        fields = "__all__"
-        read_only_fields = ["user"]
+        # An explicit allowlist: provider tokens, provider metadata and the
+        # federated identity link stay server side, and a new model field is
+        # not returned until it is listed here.
+        fields = [
+            "id",
+            "provider",
+            "provider_account_id",
+            "last_connected_at",
+            "access_token_expired_at",
+            "refresh_token_expired_at",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
