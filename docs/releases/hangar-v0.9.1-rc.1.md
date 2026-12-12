@@ -17,8 +17,9 @@ work item in the project. Now:
 - admins, members and guests in a project with "Guest access" on see what they
   saw before.
 
-The sub-work item list of the web app's API now accepts `group_by` only for assignees, state, state
-group, priority, cycle, work item type, estimate point and creator
+The sub-work item list of the web app's API now accepts `group_by` only for
+assignees, state, state group, priority, cycle, work item type, estimate point
+and creator
 (`assignees__ids`, `state_id`, `state_group`, `priority`, `cycle_id`,
 `type_id`, `estimate_point`, `created_by`). Any other value answers 400.
 
@@ -42,13 +43,14 @@ its title and icon, and each webhook delivery stores the start of the
 receiver's answer in the webhook log. Up to and including `0.9.0`, both read
 the whole response, however large and however slowly it arrived. Now:
 
-- a link preview reads at most 1 MB of the page and 100 KB of the icon, and a
-  webhook delivery stores at most 10 KB of the response body, marked
+- a link preview reads at most 1 MiB of the page and 100 KiB of the icon, and
+  a webhook delivery stores at most 10 KiB of the response body, marked
   `... [truncated]` when it is cut. Each limit counts the bytes after
   decompression;
-- an icon is stored only from a 200 response with a plain `image/*` type and
-  a complete body. Any other icon, including one larger than the limit, is
-  replaced by the default icon;
+- an icon is stored only from a 200 response whose media type is `image/*`
+  (parameters are dropped, and a missing type counts as `image/x-icon`) and
+  only with a complete body. Any other icon, including one larger than the
+  limit, is replaced by the default icon;
 - each read has a wall-clock limit, 10 s for a link preview and 30 s for a
   webhook body, and the worker bounds each whole task as well: the link
   preview at 60 s (stopped at 75 s) and a webhook delivery at 120 s (stopped
@@ -74,15 +76,16 @@ leaves out `user_data.email` when a workspace guest views another member.
 Every caller still gets their own email address.
 
 **Behaviour change: the connected-accounts API returns no provider tokens.**
-The web app's `/api/users/me/accounts/`, list and detail, now returns an explicit set of
-fields: `id`, `provider`, `provider_account_id`, `last_connected_at`,
-`access_token_expired_at`, `refresh_token_expired_at`, `created_at` and
-`updated_at`, all read-only. The provider's access, refresh and id tokens, the
-provider metadata, the link to the federated identity and the `user` field are
-no longer returned. This covers accounts created by the built-in OAuth
-providers and by OIDC sign-in alike, which are stored the same way. A field
-added to accounts later is not returned until it is added to that set. The web
-app reads only `provider` and `provider_account_id` and needs no change.
+The web app's `/api/users/me/accounts/`, list and detail, now returns an
+explicit set of fields: `id`, `provider`, `provider_account_id`,
+`last_connected_at`, `access_token_expired_at`, `refresh_token_expired_at`,
+`created_at` and `updated_at`, all read-only. The provider's access, refresh and
+id tokens, the provider metadata, the link to the federated identity and the
+`user` field are no longer returned. This covers accounts created by the
+built-in OAuth providers and by OIDC sign-in alike, which are stored the same
+way. A field added to accounts later is not returned until it is added to that
+set. The web app reads only `provider` and `provider_account_id` and needs no
+change.
 
 **Workspace estimates follow the caller's role and memberships.** The
 workspace estimates list, which the web app loads for the whole workspace, now
@@ -163,6 +166,8 @@ example an active trainer as assignee.
      their member detail answers 404, for every caller;
    - a workspace guest's API key no longer lists public projects the guest
      does not belong to, and their detail answers 404;
+   - an API key whose project membership was deactivated or removed no
+     longer lists that project, and its detail answers 404;
    - `state`, `parent` and `type` in a work item create or update now take
      effect, as the item above describes. A client that sent them expecting
      no change, or sent both names with different values, must be corrected,
@@ -174,8 +179,10 @@ example an active trainer as assignee.
      user profile;
    - `/api/users/me/accounts/` no longer returns tokens, provider metadata,
      the identity link or `user`;
+   - project search and the workspace estimates list follow the caller's
+     active memberships and workspace role, as the items above describe;
    - the sub-work item list answers 400 for a `group_by` outside the list
-     above. The web app uses only those values.
+     above. The web app sends no `group_by` there.
 
 2. **The `api` image runs Django 5.2.20** instead of 5.2.17. No setting
    changes. The cached time zone list is rebuilt once after the upgrade.
@@ -303,11 +310,12 @@ script never refuses an older release, so it does not stand in the way of a
 rollback.
 
 Rolling back brings back sub-work items that restricted guests can list under
-any work item, any `group_by` on that list, project search that counts
-deactivated and removed memberships, public projects listed to workspace guests
-in search and the v1 API, every project's estimates for every workspace member,
-the cached estimates list, link previews and webhook deliveries that read whole
-responses without a time limit, v1 work item `state`, `parent` and `type`
+any work item, any `group_by` on that list, project search and the v1 project
+endpoints that count deactivated and removed memberships, public projects
+listed to workspace guests in search and the v1 API, every project's estimates
+for every workspace member, the cached estimates list, link previews and
+webhook deliveries that read whole responses without a time limit, link-preview
+icons stored from any response, v1 work item `state`, `parent` and `type`
 accepted and ignored, v1 creates checked without the project's default type,
 member email addresses for guests' API keys and in
 the workspace user profile, removed members in the v1 project member list,
