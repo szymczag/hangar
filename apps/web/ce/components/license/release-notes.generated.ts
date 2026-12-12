@@ -15,7 +15,7 @@ export const RELEASE_NOTES: TBuildIdentity = {
   highlights: [
     "Restricted guests see only the sub-work items they created.",
     "Project search and the v1 project endpoints count only active memberships, and show public projects only to workspace members above guest.",
-    "Workspace estimates follow the caller's role and memberships.",
+    "Link previews and webhook deliveries read a bounded response in bounded time.",
     "Behaviour change: member email addresses are returned only to workspace members above guest.",
     "Behaviour change: the connected-accounts API returns no provider tokens.",
   ],

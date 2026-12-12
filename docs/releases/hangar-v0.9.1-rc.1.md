@@ -36,20 +36,25 @@ API's project list, lite list and detail now find a project when:
 For a project the caller may not see, v1 project detail answers 404. The v1
 project summary already required a workspace admin and is unchanged.
 
-**Workspace estimates follow the caller's role and memberships.** The
-workspace estimates list, which the web app loads for the whole workspace, now
-returns:
+**Link previews and webhook deliveries read a bounded response in bounded
+time.** When a link is added to a work item, the worker fetches the page for
+its title and icon, and each webhook delivery stores the start of the
+receiver's answer in the webhook log. Up to and including `0.9.0`, both read
+the whole response, however large and however slowly it arrived. Now:
 
-- for a workspace admin, the estimates of every project;
-- for a workspace member, those of the projects they are an active member of
-  and of public projects;
-- for a workspace guest, only those of the projects they are an active member
-  of.
-
-Before, every workspace member, guests included, got the estimates of every
-project in the workspace. The list is no longer cached, so a change to a
-membership, a role or an estimate shows on the next request; before, a cached
-list could be served for up to two hours.
+- a link preview reads at most 1 MB of the page and 100 KB of the icon, and a
+  webhook delivery stores at most 10 KB of the response body, marked
+  `... [truncated]` when it is cut. Each limit counts the bytes after
+  decompression;
+- an icon is stored only from a 200 response with a plain `image/*` type and
+  a complete body. Any other icon, including one larger than the limit, is
+  replaced by the default icon;
+- each read has a wall-clock limit, 10 s for a link preview and 30 s for a
+  webhook body, and the worker bounds each whole task as well: the link
+  preview at 60 s (stopped at 75 s) and a webhook delivery at 120 s (stopped
+  at 150 s). A link preview that runs out of time keeps the default title and
+  icon. A webhook delivery that runs out of time is logged and retried like
+  any other failed delivery.
 
 **Behaviour change: member email addresses are returned only to workspace
 members above guest.** The v1 project member endpoints (`members/` and
@@ -79,6 +84,21 @@ providers and by OIDC sign-in alike, which are stored the same way. A field
 added to accounts later is not returned until it is added to that set. The web
 app reads only `provider` and `provider_account_id` and needs no change.
 
+**Workspace estimates follow the caller's role and memberships.** The
+workspace estimates list, which the web app loads for the whole workspace, now
+returns:
+
+- for a workspace admin, the estimates of every project;
+- for a workspace member, those of the projects they are an active member of
+  and of public projects;
+- for a workspace guest, only those of the projects they are an active member
+  of.
+
+Before, every workspace member, guests included, got the estimates of every
+project in the workspace. The list is no longer cached, so a change to a
+membership, a role or an estimate shows on the next request; before, a cached
+list could be served for up to two hours.
+
 **Editor images reach the legacy asset endpoints only through a plain key.**
 When an editor image is removed or restored, the web app and the published
 boards read an asset key from the image's source. A source that is an asset id
@@ -90,8 +110,6 @@ encoded `/` or `\` gives no key. Without a key, no request is sent. Every
 client method that puts an asset id into an API path, for upload status,
 deletion, restoring and the existence check, now checks for a UUID itself and
 sends nothing otherwise.
-
-<!-- A5 (#570, GHSA-mmgx): outbound response caps for link previews and webhook responses. Add when merged. -->
 
 The dependencies with published advisories are raised:
 
@@ -113,7 +131,27 @@ These clear the findings that the image scan reported for the `0.9.0` images.
 
 ## Migrations and compatibility
 
-<!-- B (#433): v1 work item `state`, `parent` and `type` accepted as aliases of `state_id`, `parent_id` and `type_id`. Add when merged, with its upgrade note. -->
+**Behaviour change: the v1 work item API applies `state`, `parent` and
+`type`.** Up to and including `0.9.0`, the v1 API (`/api/v1/`) took only
+`state_id`, `parent_id` and `type_id` when a work item was created or
+updated. A request that sent `state`, `parent` or `type`, as upstream Plane's
+clients do, was answered with success and the field was left unchanged. Now:
+
+- `state`, `parent` and `type` are accepted as other names for `state_id`,
+  `parent_id` and `type_id`, with the same checks. A malformed value is a 400.
+  `state: null` and `parent: null` clear the field; `type: null` is refused,
+  as `type_id: null` is;
+- a request that sends both names of a field with different values is a 400
+  naming the field;
+- activity and webhook payloads record the change under `state_id`,
+  `parent_id` or `type_id`, including an intake work item's update;
+- responses keep their shape.
+
+A v1 create without a type now gets the project's default work item type
+before it is checked, as the web app already did. In a project whose default
+type is the Epic type, such a create with a parent is refused with a 400; in a
+project whose default type is Workshop, it must meet the workshop rules, for
+example an active trainer as assignee.
 
 **Upgrade notes.** Read these before you upgrade from `0.9.0`:
 
@@ -124,7 +162,11 @@ These clear the findings that the image scan reported for the `0.9.0` images.
    - removed project members no longer appear in the project member list, and
      their member detail answers 404, for every caller;
    - a workspace guest's API key no longer lists public projects the guest
-     does not belong to, and their detail answers 404.
+     does not belong to, and their detail answers 404;
+   - `state`, `parent` and `type` in a work item create or update now take
+     effect, as the item above describes. A client that sent them expecting
+     no change, or sent both names with different values, must be corrected,
+     and a create without a type follows the project's default type.
 
    In the web app's own API (`/api/`, used with a session), which the web app
    already handles:
@@ -141,7 +183,10 @@ These clear the findings that the image scan reported for the `0.9.0` images.
    all-in-one image carries the same Caddy binary. Its configuration and
    behaviour do not change.
 4. **No new background task.** This release adds no Celery task and changes
-   no task's arguments, so the workers need not be stopped before the API.
+   no task's arguments, so the workers need not be stopped before the API. The
+   link preview and webhook delivery tasks gain time limits, which the worker
+   that runs a task applies; a `0.9.0` worker still runs a message from this
+   release's API, without those limits, and the reverse.
 
 **No migration.** This release adds no database or license migration compared
 with `0.9.0`, and the migrations lockfile is unchanged. The Helm chart does not
@@ -156,7 +201,8 @@ packages, so every image digest changes. Of the application code, compared
 with `0.9.0`:
 
 - `api` carries the sub-work item, search, project, estimate, member email and
-  account rules, and Django 5.2.20 (the Celery workers, the scheduler and the
+  account rules, the link preview and webhook response limits, the v1 work
+  item field names, and Django 5.2.20 (the Celery workers, the scheduler and the
   migrator run the `api` image);
 - `web` carries the asset key rules and `dompurify` 3.5.0;
 - `space` carries the asset key rules, `dompurify` 3.5.0 and `ws` 8.23.0;
@@ -170,7 +216,8 @@ each names (`SCRIPT_RELEASE`), which the release workflow writes into them.
 The in-app release notes in the web app name this release.
 
 Before you upgrade, check any client that uses the v1 API with a guest's API
-key or reads removed project members, and any script that calls the web app's
+key, reads removed project members or sends `state`, `parent` or `type` to
+the v1 work item API, and any script that calls the web app's
 API for connected accounts, the user profile or sub-work items, against the
 first upgrade note.
 
@@ -259,7 +306,10 @@ Rolling back brings back sub-work items that restricted guests can list under
 any work item, any `group_by` on that list, project search that counts
 deactivated and removed memberships, public projects listed to workspace guests
 in search and the v1 API, every project's estimates for every workspace member,
-the cached estimates list, member email addresses for guests' API keys and in
+the cached estimates list, link previews and webhook deliveries that read whole
+responses without a time limit, v1 work item `state`, `parent` and `type`
+accepted and ignored, v1 creates checked without the project's default type,
+member email addresses for guests' API keys and in
 the workspace user profile, removed members in the v1 project member list,
 provider tokens and metadata in the connected-accounts API, the earlier asset
 key rules in the editor, and `ws` 8.21.0 and 7.5.11, `dompurify` 3.4.17,

@@ -68,13 +68,16 @@ workspace estimates list by role without caching it, returns member email
 addresses from the v1 member endpoints only to workspace members above guest,
 lists active project members only, hides other members' email from guests in
 the workspace user profile, returns no provider tokens from the
-connected-accounts API, and runs Django 5.2.20. Its `web` and `space` images
+connected-accounts API, bounds the size and time of link preview and webhook
+responses, applies the v1 work item `state`, `parent` and `type` fields
+instead of ignoring them, and runs Django 5.2.20. Its `web` and `space` images
 read an editor image's asset key only from a UUID or a single plain path
 segment. It raises `ws` to 8.23.0 and 7.5.14, `dompurify` to 3.5.0 and the
 `proxy` image's Caddy `compress` module to v1.20.2. Rolling back from
 `0.9.1-rc.1` to `0.9.0` needs no schema change, no values change and no queue
-drain, and brings back the previous visibility, email and account rules and
-the dependency versions with their advisories.
+drain, and brings back the previous visibility, email and account rules,
+unbounded link preview and webhook reads, ignored v1 field names, and the
+dependency versions with their advisories.
 `0.9.0` adds no migration and changes nothing in the chart compared
 with `0.8.0`: its templates, values, schema and Secrets are those of `0.8.0`,
 and it exposes none of the rate settings its `api` image adds, so on

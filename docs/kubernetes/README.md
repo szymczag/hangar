@@ -333,7 +333,9 @@ queue need not be drained first. The rollback brings back sub-work items that
 restricted guests can list under any work item, project search that counts
 deactivated and removed memberships, public projects listed to workspace
 guests in search and the v1 API, every project's estimates for every workspace
-member, member email addresses for guests' API keys and in the workspace user
+member, link previews and webhook deliveries that read whole responses without
+a time limit, v1 work item `state`, `parent` and `type` accepted and ignored,
+member email addresses for guests' API keys and in the workspace user
 profile, removed members in the v1 project member list, provider tokens and
 metadata in the connected-accounts API, the earlier editor asset key rules,
 and `ws` 8.21.0 and 7.5.11, `dompurify` 3.4.17, `compress` v1.20.1 in the
@@ -617,14 +619,20 @@ estimates list follows the caller's role and is no longer cached. The v1
 project member endpoints return `email` only to workspace members above guest
 and list active project members only, the workspace user profile hides other
 members' email from guests, and the connected-accounts API returns no
-provider tokens. The `api` image runs Django 5.2.20. The `web` and `space`
+provider tokens. Link previews read at most 1 MB of a page and 100 KB of its
+icon, a webhook delivery stores at most 10 KB of the response, and both are
+bounded in time, with new time limits on the two existing worker tasks. The v1
+work item API applies `state`, `parent` and `type` as other names for
+`state_id`, `parent_id` and `type_id` instead of ignoring them, and a v1
+create without a type is checked with the project's default type. The `api`
+image runs Django 5.2.20. The `web` and `space`
 images read an editor image's asset key only from a UUID or a single plain
 path segment and send no request otherwise. The `web`, `space`, `admin` and
 `live` images carry `dompurify` 3.5.0, the `live` and `space` images `ws`
 8.23.0 (and `live` 7.5.14), and the `proxy` image's Caddy `compress` v1.20.2.
 Clients of the v1 API that use a workspace guest's key, read removed project
-members or read provider tokens from the connected-accounts API see these
-changes; the [release notes](../releases/hangar-v0.9.1-rc.1.md) list them.
+members or send `state`, `parent` or `type`, and scripts that read provider
+tokens from the connected-accounts API, see these changes; the [release notes](../releases/hangar-v0.9.1-rc.1.md) list them.
 From a release older than 0.9.0, including 0.9.0-rc.1 and 0.9.0-rc.2, read
 the 0.9.0 paragraph below first. Rolling back to 0.9.0 needs no schema change,
 no change to the values and no queue drain; [Release identity](#release-identity)
