@@ -23,9 +23,10 @@ from rest_framework import status
 from rest_framework.test import APIRequestFactory
 
 from plane.api.views.issue import IssueDetailAPIEndpoint
-from plane.db.models import Issue, Project, ProjectMember, State, Workspace
+from plane.db.models import Intake, IntakeIssue, Issue, Project, ProjectMember, State, Workspace
 from plane.db.models.issue_type import ProjectIssueType
 from plane.ext.services import ensure_project_system_types
+from plane.ext.services.issue_types import ensure_project_workshop_type
 
 PAIRS = [("state", "state_id"), ("parent", "parent_id"), ("type", "type_id")]
 
@@ -359,6 +360,63 @@ class TestDefaultEpicType:
 
         assert response.status_code == status.HTTP_201_CREATED, response.data
         assert Issue.objects.get(pk=response.data["id"]).type_id == epic_default.id
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestOtherDefaultTypes:
+    def _make_default(self, project, issue_type):
+        ProjectIssueType.objects.filter(project=project).update(is_default=False)
+        ProjectIssueType.objects.filter(project=project, issue_type=issue_type).update(is_default=True)
+
+    def test_non_epic_default_accepts_a_parent_on_create(self, api_key_client, project, types, todo, activity):
+        task_type, _ = types
+        parent = _issue(project, todo, "Parent")
+
+        response = api_key_client.post(_list_url(project), {"name": "New", "parent": str(parent.id)}, format="json")
+
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        created = Issue.objects.get(pk=response.data["id"])
+        assert (created.type_id, created.parent_id) == (task_type.id, parent.id)
+
+    def test_workshop_default_applies_the_workshop_rules_on_create(self, api_key_client, project, types, todo):
+        self._make_default(project, ensure_project_workshop_type(project))
+
+        response = api_key_client.post(_list_url(project), {"name": "Workshop"}, format="json")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "assignees" in response.data
+        assert not Issue.objects.filter(project=project, name="Workshop").exists()
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestIntakeAlias:
+    """The intake update path uses the same serializer: an alias change is
+    applied and recorded under the field it set."""
+
+    def test_intake_alias_change_is_recorded(self, api_key_client, project, types, todo, done):
+        Project.objects.filter(pk=project.pk).update(intake_view=True)
+        intake = Intake.objects.create(name="Intake", project=project, workspace=project.workspace, is_default=True)
+        issue = _issue(project, todo, "Intake item")
+        IntakeIssue.objects.create(intake=intake, issue=issue, project=project, workspace=project.workspace)
+        url = f"/api/v1/workspaces/{project.workspace.slug}/projects/{project.id}/intake-issues/{issue.id}/"
+
+        with mock.patch("plane.api.views.intake.issue_activity") as issue_activity:
+            response = api_key_client.patch(url, {"issue": {"state": str(done.id)}}, format="json")
+
+        assert response.status_code == status.HTTP_200_OK, response.data
+        issue.refresh_from_db()
+        assert issue.state_id == done.id
+        updated = [
+            call.kwargs
+            for call in issue_activity.delay.call_args_list
+            if call.kwargs["type"] == "issue.activity.updated"
+        ]
+        assert len(updated) == 1
+        recorded = json.loads(updated[0]["requested_data"])
+        assert recorded["state_id"] == str(done.id)
+        assert "state" not in recorded
 
 
 @pytest.mark.contract
