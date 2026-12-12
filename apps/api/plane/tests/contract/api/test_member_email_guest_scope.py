@@ -10,7 +10,8 @@ GET /api/v1/workspaces/<slug>/projects/<project_id>/members/<pk>/
 GET /api/v1/workspaces/<slug>/projects/<project_id>/project-members-lite/
 
 Member email addresses are returned only to active workspace members with a
-role above guest. The project member list returns active members only.
+role above guest, decided by the caller's workspace role, not their project
+role. The project member list and member detail return active members only.
 """
 
 from uuid import uuid4
@@ -35,10 +36,12 @@ def _members(response):
     return response.data["results"] if isinstance(response.data, dict) else response.data
 
 
-def _project_user(project, role, is_active=True):
+def _project_user(project, role, is_active=True, workspace_role=None):
     unique_id = uuid4().hex[:8]
     user = User.objects.create(email=f"user-{unique_id}@plane.so", username=f"user_{unique_id}")
-    WorkspaceMember.objects.create(workspace=project.workspace, member=user, role=role)
+    WorkspaceMember.objects.create(
+        workspace=project.workspace, member=user, role=role if workspace_role is None else workspace_role
+    )
     ProjectMember.objects.create(
         project=project, member=user, workspace=project.workspace, role=role, is_active=is_active
     )
@@ -121,3 +124,20 @@ class TestMemberEmailGuestScope:
         ids = [str(item["id"]) for item in members]
         assert ids == [str(create_user.id)]
         assert str(removed.id) not in ids
+
+    @pytest.mark.parametrize("route", LIST_ROUTES)
+    def test_workspace_member_who_is_project_guest_gets_emails(self, project, create_user, route):
+        project_guest = _project_user(project, role=GUEST, workspace_role=MEMBER)
+
+        members = _members(_client_for(project_guest).get(_url(project, route)))
+
+        assert {item["email"] for item in members} == {project_guest.email, create_user.email}
+
+    def test_removed_member_detail_is_not_found(self, api_key_client, project):
+        removed = _project_user(project, role=MEMBER, is_active=False)
+        membership = ProjectMember.objects.get(project=project, member=removed)
+
+        response = api_key_client.get(_url(project, f"members/{membership.id}"))
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert "email" not in response.data

@@ -216,8 +216,8 @@ class ProjectMemberDetailAPIEndpoint(ProjectMemberListCreateAPIEndpoint):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Get the workspace members that are present inside the workspace
-        project_members = ProjectMember.objects.get(project_id=project_id, workspace__slug=slug, pk=pk)
+        # Only active members are returned, as in the list; anyone else is a 404
+        project_members = ProjectMember.objects.get(project_id=project_id, workspace__slug=slug, pk=pk, is_active=True)
         user = User.objects.get(id=project_members.member_id)
         user = UserLiteSerializer(user, fields=member_fields(request, slug, UserLiteSerializer)).data
         return Response(user, status=status.HTTP_200_OK)
