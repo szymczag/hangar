@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional, Union
 
 # Third party imports
 from celery import shared_task
+from celery.exceptions import SoftTimeLimitExceeded
 
 # Django imports
 from django.conf import settings
@@ -51,7 +52,7 @@ from plane.db.models import (
 from plane.mailer.service import enqueue_rendered_email
 from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
-from plane.utils.url_security import pinned_fetch
+from plane.utils.url_security import pinned_fetch, read_capped_body
 
 
 SERIALIZER_MAPPER = {
@@ -80,6 +81,21 @@ MODEL_MAPPER = {
 
 
 logger = logging.getLogger("plane.worker")
+
+# Limits on how much of a webhook response is read and stored in the webhook log.
+# The body read is held to MAX_WEBHOOK_RESPONSE_SECONDS of wall-clock time by
+# read_capped_body.
+MAX_WEBHOOK_RESPONSE_BYTES = 10 * 1024
+MAX_WEBHOOK_RESPONSE_SECONDS = 30
+
+# Wall-clock bound on one delivery attempt, enforced by Celery on
+# webhook_send_task. It also covers what read_capped_body cannot: DNS, connect
+# and the response headers. The honest worst case is the 30 s connect timeout,
+# 30 s to the first response byte and the 30 s body read (90 s); the soft limit
+# leaves headroom above that, and the hard limit gives the soft-limit handler
+# time to log the failure and schedule the retry.
+WEBHOOK_SOFT_TIME_LIMIT = 120
+WEBHOOK_TIME_LIMIT = 150
 
 
 def get_issue_prefetches():
@@ -216,6 +232,8 @@ def send_webhook_deactivation_email(webhook_id: str, receiver_id: str, current_s
     retry_backoff=600,
     max_retries=5,
     retry_jitter=True,
+    soft_time_limit=WEBHOOK_SOFT_TIME_LIMIT,
+    time_limit=WEBHOOK_TIME_LIMIT,
 )
 def webhook_send_task(
     self,
@@ -300,7 +318,12 @@ def webhook_send_task(
             headers=headers,
             json=payload,
             timeout=30,
+            stream=True,
         )
+        # Only the start of the response body is kept for the webhook log;
+        # read_capped_body closes the response.
+        body, truncated = read_capped_body(response, MAX_WEBHOOK_RESPONSE_BYTES, MAX_WEBHOOK_RESPONSE_SECONDS)
+        response_body = body.decode("utf-8", errors="replace") + ("... [truncated]" if truncated else "")
 
         # Log the webhook request
         save_webhook_log(
@@ -310,13 +333,15 @@ def webhook_send_task(
             request_body=payload,
             response_status=response.status_code,
             response_headers=response.headers,
-            response_body=response.text,
+            response_body=response_body,
             retry_count=self.request.retries,
             event_type=event,
         )
         logger.info(f"Webhook {webhook.id} sent successfully")
-    except requests.RequestException as e:
-        # Log the failed webhook request
+    except (requests.RequestException, SoftTimeLimitExceeded) as e:
+        # Log the failed webhook request. A delivery that runs out of time is a
+        # transport failure like any other: logged, retried, and deactivated
+        # only once the retries are spent.
         save_webhook_log(
             webhook=webhook,
             request_method=action,
