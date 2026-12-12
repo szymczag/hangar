@@ -120,6 +120,13 @@ Use the standard project work-item endpoints for new integrations. Set `type_id`
 the project’s active Epic type when creating or updating a work item. Work-item
 responses expose both `type_id` and the derived `is_epic` value.
 
+On the external API (`/api/v1/`), `state`, `parent` and `type` are accepted as input
+aliases of `state_id`, `parent_id` and `type_id`, with the same validation. A request
+that sends both spellings of a field with different values is refused with a 400 naming
+the field. `type: null` is refused, as `type_id: null` is. A new work item without a
+type gets the project's default type before validation, so when that default is the Epic
+type, a parent is refused.
+
 Project type management is available under:
 
 ```text

@@ -572,11 +572,13 @@ class IssueListCreateAPIEndpoint(BaseAPIView):
                 )
 
             serializer.save()
+            # Aliases (state, parent, type) are reported under the field they set.
+            requested_data = serializer.normalized_input
 
             # Track the issue
             issue_activity.delay(
                 type="issue.activity.created",
-                requested_data=json.dumps(self.request.data, cls=DjangoJSONEncoder),
+                requested_data=json.dumps(requested_data, cls=DjangoJSONEncoder),
                 actor_id=str(request.user.id),
                 issue_id=str(serializer.data.get("id", None)),
                 project_id=str(project_id),
@@ -590,7 +592,7 @@ class IssueListCreateAPIEndpoint(BaseAPIView):
             model_activity.delay(
                 model_name="issue",
                 model_id=str(serializer.data["id"]),
-                requested_data=request.data,
+                requested_data=requested_data,
                 current_instance=None,
                 actor_id=request.user.id,
                 slug=slug,
@@ -742,7 +744,8 @@ class IssueDetailAPIEndpoint(BaseAPIView):
                     # the update issue activity worker event.
                     serializer.save()
                     # Read-only fields are ignored on save, so they are not reported as changes either.
-                    accepted_data = writable_data(serializer, request.data)
+                    # Aliases (state, parent, type) are reported under the field they set.
+                    accepted_data = writable_data(serializer, serializer.normalized_input)
                     issue_activity.delay(
                         type="issue.activity.updated",
                         requested_data=json.dumps(accepted_data, cls=DjangoJSONEncoder),
@@ -789,10 +792,12 @@ class IssueDetailAPIEndpoint(BaseAPIView):
                 # issue activity worker event as created
                 if serializer.is_valid():
                     serializer.save()
+                    # Aliases (state, parent, type) are reported under the field they set.
+                    requested_data = serializer.normalized_input
 
                     issue_activity.delay(
                         type="issue.activity.created",
-                        requested_data=json.dumps(self.request.data, cls=DjangoJSONEncoder),
+                        requested_data=json.dumps(requested_data, cls=DjangoJSONEncoder),
                         actor_id=str(request.user.id),
                         issue_id=str(serializer.data.get("id", None)),
                         project_id=str(project_id),
@@ -805,7 +810,7 @@ class IssueDetailAPIEndpoint(BaseAPIView):
                     model_activity.delay(
                         model_name="issue",
                         model_id=str(serializer.data["id"]),
-                        requested_data=request.data,
+                        requested_data=requested_data,
                         current_instance=None,
                         actor_id=request.user.id,
                         slug=slug,
@@ -878,7 +883,8 @@ class IssueDetailAPIEndpoint(BaseAPIView):
 
             serializer.save()
             # Read-only fields are ignored on save, so they are not reported as changes either.
-            accepted_data = writable_data(serializer, request.data)
+            # Aliases (state, parent, type) are reported under the field they set.
+            accepted_data = writable_data(serializer, serializer.normalized_input)
             issue_activity.delay(
                 type="issue.activity.updated",
                 requested_data=json.dumps(accepted_data, cls=DjangoJSONEncoder),
