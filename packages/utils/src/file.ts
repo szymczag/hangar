@@ -22,16 +22,31 @@ export const getFileURL = (path: string): string | undefined => {
 /**
  * @description this function returns the assetId from the asset source
  * @param {string} src
- * @returns {string} assetId
+ * @returns {string} the asset key, or "" when src holds no valid key
  */
 export const getAssetIdFromUrl = (src: string): string => {
-  // drop query string / hash so they don't leak into the asset key
-  src = src.split(/[?#]/, 1)[0];
-  // remove the last char if it is a slash
-  if (src.charAt(src.length - 1) === "/") src = src.slice(0, -1);
-  const sourcePaths = src.split("/");
-  const assetUrl = sourcePaths[sourcePaths.length - 1];
-  return assetUrl;
+  // The key is read from an editor image src, which is stored document content, and is placed in an
+  // API path, so it must be one plain path segment of an http(s) URL.
+  const dotSegment = /^(?:\.|%2e){1,2}$/i;
+  // the path as written, before URL parsing resolves it
+  const rawPath = src.split(/[?#]/, 1)[0];
+  // URL parsing turns a backslash into a separator and drops tabs and line breaks
+  if (/[\\\t\n\r]/.test(rawPath)) return "";
+  // dot segments, plain or percent-encoded, would move the key to another segment
+  if (rawPath.split("/").some((segment) => dotSegment.test(segment))) return "";
+  let url: URL;
+  try {
+    // the base lets a relative source (an asset path or id) parse
+    url = new URL(src, "http://localhost");
+  } catch {
+    return "";
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+  // the query string and hash are not part of the path; a trailing slash is dropped (legacy URLs end in /<key>/)
+  const assetKey = url.pathname.replace(/\/$/, "").split("/").pop() ?? "";
+  // an encoded separator could be decoded into a path separator
+  if (!assetKey || dotSegment.test(assetKey) || /%2f|%5c/i.test(assetKey)) return "";
+  return assetKey;
 };
 
 /**
@@ -44,10 +59,7 @@ export const getBase64Image = async (url: string): Promise<string> => {
     throw new Error("Invalid URL provided");
   }
 
-  // Try to create a URL object to validate the URL
-  try {
-    new URL(url);
-  } catch {
+  if (!URL.canParse(url)) {
     throw new Error("Invalid URL format");
   }
 
@@ -69,9 +81,9 @@ export const getBase64Image = async (url: string): Promise<string> => {
       }
     };
 
-    reader.onerror = () => {
+    reader.addEventListener("error", () => {
       reject(new Error("Failed to read the image file."));
-    };
+    });
 
     reader.readAsDataURL(blob);
   });

@@ -18,4 +18,40 @@ describe("getAssetIdFromUrl", () => {
   ])("extracts asset id from %j", (input, expected) => {
     expect(getAssetIdFromUrl(input)).toBe(expected);
   });
+
+  // The key is placed in an API path, so anything but one plain path segment of an http(s) URL yields no key.
+  it.each([
+    [
+      "https://cdn.example/ws-id/1f0e2d3c4b5a69788796a5b4c3d2e1f0-image.png",
+      "1f0e2d3c4b5a69788796a5b4c3d2e1f0-image.png",
+    ],
+    ["http://cdn.example/ws-id/abc-image.png/", "abc-image.png"],
+    ["https://cdn.example/ws-id/abc%20image.png", "abc%20image.png"],
+    ["https://cdn.example/ws-id/abc-image.png?next=/api/other/#/x", "abc-image.png"],
+    ["https://cdn.example/ws-id/a\\b", ""],
+    ["https://cdn.example/ws-id/a\\..\\b", ""],
+    ["https://cdn.example/ws-id/..", ""],
+    ["https://cdn.example/ws-id/../other", ""],
+    ["https://cdn.example/ws-id/./key", ""],
+    ["https://cdn.example/ws-id/%2e%2E/key", ""],
+    ["https://cdn.example/ws-id/.%2e", ""],
+    ["https://cdn.example/ws-id/a%2fb", ""],
+    ["https://cdn.example/ws-id/a%2Fb", ""],
+    ["https://cdn.example/ws-id/a%5cb", ""],
+    ["https://cdn.example/ws-id/a%5Cb", ""],
+    ["https://cdn.example/ws-id/a\tb.png", ""],
+    ["https://cdn.example/ws-id/.\n./key", ""],
+    ["custom://cdn.example/ws-id/key", ""],
+    ["javascript:alert(1)//key", ""],
+    ["data:image/png;base64,AAAA", ""],
+    ["https://cdn.example", ""],
+    ["https://cdn.example/", ""],
+    ["https://cdn.example/ws-id//", ""],
+    ["https://cdn.example/ws-id/?key", "ws-id"],
+    ["https://cdn.example/ws-id/#key", "ws-id"],
+    ["https://", ""],
+    ["", ""],
+  ])("keeps the key of %j to one plain path segment", (input, expected) => {
+    expect(getAssetIdFromUrl(input)).toBe(expected);
+  });
 });

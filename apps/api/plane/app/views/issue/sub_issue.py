@@ -23,8 +23,18 @@ from rest_framework import serializers, status
 # Module imports
 from .. import BaseAPIView
 from plane.app.serializers import IssueSerializer
-from plane.app.permissions import ProjectEntityPermission
-from plane.db.models import Issue, IssueLink, FileAsset, CycleIssue, IssueLabel, IssueAssignee, ModuleIssue, Project
+from plane.app.permissions import ProjectEntityPermission, issue_hidden_from_guest, ROLE
+from plane.db.models import (
+    Issue,
+    IssueLink,
+    FileAsset,
+    CycleIssue,
+    IssueLabel,
+    IssueAssignee,
+    ModuleIssue,
+    Project,
+    ProjectMember,
+)
 from plane.bgtasks.issue_activities_task import issue_activity
 from plane.utils.timezone_converter import user_timezone_converter
 from collections import defaultdict
@@ -33,6 +43,19 @@ from plane.utils.order_queryset import order_issue_queryset
 from plane.ext.services import WorkItemInvariantError, parent_ancestry_ids
 
 MAX_SUB_ISSUES_PER_REQUEST = 100
+# Row keys the sub-issue list may be grouped by; "assignees__ids" fans out per assignee.
+SUB_ISSUE_GROUP_BY_KEYS = frozenset(
+    {
+        "assignees__ids",
+        "state_id",
+        "state_group",
+        "priority",
+        "cycle_id",
+        "type_id",
+        "estimate_point",
+        "created_by",
+    }
+)
 
 
 class SubIssuesEndpoint(BaseAPIView):
@@ -40,6 +63,16 @@ class SubIssuesEndpoint(BaseAPIView):
 
     @method_decorator(gzip_page)
     def get(self, request, slug, project_id, issue_id):
+        # A restricted guest may only see the sub-issues of issues they created,
+        # the same rule issue detail and the other issue sub-resources apply.
+        if issue_hidden_from_guest(request, slug, project_id, issue_id):
+            return Response(
+                {"error": "You are not allowed to view this issue"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        group_by = request.GET.get("group_by", False)
+        if group_by and group_by not in SUB_ISSUE_GROUP_BY_KEYS:
+            return Response({"error": "Invalid group_by"}, status=status.HTTP_400_BAD_REQUEST)
         get_object_or_404(
             Issue.issue_objects,
             pk=issue_id,
@@ -142,9 +175,19 @@ class SubIssuesEndpoint(BaseAPIView):
             .annotate(is_epic=Coalesce(F("type__is_epic"), Value(False), output_field=BooleanField()))
         )
 
+        # A restricted guest only sees the sub-issues they created, as in the issue list.
+        if ProjectMember.objects.filter(
+            workspace__slug=slug,
+            project_id=project_id,
+            member=request.user,
+            role=ROLE.GUEST.value,
+            is_active=True,
+            project__guest_view_all_features=False,
+        ).exists():
+            sub_issues = sub_issues.filter(created_by=request.user)
+
         # Ordering
         order_by_param = request.GET.get("order_by", "-created_at")
-        group_by = request.GET.get("group_by", False)
 
         if order_by_param:
             sub_issues, order_by_param = order_issue_queryset(sub_issues, order_by_param)

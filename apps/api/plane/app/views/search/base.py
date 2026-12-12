@@ -8,6 +8,7 @@ import re
 # Django imports
 from django.db import models
 from django.db.models import (
+    Exists,
     Q,
     OuterRef,
     Subquery,
@@ -342,6 +343,22 @@ class SearchEndpoint(BaseAPIView):
 
         response_data = {}
 
+        # Projects the caller may find: those they are an active, not deleted member of
+        # (all membership conditions in one Q, as the relation is multi-valued) plus public ones, unless
+        # they are a workspace guest.
+        accessible_projects = Q(
+            project_projectmember__member=request.user,
+            project_projectmember__is_active=True,
+            project_projectmember__deleted_at__isnull=True,
+        ) | (
+            Q(network=2)
+            & Exists(
+                WorkspaceMember.objects.filter(
+                    workspace__slug=slug, member=request.user, is_active=True, role__gt=ROLE.GUEST.value
+                )
+            )
+        )
+
         # Project-scoped search requires the caller to be an active member of the project
         if (
             project_id
@@ -415,7 +432,7 @@ class SearchEndpoint(BaseAPIView):
                     projects = (
                         Project.objects.filter(
                             q,
-                            Q(project_projectmember__member=self.request.user) | Q(network=2),
+                            accessible_projects,
                             workspace__slug=slug,
                         )
                         .order_by("-created_at")
@@ -628,7 +645,7 @@ class SearchEndpoint(BaseAPIView):
                     projects = (
                         Project.objects.filter(
                             q,
-                            Q(project_projectmember__member=self.request.user) | Q(network=2),
+                            accessible_projects,
                             workspace__slug=slug,
                         )
                         .order_by("-created_at")

@@ -40,6 +40,7 @@ export const useEditorConfig = () => {
         assetsUploadStatus: assetsUploadPercentage,
         cancel: fileService.cancelUpload,
         checkIfAssetExists: async (assetId: string) => {
+          if (!isAssetId(assetId)) return false;
           const res = await fileService.checkIfAssetExists(workspaceSlug, assetId);
           return res?.exists ?? false;
         },
