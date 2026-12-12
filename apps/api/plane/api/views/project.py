@@ -103,6 +103,7 @@ class ProjectListCreateAPIEndpoint(BaseAPIView):
                 Q(
                     project_projectmember__member=self.request.user,
                     project_projectmember__is_active=True,
+                    project_projectmember__deleted_at__isnull=True,
                 )
                 # Workspace guests only see the projects they belong to, as in the web app
                 | (Q(network=2) & has_workspace_role(self.request.user, role__gt=ROLE.GUEST.value))
@@ -370,6 +371,7 @@ class ProjectListLiteAPIEndpoint(BaseAPIView):
                 Q(
                     project_projectmember__member=self.request.user,
                     project_projectmember__is_active=True,
+                    project_projectmember__deleted_at__isnull=True,
                 )
                 # Workspace guests only see the projects they belong to, as in the web app
                 | (Q(network=2) & has_workspace_role(self.request.user, role__gt=ROLE.GUEST.value))
@@ -459,6 +461,7 @@ class ProjectDetailAPIEndpoint(BaseAPIView):
                 Q(
                     project_projectmember__member=self.request.user,
                     project_projectmember__is_active=True,
+                    project_projectmember__deleted_at__isnull=True,
                 )
                 # Workspace guests only see the projects they belong to, as in the web app
                 | (Q(network=2) & has_workspace_role(self.request.user, role__gt=ROLE.GUEST.value))

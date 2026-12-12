@@ -8,7 +8,8 @@ created themselves, the same rule issue detail and the issue list apply.
 
 The parent check answers 403; the children are filtered, not refused. Members
 and unrestricted guests see every child. The legacy epic children route
-inherits the same view and so the same rule.
+inherits the same view and so the same rule. ``group_by`` is accepted only from
+an allow-list of row keys; anything else is a 400.
 """
 
 from uuid import uuid4
@@ -106,6 +107,14 @@ class TestGuestSubIssuesScope:
         assert response.status_code == status.HTTP_200_OK
         grouped = {str(row["id"]) for rows in response.data["sub_issues"].values() for row in rows}
         assert grouped == {tree["own_parent_guest_child"]}
+
+    # Row keys outside the allow-list (the old code grouped by any of them) and a non-key.
+    @pytest.mark.parametrize("group_by", ["name", "sequence_id", "updated_by", "link_count", "description_html"])
+    def test_group_by_outside_allow_list_is_rejected(self, workspace, project, tree, group_by):
+        _, client = _make_user(workspace, project, role=15)
+        response = client.get(_url(workspace, project, tree["foreign_parent"]), {"group_by": group_by})
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "sub_issues" not in response.data
 
     def test_member_unaffected(self, workspace, project, tree):
         _, client = _make_user(workspace, project, role=15)

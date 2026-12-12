@@ -6,7 +6,7 @@
 see: those they are an active member of, plus public ones when they are a
 workspace member above guest.
 
-A deactivated project membership does not count, and a workspace guest does
+A deactivated or soft-deleted project membership does not count, and a workspace guest does
 not discover public projects they have not joined. Both rules hold for the
 workspace-wide search and for the project-scoped one.
 """
@@ -14,6 +14,7 @@ workspace-wide search and for the project-scoped one.
 from uuid import uuid4
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -75,6 +76,14 @@ class TestEntitySearchProjectAccess:
         user, client = _make_client(workspace, role=15)
         _join(user, workspace, home, role=15)
         _join(user, workspace, secret, role=15, is_active=False)
+        assert str(secret.id) not in _found(client, workspace)
+        assert str(secret.id) not in _found(client, workspace, project_scope=home)
+
+    def test_soft_deleted_membership_does_not_find_secret_project(self, workspace, home, secret):
+        user, client = _make_client(workspace, role=15)
+        _join(user, workspace, home, role=15)
+        _join(user, workspace, secret, role=15)
+        ProjectMember.objects.filter(project=secret, member=user).update(deleted_at=timezone.now())
         assert str(secret.id) not in _found(client, workspace)
         assert str(secret.id) not in _found(client, workspace, project_scope=home)
 

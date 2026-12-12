@@ -343,10 +343,14 @@ class SearchEndpoint(BaseAPIView):
 
         response_data = {}
 
-        # Projects the caller may find: those they are an active member of (member and
-        # is_active in one Q, as the relation is multi-valued) plus public ones, unless
+        # Projects the caller may find: those they are an active, not deleted member of
+        # (all membership conditions in one Q, as the relation is multi-valued) plus public ones, unless
         # they are a workspace guest.
-        accessible_projects = Q(project_projectmember__member=request.user, project_projectmember__is_active=True) | (
+        accessible_projects = Q(
+            project_projectmember__member=request.user,
+            project_projectmember__is_active=True,
+            project_projectmember__deleted_at__isnull=True,
+        ) | (
             Q(network=2)
             & Exists(
                 WorkspaceMember.objects.filter(

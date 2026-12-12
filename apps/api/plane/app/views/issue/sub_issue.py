@@ -43,6 +43,19 @@ from plane.utils.order_queryset import order_issue_queryset
 from plane.ext.services import WorkItemInvariantError, parent_ancestry_ids
 
 MAX_SUB_ISSUES_PER_REQUEST = 100
+# Row keys the sub-issue list may be grouped by; "assignees__ids" fans out per assignee.
+SUB_ISSUE_GROUP_BY_KEYS = frozenset(
+    {
+        "assignees__ids",
+        "state_id",
+        "state_group",
+        "priority",
+        "cycle_id",
+        "type_id",
+        "estimate_point",
+        "created_by",
+    }
+)
 
 
 class SubIssuesEndpoint(BaseAPIView):
@@ -57,6 +70,9 @@ class SubIssuesEndpoint(BaseAPIView):
                 {"error": "You are not allowed to view this issue"},
                 status=status.HTTP_403_FORBIDDEN,
             )
+        group_by = request.GET.get("group_by", False)
+        if group_by and group_by not in SUB_ISSUE_GROUP_BY_KEYS:
+            return Response({"error": "Invalid group_by"}, status=status.HTTP_400_BAD_REQUEST)
         get_object_or_404(
             Issue.issue_objects,
             pk=issue_id,
@@ -172,7 +188,6 @@ class SubIssuesEndpoint(BaseAPIView):
 
         # Ordering
         order_by_param = request.GET.get("order_by", "-created_at")
-        group_by = request.GET.get("group_by", False)
 
         if order_by_param:
             sub_issues, order_by_param = order_issue_queryset(sub_issues, order_by_param)
