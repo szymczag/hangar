@@ -7,9 +7,10 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.9.0` (`appVersion: v0.9.0`). The release
-candidates `0.9.0-rc.1` and `0.9.0-rc.2` are superseded by it, and so are the
-release candidates `0.8.0-rc.1`, `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`,
+The latest stable chart is `0.9.0` (`appVersion: v0.9.0`). Release candidate
+`0.9.1-rc.1` is also published; Helm installs it only when you name its
+version. The release candidates `0.9.0-rc.1` and `0.9.0-rc.2` are superseded
+by `0.9.0`, and so are the release candidates `0.8.0-rc.1`, `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`,
 `0.5.0-rc.1`, `0.4.0-rc.1`, `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`,
 `0.3.0-rc.1`, `0.3.0-rc.2`, `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do
 not install those, and upgrade an installation on any of them to `0.9.0`.
@@ -55,7 +56,29 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.0`. It adds no migration and changes nothing in the chart compared
+Use `0.9.0`, or name `0.9.1-rc.1` to test the release candidate. The
+candidate adds no migration and changes nothing in the chart: its templates,
+values, schema and Secrets are those of `0.9.0`. It adds no background task,
+so upgrade to it from `0.9.0` without stopping the workers. Its `api` image
+lets a restricted guest list only the sub-work items they created, accepts the
+sub-work item list's `group_by` only from a fixed set of keys, counts only
+active memberships in project search and the v1 project endpoints, shows
+public projects there only to workspace members above guest, scopes the
+workspace estimates list by role without caching it, returns member email
+addresses from the v1 member endpoints only to workspace members above guest,
+lists active project members only, hides other members' email from guests in
+the workspace user profile, returns no provider tokens from the
+connected-accounts API, bounds the size and time of link preview and webhook
+responses, applies the v1 work item `state`, `parent` and `type` fields
+instead of ignoring them, and runs Django 5.2.20. Its `web` and `space` images
+read an editor image's asset key only from a UUID or a single plain path
+segment. It raises `ws` to 8.23.0 and 7.5.14, `dompurify` to 3.5.0 and the
+`proxy` image's Caddy `compress` module to v1.20.2. Rolling back from
+`0.9.1-rc.1` to `0.9.0` needs no schema change, no values change and no queue
+drain, and brings back the previous visibility, email and account rules,
+unbounded link preview and webhook reads, ignored v1 field names, and the
+dependency versions with their advisories.
+`0.9.0` adds no migration and changes nothing in the chart compared
 with `0.8.0`: its templates, values, schema and Secrets are those of `0.8.0`,
 and it exposes none of the rate settings its `api` image adds, so on
 Kubernetes they keep their defaults. Stop the `worker`, `mail-worker` and
