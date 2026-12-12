@@ -10,6 +10,7 @@ import { API_BASE_URL } from "@plane/constants";
 import { getFileMetaDataForUpload, generateFileUploadPayload } from "@plane/services";
 import type { TIssueAttachment, TIssueAttachmentUploadResponse, TIssueServiceType } from "@plane/types";
 import { EIssueServiceType } from "@plane/types";
+import { isAssetId } from "@plane/utils";
 // helpers
 import { toUploadServiceError } from "@/helpers/upload-rate-limit";
 // services
@@ -33,6 +34,7 @@ export class IssueAttachmentService extends APIService {
     issueId: string,
     attachmentId: string
   ): Promise<void> {
+    if (!isAssetId(attachmentId)) throw new Error("Invalid asset id");
     return this.patch(
       `/api/assets/v2/workspaces/${workspaceSlug}/projects/${projectId}/${this.serviceType}/${issueId}/attachments/${attachmentId}/`
     )
@@ -87,6 +89,7 @@ export class IssueAttachmentService extends APIService {
     issueId: string,
     assetId: string
   ): Promise<TIssueAttachment> {
+    if (!isAssetId(assetId)) throw new Error("Invalid asset id");
     return this.delete(
       `/api/assets/v2/workspaces/${workspaceSlug}/projects/${projectId}/${this.serviceType}/${issueId}/attachments/${assetId}/`
     )

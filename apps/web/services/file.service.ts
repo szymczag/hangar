@@ -38,6 +38,7 @@ export class FileService extends APIService {
   }
 
   private async updateWorkspaceAssetUploadStatus(workspaceSlug: string, assetId: string): Promise<void> {
+    if (!isAssetId(assetId)) throw new Error("Invalid asset id");
     return this.patch(`/api/assets/v2/workspaces/${workspaceSlug}/${assetId}/`)
       .then((response) => response?.data)
       .catch((error) => {
@@ -73,6 +74,7 @@ export class FileService extends APIService {
   }
 
   async deleteWorkspaceAsset(workspaceSlug: string, assetId: string): Promise<void> {
+    if (!isAssetId(assetId)) throw new Error("Invalid asset id");
     return this.delete(`/api/assets/v2/workspaces/${workspaceSlug}/${assetId}/`)
       .then((response) => response?.data)
       .catch((error) => {
@@ -85,6 +87,7 @@ export class FileService extends APIService {
     projectId: string,
     assetId: string
   ): Promise<void> {
+    if (!isAssetId(assetId)) throw new Error("Invalid asset id");
     return this.patch(`/api/assets/v2/workspaces/${workspaceSlug}/projects/${projectId}/${assetId}/`)
       .then((response) => response?.data)
       .catch((error) => {
@@ -150,6 +153,7 @@ export class FileService extends APIService {
   }
 
   private async updateUserAssetUploadStatus(assetId: string): Promise<void> {
+    if (!isAssetId(assetId)) throw new Error("Invalid asset id");
     return this.patch(`/api/assets/v2/user-assets/${assetId}/`)
       .then((response) => response?.data)
       .catch((error) => {
@@ -176,6 +180,7 @@ export class FileService extends APIService {
   }
 
   async deleteUserAsset(assetId: string): Promise<void> {
+    if (!isAssetId(assetId)) throw new Error("Invalid asset id");
     return this.delete(`/api/assets/v2/user-assets/${assetId}/`)
       .then((response) => response?.data)
       .catch((error) => {
@@ -193,6 +198,8 @@ export class FileService extends APIService {
 
   async deleteOldWorkspaceAsset(workspaceId: string, src: string): Promise<any> {
     const assetKey = getAssetIdFromUrl(src);
+    // no request unless src holds a plain legacy asset key
+    if (!assetKey) return;
     return this.delete(`/api/workspaces/file-assets/${workspaceId}/${assetKey}/`)
       .then((response) => response?.status)
       .catch((error) => {
@@ -202,6 +209,8 @@ export class FileService extends APIService {
 
   async deleteOldUserAsset(src: string): Promise<any> {
     const assetKey = getAssetIdFromUrl(src);
+    // no request unless src holds a plain legacy asset key
+    if (!assetKey) return;
     return this.delete(`/api/users/file-assets/${assetKey}/`)
       .then((response) => response?.status)
       .catch((error) => {
@@ -226,6 +235,8 @@ export class FileService extends APIService {
   ): Promise<{
     exists: boolean;
   }> {
+    // assetId comes from an image src in user content
+    if (!isAssetId(assetId)) throw new Error("Invalid asset id");
     return this.get(`/api/assets/v2/workspaces/${workspaceSlug}/check/${assetId}/`)
       .then((response) => response?.data)
       .catch((error) => {
@@ -235,6 +246,8 @@ export class FileService extends APIService {
 
   async restoreOldEditorAsset(workspaceId: string, src: string): Promise<void> {
     const assetKey = getAssetIdFromUrl(src);
+    // no request unless src holds a plain legacy asset key
+    if (!assetKey) return;
     return this.post(`/api/workspaces/file-assets/${workspaceId}/${assetKey}/restore/`)
       .then((response) => response?.data)
       .catch((error) => {

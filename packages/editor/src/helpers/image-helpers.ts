@@ -5,6 +5,8 @@
  */
 
 import type { Editor } from "@tiptap/core";
+// plane imports
+import { getAssetIdFromUrl } from "@plane/utils";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // types
@@ -23,6 +25,8 @@ export const restorePublicImages = (editor: Editor, restoreImageFn: TFileHandler
   editor.state.doc.descendants((node) => {
     if ([CORE_EXTENSIONS.IMAGE, CORE_EXTENSIONS.CUSTOM_IMAGE].includes(node.type.name as CORE_EXTENSIONS)) {
       if (!node.attrs.src?.startsWith("http")) return;
+      // the src is stored document content: only a URL holding a plain legacy asset key is restored
+      if (!getAssetIdFromUrl(node.attrs.src)) return;
 
       imageSources.add(node.attrs.src);
     }
