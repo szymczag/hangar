@@ -11,13 +11,13 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.0",
+  version: "0.9.1-rc.1",
   highlights: [
-    "Sign-in is limited per account as well as per address.",
-    "Forgot-password now answers the same way for every address, and only accounts that may use a reset link get one.",
-    "Password reset links stay out of the address bar, the Referer and the access logs.",
-    "Password resets and current-password confirmations have their own limits.",
-    "Behaviour change: the API refuses a malformed origin list at startup and never allows every origin.",
+    "Restricted guests see only the sub-work items they created.",
+    "Project search and the v1 project endpoints count only active memberships, and show public projects only to workspace members above guest.",
+    "Workspace estimates follow the caller's role and memberships.",
+    "Behaviour change: member email addresses are returned only to workspace members above guest.",
+    "Behaviour change: the connected-accounts API returns no provider tokens.",
   ],
   upstream: {
     version: "1.4.3",

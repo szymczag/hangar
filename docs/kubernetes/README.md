@@ -6,10 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.0`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
-release.
+The current release is `0.9.1-rc.1`. It is a release candidate for `0.9.1`;
+the current stable Hangar release for Docker Compose, Docker Swarm and the
+all-in-one image remains `0.9.0`. Helm installs a release candidate only when
+you name its version. On Kubernetes, both are qualified for evaluation on AMD64
+clusters only and are not yet a supported production release.
 
 > [!IMPORTANT]
 > Do not use the upstream Plane `plane-ce` chart for Hangar. It does not contain
@@ -63,7 +64,7 @@ names the same versions and rollback targets. Each guide renders the chart with
 
 ## Compatibility
 
-The `0.9.0` qualification boundary is:
+The `0.9.1-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -291,12 +292,12 @@ installing `0.10.0` or later.
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                          |
-| ------------------ | -------------------------------------- |
-| Product version    | `v0.9.0`                               |
-| Helm chart version | `0.9.0`                                |
-| Git tag            | `hangar-v0.9.0`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.0` |
+| Identifier         | Current value                               |
+| ------------------ | ------------------------------------------- |
+| Product version    | `v0.9.1-rc.1`                               |
+| Helm chart version | `0.9.1-rc.1`                                |
+| Git tag            | `hangar-v0.9.1-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.1-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -325,17 +326,29 @@ The `0.8.0` release candidate, `0.8.0-rc.1`, is superseded by `0.8.0` and is
 not a rollback target.
 The `0.9.0` release candidates, `0.9.0-rc.1` and `0.9.0-rc.2`, are superseded
 by `0.9.0` and are not rollback targets.
-`0.8.0` is the previous stable release and the supported rollback target for
+`0.9.0` is the current stable release and the supported rollback target for
 this one; rolling back to it needs no schema change and no change to the
-values, only the images change. An all-in-one installation that follows the
-`stable` tag has to name `v0.8.0` to roll back, because `stable` now points to
-`0.9.0`. Before rolling back, stop the API (scale it to 0) and let the `0.9.0`
-workers drain the queue: a `0.8.0` worker discards a forgotten-password
-message and logs it whole, email included, and fails a page copy that the
-`0.9.0` API queued. If such messages remain, keep the `0.8.0` workers stopped
-until they are drained by a `0.9.0` worker or purged, or roll forward instead, as
+values, only the images change. `0.9.1-rc.1` adds no background task, so the
+queue need not be drained first. The rollback brings back sub-work items that
+restricted guests can list under any work item, project search that counts
+deactivated and removed memberships, public projects listed to workspace
+guests in search and the v1 API, every project's estimates for every workspace
+member, member email addresses for guests' API keys and in the workspace user
+profile, removed members in the v1 project member list, provider tokens and
+metadata in the connected-accounts API, the earlier editor asset key rules,
+and `ws` 8.21.0 and 7.5.11, `dompurify` 3.4.17, `compress` v1.20.1 in the
+proxy's Caddy and Django 5.2.17 with the advisories the release notes list.
+Rolling back further, to `0.8.0`, needs no schema change and no change to the
+values either, and only the images change. An all-in-one installation that
+follows the `stable` tag has to name `v0.8.0` to roll back that far, because
+`stable` points to `0.9.0`. Before rolling back to `0.8.0`, stop the API (scale
+it to 0) and let the current workers drain the queue: a `0.8.0` worker
+discards a forgotten-password message and logs it whole, email included, and
+fails a page copy that a `0.9.0` or later API queued. If such messages remain,
+keep the `0.8.0` workers stopped until they are drained by a `0.9.0` or later
+worker or purged, or roll forward instead, as
 [Rolling back from a release that added a background task](operations.md#rolling-back-from-a-release-that-added-a-background-task)
-describes. The rollback brings back sign-in limited per client address only,
+describes. Rolling back to `0.8.0` also brings back sign-in limited per client address only,
 forgotten-password requests whose work depends on the account, reset emails
 and usable reset links for deactivated and bot accounts, a published board's
 reset link that opens a 404 page, a web reset page that keeps the link in the
@@ -465,7 +478,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.0` notes](../releases/hangar-v0.9.0.md) — review
+- [Release `v0.9.1-rc.1` notes](../releases/hangar-v0.9.1-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -497,15 +510,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.0-rc.2`, tag `hangar-v0.9.0-rc.2`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.0-rc.2`, the second release candidate for
-`0.9.0`, which `0.9.0` supersedes, as it does `0.9.0-rc.1`; neither candidate
-is a rollback target. The previous stable release and the rollback target is
-`0.8.0`, tag `hangar-v0.8.0`, and chart
-`ghcr.io/szymczag/charts/hangar:0.8.0`. The stable release before it is
-`0.7.0`, tag `hangar-v0.7.0`, and chart
-`ghcr.io/szymczag/charts/hangar:0.7.0`. The `0.8.0` release candidate,
-`0.8.0-rc.1`, is superseded by `0.8.0` and is not a rollback target. Anybody still on rc.62 with
+The previous release is `0.9.0`, tag `hangar-v0.9.0`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.0`, which is also the current stable
+release and the rollback target. The stable release before it is `0.8.0`, tag
+`hangar-v0.8.0`, and chart `ghcr.io/szymczag/charts/hangar:0.8.0`. The `0.9.0`
+release candidates, `0.9.0-rc.1` and `0.9.0-rc.2`, are superseded by `0.9.0`
+and are not rollback targets. Anybody still on rc.62 with
 calendar capacity enabled should leave it immediately: every Google request fails
 on that release.
 
@@ -590,6 +600,35 @@ need not be stopped first: the candidates' workers already run
 `send_password_reset_email`. Only the images change. `0.9.0` is built from the
 `0.9.0-rc.2` source plus the in-app release notes; no application code
 changes.
+
+Release 0.9.1-rc.1 adds no database or license migration compared with 0.9.0
+and changes nothing in the chart: its templates, values, schema and Secrets
+are those of 0.9.0. It adds no background task, so upgrade from 0.9.0 with
+`helm upgrade` and `--version 0.9.1-rc.1` without stopping the workers; Helm
+does not select a release candidate otherwise. No change to the values is
+required. Every release rebuilds all its images, so every image digest
+changes. Of the application code, the `api` image lets a restricted guest
+(a project guest with the project's guest access off) list only the sub-work
+items they created, and only under a work item they created, and accepts the
+sub-work item list's `group_by` only from a fixed set of keys. Project search
+and the v1 project list, lite list and detail count only active memberships
+and show public projects only to workspace members above guest. The workspace
+estimates list follows the caller's role and is no longer cached. The v1
+project member endpoints return `email` only to workspace members above guest
+and list active project members only, the workspace user profile hides other
+members' email from guests, and the connected-accounts API returns no
+provider tokens. The `api` image runs Django 5.2.20. The `web` and `space`
+images read an editor image's asset key only from a UUID or a single plain
+path segment and send no request otherwise. The `web`, `space`, `admin` and
+`live` images carry `dompurify` 3.5.0, the `live` and `space` images `ws`
+8.23.0 (and `live` 7.5.14), and the `proxy` image's Caddy `compress` v1.20.2.
+Clients of the v1 API that use a workspace guest's key, read removed project
+members or read provider tokens from the connected-accounts API see these
+changes; the [release notes](../releases/hangar-v0.9.1-rc.1.md) list them.
+From a release older than 0.9.0, including 0.9.0-rc.1 and 0.9.0-rc.2, read
+the 0.9.0 paragraph below first. Rolling back to 0.9.0 needs no schema change,
+no change to the values and no queue drain; [Release identity](#release-identity)
+lists what the rollback brings back.
 
 Release 0.9.0 adds no database or license migration compared with 0.8.0 and
 changes nothing in the chart: its templates, values, schema and Secrets are
