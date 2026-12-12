@@ -435,7 +435,10 @@ class IntakeIssueDetailAPIEndpoint(BaseAPIView):
         if issue_serializer:
             current_instance = issue
             # Log all the updates; read-only fields are ignored on save, so they are not reported either.
-            requested_data = json.dumps(writable_data(issue_serializer, issue_data), cls=DjangoJSONEncoder)
+            # Aliases (state, parent, type) are reported under the field they set.
+            requested_data = json.dumps(
+                writable_data(issue_serializer, issue_serializer.normalized_input), cls=DjangoJSONEncoder
+            )
             issue_activity.delay(
                 type="issue.activity.updated",
                 requested_data=requested_data,

@@ -2,7 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+# Python imports
+import uuid
+from collections.abc import Mapping
+
 # Django imports
+from django.http import QueryDict
 from django.utils import timezone
 from lxml import html
 from django.db import IntegrityError
@@ -27,7 +32,12 @@ from plane.db.models import (
     User,
     EstimatePoint,
 )
-from plane.ext.services import WorkItemInvariantError, project_default_issue_type, validate_work_item_assignment
+from plane.ext.services import (
+    WorkItemInvariantError,
+    configured_default_issue_type,
+    project_default_issue_type,
+    validate_work_item_assignment,
+)
 from plane.ext.services.markdown import resolve_markdown_input
 from plane.ext.models import TrainerProfile, WorkshopSchedule
 from plane.utils.content_validator import (
@@ -44,6 +54,53 @@ from .user import UserLiteSerializer
 # Django imports
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
+
+
+# Input aliases of the writable relation fields. `state`, `parent` and `type` are
+# read-only in responses; on input they mean the same as the `_id` field.
+ISSUE_FIELD_ALIASES = {"state": "state_id", "parent": "parent_id", "type": "type_id"}
+
+
+def _comparable_id(value):
+    """A value for comparing an alias with its `_id` field.
+
+    UUIDs compare case-insensitively and with or without hyphens; anything that
+    is not a UUID compares as given, and field validation rejects it later.
+    """
+    if isinstance(value, uuid.UUID):
+        return value
+    if isinstance(value, str):
+        try:
+            return uuid.UUID(value)
+        except ValueError:
+            return value
+    return value
+
+
+def normalize_issue_field_aliases(data):
+    """Return a copy of ``data`` with each alias moved to its `_id` field.
+
+    Raises ``serializers.ValidationError`` naming the alias when both spellings
+    are sent with different values. ``data`` itself is never changed.
+    """
+    if not isinstance(data, Mapping) or not any(alias in data for alias in ISSUE_FIELD_ALIASES):
+        return data
+    # A QueryDict copy is mutable; its pop() would return a list, so get + del.
+    normalized = data.copy() if isinstance(data, QueryDict) else dict(data)
+    errors = {}
+    for alias, field in ISSUE_FIELD_ALIASES.items():
+        if alias not in normalized:
+            continue
+        value = normalized.get(alias)
+        del normalized[alias]
+        if field in normalized:
+            if _comparable_id(normalized.get(field)) != _comparable_id(value):
+                errors[alias] = [f"`{alias}` and `{field}` have different values; send one of them."]
+            continue
+        normalized[field] = value
+    if errors:
+        raise serializers.ValidationError(errors)
+    return normalized
 
 
 class IssueSerializer(BaseSerializer):
@@ -108,6 +165,11 @@ class IssueSerializer(BaseSerializer):
             "sequence_id",
         ]
         exclude = ["description_json", "description_stripped"]
+
+    def to_internal_value(self, data):
+        # The aliases go through the `_id` fields, so they get the same validation.
+        self.normalized_input = normalize_issue_field_aliases(data)
+        return super().to_internal_value(self.normalized_input)
 
     def get_fields(self):
         fields = super().get_fields()
@@ -187,7 +249,15 @@ class IssueSerializer(BaseSerializer):
         ):
             raise serializers.ValidationError("State is not valid please pass a valid state_id")
 
+        # A new work item without a type gets the project's configured default
+        # type, settled here so the checks below see it: a default Epic type
+        # cannot take a parent. With no default linked, create() provisions the
+        # system types and uses Task, which is never an epic.
         effective_type = data.get("type", getattr(self.instance, "type", None))
+        if self.instance is None and effective_type is None and self.context.get("project_id") is not None:
+            effective_type = configured_default_issue_type(self.context.get("project_id"))
+            if effective_type is not None:
+                data["type"] = effective_type
         effective_parent = data.get("parent", getattr(self.instance, "parent", None))
         try:
             scoped_parent = validate_work_item_assignment(
