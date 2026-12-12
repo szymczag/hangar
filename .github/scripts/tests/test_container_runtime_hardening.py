@@ -80,10 +80,11 @@ class ContainerRuntimeHardeningTests(unittest.TestCase):
             "github.com/go-jose/go-jose/v4@v4.1.6",
             "go.opentelemetry.io/otel@v1.46.0",
             "go.opentelemetry.io/otel/sdk@v1.46.0",
+            "github.com/klauspost/compress@v1.20.2",
         ):
             with self.subTest(module=module):
                 self.assertIn(module, dockerfile)
-        self.assertEqual(dockerfile.count("go version -m /usr/bin/caddy"), 5)
+        self.assertEqual(dockerfile.count("go version -m /usr/bin/caddy"), 6)
         # The toolchain floor: Go 1.27.4 carries the stdlib advisory fixes
         # (CVE-2026-97054), and the builder image must provide at least that.
         self.assertIn("go version /usr/bin/caddy | grep -qE ': go1\\.(27\\.([4-9]", dockerfile)
