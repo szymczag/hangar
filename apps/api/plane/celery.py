@@ -113,6 +113,12 @@ app.conf.beat_schedule = {
         "task": "plane.bgtasks.file_asset_task.delete_unuploaded_file_asset",
         "schedule": crontab(minute=20),  # Every hour
     },
+    # Fork (FORK.md row 243): description images never bound to a record
+    # and embedded nowhere, history and soft-deleted records included.
+    "check-every-day-to-delete-unbound-images": {
+        "task": "plane.bgtasks.file_asset_task.delete_unbound_images",
+        "schedule": crontab(hour=4, minute=30),  # UTC 04:30
+    },
     "check-every-day-to-delete-api-logs": {
         "task": "plane.bgtasks.cleanup_task.delete_api_logs",
         "schedule": crontab(hour=2, minute=30),  # UTC 02:30

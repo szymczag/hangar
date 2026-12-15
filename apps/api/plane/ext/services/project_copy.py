@@ -39,6 +39,7 @@ from dataclasses import asdict, dataclass, field
 from django.db import transaction
 from django.db.models import Q
 
+from plane.db.embedded_images import hold_embedded_rows
 from plane.db.models import (
     Cycle,
     Estimate,
@@ -662,7 +663,11 @@ def _copy_modules(context: _Context) -> None:
         )
         for source in sources
     ]
-    created = Module.objects.bulk_create(_stamp(rows, context), batch_size=500)
+    with transaction.atomic():
+        # `bulk_create` bypasses `save()`: the unbound images the copied
+        # descriptions embed are held here, in one query, in the transaction of the write.
+        hold_embedded_rows(rows)
+        created = Module.objects.bulk_create(_stamp(rows, context), batch_size=500)
 
     for source, row in zip(sources, created):
         context.remap.put("module", source.id, row.id)

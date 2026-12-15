@@ -56,6 +56,7 @@ from plane.ext.services.property_values import (
     resolve_property_value_rows,
     writable_properties,
 )
+from plane.utils.file_asset_metadata import PublicStorageMetadataField
 from plane.utils.content_validator import (
     validate_html_content,
     validate_binary_data,
@@ -740,6 +741,7 @@ class IssueLinkLiteSerializer(BaseSerializer):
 
 class IssueAttachmentSerializer(BaseSerializer):
     asset_url = serializers.CharField(read_only=True)
+    storage_metadata = PublicStorageMetadataField()
 
     class Meta:
         model = FileAsset
