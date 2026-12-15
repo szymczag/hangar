@@ -13,7 +13,6 @@ from drf_spectacular.utils import (
 
 # Module imports
 from .base import BaseAPIView
-from plane.api.email_visibility import caller_sees_member_emails
 from plane.api.serializers import (
     UserLiteSerializer,
     ProjectMemberSerializer,
@@ -35,18 +34,6 @@ from plane.utils.openapi import (
     PROJECT_MEMBER_EXAMPLE,
     create_paginated_response,
 )
-
-
-def member_fields(request, slug, serializer_class):
-    """Fields of a member serializer the caller may see.
-
-    Email addresses are only returned to active workspace members with a role
-    above guest, as in the web app's workspace member list.
-    """
-    fields = list(serializer_class.Meta.fields)
-    if not caller_sees_member_emails(request.user, slug):
-        fields = [field for field in fields if field != "email"]
-    return fields
 
 
 class WorkspaceMemberAPIEndpoint(BaseAPIView):
@@ -166,7 +153,6 @@ class ProjectMemberListCreateAPIEndpoint(BaseAPIView):
         users = UserLiteSerializer(
             User.objects.filter(id__in=project_members),
             many=True,
-            fields=member_fields(request, slug, UserLiteSerializer),
         ).data
         return Response(users, status=status.HTTP_200_OK)
 
@@ -218,7 +204,7 @@ class ProjectMemberDetailAPIEndpoint(ProjectMemberListCreateAPIEndpoint):
         # Only active members are returned, as in the list; anyone else is a 404
         project_members = ProjectMember.objects.get(project_id=project_id, workspace__slug=slug, pk=pk, is_active=True)
         user = User.objects.get(id=project_members.member_id)
-        user = UserLiteSerializer(user, fields=member_fields(request, slug, UserLiteSerializer)).data
+        user = UserLiteSerializer(user).data
         return Response(user, status=status.HTTP_200_OK)
 
     @extend_schema(
@@ -360,9 +346,5 @@ class ProjectMemberLiteAPIEndpoint(BaseAPIView):
         return self.paginate(
             request=request,
             queryset=project_members,
-            on_results=lambda members: (
-                ProjectMemberLiteAPISerializer(
-                    members, many=True, fields=member_fields(request, slug, ProjectMemberLiteAPISerializer)
-                ).data
-            ),
+            on_results=lambda members: ProjectMemberLiteAPISerializer(members, many=True).data,
         )

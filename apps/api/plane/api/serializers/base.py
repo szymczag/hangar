@@ -8,6 +8,9 @@ from django.db import models
 # Third party imports
 from rest_framework import serializers
 
+# Module imports
+from plane.api.email_visibility import email_visible
+
 
 # Distinguishes "the instance has no such attribute" from "the attribute is None".
 _MISSING = object()
@@ -16,8 +19,8 @@ _MISSING = object()
 def expansion_map():
     """The serializer ``expand=`` renders each related field with, by field name.
 
-    Every user-valued entry renders through UserLiteSerializer, which applies
-    the v1 email rule (plane.api.email_visibility).
+    Every serializer here applies the v1 email rule (plane.api.email_visibility)
+    in BaseSerializer.to_representation.
     """
     # Import all the expandable serializers
     from . import (
@@ -146,4 +149,14 @@ class BaseSerializer(serializers.ModelSerializer):
                         # You might need to handle this case differently
                         response[expand] = getattr(instance, f"{expand}_id", None)
 
+        # Every field holding a person's email address follows one rule, see
+        # plane.api.email_visibility. Hidden addresses are left out entirely.
+        for key in [key for key in response if "email" in key.lower()]:
+            if not email_visible(self.email_owner_id(instance), response[key]):
+                del response[key]
+
         return response
+
+    def email_owner_id(self, instance):
+        """The user an email field of ``instance`` belongs to, if one does."""
+        return None

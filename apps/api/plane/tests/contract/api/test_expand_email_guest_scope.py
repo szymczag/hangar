@@ -30,6 +30,8 @@ from plane.db.models import (
     ModuleIssue,
     ModuleMember,
     CycleIssue,
+    Intake,
+    IntakeIssue,
     Project,
     ProjectMember,
     State,
@@ -85,6 +87,7 @@ def setup(db, workspace, create_user):
         identifier="EXP",
         workspace=workspace,
         guest_view_all_features=True,
+        intake_view=True,
         project_lead=create_user,
         default_assignee=create_user,
         created_by=create_user,
@@ -114,6 +117,13 @@ def setup(db, workspace, create_user):
     ModuleMember.objects.create(module=module, member=create_user, workspace=workspace, project=project)
     _saved(ModuleIssue(module=module, issue=issue, workspace=workspace, project=project), create_user)
 
+    intake = Intake.objects.create(name="Intake", project=project, workspace=workspace, is_default=True)
+    reported = _saved(Issue(name="Reported", workspace=workspace, project=project, state=state), create_user)
+    intake_issue = IntakeIssue(
+        intake=intake, issue=reported, project=project, workspace=workspace, source_email="reporter@example.com"
+    )
+    _saved(intake_issue, create_user)
+
     base = f"/api/v1/workspaces/{workspace.slug}"
     proj = f"{base}/projects/{project.id}"
     item = f"{proj}/work-items/{issue.id}"
@@ -121,6 +131,7 @@ def setup(db, workspace, create_user):
         "guest": guest,
         "member": member,
         "admin": create_user,
+        "intake_urls": [f"{proj}/intake-issues/", f"{proj}/intake-issues/{reported.id}/"],
         "routes": [
             (f"{proj}/work-items/", "assignees,created_by,updated_by,project,state"),
             (f"{item}/", "assignees,created_by,updated_by,project,state"),
@@ -202,3 +213,18 @@ class TestExpandEmailGuestScope:
 
         assert users
         assert all("email" in user for user in users)
+
+    def test_intake_source_email_hidden_from_guest(self, setup):
+        for url in setup["intake_urls"]:
+            response = _client_for(setup["guest"]).get(url)
+            assert response.status_code == status.HTTP_200_OK, (url, response.data)
+            body = str(response.data)
+            assert "reporter@example.com" not in body, url
+            assert "source_email" not in body, url
+
+    @pytest.mark.parametrize("caller", ["member", "admin"])
+    def test_intake_source_email_shown_to_member_and_admin(self, setup, caller):
+        for url in setup["intake_urls"]:
+            response = _client_for(setup[caller]).get(url)
+            assert response.status_code == status.HTTP_200_OK, (url, response.data)
+            assert "reporter@example.com" in str(response.data), url

@@ -287,6 +287,21 @@ anything workspace-bound.
 The secret is returned **only** when the token is created. Reads and renames
 answer with `APITokenReadSerializer`, which excludes it.
 
+## Email addresses in API responses
+
+Every field of a v1 API (`/api/v1/`) response that holds a person's email
+address (a user's `email`, a member's `email`, an invitation's `email`, an
+intake item's `source_email`) is returned only to a caller who is an active
+member of the URL's workspace with a role above guest. A caller always gets
+their own address. The rule is applied when a serializer renders, in
+`plane.api.serializers.base.BaseSerializer`, so it covers every `expand=` path
+and every view, and `plane.api.email_visibility` holds the decision. Rendering
+outside a v1 request shows no address except the current user's own unless the
+code opens `trusted_email_scope()`. Webhook payloads include member email
+addresses because only workspace admins can configure webhooks.
+`test_v1_user_email_scope.py`, `test_expand_email_guest_scope.py` and
+`test_member_email_guest_scope.py` pin this.
+
 ## Workspace invitations
 
 Inviting someone to a workspace, changing a pending invitation's role and

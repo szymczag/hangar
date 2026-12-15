@@ -23,6 +23,7 @@ from django.template.loader import render_to_string
 from django.core.exceptions import ObjectDoesNotExist
 
 # Module imports
+from plane.api.email_visibility import trusted_email_scope
 from plane.api.serializers import (
     CycleIssueSerializer,
     CycleSerializer,
@@ -176,9 +177,13 @@ def get_model_data(event: str, event_id: Union[str, List[str]], many: bool = Fal
                 issue_id = queryset.id
                 queryset = model.objects.filter(pk=issue_id).prefetch_related(*issue_prefetches).first()
 
-            return serializer(queryset, many=many, context={"expand": ["labels", "assignees"]}).data
+            context = {"expand": ["labels", "assignees"]}
         else:
-            return serializer(queryset, many=many).data
+            context = {}
+        # Payloads go to endpoints only workspace admins can configure, so
+        # they carry every member's email address.
+        with trusted_email_scope():
+            return serializer(queryset, many=many, context=context).data
     except ObjectDoesNotExist:
         raise ObjectDoesNotExist(f"No {event} found with id: {event_id}")
 

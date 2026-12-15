@@ -2,20 +2,27 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-"""Who may see other users' email addresses in v1 API responses.
+"""Who may see email addresses rendered by the v1 API serializers.
 
-Email addresses are returned only to active workspace members with a role
-above guest in the workspace named by the URL, as in the web app's workspace
-member list. A caller always sees their own address.
+An email address is returned only to an active workspace member with a role
+above guest in the workspace named by the URL. A caller always sees their own
+address.
 
-The v1 base views open a scope for each request; serializers that render a
-user consult it, so the rule holds wherever a user object appears, including
-every ``expand=`` path. Outside a v1 request there is no scope and the
-serializers render as before.
+The v1 base views open a request scope for each request. Every v1 serializer
+consults it for each field whose name contains ``email`` (see
+``BaseSerializer.to_representation``), so the rule holds wherever a person's
+address appears, including every ``expand=`` path.
+
+Rendering is closed by default. With no scope open, only the current user's own
+address is shown, and with no current user none is. Code that legitimately
+renders every address, such as webhook payloads that only workspace admins can
+configure, opens ``trusted_email_scope()`` explicitly.
 """
 
 from contextlib import contextmanager
 from contextvars import ContextVar
+
+from crum import get_current_user
 
 from plane.db.models import WorkspaceMember
 from plane.utils.permissions import ROLE
@@ -30,7 +37,15 @@ def caller_sees_member_emails(user, slug):
     ).exists()
 
 
-class _EmailScope:
+def _is_own(user, owner_id, address):
+    if not getattr(user, "is_authenticated", False):
+        return False
+    if owner_id is not None:
+        return str(owner_id) == str(user.id)
+    return bool(address) and bool(user.email) and address.strip().lower() == user.email.strip().lower()
+
+
+class _RequestScope:
     def __init__(self, view, slug):
         # The view's request is replaced by the authenticated DRF request
         # after the scope opens, so the caller is read when first needed.
@@ -38,28 +53,49 @@ class _EmailScope:
         self._slug = slug
         self._allowed = None
 
-    def allows(self, user_id):
+    def allows(self, owner_id, address):
         user = self._view.request.user
-        if user_id is not None and getattr(user, "is_authenticated", False) and str(user_id) == str(user.id):
+        if _is_own(user, owner_id, address):
             return True
         if self._allowed is None:
             self._allowed = caller_sees_member_emails(user, self._slug)
         return self._allowed
 
 
-_scope = ContextVar("v1_member_email_scope", default=None)
+class _TrustedScope:
+    def allows(self, owner_id, address):
+        return True
+
+
+_scope = ContextVar("v1_email_scope", default=None)
 
 
 @contextmanager
-def member_email_scope(view, slug):
-    token = _scope.set(_EmailScope(view, slug))
+def _open(scope):
+    token = _scope.set(scope)
     try:
         yield
     finally:
         _scope.reset(token)
 
 
-def email_visible(user_id):
-    """Whether the current v1 caller may see the email of user ``user_id``."""
+def member_email_scope(view, slug):
+    """Scope of one v1 request: the caller and the URL's workspace decide."""
+    return _open(_RequestScope(view, slug))
+
+
+def trusted_email_scope():
+    """Render every address. Open only where full rendering is legitimate."""
+    return _open(_TrustedScope())
+
+
+def email_visible(owner_id=None, address=None):
+    """Whether an address may be rendered.
+
+    ``owner_id`` is the user the address belongs to, when known; otherwise the
+    address itself is compared with the caller's own.
+    """
     scope = _scope.get()
-    return scope is None or scope.allows(user_id)
+    if scope is not None:
+        return scope.allows(owner_id, address)
+    return _is_own(get_current_user(), owner_id, address)

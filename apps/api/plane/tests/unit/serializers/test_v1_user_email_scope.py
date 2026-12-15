@@ -2,12 +2,16 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-"""The v1 email rule holds for every serializer that renders a user.
+"""The v1 email rule holds for every serializer field that holds an address.
 
-Inside a v1 request, a user object carries ``email`` only for an active
-workspace member above guest, or for the caller's own record. These tests walk
-the ``expand=`` map and every serializer in ``plane.api.serializers`` so that a
-user-valued expansion or a new email-bearing serializer cannot slip past it.
+Inside a v1 request, an email address is rendered only for an active workspace
+member above guest, or when it is the caller's own. With no scope, only the
+current user's own address is rendered, and with no current user none is. A
+trusted scope, opened by webhook delivery, renders every address.
+
+These tests walk the ``expand=`` map and every serializer in
+``plane.api.serializers`` so that a user-valued expansion or a new field
+holding an address cannot slip past the rule.
 """
 
 import inspect
@@ -15,28 +19,44 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from crum import impersonate
 from rest_framework import serializers
 
 import plane.api.serializers as api_serializers
-from plane.api.email_visibility import member_email_scope
+from plane.api.email_visibility import member_email_scope, trusted_email_scope
 from plane.api.serializers import (
+    IntakeIssueSerializer,
+    IntakeIssueUpdateSerializer,
     ProjectMemberLiteAPISerializer,
     UserLiteSerializer,
     WorkspaceMemberLiteAPISerializer,
 )
-from plane.api.serializers.base import expansion_map
+from plane.api.serializers.base import BaseSerializer, expansion_map
 from plane.api.serializers.invite import WorkspaceInviteSerializer
-from plane.db.models import User, WorkspaceMember
+from plane.bgtasks.webhook_task import get_model_data
+from plane.db.models import (
+    Intake,
+    IntakeIssue,
+    Issue,
+    IssueAssignee,
+    Project,
+    State,
+    User,
+    WorkspaceMember,
+    WorkspaceMemberInvite,
+)
 
 GUEST, MEMBER = 5, 15
 
-# Serializers with an email field. Each user-rendering one applies the rule;
-# invitations hold the invitee's address and are served to workspace admins.
-EMAIL_SERIALIZERS = {
-    UserLiteSerializer,
-    WorkspaceMemberLiteAPISerializer,
-    ProjectMemberLiteAPISerializer,
-    WorkspaceInviteSerializer,
+# Every serializer field whose name contains "email", by serializer. Each class
+# is a v1 BaseSerializer, which applies the rule to all of them.
+EMAIL_FIELDS = {
+    (UserLiteSerializer, "email"),
+    (WorkspaceMemberLiteAPISerializer, "email"),
+    (ProjectMemberLiteAPISerializer, "email"),
+    (WorkspaceInviteSerializer, "email"),
+    (IntakeIssueSerializer, "source_email"),
+    (IntakeIssueUpdateSerializer, "source_email"),
 }
 
 
@@ -64,6 +84,23 @@ def _nested_serializers(serializer, seen=None):
             seen.add(type(nested))
             yield nested
             yield from _nested_serializers(nested, seen)
+
+
+def _api_serializers():
+    for _, cls in inspect.getmembers(api_serializers, inspect.isclass):
+        if issubclass(cls, serializers.Serializer) and hasattr(getattr(cls, "Meta", None), "model"):
+            yield cls()
+
+
+@pytest.fixture
+def intake_issue(workspace, create_user):
+    project = Project.objects.create(name="Intake", identifier="INT", workspace=workspace, intake_view=True)
+    state = State.objects.create(name="Todo", project=project, workspace=workspace, group="backlog", default=True)
+    issue = Issue.objects.create(name="Reported", workspace=workspace, project=project, state=state)
+    intake = Intake.objects.create(name="Intake", project=project, workspace=workspace, is_default=True)
+    return IntakeIssue.objects.create(
+        intake=intake, issue=issue, project=project, workspace=workspace, source_email="reporter@example.com"
+    )
 
 
 @pytest.mark.unit
@@ -111,9 +148,31 @@ class TestV1UserEmailScope:
             assert UserLiteSerializer(create_user).data["email"] == create_user.email
             assert "email" not in UserLiteSerializer(other).data
 
-    def test_outside_a_v1_request_rendering_is_unchanged(self, workspace):
+    def test_no_scope_and_no_user_hides_every_email(self, workspace, create_user):
         other = _user(workspace, GUEST)
-        assert UserLiteSerializer(other).data["email"] == other.email
+        assert "email" not in UserLiteSerializer(other).data
+        assert "email" not in UserLiteSerializer(create_user).data
+
+    def test_no_scope_shows_only_the_current_users_own_email(self, workspace, create_user):
+        other = _user(workspace, GUEST)
+        with impersonate(create_user):
+            assert UserLiteSerializer(create_user).data["email"] == create_user.email
+            assert "email" not in UserLiteSerializer(other).data
+
+    def test_trusted_scope_shows_every_email(self, workspace):
+        other = _user(workspace, GUEST)
+        with trusted_email_scope():
+            assert UserLiteSerializer(other).data["email"] == other.email
+
+    def test_webhook_payload_includes_member_emails(self, workspace, create_user, intake_issue):
+        assignee = _user(workspace, GUEST)
+        issue = intake_issue.issue
+        IssueAssignee.objects.create(issue=issue, assignee=assignee, project=issue.project, workspace=workspace)
+
+        assert get_model_data(event="user", event_id=assignee.id)["email"] == assignee.email
+        issue_data = get_model_data(event="issue", event_id=issue.id)
+        assert [user["email"] for user in issue_data["assignees"]] == [assignee.email]
+        assert get_model_data(event="intake_issue", event_id=intake_issue.id)["source_email"] == "reporter@example.com"
 
     def test_non_user_expansions_render_users_only_through_user_lite(self):
         for key, cls in expansion_map().items():
@@ -135,16 +194,31 @@ class TestV1UserEmailScope:
         with _scope(create_user, workspace.slug):
             assert WorkspaceMemberLiteAPISerializer(own).data["email"] == guest.email
 
-    def test_every_email_bearing_serializer_is_accounted_for(self):
+    def test_intake_source_email_follows_the_rule(self, workspace, create_user, intake_issue):
+        guest = _user(workspace, GUEST)
+        with _scope(guest, workspace.slug):
+            assert "source_email" not in IntakeIssueSerializer(intake_issue).data
+        with _scope(create_user, workspace.slug):
+            assert IntakeIssueSerializer(intake_issue).data["source_email"] == "reporter@example.com"
+        reporter = _user(workspace, GUEST)
+        intake_issue.source_email = reporter.email.upper()
+        with _scope(reporter, workspace.slug):
+            assert IntakeIssueSerializer(intake_issue).data["source_email"] == reporter.email.upper()
+
+    def test_invite_email_follows_the_rule(self, workspace, create_user):
+        invite = WorkspaceMemberInvite.objects.create(workspace=workspace, email="invitee@example.com", token="t")
+        guest = _user(workspace, GUEST)
+        with _scope(guest, workspace.slug):
+            assert "email" not in WorkspaceInviteSerializer(invite).data
+        with _scope(create_user, workspace.slug):
+            assert WorkspaceInviteSerializer(invite).data["email"] == "invitee@example.com"
+
+    def test_every_email_field_is_accounted_for(self):
         found = set()
-        for _, cls in inspect.getmembers(api_serializers, inspect.isclass):
-            if not issubclass(cls, serializers.Serializer) or inspect.isabstract(cls):
-                continue
-            if not hasattr(getattr(cls, "Meta", None), "model"):
-                continue
-            if "email" in cls().fields:
-                found.add(cls)
-            for nested in _nested_serializers(cls()):
-                if "email" in nested.fields:
-                    found.add(type(nested))
-        assert found == EMAIL_SERIALIZERS
+        for serializer in _api_serializers():
+            for candidate in [serializer, *_nested_serializers(serializer)]:
+                for name in candidate.fields:
+                    if "email" in name.lower():
+                        found.add((type(candidate), name))
+                        assert isinstance(candidate, BaseSerializer), type(candidate)
+        assert found == EMAIL_FIELDS
