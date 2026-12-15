@@ -208,6 +208,11 @@ Proxies in front of Hangar [0]:
 
 Answer with a whole number from 0 to 9; anything else is asked again, and Enter takes `0`. The script writes your answer plus one, for Hangar's own proxy, to `NUM_PROXIES` in `plane.env`, as [Client IP and rate limiting behind proxies](#client-ip-and-rate-limiting-behind-proxies) explains. It asks only while `plane.env` does not exist yet: it never asks on an upgrade or a repeated install, and never changes a value `plane.env` already has. With `--yes` (or `HANGAR_ASSUME_YES=1`), or with nothing to read on standard input, it does not ask, leaves `NUM_PROXIES` empty and prints a notice; set it in `plane.env` before you start the services.
 
+Once the services run, check the answer in the bundled proxy's access log. With `0`, `remote_ip` must show real client addresses, not a gateway or load-balancer address. With `1` or more, `remote_ip` must show only your proxies' addresses and `client_ip` the real clients. With `1` or more, two settings are yours to make, and the script reminds you of both:
+
+- **`TRUSTED_PROXIES`** in `plane.env` must list the address ranges of those proxies only (space-separated). It stays `0.0.0.0/0` otherwise, and the bundled proxy then takes forwarded headers from any peer. The script does not set it, because it cannot know the ranges.
+- **The bundled proxy must be reachable only through those proxies**, for example with a firewall rule. A client that reaches it directly can write its own `X-Forwarded-For`.
+
 The script exits when the install is done. Review `plane-app/plane.env` (see below), then start the services.
 
 The script also accepts the action as an argument, so you can skip the menu: `./setup.sh install|start|stop|restart|upgrade|logs|backup|migrate-storage|update-script`. `update-script` is not in the menu; it replaces the script itself, as [Upgrading Hangar Version](#upgrading-hangar-version) describes, and does not create `plane-app/` when nothing is installed.

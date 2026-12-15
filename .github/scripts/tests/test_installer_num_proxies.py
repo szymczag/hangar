@@ -60,18 +60,19 @@ def _program() -> str:
     return "\n".join(_function(source, name) for name in FUNCTIONS) + "\n" + STUBS + 'download "false"\n'
 
 
-def _num_proxies(path: Path) -> str:
-    values = [line.split("=", 1)[1] for line in path.read_text().splitlines() if line.startswith("NUM_PROXIES=")]
+def _setting(env: str, name: str) -> str:
+    values = [line.split("=", 1)[1] for line in env.splitlines() if line.startswith(f"{name}=")]
     if len(values) != 1:
-        raise AssertionError(f"plane.env has {len(values)} NUM_PROXIES lines")
+        raise AssertionError(f"plane.env has {len(values)} {name} lines")
     return values[0]
 
 
 class Run:
-    def __init__(self, result: subprocess.CompletedProcess, num_proxies: str):
+    def __init__(self, result: subprocess.CompletedProcess, env: str):
         self.stdout = result.stdout
         self.stderr = result.stderr
-        self.num_proxies = num_proxies
+        self.env = env
+        self.num_proxies = _setting(env, "NUM_PROXIES")
 
 
 def _download(answers, assume_yes: bool = False, existing_env=None) -> Run:
@@ -110,7 +111,7 @@ def _download(answers, assume_yes: bool = False, existing_env=None) -> Run:
             check=True,
             timeout=60,
         )
-        return Run(result, _num_proxies(env_path))
+        return Run(result, env_path.read_text())
 
 
 # What an earlier release's plane.env carries.
@@ -154,6 +155,43 @@ class NewInstallTests(unittest.TestCase):
                 self.assertIn("NOTICE: NUM_PROXIES is empty in plane.env", run.stderr)
 
 
+    def test_shell_syntax_in_an_answer_is_never_evaluated(self):
+        # The answer reaches $((...)) after validation, and bash evaluates an
+        # array subscript there, so a check after the arithmetic would be too late.
+        with tempfile.TemporaryDirectory() as scratch:
+            marker = Path(scratch) / "evaluated"
+            answers = (
+                f"$(touch {marker})",
+                f"`touch {marker}`",
+                f"1;touch {marker}",
+                f"1 && touch {marker}",
+                f"a[$(touch {marker})]",
+                f"x[$(touch {marker})]+1",
+                "$((1+1))",
+            )
+            unanswered = _download(None)
+            for answer in answers:
+                with self.subTest(answer=answer):
+                    run = _download(f"{answer}\n")
+                    self.assertIn(f"{answer}: enter a whole number from 0 to 9.", run.stdout)
+                    self.assertFalse(marker.exists(), f"{answer} was evaluated")
+                    self.assertEqual(run.env, unanswered.env)
+
+    def test_no_proxy_in_front_names_the_access_log_check(self):
+        run = _download("0\n")
+        self.assertIn("the proxy's access log must show real client addresses as remote_ip", run.stderr)
+        self.assertNotIn("TRUSTED_PROXIES", run.stderr)
+
+    def test_proxies_in_front_name_trusted_proxies_and_reachability(self):
+        run = _download("2\n")
+        self.assertIn("only your proxies' addresses as remote_ip and real client addresses as client_ip", run.stderr)
+        self.assertIn("NOTICE: TRUSTED_PROXIES in plane.env is 0.0.0.0/0", run.stderr)
+        self.assertIn("address ranges of those 2 proxies only", run.stderr)
+        self.assertIn("reachable only through those proxies", run.stderr)
+        # It cannot know the ranges, so it leaves the template's value alone.
+        self.assertEqual(_setting(run.env, "TRUSTED_PROXIES"), "0.0.0.0/0")
+
+
 class UpgradeTests(unittest.TestCase):
     def test_an_upgrade_does_not_ask_and_keeps_the_value(self):
         for assume_yes in (False, True):
@@ -174,6 +212,9 @@ class DocumentationTests(unittest.TestCase):
         guide = README.read_text()
         self.assertIn("How many HTTP reverse proxies, load balancers or CDNs sit in front of Hangar?", guide)
         self.assertIn("never asks on an upgrade", guide)
+        self.assertIn("must list the address ranges of those proxies only", guide)
+        self.assertIn("The bundled proxy must be reachable only through those proxies", guide)
+        self.assertIn("`remote_ip` must show real client addresses", guide)
 
 
 if __name__ == "__main__":
