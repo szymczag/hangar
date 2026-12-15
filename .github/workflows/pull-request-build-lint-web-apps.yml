@@ -261,6 +261,14 @@ jobs:
       - name: Check branding
         run: pnpm check:branding
 
+      # Like branding, these ran only in `pnpm check` and the local scripts,
+      # so nothing in CI noticed a stale or misformatted generated module.
+      - name: Check bundled release notes
+        run: pnpm check:release-notes
+
+      - name: Test release notes generation and the build dialog
+        run: pnpm test:community-modal
+
       # Source-level invariants for the God Mode forms, which have no test
       # runner of their own.
       - name: Check God Mode form contracts

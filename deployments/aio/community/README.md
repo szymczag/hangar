@@ -183,13 +183,23 @@ depends on you, so `NUM_PROXIES` is unset by default and must be set to match:
 
 - Clients reach the container's port directly, or through a port forward or
   layer-4 load balancer that adds no HTTP headers: `-e NUM_PROXIES=1`.
-  Before setting `NUM_PROXIES=1`, confirm in the proxy's access log that
-  `remote_ip` shows real client addresses, not a gateway or load-balancer
-  address.
 - One more per HTTP load balancer, reverse proxy or CDN in front of the
   container that appends to `X-Forwarded-For`, for example `-e NUM_PROXIES=2`,
   with its ranges in `TRUSTED_PROXIES` (`-e TRUSTED_PROXIES="private_ranges"`)
   so Caddy keeps the address it forwarded.
+
+Check the value against the address the API records. Sign in from outside your
+network, then follow the API's request log, which supervisord writes to
+`/app/logs/error/api.err.log` (the API logs to standard error):
+
+```bash
+docker exec <container-name> tail -F /app/logs/error/api.err.log | grep --line-buffered '"plane.api.request"'
+```
+
+Each request is one JSON line. The `remote_addr` of your requests must be your
+own public address, never the address of a proxy, gateway or load balancer.
+These lines carry the method, the path without its query string, the status,
+the user agent and the user ID, and no secret.
 
 Unset, the whole header is the client identity. Caddy trusts every IPv4 peer by
 default and appends to the header the client sent, so a client that varies it
