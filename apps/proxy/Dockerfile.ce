@@ -5,8 +5,9 @@
 # 2.11.7 and 2.11.8 builders ship Go 1.27.3, and CVE-2026-97054 is fixed in Go
 # 1.27.4. Go 1.27.5 fixes the net/http, mime/multipart and encoding/json
 # advisories CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049,
-# CVE-2026-97050 and CVE-2026-97053. xcaddy and the Caddy version below match
-# the caddy:2.11.9 builder.
+# CVE-2026-97050 and CVE-2026-97053. The official caddy:2.11.9 builder now
+# ships Go 1.27.5 as well. xcaddy and the Caddy version below match the
+# caddy:2.11.9 builder.
 FROM docker.io/library/golang:1.27.5-alpine@sha256:8880bf9b77fb0f31eaf36b526f5a11eeaa808318e3d54468af6ec8771f2229fb AS caddy-builder
 
 ENV CADDY_VERSION=v2.11.9 \
@@ -40,7 +41,8 @@ RUN cd "$(find /tmp -maxdepth 1 -name 'buildenv_*' -type d | head -1)" && \
     go mod tidy && \
     go build -o /usr/bin/caddy -ldflags "-w -s" -trimpath -tags nobadger,nomysql,nopgx .
 
-RUN go version -m /usr/bin/caddy | grep -qE 'golang.org/x/crypto[[:space:]]+v0.60.0[[:space:]]' && \
+RUN go version -m /usr/bin/caddy | grep -qE "github.com/caddyserver/caddy/v2[[:space:]]+${CADDY_VERSION}[[:space:]]" && \
+    go version -m /usr/bin/caddy | grep -qE 'golang.org/x/crypto[[:space:]]+v0.60.0[[:space:]]' && \
     go version -m /usr/bin/caddy | grep -qE 'golang.org/x/net[[:space:]]+v0.64.0[[:space:]]' && \
     go version -m /usr/bin/caddy | grep -qE 'golang.org/x/text[[:space:]]+v0.44.0[[:space:]]' && \
     go version -m /usr/bin/caddy | grep -qE 'google.golang.org/grpc[[:space:]]+v1.83.2[[:space:]]' && \

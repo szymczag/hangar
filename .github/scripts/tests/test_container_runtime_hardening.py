@@ -84,7 +84,14 @@ class ContainerRuntimeHardeningTests(unittest.TestCase):
         ):
             with self.subTest(module=module):
                 self.assertIn(module, dockerfile)
-        self.assertEqual(dockerfile.count("go version -m /usr/bin/caddy"), 6)
+        self.assertEqual(dockerfile.count("go version -m /usr/bin/caddy"), 7)
+        # The binary must be the Caddy release the builder names, not whatever
+        # xcaddy or a module floor resolved.
+        self.assertIn(
+            "go version -m /usr/bin/caddy | grep -qE "
+            '"github.com/caddyserver/caddy/v2[[:space:]]+${CADDY_VERSION}[[:space:]]"',
+            dockerfile,
+        )
         # The toolchain floor: Go 1.27.5 carries the stdlib advisory fixes
         # (CVE-2026-97054 in 1.27.4; CVE-2026-97044, CVE-2026-97047,
         # CVE-2026-97048, CVE-2026-97049, CVE-2026-97050 and CVE-2026-97053 in
