@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.2-rc.1",
+  version: "0.9.2",
   highlights: [
     "Behaviour change: the v1 API returns a person's email address only to workspace members above guest and to that person.",
   ],

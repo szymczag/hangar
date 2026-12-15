@@ -7,14 +7,12 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.9.1` (`appVersion: v0.9.1`). Release candidate
-`0.9.2-rc.1` is also published; Helm installs it only when you name its
-version. The release candidate `0.9.1-rc.1` is superseded by `0.9.1`, and so
-are the release candidates
-`0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`, `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`,
+The latest stable chart is `0.9.2` (`appVersion: v0.9.2`). The release
+candidate `0.9.2-rc.1` is superseded by it, and so are the release candidates
+`0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`, `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`,
 `0.5.0-rc.1`, `0.4.0-rc.1`, `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`,
 `0.3.0-rc.1`, `0.3.0-rc.2`, `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do
-not install those, and upgrade an installation on any of them to `0.9.1`.
+not install those, and upgrade an installation on any of them to `0.9.2`.
 There is no chart `0.6.0-rc.1`: that publication stopped before the chart was
 pushed because its `live` image does not start, so do not deploy its images. The chart's evaluation profile is live-qualified on AMD64. The
 chart is qualified for evaluation only and is not yet supported for production. Release packaging stages these versions and immutable
@@ -44,7 +42,7 @@ Inspect the published chart without registry credentials:
 
 ```bash
 helm show chart oci://ghcr.io/szymczag/charts/hangar \
-  --version 0.9.1
+  --version 0.9.2
 ```
 
 Do not use `0.1.0-rc.1`, `0.1.0-rc.2`, `0.1.0-rc.20`, `0.1.0-rc.24`,
@@ -57,19 +55,21 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.1`, or name `0.9.2-rc.1` to test the release candidate. The
-candidate adds no migration and changes nothing in the chart: its templates,
-values, schema and Secrets are those of `0.9.1`. It adds no background task,
-so upgrade to it from `0.9.1` without stopping the workers. Its `api` image
+Use `0.9.2`. It adds no migration and changes nothing in the chart compared with
+`0.9.1`: its templates, values, schema and Secrets are those of `0.9.1`. It adds
+no background task, so upgrade to it from `0.9.1` or `0.9.2-rc.1` without
+stopping the workers. Its `api` image
 returns a person's email address in any v1 API response, at any `expand=`
 depth and in intake `source_email` and invitations, only to workspace members
 above guest, and always the caller's own; webhook payloads still carry
 addresses. The `proxy` image, which the chart does not deploy, moves to Caddy
 2.11.9 for Compose, Swarm and the all-in-one image; on Kubernetes the ingress
 or gateway applies the upload limit. The `web`, `admin`, `space` and `live`
-code is unchanged. Rolling back from `0.9.2-rc.1` to `0.9.1` needs no schema
-change, no values change and no queue drain, and brings back other people's
-email addresses for a guest's API key.
+code is unchanged. Compared with `0.9.2-rc.1`, the chart and the application
+code are unchanged. `0.9.1` is the previous stable release and the supported
+rollback target; rolling back from `0.9.2` to it needs no schema change, no
+values change and no queue drain, and brings back other people's email
+addresses for a guest's API key. `0.9.2-rc.1` is not a rollback target.
 `0.9.1` adds no migration and changes nothing in the chart compared with
 `0.9.0`: its templates, values, schema and Secrets are those of `0.9.0`. It adds
 no background task, so upgrade to it from `0.9.0` or `0.9.1-rc.1` without
@@ -89,14 +89,13 @@ editor image's asset key only from a UUID or a single plain path segment. It
 raises `ws` to 8.23.0 and 7.5.14, `dompurify` to 3.5.0 and the `proxy` image's
 Caddy `compress` module to v1.20.2. Compared with `0.9.1-rc.1`, the chart is
 unchanged and only the `api` code changes, in the `api` image and the all-in-one
-image that bundles it, with the sign-in fix the release notes describe. `0.9.0`
-is the previous stable release and the supported rollback target; rolling back
-from `0.9.1` to it needs no schema change, no values change and no queue drain,
-and brings back the previous visibility, email and account rules, unbounded link
-preview and webhook reads, ignored v1 field names, sign-in that fails without a
-`User-Agent` header or a provider's avatar or name, and the dependency versions
-with their advisories. `0.9.1-rc.1`, `0.9.0-rc.1` and `0.9.0-rc.2` are not
-rollback targets.
+image that bundles it, with the sign-in fix the release notes describe. Rolling
+back further, to `0.9.0`, needs no schema change, no values change and no queue
+drain, and brings back the previous visibility, email and account rules,
+unbounded link preview and webhook reads, ignored v1 field names, sign-in that
+fails without a `User-Agent` header or a provider's avatar or name, and the
+dependency versions with their advisories. `0.9.1-rc.1`, `0.9.0-rc.1` and
+`0.9.0-rc.2` are not rollback targets.
 `0.9.0` adds no migration and changes nothing in the chart compared
 with `0.8.0`: its templates, values, schema and Secrets are those of `0.8.0`,
 and it exposes none of the rate settings its `api` image adds, so on
