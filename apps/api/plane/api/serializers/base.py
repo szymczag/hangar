@@ -8,9 +8,47 @@ from django.db import models
 # Third party imports
 from rest_framework import serializers
 
+# Module imports
+from plane.api.email_visibility import email_visible
+
 
 # Distinguishes "the instance has no such attribute" from "the attribute is None".
 _MISSING = object()
+
+
+def expansion_map():
+    """The serializer ``expand=`` renders each related field with, by field name.
+
+    Every serializer here applies the v1 email rule (plane.api.email_visibility)
+    in BaseSerializer.to_representation.
+    """
+    # Import all the expandable serializers
+    from . import (
+        IssueSerializer,
+        IssueLiteSerializer,
+        ProjectLiteSerializer,
+        StateLiteSerializer,
+        UserLiteSerializer,
+        WorkspaceLiteSerializer,
+        EstimatePointSerializer,
+    )
+
+    return {
+        "user": UserLiteSerializer,
+        "workspace": WorkspaceLiteSerializer,
+        "project": ProjectLiteSerializer,
+        "default_assignee": UserLiteSerializer,
+        "project_lead": UserLiteSerializer,
+        "state": StateLiteSerializer,
+        "created_by": UserLiteSerializer,
+        "updated_by": UserLiteSerializer,
+        "issue": IssueSerializer,
+        "actor": UserLiteSerializer,
+        "owned_by": UserLiteSerializer,
+        "members": UserLiteSerializer,
+        "parent": IssueLiteSerializer,
+        "estimate_point": EstimatePointSerializer,
+    }
 
 
 class BaseSerializer(serializers.ModelSerializer):
@@ -83,34 +121,7 @@ class BaseSerializer(serializers.ModelSerializer):
         if self.expand:
             for expand in self.expand:
                 if expand in self.fields:
-                    # Import all the expandable serializers
-                    from . import (
-                        IssueSerializer,
-                        IssueLiteSerializer,
-                        ProjectLiteSerializer,
-                        StateLiteSerializer,
-                        UserLiteSerializer,
-                        WorkspaceLiteSerializer,
-                        EstimatePointSerializer,
-                    )
-
-                    # Expansion mapper
-                    expansion = {
-                        "user": UserLiteSerializer,
-                        "workspace": WorkspaceLiteSerializer,
-                        "project": ProjectLiteSerializer,
-                        "default_assignee": UserLiteSerializer,
-                        "project_lead": UserLiteSerializer,
-                        "state": StateLiteSerializer,
-                        "created_by": UserLiteSerializer,
-                        "updated_by": UserLiteSerializer,
-                        "issue": IssueSerializer,
-                        "actor": UserLiteSerializer,
-                        "owned_by": UserLiteSerializer,
-                        "members": UserLiteSerializer,
-                        "parent": IssueLiteSerializer,
-                        "estimate_point": EstimatePointSerializer,
-                    }
+                    expansion = expansion_map()
                     # Check if field in expansion  then expand the field
                     if expand in expansion:
                         # Resolve against the instance rather than guessing arity from the
@@ -138,4 +149,14 @@ class BaseSerializer(serializers.ModelSerializer):
                         # You might need to handle this case differently
                         response[expand] = getattr(instance, f"{expand}_id", None)
 
+        # Every field holding a person's email address follows one rule, see
+        # plane.api.email_visibility. Hidden addresses are left out entirely.
+        for key in [key for key in response if "email" in key.lower()]:
+            if not email_visible(self.email_owner_id(instance), response[key]):
+                del response[key]
+
         return response
+
+    def email_owner_id(self, instance):
+        """The user an email field of ``instance`` belongs to, if one does."""
+        return None

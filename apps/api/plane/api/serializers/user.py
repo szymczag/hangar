@@ -36,3 +36,6 @@ class UserLiteSerializer(BaseSerializer):
             "email",
         ]
         read_only_fields = fields
+
+    def email_owner_id(self, instance):
+        return instance.id

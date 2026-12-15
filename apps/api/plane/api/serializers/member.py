@@ -93,6 +93,9 @@ class BaseMemberLiteAPISerializer(BaseSerializer):
         ]
         read_only_fields = fields
 
+    def email_owner_id(self, instance):
+        return instance.member_id
+
 
 class WorkspaceMemberLiteAPISerializer(BaseMemberLiteAPISerializer):
     """Minimal WorkspaceMember representation for paginated member pickers/directories."""

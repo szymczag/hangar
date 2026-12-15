@@ -11,7 +11,7 @@ GET /api/v1/workspaces/<slug>/projects/<project_id>/project-members-lite/
 
 Member email addresses are returned only to active workspace members with a
 role above guest, decided by the caller's workspace role, not their project
-role. The project member list and member detail return active members only.
+role. A caller always gets their own. The project member list and member detail return active members only.
 """
 
 from uuid import uuid4
@@ -76,12 +76,15 @@ def member(project):
 @pytest.mark.django_db
 class TestMemberEmailGuestScope:
     @pytest.mark.parametrize("route", LIST_ROUTES)
-    def test_guest_gets_no_member_emails(self, project, guest, member, create_user, route):
+    def test_guest_gets_only_own_member_email(self, project, guest, member, create_user, route):
         members = _members(_client_for(guest).get(_url(project, route)))
 
         assert {str(item["id"]) for item in members} == {str(guest.id), str(member.id), str(create_user.id)}
         for item in members:
-            assert "email" not in item
+            if str(item["id"]) == str(guest.id):
+                assert item["email"] == guest.email
+            else:
+                assert "email" not in item
             assert "display_name" in item
 
     def test_guest_gets_no_email_on_member_detail(self, project, guest, create_user):
@@ -92,6 +95,14 @@ class TestMemberEmailGuestScope:
         assert response.status_code == status.HTTP_200_OK, response.data
         assert "email" not in response.data
         assert str(response.data["id"]) == str(create_user.id)
+
+    def test_guest_gets_own_email_on_member_detail(self, project, guest):
+        membership = ProjectMember.objects.get(project=project, member=guest)
+
+        response = _client_for(guest).get(_url(project, f"members/{membership.id}"))
+
+        assert response.status_code == status.HTTP_200_OK, response.data
+        assert response.data["email"] == guest.email
 
     @pytest.mark.parametrize("route", LIST_ROUTES)
     def test_member_gets_member_emails(self, project, guest, member, create_user, route):
@@ -113,7 +124,10 @@ class TestMemberEmailGuestScope:
         client = _client_for(member)
 
         for item in _members(client.get(_url(project, route))):
-            assert "email" not in item
+            if str(item["id"]) == str(member.id):
+                assert item["email"] == member.email
+            else:
+                assert "email" not in item
 
     @pytest.mark.parametrize("route", ["members", "project-members"])
     def test_removed_member_is_not_listed(self, api_key_client, project, create_user, route):
