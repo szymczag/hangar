@@ -8,6 +8,7 @@ import os
 
 import pytest
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.core.cache import cache
 
 from plane.settings import common
@@ -34,6 +35,11 @@ class TestXdistRedisUrl:
     @pytest.mark.parametrize("worker", ["", "master"])
     def test_serial_run_keeps_the_url(self, worker):
         assert xdist_redis_url("redis://test-redis:6379/", worker) == "redis://test-redis:6379/"
+
+    @pytest.mark.parametrize("worker", ["gw15", "gw20"])
+    def test_worker_beyond_the_last_database_is_refused(self, worker):
+        with pytest.raises(ImproperlyConfigured, match=rf"{worker} needs Redis database \d+.*lower -n"):
+            xdist_redis_url("redis://test-redis:6379/", worker)
 
     def test_no_url_stays_unset(self):
         assert xdist_redis_url(None, "gw0") is None
