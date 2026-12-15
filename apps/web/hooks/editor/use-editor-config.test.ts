@@ -20,6 +20,9 @@ vi.mock("@/hooks/editor/use-extended-editor-config", () => ({
   useExtendedEditorConfig: () => ({ getExtendedEditorFileHandlers: () => ({}) }),
 }));
 vi.mock("@/hooks/use-file-size", () => ({ useFileSize: () => ({ maxFileSize: 1024 }) }));
+vi.mock("@plane/i18n", () => ({ useTranslation: () => ({ t: (key: string) => `t:${key}` }) }));
+const { setToast } = vi.hoisted(() => ({ setToast: vi.fn() }));
+vi.mock("@plane/blocks/toast", () => ({ setToast }));
 
 const WORKSPACE_ID = "0b7f5c1e-3f0a-4d4b-9a51-6a7c2e8f9d10";
 const LEGACY_KEY = "1f0e2d3c4b5a69788796a5b4c3d2e1f0-image.png";
@@ -75,5 +78,19 @@ describe("web editor file handlers", () => {
 
     await expect(handlers().checkIfAssetExists("../../users/me")).resolves.toBe(false);
     expect(spies.get).not.toHaveBeenCalled();
+  });
+
+  it("show a translated error toast when an editor upload fails", () => {
+    setToast.mockClear();
+    const { onUploadError } = handlers();
+
+    onUploadError?.(new Error("Asset upload failed."));
+
+    expect(setToast).toHaveBeenCalledTimes(1);
+    expect(setToast).toHaveBeenCalledWith({
+      type: "error",
+      title: "t:imageComponent.errors.upload_failed.title",
+      message: "t:imageComponent.errors.upload_failed.description",
+    });
   });
 });
