@@ -145,6 +145,7 @@ class TestValidators:
             ("ASSET_UPLOAD_RATE_LIMIT", "0/minute"),
             ("ASSET_UPLOAD_RATE_LIMIT", "-5/minute"),
             ("PAGE_DUPLICATE_RATE_LIMIT", "fast"),
+            ("ISSUE_EXPORT_RATE_LIMIT", "0/hour"),
         ],
     )
     def test_a_malformed_value_stops_the_settings_from_loading(self, name, value):
@@ -161,6 +162,8 @@ class TestValidators:
             ("ASSET_UPLOAD_RATE_LIMIT", "asset_upload", " 60/min ", "60/min"),
             ("PAGE_DUPLICATE_RATE_LIMIT", "page_duplicate", None, "30/minute"),
             ("PAGE_DUPLICATE_RATE_LIMIT", "page_duplicate", "5/m", "5/m"),
+            ("ISSUE_EXPORT_RATE_LIMIT", "issue_export", None, "10/hour"),
+            ("ISSUE_EXPORT_RATE_LIMIT", "issue_export", "2/hour", "2/hour"),
         ],
     )
     def test_the_rate_reaches_the_throttle_rates(self, name, scope, value, expected):
@@ -179,6 +182,7 @@ OPERATOR_RATES = [
     ("ANON_RATE_LIMIT", "REST_FRAMEWORK.anon", "30/minute"),
     ("ASSET_UPLOAD_RATE_LIMIT", "REST_FRAMEWORK.asset_upload", "60/minute"),
     ("PAGE_DUPLICATE_RATE_LIMIT", "REST_FRAMEWORK.page_duplicate", "30/minute"),
+    ("ISSUE_EXPORT_RATE_LIMIT", "REST_FRAMEWORK.issue_export", "10/hour"),
     ("RUNNER_API_USER_READ_RATE", "REST_FRAMEWORK.runner_user_read", "240/minute"),
     ("RUNNER_API_USER_MUTATION_RATE", "REST_FRAMEWORK.runner_user_mutation", "60/minute"),
     ("RUNNER_API_READ_RATE", "REST_FRAMEWORK.runner_read", "120/minute"),

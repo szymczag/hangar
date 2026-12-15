@@ -47,7 +47,10 @@ same user spend the same budget. It covers the create (POST) method of:
 - the public board's comment image upload (`/api/public/assets/v2/anchor/...`);
 - the instance administrator's branding images;
 - the work item export (`/api/workspaces/<slug>/export-issues/`), one unit per
-  export, since its background job stores the export file;
+  export, since its background job stores the export file. Exports are also
+  limited per user to `ISSUE_EXPORT_RATE_LIMIT` requests (default `10/hour`); a
+  request that limit refuses spends no upload budget. The export file is
+  private: it is read only through the presigned URL the export records;
 - page duplication
   (`/api/workspaces/<slug>/projects/<id>/pages/<id>/duplicate/`), which copies
   the page's images in the background and therefore spends one unit per
@@ -137,8 +140,8 @@ which stores nothing) stores the CSV source, at most 5 MiB, in the private
 imports bucket; only a workspace administrator can start one, it is limited per
 user and per workspace (`TODOIST_IMPORT_EXECUTE_USER_RATE` and
 `TODOIST_IMPORT_EXECUTE_WORKSPACE_RATE`, by default three and ten an hour), and
-`TODOIST_IMPORT_MAX_ACTIVE_SOURCE_BYTES_PER_WORKSPACE` bounds the sources a
-workspace holds at once.
+`TODOIST_IMPORT_MAX_ACTIVE_SOURCE_BYTES_PER_WORKSPACE` bounds the total size of
+the sources of a workspace's active imports only.
 
 Project duplication, which copies the project's cover and its work items'
 description images, does not spend this budget. It has its own per-user

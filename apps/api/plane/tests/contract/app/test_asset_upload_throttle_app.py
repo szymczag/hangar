@@ -70,6 +70,7 @@ from plane.throttles.asset import (
     AssetRateThrottle,
     AssetUploadRateThrottle,
     AssetUploadThrottleMixin,
+    IssueExportRateThrottle,
     PageDuplicateRateThrottle,
 )
 from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
@@ -133,6 +134,7 @@ def _exhaust(user):
 
 def _clear_throttles():
     cache.delete_pattern("throttle_asset_*")
+    cache.delete_pattern("throttle_issue_export_*")
     cache.delete_pattern("api_key:*")
 
 
@@ -283,6 +285,28 @@ class TestWhichMethodsAreThrottled:
             setup["session"].post(url, {}, format="json")
             assert setup["session"].post(url, {}, format="json").status_code == 429
         assert len(cache.get(_key(setup["user"]))) == 1
+
+    @pytest.mark.django_db
+    def test_exports_have_their_own_per_user_rate(self, setup):
+        url = f"/api/workspaces/{setup['workspace'].slug}/export-issues/"
+        session = setup["session"]
+        with mock.patch.object(IssueExportRateThrottle, "rate", "1/hour", create=True):
+            # No provider: the handler refuses it, after both limits were checked.
+            assert session.post(url, {}, format="json").status_code == status.HTTP_400_BAD_REQUEST
+            refused = session.post(url, {}, format="json")
+            assert refused.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+            # Reading the export history is not limited by it.
+            assert session.get(url, {"per_page": 10, "cursor": "10:0:0"}).status_code == status.HTTP_200_OK
+            other = _member(setup["workspace"], setup["project"])
+            assert _session(other).post(url, {}, format="json").status_code == status.HTTP_400_BAD_REQUEST
+        # The request the export rate refused spent no upload budget.
+        assert len(cache.get(_key(setup["user"]))) == 1
+
+    def test_export_rate_applies_to_post_only(self):
+        for method, expected in (("POST", 1), ("GET", 0)):
+            view = ExportIssuesEndpoint()
+            view.request = mock.Mock(method=method)
+            assert sum(isinstance(t, IssueExportRateThrottle) for t in view.get_throttles()) == expected
 
     def test_duplicate_keeps_its_per_asset_throttle(self):
         view = DuplicateAssetEndpoint()
@@ -657,8 +681,9 @@ SERVER_SIDE_COPY_ALLOWLIST = {
     # goes to the private imports bucket, never a FileAsset, after the CSV
     # extension, content type and 5 MiB checks. Workspace administrators only,
     # limited per user and per workspace (TODOIST_IMPORT_EXECUTE_*_RATE, 3/hour
-    # and 10/hour), one active import per user and
-    # TODOIST_IMPORT_MAX_ACTIVE_SOURCE_BYTES_PER_WORKSPACE of active sources.
+    # and 10/hour), TODOIST_IMPORT_MAX_ACTIVE_PER_USER active imports per user
+    # (default 1) and TODOIST_IMPORT_MAX_ACTIVE_SOURCE_BYTES_PER_WORKSPACE over
+    # the sources of active imports only.
     "plane.ext.views.import_job.TodoistImportEndpoint",
 }
 
@@ -691,10 +716,55 @@ QUERYSET_CHAIN = {
 INSTANCE_CALLS = {"get", "first", "last", "earliest", "latest", "create"}
 SCAN_DEPTH = 16
 
-# Raw boto3 object writes (`put_object`, `upload_fileobj`) bypass S3Storage.
-# The scan counts them by method name, and only these modules may make one.
+# Every object-writing primitive, by method name: boto3's client, transfer and
+# resource calls (put, copy and the multipart calls), presigned writes, Django
+# storage and FieldFile `save` and `open` for writing. `_object_write` holds the
+# rule that tells a write from an unrelated method of the same name. The scan
+# counts each wherever it reaches one; below S3Storage, only the modules in
+# RAW_OBJECT_WRITE_MODULES may make one.
+OBJECT_WRITE_NAMES = {
+    # boto3 client calls, keyword-only.
+    "put_object",
+    "copy_object",
+    "create_multipart_upload",
+    "upload_part",
+    "upload_part_copy",
+    "complete_multipart_upload",
+    # boto3 transfer calls on a client, Bucket or Object.
+    "upload_file",
+    "upload_fileobj",
+    "copy",
+    # boto3 resource actions (Object, MultipartUpload, MultipartUploadPart).
+    "put",
+    "copy_from",
+    "initiate_multipart_upload",
+    "upload",
+    "complete",
+    # Presigned writes.
+    "generate_presigned_post",
+    "generate_presigned_url",
+    # Django Storage and FieldFile.
+    "save",
+    "open",
+}
+# The only client methods a presigned URL may sign without counting as a write.
+PRESIGNED_READ_METHODS = {"get_object", "head_object"}
+# What a value assigned to a FileField must be built from to store a file.
+FILE_CLASSES = {
+    "File",
+    "ContentFile",
+    "ImageFile",
+    "UploadedFile",
+    "SimpleUploadedFile",
+    "InMemoryUploadedFile",
+    "TemporaryUploadedFile",
+}
+
+# Raw object writes: a primitive above that is not a call to S3Storage's own
+# method of that name (it binds to S3Storage's signature). Only these modules may
+# make one.
 RAW_OBJECT_WRITE_MODULES = {
-    # S3Storage.upload_file wraps upload_fileobj; the scan matches upload_file.
+    # S3Storage itself, below its storing methods.
     "settings/storage.py",
     # The Todoist import source, in the private imports bucket and never a
     # FileAsset. Reached from the routed TodoistImportEndpoint (Execute) POST;
@@ -706,8 +776,6 @@ RAW_OBJECT_WRITE_MODULES = {
     # A management command's permission probe; not routed.
     "db/management/commands/update_bucket.py",
 }
-# A raw write stores an object wherever the scan reaches it, like STORAGE_CALLS.
-RAW_OBJECT_WRITES = {"put_object", "upload_fileobj"}
 
 # A create-like call on an object the scan cannot resolve counts as storing.
 # These are the ones that create something else, as "<where>: <callee>".
@@ -721,6 +789,8 @@ UNRESOLVED_CREATE_ALLOWLIST = {
 
 # `getattr(...)(...)` in a routed creating view hides its callee from the scan.
 DYNAMIC_CALL_ALLOWLIST: dict[str, str] = {}
+# A task dispatched by name (`send_task`, `app.tasks[...]`, `signature("...")`)
+# hides its body from the scan too, so application code never does it.
 
 # Routed callbacks without a view class: plain functions, never a file upload.
 CLASSLESS_ROUTES = {
@@ -776,6 +846,175 @@ def _per_method_classes():
     from plane.ext.utils.import_storage import ImportSourceStorage
 
     return (ImportSourceStorage,)
+
+
+def _positional(call):
+    return [arg for arg in call.args if not isinstance(arg, ast.Starred)]
+
+
+def _literal(node):
+    return node.value if isinstance(node, ast.Constant) else None
+
+
+def _object_write(call):
+    """The primitive an AST call writes an object with, or None.
+
+    A name shared with unrelated methods needs the shape of the write:
+    `put` and `complete` as boto3 resource actions (keyword arguments only),
+    `copy` with arguments and not `copy.copy`, `save` with a name and content
+    (Storage and FieldFile; a model's `save` takes neither), `open` with a mode
+    that writes, `generate_presigned_url` for any client method but a read.
+    """
+    if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute):
+        return None
+    name = call.func.attr
+    if name not in OBJECT_WRITE_NAMES:
+        return None
+    positional = _positional(call)
+    keywords = {keyword.arg: keyword.value for keyword in call.keywords if keyword.arg}
+    if name in ("put", "complete") and positional:
+        return None
+    if name == "copy":
+        if not (call.args or call.keywords):
+            return None
+        if isinstance(call.func.value, ast.Name) and call.func.value.id == "copy":
+            return None
+    if name == "save" and len(positional) < 2:
+        return None
+    if name == "open":
+        mode = positional[1] if len(positional) > 1 else keywords.get("mode")
+        if mode is None:
+            return None
+        literal = _literal(mode)
+        if isinstance(literal, str) and not set(literal) & set("wax+"):
+            return None
+    if name == "generate_presigned_url":
+        method = positional[0] if positional else keywords.get("ClientMethod")
+        if method is None:
+            # S3Storage.generate_presigned_url(object_name=...), which signs get_object.
+            return None
+        if _literal(method) in PRESIGNED_READ_METHODS:
+            return None
+    return name
+
+
+def _is_file_value(node):
+    """An expression that builds a file: a File class, or anything from request.FILES."""
+    for child in ast.walk(node):
+        if isinstance(child, ast.Attribute) and child.attr == "FILES":
+            return True
+        if isinstance(child, ast.Call):
+            chain = _chain(child.func)
+            if chain and chain[-1][0] in FILE_CLASSES:
+                return True
+    return False
+
+
+@functools.lru_cache(maxsize=1)
+def _file_field_names():
+    from django.apps import apps
+    from django.db import models
+
+    return frozenset(
+        field.name
+        for model in apps.get_models()
+        for field in model._meta.get_fields()
+        if isinstance(field, models.FileField)
+    )
+
+
+def _file_field_write(node):
+    """A file assigned to a FileField of any model, by attribute or keyword: the field name, or None."""
+    names = _file_field_names()
+    if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        for target in targets:
+            if isinstance(target, ast.Attribute) and target.attr in names and _is_file_value(node.value):
+                return target.attr
+    if isinstance(node, ast.Call):
+        for keyword in node.keywords:
+            if keyword.arg in names and _is_file_value(keyword.value):
+                return keyword.arg
+    return None
+
+
+# boto3's own signatures for the names S3Storage's storing methods share.
+def _boto3_upload_file(Filename, Bucket, Key, ExtraArgs=None, Callback=None, Config=None):  # noqa: N803
+    pass
+
+
+def _boto3_copy_object(**kwargs):
+    pass
+
+
+def _boto3_generate_presigned_post(Bucket, Key, Fields=None, Conditions=None, ExpiresIn=3600):  # noqa: N803
+    pass
+
+
+BOTO3_SIGNATURES = {
+    "upload_file": _boto3_upload_file,
+    "copy_object": _boto3_copy_object,
+    "generate_presigned_post": _boto3_generate_presigned_post,
+}
+
+
+def _binds(function, call, *leading):
+    try:
+        inspect.signature(function).bind(*leading, *call.args, **{k.arg: k.value for k in call.keywords})
+    except TypeError:
+        return False
+    return True
+
+
+def _calls_s3storage_method(call, name):
+    """A call to S3Storage's own storing method of that name: it binds to
+    S3Storage's signature and not to boto3's method of the same name."""
+    if name not in STORAGE_CALLS:
+        return False
+    if any(isinstance(arg, ast.Starred) for arg in call.args) or any(k.arg is None for k in call.keywords):
+        return False
+    return _binds(getattr(S3Storage, name), call, None) and not _binds(BOTO3_SIGNATURES[name], call)
+
+
+def _raw_write(node):
+    """A raw object write in application code: a primitive below S3Storage, or a file put in a FileField."""
+    label = _object_write(node)
+    if label and not _calls_s3storage_method(node, label):
+        return label
+    field = _file_field_write(node)
+    return f"FileField {field}" if field else None
+
+
+def _name_dispatch(node):
+    """A task dispatched by name: `send_task(...)`, `<app>.tasks[...]`, `<app>.tasks.get(...)`,
+    `signature("<name>")`."""
+    if isinstance(node, ast.Call):
+        chain = _chain(node.func)
+        name = chain[-1][0] if chain else None
+        if name == "send_task":
+            return ast.unparse(node.func)
+        if name == "get" and len(chain) >= 2 and chain[-2][0] == "tasks":
+            return ast.unparse(node.func)
+        if name == "signature" and node.args and isinstance(_literal(node.args[0]), str):
+            return ast.unparse(node.func)
+    if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) and node.value.attr == "tasks":
+        return ast.unparse(node)
+    return None
+
+
+def _unnamed_writing_methods(klass):
+    """Methods of a class followed method by method that write but are not storing functions."""
+    named = _storing_functions()
+    unnamed = []
+    for attribute, member in vars(klass).items():
+        function = member.__func__ if isinstance(member, (staticmethod, classmethod)) else member
+        if not inspect.isfunction(function):
+            continue
+        tree = _source_tree(function)
+        writes = tree is not None and any(_object_write(node) or _file_field_write(node) for node in ast.walk(tree))
+        if writes and not any(function is known for known in named):
+            unnamed.append(attribute)
+    return unnamed
 
 
 @functools.lru_cache(maxsize=1)
@@ -926,7 +1165,7 @@ def _call_stores(call, owner, namespace):
     if not chain:
         return None
     name = chain[-1][0]
-    if name in STORAGE_CALLS or name in RAW_OBJECT_WRITES:
+    if name in STORAGE_CALLS or _object_write(call) or _file_field_write(call):
         return "stores"
     for callee in _resolve(chain, namespace, owner):
         if callee is UNKNOWN:
@@ -1132,7 +1371,10 @@ def _scan(view_class):
                 chain = _chain(node.func)
                 if chain:
                     follow(chain)
-            elif isinstance(node, (ast.Name, ast.Attribute)) and id(node) not in inner:
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)) and _file_field_write(node):
+                result.stores.append((_where(obj), ast.unparse(node)))
+                return result
+            if isinstance(node, (ast.Name, ast.Attribute)) and id(node) not in inner:
                 chain = _chain(node)
                 if chain:
                     follow(chain)
@@ -1235,6 +1477,14 @@ class _SuperAssetSerializer(_AssetSerializer):
         return super().create(validated_data)
 
 
+class _PerMethodProbe:
+    def read(self, client):
+        return client.get_object(Bucket="b", Key="k")
+
+    def store(self, client):
+        return client.put_object(Bucket="b", Key="k", Body=b"")
+
+
 class _OverridingStorage(S3Storage):
     def upload_file(self, *args, **kwargs):
         return super().upload_file(*args, **kwargs)
@@ -1296,25 +1546,118 @@ class TestEveryRoutedStoringViewIsThrottled:
         assert set(UNRESOLVED_CREATE_ALLOWLIST) <= seen_unresolved
         assert set(DYNAMIC_CALL_ALLOWLIST) <= seen_dynamic
 
-    def test_raw_object_writes_stay_in_their_modules(self):
+    @staticmethod
+    def _application_trees():
         import pathlib
 
         from django.conf import settings as django_settings
 
         plane = pathlib.Path(django_settings.BASE_DIR)
-        writers = set()
-        for path in plane.rglob("*.py"):
+        for path in sorted(plane.rglob("*.py")):
             if "tests" in path.parts:
                 continue
-            tree = ast.parse(path.read_text(encoding="utf-8"))
+            yield path.relative_to(plane).as_posix(), ast.parse(path.read_text(encoding="utf-8"))
+
+    def test_raw_object_writes_stay_in_their_modules(self):
+        writers = {}
+        for module, tree in self._application_trees():
             for node in ast.walk(tree):
-                if (
-                    isinstance(node, ast.Call)
-                    and isinstance(node.func, ast.Attribute)
-                    and node.func.attr in RAW_OBJECT_WRITES
-                ):
-                    writers.add(path.relative_to(plane).as_posix())
-        assert writers == RAW_OBJECT_WRITE_MODULES
+                label = _raw_write(node)
+                if label:
+                    writers.setdefault(module, set()).add(label)
+        assert set(writers) == RAW_OBJECT_WRITE_MODULES, writers
+
+    def test_no_application_code_dispatches_a_task_by_name(self):
+        found = [
+            f"{module}:{node.lineno}: {_name_dispatch(node)}"
+            for module, tree in self._application_trees()
+            for node in ast.walk(tree)
+            if _name_dispatch(node)
+        ]
+        assert found == []
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "app.send_task('plane.bgtasks.x')",
+            "current_app.tasks['plane.bgtasks.x'].delay()",
+            "current_app.tasks.get('plane.bgtasks.x')",
+            "signature('plane.bgtasks.x').delay()",
+        ],
+    )
+    def test_a_task_dispatched_by_name_is_recognised(self, source):
+        assert any(_name_dispatch(node) for node in ast.walk(ast.parse(source)))
+
+    def test_every_writing_method_of_a_per_method_class_is_named(self):
+        for klass in _per_method_classes():
+            assert _unnamed_writing_methods(klass) == [], klass
+        # A writing method nobody named is caught.
+        assert _unnamed_writing_methods(_PerMethodProbe) == ["store"]
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "storage.save(name, content)",
+            "default_storage.save('a.txt', ContentFile(b'x'))",
+            "instance.asset.save(name, content, save=True)",
+            "storage.open(name, 'wb')",
+            "storage.open(name, mode='a')",
+            "storage.open(name, mode)",
+            "s3.Object(bucket, key).put(Body=data)",
+            "s3.Object(bucket, key).copy({'Bucket': bucket, 'Key': src})",
+            "s3.Object(bucket, key).copy_from(CopySource=src)",
+            "client.copy(source, bucket, key)",
+            "client.create_multipart_upload(Bucket=bucket, Key=key)",
+            "client.upload_part(Bucket=bucket, Key=key, PartNumber=1, UploadId=u, Body=b)",
+            "client.upload_part_copy(Bucket=bucket, Key=key, CopySource=src, PartNumber=1, UploadId=u)",
+            "client.complete_multipart_upload(Bucket=bucket, Key=key, UploadId=u, MultipartUpload=parts)",
+            "obj.initiate_multipart_upload()",
+            "upload.complete(MultipartUpload=parts)",
+            "part.upload(Body=data)",
+            "client.generate_presigned_url('put_object', Params=params)",
+            "client.generate_presigned_url(ClientMethod=method, Params=params)",
+            "client.upload_file(path, bucket, key)",
+            # boto3's own keyword-only copy, not S3Storage's wrapper.
+            "client.copy_object(Bucket=bucket, CopySource=src, Key=key)",
+        ],
+    )
+    def test_each_object_write_primitive_is_recognised(self, source):
+        calls = [node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Call)]
+        assert any(_raw_write(node) for node in calls)
+        assert "stores" in self._verdicts(source)
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "attachment.asset = request.FILES['file']",
+            "attachment.asset = File(handle)",
+            "IssueAttachment(asset=ContentFile(data, name='a.txt'))",
+        ],
+    )
+    def test_a_file_put_in_a_file_field_is_recognised(self, source):
+        assert any(_file_field_write(node) for node in ast.walk(ast.parse(source)))
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "issue.save()",
+            "issue.save(update_fields=['name'])",
+            "request.data.copy()",
+            "copy.copy(value)",
+            "remap.put('state', source_id, row_id)",
+            "storage.open(name)",
+            "storage.open(name, 'rb')",
+            "client.generate_presigned_url('get_object', Params=params)",
+            "storage.generate_presigned_url(object_name=key, disposition='inline')",
+            "asset.asset = key",
+            # S3Storage's own wrappers: counted by the scan, not raw writes.
+            "storage.upload_file(file_obj=f, object_name=key, content_type=mime)",
+            "storage.copy_object(source_key, destination_key, source_etag=etag)",
+            "storage.generate_presigned_post(object_name=key, file_type=mime, file_size=size)",
+        ],
+    )
+    def test_lookalikes_are_not_raw_writes(self, source):
+        assert not any(_raw_write(node) for node in ast.walk(ast.parse(source)))
 
     @pytest.mark.parametrize(
         "source",

@@ -25,3 +25,41 @@ class TestPublicS3Endpoint:
     )
     def test_legacy_application_origin_fallback_is_preserved(self):
         assert _public_s3_endpoint() == "https://hangar.example.com/"
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+class TestExportObjectIsPrivate:
+    """The export file is never written with a public ACL, on MinIO or S3.
+
+    The presigned URL recorded on the export is the only read path.
+    """
+
+    @pytest.mark.parametrize("use_minio", [True, False])
+    def test_the_upload_sets_no_acl(self, use_minio, workspace, create_user):
+        import io
+        from unittest import mock
+
+        from plane.bgtasks.export_task import upload_to_s3
+        from plane.db.models import ExporterHistory
+
+        exporter = ExporterHistory.objects.create(workspace=workspace, initiated_by=create_user, provider="csv")
+        client = mock.Mock()
+        client.generate_presigned_url.return_value = "https://objects.example.com/signed"
+        with (
+            override_settings(
+                USE_MINIO=use_minio,
+                AWS_S3_ENDPOINT_URL="https://objects.example.com",
+                AWS_S3_PUBLIC_ENDPOINT_URL="https://objects.example.com",
+            ),
+            mock.patch("plane.bgtasks.export_task.boto3.client", return_value=client),
+        ):
+            upload_to_s3(io.BytesIO(b"zip"), workspace.id, exporter.token, workspace.slug)
+
+        client.upload_fileobj.assert_called_once()
+        extra_args = client.upload_fileobj.call_args.kwargs["ExtraArgs"]
+        assert extra_args == {"ContentType": "application/zip"}
+        assert client.generate_presigned_url.call_args.args[0] == "get_object"
+        exporter.refresh_from_db()
+        assert exporter.status == "completed"
+        assert exporter.url == "https://objects.example.com/signed"

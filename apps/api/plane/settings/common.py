@@ -368,6 +368,9 @@ REST_FRAMEWORK = {
         # Fork (see FORK.md row 218): page duplicate requests per user, on top of
         # the upload budget its images spend; bounds pages without images too.
         "page_duplicate": _rate_setting("PAGE_DUPLICATE_RATE_LIMIT", "30/minute"),
+        # Fork (see FORK.md row 240): work item export requests per user, on top
+        # of the upload budget the export file spends.
+        "issue_export": _rate_setting("ISSUE_EXPORT_RATE_LIMIT", "10/hour"),
         "runner_user_read": _rate_setting("RUNNER_API_USER_READ_RATE", "240/minute"),
         "runner_user_mutation": _rate_setting("RUNNER_API_USER_MUTATION_RATE", "60/minute"),
         "runner_read": _rate_setting("RUNNER_API_READ_RATE", "120/minute"),
