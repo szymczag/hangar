@@ -148,7 +148,7 @@ class IssueListEndpoint(BaseAPIView):
                 .values("count")
             )
             .annotate(
-                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"), project_id=OuterRef("project_id"))
                 .filter(guest_visible_issues_q(self.request.user.id))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
@@ -264,7 +264,7 @@ class IssueViewSet(BaseViewSet):
             )
             .annotate(
                 sub_issues_count=Subquery(
-                    Issue.issue_objects.filter(parent=OuterRef("id"))
+                    Issue.issue_objects.filter(parent=OuterRef("id"), project_id=OuterRef("project_id"))
                     .filter(guest_visible_issues_q(self.request.user.id))
                     .values("parent")
                     .annotate(count=Count("id"))
@@ -563,7 +563,7 @@ class IssueViewSet(BaseViewSet):
             )
             .annotate(
                 sub_issues_count=Subquery(
-                    Issue.issue_objects.filter(parent=OuterRef("id"))
+                    Issue.issue_objects.filter(parent=OuterRef("id"), project_id=OuterRef("project_id"))
                     .filter(guest_visible_issues_q(self.request.user.id))
                     .values("parent")
                     .annotate(count=Count("id"))
@@ -887,7 +887,7 @@ class IssuePaginatedViewSet(BaseViewSet):
             )
             .annotate(
                 sub_issues_count=Subquery(
-                    Issue.issue_objects.filter(parent=OuterRef("id"))
+                    Issue.issue_objects.filter(parent=OuterRef("id"), project_id=OuterRef("project_id"))
                     .filter(guest_visible_issues_q(self.request.user.id))
                     .values("parent")
                     .annotate(count=Count("id"))
@@ -1043,7 +1043,7 @@ class IssueDetailEndpoint(BaseAPIView):
                 .values("count")
             )
             .annotate(
-                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"), project_id=OuterRef("project_id"))
                 .filter(guest_visible_issues_q(self.request.user.id))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
@@ -1297,7 +1297,7 @@ class IssueDetailIdentifierEndpoint(BaseAPIView):
                 .values("count")
             )
             .annotate(
-                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"), project_id=OuterRef("project_id"))
                 .filter(guest_visible_issues_q(self.request.user.id))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))

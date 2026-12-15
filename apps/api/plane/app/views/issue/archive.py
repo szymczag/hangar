@@ -85,7 +85,7 @@ class IssueArchiveViewSet(BaseViewSet):
             )
             .annotate(
                 sub_issues_count=Subquery(
-                    Issue.issue_objects.filter(parent=OuterRef("id"))
+                    Issue.issue_objects.filter(parent=OuterRef("id"), project_id=OuterRef("project_id"))
                     .filter(guest_visible_issues_q(self.request.user.id))
                     .values("parent")
                     .annotate(count=Count("id"))

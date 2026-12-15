@@ -111,8 +111,10 @@ def guest_visible_issues_q(user_id):
     ``guest_view_all_features`` off) only the issues they created match; in
     every other project there is no limit. It does not check membership: use it
     on issues the caller reached through one they may see, such as the children
-    ``sub_issues_count`` counts. The restricted projects are one uncorrelated
-    subquery, so inside a per-row subquery it adds no query per row.
+    ``sub_issues_count`` counts, together with ``project_id=OuterRef(...)`` so
+    only children in the parent's own project count, as in the sub-work item
+    list. The restricted projects are one uncorrelated subquery, so inside a
+    per-row subquery it adds no query per row.
     """
     restricted_projects = ProjectMember.objects.filter(
         member_id=user_id,

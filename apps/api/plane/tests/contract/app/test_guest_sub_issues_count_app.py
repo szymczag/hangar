@@ -9,9 +9,12 @@ they created, in the issue list and in the sub-work item list alike. The count
 on a parent follows the same rule, so it never reveals how many children other
 people added: on the issue list, on issue detail and on each row of the
 sub-work item list (the grandchildren). Members and unrestricted guests count
-every child. The rule is one subquery in the count, not a query per row.
+every child. Only children in the parent's own project count, as in the
+sub-work item list. The rule is one subquery in the count, not a query per row.
 """
 
+from types import SimpleNamespace
+from unittest import mock
 from uuid import uuid4
 
 import pytest
@@ -20,7 +23,18 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from plane.db.models import Issue, Project, ProjectMember, State, User, WorkspaceMember
+from plane.db.models import (
+    Cycle,
+    CycleIssue,
+    Issue,
+    Module,
+    ModuleIssue,
+    Project,
+    ProjectMember,
+    State,
+    User,
+    WorkspaceMember,
+)
 
 ISSUES_URL = "/api/workspaces/{slug}/projects/{project_id}/issues/"
 
@@ -68,6 +82,10 @@ def tree(workspace, project, create_user, guest):
     _make_issue("admin child", project, workspace, create_user, parent=parent)
     _make_issue("guest grandchild", project, workspace, guest_user, parent=guest_child)
     _make_issue("admin grandchild", project, workspace, create_user, parent=guest_child)
+    # A child in another project: the sub-work item list never shows it.
+    elsewhere = Project.objects.create(name="Elsewhere", identifier="ELS", workspace=workspace, created_by=create_user)
+    ProjectMember.objects.create(project=elsewhere, member=guest_user, workspace=workspace, role=15)
+    _make_issue("guest child elsewhere", elsewhere, workspace, guest_user, parent=parent)
     return {"parent": parent, "guest_child": guest_child}
 
 
@@ -140,3 +158,98 @@ class TestSubIssuesCountScope:
         assert response.status_code == status.HTTP_200_OK
         assert len(response.data["results"]) == 13
         assert len(many.captured_queries) == len(few.captured_queries)
+
+
+def _annotated_issues(view_class, user, workspace, project, method="apply_annotations"):
+    view = view_class()
+    view.request = SimpleNamespace(user=user)
+    view.kwargs = {"slug": workspace.slug, "project_id": project.id}
+    if method == "apply_annotations":
+        return view.apply_annotations(Issue.issue_objects.filter(project=project))
+    return view.get_queryset()
+
+
+def _issue_views():
+    """Every view whose annotation counts the children of work items, with how to read it."""
+    from plane.api.views.issue import IssueDetailAPIEndpoint
+    from plane.app.views.cycle.issue import CycleIssueViewSet
+    from plane.app.views.module.issue import ModuleIssueViewSet
+    from plane.app.views.view.base import WorkspaceViewIssuesViewSet
+    from plane.ext.views.epic import EpicPaginatedViewSet
+
+    return {
+        "v1 work items": (IssueDetailAPIEndpoint, "get_queryset"),
+        "cycle issues": (CycleIssueViewSet, "apply_annotations"),
+        "module issues": (ModuleIssueViewSet, "apply_annotations"),
+        "workspace views": (WorkspaceViewIssuesViewSet, "apply_annotations"),
+        # The epic list's own base queryset keeps epics only; the count is what is checked.
+        "epics": (EpicPaginatedViewSet, "get_queryset"),
+    }
+
+
+def _parent_count(name, user, workspace, project, parent):
+    view_class, method = _issue_views()[name]
+    with mock.patch.object(
+        view_class, "get_base_queryset", create=True, return_value=Issue.issue_objects.filter(project=project)
+    ):
+        queryset = _annotated_issues(view_class, user, workspace, project, method)
+        return queryset.get(pk=parent.pk).sub_issues_count or 0
+
+
+def _relation_count(view_class, model, relation, user, workspace, project, parent, create_user):
+    """A v1 cycle or module issue row's count for the parent."""
+    if model is CycleIssue:
+        container = Cycle.objects.create(name="C", project=project, workspace=workspace, owned_by=create_user)
+        CycleIssue.objects.create(cycle=container, issue=parent, project=project, workspace=workspace)
+    else:
+        container = Module.objects.create(name="M", project=project, workspace=workspace)
+        ModuleIssue.objects.create(module=container, issue=parent, project=project, workspace=workspace)
+    view = view_class()
+    view.request = SimpleNamespace(user=user)
+    view.kwargs = {"slug": workspace.slug, "project_id": project.id, relation: container.id}
+    return view.get_queryset().get(issue_id=parent.id).sub_issues_count or 0
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestEveryCountingViewAppliesTheRule:
+    @pytest.mark.parametrize("name", ["v1 work items", "cycle issues", "module issues", "workspace views", "epics"])
+    @pytest.mark.parametrize("caller,expected", [("guest", 1), ("member", 2), ("guest with view-all", 2)])
+    def test_the_count_of_each_view(self, name, caller, expected, guest, workspace, project, tree):
+        user = _caller(caller, guest, workspace, project)
+        assert _parent_count(name, user, workspace, project, tree["parent"]) == expected
+
+    @pytest.mark.parametrize("kind", ["cycle", "module"])
+    @pytest.mark.parametrize("caller,expected", [("guest", 1), ("member", 2), ("guest with view-all", 2)])
+    def test_the_count_of_v1_cycle_and_module_rows(
+        self, kind, caller, expected, guest, workspace, project, tree, create_user
+    ):
+        from plane.api.views.cycle import CycleIssueListCreateAPIEndpoint
+        from plane.api.views.module import ModuleIssueListCreateAPIEndpoint
+
+        user = _caller(caller, guest, workspace, project)
+        view_class, model, relation = (
+            (CycleIssueListCreateAPIEndpoint, CycleIssue, "cycle_id")
+            if kind == "cycle"
+            else (ModuleIssueListCreateAPIEndpoint, ModuleIssue, "module_id")
+        )
+        count = _relation_count(view_class, model, relation, user, workspace, project, tree["parent"], create_user)
+        assert count == expected
+
+    def test_an_inactive_guest_membership_restricts_nothing_and_reads_nothing(self, guest, workspace, project, tree):
+        """Only an active guest membership is restricted, as in the issue list; an
+        inactive one cannot read the project at all."""
+        guest_user, client = guest
+        ProjectMember.objects.filter(project=project, member=guest_user).update(is_active=False)
+        response = client.get(f"{ISSUES_URL.format(slug=workspace.slug, project_id=project.id)}{tree['parent'].id}/")
+        assert response.status_code in (status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND)
+        assert _parent_count("v1 work items", guest_user, workspace, project, tree["parent"]) == 2
+
+
+def _caller(caller, guest, workspace, project):
+    if caller == "member":
+        return _make_user(workspace, project, role=15)[0]
+    if caller == "guest with view-all":
+        project.guest_view_all_features = True
+        project.save(update_fields=["guest_view_all_features"])
+    return guest[0]

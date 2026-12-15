@@ -118,7 +118,7 @@ class SubIssuesEndpoint(BaseAPIView):
             .annotate(
                 sub_issues_count=Coalesce(
                     Subquery(
-                        Issue.issue_objects.filter(parent=OuterRef("id"))
+                        Issue.issue_objects.filter(parent=OuterRef("id"), project_id=OuterRef("project_id"))
                         .filter(guest_visible_issues_q(self.request.user.id))
                         .order_by()
                         .values("parent")

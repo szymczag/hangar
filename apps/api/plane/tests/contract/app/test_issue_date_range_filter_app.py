@@ -4,7 +4,9 @@
 
 """A ``created_at__range`` or ``updated_at__range`` filter that is not exactly
 two dates is a 400 on every issue list using ``IssueFilterSet``, not a server
-error and not a filter silently dropped. A well-formed range still filters."""
+error and not a filter silently dropped. A well-formed range still filters, as
+"a,b" or as the JSON list ["a", "b"]. The legacy ``created_at`` filter bounds
+"N_weeks"/"N_months" and parses its dates, so neither overflows into a 500."""
 
 import json
 
@@ -46,6 +48,54 @@ class TestDateRangeFilter:
         for url in _urls(workspace, project):
             response = session_client.get(url, {"filters": json.dumps({field: value})})
             assert response.status_code == status.HTTP_400_BAD_REQUEST, url
+
+    @pytest.mark.parametrize("field", ["created_at__range", "updated_at__range"])
+    @pytest.mark.parametrize(
+        "value",
+        [
+            # No such day.
+            "2026-02-30,2026-03-01",
+            # A date-time with an offset is not a date.
+            "2026-07-28T00:00:00+02:00,2026-07-30",
+            "2026-07-28,2026-07-30T23:59:59Z",
+            # The JSON list form with the wrong number of dates.
+            ["2026-07-28"],
+            ["2026-07-28", "2026-07-29", "2026-07-30"],
+        ],
+    )
+    def test_invalid_dates_and_lists_are_400(self, session_client, workspace, project, field, value):
+        url = _urls(workspace, project)[0]
+        response = session_client.get(url, {"filters": json.dumps({field: value})})
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_the_json_list_form_of_two_dates_is_a_range(self, session_client, workspace, project):
+        url = _urls(workspace, project)[0]
+        response = session_client.get(url, {"filters": json.dumps({"created_at__range": ["2000-01-01", "2999-12-31"]})})
+        assert response.status_code == status.HTTP_200_OK
+        assert [row["name"] for row in response.data["results"]] == ["today"]
+        response = session_client.get(url, {"filters": json.dumps({"created_at__range": ["2000-01-01", "2000-01-02"]})})
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data["results"] == []
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "99999999999_weeks;after;fromnow",
+            "99999999999_months;before;ago",
+            "1001_weeks;after;fromnow",
+            "2026-02-30;after",
+            "not-a-date;before",
+        ],
+    )
+    def test_legacy_date_filters_out_of_range_are_400(self, session_client, workspace, project, value):
+        url = _urls(workspace, project)[0]
+        response = session_client.get(url, {"created_at": value})
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    @pytest.mark.parametrize("value", ["1000_months;after;ago", "2_weeks;before;fromnow", "2026-07-28;after"])
+    def test_legacy_date_filters_in_range_still_work(self, session_client, workspace, project, value):
+        url = _urls(workspace, project)[0]
+        assert session_client.get(url, {"created_at": value}).status_code == status.HTTP_200_OK
 
     def test_well_formed_range_filters(self, session_client, workspace, project):
         url = _urls(workspace, project)[0]
