@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 from django.db import connection
+from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from plane.db.models import Project, ProjectMember, Issue, FileAsset, Page, User
 from unittest.mock import patch, MagicMock
@@ -450,7 +452,12 @@ class TestCopyS3Objects:
         kwargs = {"max_copies": max_copies}
         if copied is not None:
             kwargs["copied"] = copied
-        with patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}):
+        # The test's transaction never commits: run the on-commit callbacks
+        # (the storage delete of retired copies) as a commit would.
+        with (
+            TestCase.captureOnCommitCallbacks(execute=True),
+            patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}),
+        ):
             return copy_s3_objects_of_description_and_assets.apply(
                 args=["ISSUE", str(issue.id), str(project.id), "test-workspace", str(create_user.id)],
                 kwargs=kwargs,
@@ -744,6 +751,100 @@ class TestCopyS3Objects:
         self._apply(issue, project, create_user, max_copies=2, copied=copied)
 
         assert seen == {"in_atomic": False}
+
+    @pytest.mark.django_db
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_no_object_is_deleted_when_the_rewrite_rolls_back(
+        self, mock_s3_storage, create_user, workspace, project, issue, file_asset
+    ):
+        """The storage delete is registered with ``on_commit``: a transaction
+        that rolls back deletes nothing."""
+        earlier = self._earlier_copy(workspace, project, issue, create_user)
+        storage = mock_s3_storage.return_value
+        self.configure_storage(storage)
+        copied = [{"old_asset_id": str(uuid.uuid4()), "new_asset_id": str(earlier.id)}]
+
+        with (
+            TestCase.captureOnCommitCallbacks(execute=False) as callbacks,
+            patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}),
+        ):
+            copy_s3_objects_of_description_and_assets.apply(
+                args=["ISSUE", str(issue.id), str(project.id), "test-workspace", str(create_user.id)],
+                kwargs={"max_copies": 2, "copied": copied},
+                task_id=TASK_ID,
+            ).get()
+
+        storage.delete_files.assert_not_called()
+        assert len(callbacks) == 1
+
+    @pytest.mark.django_db
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_a_retired_copys_object_stays_while_a_deleted_row_names_it(
+        self, mock_s3_storage, create_user, workspace, project, issue, file_asset
+    ):
+        earlier = self._earlier_copy(workspace, project, issue, create_user)
+        other = self._earlier_copy(workspace, project, issue, create_user, asset=earlier.asset.name)
+        FileAsset.objects.filter(pk=other.pk).update(is_deleted=True, deleted_at=timezone.now())
+        storage = mock_s3_storage.return_value
+        self.configure_storage(storage)
+        storage.delete_files.return_value = True
+        copied = [{"old_asset_id": str(uuid.uuid4()), "new_asset_id": str(earlier.id)}]
+
+        result = self._apply(issue, project, create_user, max_copies=2, copied=copied)
+
+        assert result["retired"] == 1
+        storage.delete_files.assert_not_called()
+
+    @pytest.mark.django_db
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_the_rewrite_and_the_conversion_lock_the_row(
+        self, mock_s3_storage, create_user, workspace, project, issue, file_asset
+    ):
+        self.configure_storage(mock_s3_storage.return_value)
+        external = {"description_binary": base64.b64encode(b"doc").decode(), "description_json": {"type": "doc"}}
+
+        with (
+            CaptureQueriesContext(connection) as queries,
+            patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value=external),
+        ):
+            copy_s3_objects_of_description_and_assets.apply(
+                args=["ISSUE", str(issue.id), str(project.id), "test-workspace", str(create_user.id)],
+                kwargs={"max_copies": 2},
+            ).get()
+
+        locks = [
+            query["sql"]
+            for query in queries.captured_queries
+            if query["sql"].rstrip().endswith("FOR NO KEY UPDATE") and '"issues"' in query["sql"]
+        ]
+        assert len(locks) == 2, "the rewrite and the conversion each lock the work item row"
+        assert bytes(Issue.objects.get(id=issue.id).description_binary) == b"doc"
+
+    @pytest.mark.django_db
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_an_edit_during_the_conversion_keeps_its_binary(
+        self, mock_s3_storage, create_user, workspace, project, issue, file_asset
+    ):
+        """The live server converts the rewritten HTML; an edit saved meanwhile
+        carries its own binary, which the stale conversion must not replace."""
+        self.configure_storage(mock_s3_storage.return_value)
+
+        def convert(entity_name, html):
+            Issue.objects.filter(id=issue.id).update(
+                description_html="<p>edited</p>", description_binary=b"edited-binary", description_json={"e": 1}
+            )
+            return {"description_binary": base64.b64encode(b"stale").decode(), "description_json": {"s": 1}}
+
+        with patch("plane.bgtasks.copy_s3_object.sync_with_external_service", side_effect=convert):
+            copy_s3_objects_of_description_and_assets.apply(
+                args=["ISSUE", str(issue.id), str(project.id), "test-workspace", str(create_user.id)],
+                kwargs={"max_copies": 2},
+            ).get()
+
+        stored = Issue.objects.get(id=issue.id)
+        assert stored.description_html == "<p>edited</p>"
+        assert bytes(stored.description_binary) == b"edited-binary"
+        assert stored.description_json == {"e": 1}
 
     @pytest.mark.django_db
     @pytest.mark.parametrize("synced", [False, True])

@@ -97,7 +97,11 @@ The background copy re-reads the new page and sorts each embedded image:
   source the description now embeds replaces it; a copy the description
   embeds itself stays; any other copy the task made or reused is retired.
   Images added in the meantime keep their source. Stored files of retired
-  copies are deleted only after that transaction commits. The worker's saves
+  copies are deleted only after that transaction commits, and a file that any
+  other record names, deleted or not, stays. The live server's conversion of
+  the new description is saved under the row lock again, and only while the
+  description is still the one converted; an edit made meanwhile keeps its own
+  collaborative state. The worker's saves
   keep the page's `created_by` and `updated_by` from the duplicate request.
 - **Bookkeeping stays on the server:** `storage_metadata` in API responses
   never carries `CopyTaskId`, `ValidationSource` or `RetiredBy`.

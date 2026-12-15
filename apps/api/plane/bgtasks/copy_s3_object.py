@@ -370,7 +370,8 @@ def retire_copies(new_asset_ids, *, embedded_html):
     Rows only: run it in the transaction that holds the entity row and read
     ``embedded_html`` there (FORK.md row 239). Returns the number of rows
     retired and ``{asset id: object key}`` for ``delete_retired_objects``,
-    which the caller runs once that transaction has committed.
+    which the caller runs once that transaction has committed. An object any
+    other row names, deleted or not, is not listed: it stays in storage.
     """
     embedded = set(extract_asset_ids(embedded_html or "", "image-component"))
     ids = [asset_id for asset_id in new_asset_ids if normalise_asset_id(str(asset_id)) not in embedded]
@@ -386,8 +387,7 @@ def retire_copies(new_asset_ids, *, embedded_html):
     objects = {
         str(asset.id): asset.asset.name
         for asset in assets
-        if asset.asset.name
-        and not FileAsset.objects.filter(asset=asset.asset.name, is_deleted=False).exclude(id=asset.id).exists()
+        if asset.asset.name and not FileAsset.all_objects.filter(asset=asset.asset.name).exclude(id=asset.id).exists()
     }
     return len(assets), objects
 
@@ -424,8 +424,11 @@ def rewrite_description(model_class, entity_identifier, outcome, duplicated_asse
     ``BaseModel``'s current-user stamping (a worker has no user), so
     ``created_by`` and ``updated_by`` stay as the request set them.
 
-    Returns the locked entity, the new description, the number of copies
-    retired and the retired objects still to delete from storage.
+    The stored objects of retired copies are deleted once the transaction
+    commits (``transaction.on_commit``), never while the row is held and
+    never when it rolls back.
+
+    Returns the new description and the number of copies retired.
     """
     with transaction.atomic():
         entity = model_class.objects.select_for_update(no_key=True).get(id=entity_identifier)
@@ -444,7 +447,33 @@ def rewrite_description(model_class, entity_identifier, outcome, duplicated_asse
             current_html = drop_images(current_html, removed, tag)
         entity.description_html = replace_asset_ids(current_html, tag, replacements)
         entity.save(disable_auto_set_user=True)
-    return entity, entity.description_html, retired, objects
+        if objects:
+            transaction.on_commit(lambda: delete_retired_objects(objects))
+    return entity.description_html, retired
+
+
+def store_converted_description(model_class, entity_identifier, converted_html, external_data):
+    """Save the live server's conversion of ``converted_html``, if still current.
+
+    Fork (FORK.md row 239). The conversion is requested after the rewrite has
+    committed, so the description may have been edited meanwhile. The row is
+    locked again (``FOR NO KEY UPDATE``) and ``description_json`` and
+    ``description_binary`` are written only while ``description_html`` is
+    still the HTML that was converted; otherwise the newer edit's binary and
+    JSON are kept. Returns whether the conversion was saved.
+    """
+    with transaction.atomic():
+        entity = model_class.objects.select_for_update(no_key=True).get(id=entity_identifier)
+        if entity.description_html != converted_html:
+            log.info("description-copy:conversion-superseded %s kept the newer description", entity_identifier)
+            return False
+        entity.description_json = external_data.get("description_json")
+        entity.description_binary = base64.b64decode(external_data.get("description_binary"))
+        entity.save(
+            update_fields=["description_json", "description_binary", "updated_at"],
+            disable_auto_set_user=True,
+        )
+    return True
 
 
 def drop_images(html, asset_ids, tag="image-component"):
@@ -573,10 +602,7 @@ def copy_s3_objects_of_description_and_assets(
         # Last attempt: written into the description as it is now, in one
         # transaction; copies nothing references any more are retired.
         removed = set(outcome.truncated) | set(outcome.dropped)
-        entity, updated_html, retired, retired_objects = rewrite_description(
-            model_class, entity_identifier, outcome, duplicated_assets
-        )
-        delete_retired_objects(retired_objects)
+        updated_html, retired = rewrite_description(model_class, entity_identifier, outcome, duplicated_assets)
 
         result = {
             "copied": len(duplicated_assets),
@@ -608,12 +634,7 @@ def copy_s3_objects_of_description_and_assets(
         external_data = sync_with_external_service(entity_name, updated_html)
 
         if external_data:
-            entity.description_json = external_data.get("description_json")
-            entity.description_binary = base64.b64decode(external_data.get("description_binary"))
-            entity.save(
-                update_fields=["description_json", "description_binary", "updated_at"],
-                disable_auto_set_user=True,
-            )
+            store_converted_description(model_class, entity_identifier, updated_html, external_data)
 
         return result
     except Retry:
