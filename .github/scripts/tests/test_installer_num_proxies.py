@@ -1,0 +1,180 @@
+# Copyright (c) 2026-present Maciej Szymczak and contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+# See the LICENSE file for details.
+
+"""`setup.sh` asks for the proxy topology on a new install, and only then.
+
+NUM_PROXIES decides which X-Forwarded-For entry the API takes as the client
+address, so every per-address rate limit depends on it. The template ships it
+empty because only the operator knows what sits in front of the bundled proxy.
+A new install asks how many HTTP proxies are in front and writes that number
+plus one, for the bundled proxy. An upgrade, a repeated install and an
+unattended install never ask, and an existing value is never changed.
+
+These tests run the real `download` from install.sh, with the deployment files
+taken from deployments/cli/community through HANGAR_INSTALL_SOURCE_DIR, and
+replace only what reaches Docker or generates secrets.
+"""
+
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+COMMUNITY = REPOSITORY_ROOT / "deployments" / "cli" / "community"
+INSTALL = COMMUNITY / "install.sh"
+README = COMMUNITY / "README.md"
+
+FUNCTIONS = (
+    "copyEnvFile",
+    "moveEnvFile",
+    "getEnvValue",
+    "updateEnvFile",
+    "updateCustomVariables",
+    "syncEnvFile",
+    "copyLocalAssets",
+    "stageDeploymentFiles",
+    "askNumProxies",
+    "download",
+)
+STUBS = (
+    "function checkSecretKeyRotation() { :; }\n"
+    "function generateStorageCredentials() { :; }\n"
+    "function generateSecrets() { :; }\n"
+    "function finishDownload() { :; }\n"
+)
+QUESTION = "How many HTTP reverse proxies, load balancers or CDNs sit in front of Hangar?"
+
+
+def _function(source: str, name: str) -> str:
+    match = re.search(rf"^function {name}\(\)\s*\{{.*?^}}$", source, re.DOTALL | re.MULTILINE)
+    if match is None:
+        raise AssertionError(f"install.sh has no {name}()")
+    return match.group(0)
+
+
+def _program() -> str:
+    source = INSTALL.read_text()
+    return "\n".join(_function(source, name) for name in FUNCTIONS) + "\n" + STUBS + 'download "false"\n'
+
+
+def _num_proxies(path: Path) -> str:
+    values = [line.split("=", 1)[1] for line in path.read_text().splitlines() if line.startswith("NUM_PROXIES=")]
+    if len(values) != 1:
+        raise AssertionError(f"plane.env has {len(values)} NUM_PROXIES lines")
+    return values[0]
+
+
+class Run:
+    def __init__(self, result: subprocess.CompletedProcess, num_proxies: str):
+        self.stdout = result.stdout
+        self.stderr = result.stderr
+        self.num_proxies = num_proxies
+
+
+def _download(answers, assume_yes: bool = False, existing_env=None) -> Run:
+    """Runs download in a scratch install directory.
+
+    answers: what is typed on stdin, or None for no stdin at all.
+    existing_env: the lines of a plane.env already there (an upgrade), or None.
+    """
+    with tempfile.TemporaryDirectory() as scratch:
+        install_dir = Path(scratch) / "plane-app"
+        (install_dir / "archive").mkdir(parents=True)
+        env_path = install_dir / "plane.env"
+        if existing_env is not None:
+            env_path.write_text("\n".join(existing_env) + "\n")
+        environment = {
+            "SCRIPT_DIR": scratch,
+            "PLANE_INSTALL_DIR": str(install_dir),
+            "DOCKER_ENV_PATH": str(env_path),
+            "MIGRATE_STORAGE_SCRIPT": str(install_dir / "migrate-object-storage.sh"),
+            "HANGAR_INSTALL_SOURCE_DIR": str(COMMUNITY),
+            "HANGAR_ASSUME_YES": "1" if assume_yes else "0",
+            "DOCKERHUB_USER": "ghcr.io/szymczag",
+            "APP_RELEASE": "v9.9.9",
+            "PULL_POLICY": "if_not_present",
+            "CUSTOM_BUILD": "false",
+            "OS_NAME": "Linux",
+            "PATH": "/usr/bin:/bin",
+        }
+        result = subprocess.run(
+            ["bash", "-c", _program()],
+            capture_output=True,
+            text=True,
+            input=answers,
+            stdin=subprocess.DEVNULL if answers is None else None,
+            env=environment,
+            check=True,
+            timeout=60,
+        )
+        return Run(result, _num_proxies(env_path))
+
+
+# What an earlier release's plane.env carries.
+UPGRADE_ENV = [
+    "APP_RELEASE=v9.9.8",
+    "SECRET_KEY=kept",
+    "NUM_PROXIES=4",
+]
+
+
+class NewInstallTests(unittest.TestCase):
+    def test_the_answer_counts_the_proxies_in_front_plus_the_bundled_one(self):
+        for answer, expected in (("0", "1"), ("1", "2"), ("9", "10")):
+            with self.subTest(answer=answer):
+                run = _download(f"{answer}\n")
+                self.assertIn(QUESTION, run.stdout)
+                self.assertEqual(run.num_proxies, expected)
+
+    def test_enter_takes_the_default_of_no_proxy_in_front(self):
+        run = _download("\n")
+        self.assertIn(QUESTION, run.stdout)
+        self.assertEqual(run.num_proxies, "1")
+
+    def test_invalid_answers_are_asked_again(self):
+        run = _download("two\n-1\n10\n1.5\n3\n")
+        for answer in ("two", "-1", "10", "1.5"):
+            self.assertIn(f"{answer}: enter a whole number from 0 to 9.", run.stdout)
+        self.assertEqual(run.num_proxies, "4")
+
+    def test_an_unattended_install_does_not_ask_and_leaves_it_empty(self):
+        run = _download("2\n", assume_yes=True)
+        self.assertNotIn(QUESTION, run.stdout)
+        self.assertEqual(run.num_proxies, "")
+        self.assertIn("NOTICE: NUM_PROXIES is empty in plane.env", run.stderr)
+
+    def test_no_answer_on_stdin_leaves_it_empty(self):
+        for answers in (None, "", "seven\n"):
+            with self.subTest(answers=answers):
+                run = _download(answers)
+                self.assertEqual(run.num_proxies, "")
+                self.assertIn("NOTICE: NUM_PROXIES is empty in plane.env", run.stderr)
+
+
+class UpgradeTests(unittest.TestCase):
+    def test_an_upgrade_does_not_ask_and_keeps_the_value(self):
+        for assume_yes in (False, True):
+            with self.subTest(assume_yes=assume_yes):
+                run = _download("1\n", assume_yes=assume_yes, existing_env=UPGRADE_ENV)
+                self.assertNotIn(QUESTION, run.stdout)
+                self.assertEqual(run.num_proxies, "4")
+
+    def test_an_upgrade_from_an_empty_value_does_not_ask_either(self):
+        empty = [line for line in UPGRADE_ENV if not line.startswith("NUM_PROXIES=")] + ["NUM_PROXIES="]
+        run = _download("1\n", existing_env=empty)
+        self.assertNotIn(QUESTION, run.stdout)
+        self.assertEqual(run.num_proxies, "")
+
+
+class DocumentationTests(unittest.TestCase):
+    def test_the_install_guide_describes_the_question(self):
+        guide = README.read_text()
+        self.assertIn("How many HTTP reverse proxies, load balancers or CDNs sit in front of Hangar?", guide)
+        self.assertIn("never asks on an upgrade", guide)
+
+
+if __name__ == "__main__":
+    unittest.main()
