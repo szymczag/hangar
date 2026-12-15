@@ -372,6 +372,19 @@ def get_client_ip(request):
     return _ip_or_empty(entry) or remote_addr
 
 
+# Bound for a recorded User-Agent; the API request log and runner records use the same.
+MAX_USER_AGENT_LENGTH = 512
+
+
+def get_user_agent(request):
+    """The request's User-Agent as recorded on sign-in: stripped, at most
+    MAX_USER_AGENT_LENGTH characters, and "" when the header is missing.
+
+    The sign-in columns are NOT NULL, so a missing header is never written as None.
+    """
+    return (request.META.get("HTTP_USER_AGENT") or "").strip()[:MAX_USER_AGENT_LENGTH]
+
+
 def get_peer_ip(request):
     """The TCP peer (REMOTE_ADDR) as a plain canonical IP string, or ""."""
     return _ip_or_empty(request.META.get("REMOTE_ADDR"))
