@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup
 
 # Django imports
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 # Module imports
@@ -92,13 +93,6 @@ def replace_asset_ids(html, tag, duplicated_assets):
         return html
 
 
-def update_description(entity, duplicated_assets, tag):
-    updated_html = replace_asset_ids(entity.description_html, tag, duplicated_assets)
-    entity.description_html = updated_html
-    entity.save()
-    return updated_html
-
-
 # Get the description binary and description from the live server
 def sync_with_external_service(entity_name, description_html):
     try:
@@ -115,11 +109,7 @@ def sync_with_external_service(entity_name, description_html):
 
         secret_key = settings.LIVE_SERVER_SECRET_KEY
         if not secret_key:
-            log_exception(
-                Exception(
-                    "LIVE_SERVER_SECRET_KEY is not configured; skipping document conversion"
-                )
-            )
+            log_exception(Exception("LIVE_SERVER_SECRET_KEY is not configured; skipping document conversion"))
             return {}
 
         response = requests.post(
@@ -375,35 +365,86 @@ def retire_copies(new_asset_ids, *, embedded_html):
     A copy whose own id ``embedded_html`` embeds is never retired, whatever
     the caller says. The row is soft-deleted as the asset endpoints delete an
     asset (``is_deleted``, ``deleted_at``) and marked ``RetiredBy`` in its
-    storage metadata, which the restore endpoints refuse. Its object was
-    stored by this task for this row alone, so it is deleted from storage too
-    unless another live row names the same key; a failed storage delete is
-    logged with the ids and keys and leaves the row retired.
+    storage metadata, which the restore endpoints refuse.
+
+    Rows only: run it in the transaction that holds the entity row and read
+    ``embedded_html`` there (FORK.md row 239). Returns the number of rows
+    retired and ``{asset id: object key}`` for ``delete_retired_objects``,
+    which the caller runs once that transaction has committed.
     """
     embedded = set(extract_asset_ids(embedded_html or "", "image-component"))
     ids = [asset_id for asset_id in new_asset_ids if normalise_asset_id(str(asset_id)) not in embedded]
     assets = list(FileAsset.objects.filter(id__in=ids, is_deleted=False))
     if not assets:
-        return 0
+        return 0, {}
     now = timezone.now()
     for asset in assets:
         asset.is_deleted = True
         asset.deleted_at = now
         asset.storage_metadata = {**(asset.storage_metadata or {}), RETIRED_MARKER: "description-copy"}
         asset.save(update_fields=["is_deleted", "deleted_at", "storage_metadata"], disable_auto_set_user=True)
-    retired = {
+    objects = {
         str(asset.id): asset.asset.name
         for asset in assets
         if asset.asset.name
         and not FileAsset.objects.filter(asset=asset.asset.name, is_deleted=False).exclude(id=asset.id).exists()
     }
-    if retired and not S3Storage().delete_files(list(retired.values())):
+    return len(assets), objects
+
+
+def delete_retired_objects(objects):
+    """Delete the stored objects of retired copies (``{asset id: key}``).
+
+    Each was stored by the copy task for its row alone. A failed delete is
+    logged with the ids and keys and leaves the row retired.
+    """
+    if objects and not S3Storage().delete_files(list(objects.values())):
         log.warning(
             "description-copy:retire-storage-failed assets %s left in storage as %s",
-            ", ".join(retired),
-            ", ".join(retired.values()),
+            ", ".join(objects),
+            ", ".join(objects.values()),
         )
-    return len(assets)
+
+
+def rewrite_description(model_class, entity_identifier, outcome, duplicated_assets, tag="image-component"):
+    """Write the copy's result into the entity's current description.
+
+    Fork (FORK.md row 239). Runs in one transaction that holds the entity row
+    (``FOR NO KEY UPDATE``) and reads ``description_html`` again there, so an
+    edit made while the copies were stored is neither overwritten nor left
+    pointing at a copy being retired. Against that description, every copy
+    this task made or reuses (``duplicated_assets``, ``outcome.stale``):
+
+    - whose source it embeds replaces the source;
+    - whose own id it embeds stays as it is;
+    - that it embeds in neither form is retired.
+
+    Images removed by ``outcome`` (truncated, dropped) are taken out; images
+    added meanwhile keep their ``src``. The row is saved without
+    ``BaseModel``'s current-user stamping (a worker has no user), so
+    ``created_by`` and ``updated_by`` stay as the request set them.
+
+    Returns the locked entity, the new description, the number of copies
+    retired and the retired objects still to delete from storage.
+    """
+    with transaction.atomic():
+        entity = model_class.objects.select_for_update(no_key=True).get(id=entity_identifier)
+        current_html = entity.description_html or ""
+        embedded = set(extract_asset_ids(current_html, tag))
+        replacements = []
+        unreferenced = []
+        for entry in [*duplicated_assets, *outcome.stale]:
+            if normalise_asset_id(str(entry["old_asset_id"])) in embedded:
+                replacements.append(entry)
+            elif normalise_asset_id(str(entry["new_asset_id"])) not in embedded:
+                unreferenced.append(entry["new_asset_id"])
+        retired, objects = retire_copies(unreferenced, embedded_html=current_html) if unreferenced else (0, {})
+        removed = set(outcome.truncated) | set(outcome.dropped)
+        if removed:
+            current_html = drop_images(current_html, removed, tag)
+        entity.description_html = replace_asset_ids(current_html, tag, replacements)
+        entity.save(disable_auto_set_user=True)
+    return entity, entity.description_html, retired, objects
 
 
 def drop_images(html, asset_ids, tag="image-component"):
@@ -529,21 +570,13 @@ def copy_s3_objects_of_description_and_assets(
                 len(duplicated_assets),
                 len(outcome.truncated),
             )
-        # Last attempt: copies earlier attempts made for images the
-        # description has since lost are retired, not left bound to it.
-        retired = (
-            retire_copies(
-                [entry["new_asset_id"] for entry in outcome.stale],
-                embedded_html=entity.description_html,
-            )
-            if outcome.stale
-            else 0
-        )
+        # Last attempt: written into the description as it is now, in one
+        # transaction; copies nothing references any more are retired.
         removed = set(outcome.truncated) | set(outcome.dropped)
-        if removed:
-            entity.description_html = drop_images(entity.description_html or "", removed)
-
-        updated_html = update_description(entity, duplicated_assets, "image-component")
+        entity, updated_html, retired, retired_objects = rewrite_description(
+            model_class, entity_identifier, outcome, duplicated_assets
+        )
+        delete_retired_objects(retired_objects)
 
         result = {
             "copied": len(duplicated_assets),
@@ -577,7 +610,10 @@ def copy_s3_objects_of_description_and_assets(
         if external_data:
             entity.description_json = external_data.get("description_json")
             entity.description_binary = base64.b64decode(external_data.get("description_binary"))
-            entity.save()
+            entity.save(
+                update_fields=["description_json", "description_binary", "updated_at"],
+                disable_auto_set_user=True,
+            )
 
         return result
     except Retry:
