@@ -141,3 +141,41 @@ test("a release ranks above its own release candidates", async () => {
   }
   assert.equal(latestReleaseNotes(dir).version, "0.1.0");
 });
+
+test("the generated module is already in the shape the commit hook writes", async () => {
+  // oxfmt puts an array on one line when it fits. The generator used to break
+  // every array, so a release with one short highlight was collapsed by the
+  // commit hook and `pnpm check` then reported the committed file as stale.
+  const { render } = await import("./generate-release-notes.mjs");
+  const { format } = await import("oxfmt");
+  const { printWidth, tabWidth, trailingComma } = JSON.parse(
+    readFileSync(new URL("../.oxfmtrc.json", import.meta.url), "utf8")
+  );
+  const upstream = { version: "1.4.3", revision: "917b23a6" };
+  const long =
+    "Behaviour change: the v1 API returns a person's email address only to workspace members above guest and to that person.";
+  const five = [
+    "Sign-in attempts are rate limited per account.",
+    "Uploads are checked against the declared type.",
+    'The "about this build" dialog names the upstream base.',
+    "Proxy headers are trusted only from the configured hops.",
+    "Existing installs keep their settings on upgrade.",
+  ];
+
+  const cases = [
+    { name: "one short", highlights: ["Short headline."], line: '  highlights: ["Short headline."],' },
+    { name: "one long", highlights: [long], line: `    ${JSON.stringify(long)},` },
+    { name: "five", highlights: five, line: "    'The \"about this build\" dialog names the upstream base.'," },
+  ];
+  const check = async ({ name, highlights, line }) => {
+    const rendered = await render({ version: "9.9.9", highlights, upstream });
+    const { code } = await format("apps/web/ce/components/license/release-notes.generated.ts", rendered, {
+      printWidth,
+      tabWidth,
+      trailingComma,
+    });
+    assert.equal(rendered, code, `${name}: the commit hook would rewrite the generated module`);
+    assert.ok(rendered.split("\n").includes(line), `${name}: expected the line ${line}`);
+  };
+  await Promise.all(cases.map(check));
+});
