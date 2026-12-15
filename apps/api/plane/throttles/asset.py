@@ -112,6 +112,21 @@ class PageDuplicateRateThrottle(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": request.user.pk}
 
 
+class IssueExportRateThrottle(SimpleRateThrottle):
+    """Per-user limit on work item export requests (``ISSUE_EXPORT_RATE_LIMIT``).
+
+    Each export queues a background job that reads the exported projects and
+    stores an export file; the file also spends one unit of the upload budget.
+    """
+
+    scope = "issue_export"
+
+    def get_cache_key(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": request.user.pk}
+
+
 class AssetUploadThrottleMixin:
     """Add ``AssetUploadRateThrottle`` to POST, the method that creates an upload.
 

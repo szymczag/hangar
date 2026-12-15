@@ -364,6 +364,9 @@ REST_FRAMEWORK = {
         # Fork (see FORK.md row 218): page duplicate requests per user, on top of
         # the upload budget its images spend; bounds pages without images too.
         "page_duplicate": _rate_setting("PAGE_DUPLICATE_RATE_LIMIT", "30/minute"),
+        # Fork (see FORK.md row 240): work item export requests per user, on top
+        # of the upload budget the export file spends.
+        "issue_export": _rate_setting("ISSUE_EXPORT_RATE_LIMIT", "10/hour"),
         "runner_user_read": _rate_setting("RUNNER_API_USER_READ_RATE", "240/minute"),
         "runner_user_mutation": _rate_setting("RUNNER_API_USER_MUTATION_RATE", "60/minute"),
         "runner_read": _rate_setting("RUNNER_API_READ_RATE", "120/minute"),
@@ -740,7 +743,8 @@ if USE_MINIO and (AWS_SECRET_ACCESS_KEY or "").strip("\"'") == "secret-key":
     )
 AWS_STORAGE_BUCKET_NAME = os.environ.get("AWS_S3_BUCKET_NAME", "uploads")
 AWS_REGION = os.environ.get("AWS_REGION", "")
-AWS_DEFAULT_ACL = "public-read"
+# Fork (see FORK.md row 240): objects are private; reads go through presigned URLs.
+AWS_DEFAULT_ACL = None
 AWS_QUERYSTRING_AUTH = False
 AWS_S3_FILE_OVERWRITE = False
 AWS_S3_ENDPOINT_URL = os.environ.get("AWS_S3_ENDPOINT_URL", None) or os.environ.get("MINIO_ENDPOINT_URL", None)
