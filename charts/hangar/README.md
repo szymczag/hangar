@@ -55,31 +55,33 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.1`. It adds no migration and changes nothing in the chart compared
-with `0.9.0`: its templates, values, schema and Secrets are those of `0.9.0`.
-It adds no background task, so upgrade to it from `0.9.0` or `0.9.1-rc.1`
-without stopping the workers. Its `api` image
-lets a restricted guest list only the sub-work items they created, accepts the
-sub-work item list's `group_by` only from a fixed set of keys, counts only
-active memberships in project search and the v1 project endpoints, shows
-public projects there only to workspace members above guest, scopes the
-workspace estimates list by role without caching it, returns member email
-addresses from the v1 member endpoints only to workspace members above guest,
-lists active project members only, hides other members' email from guests in
-the workspace user profile, returns no provider tokens from the
-connected-accounts API, bounds the size and time of link preview and webhook
-responses, applies the v1 work item `state`, `parent` and `type` fields
-instead of ignoring them, and runs Django 5.2.20. Its `web` and `space` images
-read an editor image's asset key only from a UUID or a single plain path
-segment. It raises `ws` to 8.23.0 and 7.5.14, `dompurify` to 3.5.0 and the
-`proxy` image's Caddy `compress` module to v1.20.2. Compared with
-`0.9.1-rc.1`, the chart is unchanged and only the `api` image carries a code
-change, the sign-in fix the release notes describe. `0.9.0` is the previous
-stable release and the supported rollback target; rolling back from `0.9.1` to
-it needs no schema change, no values change and no queue drain, and brings back the previous visibility, email and account rules,
-unbounded link preview and webhook reads, ignored v1 field names, and the
-dependency versions with their advisories. `0.9.1-rc.1`, `0.9.0-rc.1` and
-`0.9.0-rc.2` are not rollback targets.
+Use `0.9.1`. It adds no migration and changes nothing in the chart compared with
+`0.9.0`: its templates, values, schema and Secrets are those of `0.9.0`. It adds
+no background task, so upgrade to it from `0.9.0` or `0.9.1-rc.1` without
+stopping the workers. Its `api` image lets a restricted guest list only the
+sub-work items they created, accepts the sub-work item list's `group_by` only
+from a fixed set of keys, counts only active memberships in project search and
+the v1 project endpoints, shows public projects there only to workspace members
+above guest, scopes the workspace estimates list by role without caching it,
+returns member email addresses from the v1 member endpoints only to workspace
+members above guest, lists active project members only, hides other members'
+email from guests in the workspace user profile, returns no provider tokens from
+the connected-accounts API, bounds the size and time of link preview and webhook
+responses, applies the v1 work item `state`, `parent` and `type` fields instead
+of ignoring them, records sign-ins without a `User-Agent` header or a provider's
+avatar or name, and runs Django 5.2.20. Its `web` and `space` images read an
+editor image's asset key only from a UUID or a single plain path segment. It
+raises `ws` to 8.23.0 and 7.5.14, `dompurify` to 3.5.0 and the `proxy` image's
+Caddy `compress` module to v1.20.2. Compared with `0.9.1-rc.1`, the chart is
+unchanged and only the `api` code changes, in the `api` image and the all-in-one
+image that bundles it, with the sign-in fix the release notes describe. `0.9.0`
+is the previous stable release and the supported rollback target; rolling back
+from `0.9.1` to it needs no schema change, no values change and no queue drain,
+and brings back the previous visibility, email and account rules, unbounded link
+preview and webhook reads, ignored v1 field names, sign-in that fails without a
+`User-Agent` header or a provider's avatar or name, and the dependency versions
+with their advisories. `0.9.1-rc.1`, `0.9.0-rc.1` and `0.9.0-rc.2` are not
+rollback targets.
 `0.9.0` adds no migration and changes nothing in the chart compared
 with `0.8.0`: its templates, values, schema and Secrets are those of `0.8.0`,
 and it exposes none of the rate settings its `api` image adds, so on

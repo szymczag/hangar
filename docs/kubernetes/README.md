@@ -544,8 +544,8 @@ Charts `0.3.0-rc.1` and `0.3.0-rc.2` were release candidates for `0.3.0` and
 are superseded by it; do not install them. `0.3.0` is built from the
 `0.3.0-rc.2` source, so an installation on either candidate upgrades to `0.9.1`
 with `helm upgrade` and `--version 0.9.1`, after stopping the workers as the
-0.9.0 paragraph below describes; read the 0.9.1, 0.9.0, 0.8.0, 0.7.0, 0.6.0, 0.5.0
-and 0.4.0 notes below first.
+0.9.0 paragraph below describes; read the 0.9.1, 0.9.0, 0.8.0, 0.7.0, 0.6.0,
+0.5.0 and 0.4.0 notes below first.
 
 Charts `0.4.0-rc.1`, `0.4.0-rc.2`, `0.4.0-rc.3` and `0.4.0-rc.4` were release
 candidates for `0.4.0` and are superseded by it; do not install them, and
@@ -553,10 +553,10 @@ upgrade an installation on any of them to `0.9.1` with `helm upgrade` and
 `--version 0.9.1`. First stop the workers as the 0.9.0 paragraph below
 describes. The upgrade needs no change to the values unless
 `contentSecurityPolicy.spaceFrameAncestors` fails the check the 0.8.0-rc.1
-paragraph below describes. `0.4.0` is built
-from the `0.4.0-rc.4` source, so from `0.4.0-rc.4` the upgrade brings only
-what the 0.9.1, 0.9.1-rc.1, 0.9.0, 0.9.0-rc.2, 0.9.0-rc.1, 0.8.0, 0.8.0-rc.1, 0.7.0, 0.6.0 and
-0.5.0 paragraphs below describe. From `0.4.0-rc.1` or `0.4.0-rc.2`, read the 0.4.0-rc.3
+paragraph below describes. `0.4.0` is built from the `0.4.0-rc.4` source, so
+from `0.4.0-rc.4` the upgrade brings only what the 0.9.1, 0.9.1-rc.1, 0.9.0,
+0.9.0-rc.2, 0.9.0-rc.1, 0.8.0, 0.8.0-rc.1, 0.7.0, 0.6.0 and 0.5.0 paragraphs
+below describe. From `0.4.0-rc.1` or `0.4.0-rc.2`, read the 0.4.0-rc.3
 invitation note below before you run it; from `0.4.0-rc.3`, the invitation
 switch keeps its value. From any candidate up to `0.4.0-rc.3`, rotate or purge
 the worker logs as the 0.4.0-rc.4 note below describes.
@@ -569,8 +569,8 @@ no change to the values unless `contentSecurityPolicy.spaceFrameAncestors`
 fails the check the 0.8.0-rc.1 paragraph below describes; only the images
 change. `0.5.0` is built from the
 `0.5.0-rc.1` source plus the worklog and intake fixes of the 0.5.0 paragraph
-below and the in-app release notes; read the 0.9.1, 0.9.0, 0.8.0, 0.7.0, 0.6.0 and
-0.5.0 paragraphs below first.
+below and the in-app release notes; read the 0.9.1, 0.9.0, 0.8.0, 0.7.0, 0.6.0
+and 0.5.0 paragraphs below first.
 
 Chart `0.6.0-rc.2` was the release candidate for `0.6.0` and is superseded by
 it; do not install it, and upgrade an installation on it to `0.9.1` with
@@ -583,17 +583,17 @@ change. `0.6.0` is built from the
 changes. There is no chart `0.6.0-rc.1`. Read the 0.9.1, 0.9.0, 0.8.0 and 0.7.0
 paragraphs below first.
 
-Charts `0.7.0-rc.1` and `0.7.0-rc.2` were the release candidates for `0.7.0`
-and are superseded by it; do not install them, and upgrade an installation on
-either of them to `0.9.1` with `helm upgrade` and `--version 0.9.1`, after
-stopping the workers as the 0.9.0 paragraph below describes. The
-upgrade runs no migration and needs no change to the values unless
+Charts `0.7.0-rc.1` and `0.7.0-rc.2` were the release candidates for `0.7.0` and
+are superseded by it; do not install them, and upgrade an installation on either
+of them to `0.9.1` with `helm upgrade` and `--version 0.9.1`, after stopping the
+workers as the 0.9.0 paragraph below describes. The upgrade runs no migration
+and needs no change to the values unless
 `contentSecurityPolicy.spaceFrameAncestors` fails the check the 0.8.0-rc.1
-paragraph below describes; only the images change. Read the 0.9.1, 0.9.0 and 0.8.0
-paragraphs below first. `0.7.0` is built from the `0.7.0-rc.2` source plus the editor focus fix
-the 0.7.0 paragraph below describes and the in-app release notes. From
-`0.7.0-rc.1`, read the live log note in the 0.7.0-rc.2 paragraph below before
-or right after you run it.
+paragraph below describes; only the images change. Read the 0.9.1, 0.9.0 and
+0.8.0 paragraphs below first. `0.7.0` is built from the `0.7.0-rc.2` source plus
+the editor focus fix the 0.7.0 paragraph below describes and the in-app release
+notes. From `0.7.0-rc.1`, read the live log note in the 0.7.0-rc.2 paragraph
+below before or right after you run it.
 
 Chart `0.8.0-rc.1` was the release candidate for `0.8.0` and is superseded
 by it; do not install it, and upgrade an installation on it to `0.9.1` with
@@ -627,15 +627,17 @@ those of 0.9.0. It adds no background task, so upgrade from 0.9.0 with
 the values is required. Every release rebuilds all its images, so every image
 digest changes. Compared with 0.9.0, the images carry what the 0.9.1-rc.1
 paragraph below describes. Compared with 0.9.1-rc.1, the chart is unchanged and
-only the `api` image carries a code change: a sign-in without a `User-Agent`
-header, or through an identity provider that leaves out the avatar or a name, no
-longer fails with a 500 that writes the account's row to the database log. The
-missing value is stored as empty, and the recorded `User-Agent` is trimmed and
-cut to 512 characters. The [release notes](../releases/hangar-v0.9.1.md) list
-the API changes that clients see. From a release older than 0.9.0, including
-0.9.0-rc.1 and 0.9.0-rc.2, read the 0.9.0 paragraph below first. Rolling back to
-0.9.0 needs no schema change, no change to the values and no queue drain;
-[Release identity](#release-identity) lists what the rollback brings back.
+only the `api` code changes, in the `api` image and the all-in-one image that
+bundles it: a sign-in without a `User-Agent` header, an OIDC or SAML sign-in
+whose provider sends no name or avatar, and a sign-in with attribute sync on
+whose provider sends no avatar no longer fail with a 500 that writes the
+account's row to the database log. The missing value is stored as empty, and the
+recorded `User-Agent` is trimmed and cut to 512 characters. The [release
+notes](../releases/hangar-v0.9.1.md) list the API changes that clients see. From
+a release older than 0.9.0, including 0.9.0-rc.1 and 0.9.0-rc.2, read the 0.9.0
+paragraph below first. Rolling back to 0.9.0 needs no schema change, no change
+to the values and no queue drain; [Release identity](#release-identity) lists
+what the rollback brings back.
 
 Release 0.9.1-rc.1 adds no database or license migration compared with 0.9.0
 and changes nothing in the chart: its templates, values, schema and Secrets
