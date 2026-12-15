@@ -4,9 +4,12 @@
 
 from .base import BaseSerializer
 from plane.db.models import FileAsset
+from plane.utils.file_asset_metadata import PublicStorageMetadataField
 
 
 class FileAssetSerializer(BaseSerializer):
+    storage_metadata = PublicStorageMetadataField()
+
     class Meta:
         model = FileAsset
         fields = "__all__"
