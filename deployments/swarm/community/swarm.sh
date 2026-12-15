@@ -1210,7 +1210,10 @@ function viewLogs(){
         echo 
         read -p "Service: " DOCKER_SERVICE_NAME 
 
-        until (( DOCKER_SERVICE_NAME >= 0 && DOCKER_SERVICE_NAME <= 11 )); do
+        # Digits only before any arithmetic: bash evaluates an array subscript
+        # in an arithmetic context, so other text could run a command. Empty
+        # (no answer) passes and is refused below.
+        until [[ -z "$DOCKER_SERVICE_NAME" || ( "$DOCKER_SERVICE_NAME" =~ ^[0-9]+$ && 10#$DOCKER_SERVICE_NAME -le 11 ) ]]; do
             echo "Invalid selection. Please enter a number between 0 and 11."
             read -p "Service: " DOCKER_SERVICE_NAME
         done
