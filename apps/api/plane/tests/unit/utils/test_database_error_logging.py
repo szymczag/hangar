@@ -263,6 +263,8 @@ class TestCeleryTaskFailure:
 # A database error whose text quotes a row, logged after the settings module's
 # LOGGING is applied. Run in a subprocess: importing a settings module here
 # would extend the shared INSTALLED_APPS and MIDDLEWARE of the test settings.
+# The error text arrives in argv, so no source line of the probe holds it: a
+# traceback of `python -c` code prints its source lines (Python 3.13+).
 ROOT_PROBE = """
 import importlib, logging, logging.config, sys
 from django.db import IntegrityError
@@ -270,7 +272,7 @@ from django.db import IntegrityError
 settings = importlib.import_module(sys.argv[1])
 logging.config.dictConfig(settings.LOGGING)
 try:
-    raise IntegrityError('null value in column "x"\\nDETAIL:  Failing row contains (probe-row-marker)')
+    raise IntegrityError(sys.argv[2])
 except IntegrityError as exc:
     logging.getLogger("thirdparty.x").warning("third-party failure", exc_info=True)
     logging.getLogger("plane.ext.views.project_copy").warning("module failure", exc_info=True)
@@ -281,10 +283,12 @@ except IntegrityError as exc:
 @pytest.mark.unit
 @pytest.mark.parametrize("module", ["plane.settings.production", "plane.settings.local"])
 def test_unconfigured_loggers_reach_the_filtered_handler(module):
+    marker = "probe-row-marker"
+    error_text = f'null value in column "x"\nDETAIL:  Failing row contains ({marker})'
     api_root = Path(__file__).resolve().parents[4]
     env = {**os.environ, "DEBUG": "0", "DJANGO_SETTINGS_MODULE": module}
     result = subprocess.run(
-        [sys.executable, "-c", ROOT_PROBE, module],
+        [sys.executable, "-c", ROOT_PROBE, module, error_text],
         cwd=api_root,
         env=env,
         capture_output=True,
@@ -294,7 +298,7 @@ def test_unconfigured_loggers_reach_the_filtered_handler(module):
     )
     output = result.stdout + result.stderr
 
-    assert "probe-row-marker" not in output
+    assert marker not in output
     assert "DETAIL" not in output
     # Each line was written, by the filtered handler, exactly once.
     for message in ("third-party failure", "module failure", "configured failure"):
