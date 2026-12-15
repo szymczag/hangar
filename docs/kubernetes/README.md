@@ -6,10 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.1`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
-release.
+The current release is `0.9.2-rc.1`. It is a release candidate for `0.9.2`;
+the current stable Hangar release for Docker Compose, Docker Swarm and the
+all-in-one image remains `0.9.1`. Helm installs a release candidate only when
+you name its version. On Kubernetes, both are qualified for evaluation on AMD64
+clusters only and are not yet a supported production release.
 
 > [!IMPORTANT]
 > Do not use the upstream Plane `plane-ce` chart for Hangar. It does not contain
@@ -63,7 +64,7 @@ names the same versions and rollback targets. Each guide renders the chart with
 
 ## Compatibility
 
-The `0.9.1` qualification boundary is:
+The `0.9.2-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -291,12 +292,12 @@ installing `0.10.0` or later.
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                          |
-| ------------------ | -------------------------------------- |
-| Product version    | `v0.9.1`                               |
-| Helm chart version | `0.9.1`                                |
-| Git tag            | `hangar-v0.9.1`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.1` |
+| Identifier         | Current value                               |
+| ------------------ | ------------------------------------------- |
+| Product version    | `v0.9.2-rc.1`                               |
+| Helm chart version | `0.9.2-rc.1`                                |
+| Git tag            | `hangar-v0.9.2-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.2-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -327,12 +328,21 @@ The `0.9.0` release candidates, `0.9.0-rc.1` and `0.9.0-rc.2`, are superseded
 by `0.9.0` and are not rollback targets.
 The `0.9.1` release candidate, `0.9.1-rc.1`, is superseded by `0.9.1` and is
 not a rollback target.
-`0.9.0` is the previous stable release and the supported rollback target for
+`0.9.1` is the current stable release and the supported rollback target for
 this one; rolling back to it needs no schema change and no change to the
-values, only the images change. An all-in-one installation that follows the
-`stable` tag has to name `v0.9.0` to roll back, because `stable` now points to
-`0.9.1`. `0.9.1` adds no background task, so the queue need not be drained
-first. The rollback brings back sub-work items that
+values, only the images change. `0.9.2-rc.1` adds no background task, so the
+queue need not be drained first. The rollback brings back other people's email
+addresses for a workspace guest's API key in expanded users, intake
+`source_email` and invitations, no own `email` for a guest on the v1 project
+member endpoints, and the proxy's Caddy 2.11.7 built with Go 1.27.4, with
+`golang.org/x/net` v0.62.0, `golang.org/x/crypto` v0.58.0 and
+`golang.org/x/text` v0.43.0 and the advisories the release notes list.
+Rolling back further, to `0.9.0`, needs no schema change and no change to the
+values either, and only the images change. An all-in-one installation that
+follows the `stable` tag has to name `v0.9.0` to roll back that far, because
+`stable` points to `0.9.1`. Neither `0.9.1` nor `0.9.2-rc.1` adds a background
+task, so the queue need not be drained first. Rolling back to `0.9.0` also
+brings back sub-work items that
 restricted guests can list under any work item, any `group_by` on that list,
 project search and the v1 project endpoints that count deactivated and removed
 memberships, public projects listed to workspace guests in search and the v1
@@ -487,7 +497,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.1` notes](../releases/hangar-v0.9.1.md) — review
+- [Release `v0.9.2-rc.1` notes](../releases/hangar-v0.9.2-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -519,15 +529,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.1-rc.1`, tag `hangar-v0.9.1-rc.1`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.1-rc.1`, the release candidate for
-`0.9.1`, which `0.9.1` supersedes and which is not a rollback target. The
-previous stable release and the rollback target is `0.9.0`, tag
-`hangar-v0.9.0`, and chart `ghcr.io/szymczag/charts/hangar:0.9.0`. The stable
-release before it is `0.8.0`, tag `hangar-v0.8.0`, and chart
-`ghcr.io/szymczag/charts/hangar:0.8.0`. The `0.9.0` release candidates,
-`0.9.0-rc.1` and `0.9.0-rc.2`, are superseded by `0.9.0` and are not rollback
-targets. Anybody still on rc.62 with
+The previous release is `0.9.1`, tag `hangar-v0.9.1`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.1`, which is also the current stable
+release and the rollback target. The stable release before it is `0.9.0`, tag
+`hangar-v0.9.0`, and chart `ghcr.io/szymczag/charts/hangar:0.9.0`. The `0.9.1`
+release candidate, `0.9.1-rc.1`, is superseded by `0.9.1` and is not a
+rollback target. Anybody still on rc.62 with
 calendar capacity enabled should leave it immediately: every Google request fails
 on that release.
 
@@ -619,6 +626,29 @@ it; do not install it, and upgrade an installation on it to `0.9.1` with
 values, runs no migration and needs no worker stop; only the images change.
 `0.9.1` is built from the `0.9.1-rc.1` source plus the sign-in fix the 0.9.1
 paragraph below describes and the in-app release notes.
+
+Release 0.9.2-rc.1 adds no database or license migration compared with 0.9.1
+and changes nothing in the chart: its templates, values, schema and Secrets
+are those of 0.9.1. It adds no background task, so upgrade from 0.9.1 with
+`helm upgrade` and `--version 0.9.2-rc.1` without stopping the workers; Helm
+does not select a release candidate otherwise. No change to the values is
+required. Every release rebuilds all its images, so every image digest
+changes. Of the application code, only `api` and `proxy` change, and the
+all-in-one image bundles both. The `api` image returns a person's email
+address in any v1 response, at any `expand=` depth and in intake
+`source_email` and invitations, only to an active workspace member above
+guest, and always the caller's own; a workspace guest's API key no longer gets
+other people's addresses, and now gets its own from the project member
+endpoints. Webhook payloads still carry addresses. The `proxy` image's Caddy
+is 2.11.9, built with Go 1.27.5, with `golang.org/x/net` v0.64.0,
+`golang.org/x/crypto` v0.60.0 and `golang.org/x/text` v0.44.0. It refuses an
+upload over `FILE_SIZE_LIMIT` with 413 before reading the body, and a request
+with an invalid host with 400. The `web`, `admin`, `space` and `live` code is
+unchanged. The [release notes](../releases/hangar-v0.9.2-rc.1.md) list the
+changes that v1 API clients see. From a release older than 0.9.1, including
+0.9.1-rc.1, read the 0.9.1 paragraph below first. Rolling back to 0.9.1 needs
+no schema change, no change to the values and no queue drain;
+[Release identity](#release-identity) lists what the rollback brings back.
 
 Release 0.9.1 adds no database or license migration compared with 0.9.0 and
 changes nothing in the chart: its templates, values, schema and Secrets are

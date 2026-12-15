@@ -7,8 +7,10 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.9.1` (`appVersion: v0.9.1`). The release
-candidate `0.9.1-rc.1` is superseded by it, and so are the release candidates
+The latest stable chart is `0.9.1` (`appVersion: v0.9.1`). Release candidate
+`0.9.2-rc.1` is also published; Helm installs it only when you name its
+version. The release candidate `0.9.1-rc.1` is superseded by `0.9.1`, and so
+are the release candidates
 `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`, `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`,
 `0.5.0-rc.1`, `0.4.0-rc.1`, `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`,
 `0.3.0-rc.1`, `0.3.0-rc.2`, `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do
@@ -55,7 +57,21 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.1`. It adds no migration and changes nothing in the chart compared with
+Use `0.9.1`, or name `0.9.2-rc.1` to test the release candidate. The
+candidate adds no migration and changes nothing in the chart: its templates,
+values, schema and Secrets are those of `0.9.1`. It adds no background task,
+so upgrade to it from `0.9.1` without stopping the workers. Its `api` image
+returns a person's email address in any v1 API response, at any `expand=`
+depth and in intake `source_email` and invitations, only to workspace members
+above guest, and always the caller's own; webhook payloads still carry
+addresses. Its `proxy` image raises Caddy to 2.11.9, built with Go 1.27.5,
+with `golang.org/x/net` v0.64.0, `golang.org/x/crypto` v0.60.0 and
+`golang.org/x/text` v0.44.0, and refuses an upload over `FILE_SIZE_LIMIT`
+before reading its body. The `web`, `admin`, `space` and `live` code is
+unchanged. Rolling back from `0.9.2-rc.1` to `0.9.1` needs no schema change,
+no values change and no queue drain, and brings back other people's email
+addresses for a guest's API key and Caddy 2.11.7 with its advisories.
+`0.9.1` adds no migration and changes nothing in the chart compared with
 `0.9.0`: its templates, values, schema and Secrets are those of `0.9.0`. It adds
 no background task, so upgrade to it from `0.9.0` or `0.9.1-rc.1` without
 stopping the workers. Its `api` image lets a restricted guest list only the
