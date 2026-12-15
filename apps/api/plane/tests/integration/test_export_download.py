@@ -5,13 +5,14 @@
 """A work item export is private and still downloads through its presigned URL.
 
 The export file is written without a public ACL, so the presigned URL the export
-records is the only way to read it. This runs the real upload against the object
+records is the only way to read it: an unsigned GET is refused. This runs the real upload against the object
 store on both paths `upload_to_s3` takes (MinIO and S3) and downloads the file
 through the recorded URL.
 """
 
 import io
 import os
+import urllib.error
 import urllib.request
 import uuid
 
@@ -42,5 +43,10 @@ def test_the_export_downloads_through_its_presigned_url(object_store, use_minio)
         with urllib.request.urlopen(exporter.url, timeout=10) as response:  # noqa: S310 - the store's own URL
             assert response.status == 200
             assert response.read() == body
+        # The same object without a signature is refused.
+        unsigned = f"{endpoint.rstrip('/')}/{bucket}/{exporter.key}"
+        with pytest.raises(urllib.error.HTTPError) as refused:
+            urllib.request.urlopen(unsigned, timeout=10)  # noqa: S310 - the store's own URL
+        assert refused.value.code == 403
     finally:
         client.delete_object(Bucket=bucket, Key=exporter.key)

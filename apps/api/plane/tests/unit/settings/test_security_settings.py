@@ -42,6 +42,13 @@ def _fresh_settings(names, **environment):
     return json.loads(completed.stdout.strip().splitlines()[-1])
 
 
+class TestObjectStorage:
+    def test_stored_objects_get_no_acl(self):
+        """Objects are private: nothing is written public-read through the default storage."""
+        assert common.AWS_DEFAULT_ACL is None
+        assert _fresh_settings(["AWS_DEFAULT_ACL"], USE_MINIO="1")["AWS_DEFAULT_ACL"] is None
+
+
 class TestMiddleware:
     def test_content_security_policy_middleware_is_installed(self):
         assert "plane.middleware.content_security_policy.ContentSecurityPolicyMiddleware" in common.MIDDLEWARE

@@ -50,7 +50,11 @@ same user spend the same budget. It covers the create (POST) method of:
   export, since its background job stores the export file. Exports are also
   limited per user to `ISSUE_EXPORT_RATE_LIMIT` requests (default `10/hour`); a
   request that limit refuses spends no upload budget. The export file is
-  private: it is read only through the presigned URL the export records;
+  private: it is read only through the presigned URL the export records.
+  Export files written with the bundled object storage before 0.9.3 were
+  public-read and stay so until `delete_old_s3_link` deletes them, at its first
+  daily run after they are 8 days old. No stored object is written with an ACL:
+  `AWS_DEFAULT_ACL` is unset;
 - page duplication
   (`/api/workspaces/<slug>/projects/<id>/pages/<id>/duplicate/`), which copies
   the page's images in the background and therefore spends one unit per

@@ -18,6 +18,7 @@ import inspect
 import sys
 import textwrap
 import time
+from types import SimpleNamespace
 from unittest import mock
 from uuid import uuid4
 
@@ -861,8 +862,9 @@ def _object_write(call):
 
     A name shared with unrelated methods needs the shape of the write:
     `put` and `complete` as boto3 resource actions (keyword arguments only),
-    `copy` with arguments and not `copy.copy`, `save` with a name and content
-    (Storage and FieldFile; a model's `save` takes neither), `open` with a mode
+    `copy` with arguments and not `copy.copy`, `save` with a name and content,
+    each by position or keyword (Storage and FieldFile; a model's `save` takes
+    neither), `open` with a mode
     that writes, `generate_presigned_url` for any client method but a read.
     """
     if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute):
@@ -879,8 +881,11 @@ def _object_write(call):
             return None
         if isinstance(call.func.value, ast.Name) and call.func.value.id == "copy":
             return None
-    if name == "save" and len(positional) < 2:
-        return None
+    if name == "save":
+        has_name = len(positional) > 0 or "name" in keywords
+        has_content = len(positional) > 1 or "content" in keywords
+        if not (has_name and has_content):
+            return None
     if name == "open":
         mode = positional[1] if len(positional) > 1 else keywords.get("mode")
         if mode is None:
@@ -898,10 +903,13 @@ def _object_write(call):
     return name
 
 
-def _is_file_value(node):
-    """An expression that builds a file: a File class, or anything from request.FILES."""
+def _is_file_value(node, file_names=frozenset()):
+    """An expression that builds a file: a File class, anything from request.FILES,
+    or a local name bound to either (``file_names``)."""
     for child in ast.walk(node):
         if isinstance(child, ast.Attribute) and child.attr == "FILES":
+            return True
+        if isinstance(child, ast.Name) and child.id in file_names:
             return True
         if isinstance(child, ast.Call):
             chain = _chain(child.func)
@@ -923,17 +931,47 @@ def _file_field_names():
     )
 
 
-def _file_field_write(node):
-    """A file assigned to a FileField of any model, by attribute or keyword: the field name, or None."""
+def _file_bound_names(tree):
+    """The local names a body binds to a file, directly or through another such name."""
+    names = set()
+    changed = True
+    while changed:
+        changed = False
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and node.value is not None:
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                value = node.value
+            elif isinstance(node, (ast.For, ast.AsyncFor)):
+                targets, value = [node.target], node.iter
+            elif isinstance(node, ast.withitem) and node.optional_vars is not None:
+                targets, value = [node.optional_vars], node.context_expr
+            else:
+                continue
+            if not _is_file_value(value, names):
+                continue
+            for target in targets:
+                for child in ast.walk(target):
+                    if isinstance(child, ast.Name) and child.id not in names:
+                        names.add(child.id)
+                        changed = True
+    return frozenset(names)
+
+
+def _file_field_write(node, file_names=frozenset()):
+    """A file assigned to a FileField of any model, by attribute or keyword: the field name, or None.
+
+    ``file_names`` are the local names the enclosing body binds to a file
+    (``_file_bound_names``), so ``f = request.FILES["f"]; row.asset = f`` counts.
+    """
     names = _file_field_names()
     if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
         targets = node.targets if isinstance(node, ast.Assign) else [node.target]
         for target in targets:
-            if isinstance(target, ast.Attribute) and target.attr in names and _is_file_value(node.value):
+            if isinstance(target, ast.Attribute) and target.attr in names and _is_file_value(node.value, file_names):
                 return target.attr
     if isinstance(node, ast.Call):
         for keyword in node.keywords:
-            if keyword.arg in names and _is_file_value(keyword.value):
+            if keyword.arg in names and _is_file_value(keyword.value, file_names):
                 return keyword.arg
     return None
 
@@ -976,12 +1014,12 @@ def _calls_s3storage_method(call, name):
     return _binds(getattr(S3Storage, name), call, None) and not _binds(BOTO3_SIGNATURES[name], call)
 
 
-def _raw_write(node):
+def _raw_write(node, file_names=frozenset()):
     """A raw object write in application code: a primitive below S3Storage, or a file put in a FileField."""
     label = _object_write(node)
     if label and not _calls_s3storage_method(node, label):
         return label
-    field = _file_field_write(node)
+    field = _file_field_write(node, file_names)
     return f"FileField {field}" if field else None
 
 
@@ -1011,7 +1049,10 @@ def _unnamed_writing_methods(klass):
         if not inspect.isfunction(function):
             continue
         tree = _source_tree(function)
-        writes = tree is not None and any(_object_write(node) or _file_field_write(node) for node in ast.walk(tree))
+        file_names = _file_bound_names(tree) if tree is not None else frozenset()
+        writes = tree is not None and any(
+            _object_write(node) or _file_field_write(node, file_names) for node in ast.walk(tree)
+        )
         if writes and not any(function is known for known in named):
             unnamed.append(attribute)
     return unnamed
@@ -1155,7 +1196,7 @@ def _unresolved_create_may_store(chain):
     return True
 
 
-def _call_stores(call, owner, namespace):
+def _call_stores(call, owner, namespace, file_names=frozenset()):
     """How one call node stores a FileAsset row or an object, or None.
 
     Returns "stores" when it does, "unresolved" when a create-like call on an
@@ -1165,7 +1206,7 @@ def _call_stores(call, owner, namespace):
     if not chain:
         return None
     name = chain[-1][0]
-    if name in STORAGE_CALLS or _object_write(call) or _file_field_write(call):
+    if name in STORAGE_CALLS or _object_write(call) or _file_field_write(call, file_names):
         return "stores"
     for callee in _resolve(chain, namespace, owner):
         if callee is UNKNOWN:
@@ -1340,6 +1381,7 @@ def _scan(view_class):
             continue
         next_owner = obj if inspect.isclass(obj) else (owner or _enclosing_class(obj))
         namespace = _namespace(obj, tree, next_owner)
+        file_names = _file_bound_names(tree)
         # `Other.helper` means the helper, not every method of `Other`.
         inner = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
 
@@ -1359,7 +1401,7 @@ def _scan(view_class):
             if isinstance(node, ast.Call):
                 if depth == 0 and _is_dynamic_call(node):
                     result.dynamic.append((_where(obj), ast.unparse(node.func)))
-                verdict = _call_stores(node, next_owner, namespace)
+                verdict = _call_stores(node, next_owner, namespace, file_names)
                 if verdict is not None:
                     entry = (_where(obj), ast.unparse(node.func))
                     if verdict == "stores":
@@ -1371,7 +1413,7 @@ def _scan(view_class):
                 chain = _chain(node.func)
                 if chain:
                     follow(chain)
-            elif isinstance(node, (ast.Assign, ast.AnnAssign)) and _file_field_write(node):
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)) and _file_field_write(node, file_names):
                 result.stores.append((_where(obj), ast.unparse(node)))
                 return result
             if isinstance(node, (ast.Name, ast.Attribute)) and id(node) not in inner:
@@ -1477,6 +1519,15 @@ class _SuperAssetSerializer(_AssetSerializer):
         return super().create(validated_data)
 
 
+class _BoundFileProbe:
+    """A view body that puts an uploaded file in a FileField through a local name."""
+
+    def post(self, request):
+        upload = request.FILES["file"]
+        attachment = SimpleNamespace()
+        attachment.asset = upload
+
+
 class _PerMethodProbe:
     def read(self, client):
         return client.get_object(Bucket="b", Key="k")
@@ -1561,8 +1612,9 @@ class TestEveryRoutedStoringViewIsThrottled:
     def test_raw_object_writes_stay_in_their_modules(self):
         writers = {}
         for module, tree in self._application_trees():
+            file_names = _file_bound_names(tree)
             for node in ast.walk(tree):
-                label = _raw_write(node)
+                label = _raw_write(node, file_names)
                 if label:
                     writers.setdefault(module, set()).add(label)
         assert set(writers) == RAW_OBJECT_WRITE_MODULES, writers
@@ -1600,6 +1652,9 @@ class TestEveryRoutedStoringViewIsThrottled:
             "storage.save(name, content)",
             "default_storage.save('a.txt', ContentFile(b'x'))",
             "instance.asset.save(name, content, save=True)",
+            "storage.save(name=key, content=data)",
+            "storage.save(key, content=data)",
+            "instance.asset.save(content=data, name=key)",
             "storage.open(name, 'wb')",
             "storage.open(name, mode='a')",
             "storage.open(name, mode)",
@@ -1632,10 +1687,23 @@ class TestEveryRoutedStoringViewIsThrottled:
             "attachment.asset = request.FILES['file']",
             "attachment.asset = File(handle)",
             "IssueAttachment(asset=ContentFile(data, name='a.txt'))",
+            # Through a local name bound to a file, at any remove.
+            "upload = request.FILES['file']\nattachment.asset = upload",
+            "upload = File(handle)\nalias = upload\nIssueAttachment(asset=alias)",
+            "for upload in request.FILES.getlist('files'):\n    attachment.asset = upload",
+            "with ContentFile(data, name='a.txt') as upload:\n    attachment.asset = upload",
+            "if (upload := request.FILES.get('file')):\n    attachment.asset = upload",
         ],
     )
     def test_a_file_put_in_a_file_field_is_recognised(self, source):
-        assert any(_file_field_write(node) for node in ast.walk(ast.parse(source)))
+        tree = ast.parse(source)
+        file_names = _file_bound_names(tree)
+        assert any(_file_field_write(node, file_names) for node in ast.walk(tree))
+        assert any(_raw_write(node, file_names) for node in ast.walk(tree))
+
+    def test_a_file_bound_to_a_local_name_stores_in_a_scanned_view(self):
+        """The scan sees the local binding: a view that assigns it to a FileField stores."""
+        assert _scan(_BoundFileProbe).stores
 
     @pytest.mark.parametrize(
         "source",
@@ -1650,6 +1718,9 @@ class TestEveryRoutedStoringViewIsThrottled:
             "client.generate_presigned_url('get_object', Params=params)",
             "storage.generate_presigned_url(object_name=key, disposition='inline')",
             "asset.asset = key",
+            "upload = request.data['key']\nattachment.asset = upload",
+            "storage.save(name=key)",
+            "issue.save(content=data)",
             # S3Storage's own wrappers: counted by the scan, not raw writes.
             "storage.upload_file(file_obj=f, object_name=key, content_type=mime)",
             "storage.copy_object(source_key, destination_key, source_etag=etag)",
