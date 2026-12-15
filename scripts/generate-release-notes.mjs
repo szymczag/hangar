@@ -155,6 +155,25 @@ function stringLiteral(value) {
 }
 
 /**
+ * The options oxfmt applies to `file` (relative to the repository root), read
+ * from `.oxfmtrc.json`: every top-level option, then the options of each
+ * override whose `files` match, in order, as the CLI applies them.
+ * `ignorePatterns` decides which files the CLI visits, not how it formats one,
+ * so it is left out; `format()` takes no `overrides`, so they are applied here.
+ */
+export function formatterOptions(file) {
+  const {
+    ignorePatterns: _ignored,
+    overrides = [],
+    ...options
+  } = JSON.parse(readFileSync(path.join(repoRoot, ".oxfmtrc.json"), "utf8"));
+  for (const override of overrides) {
+    if (override.files.some((pattern) => path.matchesGlob(file, pattern))) Object.assign(options, override.options);
+  }
+  return options;
+}
+
+/**
  * The module as the repository's formatter writes it.
  *
  * `literal` gets the keys, quotes and trailing commas right but cannot know
@@ -165,9 +184,8 @@ function stringLiteral(value) {
  * settings makes the generator and the hook agree by construction.
  */
 export async function render(payload) {
-  const config = JSON.parse(readFileSync(path.join(repoRoot, ".oxfmtrc.json"), "utf8"));
-  const { printWidth, tabWidth, trailingComma } = config;
-  const { code, errors } = await format(outputPath, unformatted(payload), { printWidth, tabWidth, trailingComma });
+  const file = path.relative(repoRoot, outputPath).split(path.sep).join("/");
+  const { code, errors } = await format(file, unformatted(payload), formatterOptions(file));
   if (errors.length > 0) throw new Error(`oxfmt rejected the generated module: ${errors[0].message}`);
   return code;
 }
