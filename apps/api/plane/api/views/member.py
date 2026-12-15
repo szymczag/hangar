@@ -13,6 +13,7 @@ from drf_spectacular.utils import (
 
 # Module imports
 from .base import BaseAPIView
+from plane.api.email_visibility import caller_sees_member_emails
 from plane.api.serializers import (
     UserLiteSerializer,
     ProjectMemberSerializer,
@@ -20,7 +21,7 @@ from plane.api.serializers import (
     ProjectMemberLiteAPISerializer,
 )
 from plane.db.models import User, Workspace, WorkspaceMember, Project, ProjectMember
-from plane.utils.permissions import ProjectMemberPermission, WorkSpaceAdminPermission, ProjectAdminPermission, ROLE
+from plane.utils.permissions import ProjectMemberPermission, WorkSpaceAdminPermission, ProjectAdminPermission
 from plane.utils.openapi import (
     WORKSPACE_SLUG_PARAMETER,
     PROJECT_ID_PARAMETER,
@@ -43,9 +44,7 @@ def member_fields(request, slug, serializer_class):
     above guest, as in the web app's workspace member list.
     """
     fields = list(serializer_class.Meta.fields)
-    if not WorkspaceMember.objects.filter(
-        workspace__slug=slug, member=request.user, is_active=True, role__gt=ROLE.GUEST.value
-    ).exists():
+    if not caller_sees_member_emails(request.user, slug):
         fields = [field for field in fields if field != "email"]
     return fields
 

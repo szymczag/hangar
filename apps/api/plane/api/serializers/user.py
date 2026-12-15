@@ -5,6 +5,7 @@
 from rest_framework import serializers
 
 # Module imports
+from plane.api.email_visibility import email_visible
 from plane.db.models import User
 
 from .base import BaseSerializer
@@ -36,3 +37,9 @@ class UserLiteSerializer(BaseSerializer):
             "email",
         ]
         read_only_fields = fields
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if "email" in data and not email_visible(instance.id):
+            del data["email"]
+        return data

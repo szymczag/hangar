@@ -6,6 +6,7 @@
 from rest_framework import serializers
 
 # Module imports
+from plane.api.email_visibility import email_visible
 from plane.db.models import ProjectMember, WorkspaceMember
 from .base import BaseSerializer
 from plane.db.models import User
@@ -92,6 +93,12 @@ class BaseMemberLiteAPISerializer(BaseSerializer):
             "is_bot",
         ]
         read_only_fields = fields
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if "email" in data and not email_visible(instance.member_id):
+            del data["email"]
+        return data
 
 
 class WorkspaceMemberLiteAPISerializer(BaseMemberLiteAPISerializer):

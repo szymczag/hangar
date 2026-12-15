@@ -13,6 +13,41 @@ from rest_framework import serializers
 _MISSING = object()
 
 
+def expansion_map():
+    """The serializer ``expand=`` renders each related field with, by field name.
+
+    Every user-valued entry renders through UserLiteSerializer, which applies
+    the v1 email rule (plane.api.email_visibility).
+    """
+    # Import all the expandable serializers
+    from . import (
+        IssueSerializer,
+        IssueLiteSerializer,
+        ProjectLiteSerializer,
+        StateLiteSerializer,
+        UserLiteSerializer,
+        WorkspaceLiteSerializer,
+        EstimatePointSerializer,
+    )
+
+    return {
+        "user": UserLiteSerializer,
+        "workspace": WorkspaceLiteSerializer,
+        "project": ProjectLiteSerializer,
+        "default_assignee": UserLiteSerializer,
+        "project_lead": UserLiteSerializer,
+        "state": StateLiteSerializer,
+        "created_by": UserLiteSerializer,
+        "updated_by": UserLiteSerializer,
+        "issue": IssueSerializer,
+        "actor": UserLiteSerializer,
+        "owned_by": UserLiteSerializer,
+        "members": UserLiteSerializer,
+        "parent": IssueLiteSerializer,
+        "estimate_point": EstimatePointSerializer,
+    }
+
+
 class BaseSerializer(serializers.ModelSerializer):
     """
     Base serializer providing common functionality for all model serializers.
@@ -83,34 +118,7 @@ class BaseSerializer(serializers.ModelSerializer):
         if self.expand:
             for expand in self.expand:
                 if expand in self.fields:
-                    # Import all the expandable serializers
-                    from . import (
-                        IssueSerializer,
-                        IssueLiteSerializer,
-                        ProjectLiteSerializer,
-                        StateLiteSerializer,
-                        UserLiteSerializer,
-                        WorkspaceLiteSerializer,
-                        EstimatePointSerializer,
-                    )
-
-                    # Expansion mapper
-                    expansion = {
-                        "user": UserLiteSerializer,
-                        "workspace": WorkspaceLiteSerializer,
-                        "project": ProjectLiteSerializer,
-                        "default_assignee": UserLiteSerializer,
-                        "project_lead": UserLiteSerializer,
-                        "state": StateLiteSerializer,
-                        "created_by": UserLiteSerializer,
-                        "updated_by": UserLiteSerializer,
-                        "issue": IssueSerializer,
-                        "actor": UserLiteSerializer,
-                        "owned_by": UserLiteSerializer,
-                        "members": UserLiteSerializer,
-                        "parent": IssueLiteSerializer,
-                        "estimate_point": EstimatePointSerializer,
-                    }
+                    expansion = expansion_map()
                     # Check if field in expansion  then expand the field
                     if expand in expansion:
                         # Resolve against the instance rather than guessing arity from the

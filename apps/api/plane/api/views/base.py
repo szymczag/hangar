@@ -23,6 +23,7 @@ from rest_framework.exceptions import APIException, ParseError
 from rest_framework.generics import GenericAPIView
 
 # Module imports
+from plane.api.email_visibility import member_email_scope
 from plane.api.middleware.api_authentication import APIKeyAuthentication
 from plane.api.rate_limit import ApiKeyRateThrottle
 from plane.utils.exception_logger import log_exception
@@ -145,7 +146,8 @@ class BaseAPIView(TimezoneMixin, GenericAPIView, ReadReplicaControlMixin, BasePa
 
     def dispatch(self, request, *args, **kwargs):
         try:
-            response = super().dispatch(request, *args, **kwargs)
+            with member_email_scope(self, kwargs.get("slug")):
+                response = super().dispatch(request, *args, **kwargs)
             if settings.DEBUG:
                 from django.db import connection
 
@@ -277,7 +279,8 @@ class BaseViewSet(TimezoneMixin, ReadReplicaControlMixin, ModelViewSet, BasePagi
 
     def dispatch(self, request, *args, **kwargs):
         try:
-            response = super().dispatch(request, *args, **kwargs)
+            with member_email_scope(self, kwargs.get("slug")):
+                response = super().dispatch(request, *args, **kwargs)
 
             if settings.DEBUG:
                 from django.db import connection
