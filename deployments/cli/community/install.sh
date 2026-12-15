@@ -582,6 +582,43 @@ function generateSecrets() {
     generateServicePassword RABBITMQ_PASSWORD AMQP_URL rabbitmq_data
 }
 
+# NUM_PROXIES is how many HTTP proxies append to X-Forwarded-For before the
+# API reads it, Hangar's own proxy included; README.md, "Client IP and rate
+# limiting behind proxies", explains it. Asked on a new install only, and only
+# while plane.env leaves it empty: an upgrade never asks and never changes it.
+# Unattended (HANGAR_ASSUME_YES=1) or with no answer on stdin it stays empty,
+# with a notice, as the template ships it.
+function askNumProxies() {
+    local answer
+    if [ -n "$(getEnvValue NUM_PROXIES "$DOCKER_ENV_PATH")" ]; then
+        return 0
+    fi
+    if [ "$HANGAR_ASSUME_YES" != "1" ]; then
+        echo ""
+        echo "How many HTTP reverse proxies, load balancers or CDNs sit in front of Hangar?"
+        echo "Count each one that forwards HTTP and appends to X-Forwarded-For. Do not count"
+        echo "Hangar's own proxy, a port forward or a layer-4 load balancer."
+        while read -r -p "Proxies in front of Hangar [0]: " answer; do
+            answer=${answer:-0}
+            # Checked before any arithmetic: bash evaluates an array subscript
+            # in $((...)), so only a single digit may reach it.
+            if [[ "$answer" =~ ^[0-9]$ ]]; then
+                updateEnvFile "NUM_PROXIES" "$((answer + 1))" "$DOCKER_ENV_PATH"
+                echo "Set NUM_PROXIES=$((answer + 1)) in plane.env: Hangar's proxy and $answer in front of it." >&2
+                echo "Check it once the services run: sign in from outside your network, then run '$SCRIPT_PATH logs api'. The remote_addr of your requests must be your own public address, never the address of a proxy, gateway or load balancer." >&2
+                if [ "$answer" != "0" ]; then
+                    echo "NOTICE: TRUSTED_PROXIES in plane.env is $(getEnvValue TRUSTED_PROXIES "$DOCKER_ENV_PATH"); the template's 0.0.0.0/0 trusts the forwarded headers of every peer. Set it to the address ranges of those $answer proxies only (space-separated); setup.sh cannot know them and does not set it." >&2
+                    echo "NOTICE: Make Hangar's proxy reachable only through those proxies, for example with a firewall, so that no client can reach it directly and write its own X-Forwarded-For." >&2
+                fi
+                return 0
+            fi
+            echo "$answer: enter a whole number from 0 to 9."
+        done
+        echo ""
+    fi
+    echo "NOTICE: NUM_PROXIES is empty in plane.env, so per-address rate limits can be bypassed. Set it before starting the services; see \"Client IP and rate limiting behind proxies\" in the install guide." >&2
+}
+
 # A deployment is new when Docker reports no volume of that kind for it.
 function isNewDeployment() {
     dataVolumeExists "$1"
@@ -1005,6 +1042,10 @@ function download() {
         exit 1
     fi
 
+    # No plane.env yet: a new install, not an upgrade or a repeated install.
+    local new_install=0
+    [ -f "$DOCKER_ENV_PATH" ] || new_install=1
+
     TS=$(date +%s)
     PREVIOUS_COMPOSE_PATH=""
     if [ -f "$PLANE_INSTALL_DIR/docker-compose.yaml" ]
@@ -1031,6 +1072,9 @@ function download() {
     syncEnvFile
     generateStorageCredentials
     generateSecrets
+    if [ "$new_install" == "1" ]; then
+        askNumProxies
+    fi
     finishDownload "$LOCAL_BUILD"
 }
 
@@ -1350,7 +1394,10 @@ function viewLogs(){
         echo 
         read -p "Service: " DOCKER_SERVICE_NAME
 
-        until (( DOCKER_SERVICE_NAME >= 0 && DOCKER_SERVICE_NAME <= 11 )); do
+        # Digits only before any arithmetic: bash evaluates an array subscript
+        # in an arithmetic context, so other text could run a command. Empty
+        # (no answer) passes and is refused below.
+        until [[ -z "$DOCKER_SERVICE_NAME" || ( "$DOCKER_SERVICE_NAME" =~ ^[0-9]+$ && 10#$DOCKER_SERVICE_NAME -le 11 ) ]]; do
             echo "Invalid selection. Please enter a number between 0 and 11."
             read -p "Service: " DOCKER_SERVICE_NAME
         done

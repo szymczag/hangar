@@ -141,3 +141,66 @@ test("a release ranks above its own release candidates", async () => {
   }
   assert.equal(latestReleaseNotes(dir).version, "0.1.0");
 });
+
+test("the generated module is already in the shape the commit hook writes", async () => {
+  // oxfmt puts an array on one line when it fits. The generator used to break
+  // every array, so a release with one short highlight was collapsed by the
+  // commit hook and `pnpm check` then reported the committed file as stale.
+  // Checked with the oxfmt CLI, as the hook runs it, on files next to the real
+  // one so that the same overrides apply.
+  const { render } = await import("./generate-release-notes.mjs");
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { join, relative } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const upstream = { version: "1.4.3", revision: "917b23a6" };
+  const long =
+    "Behaviour change: the v1 API returns a person's email address only to workspace members above guest and to that person.";
+  const five = [
+    "Sign-in attempts are rate limited per account.",
+    "Uploads are checked against the declared type.",
+    'The "about this build" dialog names the upstream base.',
+    "Proxy headers are trusted only from the configured hops.",
+    "Existing installs keep their settings on upgrade.",
+  ];
+  const cases = [
+    { name: "one-short", highlights: ["Short headline."], line: '  highlights: ["Short headline."],' },
+    { name: "one-long", highlights: [long], line: `    ${JSON.stringify(long)},` },
+    { name: "five", highlights: five, line: "    'The \"about this build\" dialog names the upstream base.'," },
+  ];
+
+  const dir = mkdtempSync(join(root, "apps/web/ce/components/license/release-notes-test-"));
+  try {
+    const files = await Promise.all(
+      cases.map(async ({ name, highlights, line }) => {
+        const rendered = await render({ version: "9.9.9", highlights, upstream });
+        assert.ok(rendered.split("\n").includes(line), `${name}: expected the line ${line}`);
+        const file = join(dir, `${name}.generated.ts`);
+        writeFileSync(file, rendered);
+        return relative(root, file);
+      })
+    );
+    // Throws, with oxfmt's list of files, when it would rewrite any of them.
+    execFileSync(join(root, "node_modules/.bin/oxfmt"), ["--check", ...files], { cwd: root, stdio: "pipe" });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the generator formats with every option of .oxfmtrc.json", async () => {
+  const { formatterOptions } = await import("./generate-release-notes.mjs");
+  const config = JSON.parse(readFileSync(new URL("../.oxfmtrc.json", import.meta.url), "utf8"));
+  const { ignorePatterns: _ignored, overrides, ...topLevel } = config;
+
+  const options = formatterOptions("apps/web/ce/components/license/release-notes.generated.ts");
+  for (const key of Object.keys(topLevel)) assert.ok(key in options, `missing ${key}`);
+  assert.ok(!("ignorePatterns" in options) && !("overrides" in options));
+  // The apps/web override replaces the Tailwind stylesheet for this file.
+  const web = overrides.find(({ files }) => files.includes("apps/web/**/*"));
+  assert.deepEqual(options.sortTailwindcss, web.options.sortTailwindcss);
+  // And an override for another path does not leak in.
+  assert.equal(options.printWidth, topLevel.printWidth);
+  assert.equal(formatterOptions("packages/codemods/src/index.ts").printWidth, 80);
+});
