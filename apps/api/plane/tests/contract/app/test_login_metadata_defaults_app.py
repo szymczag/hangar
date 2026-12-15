@@ -2,15 +2,19 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-"""Sign-in and sign-out record their metadata without failing on a missing header.
+"""Sign-in and sign-out record their metadata without failing on a missing value.
 
 The sign-in columns (last_login_uagent, last_login_ip, last_logout_ip) are NOT
 NULL. A request without a User-Agent signs in and records "", and an oversized
 User-Agent is recorded truncated. The app, space and God Mode paths all apply
-this; sign-in semantics are otherwise unchanged.
+this; sign-in semantics are otherwise unchanged. Profile values a provider
+leaves empty (a null avatar or name) are stored as "", on sign-up and on a
+synced sign-in.
 """
 
+import time
 import uuid
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -19,7 +23,8 @@ from django.test import Client, override_settings
 from django.utils import timezone
 
 from plane.db.models import User
-from plane.license.models import Instance, InstanceAdmin
+from plane.authentication.views.app.gitlab import GITLAB_TRANSACTION_APP
+from plane.license.models import Instance, InstanceAdmin, InstanceConfiguration
 from plane.tests.support.webauthn_device import SoftwareAuthenticator
 from plane.tests.unit.ext.test_admin_webauthn_end_to_end import WEBAUTHN_SETTINGS, _register
 from plane.utils.ip_address import MAX_USER_AGENT_LENGTH
@@ -179,3 +184,79 @@ class TestGodModeWithoutUserAgent:
         assert _error_code(response) is None, response.url
         admin = User.objects.get(email="first-admin@plane.so")
         assert admin.last_login_uagent == ""
+
+
+GITLAB_EMAIL = "gitlab-user@plane.so"
+
+
+@pytest.fixture
+def gitlab_sync(db, setup_instance):
+    for key, value in (
+        ("GITLAB_CLIENT_ID", "gitlab-client"),
+        ("GITLAB_CLIENT_SECRET", "gitlab-secret"),
+        ("GITLAB_HOST", "https://gitlab.example.com"),
+        ("IS_GITLAB_ENABLED", "1"),
+        ("ENABLE_GITLAB_SYNC", "1"),
+        ("ENABLE_SIGNUP", "1"),
+    ):
+        InstanceConfiguration.objects.update_or_create(
+            key=key, defaults={"value": value, "category": "GITLAB", "is_encrypted": False}
+        )
+
+
+def _gitlab_callback(profile):
+    """Run the GitLab callback with a canned token and profile; no network."""
+    client = Client(HTTP_USER_AGENT="Mozilla/5.0 test")
+    session = client.session
+    session[GITLAB_TRANSACTION_APP] = {
+        "state": "expected-state",
+        "host": "http://localhost",
+        "next_path": None,
+        "created_at": time.time(),
+    }
+    session.save()
+    user_info = {"id": 4242, "email": GITLAB_EMAIL, "confirmed_at": "2026-01-01T00:00:00Z", **profile}
+    with (
+        patch(
+            "plane.authentication.provider.oauth.gitlab.GitLabOAuthProvider.get_user_token",
+            return_value={"access_token": "gitlab-access"},
+        ),
+        patch(
+            "plane.authentication.provider.oauth.gitlab.GitLabOAuthProvider.get_user_response",
+            return_value=user_info,
+        ),
+    ):
+        response = client.get("/auth/gitlab/callback/", {"code": "oauth-code", "state": "expected-state"})
+    assert response.status_code == 302
+    assert _error_code(response) is None, response.url
+    return client
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestProviderProfileWithoutValues:
+    def test_sign_up_with_null_avatar_and_names(self, gitlab_sync):
+        client = _gitlab_callback({"avatar_url": None, "name": None, "family_name": None})
+
+        user = User.objects.get(email=GITLAB_EMAIL)
+        assert (user.avatar, user.first_name, user.last_name) == ("", "", "")
+        assert client.session.get("_auth_user_id") == str(user.id)
+
+    def test_synced_sign_in_with_null_avatar(self, gitlab_sync):
+        existing = User.objects.create(
+            email=GITLAB_EMAIL,
+            username=uuid.uuid4().hex,
+            first_name="Old",
+            avatar="https://example.com/old.png",
+            last_login_medium="gitlab",
+            is_password_autoset=True,
+        )
+        existing.set_unusable_password()
+        existing.save()
+
+        client = _gitlab_callback({"avatar_url": None, "name": "New Name", "family_name": None})
+
+        existing.refresh_from_db()
+        assert existing.avatar == ""
+        assert (existing.first_name, existing.last_name) == ("New Name", "")
+        assert client.session.get("_auth_user_id") == str(existing.id)

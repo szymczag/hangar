@@ -399,8 +399,9 @@ class Adapter:
         user.display_name = display_name
 
         # Persist the remote fallback immediately; mirroring is queued after the
-        # authentication flow has saved its final user state.
-        avatar = self.user_data.get("user", {}).get("avatar", "")
+        # authentication flow has saved its final user state. A provider may send
+        # the key with no value (SAML always does); the column is NOT NULL.
+        avatar = self.user_data.get("user", {}).get("avatar") or ""
         # Delete the old avatar if it exists
         self.delete_old_avatar(user=user)
         user.avatar = avatar
