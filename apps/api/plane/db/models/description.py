@@ -5,9 +5,10 @@
 from django.db import models
 from django.utils.html import strip_tags
 from .workspace import WorkspaceBaseModel
+from ..embedded_images import HoldsEmbeddedUnboundImages  # Fork: FORK.md row 243
 
 
-class Description(WorkspaceBaseModel):
+class Description(HoldsEmbeddedUnboundImages, WorkspaceBaseModel):
     description_json = models.JSONField(default=dict, blank=True)
     description_html = models.TextField(blank=True, default="<p></p>")
     description_binary = models.BinaryField(null=True)

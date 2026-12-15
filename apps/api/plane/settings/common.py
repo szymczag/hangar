@@ -123,9 +123,7 @@ GOOGLE_CALENDAR_WRITEBACK_ENABLED = (
 )
 GOOGLE_CALENDAR_WRITE_BATCH = _bounded_integer_setting("GOOGLE_CALENDAR_WRITE_BATCH", 20, 1, 200)
 GOOGLE_CALENDAR_WRITE_LEASE_SECONDS = _bounded_integer_setting("GOOGLE_CALENDAR_WRITE_LEASE_SECONDS", 300, 60, 3600)
-GOOGLE_TRAINING_SWEEP_WINDOW_PAST_DAYS = _bounded_integer_setting(
-    "GOOGLE_TRAINING_SWEEP_WINDOW_PAST_DAYS", 90, 0, 730
-)
+GOOGLE_TRAINING_SWEEP_WINDOW_PAST_DAYS = _bounded_integer_setting("GOOGLE_TRAINING_SWEEP_WINDOW_PAST_DAYS", 90, 0, 730)
 GOOGLE_TRAINING_SWEEP_WINDOW_FUTURE_DAYS = _bounded_integer_setting(
     "GOOGLE_TRAINING_SWEEP_WINDOW_FUTURE_DAYS", 180, 30, 730
 )
@@ -133,9 +131,7 @@ GOOGLE_TRAINING_SWEEP_LEASE_SECONDS = _bounded_integer_setting("GOOGLE_TRAINING_
 GOOGLE_TRAINING_SWEEP_BATCH = _bounded_integer_setting("GOOGLE_TRAINING_SWEEP_BATCH", 20, 1, 200)
 # How long a retired occurrence is kept before it is deleted. Only rows the
 # sweep marked gone: real history is the reporting product and is never pruned.
-GOOGLE_TRAINING_RETIRED_RETENTION_DAYS = _bounded_integer_setting(
-    "GOOGLE_TRAINING_RETIRED_RETENTION_DAYS", 30, 1, 365
-)
+GOOGLE_TRAINING_RETIRED_RETENTION_DAYS = _bounded_integer_setting("GOOGLE_TRAINING_RETIRED_RETENTION_DAYS", 30, 1, 365)
 TODOIST_IMPORT_LEASE_SECONDS = _bounded_integer_setting("TODOIST_IMPORT_LEASE_SECONDS", 120, 30, 900)
 TODOIST_IMPORT_RECOVERY_GRACE_SECONDS = _bounded_integer_setting("TODOIST_IMPORT_RECOVERY_GRACE_SECONDS", 30, 0, 300)
 TODOIST_IMPORT_SOURCE_RETENTION_HOURS = _bounded_integer_setting("TODOIST_IMPORT_SOURCE_RETENTION_HOURS", 24, 1, 168)
@@ -921,6 +917,13 @@ CORS_ALLOWED_ORIGINS = cors_allowed_origins or _derived_origins(WEB_URL, APP_BAS
 CORS_ALLOWED_ORIGIN_REGEXES = []
 
 HARD_DELETE_AFTER_DAYS = int(os.environ.get("HARD_DELETE_AFTER_DAYS", 60))
+
+# Fork (FORK.md row 243): the daily sweep of description images never bound to
+# a record. ``off`` does nothing, ``dry-run`` logs what it would delete, ``on``
+# deletes. Anything else stops startup.
+UNBOUND_IMAGE_SWEEP = os.environ.get("UNBOUND_IMAGE_SWEEP", "dry-run").strip().lower()
+if UNBOUND_IMAGE_SWEEP not in ("off", "dry-run", "on"):
+    raise ImproperlyConfigured("UNBOUND_IMAGE_SWEEP must be 'off', 'dry-run' or 'on'")
 
 
 def _retention_days(env_var, default):

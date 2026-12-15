@@ -37,6 +37,7 @@ from plane.utils.content_validator import (
     validate_binary_data,
 )
 from plane.ext.services import project_default_issue_type
+from plane.utils.file_asset_metadata import PublicStorageMetadataField
 
 
 class IssueStateFlatSerializer(BaseSerializer):
@@ -141,6 +142,8 @@ class IssueLinkSerializer(BaseSerializer):
 
 
 class IssueAttachmentSerializer(BaseSerializer):
+    storage_metadata = PublicStorageMetadataField()
+
     class Meta:
         model = FileAsset
         fields = "__all__"
