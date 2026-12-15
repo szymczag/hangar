@@ -100,8 +100,9 @@ The background copy re-reads the new page and sorts each embedded image:
   copies are deleted only after that transaction commits, and a file that any
   other record names, deleted or not, stays. The live server's conversion of
   the new description is saved under the row lock again, and only while the
-  description is still the one converted; an edit made meanwhile keeps its own
-  collaborative state. The worker's saves
+  description is still the one converted and no save has happened since the
+  rewrite (`updated_at` unchanged); an edit made meanwhile, even one reverted
+  to the same HTML, keeps its own collaborative state. The worker's saves
   keep the page's `created_by` and `updated_by` from the duplicate request.
 - **Bookkeeping stays on the server:** `storage_metadata` in API responses
   never carries `CopyTaskId`, `ValidationSource` or `RetiredBy`.

@@ -57,18 +57,25 @@ def _names(node):
     return None
 
 
-def exposing_serializers(source):
-    """Names of the ``FileAsset`` serializers in ``source`` whose ``Meta`` can
-    output ``storage_metadata``: ``fields = "__all__"``, ``fields`` naming it
-    (list or tuple), an ``exclude`` that does not name it, or a ``fields``
-    that is not a literal (computed, so it may include it)."""
-    found = set()
+def meta_classes(source):
+    """Each class in ``source`` with a ``Meta``: its name mapped to the name of
+    the class whose ``Meta`` it inherits (``class Meta(Base.Meta):``, or None)
+    and its own assignments."""
+    found = {}
     for node in ast.walk(ast.parse(source)):
         if not isinstance(node, ast.ClassDef):
             continue
         meta = next((n for n in node.body if isinstance(n, ast.ClassDef) and n.name == "Meta"), None)
         if meta is None:
             continue
+        base = next(
+            (
+                b.value.id
+                for b in meta.bases
+                if isinstance(b, ast.Attribute) and b.attr == "Meta" and isinstance(b.value, ast.Name)
+            ),
+            None,
+        )
         assigns = {
             target.id: statement.value
             for statement in meta.body
@@ -76,24 +83,50 @@ def exposing_serializers(source):
             for target in statement.targets
             if isinstance(target, ast.Name)
         }
-        model = assigns.get("model")
-        if not (isinstance(model, ast.Name) and model.id == "FileAsset"):
-            continue
-        if "exclude" in assigns:
-            excluded = _names(assigns["exclude"])
-            exposes = excluded is None or "storage_metadata" not in excluded
-        elif "fields" in assigns:
-            fields = assigns["fields"]
-            if isinstance(fields, ast.Constant):
-                exposes = fields.value == "__all__"
-            else:
-                named = _names(fields)
-                exposes = named is None or "storage_metadata" in named
-        else:
-            exposes = False
-        if exposes:
-            found.add(node.name)
+        found.setdefault(node.name, []).append((base, assigns))
     return found
+
+
+def _resolved(name, metas, seen=()):
+    """Every ``Meta`` the class ``name`` can have, inherited assignments first
+    and its own over them. A base defined more than once (same name in two
+    modules) yields one ``Meta`` per definition."""
+    if name in seen:
+        return []
+    resolved = []
+    for base, assigns in metas.get(name, []):
+        inherited = _resolved(base, metas, (*seen, name)) if base else []
+        resolved += [{**parent, **assigns} for parent in inherited] or [assigns]
+    return resolved
+
+
+def _exposes(assigns):
+    model = assigns.get("model")
+    if not (isinstance(model, ast.Name) and model.id == "FileAsset"):
+        return False
+    if "exclude" in assigns:
+        excluded = _names(assigns["exclude"])
+        return excluded is None or "storage_metadata" not in excluded
+    if "fields" in assigns:
+        fields = assigns["fields"]
+        if isinstance(fields, ast.Constant):
+            return fields.value == "__all__"
+        named = _names(fields)
+        return named is None or "storage_metadata" in named
+    return False
+
+
+def exposing_serializers(source, metas=None):
+    """Names of the ``FileAsset`` serializers in ``source`` whose ``Meta`` can
+    output ``storage_metadata``: ``fields = "__all__"``, ``fields`` naming it
+    (list or tuple), an ``exclude`` that does not name it, or a ``fields``
+    that is not a literal (computed, so it may include it). A ``Meta`` that
+    inherits another (``class Meta(Base.Meta):``) is read with the base's
+    ``model``, ``fields`` and ``exclude``; ``metas`` holds the classes of
+    other modules a base may come from."""
+    own = meta_classes(source)
+    every = {**(metas or {}), **own}
+    return {name for name in own if any(_exposes(assigns) for assigns in _resolved(name, every))}
 
 
 @pytest.mark.unit
@@ -116,14 +149,41 @@ def test_the_scan_reads_every_meta_form(meta, exposes):
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    "meta, exposes",
+    [
+        ("pass", True),
+        ('fields = ["id", "storage_metadata"]', True),
+        ('fields = ["id"]', False),
+        ('exclude = ["storage_metadata"]', False),
+        ("model = Issue", False),
+    ],
+)
+def test_the_scan_reads_a_meta_that_inherits_its_model(meta, exposes):
+    """``class Meta(Base.Meta):`` with no ``model =`` keeps the base's model
+    and fields, whether the base is in the same module or another one."""
+    base = 'class Base(BaseSerializer):\n    class Meta:\n        model = FileAsset\n        fields = "__all__"\n'
+    child = f"class S(Base):\n    class Meta(Base.Meta):\n        {meta}\n"
+    expected = {"S"} if exposes else set()
+    assert exposing_serializers(base + child) - {"Base"} == expected
+    assert exposing_serializers(child, meta_classes(base)) == expected
+
+
+@pytest.mark.unit
 def test_every_serializer_that_can_output_storage_metadata_is_covered():
     """A new ``FileAsset`` serializer that can output the field must use
     ``PublicStorageMetadataField`` and be listed above."""
     root = Path(__file__).resolve().parents[3]
+    sources = {
+        ".".join(path.relative_to(root.parent).with_suffix("").parts): path.read_text(encoding="utf-8")
+        for path in root.rglob("*.py")
+        if "tests" not in path.parts and "migrations" not in path.parts
+    }
+    metas = {}
+    for source in sources.values():
+        for name, definitions in meta_classes(source).items():
+            metas.setdefault(name, []).extend(definitions)
     found = set()
-    for path in root.rglob("*.py"):
-        if "tests" in path.parts or "migrations" in path.parts:
-            continue
-        module = ".".join(path.relative_to(root.parent).with_suffix("").parts)
-        found |= {f"{module}.{name}" for name in exposing_serializers(path.read_text(encoding="utf-8"))}
+    for module, source in sources.items():
+        found |= {f"{module}.{name}" for name in exposing_serializers(source, metas)}
     assert found == {f"{cls.__module__}.{cls.__name__}" for cls in SERIALIZERS}

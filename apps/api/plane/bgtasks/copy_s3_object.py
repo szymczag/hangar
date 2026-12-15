@@ -428,7 +428,8 @@ def rewrite_description(model_class, entity_identifier, outcome, duplicated_asse
     commits (``transaction.on_commit``), never while the row is held and
     never when it rolls back.
 
-    Returns the new description and the number of copies retired.
+    Returns the new description, the ``updated_at`` this save wrote and the
+    number of copies retired.
     """
     with transaction.atomic():
         entity = model_class.objects.select_for_update(no_key=True).get(id=entity_identifier)
@@ -449,22 +450,24 @@ def rewrite_description(model_class, entity_identifier, outcome, duplicated_asse
         entity.save(disable_auto_set_user=True)
         if objects:
             transaction.on_commit(lambda: delete_retired_objects(objects))
-    return entity.description_html, retired
+    return entity.description_html, entity.updated_at, retired
 
 
-def store_converted_description(model_class, entity_identifier, converted_html, external_data):
+def store_converted_description(model_class, entity_identifier, converted_html, converted_at, external_data):
     """Save the live server's conversion of ``converted_html``, if still current.
 
     Fork (FORK.md row 239). The conversion is requested after the rewrite has
     committed, so the description may have been edited meanwhile. The row is
     locked again (``FOR NO KEY UPDATE``) and ``description_json`` and
     ``description_binary`` are written only while ``description_html`` is
-    still the HTML that was converted; otherwise the newer edit's binary and
-    JSON are kept. Returns whether the conversion was saved.
+    still the HTML that was converted and ``updated_at`` is still
+    ``converted_at``, the value the rewrite's save wrote. Any save since then,
+    including an edit that was reverted to the same HTML, keeps its own binary
+    and JSON. Returns whether the conversion was saved.
     """
     with transaction.atomic():
         entity = model_class.objects.select_for_update(no_key=True).get(id=entity_identifier)
-        if entity.description_html != converted_html:
+        if entity.description_html != converted_html or entity.updated_at != converted_at:
             log.info("description-copy:conversion-superseded %s kept the newer description", entity_identifier)
             return False
         entity.description_json = external_data.get("description_json")
@@ -602,7 +605,9 @@ def copy_s3_objects_of_description_and_assets(
         # Last attempt: written into the description as it is now, in one
         # transaction; copies nothing references any more are retired.
         removed = set(outcome.truncated) | set(outcome.dropped)
-        updated_html, retired = rewrite_description(model_class, entity_identifier, outcome, duplicated_assets)
+        updated_html, updated_at, retired = rewrite_description(
+            model_class, entity_identifier, outcome, duplicated_assets
+        )
 
         result = {
             "copied": len(duplicated_assets),
@@ -634,7 +639,7 @@ def copy_s3_objects_of_description_and_assets(
         external_data = sync_with_external_service(entity_name, updated_html)
 
         if external_data:
-            store_converted_description(model_class, entity_identifier, updated_html, external_data)
+            store_converted_description(model_class, entity_identifier, updated_html, updated_at, external_data)
 
         return result
     except Retry:

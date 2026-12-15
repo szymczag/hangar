@@ -847,6 +847,35 @@ class TestCopyS3Objects:
         assert stored.description_json == {"e": 1}
 
     @pytest.mark.django_db
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_an_edit_reverted_during_the_conversion_keeps_its_binary(
+        self, mock_s3_storage, create_user, workspace, project, issue, file_asset
+    ):
+        """An edit and its revert saved during the conversion leave the same
+        HTML but newer state; the stale conversion must not replace it."""
+        self.configure_storage(mock_s3_storage.return_value)
+
+        def convert(entity_name, html):
+            edited = Issue.objects.get(id=issue.id)
+            edited.description_html = "<p>edited</p>"
+            edited.save()
+            edited.description_html = html
+            edited.description_binary = b"reverted-binary"
+            edited.description_json = {"r": 1}
+            edited.save()
+            return {"description_binary": base64.b64encode(b"stale").decode(), "description_json": {"s": 1}}
+
+        with patch("plane.bgtasks.copy_s3_object.sync_with_external_service", side_effect=convert):
+            copy_s3_objects_of_description_and_assets.apply(
+                args=["ISSUE", str(issue.id), str(project.id), "test-workspace", str(create_user.id)],
+                kwargs={"max_copies": 2},
+            ).get()
+
+        stored = Issue.objects.get(id=issue.id)
+        assert bytes(stored.description_binary) == b"reverted-binary"
+        assert stored.description_json == {"r": 1}
+
+    @pytest.mark.django_db
     @pytest.mark.parametrize("synced", [False, True])
     @patch("plane.bgtasks.copy_s3_object.S3Storage")
     def test_the_duplicated_page_keeps_its_creator(self, mock_s3_storage, synced, create_user, workspace, project):
