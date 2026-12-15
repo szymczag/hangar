@@ -8,6 +8,7 @@ from django.core.management.base import BaseCommand, CommandError
 # Module imports
 from plane.license.models import Instance, InstanceAdmin
 from plane.db.models import User
+from plane.utils.db_error_redaction import loggable_error
 
 
 class Command(BaseCommand):
@@ -39,5 +40,5 @@ class Command(BaseCommand):
 
             self.stdout.write(self.style.SUCCESS("Successfully created the admin"))
         except Exception as e:
-            print(e)
+            print(loggable_error(e))
             raise CommandError("Failed to create the instance admin.")

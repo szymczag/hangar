@@ -27,6 +27,7 @@ from plane.db.models import (
 from django.db.models import Subquery
 
 from plane.ext.services.worklog_access import WORKLOG_FIELD, can_read_worklogs
+from plane.utils.exception_logger import log_exception
 
 # Third Party imports
 from celery import shared_task
@@ -683,5 +684,5 @@ def notifications(
             EmailNotificationLog.objects.bulk_create(bulk_email_logs, batch_size=100, ignore_conflicts=True)
         return
     except Exception as e:
-        print(e)
+        log_exception(e)
         return

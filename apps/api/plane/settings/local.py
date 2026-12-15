@@ -58,13 +58,24 @@ LOGGING = {
             "fmt": "%(levelname)s %(asctime)s %(module)s %(name)s %(message)s",
         },
     },
+    # Fork (see FORK.md): database errors are logged by type and object names;
+    # their message and DETAIL quote row values (plane/utils/db_error_redaction.py).
+    "filters": {
+        "redact_database_errors": {"()": "plane.utils.db_error_redaction.RedactDatabaseErrorFilter"},
+    },
     "handlers": {
         "console": {
             "level": "DEBUG",
             "class": "logging.StreamHandler",
             "formatter": "json",
+            "filters": ["redact_database_errors"],
         }
     },
+    # Fork (see FORK.md): every logger not named below (a module's
+    # getLogger(__name__), a library) reaches the filtered console handler
+    # instead of Python's unfiltered last-resort handler. The named loggers
+    # do not propagate, so nothing is written twice.
+    "root": {"handlers": ["console"], "level": "WARNING"},
     "loggers": {
         "plane.api.request": {
             "level": "INFO",
@@ -94,6 +105,14 @@ LOGGING = {
             "propagate": False,
         },
         "plane.security": {"level": "INFO", "handlers": ["console"], "propagate": False},
+        # With DEBUG on, Django logs a failed request with its traceback; a
+        # database error in it is reduced to its type and object names.
+        "django": {
+            "level": "INFO",
+            "handlers": ["console"],
+            "filters": ["redact_database_errors"],
+            "propagate": False,
+        },
         # Access logs are off. Their lines carry the full request target, query
         # string included (tokens, invitation and sign-in codes, search text);
         # plane.api.request logs each request without it. Naming the loggers

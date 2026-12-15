@@ -63,6 +63,12 @@ queues. Verify compatibility with your RabbitMQ release. RabbitMQ 4.x may requir
 the `transient_nonexcl_queues` deprecated feature to be permitted until the
 application stack no longer declares those queues.
 
+Configure PostgreSQL to log failed statements without their text or row
+values: set `log_min_error_statement = panic` and `log_error_verbosity = terse`
+in the server configuration or the managed service's parameters. Either value
+left at its default can write a password hash or personal data to the database
+log. To debug a database error, operators may lift `log_min_error_statement` and `log_error_verbosity` temporarily, then restore `panic` and `terse`. See [Database error logging](README.md#database-error-logging).
+
 Do not use provider administrator credentials. Restrict every identity to the
 single database, cache scope, virtual host, or bucket required by Hangar.
 

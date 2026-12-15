@@ -575,3 +575,10 @@ explicit HTTPS endpoint and application-level opt-in. `metricsProtocol` accepts
 `grpc` or `http`. The General settings page reports whether these deployment
 settings provide a valid collector, but never displays or edits its URL. The chart
 does not install an OpenTelemetry collector.
+
+The evaluation PostgreSQL starts with `evaluation-postgresql.args` set to
+`-c log_min_error_statement=panic -c log_error_verbosity=terse`, so a failed
+statement is logged without its text or the values of the rejected row. Keep
+both options when overriding `evaluation-postgresql.args`. To debug a database error, operators may lift `log_min_error_statement` and `log_error_verbosity` temporarily, then restore `panic` and `terse`. An external
+PostgreSQL needs the same two settings in its own configuration; see
+[Database error logging](README.md#database-error-logging).

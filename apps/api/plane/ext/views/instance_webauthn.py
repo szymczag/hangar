@@ -54,7 +54,7 @@ from plane.authentication.rate_limit import (
     AdminWebAuthnVerifyThrottle,
 )
 from plane.authentication.utils.host import base_host
-from plane.authentication.utils.login import user_login
+from plane.authentication.utils.login import SIGN_IN_UPDATE_FIELDS, user_login
 from plane.ext.auth.sessions import end_user_sessions
 from plane.ext.auth.webauthn import config, enrollment, pending
 from plane.ext.models import InstanceAdminWebAuthnChallenge, InstanceAdminWebAuthnCredential
@@ -151,7 +151,7 @@ class _WebAuthnBase(BaseAPIView):
         user.last_login_ip = get_client_ip(request=request)
         user.last_login_uagent = get_user_agent(request)
         user.token_updated_at = timezone.now()
-        user.save()
+        user.save(update_fields=SIGN_IN_UPDATE_FIELDS)
 
         user_login(request=request, user=user, is_admin=True)
         pending.mark_verified(request, credential_id=getattr(credential, "id", None))

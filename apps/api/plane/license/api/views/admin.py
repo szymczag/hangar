@@ -35,7 +35,7 @@ from django.conf import settings
 from plane.authentication.rate_limit import throttle_admin_redirect
 from plane.ext.auth.webauthn import enrollment, pending
 from plane.utils.exception_logger import log_exception
-from plane.authentication.utils.login import user_login
+from plane.authentication.utils.login import SIGN_IN_UPDATE_FIELDS, SIGN_OUT_UPDATE_FIELDS, user_login
 from plane.authentication.utils.password import is_password_strong
 from plane.authentication.utils.host import base_host, user_ip
 from plane.authentication.adapter.error import (
@@ -264,7 +264,7 @@ class InstanceAdminSignUpEndpoint(View):
                 user.last_login_ip = get_client_ip(request=request)
                 user.last_login_uagent = get_user_agent(request)
                 user.token_updated_at = timezone.now()
-                user.save()
+                user.save(update_fields=SIGN_IN_UPDATE_FIELDS)
 
                 # Register the user as an instance admin
                 _ = InstanceAdmin.objects.create(user=user, instance=instance)
@@ -463,7 +463,7 @@ class InstanceAdminSignInEndpoint(View):
         user.last_login_ip = get_client_ip(request=request)
         user.last_login_uagent = get_user_agent(request)
         user.token_updated_at = timezone.now()
-        user.save()
+        user.save(update_fields=SIGN_IN_UPDATE_FIELDS)
 
         # get tokens for user
         user_login(request=request, user=user, is_admin=True)
@@ -521,7 +521,7 @@ class InstanceAdminSignOutEndpoint(View):
                 user = User.objects.get(pk=request.user.id)
                 user.last_logout_ip = user_ip(request=request)
                 user.last_logout_time = timezone.now()
-                user.save()
+                user.save(update_fields=SIGN_OUT_UPDATE_FIELDS)
         except Exception as error:
             log_exception(error)
 

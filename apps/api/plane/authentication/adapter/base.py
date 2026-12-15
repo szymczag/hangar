@@ -30,6 +30,7 @@ from plane.settings.storage import S3Storage
 from plane.utils.exception_logger import log_exception
 from plane.utils.provider_profile import provider_manages_profile
 from plane.utils.host import base_host
+from plane.authentication.utils.login import SIGN_IN_UPDATE_FIELDS
 from plane.utils.ip_address import get_client_ip, get_user_agent
 from plane.utils.file_asset_upload import (
     UPLOAD_SIGNATURE_BYTES,
@@ -343,7 +344,7 @@ class Adapter:
         # Save first so activation is persisted before the email side-effect fires.
         was_inactive = not user.is_active
         user.is_active = True
-        user.save()
+        user.save(update_fields=[*SIGN_IN_UPDATE_FIELDS, "last_login_medium"])
         if was_inactive:
             from django.db import transaction
 
@@ -369,7 +370,7 @@ class Adapter:
                 asset.delete()
                 user.avatar_asset = None
                 user.avatar = ""
-                user.save()
+                user.save(update_fields=["avatar_asset", "avatar", "updated_at"])
             return True
         except FileAsset.DoesNotExist:
             # Not the user's own asset: drop the link without touching the asset
@@ -405,7 +406,7 @@ class Adapter:
         # Delete the old avatar if it exists
         self.delete_old_avatar(user=user)
         user.avatar = avatar
-        user.save()
+        user.save(update_fields=["first_name", "last_name", "display_name", "avatar", "avatar_asset", "updated_at"])
         return user
 
     def complete_login_or_signup(self):
@@ -485,13 +486,14 @@ class Adapter:
             user.first_name = first_name if first_name else ""
             user.last_name = last_name if last_name else ""
 
-            user.save()
-
             # Use the provider URL as an immediate fallback. Mirroring happens
-            # asynchronously after the authentication flow finishes.
+            # asynchronously after the authentication flow finishes. Set before
+            # the insert: the sign-in save below writes only its own columns.
             avatar = self.user_data.get("user", {}).get("avatar", "")
             if avatar:
                 user.avatar = avatar
+
+            user.save()
 
             # Create profile
             Profile.objects.create(user=user)

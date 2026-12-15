@@ -53,6 +53,7 @@ from plane.db.models import (
 from plane.mailer.service import enqueue_rendered_email
 from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
+from plane.utils.db_error_redaction import loggable_error
 from plane.utils.url_security import pinned_fetch, read_capped_body
 
 
@@ -135,7 +136,7 @@ def save_webhook_log(
         logger.info("Webhook log saved successfully to database")
     except Exception as e:
         log_exception(e, warning=True)
-        logger.error(f"Failed to save webhook log: {e}")
+        logger.error(f"Failed to save webhook log: {loggable_error(e)}")
 
 
 def get_model_data(event: str, event_id: Union[str, List[str]], many: bool = False) -> Dict[str, Any]:
@@ -478,7 +479,7 @@ def webhook_activity(
         if isinstance(e, ObjectDoesNotExist):
             return
         if settings.DEBUG:
-            print(e)
+            print(loggable_error(e))
         log_exception(e)
         return
 

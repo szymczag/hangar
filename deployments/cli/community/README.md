@@ -313,6 +313,17 @@ Below are the most import keys you must refer to. _<span style="color: #fcba03">
 
 > External services - To use your own Postgres, Redis, RabbitMQ or S3 instead of the bundled containers, set `DATABASE_URL`, `REDIS_URL`, `AMQP_URL`, and `USE_MINIO=0` with the `AWS_*` values in `plane.env`.
 
+> Database error logging - The bundled Postgres (`plane-db`) logs a failed
+> statement without its text or the values of the rejected row, either of which
+> can hold a password hash or personal data. Its `command:` sets
+> `log_min_error_statement=panic` and `log_error_verbosity=terse`; the error
+> message and the name of a violated constraint are still logged. Command-line
+> options take precedence over `postgresql.conf`, so an upgrade applies them to
+> an existing data volume when `plane-db` restarts. Keep both options if you
+> edit that command. An external database needs the same two settings in its
+> server configuration (`postgresql.conf`, the managed service's parameters, or
+> `ALTER SYSTEM SET` followed by `SELECT pg_reload_conf()`). To debug a database error, operators may lift `log_min_error_statement` and `log_error_verbosity` temporarily, then restore `panic` and `terse`.
+
 There are many other settings you can play with. We suggest you also set up email (SMTP) so you can invite your teammates onto the platform. SMTP is not set in `plane.env`: configure it in the instance admin at `/god-mode` → Email after you start the services.
 
 #### Client IP and rate limiting behind proxies
