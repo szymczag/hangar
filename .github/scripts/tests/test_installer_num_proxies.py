@@ -219,6 +219,26 @@ class UpgradeTests(unittest.TestCase):
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_the_all_in_one_guide_names_the_file_the_api_request_log_reaches(self):
+        aio = REPOSITORY_ROOT / "deployments" / "aio" / "community"
+        program = re.search(r"^\[program:api\]\n(.*?)(?=^\[|\Z)", (aio / "supervisor.conf").read_text(), re.S | re.M)
+        self.assertIsNotNone(program)
+        stderr_log = re.search(r"^stderr_logfile=(\S+)$", program.group(1), re.M).group(1)
+        # The request logger writes through a StreamHandler with no stream set,
+        # which is standard error, and supervisord keeps that in stderr_logfile.
+        production = (REPOSITORY_ROOT / "apps" / "api" / "plane" / "settings" / "production.py").read_text()
+        console = re.search(r'"console": \{(.*?)\}', production, re.S).group(1)
+        self.assertIn('"class": "logging.StreamHandler"', console)
+        self.assertNotIn("stream", console)
+        self.assertRegex(production, r'"plane\.api\.request": \{\s*"level": [^\n]+\n\s*"handlers": \["console"\]')
+
+        guide = (aio / "README.md").read_text()
+        self.assertIn(f"docker exec <container-name> tail -F {stderr_log} | grep --line-buffered '\"plane.api.request\"'", guide)
+        self.assertIn("The `remote_addr` of your requests must be your", guide)
+        self.assertNotIn("access log", guide.split("## Troubleshooting")[0])
+        self.assertNotIn("`remote_ip`", guide)
+
+
     def test_the_install_guide_describes_the_question(self):
         guide = README.read_text()
         self.assertIn("How many HTTP reverse proxies, load balancers or CDNs sit in front of Hangar?", guide)
