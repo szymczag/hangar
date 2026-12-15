@@ -264,7 +264,8 @@ or already that comment's; it anchors them to the comment's work item. A
 pending image is never moved to another work item, project or comment.
 An image whose comment is never saved stays a pending image
 of its work item and goes with it; the pending-object sweep below covers only
-uploads that were never completed.
+uploads that were never completed, and the unbound-image sweep only images
+bound to no work item at all.
 The create work item and create intake item dialogs have no record at all while
 they are open, so a description image pasted or dropped there
 (`ISSUE_DESCRIPTION`, or `DRAFT_ISSUE_DESCRIPTION` for a new draft) is uploaded
@@ -308,10 +309,8 @@ decision is cached per image and reader for 60 seconds. This covers rows
 upstream's create dialogs left unbound when their bind failed; it is not a
 data migration. Work item copy and duplication resolve their sources through
 the same read check, so they copy such an image exactly when it is readable. A
-pending image nothing embeds stays its uploader's. There is no sweep for
-pending images yet: deciding that nothing embeds one also means searching
-description history, soft-deleted records and collaborative documents, so it is
-scheduled separately rather than approximated here.
+pending image nothing embeds stays its uploader's until the unbound-image sweep
+below removes it.
 Entity association treats UUIDs as untrusted references: private drafts require
 their creator, and public pages still require an active project link and
 membership in that linked project. A work item attachment or description image
@@ -355,7 +354,37 @@ remain available only as forced `application/octet-stream` attachments.
 
 The pending-object sweep includes soft-deleted database rows, retains references
 when object-storage deletion is partial or fails, and hard-deletes rows only
-after storage confirms the full batch. OAuth avatar mirroring runs outside the
+after storage confirms the full batch.
+
+The unbound-image sweep (daily, 04:30 UTC) removes description images that
+were never bound to a record: a create dialog's work item, intake or draft
+image (`ISSUE_DESCRIPTION`, `DRAFT_ISSUE_DESCRIPTION`) and a board comment
+image (`COMMENT_DESCRIPTION`) bound to no work item, draft, comment or page.
+Such an image is removed, row and stored object, only when it is more than 30
+days old and no stored text in its workspace embeds its id. Every place a
+description can be restored from counts:
+
+- every column named `description_html`, `description_json`,
+  `description_binary`, `comment_html` or `comment_json`, found from the model
+  registry: work items (archived ones included), drafts, comments and their
+  descriptions, pages and stickies, and any model added later;
+- description history: page versions, work item description versions and
+  description versions, which the editor restores from;
+- soft-deleted rows of all of these. Nothing in the product restores a deleted
+  work item or page, but the row is kept for `HARD_DELETE_AFTER_DAYS` (60 by
+  default) so that it can be recovered, and the images it embeds stay with it.
+  Once `hard_delete` removes the row, its unbound images go on the next run;
+- collaborative documents. The live server stores the Yjs state
+  (`description_binary`) together with its HTML, and the binary is searched
+  too. State the live server has not stored yet exists only for its store
+  debounce (ten seconds), far inside the 30 days.
+
+The id is matched in any letter case in text and JSON, and in its canonical
+form in the binary state. An embed in another workspace does not count: an
+image is read only in its own workspace. The rows are locked and checked again
+before anything is deleted, an object another row names stays in storage, and
+when storage does not confirm the deletion the batch is rolled back and
+retried. OAuth avatar mirroring runs outside the
 authentication request in a Celery task with soft and hard time limits; URL and
 content validation remain unchanged, and the worker publishes the result only
 if the user's remote avatar URL is still current.

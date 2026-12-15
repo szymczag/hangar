@@ -24,6 +24,7 @@ from plane.utils.file_asset_upload import (
     UploadStorageError,
     revalidate_legacy_static_asset,
 )
+from plane.utils.unbound_assets import UnboundImageSweepError, sweep_unbound_images
 
 
 LEGACY_REVALIDATION_CACHE_TTL = 15 * 60
@@ -184,3 +185,17 @@ def delete_unuploaded_file_asset():
         if not storage.delete_files([name for _, name in batch]):
             raise AssetObjectCleanupError("Could not delete stale pending assets")
         FileAsset.all_objects.filter(id__in=[asset_id for asset_id, _ in batch]).delete()
+
+
+@shared_task(
+    autoretry_for=(UnboundImageSweepError,),
+    retry_backoff=True,
+    retry_jitter=True,
+    max_retries=5,
+)
+def delete_unbound_images():
+    """Delete description images never bound to a record that nothing embeds.
+
+    Fork (FORK.md row 243); the rules are in ``plane.utils.unbound_assets``.
+    """
+    return sweep_unbound_images()
