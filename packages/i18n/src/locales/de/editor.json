@@ -24,6 +24,14 @@
       "click_to_upload": "Klicken Sie, um Anhang hochzuladen"
     }
   },
+  "imageComponent": {
+    "errors": {
+      "upload_failed": {
+        "title": "Bild nicht hochgeladen",
+        "description": "Das Bild konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut."
+      }
+    }
+  },
   "externalEmbedComponent": {
     "block_menu": {
       "convert_to_embed": "In Einbettung umwandeln",

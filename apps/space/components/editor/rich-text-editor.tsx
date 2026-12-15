@@ -8,6 +8,7 @@ import { forwardRef } from "react";
 // plane imports
 import { RichTextEditorWithRef } from "@plane/editor";
 import type { EditorRefApi, IRichTextEditorProps, TFileHandler } from "@plane/editor";
+import { useTranslation } from "@plane/i18n";
 import type { MakeOptional } from "@plane/types";
 // helpers
 import { getEditorFileHandlers } from "@/helpers/editor.helper";
@@ -46,6 +47,7 @@ export const RichTextEditor = forwardRef(function RichTextEditor(
     disabledExtensions: additionalDisabledExtensions = [],
     ...rest
   } = props;
+  const { t } = useTranslation();
   // parse content
   const { getEditorMetaData } = useParseEditorContent({
     anchor,
@@ -67,6 +69,7 @@ export const RichTextEditor = forwardRef(function RichTextEditor(
         anchor,
         uploadFile: editable ? props.uploadFile : async () => "",
         workspaceId,
+        t,
       })}
       getEditorMetaData={getEditorMetaData}
       flaggedExtensions={richTextEditorExtensions.flagged}

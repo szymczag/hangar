@@ -9,10 +9,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getEditorFileHandlers } from "./editor.helper";
 
+const { setToast } = vi.hoisted(() => ({ setToast: vi.fn() }));
+vi.mock("@plane/blocks/toast", () => ({ setToast }));
+
 const WORKSPACE_ID = "0b7f5c1e-3f0a-4d4b-9a51-6a7c2e8f9d10";
 const LEGACY_KEY = "1f0e2d3c4b5a69788796a5b4c3d2e1f0-image.png";
 
-const handlers = () => getEditorFileHandlers({ anchor: "anchor", uploadFile: vi.fn(), workspaceId: WORKSPACE_ID });
+const handlers = () =>
+  getEditorFileHandlers({
+    anchor: "anchor",
+    uploadFile: vi.fn(),
+    workspaceId: WORKSPACE_ID,
+    t: (key: string) => `t:${key}`,
+  });
 
 const requests = () => ({
   delete: vi.spyOn(SitesFileService.prototype, "delete").mockResolvedValue({ status: 204 } as never),
@@ -49,5 +58,19 @@ describe("space editor file handlers", () => {
 
     expect(spies.delete).toHaveBeenCalledWith(`/api/workspaces/file-assets/${WORKSPACE_ID}/${LEGACY_KEY}/`);
     expect(spies.post).toHaveBeenCalledWith(`/api/workspaces/file-assets/${WORKSPACE_ID}/${LEGACY_KEY}/restore/`);
+  });
+
+  it("shows a translated error toast when an editor upload fails", () => {
+    setToast.mockClear();
+    const { onUploadError } = handlers();
+
+    onUploadError?.(new Error("Asset upload failed."));
+
+    expect(setToast).toHaveBeenCalledTimes(1);
+    expect(setToast).toHaveBeenCalledWith({
+      type: "error",
+      title: "t:imageComponent.errors.upload_failed.title",
+      message: "t:imageComponent.errors.upload_failed.description",
+    });
   });
 });

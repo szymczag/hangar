@@ -24,6 +24,14 @@
       "click_to_upload": "Kliknite pre nahranie prílohy"
     }
   },
+  "imageComponent": {
+    "errors": {
+      "upload_failed": {
+        "title": "Obrázok nebol nahraný",
+        "description": "Obrázok sa nepodarilo nahrať. Skúste to znovu."
+      }
+    }
+  },
   "externalEmbedComponent": {
     "block_menu": {
       "convert_to_embed": "Konvertovať na vložený obsah",

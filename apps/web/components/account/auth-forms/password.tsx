@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { observer } from "mobx-react";
-import Link from "next/link";
+import { Link } from "react-router";
 // icons
 import { CloseCircleOutline, HideOutline, InfoOutline, ShowOutline } from "@makeplane/propel/icons";
 // plane imports
@@ -61,7 +61,6 @@ export const AuthPasswordForm = observer(function AuthPasswordForm(props: Props)
   const [isPasswordInputFocused, setIsPasswordInputFocused] = useState(false);
   const [isRetryPasswordInputFocused, setIsRetryPasswordInputFocused] = useState(false);
   const [isBannerMessage, setBannerMessage] = useState(false);
-  const [showSmtpError, setShowSmtpError] = useState(false);
   // Fork: zxcvbn runs asynchronously, so the strength comes from the hook and
   // is shared with the indicator rather than estimated twice.
   const passwordStrength = usePasswordStrength(passwordFormData.password);
@@ -70,7 +69,6 @@ export const AuthPasswordForm = observer(function AuthPasswordForm(props: Props)
     setShowPassword((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const handleFormChange = (key: keyof TPasswordFormValues, value: string) => {
-    if (showSmtpError) setShowSmtpError(false);
     setPasswordFormData((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -85,49 +83,29 @@ export const AuthPasswordForm = observer(function AuthPasswordForm(props: Props)
     handleAuthStep(EAuthSteps.UNIQUE_CODE);
   };
 
+  // A password reset is sent by e-mail, so without SMTP there is no link to offer.
   const passwordSupport =
-    mode === EAuthModes.SIGN_IN ? (
-      <div className="mt-1.5 flex w-full flex-col gap-6">
-        {isSMTPConfigured ? (
-          <Link
-            href={`/accounts/forgot-password?email=${encodeURIComponent(email)}`}
-            className="w-fit text-caption-md-medium leading-none text-accent-primary"
-          >
-            {t("auth.common.forgot_password")}
-          </Link>
-        ) : (
-          <button
-            type="button"
-            aria-expanded={showSmtpError}
-            aria-controls="forgot-password-smtp-error"
-            onClick={() => setShowSmtpError(true)}
-            className="w-fit text-caption-md-medium leading-none text-accent-primary"
-          >
-            {t("auth.common.forgot_password")}
-          </button>
-        )}
-        {showSmtpError && (
-          <Banner
-            id="forgot-password-smtp-error"
-            role="alert"
-            placement="inline"
-            variant="danger"
-            title={t("auth.forgot_password.errors.smtp_not_enabled")}
-            dismissLabel={t("close")}
-            onDismiss={() => setShowSmtpError(false)}
+    mode === EAuthModes.SIGN_IN
+      ? isSMTPConfigured && (
+          <div className="mt-1.5 flex w-full">
+            {/* The email goes in router state, not the URL, as in space (FORK.md row 228). */}
+            <Link
+              to="/accounts/forgot-password/"
+              state={{ email }}
+              className="w-fit text-caption-md-medium leading-none text-accent-primary"
+            >
+              {t("auth.common.forgot_password")}
+            </Link>
+          </div>
+        )
+      : passwordFormData.password.length > 0 &&
+        passwordStrength.strength !== E_PASSWORD_STRENGTH.STRENGTH_VALID && (
+          <PasswordStrengthIndicator
+            password={passwordFormData.password}
+            strengthResult={passwordStrength}
+            isFocused={isPasswordInputFocused}
           />
-        )}
-      </div>
-    ) : (
-      passwordFormData.password.length > 0 &&
-      passwordStrength.strength !== E_PASSWORD_STRENGTH.STRENGTH_VALID && (
-        <PasswordStrengthIndicator
-          password={passwordFormData.password}
-          strengthResult={passwordStrength}
-          isFocused={isPasswordInputFocused}
-        />
-      )
-    );
+        );
 
   const isButtonDisabled = useMemo(
     () =>
@@ -252,7 +230,7 @@ export const AuthPasswordForm = observer(function AuthPasswordForm(props: Props)
             />
             {mode === EAuthModes.SIGN_UP && passwordSupport && <div id="auth-password-support">{passwordSupport}</div>}
           </div>
-          {mode === EAuthModes.SIGN_IN && <div id="auth-password-support">{passwordSupport}</div>}
+          {mode === EAuthModes.SIGN_IN && passwordSupport && <div id="auth-password-support">{passwordSupport}</div>}
         </div>
 
         {mode === EAuthModes.SIGN_UP && (

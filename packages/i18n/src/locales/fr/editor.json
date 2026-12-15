@@ -24,6 +24,14 @@
       "click_to_upload": "Cliquez pour télécharger la pièce jointe"
     }
   },
+  "imageComponent": {
+    "errors": {
+      "upload_failed": {
+        "title": "Image non téléchargée",
+        "description": "L’image n’a pas pu être téléchargée. Veuillez réessayer."
+      }
+    }
+  },
   "externalEmbedComponent": {
     "block_menu": {
       "convert_to_embed": "Convertir en intégration",

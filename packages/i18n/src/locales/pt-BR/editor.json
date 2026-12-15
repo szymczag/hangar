@@ -24,6 +24,14 @@
       "click_to_upload": "Clique para fazer upload do anexo"
     }
   },
+  "imageComponent": {
+    "errors": {
+      "upload_failed": {
+        "title": "Imagem não enviada",
+        "description": "Não foi possível enviar a imagem. Tente novamente."
+      }
+    }
+  },
   "externalEmbedComponent": {
     "block_menu": {
       "convert_to_embed": "Converter para incorporação",
