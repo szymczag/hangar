@@ -436,6 +436,7 @@ class TestUnboundImageSweep:
         assert first["deleted"] == 0
         failed = next(r for r in caplog.records if "unbound-sweep-batch-failed" in r.getMessage())
         assert failed.levelno == logging.ERROR
+        assert "rows rolled back, stored objects may already be deleted" in failed.getMessage()
         assert all(str(asset.id) in failed.getMessage() for asset in images[:2])
         assert cache.get(CURSOR_KEY) == str(images[1].id)
 
@@ -556,20 +557,23 @@ class TestWritersHoldEmbeddedImages:
     @pytest.mark.parametrize("writer", ["work item copy", "description copy", "module copy", "checklist items"])
     def test_bulk_and_queryset_writers_hold_what_they_write(self, writer, workspace, project, create_user):
         """Writers that bypass ``save`` hold the unbound images they embed in
-        the transaction of the write."""
+        the transaction of the write, with one query for the whole batch."""
         asset = unbound_image(workspace, project, age=timedelta(0))
+        other = unbound_image(workspace, project, age=timedelta(0))
         target = Project.objects.create(name="Copy", identifier="COPYH", workspace=workspace)
         if writer == "work item copy":
-            source = _work_item(workspace, project, description_html=embed(asset))
+            sources = [_work_item(workspace, project, description_html=embed(image)) for image in (asset, other)]
             run = lambda: work_item_copy.copy_issue_batch(  # noqa: E731
-                sources=[source],
+                sources=sources,
                 target_project=target,
                 remap=work_item_copy.StoredRemap({}),
                 type_ids=work_item_copy._available_type_ids(target),
             )
         elif writer == "description copy":
             url = f"/api/assets/v2/workspaces/{workspace.slug}/projects/{project.id}/{asset.id}/"
-            html = f'<image-component src="{uuid.uuid4()}"></image-component><p><img src="{url}"></p>'
+            html = f'<image-component src="{uuid.uuid4()}"></image-component><p><img src="{url}"></p>' + embed(
+                other
+            ).replace("image-component", "image-held")
             source = _work_item(workspace, project, description_html=html)
             copy = Issue.all_objects.bulk_create([Issue(name="Copy", workspace=workspace, project=target)])[0]
             Issue.all_objects.filter(pk=copy.pk).update(description_html=html)
@@ -586,22 +590,56 @@ class TestWritersHoldEmbeddedImages:
                         tally=MagicMock(),
                     )
         elif writer == "module copy":
-            Module.objects.create(name="M", project=project, workspace=workspace, description_html=embed(asset))
+            for name, image in (("M1", asset), ("M2", other)):
+                Module.objects.create(name=name, project=project, workspace=workspace, description_html=embed(image))
             context = SimpleNamespace(
                 source=project, target=target, actor=create_user, remap=project_copy._Remap(), record=lambda *a: None
             )
             run = lambda: project_copy._copy_modules(context)  # noqa: E731
         else:
             template = WorkshopChecklistTemplate.objects.create(workspace=workspace, name="Held")
-            run = lambda: _write_items(  # noqa: E731
-                template, [{"position": 1, "title": "Prepare", "description": embed(asset)}], create_user
-            )
+            items = [
+                {"position": position, "title": "Prepare", "description": embed(image)}
+                for position, image in ((1, asset), (2, other))
+            ]
+            run = lambda: _write_items(template, items, create_user)  # noqa: E731
 
         with CaptureQueriesContext(connection) as queries:
             run()
 
         held = [q["sql"] for q in queries.captured_queries if q["sql"].rstrip().endswith("FOR KEY SHARE")]
-        assert any(str(asset.id) in sql for sql in held)
+        assert len(held) == 1
+        assert str(asset.id) in held[0] and str(other.id) in held[0]
+
+    def test_a_revert_to_the_first_loaded_value_holds(self, workspace, project):
+        """The loaded value is refreshed by each save: reverting to the value
+        first loaded is a change from what the row now stores."""
+        first = unbound_image(workspace, project, age=timedelta(0))
+        second = unbound_image(workspace, project, age=timedelta(0))
+        item = Issue.objects.get(pk=_work_item(workspace, project, description_html=embed(first)).pk)
+        item.description_html = embed(second)
+        item.save()
+        item.description_html = embed(first)
+
+        with CaptureQueriesContext(connection) as queries:
+            item.save()
+
+        held = [q["sql"] for q in queries.captured_queries if q["sql"].rstrip().endswith("FOR KEY SHARE")]
+        assert len(held) == 1 and str(first.id) in held[0]
+
+    def test_a_value_refreshed_from_the_database_is_the_loaded_one(self, workspace, project):
+        first = unbound_image(workspace, project, age=timedelta(0))
+        second = unbound_image(workspace, project, age=timedelta(0))
+        item = Issue.objects.get(pk=_work_item(workspace, project, description_html=embed(first)).pk)
+        Issue.objects.filter(pk=item.pk).update(description_html=embed(second))
+        item.refresh_from_db()
+        item.description_html = embed(first)
+
+        with CaptureQueriesContext(connection) as queries:
+            item.save()
+
+        held = [q["sql"] for q in queries.captured_queries if q["sql"].rstrip().endswith("FOR KEY SHARE")]
+        assert len(held) == 1 and str(first.id) in held[0]
 
 
 @pytest.mark.unit

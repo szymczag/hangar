@@ -10,7 +10,7 @@ from rest_framework.response import Response
 
 from plane.app.views.base import BaseAPIView
 from plane.authentication.session import CsrfEnforcedSessionAuthentication
-from plane.db.embedded_images import hold_embedded_unbound_images
+from plane.db.embedded_images import hold_embedded_rows
 from plane.db.models import Issue, IssueType, Workspace, WorkspaceMember
 from plane.ext.models import (
     CapacityAuditEvent,
@@ -167,9 +167,8 @@ def _write_items(template, items, actor):
     ]
     with transaction.atomic():
         # `bulk_create` bypasses `save()`: the unbound images the item
-        # descriptions embed are held here, in the transaction of the write.
-        for row in rows:
-            hold_embedded_unbound_images(row)
+        # descriptions embed are held here, in one query, in the transaction of the write.
+        hold_embedded_rows(rows)
         WorkshopChecklistItem.objects.bulk_create(rows)
 
 

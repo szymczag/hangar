@@ -85,14 +85,9 @@ def uuid_tokens(value):
     return set(_UUID.findall(text.lower()))
 
 
-def hold_embedded_values(model, values):
-    """Lock ``FOR KEY SHARE`` the unbound images that ``values`` (``{field
-    name: value}`` about to be written to ``model``) embed.
-
-    For writers that bypass ``save`` (``bulk_create``, ``QuerySet.update``):
-    each must call this, or ``hold_embedded_unbound_images`` per row, in the
-    transaction of its write.
-    """
+def _value_tokens(model, values):
+    """The ids that ``values`` (``{field name or attname: value}``) of
+    ``model``'s reference fields embed, at most ``MAX_HELD_IDS``."""
     tokens = set()
     for field in model._meta.concrete_fields:
         if not is_reference_field(model, field):
@@ -103,27 +98,36 @@ def hold_embedded_values(model, values):
                 break
         if len(tokens) >= MAX_HELD_IDS:
             break
-    if not tokens:
-        return 0
+    return set(sorted(tokens)[:MAX_HELD_IDS])
+
+
+def _hold(tokens):
+    """One ``FOR KEY SHARE`` query per ``MAX_HELD_IDS`` ids."""
+    held = 0
+    ordered = sorted(tokens)
     with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT id FROM file_assets WHERE id = ANY(%s::uuid[]) AND entity_type = ANY(%s)"
-            " AND issue_id IS NULL AND draft_issue_id IS NULL AND comment_id IS NULL AND page_id IS NULL"
-            " FOR KEY SHARE",
-            [sorted(tokens)[:MAX_HELD_IDS], list(UNBOUND_IMAGE_ENTITY_TYPES)],
-        )
-        return len(cursor.fetchall())
+        for start in range(0, len(ordered), MAX_HELD_IDS):
+            cursor.execute(
+                "SELECT id FROM file_assets WHERE id = ANY(%s::uuid[]) AND entity_type = ANY(%s)"
+                " AND issue_id IS NULL AND draft_issue_id IS NULL AND comment_id IS NULL AND page_id IS NULL"
+                " FOR KEY SHARE",
+                [ordered[start : start + MAX_HELD_IDS], list(UNBOUND_IMAGE_ENTITY_TYPES)],
+            )
+            held += len(cursor.fetchall())
+    return held
 
 
-def hold_embedded_unbound_images(instance, update_fields=None):
-    """Lock ``FOR KEY SHARE`` the unbound images ``instance`` embeds.
+def hold_embedded_values(model, values):
+    """Lock ``FOR KEY SHARE`` the unbound images that ``values`` (``{field
+    name: value}`` about to be written to ``model``) embed.
 
-    Must run in the transaction that saves ``instance``. Only the fields being
-    saved are read, and of a row loaded from the database only those whose
-    value differs from the loaded one: a save that leaves the description as
-    it was reads none of it. A JSON value is compared by value, so a writer
-    must assign a new value rather than change the loaded one in place.
+    For a queryset write (``QuerySet.update``), in the transaction of the
+    write.
     """
+    return _hold(_value_tokens(model, values))
+
+
+def _changed_values(instance, update_fields=None):
     loaded = instance.__dict__.get("_loaded_references", {})
     values = {}
     for field in instance._meta.concrete_fields:
@@ -136,26 +140,74 @@ def hold_embedded_unbound_images(instance, update_fields=None):
         if field.attname in loaded and (value is loaded[field.attname] or value == loaded[field.attname]):
             continue
         values[field.attname] = value
+    return values
+
+
+def hold_embedded_unbound_images(instance, update_fields=None):
+    """Lock ``FOR KEY SHARE`` the unbound images ``instance`` embeds.
+
+    Must run in the transaction that saves ``instance``. Only the fields being
+    saved are read, and of a row loaded from the database only those whose
+    value differs from the one last loaded or saved: a save that leaves the
+    description as it was reads none of it. A JSON value is compared by
+    value, so a writer must assign a new value rather than change the loaded
+    one in place.
+    """
+    values = _changed_values(instance, update_fields)
     return hold_embedded_values(type(instance), values) if values else 0
+
+
+def hold_embedded_rows(rows):
+    """Lock ``FOR KEY SHARE`` the unbound images a batch of rows embeds, in
+    one query for the whole batch.
+
+    For ``bulk_create`` and other writers that bypass ``save``: call it in the
+    transaction of the write.
+    """
+    tokens = set()
+    for row in rows:
+        tokens |= _value_tokens(type(row), _changed_values(row))
+    return _hold(tokens) if tokens else 0
+
+
+def _remember(instance, attnames):
+    """Record the values now stored for ``attnames`` as the loaded ones."""
+    loaded = instance.__dict__.setdefault("_loaded_references", {})
+    for attname in attnames:
+        if attname in instance.__dict__:
+            loaded[attname] = instance.__dict__[attname]
 
 
 class HoldsEmbeddedUnboundImages:
     """Model mixin: ``save`` holds the unbound images the row embeds.
 
     Listed before the model base, so the model's own ``save`` runs first and
-    the write itself happens inside this transaction. ``from_db`` keeps the
-    loaded reference values, so a save holds only what it changes.
+    the write itself happens inside this transaction. The reference values
+    last loaded or saved are kept (``from_db``, ``refresh_from_db``, after a
+    save), so a save holds only what it changes.
     """
 
     @classmethod
     def from_db(cls, db, field_names, values):
         instance = super().from_db(db, field_names, values)
-        instance._loaded_references = {
-            attname: instance.__dict__[attname] for attname in _reference_attnames(cls) if attname in instance.__dict__
-        }
+        _remember(instance, _reference_attnames(cls))
         return instance
 
+    def refresh_from_db(self, *args, **kwargs):
+        super().refresh_from_db(*args, **kwargs)
+        _remember(self, _reference_attnames(type(self)))
+
     def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
         with transaction.atomic(using=kwargs.get("using")):
-            hold_embedded_unbound_images(self, kwargs.get("update_fields"))
+            hold_embedded_unbound_images(self, update_fields)
             super().save(*args, **kwargs)
+        saved = _reference_attnames(type(self))
+        if update_fields is not None:
+            names = set(update_fields)
+            saved = [
+                field.attname
+                for field in self._meta.concrete_fields
+                if field.attname in saved and (field.name in names or field.attname in names)
+            ]
+        _remember(self, saved)

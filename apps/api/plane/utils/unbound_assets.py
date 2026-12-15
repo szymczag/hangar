@@ -38,8 +38,10 @@ How a run is bounded:
   and intersected with the batch, in the workspaces of the batch (a table
   without a ``workspace`` column through the parent that has one);
 - every statement runs under ``statement_timeout`` and ``lock_timeout``; a
-  batch that hits either is rolled back, logged at ERROR with its ids, and
-  passed over, so the next batch and the next run go on after it.
+  batch that hits either has its rows rolled back, is logged at ERROR with its
+  ids, and is passed over, so the next batch and the next run go on after it.
+  A timeout after the storage delete leaves rows whose objects are gone; they
+  are still unbound and go on a later pass.
 
 How a delete is made safe:
 
@@ -241,7 +243,7 @@ def sweep_unbound_images(mode=None, now=None, batch_size=SWEEP_BATCH_SIZE, max_c
                 if getattr(error.__cause__, "sqlstate", None) not in TIMEOUT_SQLSTATES:
                     raise
                 log.error(
-                    "assets:unbound-sweep-batch-failed %s; batch passed over, nothing deleted: %s",
+                    "assets:unbound-sweep-batch-failed %s; rows rolled back, stored objects may already be deleted: %s",
                     error.__class__.__name__,
                     ", ".join(str(row[0]) for row in batch),
                 )

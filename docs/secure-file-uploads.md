@@ -406,10 +406,12 @@ A run is bounded: one run at a time (a cache lock), at most 2,000 images per
 run (the next run continues after the last one, and wraps around), batches of
 200 in which each column is scanned once for the ids it contains, a
 statement timeout of 120 seconds and a lock timeout of 5 seconds, and a Celery
-time limit of 30 minutes. A batch that reaches either timeout is rolled back,
-logged at ERROR with its image ids (`assets:unbound-sweep-batch-failed`), and
-passed over; the run and the next run go on after it, and the batch comes
-round again when the sweep wraps around.
+time limit of 30 minutes. When a batch reaches either timeout, its rows are
+rolled back, its image ids are logged at ERROR
+(`assets:unbound-sweep-batch-failed`), and it is passed over; the run and the
+next run go on after it, and the batch comes round again when the sweep wraps
+around. A timeout after the storage delete leaves rows whose stored objects
+are already gone; they are still unbound and are removed on a later pass.
 
 A delete is safe against concurrent saves. The search takes no locks. The
 images it leaves are then locked `FOR UPDATE SKIP LOCKED` and must still be
@@ -426,7 +428,9 @@ Any writer that bypasses `save` (`bulk_create`, `QuerySet.update`) and writes a
 searched column must hold the same way, in the transaction of the write:
 `hold_embedded_unbound_images` per row, or `hold_embedded_values` for a
 queryset update (`plane.db.embedded_images`). The work item, description,
-module and checklist copies do. The history tables (page, work item
+module and checklist copies do, the copies with one query per batch
+(`hold_embedded_rows`). A save holds what differs from the value last loaded
+or saved. The history tables (page, work item
 description and description versions) are written only from their record's
 saved description and add no id of their own.
 

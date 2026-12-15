@@ -39,7 +39,7 @@ from django.db.models import Max
 from django.utils import timezone
 from django.utils.html import strip_tags
 
-from plane.db.embedded_images import hold_embedded_unbound_images
+from plane.db.embedded_images import hold_embedded_rows
 from plane.db.models import (
     CycleIssue,
     Issue,
@@ -209,9 +209,8 @@ def copy_issue_batch(*, sources, target_project, remap, type_ids) -> list:
 
     with transaction.atomic():
         # `bulk_create` bypasses `save()`: the unbound images the copied
-        # descriptions embed are held here, in the transaction of the write.
-        for row in rows:
-            hold_embedded_unbound_images(row)
+        # descriptions embed are held here, in one query, in the transaction of the write.
+        hold_embedded_rows(rows)
         created = Issue.objects.bulk_create(rows, batch_size=BATCH_SIZE)
 
     IssueSequence.objects.bulk_create(
