@@ -11,9 +11,10 @@ from django.utils import timezone
 from plane.utils.html_processor import strip_tags
 
 from .workspace import WorkspaceBaseModel
+from ..embedded_images import HoldsEmbeddedUnboundImages  # Fork: FORK.md row 243
 
 
-class DraftIssue(WorkspaceBaseModel):
+class DraftIssue(HoldsEmbeddedUnboundImages, WorkspaceBaseModel):
     PRIORITY_CHOICES = (
         ("urgent", "Urgent"),
         ("high", "High"),

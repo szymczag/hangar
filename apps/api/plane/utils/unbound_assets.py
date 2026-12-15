@@ -8,59 +8,81 @@ Fork (FORK.md row 243). A create dialog uploads its images before the record
 exists (``ISSUE_DESCRIPTION``, ``DRAFT_ISSUE_DESCRIPTION``), and the public
 board uploads a comment image before the comment (``COMMENT_DESCRIPTION``).
 Each is bound once its record is saved. One whose record never is stays
-behind, bound to no work item, draft, comment or page. Such an image is swept
-once it is older than ``UNBOUND_IMAGE_RETENTION`` and no stored text embeds
-its id. Every place a description can be restored from counts:
+behind, bound to no work item, draft, comment or page. Such an image is a
+candidate once it is older than ``UNBOUND_IMAGE_RETENTION``, and is deleted
+when no stored text of its workspace embeds its id.
 
-- every model with a ``description_html``,
-  ``description_json``, ``description_binary``, ``comment_html`` or ``comment_json`` column, found from the model
-  registry, so a model added later is covered without a change here: work
-  items, drafts, comments and their ``Description`` rows, pages, stickies;
-- their history: page versions, work item description versions and
-  description versions, which the editor restores from;
-- soft-deleted rows of all of these: they are kept for
-  ``HARD_DELETE_AFTER_DAYS`` so they can be recovered, and an image they embed
-  stays with them; once ``hard_delete`` removes the row, the image is swept on
-  the next run;
-- collaborative documents: the live server stores the Yjs state
-  (``description_binary``) together with its HTML, and the binary is searched
-  as well, in case the two disagree. A document's unsaved state exists only
-  in the live server's memory for its store debounce (seconds), far inside the
-  retention period.
+``settings.UNBOUND_IMAGE_SWEEP`` chooses what a run does: ``off`` nothing,
+``dry-run`` (the default) logs every image it would delete, ``on`` deletes.
 
-The search is a substring match of the canonical id in the image's own
-workspace (an embed in another workspace never authorises a read). Unbound
-images with a reference stay, whatever their age.
+What counts as a reference (``plane.db.embedded_images`` names the columns):
+
+- every column named ``description_html``, ``description_json``,
+  ``description_binary``, ``comment_html`` or ``comment_json`` in any model,
+  and the columns copied into descriptions (a Workshop checklist item's);
+- read with raw SQL, so soft-deleted and archived rows count, and so do the
+  history tables (page versions, work item description versions and
+  description versions), which the editor restores from. Soft-deleted
+  records are kept for ``HARD_DELETE_AFTER_DAYS`` so they can be recovered;
+  their images go once ``hard_delete`` removes the row;
+- the Yjs state the live server stores (``description_binary``), searched as
+  bytes. Unstored state lasts at most the live server's ten-second store
+  debounce, far inside the retention period.
+
+How a run is bounded:
+
+- one run at a time (a cache lock); a run looks at no more than
+  ``SWEEP_MAX_CANDIDATES`` images, continuing after the last one the
+  previous run looked at, and wraps around;
+- each batch scans each column once: the dashed UUIDs in it are extracted
+  and intersected with the batch, in the workspaces of the batch (a table
+  without a ``workspace`` column through the parent that has one);
+- every statement runs under ``statement_timeout`` and ``lock_timeout``.
+
+How a delete is made safe:
+
+- the search runs without locks. The images it leaves are then locked
+  ``FOR UPDATE SKIP LOCKED``: an image a description save is embedding is
+  held ``FOR KEY SHARE`` by that save and skipped, and a bind in progress
+  holds its row too. The locked rows must still be unbound;
+- the references of exactly those rows are searched again, under the lock,
+  immediately before the delete;
+- an object another row names, deleted or not, stays in storage; storage
+  deletes first, and when it does not confirm, the batch rolls back.
 """
 
 import logging
 from datetime import timedelta
 
 from django.apps import apps
+from django.conf import settings
+from django.core.cache import cache
 from django.db import connection, models, transaction
 from django.utils import timezone
 
+from plane.db.embedded_images import UNBOUND_IMAGE_ENTITY_TYPES, UUID_PATTERN, is_reference_field
 from plane.db.models import FileAsset
 from plane.settings.storage import S3Storage
 
 log = logging.getLogger(__name__)
 
-UNBOUND_IMAGE_ENTITY_TYPES = (
-    FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
-    FileAsset.EntityTypeContext.DRAFT_ISSUE_DESCRIPTION,
-    FileAsset.EntityTypeContext.COMMENT_DESCRIPTION,
-)
+SWEEP_OFF = "off"
+SWEEP_DRY_RUN = "dry-run"
+SWEEP_ON = "on"
+SWEEP_MODES = (SWEEP_OFF, SWEEP_DRY_RUN, SWEEP_ON)
 
 # Long enough for a create dialog left open, or a comment left unsent, to be
 # saved; the binding then claims the image as before.
 UNBOUND_IMAGE_RETENTION = timedelta(days=30)
 
-# Images examined per run; the next run continues with the rest.
-SWEEP_BATCH_SIZE = 500
+SWEEP_BATCH_SIZE = 200
+SWEEP_MAX_CANDIDATES = 2000
+STATEMENT_TIMEOUT = "120s"
+LOCK_TIMEOUT = "5s"
 
-REFERENCE_COLUMN_NAMES = frozenset(
-    {"description_html", "description_json", "description_binary", "comment_html", "comment_json"}
-)
+RUN_LOCK_KEY = "unbound-image-sweep:running"
+RUN_LOCK_TTL = 60 * 60
+CURSOR_KEY = "unbound-image-sweep:cursor"
 
 
 class UnboundImageSweepError(Exception):
@@ -68,53 +90,87 @@ class UnboundImageSweepError(Exception):
 
 
 def reference_columns():
-    """``(model, field)`` for every stored column that may embed an image id."""
+    """``(model, field, workspace)`` for every stored column that may embed an
+    image id. ``workspace`` is how a row reaches its workspace: ``None`` for
+    the model's own ``workspace`` column, the foreign key to a parent that has
+    one, or ``False`` when there is none."""
     columns = []
     for model in apps.get_models():
         if model._meta.proxy or not model._meta.managed:
             continue
-        for field in model._meta.concrete_fields:
-            if field.name in REFERENCE_COLUMN_NAMES and isinstance(
-                field, (models.TextField, models.JSONField, models.BinaryField)
-            ):
-                columns.append((model, field))
+        fields = [
+            field
+            for field in model._meta.concrete_fields
+            if isinstance(field, (models.TextField, models.JSONField, models.BinaryField))
+            and is_reference_field(model, field)
+        ]
+        if not fields:
+            continue
+        columns.extend((model, field, _workspace_path(model)) for field in fields)
     return columns
 
 
-def _match(field, column):
+def _has_workspace(model):
+    return any(field.name == "workspace" for field in model._meta.concrete_fields)
+
+
+def _workspace_path(model):
+    if _has_workspace(model):
+        return None
+    for field in model._meta.concrete_fields:
+        if isinstance(field, models.ForeignKey) and _has_workspace(field.related_model):
+            return field
+    return False
+
+
+def _text(field, column):
     if isinstance(field, models.BinaryField):
-        return f"position(convert_to(c.id, 'UTF8') in t.{column}) > 0"
+        return f"lower(encode(t.{column}, 'escape'))"
     if isinstance(field, models.JSONField):
-        return f"strpos(lower(t.{column}::text), c.id) > 0"
-    return f"strpos(lower(t.{column}), c.id) > 0"
+        return f"lower(t.{column}::text)"
+    return f"lower(t.{column})"
 
 
-def referenced_ids(asset_ids, workspace_id):
-    """The ids among ``asset_ids`` (canonical, lower case) that a stored text of
-    ``workspace_id`` embeds, soft-deleted rows and history included."""
-    remaining = {str(asset_id) for asset_id in asset_ids}
+def referenced_ids(candidates):
+    """The ids among ``candidates`` (``{id: workspace id}``) that a stored
+    text of their own workspace embeds, soft-deleted rows and history
+    included. A column with no way to a workspace counts in any workspace."""
+    wanted = {str(asset_id): str(workspace_id) for asset_id, workspace_id in candidates.items()}
+    if not wanted:
+        return set()
+    workspaces = sorted(set(wanted.values()))
     found = set()
     quote = connection.ops.quote_name
     with connection.cursor() as cursor:
-        for model, field in reference_columns():
+        for model, field, path in reference_columns():
+            remaining = sorted(set(wanted) - found)
             if not remaining:
                 break
             table = quote(model._meta.db_table)
-            column = quote(field.column)
-            scoped = any(f.name == "workspace" for f in model._meta.concrete_fields)
-            where = [_match(field, column)]
-            params = [sorted(remaining)]
-            if scoped:
-                where.insert(0, f"t.{quote(model._meta.get_field('workspace').column)} = %s")
-                params.append(workspace_id)
+            text = _text(field, quote(field.column))
+            if path is None:
+                join, owner = "", f"t.{quote(model._meta.get_field('workspace').column)}"
+            elif path is False:
+                join, owner = "", "NULL"
+            else:
+                parent = path.related_model
+                join = (
+                    f" JOIN {quote(parent._meta.db_table)} p"
+                    f" ON p.{quote(parent._meta.pk.column)} = t.{quote(path.column)}"
+                )
+                owner = f"p.{quote(parent._meta.get_field('workspace').column)}"
+            scope = f" AND {owner} = ANY(%s::uuid[])" if owner != "NULL" else ""
+            params = [UUID_PATTERN, remaining] + ([workspaces] if scope else [])
+            # Names come from the model registry and are quoted; values are bound.
             cursor.execute(
-                f"SELECT c.id FROM unnest(%s::text[]) AS c(id) "  # noqa: S608 - names come from the model registry
-                f"WHERE EXISTS (SELECT 1 FROM {table} t WHERE {' AND '.join(where)})",
+                f"SELECT DISTINCT m.token[1], {owner}::text FROM {table} t{join}"  # noqa: S608
+                f" CROSS JOIN LATERAL regexp_matches({text}, %s, 'g') AS m(token)"
+                f" WHERE m.token[1] = ANY(%s::text[]){scope}",
                 params,
             )
-            hits = {row[0] for row in cursor.fetchall()}
-            found |= hits
-            remaining -= hits
+            for token, workspace_id in cursor.fetchall():
+                if workspace_id is None or wanted.get(token) == workspace_id:
+                    found.add(token)
     return found
 
 
@@ -133,59 +189,102 @@ def unbound_images(now=None):
     )
 
 
-def sweep_unbound_images(now=None, batch_size=SWEEP_BATCH_SIZE):
-    """Delete unbound images nothing embeds, with their stored objects.
-
-    Candidates are taken in batches of ``batch_size`` per workspace. Each batch
-    is locked and re-read before anything is deleted, so an image bound
-    meanwhile is kept. Stored objects are deleted first; when storage does not
-    confirm, the batch rolls back and ``UnboundImageSweepError`` is raised, so
-    every row of that batch stays for the retry. Returns the number of images
-    deleted.
-    """
-    now = now or timezone.now()
-    deleted = 0
-    workspace_ids = unbound_images(now).order_by().values_list("workspace_id", flat=True).distinct()
-    for workspace_id in list(workspace_ids):
-        candidates = unbound_images(now).filter(workspace_id=workspace_id).order_by("id").values_list("id", flat=True)
-        last = None
-        while True:
-            page = candidates.filter(id__gt=last) if last else candidates
-            batch = [str(asset_id) for asset_id in page[:batch_size]]
-            if not batch:
-                break
-            last = batch[-1]
-            deleted += _sweep_batch(batch, workspace_id, now)
-    return deleted
+def _bounded():
+    with connection.cursor() as cursor:
+        cursor.execute(f"SET LOCAL statement_timeout = '{STATEMENT_TIMEOUT}'")
+        cursor.execute(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
 
 
-def _sweep_batch(asset_ids, workspace_id, now):
+def _candidates(now, limit):
+    """Up to ``limit`` candidates after the stored cursor, wrapping around."""
+    cursor_id = cache.get(CURSOR_KEY)
+    rows = unbound_images(now).order_by("id").values_list("id", "workspace_id", "asset", "created_at")
+    taken = list(rows.filter(id__gt=cursor_id)[:limit]) if cursor_id else []
+    if len(taken) < limit:
+        seen = {row[0] for row in taken}
+        taken += [row for row in rows[:limit] if row[0] not in seen][: limit - len(taken)]
+    return taken
+
+
+def sweep_unbound_images(mode=None, now=None, batch_size=SWEEP_BATCH_SIZE, max_candidates=SWEEP_MAX_CANDIDATES):
+    """Run the sweep once. Returns ``{"mode", "candidates", "unreferenced",
+    "deleted"}``, or ``{"mode", "skipped": True}`` while another run holds the
+    lock."""
+    mode = mode or settings.UNBOUND_IMAGE_SWEEP
+    result = {"mode": mode, "candidates": 0, "unreferenced": 0, "deleted": 0}
+    if mode == SWEEP_OFF:
+        return result
+    if mode not in SWEEP_MODES:
+        raise UnboundImageSweepError(f"unknown sweep mode {mode!r}")
+    if not cache.add(RUN_LOCK_KEY, "1", RUN_LOCK_TTL):
+        log.info("assets:unbound-sweep-skipped another run is in progress")
+        return {"mode": mode, "skipped": True}
+    try:
+        now = now or timezone.now()
+        candidates = _candidates(now, max_candidates)
+        result["candidates"] = len(candidates)
+        for start in range(0, len(candidates), batch_size):
+            batch = candidates[start : start + batch_size]
+            with transaction.atomic():
+                _bounded()
+                embedded = referenced_ids({row[0]: row[1] for row in batch})
+            loose = [row for row in batch if str(row[0]) not in embedded]
+            result["unreferenced"] += len(loose)
+            if mode == SWEEP_DRY_RUN:
+                for asset_id, workspace_id, key, created_at in loose:
+                    log.info(
+                        "assets:unbound-sweep-candidate id %s key %s workspace %s age %d days (dry run, kept)",
+                        asset_id,
+                        key,
+                        workspace_id,
+                        (now - created_at).days,
+                    )
+            elif loose:
+                result["deleted"] += _delete([row[0] for row in loose], now)
+            cache.set(CURSOR_KEY, str(batch[-1][0]), None)
+        if len(candidates) < max_candidates:
+            cache.delete(CURSOR_KEY)
+        log.info(
+            "assets:unbound-sweep mode %s candidates %d unreferenced %d deleted %d",
+            mode,
+            result["candidates"],
+            result["unreferenced"],
+            result["deleted"],
+        )
+        return result
+    finally:
+        cache.delete(RUN_LOCK_KEY)
+
+
+def _delete(asset_ids, now):
+    """Delete the given unbound images that are still unbound and unreferenced."""
     with transaction.atomic():
+        _bounded()
         locked = list(
             unbound_images(now)
-            .filter(id__in=asset_ids, workspace_id=workspace_id)
+            .filter(id__in=asset_ids)
             .select_for_update(skip_locked=True)
-            .only("id", "asset")
+            .values_list("id", "workspace_id", "asset")
         )
         if not locked:
             return 0
-        embedded = referenced_ids([asset.id for asset in locked], workspace_id)
-        sweep = [asset for asset in locked if str(asset.id) not in embedded]
-        if not sweep:
+        # Searched again for exactly these rows, under their lock: a
+        # description committed since the first search counts.
+        embedded = referenced_ids({asset_id: workspace_id for asset_id, workspace_id, _ in locked})
+        final = [(asset_id, key) for asset_id, _, key in locked if str(asset_id) not in embedded]
+        if not final:
             return 0
-        ids = [asset.id for asset in sweep]
-        # An object another row names (a copy never shares one, but a legacy
-        # row may) stays in storage; only the rows go.
+        ids = [asset_id for asset_id, _ in final]
         keys = sorted(
             {
-                asset.asset.name
-                for asset in sweep
-                if asset.asset.name
-                and not FileAsset.all_objects.filter(asset=asset.asset.name).exclude(id__in=ids).exists()
+                key
+                for _, key in final
+                if key and not FileAsset.all_objects.filter(asset=key).exclude(id__in=ids).exists()
             }
         )
         if keys and not S3Storage().delete_files(keys):
             raise UnboundImageSweepError("Could not delete unbound images")
         FileAsset.all_objects.filter(id__in=ids).delete()
-    log.info("assets:unbound-swept workspace %s deleted %d", workspace_id, len(ids))
-    return len(ids)
+        for asset_id, key in final:
+            log.info("assets:unbound-swept id %s key %s", asset_id, key)
+    return len(final)

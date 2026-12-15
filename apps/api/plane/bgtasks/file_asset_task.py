@@ -191,11 +191,14 @@ def delete_unuploaded_file_asset():
     autoretry_for=(UnboundImageSweepError,),
     retry_backoff=True,
     retry_jitter=True,
-    max_retries=5,
+    max_retries=3,
+    soft_time_limit=30 * 60,
+    time_limit=35 * 60,
 )
 def delete_unbound_images():
-    """Delete description images never bound to a record that nothing embeds.
+    """Sweep description images never bound to a record that nothing embeds.
 
-    Fork (FORK.md row 243); the rules are in ``plane.utils.unbound_assets``.
+    Fork (FORK.md row 243); ``UNBOUND_IMAGE_SWEEP`` chooses off, dry run or
+    on, and the rules are in ``plane.utils.unbound_assets``.
     """
     return sweep_unbound_images()

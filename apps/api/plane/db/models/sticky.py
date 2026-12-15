@@ -8,12 +8,13 @@ from django.db import models
 
 # Module imports
 from .base import BaseModel
+from ..embedded_images import HoldsEmbeddedUnboundImages  # Fork: FORK.md row 243
 
 # Third party imports
 from plane.utils.html_processor import strip_tags
 
 
-class Sticky(BaseModel):
+class Sticky(HoldsEmbeddedUnboundImages, BaseModel):
     name = models.TextField(null=True, blank=True)
 
     description = models.JSONField(blank=True, default=dict)

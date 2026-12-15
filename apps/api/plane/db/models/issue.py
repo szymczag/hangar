@@ -24,6 +24,7 @@ from .project import ProjectBaseModel
 from plane.utils.uuid import convert_uuid_to_integer
 from .description import Description
 from .state import StateGroup
+from ..embedded_images import HoldsEmbeddedUnboundImages  # Fork: FORK.md row 243
 
 
 def get_default_properties():
@@ -101,7 +102,7 @@ class IssueManager(SoftDeletionManager):
         )
 
 
-class Issue(ChangeTrackerMixin, ProjectBaseModel):
+class Issue(HoldsEmbeddedUnboundImages, ChangeTrackerMixin, ProjectBaseModel):
     TRACKED_FIELDS = ["state_id"]
 
     PRIORITY_CHOICES = (
@@ -459,7 +460,7 @@ class IssueActivity(ProjectBaseModel):
         return str(self.issue)
 
 
-class IssueComment(ChangeTrackerMixin, ProjectBaseModel):
+class IssueComment(HoldsEmbeddedUnboundImages, ChangeTrackerMixin, ProjectBaseModel):
     comment_stripped = models.TextField(verbose_name="Comment", blank=True)
     comment_json = models.JSONField(blank=True, default=dict)
     comment_html = models.TextField(blank=True, default="<p></p>")

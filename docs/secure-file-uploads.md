@@ -354,20 +354,38 @@ remain available only as forced `application/octet-stream` attachments.
 
 The pending-object sweep includes soft-deleted database rows, retains references
 when object-storage deletion is partial or fails, and hard-deletes rows only
-after storage confirms the full batch.
+after storage confirms the full batch. OAuth avatar mirroring runs outside the
+authentication request in a Celery task with soft and hard time limits; URL and
+content validation remain unchanged, and the worker publishes the result only
+if the user's remote avatar URL is still current.
 
-The unbound-image sweep (daily, 04:30 UTC) removes description images that
-were never bound to a record: a create dialog's work item, intake or draft
-image (`ISSUE_DESCRIPTION`, `DRAFT_ISSUE_DESCRIPTION`) and a board comment
-image (`COMMENT_DESCRIPTION`) bound to no work item, draft, comment or page.
-Such an image is removed, row and stored object, only when it is more than 30
-days old and no stored text in its workspace embeds its id. Every place a
-description can be restored from counts:
+The unbound-image sweep runs daily at 04:30 UTC. It looks at description
+images that were never bound to a record: a create dialog's work item, intake
+or draft image (`ISSUE_DESCRIPTION`, `DRAFT_ISSUE_DESCRIPTION`) and a board
+comment image (`COMMENT_DESCRIPTION`) bound to no work item, draft, comment or
+page, uploaded more than 30 days ago. `UNBOUND_IMAGE_SWEEP` chooses what it
+does with those that nothing embeds:
+
+| Value               | Behaviour                                                                                                                    |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `off`               | The task does nothing.                                                                                                       |
+| `dry-run` (default) | Deletes nothing; logs each image it would delete (`assets:unbound-sweep-candidate`: id, object key, workspace, age in days). |
+| `on`                | Deletes the row and the stored object, and logs each (`assets:unbound-swept`: id and object key).                            |
+
+Any other value stops startup. Compose and Swarm read it from `variables.env`,
+the all-in-one image from `plane.env`; the Helm chart does not expose it, so a
+Kubernetes install runs the default, `dry-run`. Every run also logs a summary
+(`assets:unbound-sweep`). Review the dry-run lines before switching to `on`.
+
+An image is kept while any stored text of its workspace embeds its id. Every
+place a description can be restored from counts:
 
 - every column named `description_html`, `description_json`,
   `description_binary`, `comment_html` or `comment_json`, found from the model
   registry: work items (archived ones included), drafts, comments and their
-  descriptions, pages and stickies, and any model added later;
+  descriptions, pages, stickies, and any model added later; and the columns
+  copied into a description: a Workshop checklist item's description, which
+  becomes a work item's when the template is applied;
 - description history: page versions, work item description versions and
   description versions, which the editor restores from;
 - soft-deleted rows of all of these. Nothing in the product restores a deleted
@@ -379,12 +397,27 @@ description can be restored from counts:
   too. State the live server has not stored yet exists only for its store
   debounce (ten seconds), far inside the 30 days.
 
-The id is matched in any letter case in text and JSON, and in its canonical
-form in the binary state. An embed in another workspace does not count: an
-image is read only in its own workspace. The rows are locked and checked again
-before anything is deleted, an object another row names stays in storage, and
-when storage does not confirm the deletion the batch is rolled back and
-retried. OAuth avatar mirroring runs outside the
-authentication request in a Celery task with soft and hard time limits; URL and
-content validation remain unchanged, and the worker publishes the result only
-if the user's remote avatar URL is still current.
+The id is matched in any letter case, in an `image-component` source or a URL
+alike. An embed in another workspace does not count: an image is read only in
+its own workspace. A table without a `workspace` column (the checklist items)
+is scoped through its parent.
+
+A run is bounded: one run at a time (a cache lock), at most 2,000 images per
+run (the next run continues after the last one, and wraps around), batches of
+200 in which each column is scanned once for the ids it contains, a
+statement timeout of 120 seconds and a lock timeout of 5 seconds, and a Celery
+time limit of 30 minutes.
+
+A delete is safe against concurrent saves. The search takes no locks. The
+images it leaves are then locked `FOR UPDATE SKIP LOCKED` and must still be
+unbound, their references are searched again under that lock, and only then
+are they deleted. Every save of a work item, draft, comment, comment
+description, page or sticky locks the unbound images its description embeds
+`FOR KEY SHARE` in the transaction of the save (the live server's store goes
+through the same save), so the sweep passes over an image being saved, and a
+save that starts while the sweep holds the image waits for it. The one case
+left is a save that starts inside that last check, seconds long, and embeds an
+image more than 30 days old that nothing else embeds: it then shows a missing
+image, as an image deleted by its uploader would. An object another row names,
+deleted or not, stays in storage, and when storage does not confirm the
+deletion the batch is rolled back and retried.

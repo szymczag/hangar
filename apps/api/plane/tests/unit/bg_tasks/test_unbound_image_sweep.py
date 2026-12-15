@@ -4,11 +4,18 @@
 
 """The unbound-image sweep (FORK.md row 243)."""
 
+import logging
+import re
+import threading
 import uuid
 from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from django.apps import apps
+from django.core.cache import cache
+from django.db import connection, connections, models
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from plane.bgtasks.file_asset_task import delete_unbound_images
@@ -26,8 +33,12 @@ from plane.db.models import (
     Sticky,
     Workspace,
 )
+from plane.ext.models.workshop_template import WorkshopChecklistItem, WorkshopChecklistTemplate
+from plane.utils import unbound_assets
 from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
 from plane.utils.unbound_assets import (
+    CURSOR_KEY,
+    RUN_LOCK_KEY,
     UNBOUND_IMAGE_RETENTION,
     UnboundImageSweepError,
     reference_columns,
@@ -35,6 +46,18 @@ from plane.utils.unbound_assets import (
 )
 
 OLD = UNBOUND_IMAGE_RETENTION + timedelta(days=1)
+
+
+def sweep(**kwargs):
+    kwargs.setdefault("mode", "on")
+    return sweep_unbound_images(**kwargs)
+
+
+@pytest.fixture(autouse=True)
+def clean_sweep_state():
+    cache.delete_many([RUN_LOCK_KEY, CURSOR_KEY])
+    yield
+    cache.delete_many([RUN_LOCK_KEY, CURSOR_KEY])
 
 
 @pytest.fixture
@@ -104,7 +127,7 @@ def ref_work_item_history(asset, workspace, project, user):
 
 
 def ref_live_work_item(asset, workspace, project, user):
-    _work_item(workspace, project, description_binary=b"\x01yjs" + str(asset.id).encode() + b"\x00")
+    _work_item(workspace, project, description_binary=b"\x01\xffyjs" + str(asset.id).encode() + b"\x00\\")
 
 
 def ref_draft(asset, workspace, project, user):
@@ -160,7 +183,7 @@ def ref_page_history(asset, workspace, project, user):
 
 def ref_live_page(asset, workspace, project, user):
     """Only the collaborative document's stored Yjs state embeds it."""
-    _page(workspace, user, description_binary=b"\x07image-component\x03src" + str(asset.id).encode())
+    _page(workspace, user, description_binary=b"\x07image-component\x03src\x80" + str(asset.id).encode())
 
 
 def ref_page_json(asset, workspace, project, user):
@@ -173,6 +196,18 @@ def ref_sticky(asset, workspace, project, user):
 
 def ref_upper_case(asset, workspace, project, user):
     _work_item(workspace, project, description_html=f'<image-component src="{str(asset.id).upper()}">')
+
+
+def ref_url_form(asset, workspace, project, user):
+    url = f"/api/assets/v2/workspaces/{workspace.slug}/projects/{project.id}/{asset.id}/"
+    _work_item(workspace, project, description_html=f'<p><img src="{url}"></p>')
+
+
+def ref_checklist_item(asset, workspace, project, user):
+    """A Workshop template's item, copied into a work item's description when
+    the template is applied; the table has no ``workspace`` column."""
+    template = WorkshopChecklistTemplate.objects.create(workspace=workspace, name=f"T-{uuid.uuid4().hex[:6]}")
+    WorkshopChecklistItem.objects.create(template=template, position=1, title="Prepare", description=embed(asset))
 
 
 REFERENCES = [
@@ -193,6 +228,8 @@ REFERENCES = [
     ref_page_json,
     ref_sticky,
     ref_upper_case,
+    ref_url_form,
+    ref_checklist_item,
 ]
 
 
@@ -204,7 +241,7 @@ class TestUnboundImageSweep:
         asset = unbound_image(workspace, project, entity_type=entity_type)
         key = asset.asset.name
 
-        assert sweep_unbound_images() == 1
+        assert sweep()["deleted"] == 1
 
         assert not exists(asset)
         storage.delete_files.assert_called_once_with([key])
@@ -213,7 +250,7 @@ class TestUnboundImageSweep:
         asset = unbound_image(workspace, project)
         FileAsset.objects.filter(pk=asset.pk).update(is_deleted=True, deleted_at=timezone.now())
 
-        assert sweep_unbound_images() == 1
+        assert sweep()["deleted"] == 1
         assert not exists(asset)
 
     @pytest.mark.parametrize("reference", REFERENCES, ids=lambda f: f.__name__.removeprefix("ref_"))
@@ -221,7 +258,7 @@ class TestUnboundImageSweep:
         asset = unbound_image(workspace, project)
         reference(asset, workspace, project, create_user)
 
-        assert sweep_unbound_images() == 0
+        assert sweep()["deleted"] == 0
 
         assert exists(asset)
         storage.delete_files.assert_not_called()
@@ -229,23 +266,25 @@ class TestUnboundImageSweep:
     def test_an_image_is_swept_once_its_soft_deleted_record_is_hard_deleted(
         self, storage, workspace, project, create_user
     ):
-        """Restore: a soft-deleted record is kept for ``HARD_DELETE_AFTER_DAYS``
-        and keeps its images; when ``hard_delete`` removes it, they go too."""
+        """A soft-deleted record is kept for ``HARD_DELETE_AFTER_DAYS`` so it
+        can be recovered, and keeps its images; when ``hard_delete`` removes
+        it, they go too."""
         asset = unbound_image(workspace, project)
         ref_soft_deleted_page(asset, workspace, project, create_user)
-        assert sweep_unbound_images() == 0
+        assert sweep()["deleted"] == 0
 
         Page.all_objects.filter(workspace=workspace).delete()
 
-        assert sweep_unbound_images() == 1
+        assert sweep()["deleted"] == 1
         assert not exists(asset)
 
-    def test_a_recent_unbound_image_is_kept(self, storage, workspace, project):
-        """It may belong to a dialog or a live document not saved yet."""
-        asset = unbound_image(workspace, project, age=UNBOUND_IMAGE_RETENTION - timedelta(hours=1))
+    def test_the_retention_boundary(self, storage, workspace, project):
+        """An image may belong to a dialog or a live document not saved yet."""
+        young = unbound_image(workspace, project, age=UNBOUND_IMAGE_RETENTION - timedelta(minutes=1))
+        old = unbound_image(workspace, project, age=UNBOUND_IMAGE_RETENTION + timedelta(minutes=1))
 
-        assert sweep_unbound_images() == 0
-        assert exists(asset)
+        assert sweep()["deleted"] == 1
+        assert exists(young) and not exists(old)
 
     def test_bound_images_and_other_kinds_are_never_candidates(self, storage, workspace, project, create_user):
         item = _work_item(workspace, project)
@@ -262,67 +301,335 @@ class TestUnboundImageSweep:
         FileAsset.objects.filter(pk=pending.pk).update(is_uploaded=False)
         kept.append(pending)
 
-        assert sweep_unbound_images() == 0
+        assert sweep()["candidates"] == 0
         assert all(exists(asset) for asset in kept)
 
-    def test_an_embed_in_another_workspace_does_not_keep_it(self, storage, workspace, project, create_user):
-        """An image is read only in its own workspace; an embed elsewhere never renders it."""
+    @pytest.mark.parametrize("where", ["page", "checklist_item"])
+    def test_an_embed_in_another_workspace_does_not_keep_it(self, where, storage, workspace, project, create_user):
+        """An image is read only in its own workspace; an embed elsewhere never
+        renders it. A table without a ``workspace`` column is scoped through
+        its parent."""
         asset = unbound_image(workspace, project)
-        other = Workspace.objects.create(name="Other", owner=create_user, slug="other-sweep")
-        _page(other, create_user, description_html=embed(asset))
+        other = Workspace.objects.create(name="Other", owner=create_user, slug=f"other-{uuid.uuid4().hex[:6]}")
+        if where == "page":
+            _page(other, create_user, description_html=embed(asset))
+        else:
+            ref_checklist_item(asset, other, None, create_user)
 
-        assert sweep_unbound_images() == 1
+        assert sweep()["deleted"] == 1
 
     def test_a_failed_storage_delete_keeps_the_rows(self, storage, workspace, project):
         asset = unbound_image(workspace, project)
         storage.delete_files.return_value = False
 
         with pytest.raises(UnboundImageSweepError):
-            sweep_unbound_images()
+            sweep()
 
         assert exists(asset)
+        assert cache.get(RUN_LOCK_KEY) is None, "a failed run releases the single-run guard"
 
     def test_a_shared_object_key_stays_in_storage(self, storage, workspace, project, create_user):
         asset = unbound_image(workspace, project)
-        unbound_image(workspace, project, entity_type="ISSUE_ATTACHMENT", key=asset.asset.name)
+        other = unbound_image(workspace, project, entity_type="ISSUE_ATTACHMENT", key=asset.asset.name)
+        FileAsset.objects.filter(pk=other.pk).update(is_deleted=True, deleted_at=timezone.now())
 
-        assert sweep_unbound_images() == 1
+        assert sweep()["deleted"] == 1
         storage.delete_files.assert_not_called()
 
-    def test_every_batch_is_examined(self, storage, workspace, project, create_user):
+    def test_a_run_is_capped_and_the_next_one_continues(self, storage, workspace, project, create_user):
         """Images that stay never block the ones behind them."""
         embedded = [unbound_image(workspace, project) for _ in range(3)]
         for asset in embedded:
             ref_work_item(asset, workspace, project, create_user)
         loose = [unbound_image(workspace, project) for _ in range(3)]
 
-        assert sweep_unbound_images(batch_size=2) == 3
+        runs = [sweep(batch_size=2, max_candidates=4) for _ in range(2)]
+
+        assert runs[0]["candidates"] == 4
+        assert sum(run["deleted"] for run in runs) == 3
         assert all(exists(asset) for asset in embedded)
         assert not any(exists(asset) for asset in loose)
 
-    def test_the_task_runs_the_sweep(self, storage, workspace, project):
+    def test_one_run_at_a_time(self, storage, workspace, project):
+        asset = unbound_image(workspace, project)
+        cache.add(RUN_LOCK_KEY, "1", 60)
+
+        assert sweep() == {"mode": "on", "skipped": True}
+        assert exists(asset)
+
+    def test_a_bind_between_the_search_and_the_lock_keeps_the_image(self, storage, workspace, project):
+        asset = unbound_image(workspace, project)
+        item = _work_item(workspace, project)
+        search = unbound_assets.referenced_ids
+
+        def search_then_bind(candidates):
+            found = search(candidates)
+            FileAsset.objects.filter(pk=asset.pk).update(issue=item)
+            return found
+
+        with patch("plane.utils.unbound_assets.referenced_ids", side_effect=search_then_bind):
+            assert sweep()["deleted"] == 0
+
+        assert exists(asset)
+        storage.delete_files.assert_not_called()
+
+    def test_references_are_searched_again_under_the_lock(self, storage, workspace, project):
+        """A description committed after the first search is seen by the
+        re-check made, under the row lock, immediately before the delete."""
+        asset = unbound_image(workspace, project)
+        search = unbound_assets.referenced_ids
+        calls = []
+
+        def search_then_embed(candidates):
+            found = search(candidates)
+            if not calls:
+                Issue.all_objects.bulk_create(
+                    [Issue(name="Late", workspace=workspace, project=project, description_html=embed(asset))]
+                )
+            calls.append(set(candidates))
+            return found
+
+        with patch("plane.utils.unbound_assets.referenced_ids", side_effect=search_then_embed):
+            assert sweep()["deleted"] == 0
+
+        assert len(calls) == 2 and calls[1] == {asset.id}
+        assert exists(asset)
+
+    def test_every_statement_is_bounded(self, storage, workspace, project):
         unbound_image(workspace, project)
-        assert delete_unbound_images() == 1
+
+        with CaptureQueriesContext(connection) as queries:
+            sweep()
+
+        sql = [query["sql"] for query in queries.captured_queries]
+        assert any("SET LOCAL statement_timeout" in s for s in sql)
+        assert any("SET LOCAL lock_timeout" in s for s in sql)
+        assert any(s.rstrip().endswith("FOR UPDATE SKIP LOCKED") for s in sql)
+
+    def test_dry_run_logs_every_candidate_and_deletes_nothing(self, storage, workspace, project, caplog):
+        asset = unbound_image(workspace, project)
+
+        with caplog.at_level(logging.INFO, logger="plane.utils.unbound_assets"):
+            result = sweep(mode="dry-run")
+
+        assert result == {"mode": "dry-run", "candidates": 1, "unreferenced": 1, "deleted": 0}
+        assert exists(asset)
+        storage.delete_files.assert_not_called()
+        line = next(r.getMessage() for r in caplog.records if "unbound-sweep-candidate" in r.getMessage())
+        assert str(asset.id) in line and asset.asset.name in line and str(workspace.id) in line
+        assert f"age {OLD.days} days" in line
+
+    def test_on_logs_every_deleted_image(self, storage, workspace, project, caplog):
+        asset = unbound_image(workspace, project)
+
+        with caplog.at_level(logging.INFO, logger="plane.utils.unbound_assets"):
+            sweep(mode="on")
+
+        line = next(r.getMessage() for r in caplog.records if "unbound-swept" in r.getMessage())
+        assert str(asset.id) in line and asset.asset.name in line
+
+    def test_off_does_nothing(self, storage, workspace, project):
+        asset = unbound_image(workspace, project)
+
+        with CaptureQueriesContext(connection) as queries:
+            assert sweep(mode="off") == {"mode": "off", "candidates": 0, "unreferenced": 0, "deleted": 0}
+
+        assert not queries.captured_queries
+        assert exists(asset)
+
+    def test_the_task_follows_the_setting(self, storage, workspace, project, settings):
+        asset = unbound_image(workspace, project)
+        settings.UNBOUND_IMAGE_SWEEP = "dry-run"
+        assert delete_unbound_images()["deleted"] == 0
+        assert exists(asset)
+
+        settings.UNBOUND_IMAGE_SWEEP = "on"
+        assert delete_unbound_images()["deleted"] == 1
 
 
 @pytest.mark.unit
-def test_the_reference_search_covers_every_description_table():
-    tables = {(model._meta.db_table, field.column) for model, field in reference_columns()}
-    for expected in [
-        ("issues", "description_html"),
-        ("issues", "description_binary"),
-        ("issue_description_versions", "description_html"),
-        ("draft_issues", "description_html"),
-        ("issue_comments", "comment_html"),
-        ("descriptions", "description_html"),
-        ("description_versions", "description_binary"),
-        ("pages", "description_html"),
-        ("pages", "description_binary"),
-        ("page_versions", "description_html"),
-        ("page_versions", "description_binary"),
-        ("stickies", "description_html"),
-    ]:
-        assert expected in tables
+@pytest.mark.django_db
+class TestWritersHoldEmbeddedImages:
+    @pytest.mark.parametrize("model", ["issue", "page", "draft", "sticky"])
+    def test_a_save_embedding_an_unbound_image_holds_it(self, model, workspace, project, create_user):
+        asset = unbound_image(workspace, project, age=timedelta(0))
+        html = embed(asset)
+
+        with CaptureQueriesContext(connection) as queries:
+            if model == "issue":
+                _work_item(workspace, project, description_html=html)
+            elif model == "page":
+                _page(workspace, create_user, description_html=html)
+            elif model == "draft":
+                DraftIssue.objects.create(name="D", workspace=workspace, project=project, description_html=html)
+            else:
+                Sticky.objects.create(workspace=workspace, owner=create_user, description_html=html)
+
+        held = [q["sql"] for q in queries.captured_queries if q["sql"].rstrip().endswith("FOR KEY SHARE")]
+        assert len(held) == 1 and str(asset.id) in held[0]
+
+    def test_a_save_that_does_not_write_the_description_holds_nothing(self, workspace, project):
+        asset = unbound_image(workspace, project, age=timedelta(0))
+        item = _work_item(workspace, project, description_html=embed(asset))
+        item.name = "Renamed"
+
+        with CaptureQueriesContext(connection) as queries:
+            item.save(update_fields=["name"])
+
+        assert not any("FOR KEY SHARE" in q["sql"] for q in queries.captured_queries)
+
+
+@pytest.mark.unit
+@pytest.mark.django_db(transaction=True)
+def test_an_image_a_save_is_holding_is_skipped(workspace, create_user):
+    """A description save in progress holds the image ``FOR KEY SHARE``; the
+    sweep's ``FOR UPDATE SKIP LOCKED`` passes over it instead of deleting it."""
+    project = Project.objects.create(name="Held", identifier="HELD", workspace=workspace)
+    asset = unbound_image(workspace, project)
+    held, release = threading.Event(), threading.Event()
+
+    def writer():
+        try:
+            from django.db import transaction
+
+            with transaction.atomic():
+                Issue.objects.create(name="Saving", workspace=workspace, project=project, description_html=embed(asset))
+                held.set()
+                release.wait(10)
+                raise RuntimeError("roll back")
+        except RuntimeError:
+            pass
+        finally:
+            connections.close_all()
+
+    thread = threading.Thread(target=writer)
+    thread.start()
+    try:
+        assert held.wait(10)
+        with patch("plane.utils.unbound_assets.S3Storage") as storage_class:
+            storage_class.return_value.delete_files.return_value = True
+            result = sweep()
+        assert result["unreferenced"] == 1 and result["deleted"] == 0
+        assert exists(asset)
+    finally:
+        release.set()
+        thread.join(10)
+        cache.delete_many([RUN_LOCK_KEY, CURSOR_KEY])
+
+
+# Every column whose name looks like it may hold rich text, classified. A new
+# one fails ``test_every_description_like_column_is_classified`` until it is
+# searched or listed here with the reason it cannot embed an image.
+DESCRIPTION_LIKE = re.compile(r"description|comment|html|body|content|note|message|text")
+NOT_REFERENCES = {
+    # Plain text, shown as text, never as rich text with images.
+    "db.AnalyticView.description",
+    "db.Cycle.description",
+    "db.Intake.description",
+    "db.State.description",
+    "db.Label.description",
+    "db.IssueView.description",
+    "db.Project.description",
+    "db.Module.description",
+    "db.Team.description",
+    "db.IssueType.description",
+    "db.APIToken.description",
+    "db.Estimate.description",
+    "db.EstimatePoint.description",
+    "license.ChangeLog.description",
+    "ext.IssueProperty.description",
+    "ext.IssuePropertyValue.value_text",
+    "ext.IssueWorkLog.description",
+    # Metadata, not content.
+    "db.Integration.description",
+    # Derived plain text: the tags, and so every image, are stripped.
+    "db.Issue.description_stripped",
+    "db.DraftIssue.description_stripped",
+    "db.IssueComment.comment_stripped",
+    "db.IssueDescriptionVersion.description_stripped",
+    "db.Page.description_stripped",
+    "db.PageVersion.description_stripped",
+    "db.Description.description_stripped",
+    "db.DescriptionVersion.description_stripped",
+    "db.Sticky.description_stripped",
+    "db.Notification.message_stripped",
+    # Logs, invitations, notices and notifications: nothing restores a
+    # description from them.
+    "db.IssueActivity.comment",
+    "db.Notification.message",
+    "db.Notification.message_html",
+    "db.WebhookLog.request_body",
+    "db.WebhookLog.response_body",
+    "db.APIActivityLog.body",
+    "db.APIActivityLog.response_body",
+    "db.EmailOutbox.encrypted_message",
+    "db.ProjectMemberInvite.message",
+    "db.ProjectMember.comment",
+    "db.WorkspaceMemberInvite.message",
+    "ext.InstanceMaintenanceNotice.message",
+    "ext.UserOpenPGPPolicy.note",
+    "ext.OpenPGPAdminAction.note",
+    "ext.FederatedLinkAuthorization.note",
+    "ext.FederatedLinkAudit.note",
+}
+MUST_SEARCH = {
+    "db.Issue.description_html",
+    "db.Issue.description_json",
+    "db.Issue.description_binary",
+    "db.IssueDescriptionVersion.description_html",
+    "db.IssueDescriptionVersion.description_binary",
+    "db.DraftIssue.description_html",
+    "db.DraftIssue.description_binary",
+    "db.IssueComment.comment_html",
+    "db.IssueComment.comment_json",
+    "db.Description.description_html",
+    "db.Description.description_binary",
+    "db.DescriptionVersion.description_html",
+    "db.DescriptionVersion.description_binary",
+    "db.Page.description_html",
+    "db.Page.description_json",
+    "db.Page.description_binary",
+    "db.PageVersion.description_html",
+    "db.PageVersion.description_binary",
+    "db.Sticky.description_html",
+    "db.Sticky.description",
+    "ext.WorkshopChecklistItem.description",
+}
+
+
+def _searched():
+    return {f"{model._meta.label}.{field.name}" for model, field, _ in reference_columns()}
+
+
+@pytest.mark.unit
+def test_every_description_like_column_is_classified():
+    searched = _searched()
+    unclassified = []
+    for model in apps.get_models():
+        if not model.__module__.startswith("plane.") or model._meta.proxy or not model._meta.managed:
+            continue
+        for field in model._meta.concrete_fields:
+            if not isinstance(field, (models.TextField, models.JSONField, models.BinaryField)):
+                continue
+            label = f"{model._meta.label}.{field.name}"
+            if DESCRIPTION_LIKE.search(field.name) and label not in searched and label not in NOT_REFERENCES:
+                unclassified.append(label)
+    assert not unclassified, f"search these columns or list them in NOT_REFERENCES: {sorted(unclassified)}"
+    assert not NOT_REFERENCES & searched
+
+
+@pytest.mark.unit
+def test_the_search_covers_every_description_table():
+    assert MUST_SEARCH <= _searched()
+
+
+@pytest.mark.unit
+def test_a_table_without_a_workspace_is_scoped_through_its_parent():
+    paths = {
+        f"{model._meta.label}.{field.name}": path for model, field, path in reference_columns() if path is not None
+    }
+    assert paths["ext.WorkshopChecklistItem.description"].name == "template"
+    assert all(path is not False for path in paths.values()), "every searched table reaches a workspace"
 
 
 @pytest.mark.unit
