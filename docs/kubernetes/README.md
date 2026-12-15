@@ -332,11 +332,9 @@ not a rollback target.
 this one; rolling back to it needs no schema change and no change to the
 values, only the images change. `0.9.2-rc.1` adds no background task, so the
 queue need not be drained first. The rollback brings back other people's email
-addresses for a workspace guest's API key in expanded users, intake
-`source_email` and invitations, no own `email` for a guest on the v1 project
-member endpoints, and the proxy's Caddy 2.11.7 built with Go 1.27.4, with
-`golang.org/x/net` v0.62.0, `golang.org/x/crypto` v0.58.0 and
-`golang.org/x/text` v0.43.0 and the advisories the release notes list.
+addresses for a workspace guest's API key in expanded users and intake
+`source_email`, and no own `email` for a guest on the v1 project member
+endpoints.
 Rolling back further, to `0.9.0`, needs no schema change and no change to the
 values either, and only the images change. An all-in-one installation that
 follows the `stable` tag has to name `v0.9.0` to roll back that far, because
@@ -639,13 +637,12 @@ address in any v1 response, at any `expand=` depth and in intake
 `source_email` and invitations, only to an active workspace member above
 guest, and always the caller's own; a workspace guest's API key no longer gets
 other people's addresses, and now gets its own from the project member
-endpoints. Webhook payloads still carry addresses. The `proxy` image's Caddy
-is 2.11.9, built with Go 1.27.5, with `golang.org/x/net` v0.64.0,
-`golang.org/x/crypto` v0.60.0 and `golang.org/x/text` v0.44.0. It refuses an
-upload over `FILE_SIZE_LIMIT` with 413 before reading the body, and a request
-with an invalid host with 400. The `web`, `admin`, `space` and `live` code is
-unchanged. The [release notes](../releases/hangar-v0.9.2-rc.1.md) list the
-changes that v1 API clients see. From a release older than 0.9.1, including
+endpoints. Webhook payloads still carry addresses. The `proxy` image, which
+the chart does not deploy, moves to Caddy 2.11.9 for Compose, Swarm and the
+all-in-one image; on Kubernetes the ingress or gateway applies the upload
+limit. The `web`, `admin`, `space` and `live` code is unchanged. The
+[release notes](../releases/hangar-v0.9.2-rc.1.md) list the changes that v1
+API clients see. From a release older than 0.9.1, including
 0.9.1-rc.1, read the 0.9.1 paragraph below first. Rolling back to 0.9.1 needs
 no schema change, no change to the values and no queue drain;
 [Release identity](#release-identity) lists what the rollback brings back.

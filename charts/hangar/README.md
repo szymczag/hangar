@@ -64,13 +64,12 @@ so upgrade to it from `0.9.1` without stopping the workers. Its `api` image
 returns a person's email address in any v1 API response, at any `expand=`
 depth and in intake `source_email` and invitations, only to workspace members
 above guest, and always the caller's own; webhook payloads still carry
-addresses. Its `proxy` image raises Caddy to 2.11.9, built with Go 1.27.5,
-with `golang.org/x/net` v0.64.0, `golang.org/x/crypto` v0.60.0 and
-`golang.org/x/text` v0.44.0, and refuses an upload over `FILE_SIZE_LIMIT`
-before reading its body. The `web`, `admin`, `space` and `live` code is
-unchanged. Rolling back from `0.9.2-rc.1` to `0.9.1` needs no schema change,
-no values change and no queue drain, and brings back other people's email
-addresses for a guest's API key and Caddy 2.11.7 with its advisories.
+addresses. The `proxy` image, which the chart does not deploy, moves to Caddy
+2.11.9 for Compose, Swarm and the all-in-one image; on Kubernetes the ingress
+or gateway applies the upload limit. The `web`, `admin`, `space` and `live`
+code is unchanged. Rolling back from `0.9.2-rc.1` to `0.9.1` needs no schema
+change, no values change and no queue drain, and brings back other people's
+email addresses for a guest's API key.
 `0.9.1` adds no migration and changes nothing in the chart compared with
 `0.9.0`: its templates, values, schema and Secrets are those of `0.9.0`. It adds
 no background task, so upgrade to it from `0.9.0` or `0.9.1-rc.1` without

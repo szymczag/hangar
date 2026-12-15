@@ -4,12 +4,14 @@
 compared with `0.9.1`.
 
 **Behaviour change: the v1 API returns a person's email address only to
-workspace members above guest and to that person.** In `0.9.1`, the v1 project member endpoints
-already left out `email` for a workspace guest, but other v1 responses still
-carried email addresses: the users that `expand=` adds (such as `assignees`,
-`created_by`, `updated_by`, `actor`, `owned_by`, `members`, `project_lead`,
-`default_assignee` and `user`), an intake work item's `source_email` and
-invitation addresses. Now, in every v1 (`/api/v1/`) response:
+workspace members above guest and to that person.** In `0.9.1`, the v1
+project member endpoints already left out `email` for a workspace guest, but
+other v1 responses still carried email addresses: the users that `expand=`
+adds (such as `assignees`, `created_by`, `updated_by`, `actor`, `owned_by`,
+`members`, `project_lead`, `default_assignee` and `user`) and an intake work
+item's `source_email`. The rule also covers invitation addresses, which the
+v1 API returns only to workspace admins. Now, in every v1 (`/api/v1/`)
+response:
 
 - every field that holds a person's email address, at any `expand=` depth, is
   returned only to a caller who is an active member of the workspace in the
@@ -36,10 +38,11 @@ GHSA-69hv-5jfc-mvmv and GHSA-jf74-f69g-hcj9) and the Go advisories fixed in
 CVE-2026-97050 and CVE-2026-97053). Inside Caddy, `golang.org/x/net` is raised
 to v0.64.0 for CVE-2026-97044 and CVE-2026-97047, and with it
 `golang.org/x/crypto` to v0.60.0 and `golang.org/x/text` to v0.44.0. The Caddy
-advisories concern features the bundled configuration does not use, such as
-FastCGI and client certificates; the Go fixes are in the HTTP server and
-reverse proxy that serve every request. The image build checks the Caddy and
-Go versions and each raised module version.
+advisories concern configurations the bundled Caddyfiles do not have, such as
+FastCGI, client certificates, a host-based `root` or path rules on file
+matches; most of the Go fixes are in the HTTP server and reverse proxy that
+serve every request. The image build checks the Caddy and Go versions and
+each raised module version.
 
 ## Migrations and compatibility
 
@@ -47,13 +50,16 @@ Upgrade notes. Read these before you upgrade from `0.9.1`:
 
 1. **v1 API clients that use a workspace guest's API key no longer get other
    people's email addresses.** An integration that reads `email` from
-   expanded users, `source_email` from intake work items or `email` from
-   invitations with such a key gets the field only for the key's own user.
-   Use a key of a workspace member or admin if the integration needs them,
-   and treat the field as optional. A guest's key now gets its own `email`
-   from the project member endpoints.
-2. **The bundled proxy follows Caddy 2.11.9.** These changes reach requests
-   that pass through it:
+   expanded users or `source_email` from intake work items with such a key
+   gets the field only for the key's own user. Use a key of a workspace
+   member or admin if the integration needs them, and treat the field as
+   optional. A guest's key now gets its own `email` from the project member
+   endpoints.
+2. **The bundled proxy follows Caddy 2.11.8 and 2.11.9.** This applies on
+   Compose, Swarm and the all-in-one image, where the bundled proxy serves
+   requests. The Helm chart does not deploy the proxy; on Kubernetes the
+   ingress or gateway applies the upload limit. These changes reach requests
+   that pass through the bundled proxy:
    - an upload whose `Content-Length` exceeds `FILE_SIZE_LIMIT` is refused with
      413 before its body is read. The limit is the same;
    - a request with an invalid host, such as one made only of dots, gets 400
@@ -165,9 +171,9 @@ in this release's script never refuses an older release, so it does not stand
 in the way of a rollback.
 
 Rolling back brings back other people's email addresses for a workspace
-guest's API key in expanded users, intake `source_email` and invitations, no
-own `email` for a guest on the project member endpoints, and Caddy 2.11.7
-built with Go 1.27.4, with `golang.org/x/net` v0.62.0, `golang.org/x/crypto`
-v0.58.0 and `golang.org/x/text` v0.43.0 and the advisories above. Rolling back
-to `0.9.1-rc.1`, `0.9.0-rc.1` or `0.9.0-rc.2` is not supported, because they
-are superseded.
+guest's API key in expanded users and intake `source_email`, no own `email`
+for a guest on the project member endpoints, and, on Compose, Swarm and the
+all-in-one image, Caddy 2.11.7 built with Go 1.27.4, with `golang.org/x/net`
+v0.62.0, `golang.org/x/crypto` v0.58.0 and `golang.org/x/text` v0.43.0 and the
+advisories above. Rolling back to `0.9.1-rc.1`, `0.9.0-rc.1` or `0.9.0-rc.2`
+is not supported, because they are superseded.
