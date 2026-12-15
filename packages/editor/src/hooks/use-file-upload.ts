@@ -23,7 +23,7 @@ type TUploaderArgs = {
   maxFileSize: number;
   onInvalidFile: (error: EFileError, file: File, message: string) => void;
   onUpload: (url: string, file: File) => void;
-  /** Called when `editorCommand` rejects or returns no url. */
+  /** Called only when `editorCommand` rejects or returns no url, never for an error in `onUpload`. */
   onUploadError: (error: unknown, file: File) => void;
 };
 
@@ -80,15 +80,19 @@ export const useUploader = (args: TUploaderArgs) => {
           );
           reader.readAsDataURL(file);
         }
-        const url = await editorCommand(file);
-
-        if (!url) {
-          throw new Error("Something went wrong while uploading the file.");
+        let url: string | undefined;
+        try {
+          url = await editorCommand(file);
+          if (!url) throw new Error("Something went wrong while uploading the file.");
+        } catch (error) {
+          // Only a failed upload is an upload error; a failure in `onUpload` below is not.
+          console.error("useFileUpload: Error in uploading file", error);
+          onUploadError(error, file);
+          return;
         }
         onUpload(url, file);
       } catch (error) {
-        console.error("useFileUpload: Error in uploading file", error);
-        onUploadError(error, file);
+        console.error("useFileUpload: Error after uploading file", error);
       } finally {
         handleProgressStatus?.(false);
         setIsUploading(false);

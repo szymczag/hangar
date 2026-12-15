@@ -53,10 +53,12 @@ const render = (isSMTPConfigured: boolean, mode: EAuthModes = EAuthModes.SIGN_IN
 };
 
 describe("AuthPasswordForm", () => {
-  it("links to the forgot-password page when SMTP is configured", () => {
+  it("links to the forgot-password page without the email in the URL when SMTP is configured", () => {
     const html = render(true);
-    expect(html).toContain('href="/accounts/forgot-password/?email=ada%40example.com"');
+    expect(html).toContain('href="/accounts/forgot-password/"');
     expect(html).toContain("auth.common.forgot_password");
+    expect(html).not.toContain("ada%40example.com");
+    expect(html).not.toMatch(/href="[^"]*email=/);
   });
 
   it("offers no forgot-password control without SMTP", () => {

@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { observer } from "mobx-react";
-import Link from "next/link";
+import { Link } from "react-router";
 // icons
 import { CloseCircleOutline, HideOutline, InfoOutline, ShowOutline } from "@makeplane/propel/icons";
 // plane imports
@@ -88,8 +88,10 @@ export const AuthPasswordForm = observer(function AuthPasswordForm(props: Props)
     mode === EAuthModes.SIGN_IN
       ? isSMTPConfigured && (
           <div className="mt-1.5 flex w-full">
+            {/* The email goes in router state, not the URL, as in space (FORK.md row 228). */}
             <Link
-              href={`/accounts/forgot-password?email=${encodeURIComponent(email)}`}
+              to="/accounts/forgot-password/"
+              state={{ email }}
               className="w-fit text-caption-md-medium leading-none text-accent-primary"
             >
               {t("auth.common.forgot_password")}

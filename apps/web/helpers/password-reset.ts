@@ -46,3 +46,10 @@ export const clearResetLinkFromAddressBar = (win: Pick<Window, "history" | "loca
   if (address === `${url.pathname}${url.search}${url.hash}`) return;
   win.history.replaceState(win.history.state, "", address);
 };
+
+/** The email the sign-in form handed over in router state, else the `email` query parameter. */
+export const emailFromNavigation = (state: unknown, queryEmail: string | null): string => {
+  const fromState = (state as { email?: unknown } | null)?.email;
+  if (typeof fromState === "string" && fromState) return fromState;
+  return queryEmail ?? "";
+};

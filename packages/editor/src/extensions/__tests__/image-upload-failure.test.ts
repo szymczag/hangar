@@ -5,6 +5,7 @@
  */
 
 import { Extension } from "@tiptap/core";
+import { closeHistory } from "@tiptap/pm/history";
 import { Editor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
 import { act, createElement } from "react";
@@ -128,5 +129,32 @@ describe("image upload in the editor", () => {
 
     expect(onUploadError).not.toHaveBeenCalled();
     expect(imageNodes()).toEqual([{ src: "asset-1", status: "uploaded" }]);
+  });
+
+  it("keeps the removal out of the undo history, so undo brings back no empty placeholder", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const pending: { reject?: (error: Error) => void } = {};
+    const upload = () =>
+      new Promise<string>((_resolve, reject) => {
+        pending.reject = reject;
+      });
+
+    await mountAndDrop(upload, vi.fn());
+    expect(imageNodes()).toEqual([{ src: null, status: "uploading" }]);
+    // The upload takes a while, as a real one does: the removal is not grouped with the insert.
+    editor!.view.dispatch(closeHistory(editor!.state.tr));
+    pending.reject?.(new Error("Asset upload failed."));
+    await settle();
+    expect(imageNodes()).toEqual([]);
+
+    // Undo everything there is to undo; no step may restore an empty placeholder.
+    const emptyPlaceholdersAfterEachUndo: number[] = [];
+    await act(async () => {
+      for (let step = 0; step < 5; step++) {
+        editor!.commands.undo();
+        emptyPlaceholdersAfterEachUndo.push(imageNodes().filter((image) => !image.src).length);
+      }
+    });
+    expect(emptyPlaceholdersAfterEachUndo).toEqual([0, 0, 0, 0, 0]);
   });
 });

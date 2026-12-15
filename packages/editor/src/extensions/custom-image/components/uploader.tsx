@@ -122,7 +122,8 @@ export function CustomImageUploader(props: CustomImageUploaderProps) {
       const pos = getPos();
       const currentNode = pos === undefined || editor.isDestroyed ? null : editor.state.doc.nodeAt(pos);
       if (pos !== undefined && currentNode?.type.name === node.type.name && currentNode.attrs.id === imageEntityId) {
-        editor.view.dispatch(editor.state.tr.delete(pos, pos + currentNode.nodeSize));
+        // Out of the undo history: undo must not bring back an empty placeholder.
+        editor.view.dispatch(editor.state.tr.delete(pos, pos + currentNode.nodeSize).setMeta("addToHistory", false));
       }
       extension.options.onImageUploadError?.(error);
     },
