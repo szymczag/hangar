@@ -58,11 +58,17 @@ LOGGING = {
             "fmt": "%(levelname)s %(asctime)s %(module)s %(name)s %(message)s",
         },
     },
+    # Fork (see FORK.md): database errors are logged by type and object names;
+    # their message and DETAIL quote row values (plane/utils/db_error_redaction.py).
+    "filters": {
+        "redact_database_errors": {"()": "plane.utils.db_error_redaction.RedactDatabaseErrorFilter"},
+    },
     "handlers": {
         "console": {
             "level": "DEBUG",
             "class": "logging.StreamHandler",
             "formatter": "json",
+            "filters": ["redact_database_errors"],
         }
     },
     "loggers": {

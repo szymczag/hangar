@@ -17,6 +17,7 @@ from opentelemetry.sdk.resources import Resource
 
 # Module imports
 from plane.utils.otlp_endpoints import get_otlp_metric_export_configuration
+from plane.utils.db_error_redaction import loggable_error
 from plane.license.models import Instance
 from plane.db.models import (
     User,
@@ -359,7 +360,7 @@ def _collect_and_push_metrics() -> None:
             logger.warning("Metrics flush timed out; some metrics may not have been exported")
 
     except Exception as e:
-        logger.exception(f"Error pushing metrics to OTEL collector: {e}")
+        logger.exception(f"Error pushing metrics to OTEL collector: {loggable_error(e)}")
         # Don't re-raise: allow task to complete gracefully so it retries on next scheduled run
     finally:
         # Shutdown the provider to clean up resources
@@ -379,4 +380,4 @@ def push_instance_metrics():
         _collect_and_push_metrics()
         logger.debug("Completed push_instance_metrics task")
     except Exception as e:
-        logger.exception(f"Failed to push instance metrics: {e}")
+        logger.exception(f"Failed to push instance metrics: {loggable_error(e)}")

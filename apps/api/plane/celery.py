@@ -15,6 +15,7 @@ from celery.schedules import crontab, schedule
 
 # Module imports
 from plane.settings.redis import redis_instance
+from plane.utils.db_error_redaction import RedactDatabaseErrorFilter
 from plane.utils.logging import RedactTaskArgumentsFilter, install_consumer_redaction
 
 # Set the default Django settings module for the 'celery' program.
@@ -196,6 +197,8 @@ def _json_handler():
     # Fork (see FORK.md): task arguments carry reset tokens, sign-in codes and
     # join tokens; the JSON formatter would print them with every task line.
     handler.addFilter(RedactTaskArgumentsFilter())
+    # Database errors are logged by type and object names, not row values.
+    handler.addFilter(RedactDatabaseErrorFilter())
     return handler
 
 

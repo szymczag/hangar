@@ -13,6 +13,7 @@ import logging
 from typing import Any, Dict, Tuple
 
 from .converters import LegacyToRichFiltersConverter
+from plane.utils.db_error_redaction import loggable_error
 
 
 logger = logging.getLogger("plane.api.filters.migration")
@@ -52,7 +53,7 @@ def migrate_single_model_filters(
                 updated_records.append(record)
 
         except Exception as e:
-            logger.warning(f"Failed to convert filters for {model_name} ID {record.id}: {str(e)}")
+            logger.warning(f"Failed to convert filters for {model_name} ID {record.id}: {loggable_error(e)}")
             conversion_errors += 1
             continue
 
@@ -94,7 +95,7 @@ def migrate_models_filters_to_rich_filters(
             total_errors += error_count
 
         except Exception as e:
-            logger.error(f"Failed to migrate {model_name}: {str(e)}")
+            logger.error(f"Failed to migrate {model_name}: {loggable_error(e)}")
             results[model_name] = (0, 1)
             total_errors += 1
             continue
@@ -129,7 +130,7 @@ def clear_models_rich_filters(models_to_clear: Dict[str, Any]) -> Dict[str, int]
             logger.info(f"Cleared rich_filters for {updated_count} {model_name} records")
 
         except Exception as e:
-            logger.error(f"Failed to clear rich_filters for {model_name}: {str(e)}")
+            logger.error(f"Failed to clear rich_filters for {model_name}: {loggable_error(e)}")
             results[model_name] = 0
             continue
 

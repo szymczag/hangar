@@ -306,7 +306,7 @@ Below are the most import keys you must refer to. _<span style="color: #fcba03">
 > an existing data volume when `plane-db` restarts. Keep both options if you
 > edit that command. An external database needs the same two settings in its
 > server configuration (`postgresql.conf`, the managed service's parameters, or
-> `ALTER SYSTEM SET` followed by `SELECT pg_reload_conf()`).
+> `ALTER SYSTEM SET` followed by `SELECT pg_reload_conf()`). To debug a database error, operators may lift `log_min_error_statement` and `log_error_verbosity` temporarily, then restore `panic` and `terse`.
 
 There are many other settings you can play with. We suggest you also set up email (SMTP) so you can invite your teammates onto the platform. SMTP is not set in `plane.env`: configure it in the instance admin at `/god-mode` → Email after you start the services.
 

@@ -37,7 +37,8 @@ You must provide these environment variables:
   failed statements without their text or row values, which can hold a password
   hash or personal data: `log_min_error_statement = panic` and
   `log_error_verbosity = terse` in `postgresql.conf`, the managed service's
-  parameters, or `ALTER SYSTEM SET` followed by `SELECT pg_reload_conf()`
+  parameters, or `ALTER SYSTEM SET` followed by `SELECT pg_reload_conf()`.
+  To debug a database error, operators may lift `log_min_error_statement` and `log_error_verbosity` temporarily, then restore `panic` and `terse`
 - `REDIS_URL`: Redis connection string
 - `AMQP_URL`: RabbitMQ connection string
 

@@ -283,7 +283,7 @@ personal data. Hangar's database must therefore log errors without them:
 | `log_error_verbosity`     | `terse` | `DETAIL`, `HINT`, `QUERY` and `CONTEXT` lines are omitted |
 
 The error message itself, including the name of a violated constraint, is still
-logged.
+logged. To debug a database error, operators may lift `log_min_error_statement` and `log_error_verbosity` temporarily, then restore `panic` and `terse`.
 
 - **Evaluation profile.** The bundled PostgreSQL starts with both settings as
   server command-line options (`evaluation-postgresql.args` in the chart
@@ -300,7 +300,9 @@ logged.
 
 Sign-in and sign-out also write only their own columns of the user row, never
 the password column, so a failed sign-in write cannot carry the password hash
-in its statement.
+in its statement. The API and worker logs name a database error only by its
+type and the constraint, table and column it concerns, with the stack frames;
+its message and `DETAIL` line, which quote row values, are not logged.
 
 ## Background tasks across an upgrade
 

@@ -44,6 +44,7 @@ from plane.db.models import (
     BotTypeEnum,
 )
 from plane.ext.services import ensure_project_system_types, project_default_issue_type
+from plane.utils.db_error_redaction import loggable_error
 
 logger = logging.getLogger("plane.worker")
 
@@ -573,5 +574,5 @@ def workspace_seed(workspace_id: uuid.UUID) -> None:
         logger.info(f"Task: workspace_seed_task -> Workspace {workspace_id} seeded successfully")
         return
     except Exception as e:
-        logger.error(f"Task: workspace_seed_task -> Failed to seed workspace {workspace_id}: {str(e)}")
+        logger.error(f"Task: workspace_seed_task -> Failed to seed workspace {workspace_id}: {loggable_error(e)}")
         raise e
