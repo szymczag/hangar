@@ -45,6 +45,7 @@ from plane.app.views.asset.v2 import (
     WorkspaceAssetDownloadEndpoint,
     WorkspaceFileAssetEndpoint,
 )
+from plane.app.views.exporter.base import ExportIssuesEndpoint
 from plane.app.views.issue.attachment import IssueAttachmentEndpoint, IssueAttachmentV2Endpoint
 from plane.app.views.page.base import PageDuplicateEndpoint
 from plane.db.models import (
@@ -75,7 +76,8 @@ from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
 
 setup_instance = _google_auth.setup_instance
 
-# Every view that creates a FileAsset row (or a presigned upload for one) on POST.
+# Every view whose POST stores a file: a FileAsset row, a presigned upload for
+# one, or (the work item export) the export file its background job writes.
 CREATE_ENDPOINTS = [
     UserAssetsV2Endpoint,
     WorkspaceFileAssetEndpoint,
@@ -92,6 +94,7 @@ CREATE_ENDPOINTS = [
     EntityAssetEndpoint,
     InstanceLogoEndpoint,
     PageDuplicateEndpoint,
+    ExportIssuesEndpoint,
 ]
 
 # POST views that create nothing: restoring and binding existing assets.
@@ -234,6 +237,7 @@ def _create_requests(setup):
             user,
             f"/api/workspaces/{slug}/projects/{project_id}/pages/{_page(setup, [uuid4()]).id}/duplicate/",
         ),
+        ("work item export", session, user, f"/api/workspaces/{slug}/export-issues/"),
     ]
 
 
@@ -648,6 +652,14 @@ SERVER_SIDE_COPY_ALLOWLIST = {
     "plane.authentication.views.space.magic.MagicSignInSpaceEndpoint",
     "plane.authentication.views.space.magic.MagicSignUpSpaceEndpoint",
     "plane.ext.auth.views.saml.SAMLCallbackEndpoint",
+    # The Todoist import Execute step stores the CSV source through
+    # upload_import_source (the Preview step parses it and stores nothing). It
+    # goes to the private imports bucket, never a FileAsset, after the CSV
+    # extension, content type and 5 MiB checks. Workspace administrators only,
+    # limited per user and per workspace (TODOIST_IMPORT_EXECUTE_*_RATE, 3/hour
+    # and 10/hour), one active import per user and
+    # TODOIST_IMPORT_MAX_ACTIVE_SOURCE_BYTES_PER_WORKSPACE of active sources.
+    "plane.ext.views.import_job.TodoistImportEndpoint",
 }
 
 # What stores a file. Callees are resolved to the objects themselves rather than
@@ -679,23 +691,22 @@ QUERYSET_CHAIN = {
 INSTANCE_CALLS = {"get", "first", "last", "earliest", "latest", "create"}
 SCAN_DEPTH = 16
 
-# Raw boto3 object writes (`put_object`, `upload_fileobj`) bypass S3Storage, so
-# the scan does not see them by method name. Only these modules may make one;
-# none stores a FileAsset or an upload the budget is for.
+# Raw boto3 object writes (`put_object`, `upload_fileobj`) bypass S3Storage.
+# The scan counts them by method name, and only these modules may make one.
 RAW_OBJECT_WRITE_MODULES = {
     # S3Storage.upload_file wraps upload_fileobj; the scan matches upload_file.
     "settings/storage.py",
     # The Todoist import source, in the private imports bucket and never a
-    # FileAsset. Reached from the routed TodoistImportPreviewEndpoint POST, which
-    # is limited per user and per workspace (TODOIST_IMPORT_PREVIEW_*_RATE) and
-    # by TODOIST_IMPORT_MAX_ACTIVE_SOURCE_BYTES_PER_WORKSPACE.
+    # FileAsset. Reached from the routed TodoistImportEndpoint (Execute) POST;
+    # see SERVER_SIDE_COPY_ALLOWLIST.
     "ext/utils/import_storage.py",
-    # The server-generated export file, written by a Celery task, not by a
-    # caller's upload.
+    # The server-generated export file, written by a Celery task the routed
+    # ExportIssuesEndpoint POST queues.
     "bgtasks/export_task.py",
     # A management command's permission probe; not routed.
     "db/management/commands/update_bucket.py",
 }
+# A raw write stores an object wherever the scan reaches it, like STORAGE_CALLS.
 RAW_OBJECT_WRITES = {"put_object", "upload_fileobj"}
 
 # A create-like call on an object the scan cannot resolve counts as storing.
@@ -741,10 +752,18 @@ class _SuperOf:
 
 
 def _storing_functions():
+    from plane.bgtasks.export_task import upload_to_s3
+    from plane.ext.utils.import_storage import ImportSourceStorage, upload_import_source
     from plane.utils.file_asset_copy import duplicate_file_asset
     from plane.utils.file_asset_upload import save_validated_multipart_asset
 
-    return [save_validated_multipart_asset, duplicate_file_asset]
+    return [
+        save_validated_multipart_asset,
+        duplicate_file_asset,
+        upload_import_source,
+        ImportSourceStorage.upload,
+        upload_to_s3,
+    ]
 
 
 @functools.lru_cache(maxsize=1)
@@ -895,7 +914,7 @@ def _call_stores(call, owner, namespace):
     if not chain:
         return None
     name = chain[-1][0]
-    if name in STORAGE_CALLS:
+    if name in STORAGE_CALLS or name in RAW_OBJECT_WRITES:
         return "stores"
     for callee in _resolve(chain, namespace, owner):
         if callee is UNKNOWN:
@@ -1303,6 +1322,13 @@ class TestEveryRoutedStoringViewIsThrottled:
             "Workspace.objects.get(slug='x').assets.create(asset='x')",
             "save_validated_multipart_asset(request)",
             "_AssetSerializer(data=d).save()",
+            # Stores outside FileAsset: the import source and the export file.
+            "upload_import_source(content, key)",
+            "ImportSourceStorage().upload(content, key)",
+            "upload_to_s3(zip_file, workspace_id, token, slug)",
+            # A raw boto3 write, whatever the client is called.
+            "client.upload_fileobj(data, bucket, key)",
+            "self.s3_client.put_object(Bucket=bucket, Key=key, Body=data)",
         ],
     )
     def test_the_scan_recognises_each_storing_call(self, source):
@@ -1338,10 +1364,15 @@ class TestEveryRoutedStoringViewIsThrottled:
 
     @staticmethod
     def _verdicts(source):
+        from plane.bgtasks.export_task import upload_to_s3
         from plane.db.models import Workspace
+        from plane.ext.utils.import_storage import ImportSourceStorage, upload_import_source
         from plane.utils.file_asset_upload import save_validated_multipart_asset
 
         namespace = {
+            "ImportSourceStorage": ImportSourceStorage,
+            "upload_import_source": upload_import_source,
+            "upload_to_s3": upload_to_s3,
             "FileAsset": FileAsset,
             "AliasedAsset": AliasedAsset,
             "S3Storage": S3Storage,
@@ -1352,6 +1383,18 @@ class TestEveryRoutedStoringViewIsThrottled:
         }
         calls = [node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Call)]
         return {_call_stores(node, None, namespace) for node in calls} - {None}
+
+    def test_the_scan_reaches_the_import_source_and_export_stores(self):
+        """The Execute step stores the Todoist source; Preview stores nothing."""
+        from plane.app.views.exporter.base import ExportIssuesEndpoint
+        from plane.ext.views.import_job import TodoistImportEndpoint, TodoistImportPreviewEndpoint
+
+        assert _scan(TodoistImportEndpoint).stores == [
+            ("plane.ext.views.import_job.TodoistImportEndpoint", "upload_import_source")
+        ]
+        assert not _scan(TodoistImportPreviewEndpoint)
+        # Through the Celery task the view queues.
+        assert [callee for _, callee in _scan(ExportIssuesEndpoint).stores] == ["upload_to_s3"]
 
     def test_the_scan_follows_self_model_helpers_and_bases(self):
         class Base:

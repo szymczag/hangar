@@ -10,13 +10,16 @@ from plane.app.permissions import allow_permission, ROLE
 from plane.app.serializers import ExporterHistorySerializer
 from plane.bgtasks.export_task import issue_export_task
 from plane.db.models import ExporterHistory, Project, Workspace
+from plane.throttles.asset import AssetUploadThrottleMixin
 from plane.utils.order_queryset import EXPORTER_HISTORY_ORDER_BY_ALLOWLIST, sanitize_order_by
 
 # Module imports
 from .. import BaseAPIView
 
 
-class ExportIssuesEndpoint(BaseAPIView):
+# Fork (see FORK.md row 240): each export stores a file, so its POST spends the
+# per-user upload budget like every other route that stores one.
+class ExportIssuesEndpoint(AssetUploadThrottleMixin, BaseAPIView):
     model = ExporterHistory
     serializer_class = ExporterHistorySerializer
 
