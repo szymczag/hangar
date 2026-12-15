@@ -17,7 +17,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 # Module imports
-from plane.app.permissions import ROLE, allow_permission
+from plane.app.permissions import ROLE, allow_permission, guest_visible_issues_q
 from plane.app.serializers import IssueCreateSerializer, IssueSerializer
 from plane.app.views import (
     IssueActivityEndpoint,
@@ -284,7 +284,8 @@ class EpicPaginatedViewSet(IssuePaginatedViewSet):
             )
             .annotate(
                 sub_issues_count=Subquery(
-                    Issue.issue_objects.filter(parent=OuterRef("id"))
+                    Issue.issue_objects.filter(parent=OuterRef("id"), project_id=OuterRef("project_id"))
+                    .filter(guest_visible_issues_q(self.request.user.id))
                     .values("parent")
                     .annotate(count=Count("id"))
                     .values("count")

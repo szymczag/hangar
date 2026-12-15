@@ -34,7 +34,7 @@ from plane.api.serializers import (
     CycleUpdateSerializer,
     IssueSerializer,
 )
-from plane.app.permissions import ProjectAdminPermission, ProjectEntityPermission
+from plane.app.permissions import ProjectAdminPermission, ProjectEntityPermission, guest_visible_issues_q
 from plane.bgtasks.issue_activities_task import issue_activity
 from plane.db.models import (
     Cycle,
@@ -853,7 +853,10 @@ class CycleIssueListCreateAPIEndpoint(BaseAPIView):
     def get_queryset(self):
         return (
             CycleIssue.objects.annotate(
-                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("issue_id"))
+                sub_issues_count=Issue.issue_objects.filter(
+                    parent=OuterRef("issue_id"), project_id=OuterRef("project_id")
+                )
+                .filter(guest_visible_issues_q(self.request.user.id))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")
@@ -900,7 +903,8 @@ class CycleIssueListCreateAPIEndpoint(BaseAPIView):
         issues = (
             Issue.issue_objects.filter(issue_cycle__cycle_id=cycle_id, issue_cycle__deleted_at__isnull=True)
             .annotate(
-                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"), project_id=OuterRef("project_id"))
+                .filter(guest_visible_issues_q(self.request.user.id))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")
@@ -1088,7 +1092,10 @@ class CycleIssueDetailAPIEndpoint(BaseAPIView):
     def get_queryset(self):
         return (
             CycleIssue.objects.annotate(
-                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("issue_id"))
+                sub_issues_count=Issue.issue_objects.filter(
+                    parent=OuterRef("issue_id"), project_id=OuterRef("project_id")
+                )
+                .filter(guest_visible_issues_q(self.request.user.id))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")

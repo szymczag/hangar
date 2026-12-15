@@ -19,5 +19,5 @@ from .project import (
     ProjectLitePermission,
     ProjectAdminPermission,
 )
-from .base import allow_permission, issue_hidden_from_guest, issue_hidden_from_user, ROLE
+from .base import allow_permission, guest_visible_issues_q, issue_hidden_from_guest, issue_hidden_from_user, ROLE
 from .page import ProjectPagePermission

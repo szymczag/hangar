@@ -7,9 +7,26 @@ import uuid
 from datetime import timedelta
 
 from django.utils import timezone
+from django.utils.dateparse import parse_date, parse_datetime
+from rest_framework.exceptions import ValidationError
 
 # The date from pattern
-pattern = re.compile(r"\d+_(weeks|months)$")
+pattern = re.compile(r"\d{1,4}_(weeks|months)$")
+
+# Fork (see FORK.md row 241): the largest N in an "N_weeks" or "N_months" date
+# filter. A larger N, or a date that does not parse, is a 400, not an overflow.
+MAX_RELATIVE_DATE_UNITS = 1000
+
+
+def _checked_date(value):
+    """The value, when it is a valid date or date-time; otherwise a 400."""
+    try:
+        parsed = parse_date(value) or parse_datetime(value)
+    except ValueError:
+        parsed = None
+    if parsed is None:
+        raise ValidationError({"error": f"Invalid date filter value: {value[:40]}"})
+    return value
 
 
 # check the valid uuids
@@ -64,6 +81,10 @@ def date_filter(issue_filter, date_term, queries):
                 if match:
                     if len(date_query) == 3:
                         digit, term = date_query[0].split("_")
+                        if int(digit) > MAX_RELATIVE_DATE_UNITS:
+                            raise ValidationError(
+                                {"error": f"A relative date filter is at most {MAX_RELATIVE_DATE_UNITS} {term}."}
+                            )
                         string_date_filter(
                             issue_filter=issue_filter,
                             duration=int(digit),
@@ -74,9 +95,9 @@ def date_filter(issue_filter, date_term, queries):
                         )
                 else:
                     if "after" in date_query:
-                        issue_filter[f"{date_term}__gte"] = date_query[0]
+                        issue_filter[f"{date_term}__gte"] = _checked_date(date_query[0])
                     else:
-                        issue_filter[f"{date_term}__lte"] = date_query[0]
+                        issue_filter[f"{date_term}__lte"] = _checked_date(date_query[0])
             else:
                 issue_filter[f"{date_term}__contains"] = date_query[0]
 

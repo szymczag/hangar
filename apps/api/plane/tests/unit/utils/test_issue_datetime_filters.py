@@ -103,3 +103,24 @@ class TestUpdatedAtFilter:
 
     def test_range_includes_the_final_day(self, project, issues):
         assert _filter(project, {"updated_at__range": "2026-07-28,2026-07-30"}) == {"midday", "old"}
+
+
+MALFORMED_RANGES = [
+    "2026-07-30",
+    "2026-07-28,2026-07-29,2026-07-30",
+    "",
+    "2026-07-28,",
+    ",2026-07-30",
+]
+
+
+@pytest.mark.unit
+class TestMalformedRange:
+    """A range is exactly two dates; anything else is invalid, never a partial range."""
+
+    @pytest.mark.parametrize("field", ["created_at__range", "updated_at__range"])
+    @pytest.mark.parametrize("value", MALFORMED_RANGES)
+    def test_wrong_number_of_parts_is_invalid(self, project, field, value):
+        fs = IssueFilterSet(data={field: value}, queryset=Issue.objects.filter(project=project))
+        assert not fs.is_valid()
+        assert field in fs.errors
