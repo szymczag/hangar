@@ -11,7 +11,7 @@ from django.utils.dateparse import parse_date, parse_datetime
 from rest_framework.exceptions import ValidationError
 
 # The date from pattern
-pattern = re.compile(r"\d+_(weeks|months)$")
+pattern = re.compile(r"\d{1,4}_(weeks|months)$")
 
 # Fork (see FORK.md row 241): the largest N in an "N_weeks" or "N_months" date
 # filter. A larger N, or a date that does not parse, is a 400, not an overflow.

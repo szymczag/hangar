@@ -61,6 +61,10 @@ class TestDateRangeFilter:
             # The JSON list form with the wrong number of dates.
             ["2026-07-28"],
             ["2026-07-28", "2026-07-29", "2026-07-30"],
+            # Two items, but one holds a comma: not two bounds.
+            ["2026-07-28,2026-07-29", "2026-07-30"],
+            ["2026-07-28", "2026-07-29,2026-07-30"],
+            [],
         ],
     )
     def test_invalid_dates_and_lists_are_400(self, session_client, workspace, project, field, value):
@@ -83,6 +87,8 @@ class TestDateRangeFilter:
             "99999999999_weeks;after;fromnow",
             "99999999999_months;before;ago",
             "1001_weeks;after;fromnow",
+            # Past the integer conversion limit: no longer a relative date, and not a date.
+            "9" * 5000 + "_weeks;after;fromnow",
             "2026-02-30;after",
             "not-a-date;before",
         ],

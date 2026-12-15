@@ -262,8 +262,16 @@ class ComplexFilterBackend(filters.BaseFilterBackend):
         for key, value in processed_conditions.items():
             # Default serialization to string; QueryDict expects strings
             if isinstance(value, list) and key.endswith("__range"):
-                # Fork (see FORK.md row 241): a range is one comma-separated
-                # value, so ["a", "b"] means "a,b"; any other length is a 400.
+                # Fork (see FORK.md row 241): a range list is exactly two
+                # bounds, neither holding a comma; it means "a,b".
+                if len(value) != 2 or any("," in str(v) for v in value):
+                    raise DRFValidationError(
+                        {
+                            "message": "Invalid filter parameters",
+                            "code": "invalid_filterset",
+                            "errors": {key: ["A range takes exactly two values."]},
+                        }
+                    )
                 qd[key] = ",".join(str(v) for v in value)
             elif isinstance(value, list):
                 # Repeat key for list values (e.g., __in)

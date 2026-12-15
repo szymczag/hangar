@@ -9,7 +9,9 @@ children through ``parent=OuterRef(...)``, must count only the children the
 caller may see: it filters with ``guest_visible_issues_q`` and counts only
 children in the parent's own project (``project_id=OuterRef(...)``), so the
 count matches the sub-work item list. The public board (``plane/space``) has no
-guest and shows a published project to everyone; its two sites are named here.
+guest and shows a published project to everyone; its two sites are named here
+and are exempt from the guest filter only: they still count only children in
+the parent's own project.
 """
 
 import ast
@@ -19,7 +21,8 @@ import pytest
 
 PLANE = pathlib.Path(__file__).resolve().parents[3]
 
-# "<module>:<enclosing function>" of the public-board counts.
+# "<module>:<enclosing function>" of the public-board counts, exempt from the
+# guest filter only.
 PUBLIC_BOARD_SITES = {
     "space/views/intake.py:list",
     "space/views/issue.py:get",
@@ -37,7 +40,8 @@ def _counts_children(value):
     return False
 
 
-def _applies_guest_rule(value):
+def _rules(value):
+    """(applies the guest filter, scopes to the parent's project) for one count."""
     guest_rule = project_scope = False
     for node in ast.walk(value):
         if isinstance(node, ast.Call):
@@ -48,11 +52,15 @@ def _applies_guest_rule(value):
                     callee = keyword.value.func
                     if isinstance(callee, ast.Name) and callee.id == "OuterRef":
                         project_scope = True
-    return guest_rule and project_scope
+    return guest_rule, project_scope
+
+
+def _applies_guest_rule(value):
+    return all(_rules(value))
 
 
 def _child_count_sites():
-    """(site, keyword, applies the rule) for every child count in application code."""
+    """(site, keyword, guest filter, project scope) for every child count in application code."""
     sites = []
     for path in sorted(PLANE.rglob("*.py")):
         if "tests" in path.parts or "migrations" in path.parts:
@@ -69,7 +77,7 @@ def _child_count_sites():
                     if keyword.arg == "sub_issues_count" or (
                         keyword.arg not in ("parent", "parent_id") and _counts_children(keyword.value)
                     ):
-                        sites.append((f"{module}:{function.name}", keyword.arg, _applies_guest_rule(keyword.value)))
+                        sites.append((f"{module}:{function.name}", keyword.arg, *_rules(keyword.value)))
     return sites
 
 
@@ -79,13 +87,20 @@ class TestEveryChildCountAppliesTheGuestRule:
         sites = _child_count_sites()
         # The app issue list, the sub-work item list and the two public-board sites at least.
         assert len(sites) >= 30
-        assert PUBLIC_BOARD_SITES <= {site for site, _, _ in sites}
+        assert PUBLIC_BOARD_SITES <= {site for site, _, _, _ in sites}
 
-    def test_every_count_outside_the_public_board_applies_it(self):
-        unscoped = sorted(
+    def test_every_count_outside_the_public_board_applies_the_guest_filter(self):
+        unfiltered = sorted(
             f"{site} ({keyword})"
-            for site, keyword, scoped in _child_count_sites()
-            if not scoped and site not in PUBLIC_BOARD_SITES
+            for site, keyword, guest_rule, _ in _child_count_sites()
+            if not guest_rule and site not in PUBLIC_BOARD_SITES
+        )
+        assert unfiltered == []
+
+    def test_every_count_counts_only_the_parents_own_project(self):
+        """The public board included: its exemption is from the guest filter only."""
+        unscoped = sorted(
+            f"{site} ({keyword})" for site, keyword, _, project_scope in _child_count_sites() if not project_scope
         )
         assert unscoped == []
 

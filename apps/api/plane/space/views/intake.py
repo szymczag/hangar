@@ -84,7 +84,7 @@ class IntakeIssuePublicViewSet(BaseViewSet):
             .prefetch_related("labels")
             .order_by("issue_intake__snoozed_till", "issue_intake__status")
             .annotate(
-                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"), project_id=OuterRef("project_id"))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")
