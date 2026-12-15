@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.1-rc.1",
+  version: "0.9.1",
   highlights: [
     "Restricted guests see only the sub-work items they created.",
     "Project search and the v1 project endpoints count only active memberships, and show public projects only to workspace members above guest.",
