@@ -24,6 +24,14 @@
       "click_to_upload": "Click to upload attachment"
     }
   },
+  "imageComponent": {
+    "errors": {
+      "upload_failed": {
+        "title": "Image not uploaded",
+        "description": "The image could not be uploaded. Try again."
+      }
+    }
+  },
   "externalEmbedComponent": {
     "block_menu": {
       "convert_to_embed": "Convert to Embed",
