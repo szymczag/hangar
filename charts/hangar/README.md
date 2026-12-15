@@ -7,8 +7,10 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.9.2` (`appVersion: v0.9.2`). The release
-candidate `0.9.2-rc.1` is superseded by it, and so are the release candidates
+The latest stable chart is `0.9.2` (`appVersion: v0.9.2`). Release candidate
+`0.9.3-rc.1` is also published; Helm installs it only when you name its
+version. The release candidate `0.9.2-rc.1` is superseded by `0.9.2`, and so
+are the release candidates
 `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`, `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`,
 `0.5.0-rc.1`, `0.4.0-rc.1`, `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`,
 `0.3.0-rc.1`, `0.3.0-rc.2`, `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do
@@ -55,7 +57,26 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.2`. It adds no migration and changes nothing in the chart compared with
+Use `0.9.2`, or name `0.9.3-rc.1` to test the release candidate. The
+candidate adds no migration. Its chart changes one value:
+`evaluation-postgresql.args` starts the evaluation PostgreSQL with
+`log_min_error_statement=panic` and `log_error_verbosity=terse`, so a failed
+statement is logged without its text or row values; keep both if you override
+that value, and set them on the production profile's external database. Its
+templates, schema and Secrets are those of `0.9.2`, and it sets neither
+`UNBOUND_IMAGE_SWEEP` nor `ISSUE_EXPORT_RATE_LIMIT`, so the new unbound-image
+sweep runs in `dry-run`, which only logs, and each user may start 10 work item
+exports an hour. It adds one scheduled task without arguments, which a `0.9.2`
+worker discards, so upgrade to it from `0.9.2` without stopping the workers.
+Its `api` image stores export files privately, logs database errors without
+row values, saves only the sign-in columns of the user row, counts only the
+sub-work items the caller can list and answers 400 to malformed date filters;
+its `web`, `space` and `admin` images carry the upload and message fixes. The
+`live` and `proxy` code is unchanged. Rolling back from `0.9.3-rc.1` to
+`0.9.2` needs no schema change, no values change and no queue drain; it drops
+the PostgreSQL options and brings back public-read export files on path-style
+object storage and database error details in the logs.
+`0.9.2` adds no migration and changes nothing in the chart compared with
 `0.9.1`: its templates, values, schema and Secrets are those of `0.9.1`. It adds
 no background task, so upgrade to it from `0.9.1` or `0.9.2-rc.1` without
 stopping the workers. Its `api` image

@@ -11,9 +11,12 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.2",
+  version: "0.9.3-rc.1",
   highlights: [
-    "Behaviour change: the v1 API returns a person's email address only to workspace members above guest and to that person.",
+    "Work item export files are private, and exports have their own rate limit.",
+    "Database errors are logged without the values of the rows they concern.",
+    "Behaviour change: sub-work item counts include only the sub-work items the caller can list.",
+    "A daily sweep of unused description images only logs until it is switched on.",
   ],
   upstream: {
     version: "1.4.3",
