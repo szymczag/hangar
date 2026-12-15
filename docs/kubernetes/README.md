@@ -272,6 +272,37 @@ the client identity; behind a proxy that appends to a client-supplied header, a
 client can then change its throttle identity by sending its own `X-Forwarded-For`. See the
 [configuration reference](configuration.md#client-ip-for-rate-limits).
 
+## Database error logging
+
+PostgreSQL logs a failed statement with its text and, for a constraint
+violation, the values of the rejected row. Either can hold a password hash or
+personal data. Hangar's database must therefore log errors without them:
+
+| Setting                   | Value   | Effect                                                    |
+| ------------------------- | ------- | --------------------------------------------------------- |
+| `log_min_error_statement` | `panic` | The text of a failed statement is not logged              |
+| `log_error_verbosity`     | `terse` | `DETAIL`, `HINT`, `QUERY` and `CONTEXT` lines are omitted |
+
+The error message itself, including the name of a violated constraint, is still
+logged.
+
+- **Evaluation profile.** The bundled PostgreSQL starts with both settings as
+  server command-line options (`evaluation-postgresql.args` in the chart
+  values). Command-line options take precedence over `postgresql.conf` and
+  `ALTER SYSTEM`, so the settings apply to new installations and to existing
+  volumes after `helm upgrade` restarts the PostgreSQL pod. Removing them from
+  the values restores the PostgreSQL defaults (`error` and `default`).
+- **Production profile.** The chart deploys no PostgreSQL. Set both values in
+  the server configuration of the external database: `postgresql.conf`, the
+  managed service's parameter group or flags, or `ALTER SYSTEM SET` followed by
+  `SELECT pg_reload_conf()`. Both are superuser settings and take effect on
+  reload. See
+  [Provision external services](production-install.md#2-provision-external-services).
+
+Sign-in and sign-out also write only their own columns of the user row, never
+the password column, so a failed sign-in write cannot carry the password hash
+in its statement.
+
 ## Background tasks across an upgrade
 
 When a release's API enqueues a background task that the previous release's

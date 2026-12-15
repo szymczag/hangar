@@ -33,7 +33,11 @@ You must provide these environment variables:
 #### Core Configuration
 
 - `DOMAIN_NAME`: Your domain name or IP address, with `:port` when the instance is published on a port other than 80 or 443 (e.g. `hangar.example.com:8443`), so `WEB_URL`, redirects and allowed origins keep the port
-- `DATABASE_URL`: PostgreSQL connection string
+- `DATABASE_URL`: PostgreSQL connection string. Configure that server to log
+  failed statements without their text or row values, which can hold a password
+  hash or personal data: `log_min_error_statement = panic` and
+  `log_error_verbosity = terse` in `postgresql.conf`, the managed service's
+  parameters, or `ALTER SYSTEM SET` followed by `SELECT pg_reload_conf()`
 - `REDIS_URL`: Redis connection string
 - `AMQP_URL`: RabbitMQ connection string
 

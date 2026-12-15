@@ -15,6 +15,11 @@ generates; a URL with the old `plane:plane` login would silently bypass that.
 Third-party images are pinned by digest so a re-pushed tag cannot change what
 an install runs; Dependabot moves the pins (.github/dependabot.yml).
 
+The bundled Postgres logs a failed statement without its text or row values
+(`log_min_error_statement=panic`, `log_error_verbosity=terse`): either can hold
+a password hash or personal data. The settings are command-line options, so
+they apply to new and existing data volumes alike.
+
 The file is parsed by indentation rather than with PyYAML, which the test
 runner does not ship.
 """
@@ -45,6 +50,7 @@ APPLICATION_SERVICES = {
     "plane-minio",
 }
 DATA_SERVICES = {"plane-db", "plane-redis", "plane-mq"}
+POSTGRES_LOG_OPTIONS = ("-c 'log_min_error_statement=panic'", "-c 'log_error_verbosity=terse'")
 THIRD_PARTY_PREFIX = "docker.io/"
 
 
@@ -70,6 +76,11 @@ def services_from_text(text: str) -> dict:
     if name:
         blocks[name] = "\n".join(lines)
     return blocks
+
+
+def command(block: str) -> str:
+    match = re.search(r"^    command: (.*)$", block, re.MULTILINE)
+    return match.group(1) if match else ""
 
 
 def key_list(block: str, key: str) -> list:
@@ -147,6 +158,12 @@ class CommunityComposeHardeningTests(unittest.TestCase):
             with self.subTest(image=image):
                 self.assertRegex(image, r"^docker\.io/[a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$")
 
+    def test_postgres_logs_no_statement_text_or_row_detail(self):
+        postgres = command(self.services["plane-db"])
+        self.assertTrue(postgres.startswith("postgres "), postgres)
+        for option in POSTGRES_LOG_OPTIONS:
+            self.assertIn(option, postgres)
+
     def test_dependabot_watches_the_pins(self):
         config = DEPENDABOT.read_text()
         entry = re.search(r"  - package-ecosystem: docker-compose\n((?:    .*\n|\s*\n)+)", config)
@@ -201,6 +218,11 @@ class RootComposeHardeningTests(unittest.TestCase):
             with self.subTest(service=name):
                 self.assertEqual(key_list(blocks[name], "cap_drop"), ["ALL"])
         self.assertEqual(key_list(blocks["proxy"], "cap_add"), ["NET_BIND_SERVICE"])
+
+    def test_postgres_logs_no_statement_text_or_row_detail(self):
+        postgres = command(services(ROOT_COMPOSE)["plane-db"])
+        for option in POSTGRES_LOG_OPTIONS:
+            self.assertIn(option, postgres)
 
 
 if __name__ == "__main__":

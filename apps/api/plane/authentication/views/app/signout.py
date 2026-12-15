@@ -9,6 +9,7 @@ from django.http import HttpResponseRedirect
 from django.utils import timezone
 
 # Module imports
+from plane.authentication.utils.login import SIGN_OUT_UPDATE_FIELDS
 from plane.authentication.utils.host import user_ip, base_host
 from plane.db.models import User
 
@@ -21,7 +22,7 @@ class SignOutAuthEndpoint(View):
             user = User.objects.get(pk=request.user.id)
             user.last_logout_ip = user_ip(request=request)
             user.last_logout_time = timezone.now()
-            user.save()
+            user.save(update_fields=SIGN_OUT_UPDATE_FIELDS)
             # Log the user out
             logout(request)
             return HttpResponseRedirect(redirect_url)
