@@ -20,7 +20,7 @@ from rest_framework import status
 # Module imports
 from .. import BaseViewSet
 from plane.app.serializers import IssueRelationSerializer, RelatedIssueSerializer
-from plane.app.permissions import ProjectEntityPermission, issue_hidden_from_guest
+from plane.app.permissions import ProjectEntityPermission, guest_visible_issues_q, issue_hidden_from_guest
 from plane.db.models import (
     Project,
     IssueRelation,
@@ -162,7 +162,8 @@ class IssueRelationViewSet(BaseViewSet):
                 .values("count")
             )
             .annotate(
-                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"), project_id=OuterRef("project_id"))
+                .filter(guest_visible_issues_q(self.request.user.id))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")

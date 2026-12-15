@@ -4,9 +4,11 @@
 
 import copy
 
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django_filters import FilterSet, filters
+from django_filters.fields import BaseRangeField
 
 from plane.db.models import Issue
 
@@ -19,15 +21,28 @@ class CharInFilter(filters.BaseInFilter, filters.CharFilter):
     pass
 
 
+class DateRangeCSVField(BaseRangeField):
+    """Exactly two dates; an empty value or an empty bound is invalid too."""
+
+    def clean(self, value):
+        value = super().clean(value)
+        if value is not None and (len(value) != 2 or None in value):
+            raise ValidationError(self.error_messages["invalid_values"], code="invalid_values")
+        return value
+
+
 class DateCSVRangeFilter(filters.BaseCSVFilter, filters.DateFilter):
     """Comma-separated date range ("YYYY-MM-DD,YYYY-MM-DD") for DateTimeField columns.
 
     Parses the CSV value the UI sends into a list of dates so it can be paired with a
     ``date__range`` lookup — comparing the date component, which makes both bounds
     inclusive whole days.
+
+    Fork (see FORK.md row 241): a value that is not exactly two dates fails
+    validation, which the filter backends answer with 400.
     """
 
-    pass
+    base_field_class = DateRangeCSVField
 
 
 class BaseFilterSet(FilterSet):
