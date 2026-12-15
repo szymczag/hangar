@@ -903,13 +903,36 @@ def _object_write(call):
     return name
 
 
+def _is_file(node, file_names=frozenset()):
+    """An expression that is itself a file: a File class, ``request.FILES`` or an
+    item of it, a local name bound to one, or either side of ``or``/``if``."""
+    if isinstance(node, ast.Name):
+        return node.id in file_names
+    if isinstance(node, ast.Attribute):
+        return node.attr == "FILES"
+    if isinstance(node, ast.Subscript):
+        return _is_file(node.value, file_names)
+    if isinstance(node, ast.BoolOp):
+        return any(_is_file(value, file_names) for value in node.values)
+    if isinstance(node, ast.IfExp):
+        return _is_file(node.body, file_names) or _is_file(node.orelse, file_names)
+    if isinstance(node, ast.NamedExpr):
+        return _is_file(node.value, file_names)
+    if isinstance(node, ast.Call):
+        if isinstance(node.func, ast.Attribute) and node.func.attr in ("get", "getlist", "pop", "values"):
+            return _is_file(node.func.value, file_names)
+        chain = _chain(node.func)
+        return bool(chain) and chain[-1][0] in FILE_CLASSES
+    return False
+
+
 def _is_file_value(node, file_names=frozenset()):
     """An expression that builds a file: a File class, anything from request.FILES,
     or a local name bound to either (``file_names``)."""
+    if _is_file(node, file_names):
+        return True
     for child in ast.walk(node):
         if isinstance(child, ast.Attribute) and child.attr == "FILES":
-            return True
-        if isinstance(child, ast.Name) and child.id in file_names:
             return True
         if isinstance(child, ast.Call):
             chain = _chain(child.func)
@@ -947,7 +970,7 @@ def _file_bound_names(tree):
                 targets, value = [node.optional_vars], node.context_expr
             else:
                 continue
-            if not _is_file_value(value, names):
+            if not _is_file(value, names):
                 continue
             for target in targets:
                 for child in ast.walk(target):
@@ -1719,6 +1742,8 @@ class TestEveryRoutedStoringViewIsThrottled:
             "storage.generate_presigned_url(object_name=key, disposition='inline')",
             "asset.asset = key",
             "upload = request.data['key']\nattachment.asset = upload",
+            # A value computed from a file is not the file.
+            "metadata = validate(uploaded_file=request.FILES['f'])\nkey = build(metadata.name)\nrow.asset = key",
             "storage.save(name=key)",
             "issue.save(content=data)",
             # S3Storage's own wrappers: counted by the scan, not raw writes.
