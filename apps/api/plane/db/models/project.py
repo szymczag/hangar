@@ -17,6 +17,7 @@ from django.db.models import Q
 from plane.db.mixins import AuditModel, ChangeTrackerMixin
 
 from .base import BaseModel
+from ..embedded_images import HoldsEmbeddedUnboundImages  # Fork: FORK.md row 243
 
 ROLE_CHOICES = ((20, "Admin"), (15, "Member"), (5, "Guest"))
 
@@ -65,7 +66,7 @@ def get_default_preferences():
     return {"pages": {"block_display": True}, "navigation": {"default_tab": "work_items", "hide_in_more_menu": []}}
 
 
-class Project(ChangeTrackerMixin, BaseModel):
+class Project(HoldsEmbeddedUnboundImages, ChangeTrackerMixin, BaseModel):
     TRACKED_FIELDS = ["timezone"]
 
     NETWORK_CHOICES = ((0, "Secret"), (2, "Public"))

@@ -9,7 +9,8 @@ import re
 import threading
 import uuid
 from datetime import timedelta
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 import pytest
 from django.apps import apps
@@ -19,6 +20,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from plane.bgtasks.file_asset_task import delete_unbound_images
+from plane.db.embedded_images import MAX_SCANNED_CHARS, HoldsEmbeddedUnboundImages, uuid_tokens
 from plane.db.models import (
     Description,
     DescriptionVersion,
@@ -27,6 +29,7 @@ from plane.db.models import (
     Issue,
     IssueComment,
     IssueDescriptionVersion,
+    Module,
     Page,
     PageVersion,
     Project,
@@ -34,6 +37,8 @@ from plane.db.models import (
     Workspace,
 )
 from plane.ext.models.workshop_template import WorkshopChecklistItem, WorkshopChecklistTemplate
+from plane.ext.services import issue_description_copy, project_copy, work_item_copy
+from plane.ext.views.workshop_template import _write_items
 from plane.utils import unbound_assets
 from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
 from plane.utils.unbound_assets import (
@@ -41,6 +46,7 @@ from plane.utils.unbound_assets import (
     RUN_LOCK_KEY,
     UNBOUND_IMAGE_RETENTION,
     UnboundImageSweepError,
+    _workspace_path,
     reference_columns,
     sweep_unbound_images,
 )
@@ -406,6 +412,36 @@ class TestUnboundImageSweep:
         assert any("SET LOCAL lock_timeout" in s for s in sql)
         assert any(s.rstrip().endswith("FOR UPDATE SKIP LOCKED") for s in sql)
 
+    def test_a_batch_that_times_out_is_passed_over(self, storage, workspace, project, caplog):
+        """A statement timeout rolls the batch back, is logged at ERROR with the
+        batch's ids, and moves the cursor past it: the next run goes on."""
+        images = sorted((unbound_image(workspace, project) for _ in range(4)), key=lambda asset: asset.id)
+        search = unbound_assets.referenced_ids
+        calls = []
+
+        def time_out_once(candidates):
+            calls.append(set(candidates))
+            if len(calls) == 1:
+                with connection.cursor() as cursor:
+                    cursor.execute("SET LOCAL statement_timeout = '1ms'")
+                    cursor.execute("SELECT pg_sleep(1)")
+            return search(candidates)
+
+        with (
+            patch("plane.utils.unbound_assets.referenced_ids", side_effect=time_out_once),
+            caplog.at_level(logging.INFO, logger="plane.utils.unbound_assets"),
+        ):
+            first = sweep(batch_size=2, max_candidates=2)
+
+        assert first["deleted"] == 0
+        failed = next(r for r in caplog.records if "unbound-sweep-batch-failed" in r.getMessage())
+        assert failed.levelno == logging.ERROR
+        assert all(str(asset.id) in failed.getMessage() for asset in images[:2])
+        assert cache.get(CURSOR_KEY) == str(images[1].id)
+
+        assert sweep(batch_size=2, max_candidates=2)["deleted"] == 2
+        assert [exists(asset) for asset in images] == [True, True, False, False]
+
     def test_dry_run_logs_every_candidate_and_deletes_nothing(self, storage, workspace, project, caplog):
         asset = unbound_image(workspace, project)
 
@@ -477,6 +513,95 @@ class TestWritersHoldEmbeddedImages:
             item.save(update_fields=["name"])
 
         assert not any("FOR KEY SHARE" in q["sql"] for q in queries.captured_queries)
+
+    @pytest.mark.parametrize("model", ["issue", "page", "project"])
+    def test_a_save_that_leaves_the_description_as_loaded_reads_none_of_it(
+        self, model, workspace, project, create_user
+    ):
+        asset = unbound_image(workspace, project, age=timedelta(0))
+        if model == "issue":
+            row = Issue.objects.get(pk=_work_item(workspace, project, description_html=embed(asset)).pk)
+        elif model == "page":
+            row = Page.objects.get(pk=_page(workspace, create_user, description_html=embed(asset)).pk)
+        else:
+            Project.objects.filter(pk=project.pk).update(description_html=embed(asset))
+            row = Project.objects.get(pk=project.pk)
+        row.name = "Renamed"
+
+        with CaptureQueriesContext(connection) as queries:
+            row.save()
+
+        assert not any("file_assets" in q["sql"] for q in queries.captured_queries)
+
+    def test_a_changed_save_of_a_loaded_row_holds_what_it_embeds(self, workspace, project):
+        kept = unbound_image(workspace, project, age=timedelta(0))
+        added = unbound_image(workspace, project, age=timedelta(0))
+        item = Issue.objects.get(pk=_work_item(workspace, project, description_html=embed(kept)).pk)
+        item.description_html = embed(kept) + embed(added)
+
+        with CaptureQueriesContext(connection) as queries:
+            item.save()
+
+        held = [q["sql"] for q in queries.captured_queries if q["sql"].rstrip().endswith("FOR KEY SHARE")]
+        assert len(held) == 1 and str(added.id) in held[0]
+
+    def test_a_save_reads_only_the_start_of_a_long_value(self):
+        token = str(uuid.uuid4())
+        padded = " " * MAX_SCANNED_CHARS + token
+
+        assert uuid_tokens(token) == {token}
+        for value in (padded, padded.encode(), memoryview(padded.encode()), {"text": padded}):
+            assert uuid_tokens(value) == set()
+
+    @pytest.mark.parametrize("writer", ["work item copy", "description copy", "module copy", "checklist items"])
+    def test_bulk_and_queryset_writers_hold_what_they_write(self, writer, workspace, project, create_user):
+        """Writers that bypass ``save`` hold the unbound images they embed in
+        the transaction of the write."""
+        asset = unbound_image(workspace, project, age=timedelta(0))
+        target = Project.objects.create(name="Copy", identifier="COPYH", workspace=workspace)
+        if writer == "work item copy":
+            source = _work_item(workspace, project, description_html=embed(asset))
+            run = lambda: work_item_copy.copy_issue_batch(  # noqa: E731
+                sources=[source],
+                target_project=target,
+                remap=work_item_copy.StoredRemap({}),
+                type_ids=work_item_copy._available_type_ids(target),
+            )
+        elif writer == "description copy":
+            url = f"/api/assets/v2/workspaces/{workspace.slug}/projects/{project.id}/{asset.id}/"
+            html = f'<image-component src="{uuid.uuid4()}"></image-component><p><img src="{url}"></p>'
+            source = _work_item(workspace, project, description_html=html)
+            copy = Issue.all_objects.bulk_create([Issue(name="Copy", workspace=workspace, project=target)])[0]
+            Issue.all_objects.filter(pk=copy.pk).update(description_html=html)
+
+            def run():
+                with (
+                    patch("plane.ext.services.issue_description_copy.S3Storage"),
+                    patch("plane.ext.services.issue_description_copy.sync_with_external_service", return_value={}),
+                ):
+                    issue_description_copy.copy_descriptions(
+                        job=SimpleNamespace(initiated_by_id=create_user.id),
+                        target_project=target,
+                        ids={source.id: copy.id},
+                        tally=MagicMock(),
+                    )
+        elif writer == "module copy":
+            Module.objects.create(name="M", project=project, workspace=workspace, description_html=embed(asset))
+            context = SimpleNamespace(
+                source=project, target=target, actor=create_user, remap=project_copy._Remap(), record=lambda *a: None
+            )
+            run = lambda: project_copy._copy_modules(context)  # noqa: E731
+        else:
+            template = WorkshopChecklistTemplate.objects.create(workspace=workspace, name="Held")
+            run = lambda: _write_items(  # noqa: E731
+                template, [{"position": 1, "title": "Prepare", "description": embed(asset)}], create_user
+            )
+
+        with CaptureQueriesContext(connection) as queries:
+            run()
+
+        held = [q["sql"] for q in queries.captured_queries if q["sql"].rstrip().endswith("FOR KEY SHARE")]
+        assert any(str(asset.id) in sql for sql in held)
 
 
 @pytest.mark.unit
@@ -630,6 +755,31 @@ def test_a_table_without_a_workspace_is_scoped_through_its_parent():
     }
     assert paths["ext.WorkshopChecklistItem.description"].name == "template"
     assert all(path is not False for path in paths.values()), "every searched table reaches a workspace"
+
+
+# Written only from their record's saved description, which held its images
+# when it was saved; a version adds no id of its own.
+HISTORY_MODELS = {"db.PageVersion", "db.IssueDescriptionVersion", "db.DescriptionVersion"}
+
+
+@pytest.mark.unit
+def test_every_model_with_a_searched_column_holds_on_save():
+    unheld = {
+        model._meta.label for model, _, _ in reference_columns() if not issubclass(model, HoldsEmbeddedUnboundImages)
+    }
+    assert unheld == HISTORY_MODELS
+
+
+@pytest.mark.unit
+def test_only_a_non_null_foreign_key_scopes_a_table_to_a_workspace():
+    """A nullable key would drop its rows from the join, and their
+    references with them; such a table counts in every workspace."""
+    required = models.ForeignKey(Project, on_delete=models.CASCADE)
+    optional = models.ForeignKey(Project, on_delete=models.CASCADE, null=True)
+
+    assert _workspace_path(SimpleNamespace(_meta=SimpleNamespace(concrete_fields=[required]))) is required
+    assert _workspace_path(SimpleNamespace(_meta=SimpleNamespace(concrete_fields=[optional]))) is False
+    assert _workspace_path(SimpleNamespace(_meta=SimpleNamespace(concrete_fields=[optional, required]))) is required
 
 
 @pytest.mark.unit

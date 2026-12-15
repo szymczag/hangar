@@ -27,6 +27,7 @@ from __future__ import annotations
 import base64
 import logging
 
+from django.db import transaction
 from django.utils.html import strip_tags
 
 from plane.bgtasks.copy_s3_object import (
@@ -35,6 +36,7 @@ from plane.bgtasks.copy_s3_object import (
     replace_asset_ids,
     sync_with_external_service,
 )
+from plane.db.embedded_images import hold_embedded_values
 from plane.db.models import FileAsset, Issue
 from plane.settings.storage import S3Storage
 from plane.utils.file_asset_copy import AssetCopyError, copyable_asset, duplicate_file_asset
@@ -179,7 +181,11 @@ def copy_descriptions(*, job, target_project, ids, tally) -> None:
         # A queryset write, never `save()`: that makes the sequence-allocation
         # branch of `Issue.save()` structurally unreachable rather than merely
         # unreached, so a copied item cannot be handed a second number here.
-        Issue.objects.filter(pk=target_id).update(**fields)
+        # It bypasses `save()`, so the unbound images the description embeds
+        # are held here, in the transaction of the write.
+        with transaction.atomic():
+            hold_embedded_values(Issue, fields)
+            Issue.objects.filter(pk=target_id).update(**fields)
 
     tally.add("description_images", copied_assets)
     if failed_assets:

@@ -16,6 +16,7 @@ sweep holds the row waits for it.
 Kept free of model imports: the models import it.
 """
 
+import functools
 import json
 import re
 
@@ -52,6 +53,10 @@ _UUID = re.compile(UUID_PATTERN)
 # search and re-check).
 MAX_HELD_IDS = 1000
 
+# A save reads at most this much of each value it holds; an id past it is
+# protected by the sweep's search and re-check only.
+MAX_SCANNED_CHARS = 1 << 20
+
 
 def is_reference_field(model, field):
     """Whether ``field`` of ``model`` may hold an embedded image id."""
@@ -59,35 +64,45 @@ def is_reference_field(model, field):
     return field.name in REFERENCE_COLUMN_NAMES or label in EXTRA_REFERENCE_FIELDS
 
 
+@functools.cache
+def _reference_attnames(model):
+    return tuple(field.attname for field in model._meta.concrete_fields if is_reference_field(model, field))
+
+
 def uuid_tokens(value):
-    """The dashed UUIDs in a text, JSON or binary value, lower case."""
+    """The dashed UUIDs in the first ``MAX_SCANNED_CHARS`` of a text, JSON or
+    binary value, lower case."""
     if value is None:
         return set()
     if isinstance(value, memoryview):
-        value = value.tobytes()
+        value = value[:MAX_SCANNED_CHARS].tobytes()
     if isinstance(value, (bytes, bytearray)):
-        text = bytes(value).decode("latin-1")
+        text = bytes(value[:MAX_SCANNED_CHARS]).decode("latin-1")
     elif isinstance(value, str):
-        text = value
+        text = value[:MAX_SCANNED_CHARS]
     else:
-        text = json.dumps(value, default=str)
+        text = json.dumps(value, default=str)[:MAX_SCANNED_CHARS]
     return set(_UUID.findall(text.lower()))
 
 
-def hold_embedded_unbound_images(instance, update_fields=None):
-    """Lock ``FOR KEY SHARE`` the unbound images ``instance`` embeds.
+def hold_embedded_values(model, values):
+    """Lock ``FOR KEY SHARE`` the unbound images that ``values`` (``{field
+    name: value}`` about to be written to ``model``) embed.
 
-    Must run in the transaction that saves ``instance``. Only the fields being
-    saved are read.
+    For writers that bypass ``save`` (``bulk_create``, ``QuerySet.update``):
+    each must call this, or ``hold_embedded_unbound_images`` per row, in the
+    transaction of its write.
     """
     tokens = set()
-    for field in instance._meta.concrete_fields:
-        if update_fields is not None and field.name not in update_fields and field.attname not in update_fields:
+    for field in model._meta.concrete_fields:
+        if not is_reference_field(model, field):
             continue
-        if is_reference_field(type(instance), field):
-            tokens |= uuid_tokens(getattr(instance, field.attname, None))
-            if len(tokens) >= MAX_HELD_IDS:
+        for name in (field.name, field.attname):
+            if name in values:
+                tokens |= uuid_tokens(values[name])
                 break
+        if len(tokens) >= MAX_HELD_IDS:
+            break
     if not tokens:
         return 0
     with connection.cursor() as cursor:
@@ -100,12 +115,45 @@ def hold_embedded_unbound_images(instance, update_fields=None):
         return len(cursor.fetchall())
 
 
+def hold_embedded_unbound_images(instance, update_fields=None):
+    """Lock ``FOR KEY SHARE`` the unbound images ``instance`` embeds.
+
+    Must run in the transaction that saves ``instance``. Only the fields being
+    saved are read, and of a row loaded from the database only those whose
+    value differs from the loaded one: a save that leaves the description as
+    it was reads none of it. A JSON value is compared by value, so a writer
+    must assign a new value rather than change the loaded one in place.
+    """
+    loaded = instance.__dict__.get("_loaded_references", {})
+    values = {}
+    for field in instance._meta.concrete_fields:
+        if update_fields is not None and field.name not in update_fields and field.attname not in update_fields:
+            continue
+        # A deferred field is not loaded, and not written by this save.
+        if field.attname not in instance.__dict__ or not is_reference_field(type(instance), field):
+            continue
+        value = instance.__dict__[field.attname]
+        if field.attname in loaded and (value is loaded[field.attname] or value == loaded[field.attname]):
+            continue
+        values[field.attname] = value
+    return hold_embedded_values(type(instance), values) if values else 0
+
+
 class HoldsEmbeddedUnboundImages:
     """Model mixin: ``save`` holds the unbound images the row embeds.
 
     Listed before the model base, so the model's own ``save`` runs first and
-    the write itself happens inside this transaction.
+    the write itself happens inside this transaction. ``from_db`` keeps the
+    loaded reference values, so a save holds only what it changes.
     """
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        instance._loaded_references = {
+            attname: instance.__dict__[attname] for attname in _reference_attnames(cls) if attname in instance.__dict__
+        }
+        return instance
 
     def save(self, *args, **kwargs):
         with transaction.atomic(using=kwargs.get("using")):

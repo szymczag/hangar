@@ -406,18 +406,36 @@ A run is bounded: one run at a time (a cache lock), at most 2,000 images per
 run (the next run continues after the last one, and wraps around), batches of
 200 in which each column is scanned once for the ids it contains, a
 statement timeout of 120 seconds and a lock timeout of 5 seconds, and a Celery
-time limit of 30 minutes.
+time limit of 30 minutes. A batch that reaches either timeout is rolled back,
+logged at ERROR with its image ids (`assets:unbound-sweep-batch-failed`), and
+passed over; the run and the next run go on after it, and the batch comes
+round again when the sweep wraps around.
 
 A delete is safe against concurrent saves. The search takes no locks. The
 images it leaves are then locked `FOR UPDATE SKIP LOCKED` and must still be
 unbound, their references are searched again under that lock, and only then
 are they deleted. Every save of a work item, draft, comment, comment
-description, page or sticky locks the unbound images its description embeds
-`FOR KEY SHARE` in the transaction of the save (the live server's store goes
-through the same save), so the sweep passes over an image being saved, and a
-save that starts while the sweep holds the image waits for it. The one case
-left is a save that starts inside that last check, seconds long, and embeds an
-image more than 30 days old that nothing else embeds: it then shows a missing
-image, as an image deleted by its uploader would. An object another row names,
+description, page, sticky, project, module or checklist item locks the unbound
+images it embeds `FOR KEY SHARE` in the transaction of the save (the live
+server's store goes through the same save), so the sweep passes over an image
+being saved, and a save that starts while the sweep holds the image waits for
+it. A save reads only the searched fields it changes, and at most the first
+MiB of each; an id past that is protected by the search alone.
+
+Any writer that bypasses `save` (`bulk_create`, `QuerySet.update`) and writes a
+searched column must hold the same way, in the transaction of the write:
+`hold_embedded_unbound_images` per row, or `hold_embedded_values` for a
+queryset update (`plane.db.embedded_images`). The work item, description,
+module and checklist copies do. The history tables (page, work item
+description and description versions) are written only from their record's
+saved description and add no id of their own.
+
+The one case left is a save that starts after the sweep has locked an image
+and before it commits: it waits, then embeds an image that is gone. That
+window lasts as long as the last check, one scan of every searched column, each
+bounded by the 120-second statement timeout, plus the storage delete; on a
+large instance that is minutes, not seconds. The save must also embed an image
+more than 30 days old that nothing else embeds; it then shows a missing image,
+as an image deleted by its uploader would. An object another row names,
 deleted or not, stays in storage, and when storage does not confirm the
 deletion the batch is rolled back and retried.

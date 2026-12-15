@@ -37,7 +37,9 @@ How a run is bounded:
 - each batch scans each column once: the dashed UUIDs in it are extracted
   and intersected with the batch, in the workspaces of the batch (a table
   without a ``workspace`` column through the parent that has one);
-- every statement runs under ``statement_timeout`` and ``lock_timeout``.
+- every statement runs under ``statement_timeout`` and ``lock_timeout``; a
+  batch that hits either is rolled back, logged at ERROR with its ids, and
+  passed over, so the next batch and the next run go on after it.
 
 How a delete is made safe:
 
@@ -57,7 +59,7 @@ from datetime import timedelta
 from django.apps import apps
 from django.conf import settings
 from django.core.cache import cache
-from django.db import connection, models, transaction
+from django.db import OperationalError, connection, models, transaction
 from django.utils import timezone
 
 from plane.db.embedded_images import UNBOUND_IMAGE_ENTITY_TYPES, UUID_PATTERN, is_reference_field
@@ -79,6 +81,8 @@ SWEEP_BATCH_SIZE = 200
 SWEEP_MAX_CANDIDATES = 2000
 STATEMENT_TIMEOUT = "120s"
 LOCK_TIMEOUT = "5s"
+# query_canceled (statement timeout) and lock_not_available (lock timeout).
+TIMEOUT_SQLSTATES = frozenset({"57014", "55P03"})
 
 RUN_LOCK_KEY = "unbound-image-sweep:running"
 RUN_LOCK_TTL = 60 * 60
@@ -115,10 +119,14 @@ def _has_workspace(model):
 
 
 def _workspace_path(model):
+    """Only a non-null foreign key is a way to the workspace: the search
+    joins through it, and a row with a null key would drop out of the join.
+    Without one, the table counts as having no workspace and its references
+    count in every workspace."""
     if _has_workspace(model):
         return None
     for field in model._meta.concrete_fields:
-        if isinstance(field, models.ForeignKey) and _has_workspace(field.related_model):
+        if isinstance(field, models.ForeignKey) and not field.null and _has_workspace(field.related_model):
             return field
     return False
 
@@ -225,22 +233,18 @@ def sweep_unbound_images(mode=None, now=None, batch_size=SWEEP_BATCH_SIZE, max_c
         result["candidates"] = len(candidates)
         for start in range(0, len(candidates), batch_size):
             batch = candidates[start : start + batch_size]
-            with transaction.atomic():
-                _bounded()
-                embedded = referenced_ids({row[0]: row[1] for row in batch})
-            loose = [row for row in batch if str(row[0]) not in embedded]
-            result["unreferenced"] += len(loose)
-            if mode == SWEEP_DRY_RUN:
-                for asset_id, workspace_id, key, created_at in loose:
-                    log.info(
-                        "assets:unbound-sweep-candidate id %s key %s workspace %s age %d days (dry run, kept)",
-                        asset_id,
-                        key,
-                        workspace_id,
-                        (now - created_at).days,
-                    )
-            elif loose:
-                result["deleted"] += _delete([row[0] for row in loose], now)
+            try:
+                _sweep_batch(batch, mode, now, result)
+            except OperationalError as error:
+                # A statement or lock timeout: the batch is rolled back and
+                # passed over, so one slow batch cannot stall every run.
+                if getattr(error.__cause__, "sqlstate", None) not in TIMEOUT_SQLSTATES:
+                    raise
+                log.error(
+                    "assets:unbound-sweep-batch-failed %s; batch passed over, nothing deleted: %s",
+                    error.__class__.__name__,
+                    ", ".join(str(row[0]) for row in batch),
+                )
             cache.set(CURSOR_KEY, str(batch[-1][0]), None)
         if len(candidates) < max_candidates:
             cache.delete(CURSOR_KEY)
@@ -254,6 +258,25 @@ def sweep_unbound_images(mode=None, now=None, batch_size=SWEEP_BATCH_SIZE, max_c
         return result
     finally:
         cache.delete(RUN_LOCK_KEY)
+
+
+def _sweep_batch(batch, mode, now, result):
+    with transaction.atomic():
+        _bounded()
+        embedded = referenced_ids({row[0]: row[1] for row in batch})
+    loose = [row for row in batch if str(row[0]) not in embedded]
+    result["unreferenced"] += len(loose)
+    if mode == SWEEP_DRY_RUN:
+        for asset_id, workspace_id, key, created_at in loose:
+            log.info(
+                "assets:unbound-sweep-candidate id %s key %s workspace %s age %d days (dry run, kept)",
+                asset_id,
+                key,
+                workspace_id,
+                (now - created_at).days,
+            )
+    elif loose:
+        result["deleted"] += _delete([row[0] for row in loose], now)
 
 
 def _delete(asset_ids, now):
