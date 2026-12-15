@@ -114,6 +114,22 @@ export function CustomImageUploader(props: CustomImageUploaderProps) {
     alert(message);
   }, []);
 
+  // A failed upload leaves no node behind: the placeholder (and the local preview it may already
+  // show) is removed, and the host reports the error.
+  const handleUploadError = useCallback(
+    (error: unknown) => {
+      if (imageEntityId) imageComponentImageFileMap?.delete(imageEntityId);
+      const pos = getPos();
+      const currentNode = pos === undefined || editor.isDestroyed ? null : editor.state.doc.nodeAt(pos);
+      if (pos !== undefined && currentNode?.type.name === node.type.name && currentNode.attrs.id === imageEntityId) {
+        // Out of the undo history: undo must not bring back an empty placeholder.
+        editor.view.dispatch(editor.state.tr.delete(pos, pos + currentNode.nodeSize).setMeta("addToHistory", false));
+      }
+      extension.options.onImageUploadError?.(error);
+    },
+    [editor, extension.options, getPos, imageComponentImageFileMap, imageEntityId, node.type.name]
+  );
+
   // hooks
   const { isUploading: isImageBeingUploaded, uploadFile } = useUploader({
     acceptedMimeTypes: ACCEPTED_IMAGE_MIME_TYPES,
@@ -123,6 +139,7 @@ export function CustomImageUploader(props: CustomImageUploaderProps) {
     maxFileSize,
     onInvalidFile: handleInvalidFile,
     onUpload,
+    onUploadError: handleUploadError,
   });
 
   const { draggedInside, onDrop, onDragEnter, onDragLeave } = useDropZone({

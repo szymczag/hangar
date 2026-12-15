@@ -61,6 +61,7 @@ export type CustomImageExtensionOptions = {
   getImageSource: TFileHandler["getAssetSrc"];
   restoreImage: TFileHandler["restore"];
   uploadImage?: TFileHandler["upload"];
+  onImageUploadError?: TFileHandler["onUploadError"];
   duplicateImage?: TFileHandler["duplicate"];
 };
 

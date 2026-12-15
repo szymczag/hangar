@@ -118,8 +118,8 @@ file. Its `web` and `space` images serve password reset pages that drop the
 link from the address bar and send `Referrer-Policy: strict-origin`, and
 `space` adds the boards' forgot-password and reset pages. The `web` and
 `admin` access logs record the path only, without query string or Referer.
-Its `web` image makes each redirect once, after rendering, replacing the
-history entry, and its sign-in shows a notice after a password reset. Compared
+Its `web` image makes its sign-in, onboarding and workspace redirects once,
+after rendering, replacing the history entry, and its sign-in shows a notice after a password reset. Compared
 with `0.9.0-rc.2`, the chart and the application code are unchanged; the
 `0.9.0-rc.1` `web` image could freeze the page for a signed-in user on `/`
 (where every password sign-in ends) or on the sign-up, forgot-password,

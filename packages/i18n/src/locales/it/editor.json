@@ -24,6 +24,14 @@
       "click_to_upload": "Clicca per caricare allegato"
     }
   },
+  "imageComponent": {
+    "errors": {
+      "upload_failed": {
+        "title": "Immagine non caricata",
+        "description": "Impossibile caricare l’immagine. Riprova."
+      }
+    }
+  },
   "externalEmbedComponent": {
     "block_menu": {
       "convert_to_embed": "Converti in incorporamento",

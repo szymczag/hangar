@@ -768,9 +768,9 @@ after stopping the `worker`, `mail-worker` and `import-worker` Deployments, as
 API hands forgotten-password requests to a background task that 0.8.0 workers
 discard and log whole, email included. Every release rebuilds all its images,
 so every image digest changes. Compared with 0.8.0, the images carry what the
-0.9.0-rc.1 paragraph below describes, and the `web` image also makes each of
-its redirects once, after rendering, replacing the history entry instead of
-adding one, and its sign-in shows a notice after a successful password reset,
+0.9.0-rc.1 paragraph below describes, and the `web` image also makes its
+sign-in, onboarding and workspace redirects once, after rendering, replacing
+the history entry instead of adding one, and its sign-in shows a notice after a successful password reset,
 as the 0.9.0-rc.2 paragraph below describes. Compared with 0.9.0-rc.2, the
 chart and the application code are unchanged. The chart cannot set
 `ACCOUNT_SIGNIN_RATE_LIMIT`, which stays at `20/hour` per email; automation
@@ -797,8 +797,8 @@ workspace never opened. A signed-in user's direct links into a workspace, the
 published boards and God Mode were not affected. The
 `react-router` 8.5 update renders the outgoing page again during a
 navigation, which exposed a redirect the web app made while rendering. The
-`web` image now makes each of its redirects once, after rendering, and
-replaces the history entry instead of adding one, and keeps `react-router` at
+`web` image now makes its sign-in, onboarding and workspace redirects once,
+after rendering, and replaces the history entry instead of adding one, and keeps `react-router` at
 8.5.1. Its sign-in also shows a notice after a successful password reset. The
 `api`, `space`, `admin`, `live` and `proxy` code is unchanged since
 0.9.0-rc.1. Compared with 0.8.0, the release also carries everything the

@@ -6,7 +6,9 @@
 
 import { useCallback } from "react";
 // plane imports
+import { setToast } from "@plane/blocks/toast";
 import type { TFileHandler } from "@plane/editor";
+import { useTranslation } from "@plane/i18n";
 import { getEditorAssetDownloadSrc, getEditorAssetSrc, isAssetId } from "@plane/utils";
 // hooks
 import { useEditorAsset } from "@/hooks/store/use-editor-asset";
@@ -31,6 +33,7 @@ export const useEditorConfig = () => {
   // file size
   const { maxFileSize } = useFileSize();
   const { getExtendedEditorFileHandlers } = useExtendedEditorConfig();
+  const { t } = useTranslation();
 
   const getEditorFileHandlers = useCallback(
     (args: TArgs): TFileHandler => {
@@ -96,6 +99,12 @@ export const useEditorConfig = () => {
           }
         },
         upload: uploadFile,
+        onUploadError: () =>
+          setToast({
+            type: "error",
+            title: t("imageComponent.errors.upload_failed.title"),
+            message: t("imageComponent.errors.upload_failed.description"),
+          }),
         duplicate: duplicateFile,
         validation: {
           maxFileSize,
@@ -103,7 +112,7 @@ export const useEditorConfig = () => {
         ...getExtendedEditorFileHandlers({ projectId, workspaceSlug }),
       };
     },
-    [assetsUploadPercentage, getExtendedEditorFileHandlers, maxFileSize]
+    [assetsUploadPercentage, getExtendedEditorFileHandlers, maxFileSize, t]
   );
 
   return {

@@ -24,6 +24,14 @@
       "click_to_upload": "Klikněte pro nahrání přílohy"
     }
   },
+  "imageComponent": {
+    "errors": {
+      "upload_failed": {
+        "title": "Obrázek nebyl nahrán",
+        "description": "Obrázek se nepodařilo nahrát. Zkuste to znovu."
+      }
+    }
+  },
   "externalEmbedComponent": {
     "block_menu": {
       "convert_to_embed": "Převést na vložený obsah",

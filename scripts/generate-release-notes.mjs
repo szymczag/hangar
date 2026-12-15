@@ -16,6 +16,8 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { format } from "oxfmt";
+
 const repoRoot = fileURLToPath(new URL("../", import.meta.url));
 const notesDirectory = path.join(repoRoot, "docs/releases");
 const outputPath = path.join(repoRoot, "apps/web/ce/components/license/release-notes.generated.ts");
@@ -152,7 +154,43 @@ function stringLiteral(value) {
   return `'${json.slice(1, -1).replace(/\\"/g, '"').replace(/'/g, "\\'")}'`;
 }
 
-function render(payload) {
+/**
+ * The options oxfmt applies to `file` (relative to the repository root), read
+ * from `.oxfmtrc.json`: every top-level option, then the options of each
+ * override whose `files` match, in order, as the CLI applies them.
+ * `ignorePatterns` decides which files the CLI visits, not how it formats one,
+ * so it is left out; `format()` takes no `overrides`, so they are applied here.
+ */
+export function formatterOptions(file) {
+  const {
+    ignorePatterns: _ignored,
+    overrides = [],
+    ...options
+  } = JSON.parse(readFileSync(path.join(repoRoot, ".oxfmtrc.json"), "utf8"));
+  for (const override of overrides) {
+    if (override.files.some((pattern) => path.matchesGlob(file, pattern))) Object.assign(options, override.options);
+  }
+  return options;
+}
+
+/**
+ * The module as the repository's formatter writes it.
+ *
+ * `literal` gets the keys, quotes and trailing commas right but cannot know
+ * where oxfmt breaks lines: an array that fits within the print width goes on
+ * one line, so a release with a single short highlight came out three lines
+ * long, the commit hook collapsed it, and `--check` then called the committed
+ * file stale. Running the result through oxfmt with the repository's own
+ * settings makes the generator and the hook agree by construction.
+ */
+export async function render(payload) {
+  const file = path.relative(repoRoot, outputPath).split(path.sep).join("/");
+  const { code, errors } = await format(file, unformatted(payload), formatterOptions(file));
+  if (errors.length > 0) throw new Error(`oxfmt rejected the generated module: ${errors[0].message}`);
+  return code;
+}
+
+function unformatted(payload) {
   return `${HEADER}
 
 export type TBuildIdentity = {
@@ -165,8 +203,8 @@ export const RELEASE_NOTES: TBuildIdentity = ${literal(payload)};
 `;
 }
 
-function main() {
-  const contents = render({ ...latestReleaseNotes(), upstream: upstreamBase() });
+async function main() {
+  const contents = await render({ ...latestReleaseNotes(), upstream: upstreamBase() });
 
   if (process.argv.includes("--check")) {
     let current = "";
@@ -187,4 +225,4 @@ function main() {
   console.log(`Wrote ${path.relative(repoRoot, outputPath)}`);
 }
 
-if (fileURLToPath(import.meta.url) === process.argv[1]) main();
+if (fileURLToPath(import.meta.url) === process.argv[1]) await main();

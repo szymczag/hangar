@@ -5,7 +5,12 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
-import { addressWithoutResetLink, clearResetLinkFromAddressBar, resetPasswordAction } from "./password-reset";
+import {
+  addressWithoutResetLink,
+  clearResetLinkFromAddressBar,
+  emailFromNavigation,
+  resetPasswordAction,
+} from "./password-reset";
 
 const API = "https://hangar.test";
 // A UUID's urlsafe_base64_encode and a PasswordResetTokenGenerator token.
@@ -72,5 +77,20 @@ describe("clearResetLinkFromAddressBar", () => {
       location: { href: "https://hangar.test/accounts/reset-password/?email=a%40b.c" } as Location,
     });
     expect(replaceState).not.toHaveBeenCalled();
+  });
+});
+
+describe("emailFromNavigation", () => {
+  it("prefers the email the sign-in form passed in router state", () => {
+    expect(emailFromNavigation({ email: "ada@example.com" }, "other@example.com")).toBe("ada@example.com");
+  });
+
+  it.each([
+    [null, "typed@example.com", "typed@example.com"],
+    [{ email: 42 }, "typed@example.com", "typed@example.com"],
+    [{ email: "" }, null, ""],
+    [undefined, null, ""],
+  ])("falls back to the query parameter, then to empty (%j, %j)", (state, query, expected) => {
+    expect(emailFromNavigation(state, query)).toBe(expected);
   });
 });

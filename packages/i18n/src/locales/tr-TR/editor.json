@@ -24,6 +24,14 @@
       "click_to_upload": "Ek yüklemek için tıklayın"
     }
   },
+  "imageComponent": {
+    "errors": {
+      "upload_failed": {
+        "title": "Görsel yüklenmedi",
+        "description": "Görsel yüklenemedi. Lütfen tekrar deneyin."
+      }
+    }
+  },
   "externalEmbedComponent": {
     "block_menu": {
       "convert_to_embed": "Gömülü içeriğe dönüştür",

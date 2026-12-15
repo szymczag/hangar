@@ -7,6 +7,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 
+from plane.db.embedded_images import HoldsEmbeddedUnboundImages
 from plane.db.models.base import BaseModel
 
 MAX_TEMPLATES_PER_WORKSPACE = 20
@@ -111,7 +112,7 @@ class WorkshopChecklistTemplate(BaseModel):
         return f"{self.workspace_id} {self.name}"
 
 
-class WorkshopChecklistItem(BaseModel):
+class WorkshopChecklistItem(HoldsEmbeddedUnboundImages, BaseModel):
     """One subtask the template creates."""
 
     class AssigneeMode(models.TextChoices):

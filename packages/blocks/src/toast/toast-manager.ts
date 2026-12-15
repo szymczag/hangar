@@ -201,9 +201,15 @@ export const updateToast = (id: string, props: SetToastProps): void => {
 /**
  * Shows a loading toast for the life of `promise`, then swaps it for a success or error toast.
  * Returns `void` (not the promise) so call sites stay plain statements.
+ *
+ * Rejection contract: the toast is the only thing this function does with a rejection. The caller
+ * keeps its own `promise` and must await or `.catch` it to react to the error; nothing is
+ * re-thrown from here. Base UI's manager settles the toast on a chain derived from `promise` that
+ * rejects again after showing the error state, and that chain is swallowed here so a failed
+ * request does not also raise an unhandled rejection.
  */
 export const setPromiseToast = <TData>(promise: Promise<TData>, options: PromiseToastOptions<TData>): void => {
-  void toastManager.promise(promise, {
+  const toastSettled = toastManager.promise(promise, {
     loading: {
       title: options.loading ?? DEFAULT_LOADING_TITLE,
       ...timeoutFor("loading"),
@@ -223,6 +229,7 @@ export const setPromiseToast = <TData>(promise: Promise<TData>, options: Promise
       data: toastDataFor("error", options.error.actionItems?.(error)),
     }),
   });
+  void toastSettled.catch(() => undefined);
 };
 
 /** Closes the toast with the given id. */

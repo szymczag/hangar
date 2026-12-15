@@ -8,6 +8,7 @@ from rest_framework import serializers
 # Module imports
 from .base import BaseSerializer
 from plane.db.models import FileAsset
+from plane.utils.file_asset_metadata import PublicStorageMetadataField
 
 
 class UserAssetUploadSerializer(serializers.Serializer):
@@ -99,6 +100,7 @@ class FileAssetSerializer(BaseSerializer):
     """
 
     asset_url = serializers.CharField(read_only=True)
+    storage_metadata = PublicStorageMetadataField()
 
     class Meta:
         model = FileAsset

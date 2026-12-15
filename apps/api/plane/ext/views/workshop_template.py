@@ -10,6 +10,7 @@ from rest_framework.response import Response
 
 from plane.app.views.base import BaseAPIView
 from plane.authentication.session import CsrfEnforcedSessionAuthentication
+from plane.db.embedded_images import hold_embedded_rows
 from plane.db.models import Issue, IssueType, Workspace, WorkspaceMember
 from plane.ext.models import (
     CapacityAuditEvent,
@@ -155,17 +156,20 @@ def _write_items(template, items, actor):
     # without a `deleted_at IS NULL` condition, so a soft-deleted row would keep
     # its position reserved and the very next save would collide with a ghost.
     template.items.all().delete(soft=False)
-    WorkshopChecklistItem.objects.bulk_create(
-        [
-            WorkshopChecklistItem(
-                template=template,
-                created_by=actor,
-                updated_by=actor,
-                **values,
-            )
-            for values in items
-        ]
-    )
+    rows = [
+        WorkshopChecklistItem(
+            template=template,
+            created_by=actor,
+            updated_by=actor,
+            **values,
+        )
+        for values in items
+    ]
+    with transaction.atomic():
+        # `bulk_create` bypasses `save()`: the unbound images the item
+        # descriptions embed are held here, in one query, in the transaction of the write.
+        hold_embedded_rows(rows)
+        WorkshopChecklistItem.objects.bulk_create(rows)
 
 
 def _role_payload(role):
