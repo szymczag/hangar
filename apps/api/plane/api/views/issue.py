@@ -101,7 +101,7 @@ from plane.utils.file_asset_permissions import can_mutate_file_asset
 from plane.utils.serializers import writable_data
 from plane.utils.issue_relation_mapper import get_actual_relation
 from plane.bgtasks.webhook_task import model_activity
-from plane.app.permissions import ROLE
+from plane.app.permissions import ROLE, guest_visible_issues_q
 from plane.utils.openapi import (
     work_item_docs,
     work_item_relation_docs,
@@ -255,6 +255,7 @@ class WorkspaceIssueAPIEndpoint(BaseAPIView):
         return (
             Issue.issue_objects.annotate(
                 sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                .filter(guest_visible_issues_q(self.request.user.id))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")
@@ -307,6 +308,7 @@ class WorkspaceIssueAPIEndpoint(BaseAPIView):
                 Issue.issue_objects.select_related("type")
                 .annotate(
                     sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                    .filter(guest_visible_issues_q(self.request.user.id))
                     .order_by()
                     .annotate(count=Func(F("id"), function="Count"))
                     .values("count")
@@ -340,6 +342,7 @@ class IssueListCreateAPIEndpoint(BaseAPIView):
         return (
             Issue.issue_objects.annotate(
                 sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                .filter(guest_visible_issues_q(self.request.user.id))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")
@@ -615,6 +618,7 @@ class IssueDetailAPIEndpoint(BaseAPIView):
         return (
             Issue.issue_objects.annotate(
                 sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                .filter(guest_visible_issues_q(self.request.user.id))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")
@@ -664,6 +668,7 @@ class IssueDetailAPIEndpoint(BaseAPIView):
             Issue.issue_objects.select_related("type")
             .annotate(
                 sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                .filter(guest_visible_issues_q(self.request.user.id))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")

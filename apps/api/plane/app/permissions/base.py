@@ -4,6 +4,7 @@
 
 from plane.db.models import WorkspaceMember, ProjectMember
 from functools import wraps
+from django.db.models import Q
 from rest_framework.response import Response
 from rest_framework import status
 
@@ -101,6 +102,25 @@ def allow_permission(allowed_roles, level="PROJECT", creator=False, model=None):
         return _wrapped_view
 
     return decorator
+
+
+def guest_visible_issues_q(user_id):
+    """Issues ``user_id`` may see under the restricted-guest rule, as a Q.
+
+    In a project where the user is a restricted guest (role GUEST, active,
+    ``guest_view_all_features`` off) only the issues they created match; in
+    every other project there is no limit. It does not check membership: use it
+    on issues the caller reached through one they may see, such as the children
+    ``sub_issues_count`` counts. The restricted projects are one uncorrelated
+    subquery, so inside a per-row subquery it adds no query per row.
+    """
+    restricted_projects = ProjectMember.objects.filter(
+        member_id=user_id,
+        role=ROLE.GUEST.value,
+        is_active=True,
+        project__guest_view_all_features=False,
+    ).values("project_id")
+    return Q(created_by_id=user_id) | ~Q(project_id__in=restricted_projects)
 
 
 def issue_hidden_from_guest(request, slug, project_id, issue_id):

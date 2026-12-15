@@ -21,7 +21,7 @@ from rest_framework.response import Response
 
 # Module imports
 from ..base import BaseViewSet
-from plane.app.permissions import allow_permission, ROLE
+from plane.app.permissions import allow_permission, guest_visible_issues_q, ROLE
 from plane.db.models import (
     Intake,
     IntakeIssue,
@@ -153,6 +153,7 @@ class IntakeIssueViewSet(BaseViewSet):
             )
             .annotate(
                 sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                .filter(guest_visible_issues_q(self.request.user.id))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")

@@ -23,7 +23,7 @@ from rest_framework import serializers, status
 # Module imports
 from .. import BaseAPIView
 from plane.app.serializers import IssueSerializer
-from plane.app.permissions import ProjectEntityPermission, issue_hidden_from_guest, ROLE
+from plane.app.permissions import ProjectEntityPermission, guest_visible_issues_q, issue_hidden_from_guest, ROLE
 from plane.db.models import (
     Issue,
     IssueLink,
@@ -119,6 +119,7 @@ class SubIssuesEndpoint(BaseAPIView):
                 sub_issues_count=Coalesce(
                     Subquery(
                         Issue.issue_objects.filter(parent=OuterRef("id"))
+                        .filter(guest_visible_issues_q(self.request.user.id))
                         .order_by()
                         .values("parent")
                         .annotate(count=Count("id"))

@@ -33,7 +33,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 # Module imports
-from plane.app.permissions import ROLE, allow_permission
+from plane.app.permissions import ROLE, allow_permission, guest_visible_issues_q
 from plane.app.serializers import (
     IssueCreateSerializer,
     IssueDetailSerializer,
@@ -149,6 +149,7 @@ class IssueListEndpoint(BaseAPIView):
             )
             .annotate(
                 sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                .filter(guest_visible_issues_q(self.request.user.id))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")
@@ -264,6 +265,7 @@ class IssueViewSet(BaseViewSet):
             .annotate(
                 sub_issues_count=Subquery(
                     Issue.issue_objects.filter(parent=OuterRef("id"))
+                    .filter(guest_visible_issues_q(self.request.user.id))
                     .values("parent")
                     .annotate(count=Count("id"))
                     .values("count")
@@ -562,6 +564,7 @@ class IssueViewSet(BaseViewSet):
             .annotate(
                 sub_issues_count=Subquery(
                     Issue.issue_objects.filter(parent=OuterRef("id"))
+                    .filter(guest_visible_issues_q(self.request.user.id))
                     .values("parent")
                     .annotate(count=Count("id"))
                     .values("count")
@@ -885,6 +888,7 @@ class IssuePaginatedViewSet(BaseViewSet):
             .annotate(
                 sub_issues_count=Subquery(
                     Issue.issue_objects.filter(parent=OuterRef("id"))
+                    .filter(guest_visible_issues_q(self.request.user.id))
                     .values("parent")
                     .annotate(count=Count("id"))
                     .values("count")
@@ -1040,6 +1044,7 @@ class IssueDetailEndpoint(BaseAPIView):
             )
             .annotate(
                 sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                .filter(guest_visible_issues_q(self.request.user.id))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")
@@ -1293,6 +1298,7 @@ class IssueDetailIdentifierEndpoint(BaseAPIView):
             )
             .annotate(
                 sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                .filter(guest_visible_issues_q(self.request.user.id))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")
