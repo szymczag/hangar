@@ -42,7 +42,11 @@ def _is_own(user, owner_id, address):
         return False
     if owner_id is not None:
         return str(owner_id) == str(user.id)
-    return bool(address) and bool(user.email) and address.strip().lower() == user.email.strip().lower()
+    # Only a string can be an address; any other value (a flag, a count) is
+    # never the caller's own, so it shows only where every address would.
+    if not isinstance(address, str) or not isinstance(user.email, str):
+        return False
+    return bool(address.strip()) and address.strip().lower() == user.email.strip().lower()
 
 
 class _RequestScope:

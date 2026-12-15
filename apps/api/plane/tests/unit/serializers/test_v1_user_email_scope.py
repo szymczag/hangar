@@ -222,3 +222,29 @@ class TestV1UserEmailScope:
                         found.add((type(candidate), name))
                         assert isinstance(candidate, BaseSerializer), type(candidate)
         assert found == EMAIL_FIELDS
+
+    def test_non_string_email_key_never_raises(self, workspace, create_user):
+        class FlagSerializer(BaseSerializer):
+            is_email_verified = serializers.SerializerMethodField()
+            email_count = serializers.SerializerMethodField()
+
+            def get_is_email_verified(self, obj):
+                return True
+
+            def get_email_count(self, obj):
+                return 1
+
+            class Meta:
+                model = User
+                fields = ["id", "is_email_verified", "email_count"]
+
+        guest = _user(workspace, GUEST)
+        with _scope(guest, workspace.slug):
+            data = FlagSerializer(create_user).data
+            assert "is_email_verified" not in data and "email_count" not in data
+        with _scope(create_user, workspace.slug):
+            data = FlagSerializer(guest).data
+            assert data["is_email_verified"] is True and data["email_count"] == 1
+        with impersonate(create_user):
+            assert "is_email_verified" not in FlagSerializer(create_user).data
+        assert "is_email_verified" not in FlagSerializer(create_user).data
