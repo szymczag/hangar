@@ -766,6 +766,18 @@ def _storing_functions():
     ]
 
 
+def _per_method_classes():
+    """Classes the scan follows method by method, never as a whole.
+
+    Reaching ImportSourceStorage (to construct it) is not reaching its upload:
+    read and delete store nothing, and its `upload` is a storing function, so
+    `ImportSourceStorage().upload(...)` still counts where it is called.
+    """
+    from plane.ext.utils.import_storage import ImportSourceStorage
+
+    return (ImportSourceStorage,)
+
+
 @functools.lru_cache(maxsize=1)
 def _related_accessors():
     """Every related-manager name in the project, with the models it creates."""
@@ -964,6 +976,8 @@ def _scannable(obj):
     if not module.startswith("plane."):
         return None
     if inspect.isclass(target) and issubclass(target, models.Model):
+        return None
+    if any(target is klass for klass in _per_method_classes()):
         return None
     if inspect.isclass(target) or inspect.isfunction(target) or inspect.ismethod(target):
         return target
@@ -1385,14 +1399,20 @@ class TestEveryRoutedStoringViewIsThrottled:
         return {_call_stores(node, None, namespace) for node in calls} - {None}
 
     def test_the_scan_reaches_the_import_source_and_export_stores(self):
-        """The Execute step stores the Todoist source; Preview stores nothing."""
+        """The Execute step stores the Todoist source; Preview and cancel store nothing."""
         from plane.app.views.exporter.base import ExportIssuesEndpoint
-        from plane.ext.views.import_job import TodoistImportEndpoint, TodoistImportPreviewEndpoint
+        from plane.ext.views.import_job import (
+            ImportJobCancelEndpoint,
+            TodoistImportEndpoint,
+            TodoistImportPreviewEndpoint,
+        )
 
         assert _scan(TodoistImportEndpoint).stores == [
             ("plane.ext.views.import_job.TodoistImportEndpoint", "upload_import_source")
         ]
         assert not _scan(TodoistImportPreviewEndpoint)
+        # Cancelling deletes the source through ImportSourceStorage; that is not a store.
+        assert not _scan(ImportJobCancelEndpoint)
         # Through the Celery task the view queues.
         assert [callee for _, callee in _scan(ExportIssuesEndpoint).stores] == ["upload_to_s3"]
 
