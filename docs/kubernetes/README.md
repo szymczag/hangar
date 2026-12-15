@@ -344,7 +344,8 @@ without the project's default type,
 member email addresses for guests' API keys and in the workspace user
 profile, removed members in the v1 project member list, provider tokens and
 metadata in the connected-accounts API, the earlier editor asset key rules,
-and `ws` 8.21.0 and 7.5.11, `dompurify` 3.4.17, `compress` v1.20.1 in the
+sign-in that fails without a `User-Agent` header or a provider's avatar or
+name, and `ws` 8.21.0 and 7.5.11, `dompurify` 3.4.17, `compress` v1.20.1 in the
 proxy's Caddy and Django 5.2.17 with the advisories the release notes list.
 Rolling back further, to `0.8.0`, needs no schema change and no change to the
 values either, and only the images change. An all-in-one installation that
@@ -622,18 +623,18 @@ paragraph below describes and the in-app release notes.
 Release 0.9.1 adds no database or license migration compared with 0.9.0 and
 changes nothing in the chart: its templates, values, schema and Secrets are
 those of 0.9.0. It adds no background task, so upgrade from 0.9.0 with
-`helm upgrade` and `--version 0.9.1` without stopping the workers. No change
-to the values is required. Every release rebuilds all its images, so every
-image digest changes. Compared with 0.9.0, the images carry what the
-0.9.1-rc.1 paragraph below describes. Compared with 0.9.1-rc.1, the chart is
-unchanged and only the `api` image carries a code change:
-
-<!-- P1: sign-in fix, rules only. Add when the fix merges. -->
-
-The [release notes](../releases/hangar-v0.9.1.md) list the API changes that
-clients see. From a release older than 0.9.0, including 0.9.0-rc.1 and
-0.9.0-rc.2, read the 0.9.0 paragraph below first. Rolling back to 0.9.0 needs
-no schema change, no change to the values and no queue drain;
+`helm upgrade` and `--version 0.9.1` without stopping the workers. No change to
+the values is required. Every release rebuilds all its images, so every image
+digest changes. Compared with 0.9.0, the images carry what the 0.9.1-rc.1
+paragraph below describes. Compared with 0.9.1-rc.1, the chart is unchanged and
+only the `api` image carries a code change: a sign-in without a `User-Agent`
+header, or through an identity provider that leaves out the avatar or a name, no
+longer fails with a 500 that writes the account's row to the database log. The
+missing value is stored as empty, and the recorded `User-Agent` is trimmed and
+cut to 512 characters. The [release notes](../releases/hangar-v0.9.1.md) list
+the API changes that clients see. From a release older than 0.9.0, including
+0.9.0-rc.1 and 0.9.0-rc.2, read the 0.9.0 paragraph below first. Rolling back to
+0.9.0 needs no schema change, no change to the values and no queue drain;
 [Release identity](#release-identity) lists what the rollback brings back.
 
 Release 0.9.1-rc.1 adds no database or license migration compared with 0.9.0

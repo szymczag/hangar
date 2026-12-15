@@ -3,9 +3,6 @@
 `0.9.1` is a security release. These notes cover everything it brings
 compared with `0.9.0`.
 
-<!-- P1: login metadata defaults to empty; a missing User-Agent no longer
-causes an error or puts row data in the database log. Add when it merges. -->
-
 **Restricted guests see only the sub-work items they created.** A restricted
 guest is a project guest in a project whose "Guest access" setting is off. Up
 to and including `0.9.0`, such a guest could list the sub-work items of any
@@ -117,6 +114,21 @@ client method that puts an asset id into an API path, for upload status,
 deletion, restoring and the existence check, now checks for a UUID itself and
 sends nothing otherwise.
 
+**Sign-in no longer fails when the browser sends no User-Agent or the identity
+provider sends no avatar or name.** Up to and including `0.9.1-rc.1`, a valid
+sign-in without a `User-Agent` header, or a sign-in through a provider that
+left out the avatar or a name, failed with a 500, and the database wrote the
+account's row, as it failed to store it, to its log. Now:
+
+- the `User-Agent` recorded at sign-in and in the session's device details is
+  trimmed, cut to 512 characters, and stored as empty when the header is
+  missing. This covers sign-in to the web app and the published boards, God
+  Mode sign-in, the first administrator's sign-up and security-key sign-in;
+- an avatar or name that an OAuth, OIDC, SAML or Google sign-in leaves out is
+  stored as empty;
+- such a sign-in succeeds, and no account row reaches the database log from
+  it. A request that sends the header records it as before.
+
 The dependencies with published advisories are raised:
 
 - `ws` to 8.23.0 and 7.5.14 (CVE-2026-140009, GHSA-37g9-w4hg-h9qr), which
@@ -212,8 +224,8 @@ with `0.9.0`:
 
 - `api` carries the sub-work item, search, project, estimate, member email and
   account rules, the link preview and webhook response limits, the v1 work
-  item field names, and Django 5.2.20 (the Celery workers, the scheduler and the
-  migrator run the `api` image);
+  item field names, the sign-in metadata defaults, and Django 5.2.20 (the
+  Celery workers, the scheduler and the migrator run the `api` image);
 - `web` carries the asset key rules and `dompurify` 3.5.0;
 - `space` carries the asset key rules, `dompurify` 3.5.0 and `ws` 8.23.0;
 - `admin` carries `dompurify` 3.5.0;
@@ -277,7 +289,7 @@ In particular, an upgrade from `0.8.0` or earlier stops the workers before the
 API, as upgrade note 1 there describes.
 
 **If you run `0.9.1-rc.1`.** `0.9.1` is built from the `0.9.1-rc.1` source
-plus the sign-in fix described first under Security and privacy, its release
+plus the sign-in fix described under Security and privacy, its release
 notes and version. Only the `api` image carries a code change since
 `0.9.1-rc.1`; the chart, the deployment contract and the other images' code
 are unchanged, and there is no migration. The candidate's script also refuses
@@ -340,7 +352,8 @@ accepted and ignored, v1 creates checked without the project's default type,
 member email addresses for guests' API keys and in
 the workspace user profile, removed members in the v1 project member list,
 provider tokens and metadata in the connected-accounts API, the earlier asset
-key rules in the editor, and `ws` 8.21.0 and 7.5.11, `dompurify` 3.4.17,
+key rules in the editor, sign-in that fails without a `User-Agent` header or
+a provider's avatar or name, and `ws` 8.21.0 and 7.5.11, `dompurify` 3.4.17,
 `compress` v1.20.1 and Django 5.2.17 with the advisories above. Rolling back to
 `0.9.1-rc.1`, `0.9.0-rc.1` or `0.9.0-rc.2` is not supported, because they are
 superseded.
