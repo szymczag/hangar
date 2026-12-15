@@ -24,6 +24,14 @@
       "click_to_upload": "Натисніть для завантаження вкладення"
     }
   },
+  "imageComponent": {
+    "errors": {
+      "upload_failed": {
+        "title": "Зображення не завантажено",
+        "description": "Не вдалося завантажити зображення. Спробуйте ще раз."
+      }
+    }
+  },
   "externalEmbedComponent": {
     "block_menu": {
       "convert_to_embed": "Перетворити на вбудований вміст",
