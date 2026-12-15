@@ -9,6 +9,7 @@ from django.db.models import Q
 
 # Module imports
 from .project import ProjectBaseModel
+from ..embedded_images import HoldsEmbeddedUnboundImages  # Fork: FORK.md row 243
 
 
 def get_default_filters():
@@ -64,7 +65,7 @@ class ModuleStatus(models.TextChoices):
     CANCELLED = "cancelled"
 
 
-class Module(ProjectBaseModel):
+class Module(HoldsEmbeddedUnboundImages, ProjectBaseModel):
     name = models.CharField(max_length=255, verbose_name="Module Name")
     description = models.TextField(verbose_name="Module Description", blank=True)
     description_text = models.JSONField(verbose_name="Module Description RT", blank=True, null=True)

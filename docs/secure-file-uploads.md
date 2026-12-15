@@ -278,7 +278,8 @@ or already that comment's; it anchors them to the comment's work item. A
 pending image is never moved to another work item, project or comment.
 An image whose comment is never saved stays a pending image
 of its work item and goes with it; the pending-object sweep below covers only
-uploads that were never completed.
+uploads that were never completed, and the unbound-image sweep only images
+bound to no work item at all.
 The create work item and create intake item dialogs have no record at all while
 they are open, so a description image pasted or dropped there
 (`ISSUE_DESCRIPTION`, or `DRAFT_ISSUE_DESCRIPTION` for a new draft) is uploaded
@@ -322,10 +323,8 @@ decision is cached per image and reader for 60 seconds. This covers rows
 upstream's create dialogs left unbound when their bind failed; it is not a
 data migration. Work item copy and duplication resolve their sources through
 the same read check, so they copy such an image exactly when it is readable. A
-pending image nothing embeds stays its uploader's. There is no sweep for
-pending images yet: deciding that nothing embeds one also means searching
-description history, soft-deleted records and collaborative documents, so it is
-scheduled separately rather than approximated here.
+pending image nothing embeds stays its uploader's until the unbound-image sweep
+below removes it.
 Entity association treats UUIDs as untrusted references: private drafts require
 their creator, and public pages still require an active project link and
 membership in that linked project. A work item attachment or description image
@@ -373,3 +372,88 @@ after storage confirms the full batch. OAuth avatar mirroring runs outside the
 authentication request in a Celery task with soft and hard time limits; URL and
 content validation remain unchanged, and the worker publishes the result only
 if the user's remote avatar URL is still current.
+
+The unbound-image sweep runs daily at 04:30 UTC. It looks at description
+images that were never bound to a record: a create dialog's work item, intake
+or draft image (`ISSUE_DESCRIPTION`, `DRAFT_ISSUE_DESCRIPTION`) and a board
+comment image (`COMMENT_DESCRIPTION`) bound to no work item, draft, comment or
+page, uploaded more than 30 days ago. `UNBOUND_IMAGE_SWEEP` chooses what it
+does with those that nothing embeds:
+
+| Value               | Behaviour                                                                                                                    |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `off`               | The task does nothing.                                                                                                       |
+| `dry-run` (default) | Deletes nothing; logs each image it would delete (`assets:unbound-sweep-candidate`: id, object key, workspace, age in days). |
+| `on`                | Deletes the row and the stored object, and logs each (`assets:unbound-swept`: id and object key).                            |
+
+Any other value stops startup. Compose and Swarm read it from `variables.env`,
+the all-in-one image from `plane.env`; the Helm chart does not expose it, so a
+Kubernetes install runs the default, `dry-run`. Every run also logs a summary
+(`assets:unbound-sweep`). Review the dry-run lines before switching to `on`.
+
+An image is kept while any stored text of its workspace embeds its id. Every
+place a description can be restored from counts:
+
+- every column named `description_html`, `description_json`,
+  `description_binary`, `comment_html` or `comment_json`, found from the model
+  registry: work items (archived ones included), drafts, comments and their
+  descriptions, pages, stickies, and any model added later; and the columns
+  copied into a description: a Workshop checklist item's description, which
+  becomes a work item's when the template is applied;
+- description history: page versions, work item description versions and
+  description versions, which the editor restores from;
+- soft-deleted rows of all of these. Nothing in the product restores a deleted
+  work item or page, but the row is kept for `HARD_DELETE_AFTER_DAYS` (60 by
+  default) so that it can be recovered, and the images it embeds stay with it.
+  Once `hard_delete` removes the row, its unbound images go on the next run;
+- collaborative documents. The live server stores the Yjs state
+  (`description_binary`) together with its HTML, and the binary is searched
+  too. State the live server has not stored yet exists only for its store
+  debounce (ten seconds), far inside the 30 days.
+
+The id is matched in any letter case, in an `image-component` source or a URL
+alike. An embed in another workspace does not count: an image is read only in
+its own workspace. A table without a `workspace` column (the checklist items)
+is scoped through its parent.
+
+A run is bounded: one run at a time (a cache lock), at most 2,000 images per
+run (the next run continues after the last one, and wraps around), batches of
+200 in which each column is scanned once for the ids it contains, a
+statement timeout of 120 seconds and a lock timeout of 5 seconds, and a Celery
+time limit of 30 minutes. When a batch reaches either timeout, its rows are
+rolled back, its image ids are logged at ERROR
+(`assets:unbound-sweep-batch-failed`), and it is passed over; the run and the
+next run go on after it, and the batch comes round again when the sweep wraps
+around. A timeout after the storage delete leaves rows whose stored objects
+are already gone; they are still unbound and are removed on a later pass.
+
+A delete is safe against concurrent saves. The search takes no locks. The
+images it leaves are then locked `FOR UPDATE SKIP LOCKED` and must still be
+unbound, their references are searched again under that lock, and only then
+are they deleted. Every save of a work item, draft, comment, comment
+description, page, sticky, project, module or checklist item locks the unbound
+images it embeds `FOR KEY SHARE` in the transaction of the save (the live
+server's store goes through the same save), so the sweep passes over an image
+being saved, and a save that starts while the sweep holds the image waits for
+it. A save reads only the searched fields it changes, and at most the first
+MiB of each; an id past that is protected by the search alone.
+
+Any writer that bypasses `save` (`bulk_create`, `QuerySet.update`) and writes a
+searched column must hold the same way, in the transaction of the write:
+`hold_embedded_unbound_images` per row, or `hold_embedded_values` for a
+queryset update (`plane.db.embedded_images`). The work item, description,
+module and checklist copies do, the copies with one query per batch
+(`hold_embedded_rows`). A save holds what differs from the value last loaded
+or saved. The history tables (page, work item
+description and description versions) are written only from their record's
+saved description and add no id of their own.
+
+The one case left is a save that starts after the sweep has locked an image
+and before it commits: it waits, then embeds an image that is gone. That
+window lasts as long as the last check, one scan of every searched column, each
+bounded by the 120-second statement timeout, plus the storage delete; on a
+large instance that is minutes, not seconds. The save must also embed an image
+more than 30 days old that nothing else embeds; it then shows a missing image,
+as an image deleted by its uploader would. An object another row names,
+deleted or not, stays in storage, and when storage does not confirm the
+deletion the batch is rolled back and retried.
