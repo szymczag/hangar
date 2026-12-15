@@ -73,9 +73,9 @@ class ContainerRuntimeHardeningTests(unittest.TestCase):
     def test_custom_caddy_asserts_security_module_floors(self):
         dockerfile = self._read("apps/proxy/Dockerfile.ce")
         for module in (
-            "golang.org/x/crypto@v0.58.0",
-            "golang.org/x/net@v0.62.0",
-            "golang.org/x/text@v0.43.0",
+            "golang.org/x/crypto@v0.60.0",
+            "golang.org/x/net@v0.64.0",
+            "golang.org/x/text@v0.44.0",
             "google.golang.org/grpc@v1.83.2",
             "github.com/go-jose/go-jose/v4@v4.1.6",
             "go.opentelemetry.io/otel@v1.46.0",
@@ -84,13 +84,22 @@ class ContainerRuntimeHardeningTests(unittest.TestCase):
         ):
             with self.subTest(module=module):
                 self.assertIn(module, dockerfile)
-        self.assertEqual(dockerfile.count("go version -m /usr/bin/caddy"), 6)
-        # The toolchain floor: Go 1.27.4 carries the stdlib advisory fixes
-        # (CVE-2026-97054), and the builder image must provide at least that.
-        self.assertIn("go version /usr/bin/caddy | grep -qE ': go1\\.(27\\.([4-9]", dockerfile)
-        self.assertIn("FROM docker.io/library/golang:1.27.4-alpine@sha256:", dockerfile)
+        self.assertEqual(dockerfile.count("go version -m /usr/bin/caddy"), 7)
+        # The binary must be the Caddy release the builder names, not whatever
+        # xcaddy or a module floor resolved.
+        self.assertIn(
+            "go version -m /usr/bin/caddy | grep -qE "
+            '"github.com/caddyserver/caddy/v2[[:space:]]+${CADDY_VERSION}[[:space:]]"',
+            dockerfile,
+        )
+        # The toolchain floor: Go 1.27.5 carries the stdlib advisory fixes
+        # (CVE-2026-97054 in 1.27.4; CVE-2026-97044, CVE-2026-97047,
+        # CVE-2026-97048, CVE-2026-97049, CVE-2026-97050 and CVE-2026-97053 in
+        # 1.27.5), and the builder image must provide at least that.
+        self.assertIn("go version /usr/bin/caddy | grep -qE ': go1\\.(27\\.([5-9]", dockerfile)
+        self.assertIn("FROM docker.io/library/golang:1.27.5-alpine@sha256:", dockerfile)
         self.assertIn("go install github.com/caddyserver/xcaddy/cmd/xcaddy@${XCADDY_VERSION}", dockerfile)
-        self.assertIn("CADDY_VERSION=v2.11.7", dockerfile)
+        self.assertIn("CADDY_VERSION=v2.11.9", dockerfile)
 
 
 if __name__ == "__main__":
