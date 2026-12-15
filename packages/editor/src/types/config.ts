@@ -15,6 +15,11 @@ export type TFileHandler = {
   getAssetSrc: (path: string) => Promise<string>;
   restore: (assetSrc: string) => Promise<void>;
   upload: (blockId: string, file: File) => Promise<string>;
+  /**
+   * Called once when an upload started from the editor fails, after the editor has removed the
+   * failed placeholder. The host shows the error to the user; the editor only logs it.
+   */
+  onUploadError?: (error: unknown) => void;
   duplicate: (assetId: string) => Promise<string>;
   validation: {
     /**

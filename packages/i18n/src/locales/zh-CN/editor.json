@@ -24,6 +24,14 @@
       "click_to_upload": "点击上传附件"
     }
   },
+  "imageComponent": {
+    "errors": {
+      "upload_failed": {
+        "title": "图片未上传",
+        "description": "无法上传图片。请重试。"
+      }
+    }
+  },
   "externalEmbedComponent": {
     "block_menu": {
       "convert_to_embed": "转换为嵌入内容",

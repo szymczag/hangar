@@ -24,6 +24,14 @@
       "click_to_upload": "Faceți clic pentru a încărca atașamentul"
     }
   },
+  "imageComponent": {
+    "errors": {
+      "upload_failed": {
+        "title": "Imaginea nu a fost încărcată",
+        "description": "Imaginea nu a putut fi încărcată. Vă rugăm să încercați din nou."
+      }
+    }
+  },
   "externalEmbedComponent": {
     "block_menu": {
       "convert_to_embed": "Convertește în încorporare",

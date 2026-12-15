@@ -26,8 +26,7 @@ type Props = {
   isEditable: boolean;
 };
 
-export function CustomImageExtension(props: Props) {
-  const { fileHandler, isEditable } = props;
+export function CustomImageExtension({ fileHandler, isEditable }: Props) {
   // derived values
   const { getAssetSrc, getAssetDownloadSrc, restore: restoreImageFn } = fileHandler;
 
@@ -44,6 +43,7 @@ export function CustomImageExtension(props: Props) {
         getImageSource: getAssetSrc,
         restoreImage: restoreImageFn,
         uploadImage: upload,
+        onImageUploadError: fileHandler.onUploadError,
         duplicateImage: duplicate,
       };
     },

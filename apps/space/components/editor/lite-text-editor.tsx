@@ -8,6 +8,7 @@ import React from "react";
 // plane imports
 import { LiteTextEditorWithRef } from "@plane/editor";
 import type { EditorRefApi, ILiteTextEditorProps, TFileHandler } from "@plane/editor";
+import { useTranslation } from "@plane/i18n";
 import type { MakeOptional } from "@plane/types";
 import { cn, isCommentEmpty } from "@plane/utils";
 // helpers
@@ -63,6 +64,7 @@ export const LiteTextEditor = React.forwardRef(function LiteTextEditor(
   const isEmpty = isCommentEmpty(props.initialValue);
   const editorRef = isMutableRefObject<EditorRefApi | null>(ref) ? ref.current : null;
   const { liteText: liteTextEditorExtensions } = useEditorFlagging(anchor);
+  const { t } = useTranslation();
   // parse content
   const { getEditorMetaData } = useParseEditorContent({
     anchor,
@@ -79,6 +81,7 @@ export const LiteTextEditor = React.forwardRef(function LiteTextEditor(
           anchor,
           uploadFile: editable ? props.uploadFile : async () => "",
           workspaceId,
+          t,
         })}
         getEditorMetaData={getEditorMetaData}
         mentionHandler={{
