@@ -100,6 +100,14 @@ LOGGING = {
             "propagate": False,
         },
         "plane.security": {"level": "INFO", "handlers": ["console"], "propagate": False},
+        # With DEBUG on, Django logs a failed request with its traceback; a
+        # database error in it is reduced to its type and object names.
+        "django": {
+            "level": "INFO",
+            "handlers": ["console"],
+            "filters": ["redact_database_errors"],
+            "propagate": False,
+        },
         # Access logs are off. Their lines carry the full request target, query
         # string included (tokens, invitation and sign-in codes, search text);
         # plane.api.request logs each request without it. Naming the loggers

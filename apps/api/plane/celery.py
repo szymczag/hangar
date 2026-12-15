@@ -15,7 +15,7 @@ from celery.schedules import crontab, schedule
 
 # Module imports
 from plane.settings.redis import redis_instance
-from plane.utils.db_error_redaction import RedactDatabaseErrorFilter
+from plane.utils.db_error_redaction import TRACE_LOGGER, RedactDatabaseErrorFilter, install_database_error_redaction
 from plane.utils.logging import RedactTaskArgumentsFilter, install_consumer_redaction
 
 # Set the default Django settings module for the 'celery' program.
@@ -212,16 +212,24 @@ def _json_handler():
 def setup_loggers(logger, *args, **kwargs):
     logger.addHandler(_json_handler())
     install_consumer_redaction()
+    # Celery's own (colour) handler sits on this logger too and formats a
+    # record before the JSON handler's filters run, so every handler and the
+    # task trace logger get the database-error filter.
+    install_database_error_redaction(logger, logging.getLogger(TRACE_LOGGER))
 
 
 @after_setup_task_logger.connect
 def setup_task_loggers(logger, *args, **kwargs):
     logger.addHandler(_json_handler())
+    install_database_error_redaction(logger)
 
 
 # Fork (see FORK.md): the consumer logs a message it cannot run with its whole
 # body; redact those lines for every handler, before the worker consumes.
 install_consumer_redaction()
+# A task failure line carries the exception and its traceback; database errors
+# in it are reduced to their type and object names for every handler.
+install_database_error_redaction(logging.getLogger(TRACE_LOGGER))
 
 # Load task modules from all registered Django app configs.
 app.autodiscover_tasks()

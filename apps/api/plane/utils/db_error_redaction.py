@@ -69,24 +69,76 @@ def redacted_traceback(exc):
     return f"Traceback (most recent call last):\n{frames}{loggable_error(exc)}"
 
 
+# Celery's task lines pass their context as one dict, both as the %-format
+# mapping and as ``extra={"data": ...}``; these keys hold the exception's repr
+# and the formatted traceback.
+CONTEXT_EXCEPTION_KEYS = ("exc", "traceback")
+# What Postgres appends to an error that quotes values; a context that carries it
+# without an exception to describe is replaced whole.
+DETAIL_MARKER = "DETAIL:"
+REDACTED_DETAIL = "[database error redacted]"
+TRACE_LOGGER = "celery.app.trace"
+
+
+def _safe_text(value):
+    try:
+        return loggable_error(value)
+    except Exception:  # noqa: BLE001 - a log filter must never raise
+        return f"<{type(value).__name__}>"
+
+
 class RedactDatabaseErrorFilter(logging.Filter):
     """Rewrite a record that carries a database error so it names it only.
 
     Covers the exception passed as the message (``logger.exception(e)``), as a
-    %-format argument, and attached as ``exc_info``. The traceback keeps its
-    frames; the formatter's cached text is replaced, so a handler that formatted
-    the record earlier cannot leak it here.
+    %-format argument, attached as ``exc_info``, and the ``exc`` and
+    ``traceback`` entries of a Celery task context (the %-format mapping and
+    ``extra["data"]``). The traceback keeps its frames; the formatter's cached
+    text is replaced, so a handler that formatted the record earlier cannot
+    leak it here.
     """
+
+    def _redact_context(self, context, error):
+        if not isinstance(context, dict) or not any(key in context for key in CONTEXT_EXCEPTION_KEYS):
+            return context
+        if error is not None:
+            replacement = {"exc": _safe_text(error), "traceback": redacted_traceback(error)}
+        elif any(DETAIL_MARKER in str(context.get(key, "")) for key in CONTEXT_EXCEPTION_KEYS):
+            replacement = dict.fromkeys(CONTEXT_EXCEPTION_KEYS, REDACTED_DETAIL)
+        else:
+            return context
+        return {key: (replacement[key] if key in replacement else value) for key, value in context.items()}
 
     def filter(self, record):
         if isinstance(record.msg, BaseException) and database_error(record.msg) is not None:
-            record.msg = loggable_error(record.msg)
+            record.msg = _safe_text(record.msg)
         if isinstance(record.args, tuple) and any(
             isinstance(arg, BaseException) and database_error(arg) is not None for arg in record.args
         ):
-            record.args = tuple(loggable_error(arg) if isinstance(arg, BaseException) else arg for arg in record.args)
+            record.args = tuple(_safe_text(arg) if isinstance(arg, BaseException) else arg for arg in record.args)
         exc_info = record.exc_info
-        if exc_info and exc_info[1] is not None and database_error(exc_info[1]) is not None:
-            record.exc_info = None
-            record.exc_text = redacted_traceback(exc_info[1])
+        error = None
+        if exc_info and exc_info[1] is not None:
+            error = database_error(exc_info[1])
+            if error is not None:
+                error = exc_info[1]
+                record.exc_info = None
+                record.exc_text = redacted_traceback(error)
+        record.args = self._redact_context(record.args, error)
+        if hasattr(record, "data"):
+            record.data = self._redact_context(record.data, error)
         return True
+
+
+def install_database_error_redaction(*loggers):
+    """Put the filter on loggers and on the handlers they already have.
+
+    A logger filter runs before any of its handlers formats the record; a
+    handler filter covers records that propagate to it from other loggers.
+    Idempotent.
+    """
+    for logger in loggers:
+        targets = [logger, *logger.handlers]
+        for target in targets:
+            if not any(isinstance(existing, RedactDatabaseErrorFilter) for existing in target.filters):
+                target.addFilter(RedactDatabaseErrorFilter())

@@ -479,7 +479,7 @@ def webhook_activity(
         if isinstance(e, ObjectDoesNotExist):
             return
         if settings.DEBUG:
-            print(e)
+            print(loggable_error(e))
         log_exception(e)
         return
 

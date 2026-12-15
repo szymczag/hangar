@@ -22,7 +22,7 @@ from pythonjsonlogger.json import JsonFormatter
 
 from plane import celery as plane_celery
 from plane.db.models import User
-from plane.utils.db_error_redaction import RedactDatabaseErrorFilter, loggable_error
+from plane.utils.db_error_redaction import TRACE_LOGGER, RedactDatabaseErrorFilter, loggable_error
 from plane.utils.exception_logger import log_exception
 
 EMAIL = "row-values@example.com"
@@ -150,11 +150,108 @@ class TestHandlerFilter:
         assert "Unexpected failure" in text
 
     def test_configured_handlers_carry_the_filter(self):
-        for name, handlers in (("production.py", 2), ("local.py", 1)):
+        # production.py: the console and file handlers; local.py: the console
+        # handler and the django logger.
+        for name, uses in (("production.py", 2), ("local.py", 2)):
             text = (SETTINGS_DIR / name).read_text()
             assert '"()": "plane.utils.db_error_redaction.RedactDatabaseErrorFilter"' in text, name
-            assert len(re.findall(r'"filters": \["redact_database_errors"\]', text)) == handlers, name
+            assert len(re.findall(r'"filters": \["redact_database_errors"\]', text)) == uses, name
 
     def test_worker_json_handler_carries_the_filter(self):
         handler = plane_celery._json_handler()
         assert any(isinstance(item, RedactDatabaseErrorFilter) for item in handler.filters)
+
+
+@plane_celery.app.task(name="hangar.tests.violate_not_null")
+def violate_not_null(user_id):
+    with transaction.atomic():
+        User.objects.filter(pk=user_id).update(last_login_uagent=None)
+
+
+@pytest.fixture
+def worker_logging(db):
+    """Root and trace loggers set up as a worker has them, restored afterwards.
+
+    Celery puts its own plain (colour) handler on the root logger first; the
+    after_setup_logger signal then adds the JSON handler and the filters.
+    """
+    root = logging.getLogger()
+    trace = logging.getLogger(TRACE_LOGGER)
+    saved = (root.handlers[:], root.level, trace.filters[:], trace.disabled, trace.level)
+    plain_stream, json_stream = io.StringIO(), io.StringIO()
+    plain = logging.StreamHandler(plain_stream)
+    plain.setFormatter(logging.Formatter("%(levelname)s %(name)s %(message)s"))
+    root.handlers = [plain]
+    root.setLevel(logging.INFO)
+    trace.disabled = False
+    trace.setLevel(logging.NOTSET)
+    yield root, trace, plain_stream, json_stream
+    root.handlers, level, trace.filters, trace.disabled, trace_level = saved
+    root.setLevel(level)
+    trace.setLevel(trace_level)
+
+
+def _run_failing_task(violation_user_id):
+    result = violate_not_null.apply(args=(str(violation_user_id),), throw=False)
+    assert result.failed()
+
+
+@pytest.mark.unit
+class TestCeleryTaskFailure:
+    def _user(self):
+        user = User.objects.create(email=EMAIL, username=uuid.uuid4().hex)
+        user.set_password("a-password-that-is-hashed")
+        user.save()
+        return user, user.password[:40]
+
+    def test_without_the_filters_the_failure_line_carries_the_row(self, worker_logging):
+        _, trace, plain_stream, _ = worker_logging
+        trace.filters = [f for f in trace.filters if not isinstance(f, RedactDatabaseErrorFilter)]
+        user, hash_prefix = self._user()
+
+        _run_failing_task(user.id)
+
+        assert hash_prefix in plain_stream.getvalue()
+
+    def test_no_handler_prints_the_row(self, worker_logging):
+        root, _, plain_stream, json_stream = worker_logging
+        plane_celery.setup_loggers(root)
+        # Point the JSON handler the signal added at a buffer.
+        json_handler = root.handlers[-1]
+        json_handler.setStream(json_stream)
+        user, hash_prefix = self._user()
+
+        _run_failing_task(user.id)
+
+        for output in (plain_stream.getvalue(), json_stream.getvalue()):
+            assert "IntegrityError (table users, column last_login_uagent)" in output
+            _assert_no_row_values(output, hash_prefix)
+            assert "DETAIL" not in output
+
+    def test_a_context_with_detail_and_no_exception_is_replaced(self):
+        record = logging.LogRecord(
+            "celery.app.trace", logging.ERROR, __file__, 1, "Task %(name)s raised: %(exc)s", None, None
+        )
+        context = {
+            "name": "t",
+            "exc": "IntegrityError('x\\nDETAIL:  Failing row contains (secret)')",
+            "traceback": "...",
+        }
+        record.args, record.data = context, context
+
+        RedactDatabaseErrorFilter().filter(record)
+
+        assert "secret" not in record.getMessage()
+        assert "secret" not in str(record.data)
+
+    def test_arguments_that_cannot_be_rendered_do_not_raise(self, violation):
+        exc, _ = violation
+
+        class Unprintable(Exception):
+            def __str__(self):
+                raise RuntimeError("no text")
+
+        record = logging.LogRecord("x", logging.ERROR, __file__, 1, "%s %s", (exc, Unprintable()), None)
+
+        assert RedactDatabaseErrorFilter().filter(record) is True
+        assert "IntegrityError" in record.getMessage()

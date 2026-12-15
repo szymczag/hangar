@@ -300,9 +300,10 @@ logged. To debug a database error, operators may lift `log_min_error_statement` 
 
 Sign-in and sign-out also write only their own columns of the user row, never
 the password column, so a failed sign-in write cannot carry the password hash
-in its statement. The API and worker logs name a database error only by its
-type and the constraint, table and column it concerns, with the stack frames;
-its message and `DETAIL` line, which quote row values, are not logged.
+in its statement. Every log handler of the API and the workers, Celery's own
+handler and its task failure lines included, names a database error only by
+its type and the constraint, table and column it concerns, with the stack
+frames; its message and `DETAIL` line, which quote row values, are not logged.
 
 ## Background tasks across an upgrade
 
