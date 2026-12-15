@@ -141,6 +141,7 @@ Prereq (once): `./setup.sh` — generates `apps/api/.env` from `.env.example`.
 
 - Full suite: `docker compose -f docker-compose-test.yml run --rm --build api-tests pytest`
 - Subset: `docker compose -f docker-compose-test.yml run --rm api-tests pytest -m unit`
+- Parallel, as CI runs it: `docker compose -f docker-compose-test.yml run --rm --build api-tests pytest -n 4 --dist loadfile -m "not storage"` (`--reuse-db` keeps one database per worker; each worker also gets its own Redis database)
 - Teardown: `docker compose -f docker-compose-test.yml down -v`
 
 See `apps/api/tests/RUNNING_TESTS.md` for the full walkthrough and troubleshooting; see `apps/api/tests/TESTING_GUIDE.md` for test conventions and fixtures.

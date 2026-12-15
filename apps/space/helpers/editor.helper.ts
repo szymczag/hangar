@@ -5,6 +5,7 @@
  */
 
 // plane imports
+import { setToast } from "@plane/blocks/toast";
 import { MAX_FILE_SIZE } from "@plane/constants";
 import type { TFileHandler } from "@plane/editor";
 import { SitesFileService } from "@plane/services";
@@ -27,6 +28,8 @@ type TArgs = {
   anchor: string;
   uploadFile: TFileHandler["upload"];
   workspaceId: string;
+  /** Translates the toast shown when an upload from the editor fails. */
+  t: (key: string) => string;
 };
 
 /**
@@ -34,7 +37,7 @@ type TArgs = {
  * @param {TArgs} args
  */
 export const getEditorFileHandlers = (args: TArgs): TFileHandler => {
-  const { anchor, uploadFile, workspaceId } = args;
+  const { anchor, uploadFile, workspaceId, t } = args;
 
   const getAssetSrc = async (path: string) => {
     if (!path) return "";
@@ -51,6 +54,12 @@ export const getEditorFileHandlers = (args: TArgs): TFileHandler => {
     getAssetDownloadSrc: getAssetSrc,
     getAssetSrc: getAssetSrc,
     upload: uploadFile,
+    onUploadError: () =>
+      setToast({
+        type: "error",
+        title: t("imageComponent.errors.upload_failed.title"),
+        message: t("imageComponent.errors.upload_failed.description"),
+      }),
     delete: async (src: string) => {
       if (src?.startsWith("http")) {
         await sitesFileService.deleteOldEditorAsset(workspaceId, src);

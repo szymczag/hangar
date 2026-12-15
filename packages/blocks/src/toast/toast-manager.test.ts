@@ -278,4 +278,47 @@ describe("setPromiseToast", () => {
     setPromiseToast(Promise.resolve(null), { success: { title: "ok" }, error: { title: "no" } });
     expect(promise.mock.calls[0][1].loading).toMatchObject({ title: "Loading..." });
   });
+
+  it("shows the error state and leaves no unhandled rejection when the promise rejects", async () => {
+    // Base UI's manager: settle the toast on a chain derived from the promise, which rejects again
+    // after the error toast is shown, and return that chain. A plain function, not a `vi.fn`: a
+    // spy subscribes to a returned promise to record how it settled, which would handle it.
+    let errorPayload: ToastPayload | undefined;
+    const settleLikeBaseUi = (value: Promise<unknown>, options: PromiseOptions) =>
+      value.catch((error: unknown) => {
+        errorPayload = options.error(error);
+        return Promise.reject(error);
+      });
+    // The unit project runs in Node; the package has no Node types, so the one event is typed here.
+    const nodeProcess = (
+      globalThis as unknown as {
+        process: Record<"on" | "off", (event: "unhandledRejection", listener: (reason: unknown) => void) => void>;
+      }
+    ).process;
+    const unhandled = vi.fn();
+    nodeProcess.on("unhandledRejection", unhandled);
+    Object.assign(toastManager, { promise: settleLikeBaseUi });
+    try {
+      const failure = { name: "boom" };
+      const request: Promise<{ name: string }> = Promise.reject(failure);
+      setPromiseToast(request, {
+        success: { title: "Saved" },
+        error: { title: "Could not save", message: (error) => `Failed: ${error.name}` },
+      });
+
+      // The caller still sees its own rejection.
+      await expect(request).rejects.toBe(failure);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(errorPayload).toMatchObject({
+        title: "Could not save",
+        description: "Failed: boom",
+        data: { variant: "danger" },
+      });
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      Object.assign(toastManager, { promise });
+      nodeProcess.off("unhandledRejection", unhandled);
+    }
+  });
 });

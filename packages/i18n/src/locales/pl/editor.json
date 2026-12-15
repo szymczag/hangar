@@ -24,6 +24,14 @@
       "click_to_upload": "Kliknij, aby przesłać załącznik"
     }
   },
+  "imageComponent": {
+    "errors": {
+      "upload_failed": {
+        "title": "Nie przesłano obrazu",
+        "description": "Nie udało się przesłać obrazu. Spróbuj ponownie."
+      }
+    }
+  },
   "externalEmbedComponent": {
     "block_menu": {
       "convert_to_embed": "Konwertuj na osadzenie",

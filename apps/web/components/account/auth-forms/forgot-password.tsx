@@ -7,6 +7,7 @@
 import { observer } from "mobx-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useLocation } from "react-router";
 import { Controller, useForm } from "react-hook-form";
 // icons
 import { TickCircleOutline } from "@makeplane/propel/icons";
@@ -19,6 +20,7 @@ import { setToast } from "@plane/blocks/toast";
 
 import { checkEmailValidity } from "@plane/utils";
 // hooks
+import { emailFromNavigation } from "@/helpers/password-reset";
 import useTimer from "@/hooks/use-timer";
 // services
 import { AuthService } from "@/services/auth.service";
@@ -40,7 +42,10 @@ const authService = new AuthService();
 export const ForgotPasswordForm = observer(function ForgotPasswordForm() {
   // search params
   const searchParams = useSearchParams();
-  const email = searchParams.get("email");
+  const location = useLocation();
+  // The sign-in form passes the email in router state, so it never enters the address or history;
+  // an `email` query parameter is the fallback for a link typed or shared by hand.
+  const email = emailFromNavigation(location.state, searchParams.get("email"));
   // plane hooks
   const { t } = useTranslation();
   // timer
@@ -54,7 +59,7 @@ export const ForgotPasswordForm = observer(function ForgotPasswordForm() {
   } = useForm<TForgotPasswordFormValues>({
     defaultValues: {
       ...defaultValues,
-      email: email?.toString() ?? "",
+      email,
     },
   });
 
