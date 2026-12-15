@@ -394,7 +394,9 @@ the app, the public board or the API) spends the same budget, a duplicated page
 spends one per image it embeds (a page with more images than the whole budget
 is refused), and the request over the budget gets 429. Finishing, reading and
 deleting an upload are not counted. `PAGE_DUPLICATE_RATE_LIMIT` (default
-`30/minute`) also limits page duplicate requests per user. Every rate variable
+`30/minute`) also limits page duplicate requests per user, and
+`ISSUE_EXPORT_RATE_LIMIT` (default `10/hour`) work item export requests per
+user; an export also spends one unit of the upload budget. Every rate variable
 takes DRF's `<count>/<period>` format (a count of at least one; the period is
 read by its first letter, so `10/m`, `10/min` and `10/minute` are the same),
 and a malformed value, `0/minute` included, stops the API, the migrator, the

@@ -10,15 +10,25 @@ from plane.app.permissions import allow_permission, ROLE
 from plane.app.serializers import ExporterHistorySerializer
 from plane.bgtasks.export_task import issue_export_task
 from plane.db.models import ExporterHistory, Project, Workspace
+from plane.throttles.asset import AssetUploadThrottleMixin, IssueExportRateThrottle
 from plane.utils.order_queryset import EXPORTER_HISTORY_ORDER_BY_ALLOWLIST, sanitize_order_by
 
 # Module imports
 from .. import BaseAPIView
 
 
-class ExportIssuesEndpoint(BaseAPIView):
+# Fork (see FORK.md row 240): each export stores a file, so its POST spends the
+# per-user upload budget like every other route that stores one, and has its own
+# per-user rate (ISSUE_EXPORT_RATE_LIMIT) for the background work it queues.
+class ExportIssuesEndpoint(AssetUploadThrottleMixin, BaseAPIView):
     model = ExporterHistory
     serializer_class = ExporterHistorySerializer
+
+    def get_throttles(self):
+        throttles = super().get_throttles()
+        if self.request.method == "POST":
+            throttles.append(IssueExportRateThrottle())
+        return throttles
 
     @allow_permission(allowed_roles=[ROLE.ADMIN, ROLE.MEMBER], level="WORKSPACE")
     def post(self, request, slug):

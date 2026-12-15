@@ -5,7 +5,8 @@
 """Compose and Swarm operators must be able to set the upload rate limits.
 
 The API reads ASSET_UPLOAD_RATE_LIMIT for the per-user upload budget every
-upload endpoint shares, and PAGE_DUPLICATE_RATE_LIMIT for page duplicates.
+upload endpoint shares, PAGE_DUPLICATE_RATE_LIMIT for page duplicates and
+ISSUE_EXPORT_RATE_LIMIT for work item exports.
 The published `docker-compose.yml` has no `env_file`, so a value set in
 `plane.env` reaches the API only through the shared `x-app-env` anchor. These
 tests pin the passthrough with the API's own default, the template entry, and
@@ -26,6 +27,7 @@ SETTINGS_PATH = REPOSITORY_ROOT / "apps" / "api" / "plane" / "settings" / "commo
 RATES = [
     ("ASSET_UPLOAD_RATE_LIMIT", "asset_upload", "60/minute"),
     ("PAGE_DUPLICATE_RATE_LIMIT", "page_duplicate", "30/minute"),
+    ("ISSUE_EXPORT_RATE_LIMIT", "issue_export", "10/hour"),
 ]
 
 
