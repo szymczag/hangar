@@ -92,6 +92,20 @@ The background copy re-reads the new page and sorts each embedded image:
   itself is never retired, and each copy carries the id of the task that made
   it, so a repeated or forged task message cannot retire another run's copies.
   An image that still fails is kept pointing at the source.
+- **Edits while the copy runs:** the result is written in one transaction
+  that locks the page row and reads its description again. A copy whose
+  source the description now embeds replaces it; a copy the description
+  embeds itself stays; any other copy the task made or reused is retired.
+  Images added in the meantime keep their source. Stored files of retired
+  copies are deleted only after that transaction commits, and a file that any
+  other record names, deleted or not, stays. The live server's conversion of
+  the new description is saved under the row lock again, and only while the
+  description is still the one converted and no save has happened since the
+  rewrite (`updated_at` unchanged); an edit made meanwhile, even one reverted
+  to the same HTML, keeps its own collaborative state. The worker's saves
+  keep the page's `created_by` and `updated_by` from the duplicate request.
+- **Bookkeeping stays on the server:** `storage_metadata` in API responses
+  never carries `CopyTaskId`, `ValidationSource` or `RetiredBy`.
 
 The page duplicate has no notice back to the user. The worker returns the
 counts (`copied`, `dropped`, `truncated`, `kept`, `failed`, `retired`) as the
