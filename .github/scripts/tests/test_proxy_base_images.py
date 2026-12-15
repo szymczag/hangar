@@ -24,7 +24,8 @@ class ProxyBaseImageTests(unittest.TestCase):
 
     def test_caddy_is_built_by_a_patched_go_toolchain(self):
         # The official caddy builder images lag behind Go security releases
-        # (2.11.7 and 2.11.8 ship Go 1.27.3; CVE-2026-97054 is fixed in 1.27.4),
+        # (2.11.7 and 2.11.8 ship Go 1.27.3; CVE-2026-97054 is fixed in 1.27.4,
+        # the net/http advisories CVE-2026-97047 and CVE-2026-97053 in 1.27.5),
         # so the build stage uses the golang image and installs xcaddy itself.
         builder = re.findall(
             r"^FROM docker\.io/library/golang:(\d+)\.(\d+)\.(\d+)-alpine@sha256:[0-9a-f]{64} AS caddy-builder$",
@@ -32,7 +33,7 @@ class ProxyBaseImageTests(unittest.TestCase):
             flags=re.MULTILINE,
         )
         self.assertEqual(len(builder), 1)
-        self.assertGreaterEqual(tuple(int(part) for part in builder[0]), (1, 27, 4))
+        self.assertGreaterEqual(tuple(int(part) for part in builder[0]), (1, 27, 5))
         self.assertIn("CADDY_VERSION=v2.11.9", self.dockerfile)
 
     def test_runtime_is_the_matching_caddy_release(self):

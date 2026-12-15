@@ -85,10 +85,12 @@ class ContainerRuntimeHardeningTests(unittest.TestCase):
             with self.subTest(module=module):
                 self.assertIn(module, dockerfile)
         self.assertEqual(dockerfile.count("go version -m /usr/bin/caddy"), 6)
-        # The toolchain floor: Go 1.27.4 carries the stdlib advisory fixes
-        # (CVE-2026-97054), and the builder image must provide at least that.
-        self.assertIn("go version /usr/bin/caddy | grep -qE ': go1\\.(27\\.([4-9]", dockerfile)
-        self.assertIn("FROM docker.io/library/golang:1.27.4-alpine@sha256:", dockerfile)
+        # The toolchain floor: Go 1.27.5 carries the stdlib advisory fixes
+        # (CVE-2026-97054 in 1.27.4; CVE-2026-97044, CVE-2026-97047,
+        # CVE-2026-97048, CVE-2026-97049, CVE-2026-97050 and CVE-2026-97053 in
+        # 1.27.5), and the builder image must provide at least that.
+        self.assertIn("go version /usr/bin/caddy | grep -qE ': go1\\.(27\\.([5-9]", dockerfile)
+        self.assertIn("FROM docker.io/library/golang:1.27.5-alpine@sha256:", dockerfile)
         self.assertIn("go install github.com/caddyserver/xcaddy/cmd/xcaddy@${XCADDY_VERSION}", dockerfile)
         self.assertIn("CADDY_VERSION=v2.11.9", dockerfile)
 
