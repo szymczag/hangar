@@ -28,6 +28,13 @@ class ExternalIdentity:
     metadata: dict[str, Any] = field(default_factory=dict)
     legacy_provider_account_id: str = ""
 
+    def __post_init__(self):
+        # Profile values a provider leaves out arrive as None; the user columns
+        # they are written to are NOT NULL, so they are stored as "".
+        for name in ("first_name", "last_name", "avatar_url"):
+            if getattr(self, name) is None:
+                object.__setattr__(self, name, "")
+
 
 @dataclass(frozen=True)
 class FederatedAuthenticationResult:

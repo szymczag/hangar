@@ -42,7 +42,7 @@ from plane.authentication.adapter.error import (
     AUTHENTICATION_ERROR_CODES,
     AuthenticationException,
 )
-from plane.utils.ip_address import get_client_ip
+from plane.utils.ip_address import get_client_ip, get_user_agent
 from plane.utils.path_validator import get_safe_redirect_url
 
 
@@ -262,7 +262,7 @@ class InstanceAdminSignUpEndpoint(View):
                 user.last_active = timezone.now()
                 user.last_login_time = timezone.now()
                 user.last_login_ip = get_client_ip(request=request)
-                user.last_login_uagent = request.META.get("HTTP_USER_AGENT")
+                user.last_login_uagent = get_user_agent(request)
                 user.token_updated_at = timezone.now()
                 user.save()
 
@@ -461,7 +461,7 @@ class InstanceAdminSignInEndpoint(View):
         user.last_active = timezone.now()
         user.last_login_time = timezone.now()
         user.last_login_ip = get_client_ip(request=request)
-        user.last_login_uagent = request.META.get("HTTP_USER_AGENT")
+        user.last_login_uagent = get_user_agent(request)
         user.token_updated_at = timezone.now()
         user.save()
 
