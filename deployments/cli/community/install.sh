@@ -604,10 +604,9 @@ function askNumProxies() {
             # in $((...)), so only a single digit may reach it.
             if [[ "$answer" =~ ^[0-9]$ ]]; then
                 updateEnvFile "NUM_PROXIES" "$((answer + 1))" "$DOCKER_ENV_PATH"
-                if [ "$answer" == "0" ]; then
-                    echo "Set NUM_PROXIES=1 in plane.env: Hangar's proxy and none in front of it. Check it once the services run: the proxy's access log must show real client addresses as remote_ip, not a gateway or load balancer address." >&2
-                else
-                    echo "Set NUM_PROXIES=$((answer + 1)) in plane.env: Hangar's proxy and $answer in front of it. Check it once the services run: the proxy's access log must show only your proxies' addresses as remote_ip and real client addresses as client_ip." >&2
+                echo "Set NUM_PROXIES=$((answer + 1)) in plane.env: Hangar's proxy and $answer in front of it." >&2
+                echo "Check it once the services run: sign in from outside your network, then run '$SCRIPT_PATH logs api'. The remote_addr of your requests must be your own public address, never the address of a proxy, gateway or load balancer." >&2
+                if [ "$answer" != "0" ]; then
                     echo "NOTICE: TRUSTED_PROXIES in plane.env is $(getEnvValue TRUSTED_PROXIES "$DOCKER_ENV_PATH"); the template's 0.0.0.0/0 trusts the forwarded headers of every peer. Set it to the address ranges of those $answer proxies only (space-separated); setup.sh cannot know them and does not set it." >&2
                     echo "NOTICE: Make Hangar's proxy reachable only through those proxies, for example with a firewall, so that no client can reach it directly and write its own X-Forwarded-For." >&2
                 fi

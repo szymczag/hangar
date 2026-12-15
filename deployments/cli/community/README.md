@@ -208,7 +208,7 @@ Proxies in front of Hangar [0]:
 
 Answer with a whole number from 0 to 9; anything else is asked again, and Enter takes `0`. The script writes your answer plus one, for Hangar's own proxy, to `NUM_PROXIES` in `plane.env`, as [Client IP and rate limiting behind proxies](#client-ip-and-rate-limiting-behind-proxies) explains. It asks only while `plane.env` does not exist yet: it never asks on an upgrade or a repeated install, and never changes a value `plane.env` already has. With `--yes` (or `HANGAR_ASSUME_YES=1`), or with nothing to read on standard input, it does not ask, leaves `NUM_PROXIES` empty and prints a notice; set it in `plane.env` before you start the services.
 
-Once the services run, check the answer in the bundled proxy's access log. With `0`, `remote_ip` must show real client addresses, not a gateway or load-balancer address. With `1` or more, `remote_ip` must show only your proxies' addresses and `client_ip` the real clients. With `1` or more, two settings are yours to make, and the script reminds you of both:
+Once the services run, check the answer against the address the API records. Sign in from outside your network, then run `./setup.sh logs api`: each request is one JSON line, and its `remote_addr` must be your own public address, never the address of a proxy, gateway or load balancer. These lines carry the method, the path without its query string, the status, the user agent and the user ID, and no secret. With `1` or more, two settings are yours to make, and the script reminds you of both:
 
 - **`TRUSTED_PROXIES`** in `plane.env` must list the address ranges of those proxies only (space-separated). It stays `0.0.0.0/0` otherwise, and the bundled proxy then takes forwarded headers from any peer. The script does not set it, because it cannot know the ranges.
 - **The bundled proxy must be reachable only through those proxies**, for example with a firewall rule. A client that reaches it directly can write its own `X-Forwarded-For`.
@@ -328,9 +328,10 @@ match the chain of HTTP proxies in front of the API:
 - **Clients reach the bundled proxy directly**, or through a port forward or
   layer-4 load balancer that adds no HTTP headers: `NUM_PROXIES=1`. The API
   then uses the address the bundled proxy saw. `TRUSTED_PROXIES=private_ranges`
-  also stops the bundled proxy passing on a header a client wrote. Before
-  setting `NUM_PROXIES=1`, confirm in the proxy's access log that `remote_ip`
-  shows real client addresses, not a gateway or load-balancer address.
+  also stops the bundled proxy passing on a header a client wrote. After
+  setting `NUM_PROXIES=1`, sign in from outside your network and confirm with
+  `./setup.sh logs api` that the `remote_addr` of your requests is your own
+  public address, not a gateway or load-balancer address.
 - **An HTTP load balancer, reverse proxy or CDN in front of the bundled
   proxy:** add its ranges to `TRUSTED_PROXIES` (space-separated, e.g.
   `TRUSTED_PROXIES=private_ranges 203.0.113.0/24`) so the bundled proxy keeps

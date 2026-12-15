@@ -177,14 +177,25 @@ class NewInstallTests(unittest.TestCase):
                     self.assertFalse(marker.exists(), f"{answer} was evaluated")
                     self.assertEqual(run.env, unanswered.env)
 
-    def test_no_proxy_in_front_names_the_access_log_check(self):
+    def test_the_confirmation_names_the_check_on_the_recorded_address(self):
+        # The bundled Caddy keeps no access log, and its client_ip is the
+        # leftmost X-Forwarded-For entry, which the client writes: the address
+        # the API records is the one to check.
+        for answer in ("0", "2"):
+            with self.subTest(answer=answer):
+                run = _download(f"{answer}\n")
+                self.assertIn("sign in from outside your network, then run ", run.stderr)
+                self.assertIn(" logs api'. The remote_addr of your requests must be your own public address", run.stderr)
+                self.assertNotIn("remote_ip", run.stderr)
+                self.assertNotIn("client_ip", run.stderr)
+                self.assertNotIn("access log", run.stderr)
+
+    def test_no_proxy_in_front_needs_no_trusted_proxies_notice(self):
         run = _download("0\n")
-        self.assertIn("the proxy's access log must show real client addresses as remote_ip", run.stderr)
         self.assertNotIn("TRUSTED_PROXIES", run.stderr)
 
     def test_proxies_in_front_name_trusted_proxies_and_reachability(self):
         run = _download("2\n")
-        self.assertIn("only your proxies' addresses as remote_ip and real client addresses as client_ip", run.stderr)
         self.assertIn("NOTICE: TRUSTED_PROXIES in plane.env is 0.0.0.0/0", run.stderr)
         self.assertIn("address ranges of those 2 proxies only", run.stderr)
         self.assertIn("reachable only through those proxies", run.stderr)
@@ -214,7 +225,12 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn("never asks on an upgrade", guide)
         self.assertIn("must list the address ranges of those proxies only", guide)
         self.assertIn("The bundled proxy must be reachable only through those proxies", guide)
-        self.assertIn("`remote_ip` must show real client addresses", guide)
+        self.assertIn("then run `./setup.sh logs api`", guide)
+        self.assertIn("its `remote_addr` must be your own public address", guide)
+        # Neither can be checked on the bundled proxy: it keeps no access log,
+        # and its client_ip is whatever the client wrote leftmost.
+        self.assertNotIn("access log", guide)
+        self.assertNotIn("`client_ip`", guide)
 
 
 if __name__ == "__main__":
