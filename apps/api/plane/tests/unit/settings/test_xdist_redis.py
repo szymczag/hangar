@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-"""Each pytest-xdist worker gets its own Redis database (FORK.md row 244)."""
+"""Each pytest-xdist worker gets its own Redis database (FORK.md row 245)."""
 
 import os
 
