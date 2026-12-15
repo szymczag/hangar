@@ -71,6 +71,11 @@ LOGGING = {
             "filters": ["redact_database_errors"],
         }
     },
+    # Fork (see FORK.md): every logger not named below (a module's
+    # getLogger(__name__), a library) reaches the filtered console handler
+    # instead of Python's unfiltered last-resort handler. The named loggers
+    # do not propagate, so nothing is written twice.
+    "root": {"handlers": ["console"], "level": "WARNING"},
     "loggers": {
         "plane.api.request": {
             "level": "INFO",

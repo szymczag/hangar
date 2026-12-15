@@ -12,7 +12,10 @@ table and column names and the stack frames.
 
 import io
 import logging
+import os
 import re
+import subprocess
+import sys
 import uuid
 from pathlib import Path
 
@@ -255,3 +258,45 @@ class TestCeleryTaskFailure:
 
         assert RedactDatabaseErrorFilter().filter(record) is True
         assert "IntegrityError" in record.getMessage()
+
+
+# A database error whose text quotes a row, logged after the settings module's
+# LOGGING is applied. Run in a subprocess: importing a settings module here
+# would extend the shared INSTALLED_APPS and MIDDLEWARE of the test settings.
+ROOT_PROBE = """
+import importlib, logging, logging.config, sys
+from django.db import IntegrityError
+
+settings = importlib.import_module(sys.argv[1])
+logging.config.dictConfig(settings.LOGGING)
+try:
+    raise IntegrityError('null value in column "x"\\nDETAIL:  Failing row contains (probe-row-marker)')
+except IntegrityError as exc:
+    logging.getLogger("thirdparty.x").warning("third-party failure", exc_info=True)
+    logging.getLogger("plane.ext.views.project_copy").warning("module failure", exc_info=True)
+    logging.getLogger("plane.exception").error("configured failure", exc_info=True)
+"""
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("module", ["plane.settings.production", "plane.settings.local"])
+def test_unconfigured_loggers_reach_the_filtered_handler(module):
+    api_root = Path(__file__).resolve().parents[4]
+    env = {**os.environ, "DEBUG": "0", "DJANGO_SETTINGS_MODULE": module}
+    result = subprocess.run(
+        [sys.executable, "-c", ROOT_PROBE, module],
+        cwd=api_root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=True,
+    )
+    output = result.stdout + result.stderr
+
+    assert "probe-row-marker" not in output
+    assert "DETAIL" not in output
+    # Each line was written, by the filtered handler, exactly once.
+    for message in ("third-party failure", "module failure", "configured failure"):
+        assert output.count(message) == 1, (message, output)
+    assert output.count("IntegrityError") >= 3

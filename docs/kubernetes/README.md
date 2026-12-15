@@ -304,6 +304,8 @@ in its statement. Every log handler of the API and the workers, Celery's own
 handler and its task failure lines included, names a database error only by
 its type and the constraint, table and column it concerns, with the stack
 frames; its message and `DETAIL` line, which quote row values, are not logged.
+A logger the configuration does not name, such as a library's, writes through
+the same filtered handler at `WARNING` and above.
 
 ## Background tasks across an upgrade
 
