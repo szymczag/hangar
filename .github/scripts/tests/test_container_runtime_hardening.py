@@ -90,7 +90,7 @@ class ContainerRuntimeHardeningTests(unittest.TestCase):
         self.assertIn("go version /usr/bin/caddy | grep -qE ': go1\\.(27\\.([4-9]", dockerfile)
         self.assertIn("FROM docker.io/library/golang:1.27.4-alpine@sha256:", dockerfile)
         self.assertIn("go install github.com/caddyserver/xcaddy/cmd/xcaddy@${XCADDY_VERSION}", dockerfile)
-        self.assertIn("CADDY_VERSION=v2.11.7", dockerfile)
+        self.assertIn("CADDY_VERSION=v2.11.9", dockerfile)
 
 
 if __name__ == "__main__":

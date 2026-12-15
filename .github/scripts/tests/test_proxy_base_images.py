@@ -33,7 +33,7 @@ class ProxyBaseImageTests(unittest.TestCase):
         )
         self.assertEqual(len(builder), 1)
         self.assertGreaterEqual(tuple(int(part) for part in builder[0]), (1, 27, 4))
-        self.assertIn("CADDY_VERSION=v2.11.7", self.dockerfile)
+        self.assertIn("CADDY_VERSION=v2.11.9", self.dockerfile)
 
     def test_runtime_is_the_matching_caddy_release(self):
         runtime = re.findall(
@@ -41,7 +41,7 @@ class ProxyBaseImageTests(unittest.TestCase):
             self.dockerfile,
             flags=re.MULTILINE,
         )
-        self.assertEqual(runtime, ["2.11.7"])
+        self.assertEqual(runtime, ["2.11.9"])
 
 
 if __name__ == "__main__":
