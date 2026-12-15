@@ -12,7 +12,9 @@ export type TBuildIdentity = {
 
 export const RELEASE_NOTES: TBuildIdentity = {
   version: "0.9.2-rc.1",
-  highlights: ["Behaviour change: the v1 API returns a person's email address only to workspace members above guest."],
+  highlights: [
+    "Behaviour change: the v1 API returns a person's email address only to workspace members above guest and to that person.",
+  ],
   upstream: {
     version: "1.4.3",
     revision: "917b23a6",

@@ -4,7 +4,7 @@
 compared with `0.9.1`.
 
 **Behaviour change: the v1 API returns a person's email address only to
-workspace members above guest.** In `0.9.1`, the v1 project member endpoints
+workspace members above guest and to that person.** In `0.9.1`, the v1 project member endpoints
 already left out `email` for a workspace guest, but other v1 responses still
 carried email addresses: the users that `expand=` adds (such as `assignees`,
 `created_by`, `updated_by`, `actor`, `owned_by`, `members`, `project_lead`,
