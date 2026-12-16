@@ -30,7 +30,7 @@ destination.
 
 Every request that creates a file asset spends one per-user budget: the
 `asset_upload` rate, read from `ASSET_UPLOAD_RATE_LIMIT` (DRF format
-`<count>/<period>`, a count of at least one and a period DRF reads by its first
+`<count>/<period>`, a count from 1 to 999999 and a period DRF reads by its first
 letter, `s`, `m`, `h` or `d`, so `60/m`, `60/min` and `60/minute` are the same;
 default `60/minute`; anything else stops the API at startup). The request over
 the budget gets 429 with a `Retry-After` header. The budget is shared, so moving to
@@ -404,8 +404,9 @@ does with those that nothing embeds:
 | `on`                | Deletes the row and the stored object, and logs each (`assets:unbound-swept`: id and object key).                            |
 
 Any other value stops startup. Compose and Swarm read it from `variables.env`,
-the all-in-one image from `plane.env`; the Helm chart does not expose it, so a
-Kubernetes install runs the default, `dry-run`. Every run also logs a summary
+the all-in-one image from `plane.env`, and the Helm chart from
+`application.unboundImageSweep` (chart `0.9.3` and earlier do not expose it and
+run the default, `dry-run`). Every run also logs a summary
 (`assets:unbound-sweep`). Review the dry-run lines before switching to `on`.
 
 An image is kept while any stored text of its workspace embeds its id. Every
