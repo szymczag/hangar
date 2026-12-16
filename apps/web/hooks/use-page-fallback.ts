@@ -27,12 +27,15 @@ export type TPageSaveLimit = "content_too_large" | "json_too_deep";
 
 // Fork (see FORK.md row 251): the fallback save runs once when the live
 // connection is lost, then on the autosave interval or Ctrl+S. A transient
-// failure waits before the next attempt, doubling each time up to the cap,
-// and stops after MAX_TRANSIENT_FAILURES in a row. A refusal that sending the
-// same document again cannot change stops it for good.
+// failure (no response, 5xx, 408, 425, 429) waits before the next attempt,
+// doubling each time up to the cap, and keeps retrying; after
+// WARN_AFTER_FAILURES in a row the editor is told that changes are not being
+// saved. A refusal that sending the same document again cannot change stops
+// the automatic attempts until the connection drops again or the editor
+// presses Ctrl+S, and is shown as well.
 export const FALLBACK_RETRY_BASE_MS = 2_000;
 export const FALLBACK_RETRY_MAX_MS = 60_000;
-export const MAX_TRANSIENT_FAILURES = 5;
+export const WARN_AFTER_FAILURES = 5;
 
 // 408, 425 and 429 can succeed later; every other 4xx refuses the request itself.
 const RETRYABLE_CLIENT_STATUSES = new Set([408, 425, 429]);
@@ -42,6 +45,9 @@ const FORCE_CLOSE_LIMITS: Record<string, TPageSaveLimit> = {
   document_too_deep: "json_too_deep",
 };
 
+/** Why saving does not happen, shown to the editor: a lost session or anything else. */
+export type TPageSaveWarning = "signed_out" | "not_saving";
+
 /** The limit a server force-close named, if any. */
 export const getForceCloseLimit = (state: CollaborationState | null): TPageSaveLimit | null => {
   const stage = state?.stage;
@@ -49,24 +55,24 @@ export const getForceCloseLimit = (state: CollaborationState | null): TPageSaveL
   return (stage.error.reason && FORCE_CLOSE_LIMITS[stage.error.reason]) || null;
 };
 
-/** The server closed the document for good: re-sending it would be refused the same way. */
+/** The server refused the document itself: sending it again on its own would be refused the same way. */
 export const isClosedByServer = (state: CollaborationState | null): boolean => {
   const stage = state?.stage;
   return stage?.kind === "disconnected" && stage.error.type === "forced-close" && stage.error.permanent;
 };
 
-type TSaveFailure = { retryable: boolean; limit: TPageSaveLimit | null };
+type TSaveFailure = { retryable: boolean; limit: TPageSaveLimit | null; status: number | undefined };
 
 export const classifySaveFailure = (error: unknown): TSaveFailure => {
   const response = (error as { response?: { status?: unknown; data?: unknown } } | null)?.response;
   const status = typeof response?.status === "number" ? response.status : undefined;
   // No response: the request never reached the API (offline, timeout).
-  if (status === undefined) return { retryable: true, limit: null };
-  if (status === 413) return { retryable: false, limit: "content_too_large" };
+  if (status === undefined) return { retryable: true, limit: null, status };
+  if (status === 413) return { retryable: false, limit: "content_too_large", status };
   const errorCode = (response?.data as { error_code?: unknown } | undefined)?.error_code;
-  if (status === 400 && errorCode === "json_too_deep") return { retryable: false, limit: "json_too_deep" };
-  if (status >= 400 && status < 500) return { retryable: RETRYABLE_CLIENT_STATUSES.has(status), limit: null };
-  return { retryable: true, limit: null };
+  if (status === 400 && errorCode === "json_too_deep") return { retryable: false, limit: "json_too_deep", status };
+  if (status >= 400 && status < 500) return { retryable: RETRYABLE_CLIENT_STATUSES.has(status), limit: null, status };
+  return { retryable: true, limit: null, status };
 };
 
 export const fallbackRetryDelay = (failures: number) =>
@@ -77,6 +83,7 @@ export const usePageFallback = (args: TArgs) => {
 
   const [isFetchingFallbackBinary, setIsFetchingFallbackBinary] = useState(false);
   const [saveLimit, setSaveLimit] = useState<TPageSaveLimit | null>(null);
+  const [saveWarning, setSaveWarning] = useState<TPageSaveWarning | null>(null);
 
   // Derive connection failure from collaboration state
   const hasConnectionFailed = collaborationState?.stage.kind === "disconnected";
@@ -85,9 +92,16 @@ export const usePageFallback = (args: TArgs) => {
 
   // The latest values, read when an attempt runs, so a re-render never starts one.
   // Updated after each commit, before the effects below read it.
-  const latest = useRef({ editorRef, fetchPageDescription, updatePageDescription, page, canFallBack });
+  const latest = useRef({
+    editorRef,
+    fetchPageDescription,
+    updatePageDescription,
+    page,
+    canFallBack,
+    hasConnectionFailed,
+  });
   useEffect(() => {
-    latest.current = { editorRef, fetchPageDescription, updatePageDescription, page, canFallBack };
+    latest.current = { editorRef, fetchPageDescription, updatePageDescription, page, canFallBack, hasConnectionFailed };
   });
 
   const inFlightRef = useRef(false);
@@ -102,15 +116,35 @@ export const usePageFallback = (args: TArgs) => {
     retryTimerRef.current = null;
   };
 
-  const attemptSave = useCallback(async () => {
+  const resetStop = () => {
+    stoppedRef.current = false;
+    failuresRef.current = 0;
+    nextAttemptAtRef.current = 0;
+  };
+
+  /**
+   * One save attempt. Automatic attempts run only while the connection is
+   * lost (not after the server refused the document), and not while stopped or
+   * backing off. A manual one (Ctrl+S) runs whenever the connection is down,
+   * after a server limit close too: the API refuses an unchanged document the
+   * same way, and a reduced one is saved.
+   */
+  const attemptSave = useCallback(async (options?: { manual?: boolean }) => {
+    const manual = options?.manual === true;
     const {
       editorRef: ref,
       fetchPageDescription: fetchLatest,
       updatePageDescription: save,
       page: current,
     } = latest.current;
-    if (!latest.current.canFallBack || stoppedRef.current || inFlightRef.current) return;
-    if (Date.now() < nextAttemptAtRef.current) return;
+    if (inFlightRef.current) return;
+    if (manual) {
+      if (!latest.current.hasConnectionFailed) return;
+      resetStop();
+    } else {
+      if (!latest.current.canFallBack || stoppedRef.current) return;
+      if (Date.now() < nextAttemptAtRef.current) return;
+    }
     const editor = ref.current;
     if (!editor) return;
 
@@ -146,20 +180,28 @@ export const usePageFallback = (args: TArgs) => {
         description_html: html,
         description_json: json,
       });
-      failuresRef.current = 0;
-      nextAttemptAtRef.current = 0;
+      resetStop();
+      setSaveLimit(null);
+      setSaveWarning(null);
     } catch (error: unknown) {
       console.error(error);
       const failure = classifySaveFailure(error);
-      if (failure.limit) setSaveLimit(failure.limit);
       failuresRef.current += 1;
-      if (!failure.retryable || failuresRef.current >= MAX_TRANSIENT_FAILURES) {
+      if (!failure.retryable) {
         stoppedRef.current = true;
+        if (failure.limit) {
+          setSaveLimit(failure.limit);
+        } else {
+          setSaveWarning(failure.status === 401 ? "signed_out" : "not_saving");
+        }
       } else {
+        if (failuresRef.current >= WARN_AFTER_FAILURES) setSaveWarning("not_saving");
         const delay = fallbackRetryDelay(failuresRef.current);
         nextAttemptAtRef.current = Date.now() + delay;
         retryTimerRef.current = setTimeout(() => {
           retryTimerRef.current = null;
+          // The timer is the wait; a clock change must not skip the attempt.
+          nextAttemptAtRef.current = 0;
           void attemptSave();
         }, delay);
       }
@@ -171,16 +213,17 @@ export const usePageFallback = (args: TArgs) => {
 
   // A new page starts with a clean slate; leaving one cancels its pending retry.
   useEffect(() => {
-    stoppedRef.current = false;
-    failuresRef.current = 0;
-    nextAttemptAtRef.current = 0;
+    resetStop();
     setSaveLimit(null);
+    setSaveWarning(null);
     return clearRetry;
   }, [page.id]);
 
-  // One attempt when the connection is lost; nothing when the server closed the document.
+  // Each loss of the connection starts afresh with one attempt; nothing when
+  // the server refused the document.
   useEffect(() => {
     if (canFallBack) {
+      resetStop();
       void attemptSave();
     } else {
       hasShownFallbackWarning.current = false;
@@ -190,5 +233,5 @@ export const usePageFallback = (args: TArgs) => {
 
   useAutoSave(attemptSave);
 
-  return { isFetchingFallbackBinary, saveLimit };
+  return { isFetchingFallbackBinary, saveLimit, saveWarning };
 };

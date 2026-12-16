@@ -126,9 +126,15 @@
     }
   },
   "page_content_limit_banner": {
-    "message": "Limite di contenuto raggiunto e la sincronizzazione in tempo reale è disattivata. Crea una nuova pagina o usa pagine annidate per continuare la sincronizzazione."
+    "message": "Limite di contenuto raggiunto e la sincronizzazione in tempo reale è disattivata. Sposti il contenuto in una pagina nuova o annidata, poi prema Ctrl+S per salvare, oppure ricarichi la pagina."
   },
   "page_nesting_limit_banner": {
-    "message": "Limite di annidamento raggiunto e la sincronizzazione in tempo reale è disattivata. Riduca l'annidamento di elenchi, tabelle o riquadri per continuare la sincronizzazione."
+    "message": "Limite di annidamento raggiunto e la sincronizzazione in tempo reale è disattivata. Riduca l'annidamento di elenchi, tabelle o riquadri, poi prema Ctrl+S per salvare, oppure ricarichi la pagina."
+  },
+  "page_save_stopped_banner": {
+    "message": "Le modifiche non vengono salvate. Ricarichi la pagina per continuare a lavorare."
+  },
+  "page_save_signed_out_banner": {
+    "message": "La sessione è scaduta e le modifiche non vengono salvate. Acceda di nuovo per continuare a lavorare."
   }
 }

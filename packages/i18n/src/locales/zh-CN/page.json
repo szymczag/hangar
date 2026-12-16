@@ -126,9 +126,15 @@
     }
   },
   "page_content_limit_banner": {
-    "message": "已达到内容上限，实时同步已关闭。请创建新页面或使用嵌套页面以继续同步。"
+    "message": "已达到内容上限，实时同步已关闭。请将内容移到新页面或嵌套页面，然后按 Ctrl+S 保存，或重新加载页面。"
   },
   "page_nesting_limit_banner": {
-    "message": "已达到嵌套上限，实时同步已关闭。请减少列表、表格或标注块的嵌套层级以继续同步。"
+    "message": "已达到嵌套上限，实时同步已关闭。请减少列表、表格或标注块的嵌套层级，然后按 Ctrl+S 保存，或重新加载页面。"
+  },
+  "page_save_stopped_banner": {
+    "message": "更改未被保存。请重新加载页面以继续工作。"
+  },
+  "page_save_signed_out_banner": {
+    "message": "您的会话已结束，更改未被保存。请重新登录以继续工作。"
   }
 }

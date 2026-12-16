@@ -21,6 +21,11 @@ const isForcedCloseCode = (code: number | undefined): boolean => {
   return code >= 4000 && code <= 4003;
 };
 
+// Fork (see FORK.md row 251): the reasons for which the server refused the
+// document itself; sending it again on its own fails the same way. Any other
+// forced close (an admin close, a restart) may reconnect on focus or online.
+const PERMANENT_CLOSE_REASONS = new Set(["document_too_large", "document_too_deep"]);
+
 type UseYjsSetupArgs = {
   docId: string;
   serverUrl: string;
@@ -163,12 +168,14 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
         // Determine if this is a manual disconnect or a permanent error
         const isManualDisconnect = shouldConnect === false;
 
+        const reason = isManualDisconnect ? undefined : forcedCloseReasonRef.current;
+        const isPermanent = reason !== undefined && PERMANENT_CLOSE_REASONS.has(reason);
         const error: CollaborationError = {
           type: "forced-close",
           code: closeCode || 0,
           message: isManualDisconnect ? "Manually disconnected" : "Server forced connection close",
-          reason: isManualDisconnect ? undefined : forcedCloseReasonRef.current,
-          permanent: !isManualDisconnect,
+          reason,
+          permanent: isPermanent,
         };
         const newStage = { kind: "disconnected" as const, error };
         stageRef.current = newStage;
@@ -181,9 +188,9 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
         // Only pause if it's a real forced close (not manual disconnect)
         // Manual disconnect leaves it as is (shouldConnect=false already set if manual)
         if (!isManualDisconnect) {
-          // The server refused this document (too large, too deeply nested,
-          // an admin close): sending it again fails the same way.
-          serverClosedRef.current = true;
+          // The server refused this document (too large, too deeply nested):
+          // sending it again fails the same way, so focus and online do not reconnect.
+          serverClosedRef.current = isPermanent;
           pauseProvider();
         }
       } else {

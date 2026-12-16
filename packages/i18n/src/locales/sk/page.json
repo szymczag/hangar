@@ -126,9 +126,15 @@
     }
   },
   "page_content_limit_banner": {
-    "message": "Bol dosiahnutý limit obsahu a živá synchronizácia je vypnutá. Vytvorte novú stránku alebo použite vnorené stránky na pokračovanie synchronizácie."
+    "message": "Bol dosiahnutý limit obsahu a živá synchronizácia je vypnutá. Presuňte obsah na novú alebo vnorenú stránku a potom uložte pomocou Ctrl+S, alebo stránku znova načítajte."
   },
   "page_nesting_limit_banner": {
-    "message": "Bol dosiahnutý limit vnorenia a živá synchronizácia je vypnutá. Na pokračovanie synchronizácie znížte vnorenie zoznamov, tabuliek alebo zvýraznených blokov."
+    "message": "Bol dosiahnutý limit vnorenia a živá synchronizácia je vypnutá. Znížte vnorenie zoznamov, tabuliek alebo zvýraznených blokov a potom uložte pomocou Ctrl+S, alebo stránku znova načítajte."
+  },
+  "page_save_stopped_banner": {
+    "message": "Zmeny sa neukladajú. Ak chcete pokračovať v práci, stránku znova načítajte."
+  },
+  "page_save_signed_out_banner": {
+    "message": "Vaša relácia skončila a zmeny sa neukladajú. Ak chcete pokračovať v práci, znova sa prihláste."
   }
 }

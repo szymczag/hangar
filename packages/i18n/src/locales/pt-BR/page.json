@@ -126,9 +126,15 @@
     }
   },
   "page_content_limit_banner": {
-    "message": "Limite de conteúdo atingido e a sincronização em tempo real está desativada. Crie uma nova página ou use páginas aninhadas para continuar sincronizando."
+    "message": "Limite de conteúdo atingido e a sincronização em tempo real está desativada. Mova o conteúdo para uma página nova ou aninhada e pressione Ctrl+S para salvar, ou recarregue a página."
   },
   "page_nesting_limit_banner": {
-    "message": "Limite de aninhamento atingido e a sincronização em tempo real está desativada. Reduza o aninhamento de listas, tabelas ou blocos de destaque para continuar sincronizando."
+    "message": "Limite de aninhamento atingido e a sincronização em tempo real está desativada. Reduza o aninhamento de listas, tabelas ou blocos de destaque e pressione Ctrl+S para salvar, ou recarregue a página."
+  },
+  "page_save_stopped_banner": {
+    "message": "As alterações não estão sendo salvas. Recarregue a página para continuar trabalhando."
+  },
+  "page_save_signed_out_banner": {
+    "message": "Sua sessão terminou e as alterações não estão sendo salvas. Entre novamente para continuar trabalhando."
   }
 }

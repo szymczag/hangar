@@ -76,7 +76,7 @@ export const PageRoot = observer(function PageRoot(props: TPageRootProps) {
     editor: { setEditorRef },
   } = page;
   // page fallback
-  const { isFetchingFallbackBinary, saveLimit } = usePageFallback({
+  const { isFetchingFallbackBinary, saveLimit, saveWarning } = usePageFallback({
     editorRef,
     fetchPageDescription: handlers.fetchDescriptionBinary,
     page,
@@ -181,6 +181,15 @@ export const PageRoot = observer(function PageRoot(props: TPageRootProps) {
         )}
         {showNestingBanner && (
           <Banner placement="page" variant="warning" title={t("page_nesting_limit_banner.message")} />
+        )}
+        {saveWarning && (
+          <Banner
+            placement="page"
+            variant="warning"
+            title={t(
+              saveWarning === "signed_out" ? "page_save_signed_out_banner.message" : "page_save_stopped_banner.message"
+            )}
+          />
         )}
         {/* positioning context for the floating navigation pane button when the toolbar is hidden */}
         <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden">

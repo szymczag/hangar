@@ -28,13 +28,14 @@ const disconnected = (error: Record<string, unknown>) =>
   ({ stage: { kind: "disconnected", error }, isServerSynced: false, isServerDisconnected: true }) as CollaborationState;
 
 const LOST = disconnected({ type: "max-retries", message: "Failed to connect after 3 attempts" });
+// As useYjsSetup reports it: only a refused document is permanent.
 const closedFor = (reason: string) =>
   disconnected({
     type: "forced-close",
     code: 1000,
     message: "Server forced connection close",
     reason,
-    permanent: true,
+    permanent: reason === "document_too_large" || reason === "document_too_deep",
   });
 const SYNCED = { stage: { kind: "synced" }, isServerSynced: true, isServerDisconnected: false } as CollaborationState;
 
@@ -92,12 +93,14 @@ const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 describe("usePageFallback stops on refusals", () => {
   it.each([
-    ["400 json_too_deep", apiError(400, { error_code: "json_too_deep" }), "json_too_deep"],
-    ["413", apiError(413), "content_too_large"],
-    ["403", apiError(403), null],
-    ["404", apiError(404), null],
-    ["another 400", apiError(400, { detail: "invalid" }), null],
-  ])("sends once after a %s and never again", async (_label, error, limit) => {
+    ["400 json_too_deep", apiError(400, { error_code: "json_too_deep" }), "json_too_deep", null],
+    ["413", apiError(413), "content_too_large", null],
+    ["401", apiError(401), null, "signed_out"],
+    ["403", apiError(403), null, "not_saving"],
+    ["404", apiError(404), null, "not_saving"],
+    ["409", apiError(409), null, "not_saving"],
+    ["another 400", apiError(400, { detail: "invalid" }), null, "not_saving"],
+  ])("sends once after a %s, shows why, and does not send on its own again", async (_label, error, limit, warning) => {
     const { hook, updatePageDescription } = setup(LOST, () => Promise.reject(error));
 
     await wait(10 * 60_000);
@@ -106,6 +109,7 @@ describe("usePageFallback stops on refusals", () => {
 
     expect(updatePageDescription).toHaveBeenCalledTimes(1);
     expect(hook.result.current.saveLimit).toBe(limit);
+    expect(hook.result.current.saveWarning).toBe(warning);
   });
 
   it("does not send after the server closed the document", async () => {
@@ -121,6 +125,12 @@ describe("usePageFallback stops on refusals", () => {
     expect(updatePageDescription).not.toHaveBeenCalled();
   });
 
+  it("saves as usual after a close that does not refuse the document", async () => {
+    const { updatePageDescription } = setup(closedFor("admin_request"), () => Promise.resolve());
+    await wait(0);
+    expect(updatePageDescription).toHaveBeenCalledTimes(1);
+  });
+
   it("cancels a pending retry when the server closes the document", async () => {
     const { hook, updatePageDescription } = setup(LOST, () => Promise.reject(apiError(502)));
     await wait(0);
@@ -132,15 +142,17 @@ describe("usePageFallback stops on refusals", () => {
     expect(updatePageDescription).toHaveBeenCalledTimes(1);
   });
 
-  it("does not restart after a refusal when the connection comes back and drops again", async () => {
-    const { hook, updatePageDescription } = setup(LOST, () => Promise.reject(apiError(413)));
+  it("makes one new attempt, and no more, when the connection comes back and drops again", async () => {
+    const { hook, updatePageDescription } = setup(LOST, () => Promise.reject(apiError(403)));
     await wait(0);
 
     hook.rerender({ collaborationState: SYNCED });
+    await wait(0);
     hook.rerender({ collaborationState: { ...LOST } });
     await wait(5 * 60_000);
 
-    expect(updatePageDescription).toHaveBeenCalledTimes(1);
+    expect(updatePageDescription).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.saveWarning).toBe("not_saving");
   });
 });
 
@@ -149,8 +161,8 @@ describe("usePageFallback backs off on transient failures", () => {
     ["502", apiError(502)],
     ["a network error", new Error("Network Error")],
     ["429", apiError(429)],
-  ])("retries %s with growing waits and stops after the cap", async (_label, error) => {
-    const { updatePageDescription } = setup(LOST, () => Promise.reject(error));
+  ])("retries %s with growing waits up to the cap and keeps retrying", async (_label, error) => {
+    const { hook, updatePageDescription } = setup(LOST, () => Promise.reject(error));
     const calls: number[] = [];
     updatePageDescription.mockImplementation(async () => {
       calls.push(Date.now());
@@ -158,12 +170,46 @@ describe("usePageFallback backs off on transient failures", () => {
     });
     const start = Date.now();
 
+    await wait(15_000);
+    // Four failures (at 0, 2, 6 and 14 s): retrying, not yet shown.
+    expect(calls).toHaveLength(4);
+    expect(hook.result.current.saveWarning).toBeNull();
+
     await wait(60 * 60_000);
 
-    expect(calls).toHaveLength(fallback.MAX_TRANSIENT_FAILURES);
     const gaps = calls.slice(1).map((at, index) => at - calls[index]);
     expect(calls[0] - start).toBe(0);
-    expect(gaps).toEqual([2_000, 4_000, 8_000, 16_000]);
+    expect(gaps.slice(0, 7)).toEqual([2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000]);
+    expect(Math.max(...gaps)).toBe(fallback.FALLBACK_RETRY_MAX_MS);
+    // At the cap, about once a minute for the hour.
+    expect(calls.length).toBeGreaterThan(60);
+    expect(calls.length).toBeLessThan(70);
+    expect(hook.result.current.saveWarning).toBe("not_saving");
+  });
+
+  it("shows the warning after the fifth failure in a row and clears it on success", async () => {
+    let fail = true;
+    const { hook } = setup(LOST, () => (fail ? Promise.reject(apiError(503)) : Promise.resolve()));
+
+    await wait(14_000);
+    expect(hook.result.current.saveWarning).toBeNull();
+    await wait(16_000);
+    expect(hook.result.current.saveWarning).toBe("not_saving");
+
+    fail = false;
+    await wait(32_000);
+    expect(hook.result.current.saveWarning).toBeNull();
+  });
+
+  it("runs the scheduled retry when the clock moves back", async () => {
+    const { updatePageDescription } = setup(LOST, () => Promise.reject(apiError(502)));
+    await wait(0);
+    expect(updatePageDescription).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(Date.now() - 60 * 60_000);
+    await wait(2_000);
+
+    expect(updatePageDescription).toHaveBeenCalledTimes(2);
   });
 
   it("keeps saving on the autosave interval after a success", async () => {
@@ -180,6 +226,68 @@ describe("usePageFallback backs off on transient failures", () => {
   it("caps the wait", () => {
     expect(fallback.fallbackRetryDelay(1)).toBe(2_000);
     expect(fallback.fallbackRetryDelay(10)).toBe(fallback.FALLBACK_RETRY_MAX_MS);
+  });
+});
+
+const pressCtrlS = async () => {
+  await act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true }));
+  });
+  // useAutoSave debounces Ctrl+S by 500 ms.
+  await wait(600);
+};
+
+describe("usePageFallback on Ctrl+S", () => {
+  it.each([
+    ["403", apiError(403)],
+    ["401", apiError(401)],
+    ["413", apiError(413)],
+  ])("makes exactly one attempt after a %s stop", async (_label, error) => {
+    const { updatePageDescription } = setup(LOST, () => Promise.reject(error));
+    await wait(0);
+    expect(updatePageDescription).toHaveBeenCalledTimes(1);
+
+    await pressCtrlS();
+    await wait(5 * 60_000);
+
+    expect(updatePageDescription).toHaveBeenCalledTimes(2);
+  });
+
+  it("saves a reduced document once after a limit close, and clears the refusal", async () => {
+    let refuse = true;
+    const { hook, updatePageDescription } = setup(closedFor("document_too_deep"), () =>
+      refuse ? Promise.reject(apiError(400, { error_code: "json_too_deep" })) : Promise.resolve()
+    );
+    await wait(60_000);
+    expect(updatePageDescription).not.toHaveBeenCalled();
+
+    await pressCtrlS();
+    await wait(5 * 60_000);
+    expect(updatePageDescription).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.saveLimit).toBe("json_too_deep");
+
+    refuse = false;
+    await pressCtrlS();
+    await wait(5 * 60_000);
+    expect(updatePageDescription).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.saveLimit).toBeNull();
+  });
+
+  it("does not schedule retries after a limit close", async () => {
+    const { updatePageDescription } = setup(closedFor("document_too_large"), () => Promise.reject(apiError(502)));
+
+    await pressCtrlS();
+    await wait(10 * 60_000);
+
+    expect(updatePageDescription).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing while the live connection is up", async () => {
+    const { updatePageDescription } = setup(SYNCED, () => Promise.resolve());
+
+    await pressCtrlS();
+
+    expect(updatePageDescription).not.toHaveBeenCalled();
   });
 });
 

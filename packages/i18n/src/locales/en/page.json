@@ -126,9 +126,15 @@
     }
   },
   "page_content_limit_banner": {
-    "message": "Content limit reached and live sync is off. Create a new page or use nested pages to continue syncing."
+    "message": "Content limit reached and live sync is off. Move content to a new or nested page, then press Ctrl+S to save, or reload the page."
   },
   "page_nesting_limit_banner": {
-    "message": "Nesting limit reached and live sync is off. Reduce the nesting of lists, tables or callouts to continue syncing."
+    "message": "Nesting limit reached and live sync is off. Reduce the nesting of lists, tables or callouts, then press Ctrl+S to save, or reload the page."
+  },
+  "page_save_stopped_banner": {
+    "message": "Changes aren't being saved. Reload the page to keep working."
+  },
+  "page_save_signed_out_banner": {
+    "message": "Your session has ended and changes aren't being saved. Sign in again to keep working."
   }
 }
