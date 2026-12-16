@@ -6,10 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.3`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
-release.
+The current release is `0.9.4-rc.1`. It is a release candidate for `0.9.4`;
+the current stable Hangar release for Docker Compose, Docker Swarm and the
+all-in-one image remains `0.9.3`. Helm installs a release candidate only when
+you name its version. On Kubernetes, both are qualified for evaluation on AMD64
+clusters only and are not yet a supported production release.
 
 > [!IMPORTANT]
 > Do not use the upstream Plane `plane-ce` chart for Hangar. It does not contain
@@ -63,7 +64,7 @@ names the same versions and rollback targets. Each guide renders the chart with
 
 ## Compatibility
 
-The `0.9.3` qualification boundary is:
+The `0.9.4-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -404,16 +405,20 @@ so after a rollback the older scheduler still sends `delete_unbound_images`
 every day at 04:30 UTC, and an older worker discards it and logs that it did.
 This is harmless, and it stops after the next upgrade.
 
+`0.9.4-rc.1` adds no background task and changes no task's arguments, so the
+workers need not be stopped for an upgrade from `0.9.3`, and the queue need not
+be drained before a rollback to `0.9.3`.
+
 ## Release identity
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                          |
-| ------------------ | -------------------------------------- |
-| Product version    | `v0.9.3`                               |
-| Helm chart version | `0.9.3`                                |
-| Git tag            | `hangar-v0.9.3`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.3` |
+| Identifier         | Current value                               |
+| ------------------ | ------------------------------------------- |
+| Product version    | `v0.9.4-rc.1`                               |
+| Helm chart version | `0.9.4-rc.1`                                |
+| Git tag            | `hangar-v0.9.4-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.4-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -448,10 +453,25 @@ The `0.9.2` release candidate, `0.9.2-rc.1`, is superseded by `0.9.2` and is
 not a rollback target.
 The `0.9.3` release candidate, `0.9.3-rc.1`, is superseded by `0.9.3` and is
 not a rollback target.
-`0.9.2` is the previous stable release and the supported rollback target for
-this one; rolling back to it needs no schema change. An all-in-one
-installation that follows the `stable` tag has to name `v0.9.2` to roll back,
-because `stable` now points to `0.9.3`. The images change, and
+`0.9.3` is the current stable release and the supported rollback target for
+this one; rolling back to it needs no schema change, no worker stop and no
+queue drain, because `0.9.4-rc.1` adds and changes no background task. The
+images change, and the chart drops `application.unboundImageSweep` and
+`application.issueExportRateLimit`: the `0.9.3` chart's schema refuses keys it
+does not know, so remove both from your values before `helm upgrade` with
+`--version 0.9.3`. The API ConfigMap then loses both keys, the API, Live,
+worker and scheduler Pods restart, and the sweep runs in `dry-run` with exports
+limited to 10 an hour per user again, whatever you had set. The rollback also
+brings back JSON request bodies, form and multipart JSON values, filters,
+import configurations, provider responses, ID tokens and security-key
+responses decoded without a nesting limit, so deeply nested JSON can again
+crash an API worker process; JSON parse errors that quote the decoder's
+message; rate settings with any count; and page saves without a nesting limit.
+Rolling back further, to `0.9.2`, needs no schema change either. Every chart
+before `0.9.4-rc.1` refuses the two new values, so remove them first for this
+and every older target. An all-in-one
+installation that follows the `stable` tag has to name `v0.9.2` to roll back
+that far, because `stable` points to `0.9.3`. The images change, and
 the chart drops `evaluation-postgresql.args`, so the evaluation PostgreSQL
 restarts with the PostgreSQL defaults for `log_min_error_statement` and
 `log_error_verbosity`; the production profile's values need no change.
@@ -461,7 +481,7 @@ personal data, so the workers need not be stopped and the queue need not be
 drained first. The `0.9.2` scheduler keeps sending `delete_unbound_images`
 daily after the rollback, which is harmless; see
 [Background tasks across an upgrade](#background-tasks-across-an-upgrade).
-The rollback brings back new export files written
+Besides what a rollback to `0.9.3` brings back, it brings back new export files written
 `public-read` to path-style object storage, exports without their own rate
 limit, database error messages and `DETAIL` lines with the row values they
 quote in the API and worker logs and in the stored error texts of failed
@@ -645,7 +665,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.3` notes](../releases/hangar-v0.9.3.md) — review
+- [Release `v0.9.4-rc.1` notes](../releases/hangar-v0.9.4-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -677,13 +697,11 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.3-rc.1`, tag `hangar-v0.9.3-rc.1`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.3-rc.1`, the release candidate for `0.9.3`,
-which `0.9.3` supersedes and which is not a rollback target. The previous stable
-release and the rollback target is `0.9.2`, tag `hangar-v0.9.2`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.2`. The stable release before it is `0.9.1`,
-tag `hangar-v0.9.1`, and chart `ghcr.io/szymczag/charts/hangar:0.9.1`. The
-`0.9.2` release candidate, `0.9.2-rc.1`, is superseded by `0.9.2` and is not a
+The previous release is `0.9.3`, tag `hangar-v0.9.3`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.3`, which is also the current stable
+release and the rollback target. The stable release before it is `0.9.2`, tag
+`hangar-v0.9.2`, and chart `ghcr.io/szymczag/charts/hangar:0.9.2`. The `0.9.3`
+release candidate, `0.9.3-rc.1`, is superseded by `0.9.3` and is not a
 rollback target. Anybody still on rc.62 with
 calendar capacity enabled should leave it immediately: every Google request fails
 on that release.
@@ -789,6 +807,39 @@ it; do not install it, and upgrade an installation on it to `0.9.3` with
 values, runs no migration and needs no worker stop; only the images change.
 `0.9.3` is built from the `0.9.3-rc.1` source plus the in-app release notes;
 no application code changes.
+
+Release 0.9.4-rc.1 adds no database or license migration compared with 0.9.3.
+The chart adds two values to the API ConfigMap: `application.unboundImageSweep`
+renders `UNBOUND_IMAGE_SWEEP` (`"off"`, `dry-run` or `"on"`, default `dry-run`)
+and `application.issueExportRateLimit` renders `ISSUE_EXPORT_RATE_LIMIT`
+(default `10/hour`), as
+[Unbound-image sweep and work item export rate](#unbound-image-sweep-and-work-item-export-rate)
+describes. Their defaults are the API's own, so an upgrade with unchanged values
+changes no behaviour, but the new ConfigMap checksum restarts the API, Live,
+worker and scheduler Pods once. The schema now caps the count of every rate
+value at 999999, and the API refuses a larger count, more than three leading
+zeros or a period word longer than 16 letters in any rate variable at startup,
+naming the setting; `helm upgrade` refuses such a value in your values before
+anything changes. The release adds no background task, so upgrade from 0.9.3
+with `helm upgrade` and `--version 0.9.4-rc.1` without stopping the workers;
+Helm does not select a release candidate otherwise. No change to the values is
+required. Every release rebuilds all its images, so every image digest
+changes. Of the application code, `api`, `web` and `live` change, and the
+all-in-one image bundles them. The `api` image refuses JSON nested deeper than
+256 levels in a request body or a form or multipart JSON value with 400
+(`json_too_deep`) before parsing it, bounds the nesting of filters, import
+configurations, identity provider responses, ID tokens and security-key
+responses the same way, returns fixed text for JSON parse errors, caps rate
+counts and stores a database error's type once in an email notification's
+last error. `live` reports a page save refused as nested too deeply and closes
+the session, and `web` shows a banner for it in every language. The `space`,
+`admin` and `proxy` code is unchanged. The
+[release notes](../releases/hangar-v0.9.4-rc.1.md) list the API behaviour
+changes and how to find stored pages nested too deeply to save. From a release
+older than 0.9.3, including 0.9.3-rc.1, read the 0.9.3 paragraph below first.
+Rolling back to 0.9.3 needs no schema change and no queue drain, but the two
+new values must leave your values first; [Release identity](#release-identity)
+describes it.
 
 Release 0.9.3 adds no database or license migration compared with 0.9.2. Its
 chart is that of 0.9.3-rc.1, whose one change compared with 0.9.2,
