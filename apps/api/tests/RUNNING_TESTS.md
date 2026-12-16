@@ -53,8 +53,20 @@ The available markers (`unit`, `contract`, `smoke`, `slow`, and the fork's `runn
 CI runs the main suite on four pytest-xdist workers:
 
 ```bash
+docker compose -f docker-compose-test.yml run --rm --build \
+  -e AWS_S3_ENDPOINT_URL=http://storage.invalid:9000 \
+  api-tests pytest -n 4 --dist loadfile -m "not storage" \
+  --ignore=plane/tests/contract/app/test_todoist_import_app.py \
+  --ignore=plane/tests/unit/ext/test_import_storage.py \
+  --ignore=plane/tests/unit/ext/test_todoist_import_execution.py \
+  --ignore=plane/tests/unit/ext/test_todoist_import_tasks.py
+```
+
+and the tests marked `storage` in a separate job, against the stack's MinIO:
+
+```bash
 docker compose -f docker-compose-test.yml run --rm --build api-tests \
-  pytest -n 4 --dist loadfile -m "not storage"
+  pytest -m storage
 ```
 
 - `--dist loadfile` keeps each module's tests, and its module- and class-scoped fixtures, on one worker.
@@ -62,6 +74,8 @@ docker compose -f docker-compose-test.yml run --rm --build api-tests \
 - Each worker `gwN` also gets Redis database N + 1 (`plane/settings/test.py`), so cache clears and rate-limit counters stay inside one worker. Valkey has 16 databases, so at most 15 workers: a higher `-n` stops at start-up with `ImproperlyConfigured`.
 - Test ids must be identical in every worker. Do not compute a `parametrize` value with `uuid4()`, random data or the time at collection; xdist stops with "Different tests were collected".
 - A test that talks to a real object store must carry the `storage` mark and write under its own key prefix (the `object_store` fixture in `plane/tests/integration/conftest.py`); every other test mocks `S3Storage` or `boto3`. Workers share one bucket.
+- The main run points `AWS_S3_ENDPOINT_URL` at `storage.invalid`, a name that never resolves, so an unmarked test that reaches real storage fails instead of quietly using MinIO.
+- The four Todoist importer modules are ignored here because CI runs each as its own job.
 
 ### Migration-backed security invariants
 
