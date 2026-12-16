@@ -122,6 +122,8 @@ for render in "$production_render" "$evaluation_render" "$imports_render"; do
     assert_present '^  SIGNED_URL_EXPIRATION: "3600"$' "$render" "signed-URL expiration must render as an exact decimal integer"
     assert_present '^  HARD_DELETE_AFTER_DAYS: "60"$' "$render" "hard-delete retention must render as an exact decimal integer"
     assert_present '^  NUM_PROXIES: ""$' "$render" "an unset proxy hop count must keep the API default"
+    assert_present '^  ISSUE_EXPORT_RATE_LIMIT: "10/hour"$' "$render" "the work item export rate must default to the API default"
+    assert_present '^  UNBOUND_IMAGE_SWEEP: "dry-run"$' "$render" "the unbound-image sweep must default to dry-run"
     assert_present '^  IMPORT_S3_BUCKET_NAME: "hangar-imports"$' "$render" "private import bucket must be configured"
     assert_absent '^[[:space:]]+(FILE_SIZE_LIMIT|SIGNED_URL_EXPIRATION|HARD_DELETE_AFTER_DAYS): "?[-+0-9.]+[eE][-+0-9]+' "$render" "integer application settings must not use exponent notation"
     redis_url_consumers="$(grep -Ec '^[[:space:]]+- name: REDIS_URL$' "$render")"
@@ -250,6 +252,72 @@ assert_storage_csp "dotted bucket storage CSP" \
 assert_storage_csp "evaluation storage CSP" \
     "https://hangar-evaluation.example.com" \
     --values "$chart_dir/ci/evaluation-values.yaml"
+
+# application.unboundImageSweep and application.issueExportRateLimit reach the
+# API, every worker, the scheduler and the migrator through the API ConfigMap:
+# each container running the API image reads that ConfigMap, and none sets
+# either name on its own, so all of them import the same settings.
+assert_api_settings() {
+    local sweep="$1"
+    local rate="$2"
+    local expected_api_image_containers="$3"
+    shift 3
+    local render="$tmp_dir/api-settings.yaml"
+    local api_image_containers api_config_consumers
+
+    helm template hangar "$chart_dir" --namespace hangar --kube-version "$kube_version" "$@" >"$render"
+    [[ "$(grep -Ec '^  UNBOUND_IMAGE_SWEEP: ' "$render")" -eq 1 ]] || fail "UNBOUND_IMAGE_SWEEP must render once"
+    [[ "$(grep -Ec '^  ISSUE_EXPORT_RATE_LIMIT: ' "$render")" -eq 1 ]] || fail "ISSUE_EXPORT_RATE_LIMIT must render once"
+    assert_present "^  UNBOUND_IMAGE_SWEEP: \"${sweep}\"$" "$render" "UNBOUND_IMAGE_SWEEP must render as ${sweep}"
+    assert_present "^  ISSUE_EXPORT_RATE_LIMIT: \"${rate}\"$" "$render" "ISSUE_EXPORT_RATE_LIMIT must render as ${rate}"
+    assert_absent '^[[:space:]]+- name: (UNBOUND_IMAGE_SWEEP|ISSUE_EXPORT_RATE_LIMIT)$' "$render" \
+        "no container may override the API ConfigMap's sweep mode or export rate"
+    api_image_containers="$(grep -Ec '^[[:space:]]+image: "[^"]*/hangar-api@sha256:' "$render")"
+    api_config_consumers="$(grep -A1 -E '^[[:space:]]+- configMapRef:$' "$render" | grep -Ec '^[[:space:]]+name: hangar-hangar-api$')"
+    [[ "$api_image_containers" -eq "$expected_api_image_containers" ]] ||
+        fail "expected $expected_api_image_containers API-image containers, got $api_image_containers"
+    [[ "$api_config_consumers" -eq "$api_image_containers" ]] ||
+        fail "every API-image container must read the API ConfigMap ($api_config_consumers of $api_image_containers)"
+}
+
+api_settings_values="$tmp_dir/api-settings-values.yaml"
+mail_values="$tmp_dir/mail-values.yaml"
+cat >"$mail_values" <<'MAIL'
+mail:
+  enabled: true
+  ses:
+    accountId: "123456789012"
+    eventsQueueUrl: https://sqs.eu-central-1.amazonaws.com/123456789012/hangar-mail-events
+    eventsTopicArn: arn:aws:sns:eu-central-1:123456789012:hangar-mail-events
+  serviceAccount:
+    name: hangar-mail
+MAIL
+
+# Defaults: the API, the worker, the scheduler and the migrator.
+assert_api_settings dry-run 10/hour 4
+# With every optional worker: the mail and import workers as well.
+assert_api_settings dry-run 10/hour 6 --values "$mail_values" --set todoistImports.enabled=true
+for sweep in off dry-run on; do
+    assert_api_settings "$sweep" 10/hour 4 --set-string "application.unboundImageSweep=$sweep"
+    printf 'application:\n  unboundImageSweep: "%s"\n' "$sweep" >"$api_settings_values"
+    assert_api_settings "$sweep" 10/hour 6 --values "$api_settings_values" --values "$mail_values" --set todoistImports.enabled=true
+done
+for rate in 1/second 2/h 100/day 30/min 010/minutes; do
+    assert_api_settings dry-run "$rate" 4 --set-string "application.issueExportRateLimit=$rate"
+done
+
+for invalid_sweep in ON Off dryrun dry_run true enabled "" " on" "on "; do
+    assert_invalid "unbound-image sweep mode '$invalid_sweep'" --set-string "application.unboundImageSweep=$invalid_sweep"
+done
+# Unquoted on and off are YAML booleans, which the schema refuses rather than
+# rendering "true" or "false" for the API to refuse at startup.
+for unquoted_sweep in on off; do
+    printf 'application:\n  unboundImageSweep: %s\n' "$unquoted_sweep" >"$api_settings_values"
+    assert_invalid "unquoted unbound-image sweep mode $unquoted_sweep" --values "$api_settings_values"
+done
+for invalid_rate in 0/hour 00/hour -1/hour 10 10/ /hour 10/week 10/1h ten/hour "10 /hour" "10/ hour" " 10/hour" "10/hour " 10/hour/1 1.5/hour ""; do
+    assert_invalid "work item export rate '$invalid_rate'" --set-string "application.issueExportRateLimit=$invalid_rate"
+done
 
 # contentSecurityPolicy.spaceFrameAncestors reaches only the space container,
 # unchanged. The schema accepts 'self', 'none' alone, or https origins

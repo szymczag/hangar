@@ -404,8 +404,9 @@ does with those that nothing embeds:
 | `on`                | Deletes the row and the stored object, and logs each (`assets:unbound-swept`: id and object key).                            |
 
 Any other value stops startup. Compose and Swarm read it from `variables.env`,
-the all-in-one image from `plane.env`; the Helm chart does not expose it, so a
-Kubernetes install runs the default, `dry-run`. Every run also logs a summary
+the all-in-one image from `plane.env`, and the Helm chart from
+`application.unboundImageSweep` (chart `0.9.3` and earlier do not expose it and
+run the default, `dry-run`). Every run also logs a summary
 (`assets:unbound-sweep`). Review the dry-run lines before switching to `on`.
 
 An image is kept while any stored text of its workspace embeds its id. Every

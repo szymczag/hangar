@@ -318,6 +318,18 @@ and the import worker. Follow the
 [runbook](../../docs/kubernetes/operations.md#operate-todoist-imports), and
 [user/security guide](../../docs/importing-from-todoist.md).
 
+## Unbound-image sweep and export rate
+
+`application.unboundImageSweep` (`"off"`, `dry-run` or `"on"`; default
+`dry-run`, which deletes nothing and only logs) and
+`application.issueExportRateLimit` (DRF rate syntax; default `10/hour`) render
+as `UNBOUND_IMAGE_SWEEP` and `ISSUE_EXPORT_RATE_LIMIT` in the API ConfigMap,
+which the API, every worker, the scheduler and the migrator read. The schema
+refuses any value the API would refuse at startup; quote `"on"` and `"off"` in a
+values file. Changing either restarts the Pods that carry the ConfigMap
+checksum. See the
+[configuration reference](../../docs/kubernetes/configuration.md#unbound-image-sweep-and-work-item-export-rate).
+
 ## Prerequisites
 
 - Kubernetes 1.30 through 1.36, including 1.36.2;
