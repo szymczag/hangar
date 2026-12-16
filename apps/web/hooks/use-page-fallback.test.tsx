@@ -348,6 +348,19 @@ describe("usePageFallback after a limit close and a successful Ctrl+S", () => {
     );
   });
 
+  it("ends with the close it applied to", async () => {
+    const outcome = { refuse: null as Error | null };
+    const { hook, updatePageDescription } = await resume(outcome);
+
+    hook.rerender({ collaborationState: SYNCED });
+    expect(hook.result.current.resumedAfterClose).toBe(false);
+    hook.rerender({ collaborationState: closedFor("document_too_deep") });
+    await wait(5 * 60_000);
+
+    expect(hook.result.current.resumedAfterClose).toBe(false);
+    expect(updatePageDescription).toHaveBeenCalledTimes(1);
+  });
+
   it("shows the limit before any save succeeds", () => {
     expect(fallback.getPageLimit(closedFor("document_too_large"), null, false)).toBe("content_too_large");
   });

@@ -95,8 +95,10 @@ export const usePageFallback = (args: TArgs) => {
   const [saveLimit, setSaveLimit] = useState<TPageSaveLimit | null>(null);
   const [saveWarning, setSaveWarning] = useState<TPageSaveWarning | null>(null);
   // After a refusing close, a successful Ctrl+S shows the editor can save the
-  // page over HTTP: the autosave resumes until the API refuses it again.
-  const [resumedAfterClose, setResumedAfterClose] = useState(false);
+  // page over HTTP: the autosave resumes until the API refuses it again. Kept
+  // as the stage it applies to, so a reconnect or a later close ends it.
+  const [resumedStage, setResumedStage] = useState<CollaborationState["stage"] | null>(null);
+  const resumedAfterClose = resumedStage !== null && resumedStage === collaborationState?.stage;
 
   // Derive connection failure from collaboration state
   const hasConnectionFailed = collaborationState?.stage.kind === "disconnected";
@@ -105,6 +107,7 @@ export const usePageFallback = (args: TArgs) => {
 
   // The latest values, read when an attempt runs, so a re-render never starts one.
   // Updated after each commit, before the effects below read it.
+  const stage = collaborationState?.stage ?? null;
   const latest = useRef({
     editorRef,
     fetchPageDescription,
@@ -112,9 +115,18 @@ export const usePageFallback = (args: TArgs) => {
     page,
     canFallBack,
     hasConnectionFailed,
+    stage,
   });
   useEffect(() => {
-    latest.current = { editorRef, fetchPageDescription, updatePageDescription, page, canFallBack, hasConnectionFailed };
+    latest.current = {
+      editorRef,
+      fetchPageDescription,
+      updatePageDescription,
+      page,
+      canFallBack,
+      hasConnectionFailed,
+      stage,
+    };
   });
 
   const inFlightRef = useRef(false);
@@ -201,7 +213,7 @@ export const usePageFallback = (args: TArgs) => {
       setSaveWarning(null);
       if (manual && !latest.current.canFallBack) {
         skipResumeAttemptRef.current = true;
-        setResumedAfterClose(true);
+        setResumedStage(latest.current.stage);
       }
     } catch (error: unknown) {
       console.error(error);
@@ -236,14 +248,8 @@ export const usePageFallback = (args: TArgs) => {
     resetStop();
     setSaveLimit(null);
     setSaveWarning(null);
-    setResumedAfterClose(false);
     return clearRetry;
   }, [page.id]);
-
-  // A live connection again (a reload, a reconnect) ends the resumed autosave.
-  useEffect(() => {
-    if (!hasConnectionFailed) setResumedAfterClose(false);
-  }, [hasConnectionFailed]);
 
   // Each loss of the connection starts afresh with one attempt; nothing when
   // the server refused the document.
