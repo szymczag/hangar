@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.3-rc.1",
+  version: "0.9.3",
   highlights: [
     "Work item export files are private, and exports have their own rate limit.",
     "Database errors are logged without the values of the rows they concern.",
