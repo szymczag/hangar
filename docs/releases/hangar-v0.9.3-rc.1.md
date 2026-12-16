@@ -6,7 +6,10 @@ compared with `0.9.2`.
 **Work item export files are private, and exports have their own rate limit.**
 Every export file is now stored without an ACL, on every object store, and the
 signed link the export records is the only way to read it: an unsigned request
-for a new export file is refused with 403. `AWS_DEFAULT_ACL` is now unset (it
+for a new export file is refused with 403, unless a bucket whose own policy grants anonymous read still serves it, such as the
+policy the inherited `manage.py update_bucket` command sets; no Hangar
+installer or chart sets one (see
+[object storage served on the application origin](../rich-text-sanitization.md#object-storage-served-on-the-application-origin)). `AWS_DEFAULT_ACL` is now unset (it
 was `public-read`), so no object Hangar stores is written with an ACL; every
 read already went through a signed link. Starting an export
 (`POST /api/workspaces/<slug>/export-issues/`) now:
@@ -34,7 +37,8 @@ hash. Now:
   `log_error_verbosity=terse`, so it logs a failed statement's error message,
   including the name of a violated constraint, but not the statement's text,
   the rejected row's values or the `DETAIL`, `HINT`, `QUERY` and `CONTEXT`
-  lines. This applies on Compose, Swarm, the build-from-source Compose file and
+  lines. The message itself still quotes a value that does not parse as its
+  column's type. This applies on Compose, Swarm, the build-from-source Compose file and
   the Helm chart's evaluation profile, and to existing databases once the
   upgrade restarts them. The third upgrade note covers an external database;
 - sign-in and sign-out save only their own columns of the user row
@@ -60,7 +64,7 @@ in the page's navigation state, so the address no longer appears in the
 address bar or the browser history. A link that carries `email` as a query
 parameter still fills the form. The installers' log menu (`setup.sh` and
 `swarm.sh`) and the new proxy question in `setup.sh` accept only digits; any
-other answer is asked again and is never evaluated by the shell.
+other non-empty answer is asked again and is never evaluated by the shell.
 
 `storage_metadata` in API responses for files and attachments, in the web
 app's API, the v1 API and the published boards, no longer carries the server's
@@ -95,12 +99,15 @@ Upgrade notes. Read these before you upgrade from `0.9.2`:
    storage on Compose and Swarm, and path-style object storage on Kubernetes)
    were stored `public-read`, and the upgrade does not change them: until they
    are deleted, they can be read without a signed link.
-   The daily `delete_old_s3_link` job, which runs at 01:30 and 03:45 UTC,
+   The `delete_old_s3_link` job, which runs twice a day at 01:30 and 03:45 UTC,
    deletes an export file at its first run after it is 8 days old. So existing
    export files stay reachable for up to about 9 days after the upgrade.
    Exports written to other object storage (`USE_MINIO=0`) were already
-   private. New exports are private everywhere, and an unsigned request for
-   one gets 403.
+   stored without an ACL. New exports are stored without an ACL everywhere,
+   and an unsigned request for one gets 403. In both cases this holds unless
+   the bucket's own policy grants anonymous read, as the inherited
+   `manage.py update_bucket` command can set; no Hangar installer or chart
+   sets one.
 3. **The database logs failed statements without their text.** The bundled
    PostgreSQL on Compose and Swarm starts with the two settings above when the
    upgrade starts it again; on Kubernetes the evaluation profile's PostgreSQL
@@ -114,8 +121,9 @@ Upgrade notes. Read these before you upgrade from `0.9.2`:
    `log_min_error_statement` and `log_error_verbosity` temporarily, then
    restore `panic` and `terse`.
 4. **Library warnings now appear on the API console.** A logger that the
-   logging configuration does not name, such as a library's (botocore, urllib3
-   and similar) or a module's own, now writes `WARNING` and above through the
+   logging configuration does not name and that is created after Django
+   configures logging, such as botocore's, urllib3's or a Hangar module's own,
+   now writes `WARNING` and above through the
    filtered console handler, as JSON lines like the API's own. Before, those
    records reached Python's last-resort handler, which wrote them unformatted
    and unfiltered. A database error is still logged by its type and object
@@ -125,8 +133,11 @@ Upgrade notes. Read these before you upgrade from `0.9.2`:
    many exports each user can start; `UNBOUND_IMAGE_SWEEP` (default `dry-run`)
    controls the sweep below. Both are optional. Compose and Swarm list them in
    `variables.env` and pass them to the containers, and the upgrade adds them
-   to `plane.env` with their defaults. The all-in-one image reads them from
-   its environment (`-e` or a line in `/app/plane.env`). The Helm chart sets
+   to `plane.env` with their defaults. In the all-in-one image,
+   `ISSUE_EXPORT_RATE_LIMIT` can be set with `-e`; `UNBOUND_IMAGE_SWEEP` is
+   set to `dry-run` in the image's `/app/plane.env`, which the image exports
+   over its environment at start, so `-e` does not change it: mount your own
+   `/app/plane.env` to change it. The Helm chart sets
    neither, so a Kubernetes installation runs with both defaults.
 6. **A new install asks how many proxies sit in front of Hangar.** On a new
    Compose install, `setup.sh` asks how many HTTP reverse proxies, load
@@ -151,10 +162,10 @@ Upgrade notes. Read these before you upgrade from `0.9.2`:
 
 **A daily sweep of unused description images only logs until it is switched
 on.** Every day at 04:30 UTC the sweep looks at description images that
-were uploaded more than 30 days ago and never bound to a record: an image
-pasted into a create dialog for a work item, intake item or draft that was
-then closed without saving, and a published board's comment image that was
-never bound to a comment. An image is kept while any stored text of its
+were uploaded more than 30 days ago and are bound to no work item, draft,
+comment or page: typically an image pasted into a create dialog for a work
+item, intake item or draft that was then closed without saving, or a
+published board's comment image whose comment was never saved. An image is kept while any stored text of its
 workspace embeds it, including description history, archived and deleted
 records that can still be recovered, and the stored state of collaborative
 documents. `UNBOUND_IMAGE_SWEEP` decides what the sweep does with the others:
@@ -166,7 +177,7 @@ documents. `UNBOUND_IMAGE_SWEEP` decides what the sweep does with the others:
 - `on`: it deletes the record and the stored file, and logs each one
   (`assets:unbound-swept`).
 
-Any other value stops the API from starting. Each run handles at most 2,000
+Any other value stops the API, the workers and the scheduler from starting. Each run handles at most 2,000
 images and also logs a summary (`assets:unbound-sweep`). Review the dry-run
 lines before you set `on`. [Secure file uploads](../secure-file-uploads.md)
 describes the sweep's rules and bounds.
@@ -298,6 +309,9 @@ In addition:
   are limited to 10 an hour per user.
 - The all-in-one image's `plane.env` does not list `ISSUE_EXPORT_RATE_LIMIT`;
   set it with `-e` or a line in `/app/plane.env`.
+- The all-in-one image sets `UNBOUND_IMAGE_SWEEP=dry-run` in its own
+  `/app/plane.env`, which it exports over the container environment, so `-e`
+  cannot change the sweep; mount your own `/app/plane.env` to set it.
 - On Kubernetes this release is qualified for evaluation on AMD64 only: the
   production profile has still not completed qualification, so do not run the
   chart in production yet.
@@ -307,7 +321,11 @@ Compose, Swarm and the all-in-one image; on Kubernetes the chart also drops
 `evaluation-postgresql.args`, and the evaluation PostgreSQL restarts without
 it. The workers need not be stopped and the queue need not be drained first:
 a `0.9.2` worker discards a queued `delete_unbound_images` message, which
-carries no personal data. Everything created on this release stays readable
+carries no personal data. The scheduler keeps its schedule in the database and
+never removes an entry, so after the rollback the `0.9.2` scheduler still
+sends `delete_unbound_images` every day at 04:30 UTC, and a `0.9.2` worker
+discards it and logs that it did. This is harmless, and it stops after the
+next upgrade. Everything created on this release stays readable
 there. On Compose run `HANGAR_RELEASE=v0.9.2 ./setup.sh upgrade` and then
 `./setup.sh start`; on Swarm run `HANGAR_RELEASE=v0.9.2 ./swarm.sh upgrade`;
 use the `v0.9.2` all-in-one image, or on Kubernetes run `helm upgrade` with

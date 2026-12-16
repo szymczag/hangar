@@ -328,7 +328,11 @@ installing `0.10.0` or later.
 scheduler (`beat-worker`) starts once a day and which takes no arguments. A
 `0.9.2` worker that receives it discards it, and the message carries no
 personal data, so the workers need not be stopped for an upgrade from `0.9.2`
-and the queue need not be drained before a rollback to it.
+and the queue need not be drained before a rollback to it or an earlier
+release. The scheduler keeps its schedule in the database and never removes an entry,
+so after a rollback the older scheduler still sends `delete_unbound_images`
+every day at 04:30 UTC, and an older worker discards it and logs that it did.
+This is harmless, and it stops after the next upgrade.
 
 ## Release identity
 
@@ -380,7 +384,10 @@ restarts with the PostgreSQL defaults for `log_min_error_statement` and
 `0.9.3-rc.1` adds one scheduled task, `delete_unbound_images`, which takes no
 arguments; a `0.9.2` worker discards a queued message for it, which carries no
 personal data, so the workers need not be stopped and the queue need not be
-drained first. The rollback brings back new export files written
+drained first. The `0.9.2` scheduler keeps sending `delete_unbound_images`
+daily after the rollback, which is harmless; see
+[Background tasks across an upgrade](#background-tasks-across-an-upgrade).
+The rollback brings back new export files written
 `public-read` to path-style object storage, exports without their own rate
 limit, database error messages and `DETAIL` lines with the row values they
 quote in the API and worker logs, sign-in and sign-out saves that write every
@@ -394,7 +401,9 @@ Rolling back further, to `0.9.1`, needs no schema change either; as for
 `0.9.2`, the images change and the chart drops `evaluation-postgresql.args`.
 An all-in-one installation that follows the `stable` tag has to name `v0.9.1`
 to roll back that far, because `stable` points to `0.9.2`. `0.9.2` adds no
-background task. Rolling back to `0.9.1` also brings back
+background task, and a `0.9.1` worker discards `delete_unbound_images` like a
+`0.9.2` one, so the queue need not be drained first. Rolling back to `0.9.1`
+also brings back
 other people's email addresses for a workspace guest's API key in expanded
 users and intake `source_email`, and no own `email` for a guest on the v1
 project member endpoints.
@@ -402,7 +411,9 @@ Rolling back further, to `0.9.0`, needs no schema change either; as for
 `0.9.2`, the images change and the chart drops `evaluation-postgresql.args`.
 An all-in-one installation that follows the `stable` tag has to name `v0.9.0`
 to roll back that far, because `stable` points to `0.9.2`. Neither `0.9.1` nor
-`0.9.2` adds a background task, so the queue need not be drained first. Rolling back to `0.9.0` also
+`0.9.2` adds a background task, and a `0.9.0` worker discards
+`delete_unbound_images` like a `0.9.2` one, so the queue need not be drained
+first. Rolling back to `0.9.0` also
 brings back sub-work items that
 restricted guests can list under any work item, any `group_by` on that list,
 project search and the v1 project endpoints that count deactivated and removed
@@ -713,8 +724,9 @@ which takes no arguments, so upgrade from 0.9.2 with `helm upgrade` and
 release candidate otherwise. No change to the values is required. Every
 release rebuilds all its images, so every image digest changes. Of the
 application code, `api`, `web`, `space` and `admin` change, and the
-all-in-one image bundles them. The `api` image stores export files privately
-and limits exports per user, logs database errors without the row values they
+all-in-one image bundles them. The `api` image stores export files without an
+ACL (an unsigned request gets 403 unless the bucket's own policy grants
+anonymous read, which no Hangar chart sets) and limits exports per user, logs database errors without the row values they
 quote, sends loggers the configuration does not name to the filtered console
 handler at `WARNING` and above, saves only the sign-in columns of the user
 row, counts in `sub_issues_count` only the sub-work items the caller can list,

@@ -68,14 +68,20 @@ templates, schema and Secrets are those of `0.9.2`, and it sets neither
 sweep runs in `dry-run`, which only logs, and each user may start 10 work item
 exports an hour. It adds one scheduled task without arguments, which a `0.9.2`
 worker discards, so upgrade to it from `0.9.2` without stopping the workers.
-Its `api` image stores export files privately, logs database errors without
-row values, saves only the sign-in columns of the user row, counts only the
-sub-work items the caller can list and answers 400 to malformed date filters;
-its `web`, `space` and `admin` images carry the upload and message fixes. The
-`live` and `proxy` code is unchanged. Rolling back from `0.9.3-rc.1` to
-`0.9.2` needs no schema change, no values change and no queue drain; it drops
-the PostgreSQL options and brings back public-read export files on path-style
-object storage and database error details in the logs.
+Its `api` image stores export files without an ACL (an unsigned request gets
+403 unless the bucket's own policy grants anonymous read, which the chart does
+not set), logs database errors without row values, saves only the sign-in and
+sign-out columns of the user row, counts only the sub-work items the caller
+can list and answers 400 to malformed date filters. The image upload fix is in
+the `web` and `space` images, and the message fix in `web`, `space` and
+`admin`. The `live` and `proxy` code is unchanged. Rolling back from
+`0.9.3-rc.1` to `0.9.2` needs no schema change, no values change and no queue
+drain; it drops the PostgreSQL options and brings back public-read export
+files on path-style object storage and database error details in the logs.
+After the rollback the `0.9.2` scheduler keeps sending `delete_unbound_images`
+every day at 04:30 UTC, because it never removes a schedule entry; a `0.9.2`
+worker discards it and logs that it did, which is harmless and stops after
+the next upgrade.
 `0.9.2` adds no migration and changes nothing in the chart compared with
 `0.9.1`: its templates, values, schema and Secrets are those of `0.9.1`. It adds
 no background task, so upgrade to it from `0.9.1` or `0.9.2-rc.1` without
