@@ -9,7 +9,9 @@ import { debounce } from "lodash-es";
 
 const AUTO_SAVE_TIME = 30000;
 
-const useAutoSave = (handleSaveDescription: () => void) => {
+// Fork (see FORK.md row 251): Ctrl+S passes { manual: true }, so the caller can
+// tell an explicit save from the interval.
+const useAutoSave = (handleSaveDescription: (options?: { manual?: boolean }) => void) => {
   const intervalIdRef = useRef<any>(null);
   const handleSaveDescriptionRef = useRef(handleSaveDescription);
 
@@ -40,7 +42,7 @@ const useAutoSave = (handleSaveDescription: () => void) => {
   useEffect(() => {
     const debouncedSave = debounce(() => {
       try {
-        handleSaveDescriptionRef.current();
+        handleSaveDescriptionRef.current({ manual: true });
       } catch (error) {
         console.error("Manual save failed:", error);
       }

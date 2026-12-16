@@ -91,6 +91,24 @@ syncing that page as it does for a page over the size limit: editors see a
 banner asking them to reduce the nesting of lists, tables or callouts, and the
 connection is closed so the same document is not sent again.
 
+After the server closes a page this way, the browser keeps the editor's
+content but does not send it again on its own: it does not reconnect on focus
+or when it comes back online, and the automatic HTTP fallback save does not
+run. Pressing Ctrl+S makes one save attempt, so a page whose content was
+reduced can be saved. Once that save succeeds, a notice says that changes are
+being saved and the autosave runs again every 30 seconds, until the API
+refuses the page again; reloading the page resumes live collaboration. Other forced closes (an
+administrator's, a restart) reconnect as before.
+
+The fallback save, used while the live connection is lost, stops its automatic
+attempts when the API refuses the document itself (a 4xx such as 400
+`json_too_deep`, 413, 401, 403, 404 or 409, which sending it again cannot
+change) and says so in a banner: the limit, an ended session, or that changes
+are not being saved. The next loss of the connection or Ctrl+S tries again.
+Other failures are retried after 2 s, doubling up to 60 s, and keep being
+retried at that interval; from the fifth failure in a row a banner says that
+changes are not being saved, until a save succeeds.
+
 The request log stores a body nested deeper than 32 levels as a size marker
 only, and the Content-Security-Policy report endpoint refuses such a report,
 so nothing from an over-deep body is logged.

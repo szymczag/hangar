@@ -126,9 +126,18 @@
     }
   },
   "page_content_limit_banner": {
-    "message": "Limita de conținut a fost atinsă, iar sincronizarea live este dezactivată. Creează o pagină nouă sau folosește pagini imbricate pentru a continua sincronizarea."
+    "message": "Limita de conținut a fost atinsă, iar sincronizarea live este dezactivată. Mutați conținutul pe o pagină nouă sau imbricată, apoi apăsați Ctrl+S pentru a salva sau reîncărcați pagina."
   },
   "page_nesting_limit_banner": {
-    "message": "Limita de imbricare a fost atinsă, iar sincronizarea live este dezactivată. Reduceți imbricarea listelor, tabelelor sau blocurilor evidențiate pentru a continua sincronizarea."
+    "message": "Limita de imbricare a fost atinsă, iar sincronizarea live este dezactivată. Reduceți imbricarea listelor, tabelelor sau blocurilor evidențiate, apoi apăsați Ctrl+S pentru a salva sau reîncărcați pagina."
+  },
+  "page_save_stopped_banner": {
+    "message": "Modificările nu sunt salvate. Reîncărcați pagina pentru a continua lucrul."
+  },
+  "page_save_signed_out_banner": {
+    "message": "Sesiunea s-a încheiat și modificările nu sunt salvate. Autentificați-vă din nou pentru a continua lucrul."
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "Modificările sunt salvate. Reîncărcați pagina pentru a relua colaborarea live."
   }
 }

@@ -126,9 +126,18 @@
     }
   },
   "page_content_limit_banner": {
-    "message": "Inhaltslimit erreicht, Live-Synchronisierung ist deaktiviert. Neue Seite erstellen oder verschachtelte Seiten verwenden, um die Synchronisierung fortzusetzen."
+    "message": "Inhaltslimit erreicht, Live-Synchronisierung ist deaktiviert. Inhalte auf eine neue oder verschachtelte Seite verschieben, dann mit Ctrl+S speichern oder die Seite neu laden."
   },
   "page_nesting_limit_banner": {
-    "message": "Verschachtelungslimit erreicht, Live-Synchronisierung ist deaktiviert. Die Verschachtelung von Listen, Tabellen oder Hinweisblöcken verringern, um die Synchronisierung fortzusetzen."
+    "message": "Verschachtelungslimit erreicht, Live-Synchronisierung ist deaktiviert. Die Verschachtelung von Listen, Tabellen oder Hinweisblöcken verringern, dann mit Ctrl+S speichern oder die Seite neu laden."
+  },
+  "page_save_stopped_banner": {
+    "message": "Änderungen werden nicht gespeichert. Die Seite neu laden, um weiterzuarbeiten."
+  },
+  "page_save_signed_out_banner": {
+    "message": "Die Sitzung ist abgelaufen und Änderungen werden nicht gespeichert. Erneut anmelden, um weiterzuarbeiten."
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "Änderungen werden gespeichert. Die Seite neu laden, um die Live-Zusammenarbeit fortzusetzen."
   }
 }

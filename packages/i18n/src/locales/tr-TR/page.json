@@ -126,9 +126,18 @@
     }
   },
   "page_content_limit_banner": {
-    "message": "İçerik sınırına ulaşıldı ve canlı senkronizasyon kapalı. Senkronizasyona devam etmek için yeni bir sayfa oluşturun veya iç içe sayfalar kullanın."
+    "message": "İçerik sınırına ulaşıldı ve canlı senkronizasyon kapalı. İçeriği yeni veya iç içe bir sayfaya taşıyın, ardından kaydetmek için Ctrl+S tuşlarına basın ya da sayfayı yeniden yükleyin."
   },
   "page_nesting_limit_banner": {
-    "message": "İç içe yerleştirme sınırına ulaşıldı ve canlı senkronizasyon kapalı. Senkronizasyona devam etmek için listelerin, tabloların veya bilgi kutularının iç içe yerleştirilmesini azaltın."
+    "message": "İç içe yerleştirme sınırına ulaşıldı ve canlı senkronizasyon kapalı. Listelerin, tabloların veya bilgi kutularının iç içe yerleştirilmesini azaltın, ardından kaydetmek için Ctrl+S tuşlarına basın ya da sayfayı yeniden yükleyin."
+  },
+  "page_save_stopped_banner": {
+    "message": "Değişiklikler kaydedilmiyor. Çalışmaya devam etmek için sayfayı yeniden yükleyin."
+  },
+  "page_save_signed_out_banner": {
+    "message": "Oturumunuz sona erdi ve değişiklikler kaydedilmiyor. Çalışmaya devam etmek için yeniden oturum açın."
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "Değişiklikler kaydediliyor. Canlı iş birliğine devam etmek için sayfayı yeniden yükleyin."
   }
 }

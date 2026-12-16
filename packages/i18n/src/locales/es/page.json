@@ -126,9 +126,18 @@
     }
   },
   "page_content_limit_banner": {
-    "message": "Se alcanzó el límite de contenido y la sincronización en vivo está desactivada. Cree una página nueva o utilice páginas anidadas para continuar sincronizando."
+    "message": "Se alcanzó el límite de contenido y la sincronización en vivo está desactivada. Mueva el contenido a una página nueva o anidada y luego pulse Ctrl+S para guardar, o recargue la página."
   },
   "page_nesting_limit_banner": {
-    "message": "Se alcanzó el límite de anidamiento y la sincronización en vivo está desactivada. Reduzca el anidamiento de listas, tablas o bloques destacados para continuar sincronizando."
+    "message": "Se alcanzó el límite de anidamiento y la sincronización en vivo está desactivada. Reduzca el anidamiento de listas, tablas o bloques destacados y luego pulse Ctrl+S para guardar, o recargue la página."
+  },
+  "page_save_stopped_banner": {
+    "message": "Los cambios no se están guardando. Recargue la página para seguir trabajando."
+  },
+  "page_save_signed_out_banner": {
+    "message": "Su sesión ha finalizado y los cambios no se están guardando. Inicie sesión de nuevo para seguir trabajando."
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "Los cambios se están guardando. Recargue la página para reanudar la colaboración en vivo."
   }
 }

@@ -11,7 +11,7 @@ import type { CollaborationState, EditorRefApi } from "@plane/editor";
 import { useTranslation } from "@plane/i18n";
 import type { TDocumentPayload, TPage, TPageVersion, TWebhookConnectionQueryParams } from "@plane/types";
 // hooks
-import { usePageFallback } from "@/hooks/use-page-fallback";
+import { getPageLimit, usePageFallback } from "@/hooks/use-page-fallback";
 import type { PageUpdateHandler, TCustomEventHandlers } from "@/hooks/use-realtime-page-events";
 import { usePagesPaneExtensions, useExtendedEditorProps } from "@/hooks/pages";
 import type { EPageStoreType } from "@/hooks/store";
@@ -76,13 +76,19 @@ export const PageRoot = observer(function PageRoot(props: TPageRootProps) {
     editor: { setEditorRef },
   } = page;
   // page fallback
-  const { isFetchingFallbackBinary } = usePageFallback({
+  const { isFetchingFallbackBinary, saveLimit, saveWarning, resumedAfterClose, isSavingAfterClose } = usePageFallback({
     editorRef,
     fetchPageDescription: handlers.fetchDescriptionBinary,
     page,
     collaborationState,
     updatePageDescription: handlers.updateDescription,
   });
+
+  // Fork (see FORK.md row 251): the server names the limit in its close, and
+  // the fallback save in its refusal; either one shows the banner.
+  const pageLimit = getPageLimit(collaborationState, saveLimit, resumedAfterClose);
+  const showContentLimitBanner = (showContentTooLargeBanner && !resumedAfterClose) || pageLimit === "content_too_large";
+  const showNestingBanner = (showNestingLimitBanner && !resumedAfterClose) || pageLimit === "json_too_deep";
 
   const handleEditorReady = useCallback(
     (status: boolean) => {
@@ -170,11 +176,23 @@ export const PageRoot = observer(function PageRoot(props: TPageRootProps) {
           restoreEnabled={isContentEditable}
           storeType={storeType}
         />
-        {showContentTooLargeBanner && (
+        {showContentLimitBanner && (
           <Banner placement="page" variant="warning" title={t("page_content_limit_banner.message")} />
         )}
-        {showNestingLimitBanner && (
+        {showNestingBanner && (
           <Banner placement="page" variant="warning" title={t("page_nesting_limit_banner.message")} />
+        )}
+        {isSavingAfterClose && !saveWarning && (
+          <Banner placement="page" variant="info" title={t("page_saving_without_live_sync_banner.message")} />
+        )}
+        {saveWarning && (
+          <Banner
+            placement="page"
+            variant="warning"
+            title={t(
+              saveWarning === "signed_out" ? "page_save_signed_out_banner.message" : "page_save_stopped_banner.message"
+            )}
+          />
         )}
         {/* positioning context for the floating navigation pane button when the toolbar is hidden */}
         <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden">

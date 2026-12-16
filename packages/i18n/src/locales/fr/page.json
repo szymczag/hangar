@@ -126,9 +126,18 @@
     }
   },
   "page_content_limit_banner": {
-    "message": "Limite de contenu atteinte et la synchronisation en direct est désactivée. Créez une nouvelle page ou utilisez des pages imbriquées pour continuer la synchronisation."
+    "message": "Limite de contenu atteinte et la synchronisation en direct est désactivée. Déplacez du contenu vers une page nouvelle ou imbriquée, puis appuyez sur Ctrl+S pour enregistrer, ou rechargez la page."
   },
   "page_nesting_limit_banner": {
-    "message": "Limite d'imbrication atteinte et la synchronisation en direct est désactivée. Réduisez l'imbrication des listes, tableaux ou encadrés pour continuer la synchronisation."
+    "message": "Limite d'imbrication atteinte et la synchronisation en direct est désactivée. Réduisez l'imbrication des listes, tableaux ou encadrés, puis appuyez sur Ctrl+S pour enregistrer, ou rechargez la page."
+  },
+  "page_save_stopped_banner": {
+    "message": "Les modifications ne sont pas enregistrées. Rechargez la page pour continuer à travailler."
+  },
+  "page_save_signed_out_banner": {
+    "message": "Votre session a expiré et les modifications ne sont pas enregistrées. Reconnectez-vous pour continuer à travailler."
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "Les modifications sont enregistrées. Rechargez la page pour reprendre la collaboration en direct."
   }
 }

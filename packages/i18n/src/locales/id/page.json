@@ -126,9 +126,18 @@
     }
   },
   "page_content_limit_banner": {
-    "message": "Batas konten tercapai dan sinkronisasi langsung nonaktif. Buat halaman baru atau gunakan halaman bertingkat untuk melanjutkan sinkronisasi."
+    "message": "Batas konten tercapai dan sinkronisasi langsung nonaktif. Pindahkan konten ke halaman baru atau bertingkat, lalu tekan Ctrl+S untuk menyimpan, atau muat ulang halaman."
   },
   "page_nesting_limit_banner": {
-    "message": "Batas tingkat bersarang tercapai dan sinkronisasi langsung nonaktif. Kurangi tingkat bersarang daftar, tabel, atau blok sorotan untuk melanjutkan sinkronisasi."
+    "message": "Batas tingkat bersarang tercapai dan sinkronisasi langsung nonaktif. Kurangi tingkat bersarang daftar, tabel, atau blok sorotan, lalu tekan Ctrl+S untuk menyimpan, atau muat ulang halaman."
+  },
+  "page_save_stopped_banner": {
+    "message": "Perubahan tidak disimpan. Muat ulang halaman untuk melanjutkan pekerjaan."
+  },
+  "page_save_signed_out_banner": {
+    "message": "Sesi Anda telah berakhir dan perubahan tidak disimpan. Masuk kembali untuk melanjutkan pekerjaan."
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "Perubahan sedang disimpan. Muat ulang halaman untuk melanjutkan kolaborasi langsung."
   }
 }

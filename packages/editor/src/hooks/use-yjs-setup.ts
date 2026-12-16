@@ -21,6 +21,11 @@ const isForcedCloseCode = (code: number | undefined): boolean => {
   return code >= 4000 && code <= 4003;
 };
 
+// Fork (see FORK.md row 251): the reasons for which the server refused the
+// document itself; sending it again on its own fails the same way. Any other
+// forced close (an admin close, a restart) may reconnect on focus or online.
+const PERMANENT_CLOSE_REASONS = new Set(["document_too_large", "document_too_deep"]);
+
 type UseYjsSetupArgs = {
   docId: string;
   serverUrl: string;
@@ -47,6 +52,10 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
   // Use refs for values that need to be mutated from callbacks
   const retryCountRef = useRef(0);
   const forcedCloseSignalRef = useRef(false);
+  // Fork (see FORK.md row 251): the reason a force_close message named, and
+  // whether the server has closed the document for good.
+  const forcedCloseReasonRef = useRef<string | undefined>(undefined);
+  const serverClosedRef = useRef(false);
   const isDisposedRef = useRef(false);
   const stageRef = useRef<CollabStage>({ kind: "initial" });
   const lastReconnectTimeRef = useRef(0);
@@ -57,6 +66,8 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
     retryCountRef.current = 0;
     isDisposedRef.current = false;
     forcedCloseSignalRef.current = false;
+    forcedCloseReasonRef.current = undefined;
+    serverClosedRef.current = false;
     stageRef.current = { kind: "initial" };
 
     const provider = new HocuspocusProvider({
@@ -137,6 +148,8 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
         if (typeof message === "object" && message !== null && "type" in message && message.type === "force_close") {
           // v3 reports document closes as code 1000; preserve the server's forced-close intent.
           forcedCloseSignalRef.current = true;
+          const reason = "reason" in message ? message.reason : undefined;
+          forcedCloseReasonRef.current = typeof reason === "string" ? reason : undefined;
         }
       } catch {
         // Legacy stateless action names are not JSON.
@@ -155,10 +168,14 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
         // Determine if this is a manual disconnect or a permanent error
         const isManualDisconnect = shouldConnect === false;
 
+        const reason = isManualDisconnect ? undefined : forcedCloseReasonRef.current;
+        const isPermanent = reason !== undefined && PERMANENT_CLOSE_REASONS.has(reason);
         const error: CollaborationError = {
           type: "forced-close",
           code: closeCode || 0,
           message: isManualDisconnect ? "Manually disconnected" : "Server forced connection close",
+          reason,
+          permanent: isPermanent,
         };
         const newStage = { kind: "disconnected" as const, error };
         stageRef.current = newStage;
@@ -166,10 +183,14 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
 
         retryCountRef.current = 0;
         forcedCloseSignalRef.current = false;
+        forcedCloseReasonRef.current = undefined;
 
         // Only pause if it's a real forced close (not manual disconnect)
         // Manual disconnect leaves it as is (shouldConnect=false already set if manual)
         if (!isManualDisconnect) {
+          // The server refused this document (too large, too deeply nested):
+          // sending it again fails the same way, so focus and online do not reconnect.
+          serverClosedRef.current = isPermanent;
           pauseProvider();
         }
       } else {
@@ -203,7 +224,7 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
 
     // Handle page visibility changes (sleep/wake, tab switching)
     const handleVisibilityChange = (event?: Event) => {
-      if (isDisposedRef.current) return;
+      if (isDisposedRef.current || serverClosedRef.current) return;
 
       const isVisible = document.visibilityState === "visible";
       const isFocus = event?.type === "focus";
@@ -244,7 +265,7 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
 
     // Handle online/offline events
     const handleOnline = () => {
-      if (isDisposedRef.current) return;
+      if (isDisposedRef.current || serverClosedRef.current) return;
 
       const wsProvider = provider.configuration.websocketProvider;
       if (wsProvider) {

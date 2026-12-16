@@ -126,9 +126,18 @@
     }
   },
   "page_content_limit_banner": {
-    "message": "Osiągnięto limit treści, a synchronizacja na żywo jest wyłączona. Utwórz nową stronę lub użyj zagnieżdżonych stron, aby kontynuować synchronizację."
+    "message": "Osiągnięto limit treści, a synchronizacja na żywo jest wyłączona. Należy przenieść treść na nową lub zagnieżdżoną stronę, a następnie zapisać ją skrótem Ctrl+S lub odświeżyć stronę."
   },
   "page_nesting_limit_banner": {
-    "message": "Osiągnięto limit zagnieżdżenia, a synchronizacja na żywo jest wyłączona. Aby kontynuować synchronizację, należy zmniejszyć zagnieżdżenie list, tabel lub bloków wyróżnienia."
+    "message": "Osiągnięto limit zagnieżdżenia, a synchronizacja na żywo jest wyłączona. Należy zmniejszyć zagnieżdżenie list, tabel lub bloków wyróżnienia, a następnie zapisać stronę skrótem Ctrl+S lub ją odświeżyć."
+  },
+  "page_save_stopped_banner": {
+    "message": "Zmiany nie są zapisywane. Aby kontynuować pracę, należy odświeżyć stronę."
+  },
+  "page_save_signed_out_banner": {
+    "message": "Sesja wygasła i zmiany nie są zapisywane. Aby kontynuować pracę, należy zalogować się ponownie."
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "Zmiany są zapisywane. Aby wznowić współpracę na żywo, należy odświeżyć stronę."
   }
 }

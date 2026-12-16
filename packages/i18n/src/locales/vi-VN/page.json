@@ -126,9 +126,18 @@
     }
   },
   "page_content_limit_banner": {
-    "message": "Đã đạt giới hạn nội dung và đồng bộ trực tiếp đã tắt. Tạo trang mới hoặc dùng trang lồng nhau để tiếp tục đồng bộ."
+    "message": "Đã đạt giới hạn nội dung và đồng bộ trực tiếp đã tắt. Hãy chuyển nội dung sang trang mới hoặc trang lồng nhau, sau đó nhấn Ctrl+S để lưu hoặc tải lại trang."
   },
   "page_nesting_limit_banner": {
-    "message": "Đã đạt giới hạn lồng nhau và đồng bộ trực tiếp đã tắt. Hãy giảm mức lồng nhau của danh sách, bảng hoặc khối chú thích để tiếp tục đồng bộ."
+    "message": "Đã đạt giới hạn lồng nhau và đồng bộ trực tiếp đã tắt. Hãy giảm mức lồng nhau của danh sách, bảng hoặc khối chú thích, sau đó nhấn Ctrl+S để lưu hoặc tải lại trang."
+  },
+  "page_save_stopped_banner": {
+    "message": "Các thay đổi không được lưu. Hãy tải lại trang để tiếp tục làm việc."
+  },
+  "page_save_signed_out_banner": {
+    "message": "Phiên của bạn đã kết thúc và các thay đổi không được lưu. Hãy đăng nhập lại để tiếp tục làm việc."
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "Các thay đổi đang được lưu. Hãy tải lại trang để tiếp tục cộng tác trực tiếp."
   }
 }

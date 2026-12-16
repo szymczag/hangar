@@ -126,9 +126,18 @@
     }
   },
   "page_content_limit_banner": {
-    "message": "已達到內容上限，即時同步已關閉。請建立新頁面或使用巢狀頁面以繼續同步。"
+    "message": "已達到內容上限，即時同步已關閉。請將內容移至新頁面或巢狀頁面，然後按 Ctrl+S 儲存，或重新載入頁面。"
   },
   "page_nesting_limit_banner": {
-    "message": "已達到巢狀上限，即時同步已關閉。請減少清單、表格或標註區塊的巢狀層級以繼續同步。"
+    "message": "已達到巢狀上限，即時同步已關閉。請減少清單、表格或標註區塊的巢狀層級，然後按 Ctrl+S 儲存，或重新載入頁面。"
+  },
+  "page_save_stopped_banner": {
+    "message": "變更未被儲存。請重新載入頁面以繼續工作。"
+  },
+  "page_save_signed_out_banner": {
+    "message": "您的工作階段已結束，變更未被儲存。請重新登入以繼續工作。"
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "變更正在儲存。請重新載入頁面以恢復即時協作。"
   }
 }
