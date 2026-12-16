@@ -136,5 +136,8 @@
   },
   "page_save_signed_out_banner": {
     "message": "您的会话已结束，更改未被保存。请重新登录以继续工作。"
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "更改正在保存。请重新加载页面以恢复实时协作。"
   }
 }

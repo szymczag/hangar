@@ -136,5 +136,8 @@
   },
   "page_save_signed_out_banner": {
     "message": "Die Sitzung ist abgelaufen und Änderungen werden nicht gespeichert. Erneut anmelden, um weiterzuarbeiten."
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "Änderungen werden gespeichert. Die Seite neu laden, um die Live-Zusammenarbeit fortzusetzen."
   }
 }

@@ -136,5 +136,8 @@
   },
   "page_save_signed_out_banner": {
     "message": "Vaša relácia skončila a zmeny sa neukladajú. Ak chcete pokračovať v práci, znova sa prihláste."
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "Zmeny sa ukladajú. Ak chcete obnoviť živú spoluprácu, stránku znova načítajte."
   }
 }

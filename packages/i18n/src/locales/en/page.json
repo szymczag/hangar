@@ -136,5 +136,8 @@
   },
   "page_save_signed_out_banner": {
     "message": "Your session has ended and changes aren't being saved. Sign in again to keep working."
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "Changes are being saved. Reload the page to resume live collaboration."
   }
 }

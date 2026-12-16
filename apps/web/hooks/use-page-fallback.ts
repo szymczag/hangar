@@ -55,6 +55,16 @@ export const getForceCloseLimit = (state: CollaborationState | null): TPageSaveL
   return (stage.error.reason && FORCE_CLOSE_LIMITS[stage.error.reason]) || null;
 };
 
+/**
+ * The limit banner to show: the close reason, unless a save after it succeeded,
+ * or the fallback save's own refusal.
+ */
+export const getPageLimit = (
+  state: CollaborationState | null,
+  saveLimit: TPageSaveLimit | null,
+  resumedAfterClose: boolean
+): TPageSaveLimit | null => saveLimit ?? (resumedAfterClose ? null : getForceCloseLimit(state));
+
 /** The server refused the document itself: sending it again on its own would be refused the same way. */
 export const isClosedByServer = (state: CollaborationState | null): boolean => {
   const stage = state?.stage;
@@ -84,11 +94,14 @@ export const usePageFallback = (args: TArgs) => {
   const [isFetchingFallbackBinary, setIsFetchingFallbackBinary] = useState(false);
   const [saveLimit, setSaveLimit] = useState<TPageSaveLimit | null>(null);
   const [saveWarning, setSaveWarning] = useState<TPageSaveWarning | null>(null);
+  // After a refusing close, a successful Ctrl+S shows the editor can save the
+  // page over HTTP: the autosave resumes until the API refuses it again.
+  const [resumedAfterClose, setResumedAfterClose] = useState(false);
 
   // Derive connection failure from collaboration state
   const hasConnectionFailed = collaborationState?.stage.kind === "disconnected";
   const closedByServer = isClosedByServer(collaborationState);
-  const canFallBack = hasConnectionFailed && !closedByServer;
+  const canFallBack = hasConnectionFailed && (!closedByServer || resumedAfterClose);
 
   // The latest values, read when an attempt runs, so a re-render never starts one.
   // Updated after each commit, before the effects below read it.
@@ -110,6 +123,9 @@ export const usePageFallback = (args: TArgs) => {
   const nextAttemptAtRef = useRef(0);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasShownFallbackWarning = useRef(false);
+  // Set when a manual save resumes the autosave: that save just ran, so the
+  // resume itself does not start another.
+  const skipResumeAttemptRef = useRef(false);
 
   const clearRetry = () => {
     if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
@@ -183,6 +199,10 @@ export const usePageFallback = (args: TArgs) => {
       resetStop();
       setSaveLimit(null);
       setSaveWarning(null);
+      if (manual && !latest.current.canFallBack) {
+        skipResumeAttemptRef.current = true;
+        setResumedAfterClose(true);
+      }
     } catch (error: unknown) {
       console.error(error);
       const failure = classifySaveFailure(error);
@@ -216,13 +236,23 @@ export const usePageFallback = (args: TArgs) => {
     resetStop();
     setSaveLimit(null);
     setSaveWarning(null);
+    setResumedAfterClose(false);
     return clearRetry;
   }, [page.id]);
+
+  // A live connection again (a reload, a reconnect) ends the resumed autosave.
+  useEffect(() => {
+    if (!hasConnectionFailed) setResumedAfterClose(false);
+  }, [hasConnectionFailed]);
 
   // Each loss of the connection starts afresh with one attempt; nothing when
   // the server refused the document.
   useEffect(() => {
     if (canFallBack) {
+      if (skipResumeAttemptRef.current) {
+        skipResumeAttemptRef.current = false;
+        return;
+      }
       resetStop();
       void attemptSave();
     } else {
@@ -233,5 +263,12 @@ export const usePageFallback = (args: TArgs) => {
 
   useAutoSave(attemptSave);
 
-  return { isFetchingFallbackBinary, saveLimit, saveWarning };
+  return {
+    isFetchingFallbackBinary,
+    saveLimit,
+    saveWarning,
+    // The refusing close no longer applies: show the saving notice, not its limit.
+    resumedAfterClose,
+    isSavingAfterClose: resumedAfterClose && saveLimit === null,
+  };
 };

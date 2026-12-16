@@ -268,9 +268,9 @@ describe("usePageFallback on Ctrl+S", () => {
 
     refuse = false;
     await pressCtrlS();
-    await wait(5 * 60_000);
     expect(updatePageDescription).toHaveBeenCalledTimes(2);
     expect(hook.result.current.saveLimit).toBeNull();
+    expect(hook.result.current.isSavingAfterClose).toBe(true);
   });
 
   it("does not schedule retries after a limit close", async () => {
@@ -288,6 +288,68 @@ describe("usePageFallback on Ctrl+S", () => {
     await pressCtrlS();
 
     expect(updatePageDescription).not.toHaveBeenCalled();
+  });
+});
+
+describe("usePageFallback after a limit close and a successful Ctrl+S", () => {
+  const resume = async (outcome: { refuse: Error | null }) => {
+    const ctx = setup(closedFor("document_too_deep"), () =>
+      outcome.refuse ? Promise.reject(outcome.refuse) : Promise.resolve()
+    );
+    await pressCtrlS();
+    expect(ctx.updatePageDescription).toHaveBeenCalledTimes(1);
+    return ctx;
+  };
+
+  it("resumes the 30 s autosave without an extra save", async () => {
+    const outcome = { refuse: null as Error | null };
+    const { hook, updatePageDescription } = await resume(outcome);
+    await wait(0);
+    expect(updatePageDescription).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.resumedAfterClose).toBe(true);
+
+    await wait(30_000);
+    expect(updatePageDescription).toHaveBeenCalledTimes(2);
+    await wait(30_000);
+    expect(updatePageDescription).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ["400 json_too_deep", apiError(400, { error_code: "json_too_deep" }), "json_too_deep"],
+    ["413", apiError(413), "content_too_large"],
+  ])("stops again on a repeat %s with one request", async (_label, error, limit) => {
+    const outcome = { refuse: null as Error | null };
+    const { hook, updatePageDescription } = await resume(outcome);
+
+    outcome.refuse = error;
+    await wait(30_000);
+    expect(updatePageDescription).toHaveBeenCalledTimes(2);
+    await wait(10 * 60_000);
+    expect(updatePageDescription).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.saveLimit).toBe(limit);
+    expect(hook.result.current.isSavingAfterClose).toBe(false);
+  });
+
+  it("switches the limit banner to the saving notice, and back on a repeat refusal", async () => {
+    const outcome = { refuse: null as Error | null };
+    const { hook } = await resume(outcome);
+    const state = closedFor("document_too_deep");
+
+    expect(hook.result.current.isSavingAfterClose).toBe(true);
+    expect(
+      fallback.getPageLimit(state, hook.result.current.saveLimit, hook.result.current.resumedAfterClose)
+    ).toBeNull();
+
+    outcome.refuse = apiError(400, { error_code: "json_too_deep" });
+    await wait(30_000);
+    expect(hook.result.current.isSavingAfterClose).toBe(false);
+    expect(fallback.getPageLimit(state, hook.result.current.saveLimit, hook.result.current.resumedAfterClose)).toBe(
+      "json_too_deep"
+    );
+  });
+
+  it("shows the limit before any save succeeds", () => {
+    expect(fallback.getPageLimit(closedFor("document_too_large"), null, false)).toBe("content_too_large");
   });
 });
 

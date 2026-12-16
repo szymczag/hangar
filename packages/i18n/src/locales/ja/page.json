@@ -136,5 +136,8 @@
   },
   "page_save_signed_out_banner": {
     "message": "セッションが終了したため、変更が保存されていません。作業を続けるには再度サインインしてください。"
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "変更は保存されています。リアルタイムの共同編集を再開するには、ページを再読み込みしてください。"
   }
 }

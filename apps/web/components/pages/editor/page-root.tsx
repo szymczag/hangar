@@ -11,7 +11,7 @@ import type { CollaborationState, EditorRefApi } from "@plane/editor";
 import { useTranslation } from "@plane/i18n";
 import type { TDocumentPayload, TPage, TPageVersion, TWebhookConnectionQueryParams } from "@plane/types";
 // hooks
-import { getForceCloseLimit, usePageFallback } from "@/hooks/use-page-fallback";
+import { getPageLimit, usePageFallback } from "@/hooks/use-page-fallback";
 import type { PageUpdateHandler, TCustomEventHandlers } from "@/hooks/use-realtime-page-events";
 import { usePagesPaneExtensions, useExtendedEditorProps } from "@/hooks/pages";
 import type { EPageStoreType } from "@/hooks/store";
@@ -76,7 +76,7 @@ export const PageRoot = observer(function PageRoot(props: TPageRootProps) {
     editor: { setEditorRef },
   } = page;
   // page fallback
-  const { isFetchingFallbackBinary, saveLimit, saveWarning } = usePageFallback({
+  const { isFetchingFallbackBinary, saveLimit, saveWarning, resumedAfterClose, isSavingAfterClose } = usePageFallback({
     editorRef,
     fetchPageDescription: handlers.fetchDescriptionBinary,
     page,
@@ -86,9 +86,9 @@ export const PageRoot = observer(function PageRoot(props: TPageRootProps) {
 
   // Fork (see FORK.md row 251): the server names the limit in its close, and
   // the fallback save in its refusal; either one shows the banner.
-  const pageLimit = getForceCloseLimit(collaborationState) ?? saveLimit;
-  const showContentLimitBanner = showContentTooLargeBanner || pageLimit === "content_too_large";
-  const showNestingBanner = showNestingLimitBanner || pageLimit === "json_too_deep";
+  const pageLimit = getPageLimit(collaborationState, saveLimit, resumedAfterClose);
+  const showContentLimitBanner = (showContentTooLargeBanner && !resumedAfterClose) || pageLimit === "content_too_large";
+  const showNestingBanner = (showNestingLimitBanner && !resumedAfterClose) || pageLimit === "json_too_deep";
 
   const handleEditorReady = useCallback(
     (status: boolean) => {
@@ -181,6 +181,9 @@ export const PageRoot = observer(function PageRoot(props: TPageRootProps) {
         )}
         {showNestingBanner && (
           <Banner placement="page" variant="warning" title={t("page_nesting_limit_banner.message")} />
+        )}
+        {isSavingAfterClose && !saveWarning && (
+          <Banner placement="page" variant="info" title={t("page_saving_without_live_sync_banner.message")} />
         )}
         {saveWarning && (
           <Banner

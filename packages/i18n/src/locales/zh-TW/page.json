@@ -136,5 +136,8 @@
   },
   "page_save_signed_out_banner": {
     "message": "您的工作階段已結束，變更未被儲存。請重新登入以繼續工作。"
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "變更正在儲存。請重新載入頁面以恢復即時協作。"
   }
 }

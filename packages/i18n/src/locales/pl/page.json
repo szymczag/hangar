@@ -136,5 +136,8 @@
   },
   "page_save_signed_out_banner": {
     "message": "Sesja wygasła i zmiany nie są zapisywane. Aby kontynuować pracę, należy zalogować się ponownie."
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "Zmiany są zapisywane. Aby wznowić współpracę na żywo, należy odświeżyć stronę."
   }
 }

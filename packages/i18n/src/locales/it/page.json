@@ -136,5 +136,8 @@
   },
   "page_save_signed_out_banner": {
     "message": "La sessione è scaduta e le modifiche non vengono salvate. Acceda di nuovo per continuare a lavorare."
+  },
+  "page_saving_without_live_sync_banner": {
+    "message": "Le modifiche vengono salvate. Ricarichi la pagina per riprendere la collaborazione in tempo reale."
   }
 }
