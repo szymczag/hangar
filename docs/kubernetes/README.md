@@ -312,14 +312,21 @@ the same filtered handler at `WARNING` and above. A handler filter sees only exc
 objects, so text the API builds from a caught database error renders it by the
 same rule: a log message, the message of an exception raised from it, and a
 value stored on a record: a project copy's errors, which the web app shows,
-an export's failure reason and an email notification's last error. The API renders no
+an export's failure reason, an email notification's last error and a work item
+link's fetch error. The API renders no
 traceback text of its own for such an error. A test checks the API code for
 this: in every handler that can catch a database error, a log call may pass the
 exception object itself, its type or its redacted form; the arguments of a
-raised exception, an attribute assignment and the keywords of `create`,
-`update`, `get_or_create` and `update_or_create` calls may use only its type or
-redacted form; and the handler may not call `traceback` to render it. The
-stored fields named above have their own tests.
+raised exception, a returned value, the arguments of a response, an attribute
+or key assignment, the values passed to `setattr`, `append`, `extend`,
+`insert`, `bulk_create` and `bulk_update`, and the keywords of a constructor
+and of `create`, `update`, `get_or_create` and `update_or_create` calls may use
+only its type or redacted form; and the handler may not call `traceback` to
+render it. Text derived from the exception, through a variable or a loop over
+its arguments included, counts as the exception. A function of the API that
+the handler passes the exception or such text to is held to the same rules,
+its return value excepted, one call deep. The stored fields named above have
+their own tests.
 
 ## Background tasks across an upgrade
 
