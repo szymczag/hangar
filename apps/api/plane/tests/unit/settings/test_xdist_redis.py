@@ -36,9 +36,13 @@ class TestXdistRedisUrl:
     def test_serial_run_keeps_the_url(self, worker):
         assert xdist_redis_url("redis://test-redis:6379/", worker) == "redis://test-redis:6379/"
 
-    @pytest.mark.parametrize("worker", ["gw15", "gw20"])
-    def test_worker_beyond_the_last_database_is_refused(self, worker):
-        with pytest.raises(ImproperlyConfigured, match=rf"{worker} needs Redis database \d+.*lower -n"):
+    # gw15 is the sixteenth worker and would need database 16 of a 0-15 server.
+    @pytest.mark.parametrize(("worker", "database"), [("gw15", 16), ("gw20", 21)])
+    def test_worker_beyond_the_last_database_is_refused(self, worker, database):
+        with pytest.raises(
+            ImproperlyConfigured,
+            match=rf"^xdist worker {worker} needs Redis database {database}, but the server has 16 \(0-15\); lower -n",
+        ):
             xdist_redis_url("redis://test-redis:6379/", worker)
 
     def test_no_url_stays_unset(self):

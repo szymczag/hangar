@@ -77,6 +77,7 @@ def test_legacy_user_upload_rejects_client_owned_security_fields(
 
 
 @pytest.mark.contract
+@pytest.mark.storage
 @pytest.mark.django_db
 @mock.patch(
     "plane.utils.file_asset_upload.magic.from_buffer",
@@ -159,6 +160,7 @@ def test_legacy_issue_upload_rejects_issue_from_another_project(
 
 
 @pytest.mark.contract
+@pytest.mark.storage
 @pytest.mark.django_db
 @mock.patch("plane.app.views.issue.attachment.issue_activity.delay")
 @mock.patch(

@@ -46,15 +46,22 @@ def _bounded_integer_setting(name: str, default: int, minimum: int, maximum: int
 def _rate_setting(name: str, default: str) -> str:
     """A DRF throttle rate, refused at startup when DRF could not use it.
 
-    Accepts what DRF's ``parse_rate`` accepts for a sensible rate: a count of at
-    least one and a period DRF reads by its first letter (``s``, ``m``, ``h`` or
-    ``d``: ``60/m``, ``60/min``, ``60/minutes``), with surrounding whitespace.
+    Accepts what DRF's ``parse_rate`` accepts for a sensible rate: a count from
+    1 to 999999 and a period DRF reads by its first letter (``s``, ``m``, ``h``
+    or ``d``: ``60/m``, ``60/min``, ``60/minutes``), with surrounding whitespace.
     Values read raw before this check existed keep working.
+
+    Fork (FORK.md row 249): the count has at most six significant digits and
+    three leading zeros, and the period word at most 16 letters. A larger count
+    would all but switch the throttle off while growing the request history it
+    keeps per client in the cache, and one past Python's integer-string limit
+    made ``int()`` raise a bare ``ValueError`` at import.
     """
     value = os.environ.get(name, default).strip()
-    match = re.fullmatch(r"([0-9]+)/([smhd][A-Za-z]*)", value)
-    if match is None or int(match.group(1)) < 1:
-        raise ImproperlyConfigured(f"{name} must use DRF rate syntax such as '10/minute'")
+    if re.fullmatch(r"0{0,3}[1-9][0-9]{0,5}/[smhd][A-Za-z]{0,15}", value) is None:
+        raise ImproperlyConfigured(
+            f"{name} must use DRF rate syntax such as '10/minute', with a count from 1 to 999999"
+        )
     return value
 
 

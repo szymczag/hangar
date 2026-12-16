@@ -141,7 +141,8 @@ Prereq (once): `./setup.sh` — generates `apps/api/.env` from `.env.example`.
 
 - Full suite: `docker compose -f docker-compose-test.yml run --rm --build api-tests pytest`
 - Subset: `docker compose -f docker-compose-test.yml run --rm api-tests pytest -m unit`
-- Parallel, as CI runs it: `docker compose -f docker-compose-test.yml run --rm --build api-tests pytest -n 4 --dist loadfile -m "not storage"` (`--reuse-db` keeps one database per worker; each worker also gets its own Redis database)
+- Parallel, as CI runs it: `docker compose -f docker-compose-test.yml run --rm --build -e AWS_S3_ENDPOINT_URL=http://storage.invalid:9000 api-tests pytest -n 4 --dist loadfile -m "not storage" --ignore=plane/tests/contract/app/test_todoist_import_app.py --ignore=plane/tests/unit/ext/test_import_storage.py --ignore=plane/tests/unit/ext/test_todoist_import_execution.py --ignore=plane/tests/unit/ext/test_todoist_import_tasks.py` (`--reuse-db` keeps one database per worker; each worker also gets its own Redis database; the endpoint never resolves, so a test that reaches real object storage without the `storage` mark fails; the Todoist importer tests run as their own CI jobs)
+- Real object storage, as CI runs it: `docker compose -f docker-compose-test.yml run --rm --build api-tests pytest -m storage`
 - Teardown: `docker compose -f docker-compose-test.yml down -v`
 
 See `apps/api/tests/RUNNING_TESTS.md` for the full walkthrough and troubleshooting; see `apps/api/tests/TESTING_GUIDE.md` for test conventions and fixtures.
