@@ -5,6 +5,10 @@
 """Rules of the request-log and activity-log redaction (plane.utils.log_redaction)."""
 
 import json
+import random
+import subprocess
+import sys
+import textwrap
 import time
 from urllib.parse import quote
 
@@ -15,12 +19,14 @@ from plane.utils.log_redaction import (
     MAX_DEPTH,
     MAX_NODES,
     MAX_PARSE_BYTES,
+    MAX_PARSE_DEPTH,
     MAX_STORED_BODY_CHARS,
     MAX_URL_VALUE_CHARS,
     REDACTED,
     TRUNCATED,
     is_sensitive_header,
     is_sensitive_key,
+    json_depth_exceeds,
     redact_body,
     redact_data,
     redact_headers,
@@ -395,11 +401,60 @@ class TestRedactBody:
         body = b"{" + b" " * MAX_PARSE_BYTES + b"}"
         assert redact_body(body) == f"[Non-JSON body, {len(body)} bytes]"
 
-    def test_deeply_nested_json_is_bounded(self):
-        body = (b"[" * 100_000) + (b"]" * 100_000)
+    @pytest.mark.parametrize(
+        "body",
+        [
+            (b"[" * 100_000) + (b"]" * 100_000),
+            b"[" * 100_000,
+            b'{"a":' * 50_000 + b"1" + b"}" * 50_000,
+            b'[{"token":"deep-secret","next":' * (MAX_PARSE_DEPTH // 2) + b"[]" + b"}]" * (MAX_PARSE_DEPTH // 2),
+        ],
+        ids=["closed", "unclosed", "objects", "just-over-the-limit"],
+    )
+    def test_deeply_nested_json_is_not_parsed(self, monkeypatch, body):
+        def fail(*args, **kwargs):
+            raise AssertionError("an over-deep body must not be parsed")
+
+        monkeypatch.setattr(log_redaction.json, "loads", fail)
+        assert redact_body(body) == f"[Non-JSON body, {len(body)} bytes]"
+
+    def test_nesting_up_to_the_parse_limit_is_parsed_and_cut(self):
+        body = b'[{"token":"deep-secret","n":' * (MAX_PARSE_DEPTH // 2) + b"1" + b"}]" * (MAX_PARSE_DEPTH // 2)
+        assert not json_depth_exceeds(body)
         stored = redact_body(body)
-        # Either the parser refuses the nesting or the walk cuts it at MAX_DEPTH.
-        assert stored == f"[Non-JSON body, {len(body)} bytes]" or stored.count("[") <= MAX_DEPTH
+        assert "deep-secret" not in stored
+        assert stored.startswith(f'[{{"token":"{REDACTED}","n":[{{"token":"{REDACTED}"')
+        assert _depth(json.loads(stored)) == MAX_DEPTH
+        assert f'"{TRUNCATED}"' in stored
+
+    def test_deeply_nested_json_does_not_crash_a_small_thread_stack(self):
+        # The C JSON decoder recurses on the C stack. A thread's stack (an
+        # asgiref worker thread, a pytest-xdist worker) overflows long before
+        # Python's recursion limit, which kills the process with SIGSEGV
+        # instead of raising RecursionError. Run in a child process with a
+        # small thread stack so the outcome does not depend on the runner.
+        script = textwrap.dedent(
+            """
+            import importlib.util, sys, threading
+
+            # Loaded by path: the module has no Django imports, the package does.
+            spec = importlib.util.spec_from_file_location("log_redaction", sys.argv[1])
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            results = []
+            threading.stack_size(256 * 1024)
+            for body in (b"[" * 100_000 + b"]" * 100_000, b"[" * 100_000):
+                thread = threading.Thread(target=lambda: results.append(module.redact_body(body)))
+                thread.start()
+                thread.join()
+            print("|".join(results))
+            """
+        )
+        completed = subprocess.run(
+            [sys.executable, "-c", script, log_redaction.__file__], capture_output=True, text=True, timeout=60
+        )
+        assert completed.returncode == 0, (completed.returncode, completed.stderr[-2000:])
+        assert completed.stdout.strip() == "[Non-JSON body, 200000 bytes]|[Non-JSON body, 100000 bytes]"
 
     def test_huge_array_is_bounded_and_fast(self):
         body = json.dumps([{"token": "s", "n": i} for i in range(30_000)]).encode()
@@ -455,3 +510,83 @@ class TestBoundedURLWork:
         assert time.monotonic() - started < 0.5
         assert redacted["Referer"] == f"https://app.test/login?next={REDACTED}"
         assert long["Referer"] == f"[URL, {len(referer) * 50} characters]"
+
+
+def _depth(value):
+    if isinstance(value, dict):
+        return 1 + max((_depth(item) for item in value.values()), default=0)
+    if isinstance(value, list):
+        return 1 + max((_depth(item) for item in value), default=0)
+    return 0
+
+
+_TRICKY_TEXT = ["[", "]", "{", "}", '"', "\\", '\\"', '\\\\"', "a", "\\u005b", "\\n"]
+
+
+def _random_value(rng, depth):
+    choice = rng.random()
+    if depth <= 0 or choice < 0.3:
+        return "".join(rng.choice(_TRICKY_TEXT) for _ in range(rng.randint(0, 6)))
+    if choice < 0.65:
+        return [_random_value(rng, depth - 1) for _ in range(rng.randint(0, 3))]
+    return {
+        "".join(rng.choice(_TRICKY_TEXT) for _ in range(rng.randint(0, 4))): _random_value(rng, depth - 1)
+        for _ in range(rng.randint(0, 3))
+    }
+
+
+@pytest.mark.unit
+class TestJsonDepthScan:
+    @pytest.mark.parametrize(
+        "text, depth",
+        [
+            ("", 0),
+            ("1", 0),
+            ("[]", 1),
+            ('{"a":[{"b":[]}]}', 4),
+            ('["[[[[", "{{{{"]', 1),
+            ('["\\"[[[["]', 1),
+            ('["\\\\", [[]]]', 3),
+            ('["\\\\\\"[[", [1]]', 2),
+            ('{"k\\"[": {"v": "]]]]\\\\"}}', 2),
+        ],
+    )
+    def test_counts_only_brackets_outside_strings(self, text, depth):
+        if text:
+            json.loads(text)
+        assert json_depth_exceeds(text, depth - 1) is (depth > 0)
+        assert json_depth_exceeds(text, depth) is False
+
+    def test_matches_the_parsed_depth_of_random_documents(self):
+        rng = random.Random(248)
+        for _ in range(3000):
+            value = _random_value(rng, rng.randint(0, 8))
+            for ensure_ascii in (True, False):
+                text = json.dumps(value, ensure_ascii=ensure_ascii)
+                depth = _depth(json.loads(text))
+                for limit in (depth - 1, depth) if depth else (0,):
+                    assert json_depth_exceeds(text, limit) is (depth > limit), (text, limit)
+                assert json_depth_exceeds(text.encode(), depth) is False
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "[" * (MAX_PARSE_DEPTH + 1),
+            "[" * (MAX_PARSE_DEPTH + 1) + "x",
+            '"' + "]" * 5 + '"' + "[" * (MAX_PARSE_DEPTH + 1),
+            "]" * 5 + "[" * (MAX_PARSE_DEPTH + 6),
+            '\\"' + "[" * (MAX_PARSE_DEPTH + 1),
+        ],
+    )
+    def test_malformed_text_is_never_undercounted(self, text):
+        # The decoder stops at the first error; the scan must report at least
+        # the nesting it would reach before that point.
+        assert json_depth_exceeds(text)
+
+    def test_is_linear_on_large_inputs(self):
+        wide = json.dumps([{"name": "[{" * 10, "items": list(range(10))} for _ in range(20_000)]).encode()
+        deep = b"[" * MAX_PARSE_BYTES
+        started = time.monotonic()
+        assert not json_depth_exceeds(wide)
+        assert json_depth_exceeds(deep)
+        assert time.monotonic() - started < 0.5

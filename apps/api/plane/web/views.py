@@ -12,6 +12,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from plane.utils.ip_address import budget_address_key, get_client_ip
+from plane.utils.log_redaction import json_depth_exceeds
 
 
 def health_check(request):
@@ -65,8 +66,15 @@ def csp_report(request):
     if not cache.add(bucket, 1, timeout=60) and cache.incr(bucket) > CSP_REPORT_PER_MINUTE:
         return HttpResponse(status=204)
 
+    body = request.body[:CSP_REPORT_MAX_BYTES] or b"{}"
+    # Fork (see FORK.md row 248): a report is two levels deep. Deeper nesting
+    # is refused before parsing: the C decoder recurses on the thread's stack,
+    # which overflows (and kills the process) before Python's recursion limit
+    # is reached.
+    if json_depth_exceeds(body):
+        return HttpResponse(status=400)
     try:
-        report = json.loads(request.body[:CSP_REPORT_MAX_BYTES] or b"{}").get("csp-report", {})
+        report = json.loads(body).get("csp-report", {})
     except (ValueError, AttributeError):
         return HttpResponse(status=400)
     if not isinstance(report, dict):

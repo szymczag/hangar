@@ -30,7 +30,11 @@ Names are compared lower-cased with everything but letters and digits removed,
 so ``X-CSRFToken``, ``x_csrf_token`` and ``xCsrfToken`` are the same name.
 Nothing here uses a regular expression or recurses beyond the JSON depth
 limit; every function does work linear in its input and stops at a fixed node
-budget and depth.
+budget and depth. A body nested deeper than MAX_PARSE_DEPTH is never handed to
+``json.loads``: the C decoder recurses once per level on the C stack, and a
+thread's stack (a request served through asgiref, a pytest-xdist worker)
+overflows long before Python's recursion limit is reached, which kills the
+process instead of raising ``RecursionError``.
 """
 
 import json
@@ -42,6 +46,10 @@ TRUNCATED = "[Truncated]"
 # Deepest JSON nesting kept. Request bodies of the public API are at most a few
 # levels deep; anything below this is replaced by TRUNCATED.
 MAX_DEPTH = 10
+
+# Deepest JSON nesting that is parsed at all. A body nested deeper is recorded
+# as a size marker without being decoded; json_depth_exceeds checks it first.
+MAX_PARSE_DEPTH = 32
 
 # Most JSON containers and scalars, or query parameters, visited per value.
 # Beyond it the rest is replaced by TRUNCATED, so a huge array costs no more
@@ -400,6 +408,39 @@ def redact_data(value, max_depth=MAX_DEPTH, max_nodes=MAX_NODES):
     return walk(value, 0)
 
 
+# Every byte value except the JSON structural characters that matter for
+# nesting: brackets, braces and the string delimiter.
+_NOT_STRUCTURAL = bytes(byte for byte in range(256) if byte not in b'[]{}"')
+
+
+def json_depth_exceeds(content, limit=MAX_PARSE_DEPTH):
+    """Whether JSON text opens more than ``limit`` nested arrays or objects.
+
+    Linear and non-recursive, so it is safe on any input before ``json.loads``.
+    Brackets inside strings do not count. Escapes are paired left to right as
+    the decoder pairs them: escaped backslashes first, then escaped quotes, so
+    an escaped quote never ends a string. For text that is not
+    valid JSON the answer is never lower than the depth the decoder reaches
+    before it stops at the first error.
+    """
+    if isinstance(content, str):
+        content = content.encode("utf-8", errors="replace")
+    structural = content.replace(b"\\\\", b"").replace(b'\\"', b"").translate(None, _NOT_STRUCTURAL)
+    # Even pieces lie outside strings, odd pieces inside them.
+    outside = b"".join(structural.split(b'"')[::2])
+    if outside.count(b"[") + outside.count(b"{") <= limit:
+        return False
+    depth = 0
+    for byte in outside:
+        if byte in b"[{":
+            depth += 1
+            if depth > limit:
+                return True
+        else:
+            depth -= 1
+    return False
+
+
 def _non_json_marker(size):
     return f"[Non-JSON body, {size} bytes]"
 
@@ -409,15 +450,15 @@ def redact_body(content, max_chars=MAX_STORED_BODY_CHARS):
 
     A JSON body is stored redacted as compact JSON, cut to ``max_chars`` with a
     marker naming the full size. Anything else (form data, multipart uploads,
-    binary or undecodable content, malformed or over-large JSON) is stored as a
-    marker with its size only. An empty body is None.
+    binary or undecodable content, malformed, over-large or over-deep JSON) is
+    stored as a marker with its size only. An empty body is None.
     """
     if not content:
         return None
     if isinstance(content, str):
         content = content.encode("utf-8", errors="replace")
     size = len(content)
-    if size > MAX_PARSE_BYTES:
+    if size > MAX_PARSE_BYTES or json_depth_exceeds(content):
         return _non_json_marker(size)
     try:
         parsed = json.loads(content.decode("utf-8"))
