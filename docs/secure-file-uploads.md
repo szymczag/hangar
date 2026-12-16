@@ -30,7 +30,7 @@ destination.
 
 Every request that creates a file asset spends one per-user budget: the
 `asset_upload` rate, read from `ASSET_UPLOAD_RATE_LIMIT` (DRF format
-`<count>/<period>`, a count of at least one and a period DRF reads by its first
+`<count>/<period>`, a count from 1 to 999999 and a period DRF reads by its first
 letter, `s`, `m`, `h` or `d`, so `60/m`, `60/min` and `60/minute` are the same;
 default `60/minute`; anything else stops the API at startup). The request over
 the budget gets 429 with a `Retry-After` header. The budget is shared, so moving to

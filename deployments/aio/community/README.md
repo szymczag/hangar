@@ -242,7 +242,7 @@ origin. See
 [docs/cross-origin-and-client-address.md](../../../docs/cross-origin-and-client-address.md).
 
 Every rate variable (`API_KEY_RATE_LIMIT`, `AUTHENTICATION_RATE_LIMIT` and the
-others) takes DRF's `<count>/<period>` format with a count of at least one; a
+others) takes DRF's `<count>/<period>` format with a count from 1 to 999999; a
 malformed value, `0/minute`, `10 /minute`, `+10/minute` or `1_0/minute`
 included, stops the API and the workers at startup.
 

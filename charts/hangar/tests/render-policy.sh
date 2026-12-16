@@ -302,7 +302,7 @@ for sweep in off dry-run on; do
     printf 'application:\n  unboundImageSweep: "%s"\n' "$sweep" >"$api_settings_values"
     assert_api_settings "$sweep" 10/hour 6 --values "$api_settings_values" --values "$mail_values" --set todoistImports.enabled=true
 done
-for rate in 1/second 2/h 100/day 30/min 010/minutes; do
+for rate in 1/second 2/h 100/day 30/min 010/minutes 999999/hour 000999999/hour 1/mmmmmmmmmmmmmmmm; do
     assert_api_settings dry-run "$rate" 4 --set-string "application.issueExportRateLimit=$rate"
 done
 
@@ -315,8 +315,22 @@ for unquoted_sweep in on off; do
     printf 'application:\n  unboundImageSweep: %s\n' "$unquoted_sweep" >"$api_settings_values"
     assert_invalid "unquoted unbound-image sweep mode $unquoted_sweep" --values "$api_settings_values"
 done
-for invalid_rate in 0/hour 00/hour -1/hour 10 10/ /hour 10/week 10/1h ten/hour "10 /hour" "10/ hour" " 10/hour" "10/hour " 10/hour/1 1.5/hour ""; do
+for invalid_rate in 0/hour 00/hour -1/hour 10 10/ /hour 10/week 10/1h ten/hour "10 /hour" "10/ hour" " 10/hour" "10/hour " 10/hour/1 1.5/hour "" 1000000/hour 0000999999/hour 1/mmmmmmmmmmmmmmmmm; do
     assert_invalid "work item export rate '$invalid_rate'" --set-string "application.issueExportRateLimit=$invalid_rate"
+done
+
+# Every rate the API reads is capped at a count of 999999 (_rate_setting): a
+# larger count would all but switch the throttle off, and one past Python's
+# 4300-digit integer limit stopped the API with a ValueError at import.
+huge_count="$(printf '9%.0s' {1..5000})"
+helm template hangar "$chart_dir" --namespace hangar --kube-version "$kube_version" \
+    --set-string application.apiKeyRateLimit=999999/minute \
+    --set-string todoistImports.previewUserRate=999999/minute \
+    --set-string googleCalendarCapacity.limits.userRate=999999/minute >/dev/null
+for rate_key in application.apiKeyRateLimit application.issueExportRateLimit todoistImports.previewUserRate googleCalendarCapacity.limits.userRate; do
+    for oversized_rate in 1000000/minute 9999999/minute "${huge_count}/minute"; do
+        assert_invalid "$rate_key with a ${#oversized_rate}-character rate" --set-string "$rate_key=$oversized_rate"
+    done
 done
 
 # contentSecurityPolicy.spaceFrameAncestors reaches only the space container,

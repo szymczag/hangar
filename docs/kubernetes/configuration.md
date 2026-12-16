@@ -90,7 +90,7 @@ with the canonical HTTPS origin.
 | `application.fileSizeLimit`            | `5242880`   | Bytes, from 1 through 1 GiB                                |
 | `application.signedUrlExpiration`      | `3600`      | Seconds, from 60 through 86400                             |
 | `application.hardDeleteAfterDays`      | `60`        | Days, from 1 through 3650                                  |
-| `application.apiKeyRateLimit`          | `60/minute` | Positive count per second, minute, hour, or day            |
+| `application.apiKeyRateLimit`          | `60/minute` | Count from 1 to 999999 per second, minute, hour, or day    |
 | `application.numProxies`               | `null`      | Proxy hops in front of the API, 0 through 10; see below    |
 | `application.issueExportRateLimit`     | `10/hour`   | Work item exports each user may start; see below           |
 | `application.unboundImageSweep`        | `dry-run`   | `"off"`, `dry-run` or `"on"`; see below                    |
@@ -132,11 +132,19 @@ the workers and the scheduler.
 
 `application.issueExportRateLimit` limits how many work item exports each user
 may start; a refused request spends none of the shared upload budget, and
-reading an export is not limited. It uses DRF rate syntax: a count of at least
-one, a slash, and a period the API reads by its first letter, `s`, `m`, `h` or
-`d`, such as `10/hour`, `10/h` or `100/day`. The schema refuses anything else,
-including surrounding whitespace, so a value the chart renders is one the API
-accepts at startup.
+reading an export is not limited. It uses DRF rate syntax: a count from 1 to
+999999, a slash, and a period the API reads by its first letter, `s`, `m`, `h`
+or `d`, such as `10/hour`, `10/h` or `100/day`. The schema refuses anything
+else, including surrounding whitespace, so a value the chart renders is one the
+API accepts at startup.
+
+Every rate value of the chart (`application.apiKeyRateLimit`,
+`application.issueExportRateLimit`, the `todoistImports` rates and
+`googleCalendarCapacity.limits`) takes a count of at most 999999, and the API
+refuses a larger count in any rate variable at startup. A larger count would
+all but switch the limit off while the API keeps a timestamp per request for
+each client in Valkey, so a limit is lifted by raising it within that bound, not
+past it.
 
 The chart puts both into the API ConfigMap, whose checksum is an annotation on
 the API, Live, worker and scheduler Pods, so changing either value restarts

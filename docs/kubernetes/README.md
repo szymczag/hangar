@@ -303,9 +303,11 @@ above; the API refuses anything else at startup.
 
 `application.issueExportRateLimit` renders as `ISSUE_EXPORT_RATE_LIMIT`, the
 number of work item exports each user may start, in DRF rate syntax: a count
-of at least one and a period read by its first letter (`s`, `m`, `h` or `d`),
+from 1 to 999999 and a period read by its first letter (`s`, `m`, `h` or `d`),
 such as `10/hour`, `10/h` or `100/day`. The schema refuses anything the API
-would refuse at startup.
+would refuse at startup. The same cap of 999999 applies to every rate value of
+the chart, `application.apiKeyRateLimit` included, and the API refuses a larger
+count in any rate variable at startup.
 
 Both go into the API ConfigMap, which the API, every worker, the scheduler and
 the migrator read, so they all run with the same values. The defaults are the
