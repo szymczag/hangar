@@ -6,10 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.2`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
-release.
+The current release is `0.9.3-rc.1`. It is a release candidate for `0.9.3`;
+the current stable Hangar release for Docker Compose, Docker Swarm and the
+all-in-one image remains `0.9.2`. Helm installs a release candidate only when
+you name its version. On Kubernetes, both are qualified for evaluation on AMD64
+clusters only and are not yet a supported production release.
 
 > [!IMPORTANT]
 > Do not use the upstream Plane `plane-ce` chart for Hangar. It does not contain
@@ -63,7 +64,7 @@ names the same versions and rollback targets. Each guide renders the chart with
 
 ## Compatibility
 
-The `0.9.2` qualification boundary is:
+The `0.9.3-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -300,16 +301,19 @@ logged. To debug a database error, operators may lift `log_min_error_statement` 
 
 Sign-in and sign-out also write only their own columns of the user row, never
 the password column, so a failed sign-in write cannot carry the password hash
-in its statement. Every log handler of the API and the workers, Celery's own
-handler and its task failure lines included, names a database error only by
-its type and the constraint, table and column it concerns, with the stack
-frames; its message and `DETAIL` line, which quote row values, are not logged.
-A logger the configuration does not name, such as a library's, writes through
+in its statement. A filter on every log handler of the API and the workers,
+Celery's own handler and its task failure lines included, reduces a database
+error that reaches logging as an exception to its type and the constraint,
+table and column it concerns, with the stack frames; its message and `DETAIL`
+line, which quote row values, are not logged.
+A logger the configuration does not name and that is created after Django
+configures logging, such as botocore's, urllib3's or a Hangar module's own,
+writes through
 the same filtered handler at `WARNING` and above. A handler filter sees only exception
 objects, so text the API builds from a caught database error renders it by the
 same rule: a log message, the message of an exception raised from it, and a
-value stored on a record a user can read (an export's failure reason, a
-project copy's errors, an email notification's last error). The API renders no
+value stored on a record: a project copy's errors, which the web app shows,
+an export's failure reason and an email notification's last error. The API renders no
 traceback text of its own for such an error. A test checks the API code for
 this: in every handler that can catch a database error, a log call may pass the
 exception object itself, its type or its redacted form; the arguments of a
@@ -334,16 +338,28 @@ commands. A rollback from such a release has the reverse problem; see
 `0.10.0`, which removes it; upgrade through a release that has both before
 installing `0.10.0` or later.
 
+`0.9.3-rc.1` adds one scheduled task, `delete_unbound_images`, which the
+scheduler (`beat-worker`) starts once a day and which takes no arguments. A
+`0.9.2` worker that receives it discards it, and the message carries no
+personal data, so the workers need not be stopped for an upgrade from `0.9.2`,
+and this task needs no queue drain before a rollback to `0.9.2`, `0.9.1` or
+`0.9.0`. A rollback to `0.8.0` or earlier still drains the queue first, as
+[Rolling back from a release that added a background task](operations.md#rolling-back-from-a-release-that-added-a-background-task)
+describes. The scheduler keeps its schedule in the database and never removes an entry,
+so after a rollback the older scheduler still sends `delete_unbound_images`
+every day at 04:30 UTC, and an older worker discards it and logs that it did.
+This is harmless, and it stops after the next upgrade.
+
 ## Release identity
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                          |
-| ------------------ | -------------------------------------- |
-| Product version    | `v0.9.2`                               |
-| Helm chart version | `0.9.2`                                |
-| Git tag            | `hangar-v0.9.2`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.2` |
+| Identifier         | Current value                               |
+| ------------------ | ------------------------------------------- |
+| Product version    | `v0.9.3-rc.1`                               |
+| Helm chart version | `0.9.3-rc.1`                                |
+| Git tag            | `hangar-v0.9.3-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.3-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -376,20 +392,45 @@ The `0.9.1` release candidate, `0.9.1-rc.1`, is superseded by `0.9.1` and is
 not a rollback target.
 The `0.9.2` release candidate, `0.9.2-rc.1`, is superseded by `0.9.2` and is
 not a rollback target.
-`0.9.1` is the previous stable release and the supported rollback target for
-this one; rolling back to it needs no schema change and no change to the
-values, only the images change. An all-in-one installation that follows the
-`stable` tag has to name `v0.9.1` to roll back, because `stable` now points to
-`0.9.2`. `0.9.2` adds no background task, so the queue need not be drained
-first. The rollback brings back other people's email
-addresses for a workspace guest's API key in expanded users and intake
-`source_email`, and no own `email` for a guest on the v1 project member
-endpoints.
-Rolling back further, to `0.9.0`, needs no schema change and no change to the
-values either, and only the images change. An all-in-one installation that
-follows the `stable` tag has to name `v0.9.0` to roll back that far, because
-`stable` points to `0.9.2`. Neither `0.9.1` nor `0.9.2` adds a background
-task, so the queue need not be drained first. Rolling back to `0.9.0` also
+`0.9.2` is the current stable release and the supported rollback target for
+this one; rolling back to it needs no schema change. The images change, and
+the chart drops `evaluation-postgresql.args`, so the evaluation PostgreSQL
+restarts with the PostgreSQL defaults for `log_min_error_statement` and
+`log_error_verbosity`; the production profile's values need no change.
+`0.9.3-rc.1` adds one scheduled task, `delete_unbound_images`, which takes no
+arguments; a `0.9.2` worker discards a queued message for it, which carries no
+personal data, so the workers need not be stopped and the queue need not be
+drained first. The `0.9.2` scheduler keeps sending `delete_unbound_images`
+daily after the rollback, which is harmless; see
+[Background tasks across an upgrade](#background-tasks-across-an-upgrade).
+The rollback brings back new export files written
+`public-read` to path-style object storage, exports without their own rate
+limit, database error messages and `DETAIL` lines with the row values they
+quote in the API and worker logs and in the stored error texts of failed
+project copies, exports and email notifications, sign-in and sign-out saves that write every
+column of the user row, `sub_issues_count` that counts sub-work items of other
+projects and those a restricted guest cannot list, malformed date filters that
+get 500 or are ignored, the bookkeeping keys in `storage_metadata`, page
+duplicates that can lose an edit made during the copy, the editor's broken
+preview after a failed image upload, and no unbound-image sweep; images the
+sweep deleted stay deleted.
+Rolling back further, to `0.9.1`, needs no schema change either; as for
+`0.9.2`, the images change and the chart drops `evaluation-postgresql.args`.
+An all-in-one installation that follows the `stable` tag has to name `v0.9.1`
+to roll back that far, because `stable` points to `0.9.2`. `0.9.2` adds no
+background task, and a `0.9.1` worker discards `delete_unbound_images` like a
+`0.9.2` one, so the queue need not be drained first. Rolling back to `0.9.1`
+also brings back
+other people's email addresses for a workspace guest's API key in expanded
+users and intake `source_email`, and no own `email` for a guest on the v1
+project member endpoints.
+Rolling back further, to `0.9.0`, needs no schema change either; as for
+`0.9.2`, the images change and the chart drops `evaluation-postgresql.args`.
+An all-in-one installation that follows the `stable` tag has to name `v0.9.0`
+to roll back that far, because `stable` points to `0.9.2`. Neither `0.9.1` nor
+`0.9.2` adds a background task, and a `0.9.0` worker discards
+`delete_unbound_images` like a `0.9.2` one, so the queue need not be drained
+first. Rolling back to `0.9.0` also
 brings back sub-work items that
 restricted guests can list under any work item, any `group_by` on that list,
 project search and the v1 project endpoints that count deactivated and removed
@@ -405,8 +446,9 @@ metadata in the connected-accounts API, the earlier editor asset key rules,
 sign-in that fails without a `User-Agent` header or a provider's avatar or
 name, and `ws` 8.21.0 and 7.5.11, `dompurify` 3.4.17, `compress` v1.20.1 in the
 proxy's Caddy and Django 5.2.17 with the advisories the release notes list.
-Rolling back further, to `0.8.0`, needs no schema change and no change to the
-values either, and only the images change. An all-in-one installation that
+Rolling back further, to `0.8.0`, needs no schema change either; as for
+`0.9.2`, the images change and the chart drops `evaluation-postgresql.args`.
+An all-in-one installation that
 follows the `stable` tag has to name `v0.8.0` to roll back that far, because
 `stable` points to `0.9.2`. Before rolling back to `0.8.0`, stop the API (scale
 it to 0) and let the current workers drain the queue: a `0.8.0` worker
@@ -545,7 +587,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.2` notes](../releases/hangar-v0.9.2.md) — review
+- [Release `v0.9.3-rc.1` notes](../releases/hangar-v0.9.3-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -577,13 +619,11 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.2-rc.1`, tag `hangar-v0.9.2-rc.1`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.2-rc.1`, the release candidate for `0.9.2`,
-which `0.9.2` supersedes and which is not a rollback target. The previous stable
-release and the rollback target is `0.9.1`, tag `hangar-v0.9.1`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.1`. The stable release before it is `0.9.0`,
-tag `hangar-v0.9.0`, and chart `ghcr.io/szymczag/charts/hangar:0.9.0`. The
-`0.9.1` release candidate, `0.9.1-rc.1`, is superseded by `0.9.1` and is not a
+The previous release is `0.9.2`, tag `hangar-v0.9.2`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.2`, which is also the current stable
+release and the rollback target. The stable release before it is `0.9.1`, tag
+`hangar-v0.9.1`, and chart `ghcr.io/szymczag/charts/hangar:0.9.1`. The `0.9.2`
+release candidate, `0.9.2-rc.1`, is superseded by `0.9.2` and is not a
 rollback target. Anybody still on rc.62 with
 calendar capacity enabled should leave it immediately: every Google request fails
 on that release.
@@ -682,6 +722,45 @@ it; do not install it, and upgrade an installation on it to `0.9.2` with
 values, runs no migration and needs no worker stop; only the images change.
 `0.9.2` is built from the `0.9.2-rc.1` source plus the in-app release notes;
 no application code changes.
+
+Release 0.9.3-rc.1 adds no database or license migration compared with 0.9.2.
+The chart changes in one value: `evaluation-postgresql.args` starts the
+evaluation profile's PostgreSQL with `log_min_error_statement=panic` and
+`log_error_verbosity=terse`, so a failed statement is logged without its text
+or the rejected row's values; `helm upgrade` restarts that PostgreSQL with
+them, and existing volumes get them too. Keep both options if you override
+`evaluation-postgresql.args`. The templates, schema and Secrets are those of
+0.9.2, and the production profile renders as before; set the same two
+settings on its external database, as [Database error logging](#database-error-logging)
+describes. The chart sets neither `UNBOUND_IMAGE_SWEEP` nor
+`ISSUE_EXPORT_RATE_LIMIT`, so a Kubernetes installation runs the unbound-image
+sweep in `dry-run`, which only logs, and limits each user to 10 work item
+exports an hour. The release adds one scheduled task, `delete_unbound_images`,
+which takes no arguments, so upgrade from 0.9.2 with `helm upgrade` and
+`--version 0.9.3-rc.1` without stopping the workers; Helm does not select a
+release candidate otherwise. No change to the values is required. Every
+release rebuilds all its images, so every image digest changes. Of the
+application code, `api`, `web`, `space` and `admin` change, and the
+all-in-one image bundles them. The `api` image stores export files without an
+ACL (an unsigned request gets 403 unless the bucket's own policy grants
+anonymous read, which no Hangar chart sets) and limits exports per user, keeps the row values that database errors quote
+out of its logs, the messages of exceptions it raises from a caught database
+error and the error texts it stores for
+failed project copies, exports and email notifications, sends loggers the configuration does not name to the filtered console
+handler at `WARNING` and above, saves only the sign-in columns of the user
+row, counts in `sub_issues_count` only the sub-work items the caller can list,
+answers 400 to malformed date filters, hides the bookkeeping keys of
+`storage_metadata`, keeps edits made while a page is duplicated, and adds the
+unbound-image sweep. The `web` and `space` images remove an image whose upload
+fails and say so, `web` shows "Forgot your password?" only when the instance
+can send email, and `web`, `space` and `admin` no longer raise an unhandled
+error for a failed action shown as a message. The `live` and `proxy` code is
+unchanged. The [release notes](../releases/hangar-v0.9.3-rc.1.md) list the API
+behaviour changes and what happens to export files written before the
+upgrade. From a release older than 0.9.2, including 0.9.2-rc.1, read the 0.9.2
+paragraph below first. Rolling back to 0.9.2 needs no schema change and no
+queue drain; [Release identity](#release-identity) lists what the rollback
+brings back.
 
 Release 0.9.2 adds no database or license migration compared with 0.9.1 and
 changes nothing in the chart: its templates, values, schema and Secrets are
