@@ -271,6 +271,54 @@ the client identity; behind a proxy that appends to a client-supplied header, a
 client can then change its throttle identity by sending its own `X-Forwarded-For`. See the
 [configuration reference](configuration.md#client-ip-for-rate-limits).
 
+## Unbound-image sweep and work item export rate
+
+The chart sets the API's daily unbound-image sweep and its per-user work item
+export limit from two values:
+
+```yaml
+application:
+  unboundImageSweep: dry-run # "off", dry-run or "on"
+  issueExportRateLimit: 10/hour
+```
+
+`application.unboundImageSweep` renders as `UNBOUND_IMAGE_SWEEP`. Every day
+at 04:30 UTC the scheduler starts the sweep, which looks at description images
+uploaded more than 30 days ago that are bound to no work item, draft, comment
+or page, and keeps every one that any stored text of its workspace still
+embeds. For the others:
+
+- `"off"`: the task does nothing;
+- `dry-run`, the default: it deletes nothing and only logs each image it would
+  delete (`assets:unbound-sweep-candidate`, with its id, object key, workspace
+  and age);
+- `"on"`: it deletes the record and the stored file, and logs each one
+  (`assets:unbound-swept`).
+
+Each run also logs a summary (`assets:unbound-sweep`). Review the dry-run lines
+in the worker logs before you set `"on"`; deleted images stay deleted. Quote
+`"on"` and `"off"` in a values file, because YAML reads them unquoted as
+booleans, which the schema refuses. The schema accepts only the three values
+above; the API refuses anything else at startup.
+
+`application.issueExportRateLimit` renders as `ISSUE_EXPORT_RATE_LIMIT`, the
+number of work item exports each user may start, in DRF rate syntax: a count
+from 1 to 999999 and a period read by its first letter (`s`, `m`, `h` or `d`),
+such as `10/hour`, `10/h` or `100/day`. The schema refuses anything the API
+would refuse at startup. The same cap of 999999 applies to every rate value of
+the chart, `application.apiKeyRateLimit` included, and the API refuses a larger
+count in any rate variable at startup.
+
+Both go into the API ConfigMap, which the API, every worker, the scheduler and
+the migrator read, so they all run with the same values. The defaults are the
+API's own, and chart `0.9.3` and earlier set neither, so an upgrade with
+unchanged values only adds the two keys. Because the ConfigMap's checksum is a
+Pod annotation, that upgrade, and any later change to either value, restarts
+the API, Live, worker and scheduler Pods. See the
+[configuration reference](configuration.md#unbound-image-sweep-and-work-item-export-rate)
+and [Secure file uploads](../secure-file-uploads.md) for the sweep's rules and
+bounds.
+
 ## Database error logging
 
 PostgreSQL logs a failed statement with its text and, for a constraint

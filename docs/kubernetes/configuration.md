@@ -90,14 +90,69 @@ with the canonical HTTPS origin.
 | `application.fileSizeLimit`            | `5242880`   | Bytes, from 1 through 1 GiB                                |
 | `application.signedUrlExpiration`      | `3600`      | Seconds, from 60 through 86400                             |
 | `application.hardDeleteAfterDays`      | `60`        | Days, from 1 through 3650                                  |
-| `application.apiKeyRateLimit`          | `60/minute` | Positive count per second, minute, hour, or day            |
+| `application.apiKeyRateLimit`          | `60/minute` | Count from 1 to 999999 per second, minute, hour, or day    |
 | `application.numProxies`               | `null`      | Proxy hops in front of the API, 0 through 10; see below    |
+| `application.issueExportRateLimit`     | `10/hour`   | Work item exports each user may start; see below           |
+| `application.unboundImageSweep`        | `dry-run`   | `"off"`, `dry-run` or `"on"`; see below                    |
 | `application.webhookAllowedHosts`      | `[]`        | Explicit outbound webhook hostname allowlist               |
 | `application.webhookAllowedCIDRs`      | `[]`        | Explicit outbound webhook network allowlist                |
 | `application.webhookDisallowedDomains` | `[]`        | Explicit domain denylist                                   |
 
 Coordinate the ingress controller's request-body limit with
 `application.fileSizeLimit`. The lower limit wins.
+
+### Unbound-image sweep and work item export rate
+
+`application.unboundImageSweep` renders as `UNBOUND_IMAGE_SWEEP` and
+`application.issueExportRateLimit` as `ISSUE_EXPORT_RATE_LIMIT` in the API
+ConfigMap. The API, every worker, the scheduler (`beat-worker`) and the
+migrator read that ConfigMap, so all of them run with the same values; no
+workload sets either variable on its own.
+
+Every day at 04:30 UTC the scheduler starts the unbound-image sweep. It looks
+at description images uploaded more than 30 days ago that are bound to no work
+item, draft, comment or page, and keeps every one that any stored text of its
+workspace still embeds. `application.unboundImageSweep` decides what it does
+with the others:
+
+| Value               | Behaviour                                                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `"off"`             | The task does nothing.                                                                                                            |
+| `dry-run` (default) | Deletes nothing; only logs each image it would delete (`assets:unbound-sweep-candidate`: id, object key, workspace, age in days). |
+| `"on"`              | Deletes the record and the stored object, and logs each one (`assets:unbound-swept`: id and object key).                          |
+
+Every run also logs a summary (`assets:unbound-sweep`). Review the dry-run
+lines in the worker logs before you set `"on"`; deleted images are not
+restored by switching back or by a rollback. Quote `"on"` and `"off"` in a
+values file: unquoted, YAML reads them as the booleans `true` and `false`, and
+the schema refuses the value. `--set application.unboundImageSweep=on` passes a
+string and needs no quoting. The schema accepts only these three lower-case
+strings; the API itself refuses any other value at startup, which stops the API,
+the workers and the scheduler.
+
+`application.issueExportRateLimit` limits how many work item exports each user
+may start; a refused request spends none of the shared upload budget, and
+reading an export is not limited. It uses DRF rate syntax: a count from 1 to
+999999, a slash, and a period the API reads by its first letter, `s`, `m`, `h`
+or `d`, such as `10/hour`, `10/h` or `100/day`. The schema refuses anything
+else, including surrounding whitespace, so a value the chart renders is one the
+API accepts at startup.
+
+Every rate value of the chart (`application.apiKeyRateLimit`,
+`application.issueExportRateLimit`, the `todoistImports` rates and
+`googleCalendarCapacity.limits`) takes a count of at most 999999, and the API
+refuses a larger count in any rate variable at startup. A larger count would
+all but switch the limit off while the API keeps a timestamp per request for
+each client in Valkey, so a limit is lifted by raising it within that bound, not
+past it.
+
+The chart puts both into the API ConfigMap, whose checksum is an annotation on
+the API, Live, worker and scheduler Pods, so changing either value restarts
+those Pods on `helm upgrade`. Chart `0.9.3` and earlier render neither variable,
+so those installations run `dry-run` and `10/hour`; with unchanged values the
+first upgrade to a chart that renders them adds the two keys with those same
+values and changes nothing else, although the changed checksum restarts the
+same Pods once.
 
 ### Client IP for rate limits
 

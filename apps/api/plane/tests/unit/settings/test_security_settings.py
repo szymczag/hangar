@@ -89,7 +89,23 @@ class TestAdminWebAuthnDefault:
 class TestValidators:
     @pytest.mark.parametrize(
         "value",
-        ["10/minute", "1/second", "300/hour", "5/day", "60/min", "60/m", "60/minutes", "60/s", "2/days", "010/hour"],
+        [
+            "10/minute",
+            "1/second",
+            "300/hour",
+            "5/day",
+            "60/min",
+            "60/m",
+            "60/minutes",
+            "60/s",
+            "2/days",
+            "010/hour",
+            # The bounds: six significant digits, three leading zeros, 16 letters.
+            "999999/minute",
+            "000999999/minute",
+            "100000/minute",
+            "1/mmmmmmmmmmmmmmmm",
+        ],
     )
     def test_rate_accepts_drf_syntax(self, monkeypatch, value):
         monkeypatch.setenv("HANGAR_TEST_RATE", value)
@@ -124,12 +140,29 @@ class TestValidators:
             "10 / minute",
             "1.5/minute",
             "unlimited",
+            "1000000/minute",
+            "9999999/minute",
+            "0000999999/minute",
+            "1/mmmmmmmmmmmmmmmmm",
         ],
     )
     def test_rate_refuses_anything_else(self, monkeypatch, value):
         monkeypatch.setenv("HANGAR_TEST_RATE", value)
         with pytest.raises(ImproperlyConfigured):
             common._rate_setting("HANGAR_TEST_RATE", "10/minute")
+
+    def test_a_count_past_the_integer_string_limit_is_refused_as_configuration(self, monkeypatch):
+        """Python's int() refuses more than 4300 digits with a bare ValueError."""
+        monkeypatch.setenv("HANGAR_TEST_RATE", "9" * 5000 + "/minute")
+        with pytest.raises(ImproperlyConfigured, match="count from 1 to 999999"):
+            common._rate_setting("HANGAR_TEST_RATE", "10/minute")
+
+    def test_the_largest_count_parses_in_drf(self, monkeypatch):
+        from rest_framework.throttling import SimpleRateThrottle
+
+        monkeypatch.setenv("HANGAR_TEST_RATE", "999999/hour")
+        rate = common._rate_setting("HANGAR_TEST_RATE", "10/minute")
+        assert SimpleRateThrottle.parse_rate(None, rate) == (999999, 3600)
 
     def test_bounded_integer_accepts_the_range(self, monkeypatch):
         monkeypatch.setenv("HANGAR_TEST_INT", "5")
@@ -153,12 +186,17 @@ class TestValidators:
             ("ASSET_UPLOAD_RATE_LIMIT", "-5/minute"),
             ("PAGE_DUPLICATE_RATE_LIMIT", "fast"),
             ("ISSUE_EXPORT_RATE_LIMIT", "0/hour"),
+            ("ISSUE_EXPORT_RATE_LIMIT", "1000000/hour"),
+            ("ISSUE_EXPORT_RATE_LIMIT", "9" * 5000 + "/hour"),
+            ("API_KEY_RATE_LIMIT", "1000000/minute"),
+            ("API_KEY_RATE_LIMIT", "9" * 5000 + "/minute"),
         ],
     )
     def test_a_malformed_value_stops_the_settings_from_loading(self, name, value):
         with pytest.raises(subprocess.CalledProcessError) as raised:
             _fresh_settings([name], **{name: value})
         assert "ImproperlyConfigured" in raised.value.stderr
+        assert "ValueError" not in raised.value.stderr
 
     @pytest.mark.parametrize(
         "name,scope,value,expected",
@@ -240,6 +278,13 @@ class TestOperatorRates:
         # "0/minute" reads as "off" to an operator; DRF would refuse every request.
         with pytest.raises(subprocess.CalledProcessError) as raised:
             _loaded_rate(name, setting, "0/minute")
+        assert "ImproperlyConfigured" in raised.value.stderr
+        assert name in raised.value.stderr
+
+    @pytest.mark.parametrize("name,setting,default", OPERATOR_RATES, ids=[row[0] for row in OPERATOR_RATES])
+    def test_a_count_over_six_digits_stops_startup(self, name, setting, default):
+        with pytest.raises(subprocess.CalledProcessError) as raised:
+            _loaded_rate(name, setting, "1000000/minute")
         assert "ImproperlyConfigured" in raised.value.stderr
         assert name in raised.value.stderr
 

@@ -69,6 +69,8 @@
         "signedUrlExpiration",
         "hardDeleteAfterDays",
         "apiKeyRateLimit",
+        "issueExportRateLimit",
+        "unboundImageSweep",
         "webhookAllowedHosts",
         "webhookAllowedCIDRs",
         "webhookDisallowedDomains"
@@ -78,7 +80,9 @@
         "fileSizeLimit": { "type": "integer", "minimum": 1, "maximum": 1073741824 },
         "signedUrlExpiration": { "type": "integer", "minimum": 60, "maximum": 86400 },
         "hardDeleteAfterDays": { "type": "integer", "minimum": 1, "maximum": 3650 },
-        "apiKeyRateLimit": { "type": "string", "pattern": "^[1-9][0-9]*/(second|minute|hour|day)$" },
+        "apiKeyRateLimit": { "type": "string", "pattern": "^[1-9][0-9]{0,5}/(second|minute|hour|day)$" },
+        "issueExportRateLimit": { "type": "string", "pattern": "^0{0,3}[1-9][0-9]{0,5}/[smhd][A-Za-z]{0,15}$" },
+        "unboundImageSweep": { "type": "string", "enum": ["off", "dry-run", "on"] },
         "numProxies": { "type": ["integer", "null"], "minimum": 0, "maximum": 10 },
         "webhookAllowedHosts": { "$ref": "#/definitions/stringList" },
         "webhookAllowedCIDRs": { "$ref": "#/definitions/stringList" },
@@ -301,8 +305,8 @@
           "additionalProperties": false,
           "required": ["userRate", "workspaceRate"],
           "properties": {
-            "userRate": { "type": "string", "pattern": "^[1-9][0-9]*/(second|minute|hour|day)$" },
-            "workspaceRate": { "type": "string", "pattern": "^[1-9][0-9]*/(second|minute|hour|day)$" }
+            "userRate": { "type": "string", "pattern": "^[1-9][0-9]{0,5}/(second|minute|hour|day)$" },
+            "workspaceRate": { "type": "string", "pattern": "^[1-9][0-9]{0,5}/(second|minute|hour|day)$" }
           }
         },
         "materialization": {
@@ -802,7 +806,7 @@
     },
     "rate": {
       "type": "string",
-      "pattern": "^[1-9][0-9]*/(second|minute|hour|day)$"
+      "pattern": "^[1-9][0-9]{0,5}/(second|minute|hour|day)$"
     },
     "component": {
       "type": "object",

@@ -18,6 +18,15 @@ application:
   signedUrlExpiration: 3600
   hardDeleteAfterDays: 60
   apiKeyRateLimit: 60/minute
+  # Work item export requests each user may start (ISSUE_EXPORT_RATE_LIMIT), in
+  # DRF rate syntax: a count from 1 to 999999, a slash and a period the API reads
+  # by its first letter (s, m, h or d), such as 10/hour or 10/h.
+  issueExportRateLimit: 10/hour
+  # Daily sweep of description images never bound to a record and embedded
+  # nowhere (UNBOUND_IMAGE_SWEEP): "off" does nothing, "dry-run" deletes nothing
+  # and logs each image it would delete, "on" deletes them. Quote "on" and "off":
+  # unquoted, YAML reads them as booleans and the schema refuses the value.
+  unboundImageSweep: dry-run
   # Reverse proxies between clients and the API: the ingress controller or
   # Gateway counts as one, plus one per load balancer or CDN that appends to
   # X-Forwarded-For. DRF throttles take the client IP from that position.
