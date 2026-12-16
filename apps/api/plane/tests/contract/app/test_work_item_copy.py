@@ -19,6 +19,7 @@ from unittest import mock
 
 import pytest
 from django.core.cache import cache
+from django.db import transaction
 from rest_framework import status
 
 from plane.db.models import (
@@ -41,7 +42,7 @@ from plane.db.models import (
 from plane.ext.models import ProjectCopyJob
 from plane.ext.services import work_item_copy
 from plane.ext.services.issue_types import ensure_project_system_types
-from plane.ext.tasks import copy_project_work_items
+from plane.ext.tasks import MAX_COPY_ATTEMPTS, copy_project_work_items
 from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
 
 ADMIN = 20
@@ -412,6 +413,30 @@ def test_a_project_that_was_never_copied_reports_no_job(session_client, workspac
 
     assert response.status_code == status.HTTP_200_OK
     assert response.data["job"] is None
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_a_database_error_reaches_the_client_without_row_values(session_client, workspace, source, create_user):
+    """The job's errors are returned to the client; a NOT NULL violation's
+    DETAIL quotes the rejected users row, so only its type and table are kept."""
+    copy_id = _duplicate(session_client, workspace, source).data["id"]
+    ProjectCopyJob.objects.filter(target_project_id=copy_id).update(attempt_count=MAX_COPY_ATTEMPTS - 1)
+
+    def violate(*args, **kwargs):
+        with transaction.atomic():
+            User.objects.filter(pk=create_user.pk).update(last_login_uagent=None)
+
+    with mock.patch.object(work_item_copy, "copy_work_items", side_effect=violate):
+        job = _run_job(copy_id)
+
+    assert job.status == ProjectCopyJob.Status.FAILED
+    errors = str(session_client.get(status_url(workspace.slug, copy_id)).data["job"]["errors"])
+    assert "IntegrityError" in errors
+    assert create_user.password[:40] not in errors
+    assert create_user.email not in errors
+    assert "DETAIL" not in errors
+    assert "Failing row" not in errors
 
 
 # --------------------------------------------------------------------------

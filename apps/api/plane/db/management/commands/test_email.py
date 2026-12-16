@@ -11,6 +11,7 @@ from django.template.loader import render_to_string
 from plane.db.models import User
 from plane.mailer.service import enqueue_rendered_email
 from plane.utils.email import generate_plain_text_from_html
+from plane.utils.db_error_redaction import loggable_error
 
 
 class Command(BaseCommand):
@@ -48,4 +49,4 @@ class Command(BaseCommand):
             )
             self.stdout.write(self.style.SUCCESS(f"Email accepted for secure delivery ({result.status})"))
         except Exception as e:
-            self.stdout.write(self.style.ERROR(f"Error: Email could not be delivered due to {e}"))
+            self.stdout.write(self.style.ERROR(f"Error: Email could not be delivered due to {loggable_error(e)}"))

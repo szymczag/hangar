@@ -9,6 +9,7 @@ from botocore.exceptions import ClientError
 
 # Django imports
 from django.core.management import BaseCommand
+from plane.utils.db_error_redaction import loggable_error
 
 
 class Command(BaseCommand):
@@ -58,4 +59,4 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.ERROR(f"Failed to check bucket: {e}"))
         except Exception as ex:
             # Handle any other exception
-            self.stdout.write(self.style.ERROR(f"An error occurred: {ex}"))
+            self.stdout.write(self.style.ERROR(f"An error occurred: {loggable_error(ex)}"))

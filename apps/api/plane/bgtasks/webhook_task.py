@@ -229,7 +229,7 @@ def send_webhook_deactivation_email(webhook_id: str, receiver_id: str, current_s
         logger.info("Email sent successfully.")
     except Exception as e:
         log_exception(e, warning=True)
-        logger.error(f"Failed to send email: {e}")
+        logger.error(f"Failed to send email: {loggable_error(e)}")
 
 
 @shared_task(
@@ -306,7 +306,7 @@ def webhook_send_task(
             headers["X-Hangar-Signature"] = signature
     except Exception as e:
         log_exception(e)
-        logger.error(f"Failed to send webhook: {e}")
+        logger.error(f"Failed to send webhook: {loggable_error(e)}")
         return
 
     try:

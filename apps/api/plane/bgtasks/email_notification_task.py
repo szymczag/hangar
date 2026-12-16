@@ -26,6 +26,7 @@ from plane.settings.redis import redis_instance
 from plane.utils.host import app_base_url
 from plane.utils.content_validator import sanitize_email_fragment
 from plane.utils.email import generate_plain_text_from_html
+from plane.utils.db_error_redaction import loggable_error
 from plane.utils.exception_logger import log_exception
 
 
@@ -216,7 +217,7 @@ def abandon_notifications(email_notification_ids, error):
     """Mark rows terminal immediately, for a failure no retry can clear."""
 
     try:
-        detail = f"{type(error).__name__}: {error}"[:2000]
+        detail = f"{type(error).__name__}: {loggable_error(error)}"[:2000]
         EmailNotificationLog.objects.filter(pk__in=email_notification_ids, processed_at__isnull=True).update(
             processed_at=timezone.now(), attempts=F("attempts") + 1, last_error=detail
         )
@@ -228,7 +229,7 @@ def record_failed_attempt(email_notification_ids, error):
     """Count an attempt, and stop retrying once the ceiling is reached."""
 
     try:
-        detail = f"{type(error).__name__}: {error}"[:2000]
+        detail = f"{type(error).__name__}: {loggable_error(error)}"[:2000]
         EmailNotificationLog.objects.filter(pk__in=email_notification_ids).update(
             attempts=F("attempts") + 1, last_error=detail
         )

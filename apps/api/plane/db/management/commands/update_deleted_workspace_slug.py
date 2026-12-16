@@ -5,6 +5,7 @@
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from plane.db.models import Workspace
+from plane.utils.db_error_redaction import loggable_error
 
 
 class Command(BaseCommand):
@@ -68,4 +69,4 @@ class Command(BaseCommand):
                         )
                     )
             except Exception as e:
-                self.stdout.write(self.style.ERROR(f"Error updating workspace '{workspace.name}': {str(e)}"))
+                self.stdout.write(self.style.ERROR(f"Error updating workspace '{workspace.name}': {loggable_error(e)}"))

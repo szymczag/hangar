@@ -71,8 +71,8 @@ def issue_description_version_task(updated_issue, issue_id, user_id, is_creating
         # Issue no longer exists, skip processing
         return
     except json.JSONDecodeError as e:
-        log_exception(f"Invalid JSON for updated_issue: {e}")
+        log_exception(e)
         return
     except Exception as e:
-        log_exception(f"Error processing issue description version: {e}")
+        log_exception(e)
         return
