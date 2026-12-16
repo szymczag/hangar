@@ -12,7 +12,8 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from plane.utils.ip_address import budget_address_key, get_client_ip
-from plane.utils.log_redaction import json_depth_exceeds
+from plane.utils.json_depth import json_depth_exceeds
+from plane.utils.log_redaction import MAX_PARSE_DEPTH
 
 
 def health_check(request):
@@ -71,7 +72,7 @@ def csp_report(request):
     # is refused before parsing: the C decoder recurses on the thread's stack,
     # which overflows (and kills the process) before Python's recursion limit
     # is reached.
-    if json_depth_exceeds(body):
+    if json_depth_exceeds(body, MAX_PARSE_DEPTH):
         return HttpResponse(status=400)
     try:
         report = json.loads(body).get("csp-report", {})

@@ -40,6 +40,8 @@ process instead of raising ``RecursionError``.
 import json
 from urllib.parse import quote, unquote_plus
 
+from plane.utils.json_depth import json_depth_exceeds
+
 REDACTED = "[REDACTED]"
 TRUNCATED = "[Truncated]"
 
@@ -48,7 +50,8 @@ TRUNCATED = "[Truncated]"
 MAX_DEPTH = 10
 
 # Deepest JSON nesting that is parsed at all. A body nested deeper is recorded
-# as a size marker without being decoded; json_depth_exceeds checks it first.
+# as a size marker without being decoded (plane.utils.json_depth checks it
+# first). Below the request limit: the walk keeps only MAX_DEPTH levels anyway.
 MAX_PARSE_DEPTH = 32
 
 # Most JSON containers and scalars, or query parameters, visited per value.
@@ -408,39 +411,6 @@ def redact_data(value, max_depth=MAX_DEPTH, max_nodes=MAX_NODES):
     return walk(value, 0)
 
 
-# Every byte value except the JSON structural characters that matter for
-# nesting: brackets, braces and the string delimiter.
-_NOT_STRUCTURAL = bytes(byte for byte in range(256) if byte not in b'[]{}"')
-
-
-def json_depth_exceeds(content, limit=MAX_PARSE_DEPTH):
-    """Whether JSON text opens more than ``limit`` nested arrays or objects.
-
-    Linear and non-recursive, so it is safe on any input before ``json.loads``.
-    Brackets inside strings do not count. Escapes are paired left to right as
-    the decoder pairs them: escaped backslashes first, then escaped quotes, so
-    an escaped quote never ends a string. For text that is not
-    valid JSON the answer is never lower than the depth the decoder reaches
-    before it stops at the first error.
-    """
-    if isinstance(content, str):
-        content = content.encode("utf-8", errors="replace")
-    structural = content.replace(b"\\\\", b"").replace(b'\\"', b"").translate(None, _NOT_STRUCTURAL)
-    # Even pieces lie outside strings, odd pieces inside them.
-    outside = b"".join(structural.split(b'"')[::2])
-    if outside.count(b"[") + outside.count(b"{") <= limit:
-        return False
-    depth = 0
-    for byte in outside:
-        if byte in b"[{":
-            depth += 1
-            if depth > limit:
-                return True
-        else:
-            depth -= 1
-    return False
-
-
 def _non_json_marker(size):
     return f"[Non-JSON body, {size} bytes]"
 
@@ -458,7 +428,7 @@ def redact_body(content, max_chars=MAX_STORED_BODY_CHARS):
     if isinstance(content, str):
         content = content.encode("utf-8", errors="replace")
     size = len(content)
-    if size > MAX_PARSE_BYTES or json_depth_exceeds(content):
+    if size > MAX_PARSE_BYTES or json_depth_exceeds(content, MAX_PARSE_DEPTH):
         return _non_json_marker(size)
     try:
         parsed = json.loads(content.decode("utf-8"))

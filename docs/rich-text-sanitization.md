@@ -60,6 +60,20 @@ Stored HTML reaches readers through the editor (web and space), through the API
 what the allowlist removes; the API and e-mails would not, which is why every
 write path sanitizes rather than relying on the editor.
 
+## JSON nesting depth
+
+No request body reaches the recursive JSON decoder without a depth check first.
+The API's JSON parser (`DepthLimitedJSONParser` in
+`apps/api/plane/utils/parsers.py`, the default for every DRF view) answers
+**400** to a body nested deeper than **256** levels before decoding it, and the
+same bound applies to JSON carried in a form field, a filter query parameter or
+an identity provider's response (`plane.utils.json_depth`). Rich-text documents
+are the deepest legitimate payloads: each nested list costs four levels, so a
+page with about sixty nested lists inside a table still saves. The request log
+stores a body nested deeper than 32 levels as a size marker only, and the
+Content-Security-Policy report endpoint refuses such a report, so nothing from
+an over-deep body is logged.
+
 ## Rows written before the current rules
 
 Rows stored before a rule existed keep what they were stored with. The command

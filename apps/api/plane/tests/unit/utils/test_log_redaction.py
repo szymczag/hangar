@@ -5,16 +5,17 @@
 """Rules of the request-log and activity-log redaction (plane.utils.log_redaction)."""
 
 import json
-import random
 import subprocess
 import sys
 import textwrap
 import time
+from pathlib import Path
 from urllib.parse import quote
 
 import pytest
 
 from plane.utils import log_redaction
+from plane.utils.json_depth import json_depth_exceeds
 from plane.utils.log_redaction import (
     MAX_DEPTH,
     MAX_NODES,
@@ -26,7 +27,6 @@ from plane.utils.log_redaction import (
     TRUNCATED,
     is_sensitive_header,
     is_sensitive_key,
-    json_depth_exceeds,
     redact_body,
     redact_data,
     redact_headers,
@@ -34,6 +34,9 @@ from plane.utils.log_redaction import (
     redact_query_string,
     redact_url,
 )
+
+# The API's root directory, which holds the plane package.
+API_ROOT = str(Path(log_redaction.__file__).resolve().parents[2])
 
 
 @pytest.mark.unit
@@ -435,12 +438,11 @@ class TestRedactBody:
         # small thread stack so the outcome does not depend on the runner.
         script = textwrap.dedent(
             """
-            import importlib.util, sys, threading
+            import sys, threading
 
-            # Loaded by path: the module has no Django imports, the package does.
-            spec = importlib.util.spec_from_file_location("log_redaction", sys.argv[1])
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
+            sys.path.insert(0, sys.argv[1])
+            import plane.utils.log_redaction as module
+
             results = []
             threading.stack_size(256 * 1024)
             for body in (b"[" * 100_000 + b"]" * 100_000, b"[" * 100_000):
@@ -450,9 +452,7 @@ class TestRedactBody:
             print("|".join(results))
             """
         )
-        completed = subprocess.run(
-            [sys.executable, "-c", script, log_redaction.__file__], capture_output=True, text=True, timeout=60
-        )
+        completed = subprocess.run([sys.executable, "-c", script, API_ROOT], capture_output=True, text=True, timeout=60)
         assert completed.returncode == 0, (completed.returncode, completed.stderr[-2000:])
         assert completed.stdout.strip() == "[Non-JSON body, 200000 bytes]|[Non-JSON body, 100000 bytes]"
 
@@ -518,75 +518,3 @@ def _depth(value):
     if isinstance(value, list):
         return 1 + max((_depth(item) for item in value), default=0)
     return 0
-
-
-_TRICKY_TEXT = ["[", "]", "{", "}", '"', "\\", '\\"', '\\\\"', "a", "\\u005b", "\\n"]
-
-
-def _random_value(rng, depth):
-    choice = rng.random()
-    if depth <= 0 or choice < 0.3:
-        return "".join(rng.choice(_TRICKY_TEXT) for _ in range(rng.randint(0, 6)))
-    if choice < 0.65:
-        return [_random_value(rng, depth - 1) for _ in range(rng.randint(0, 3))]
-    return {
-        "".join(rng.choice(_TRICKY_TEXT) for _ in range(rng.randint(0, 4))): _random_value(rng, depth - 1)
-        for _ in range(rng.randint(0, 3))
-    }
-
-
-@pytest.mark.unit
-class TestJsonDepthScan:
-    @pytest.mark.parametrize(
-        "text, depth",
-        [
-            ("", 0),
-            ("1", 0),
-            ("[]", 1),
-            ('{"a":[{"b":[]}]}', 4),
-            ('["[[[[", "{{{{"]', 1),
-            ('["\\"[[[["]', 1),
-            ('["\\\\", [[]]]', 3),
-            ('["\\\\\\"[[", [1]]', 2),
-            ('{"k\\"[": {"v": "]]]]\\\\"}}', 2),
-        ],
-    )
-    def test_counts_only_brackets_outside_strings(self, text, depth):
-        if text:
-            json.loads(text)
-        assert json_depth_exceeds(text, depth - 1) is (depth > 0)
-        assert json_depth_exceeds(text, depth) is False
-
-    def test_matches_the_parsed_depth_of_random_documents(self):
-        rng = random.Random(248)
-        for _ in range(3000):
-            value = _random_value(rng, rng.randint(0, 8))
-            for ensure_ascii in (True, False):
-                text = json.dumps(value, ensure_ascii=ensure_ascii)
-                depth = _depth(json.loads(text))
-                for limit in (depth - 1, depth) if depth else (0,):
-                    assert json_depth_exceeds(text, limit) is (depth > limit), (text, limit)
-                assert json_depth_exceeds(text.encode(), depth) is False
-
-    @pytest.mark.parametrize(
-        "text",
-        [
-            "[" * (MAX_PARSE_DEPTH + 1),
-            "[" * (MAX_PARSE_DEPTH + 1) + "x",
-            '"' + "]" * 5 + '"' + "[" * (MAX_PARSE_DEPTH + 1),
-            "]" * 5 + "[" * (MAX_PARSE_DEPTH + 6),
-            '\\"' + "[" * (MAX_PARSE_DEPTH + 1),
-        ],
-    )
-    def test_malformed_text_is_never_undercounted(self, text):
-        # The decoder stops at the first error; the scan must report at least
-        # the nesting it would reach before that point.
-        assert json_depth_exceeds(text)
-
-    def test_is_linear_on_large_inputs(self):
-        wide = json.dumps([{"name": "[{" * 10, "items": list(range(10))} for _ in range(20_000)]).encode()
-        deep = b"[" * MAX_PARSE_BYTES
-        started = time.monotonic()
-        assert not json_depth_exceeds(wide)
-        assert json_depth_exceeds(deep)
-        assert time.monotonic() - started < 0.5

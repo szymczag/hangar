@@ -14,6 +14,7 @@ from django_filters.utils import translate_validation
 from rest_framework import filters
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from plane.utils import json_depth
 from plane.utils.exception_logger import log_exception
 
 
@@ -60,7 +61,8 @@ class ComplexFilterBackend(filters.BaseFilterBackend):
         """
         try:
             if isinstance(raw_filter, str):
-                return json.loads(raw_filter)
+                # Fork (see FORK.md row 248): nesting is checked before decoding.
+                return json_depth.loads(raw_filter)
             if isinstance(raw_filter, dict):
                 return raw_filter
             raise DRFValidationError(
@@ -69,7 +71,7 @@ class ComplexFilterBackend(filters.BaseFilterBackend):
                     "code": "invalid_filter_type",
                 }
             )
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, json_depth.JSONTooDeepError):
             raise DRFValidationError(
                 {
                     "message": (f"Invalid JSON for '{source_label}'. Expected a valid JSON object."),
