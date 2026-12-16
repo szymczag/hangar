@@ -10,6 +10,7 @@ from django.db import connection, transaction
 # Module imports
 from plane.db.models import Project, Issue, IssueSequence
 from plane.utils.uuid import convert_uuid_to_integer
+from plane.utils.db_error_redaction import loggable_error
 
 
 class Command(BaseCommand):
@@ -92,4 +93,4 @@ class Command(BaseCommand):
 
             self.stdout.write(self.style.SUCCESS("Sequence IDs updated successfully"))
         except Exception as e:
-            raise CommandError(str(e))
+            raise CommandError(loggable_error(e)) from e

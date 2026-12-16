@@ -35,6 +35,7 @@ from plane.ext.imports.services import (
 from plane.ext.models import ImportDispatch, ImportJob
 from plane.ext.utils.import_storage import delete_import_source
 from plane.ext.utils.importers.todoist_csv import TodoistImportParseError
+from plane.utils.db_error_redaction import loggable_error
 
 
 logger = logging.getLogger(__name__)
@@ -323,7 +324,7 @@ def copy_project_work_items(self, job_id: str) -> int:
             _release_lease(claimed)
             copy_project_work_items.apply_async(args=[str(claimed.id)], countdown=min(60, 2**claimed.attempt_count))
             return 0
-        claimed.errors = (claimed.errors or []) + [{"error": str(error)[:500]}]
+        claimed.errors = (claimed.errors or []) + [{"error": loggable_error(error)[:500]}]
         return _finish_copy(claimed, ProjectCopyJob.Status.FAILED, reason="copy_failed")
 
     claimed.counts = tally.counts

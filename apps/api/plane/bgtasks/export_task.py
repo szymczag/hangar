@@ -21,6 +21,7 @@ from django.db.models import Prefetch, Q
 # Module imports
 from plane.app.permissions import ROLE
 from plane.db.models import ExporterHistory, Issue, IssueComment, IssueRelation, IssueSubscriber
+from plane.utils.db_error_redaction import loggable_error
 from plane.utils.exception_logger import log_exception
 from plane.utils.porters.exporter import DataExporter
 from plane.utils.porters.serializers.issue import IssueExportSerializer
@@ -233,7 +234,7 @@ def issue_export_task(
     except Exception as e:
         exporter_instance = ExporterHistory.objects.get(token=token_id)
         exporter_instance.status = "failed"
-        exporter_instance.reason = str(e)
+        exporter_instance.reason = loggable_error(e)
         exporter_instance.save(update_fields=["status", "reason"])
         log_exception(e)
         return

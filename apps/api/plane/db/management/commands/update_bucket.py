@@ -10,6 +10,7 @@ import json
 
 # Django imports
 from django.core.management import BaseCommand
+from plane.utils.db_error_redaction import loggable_error
 
 
 class Command(BaseCommand):
@@ -163,7 +164,7 @@ class Command(BaseCommand):
         except ClientError as e:
             self.stdout.write(f"Error: {e}")
         except Exception as e:
-            self.stdout.write(f"Error: {e}")
+            self.stdout.write(f"Error: {loggable_error(e)}")
         # If the access key has the required permissions
         try:
             if all(permissions.values()):
@@ -172,7 +173,7 @@ class Command(BaseCommand):
                 self.make_objects_public(bucket_name)
                 return
         except Exception as e:
-            self.stdout.write(f"Error: {e}")
+            self.stdout.write(f"Error: {loggable_error(e)}")
 
         # write the bucket policy to a file
         self.stdout.write(self.style.WARNING("Generating permissions.json for manual bucket policy update."))
