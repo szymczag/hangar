@@ -11,12 +11,11 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.3",
+  version: "0.9.4-rc.1",
   highlights: [
-    "Work item export files are private, and exports have their own rate limit.",
-    "Database errors are logged without the values of the rows they concern.",
-    "Behaviour change: sub-work item counts include only the sub-work items the caller can list.",
-    "A daily sweep of unused description images only logs until it is switched on.",
+    "Deeply nested JSON is refused before it is parsed.",
+    "Every rate limit takes a count from 1 to 999999.",
+    "The Helm chart can set the unbound-image sweep and the export rate limit.",
   ],
   upstream: {
     version: "1.4.3",
