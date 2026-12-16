@@ -306,8 +306,17 @@ its type and the constraint, table and column it concerns, with the stack
 frames; its message and `DETAIL` line, which quote row values, are not logged.
 A logger the configuration does not name, such as a library's, writes through
 the same filtered handler at `WARNING` and above. A handler filter sees only exception
-objects, so a log line that puts a database error into its own text renders it
-by the same rule; a test checks every log call of the API for this.
+objects, so text the API builds from a caught database error renders it by the
+same rule: a log message, the message of an exception raised from it, and a
+value stored on a record a user can read (an export's failure reason, a
+project copy's errors, an email notification's last error). The API renders no
+traceback text of its own for such an error. A test checks the API code for
+this: in every handler that can catch a database error, a log call may pass the
+exception object itself, its type or its redacted form; the arguments of a
+raised exception, an attribute assignment and the keywords of `create`,
+`update`, `get_or_create` and `update_or_create` calls may use only its type or
+redacted form; and the handler may not call `traceback` to render it. The
+stored fields named above have their own tests.
 
 ## Background tasks across an upgrade
 
