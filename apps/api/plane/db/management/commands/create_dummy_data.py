@@ -8,6 +8,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 # Module imports
 from plane.db.models import User, Workspace, WorkspaceMember
+from plane.utils.db_error_redaction import loggable_error
 
 
 class Command(BaseCommand):
@@ -70,5 +71,5 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS("Data is pushed to the queue"))
             return
         except Exception as e:
-            self.stdout.write(self.style.ERROR(f"Command errored out {str(e)}"))
+            self.stdout.write(self.style.ERROR(f"Command errored out {loggable_error(e)}"))
             return

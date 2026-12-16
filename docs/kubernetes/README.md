@@ -305,7 +305,9 @@ handler and its task failure lines included, names a database error only by
 its type and the constraint, table and column it concerns, with the stack
 frames; its message and `DETAIL` line, which quote row values, are not logged.
 A logger the configuration does not name, such as a library's, writes through
-the same filtered handler at `WARNING` and above.
+the same filtered handler at `WARNING` and above. A handler filter sees only exception
+objects, so a log line that puts a database error into its own text renders it
+by the same rule; a test checks every log call of the API for this.
 
 ## Background tasks across an upgrade
 

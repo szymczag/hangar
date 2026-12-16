@@ -52,6 +52,7 @@ from plane.utils.host import base_host
 from plane.bgtasks.user_email_update_task import send_email_update_magic_code, send_email_update_confirmation
 from plane.authentication.rate_limit import AuthenticationThrottle, EmailVerificationThrottle
 from plane.authentication.provider.credentials.magic_code import MagicCodeProvider
+from plane.utils.db_error_redaction import loggable_error
 
 
 logger = logging.getLogger("plane")
@@ -202,7 +203,7 @@ class UserEndpoint(BaseViewSet):
                 status=status.HTTP_200_OK,
             )
         except Exception as e:
-            logger.error("Failed to generate verification code: %s", str(e), exc_info=True)
+            logger.error("Failed to generate verification code: %s", loggable_error(e), exc_info=True)
             return Response(
                 {"error": "Failed to generate verification code. Please try again."},
                 status=status.HTTP_400_BAD_REQUEST,
