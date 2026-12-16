@@ -28,11 +28,20 @@ The message and `DETAIL` of a database error quote the values of the row it
 concerns; when a write to the user table fails, that can include the password
 hash. Now:
 
-- the API and the workers log a database error (Django's or psycopg's, or an
-  exception raised from one) only by its type, the names of the constraint,
-  table and column it concerns, and the stack frames. Its message and
-  `DETAIL` are not logged. This holds for every log handler of the API and the
-  workers, including Celery's own handler and its task failure lines;
+- a database error (Django's or psycopg's, or an exception raised from one)
+  that reaches logging as an exception is reduced by a filter to its type, the
+  names of the constraint, table and column it concerns, and the stack frames;
+  its message and `DETAIL` are not logged. The filter sits on every log
+  handler of the API and the workers, including Celery's own handler and its
+  task failure lines;
+- the API code also never formats a caught database error into log text, the
+  message of an exception it raises, or a stored field: a failed project
+  copy's errors (`ProjectCopyJob.errors`, which the web app shows), a failed
+  export's reason (`ExporterHistory.reason`) and a failed email
+  notification's last error (`EmailNotificationLog.last_error`). Those texts
+  now show only the error's type and the constraint it concerns. A test checks
+  every log call, raised exception and stored value inside a handler that can
+  catch a database error (#590);
 - the bundled PostgreSQL starts with `log_min_error_statement=panic` and
   `log_error_verbosity=terse`, so it logs a failed statement's error message,
   including the name of a violated constraint, but not the statement's text,
@@ -209,7 +218,9 @@ and refreshed Alpine packages, so every image digest changes. Of the
 application code, compared with `0.9.2`:
 
 - `api` carries the export, logging, sign-in, sub-work item count, date filter,
-  page duplicate and `storage_metadata` changes and the unbound-image sweep
+  page duplicate and `storage_metadata` changes, the error texts of failed
+  project copies, exports and email notifications that name only the error's
+  type and constraint, and the unbound-image sweep
   (the Celery workers, the scheduler and the migrator run the `api` image);
 - `web` removes an image whose upload fails from the editor and shows an
   "Image not uploaded" error message, translated into every language. The
@@ -340,7 +351,8 @@ Rolling back brings back:
   `AWS_DEFAULT_ACL` set to `public-read`, and exports with no limit of their
   own that spend no upload budget;
 - database error messages and `DETAIL` lines, with the row values they quote,
-  in the API and worker logs, and unnamed loggers writing through Python's
+  in the API and worker logs and in the stored error texts of failed project
+  copies, exports and email notifications, and unnamed loggers writing through Python's
   unfiltered last-resort handler;
 - the PostgreSQL defaults for `log_min_error_statement` and
   `log_error_verbosity` on the bundled database of Compose and Swarm and on the

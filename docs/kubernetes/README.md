@@ -301,10 +301,11 @@ logged. To debug a database error, operators may lift `log_min_error_statement` 
 
 Sign-in and sign-out also write only their own columns of the user row, never
 the password column, so a failed sign-in write cannot carry the password hash
-in its statement. Every log handler of the API and the workers, Celery's own
-handler and its task failure lines included, names a database error only by
-its type and the constraint, table and column it concerns, with the stack
-frames; its message and `DETAIL` line, which quote row values, are not logged.
+in its statement. A filter on every log handler of the API and the workers,
+Celery's own handler and its task failure lines included, reduces a database
+error that reaches logging as an exception to its type and the constraint,
+table and column it concerns, with the stack frames; its message and `DETAIL`
+line, which quote row values, are not logged.
 A logger the configuration does not name, such as a library's, writes through
 the same filtered handler at `WARNING` and above. A handler filter sees only exception
 objects, so text the API builds from a caught database error renders it by the
@@ -737,8 +738,9 @@ release rebuilds all its images, so every image digest changes. Of the
 application code, `api`, `web`, `space` and `admin` change, and the
 all-in-one image bundles them. The `api` image stores export files without an
 ACL (an unsigned request gets 403 unless the bucket's own policy grants
-anonymous read, which no Hangar chart sets) and limits exports per user, logs database errors without the row values they
-quote, sends loggers the configuration does not name to the filtered console
+anonymous read, which no Hangar chart sets) and limits exports per user, keeps the row values that database errors quote
+out of its logs, the messages it raises and the error texts it stores for
+failed project copies, exports and email notifications, sends loggers the configuration does not name to the filtered console
 handler at `WARNING` and above, saves only the sign-in columns of the user
 row, counts in `sub_issues_count` only the sub-work items the caller can list,
 answers 400 to malformed date filters, hides the bookkeeping keys of
