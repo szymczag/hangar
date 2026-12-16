@@ -27,6 +27,7 @@ from plane.authentication.utils.outbound import (
 from plane.license.utils.instance_value import get_configuration_value
 
 from plane.ext.auth.error import EXT_AUTHENTICATION_ERROR_CODES
+from plane.utils import json_depth
 
 DISCOVERY_CACHE_TTL = 60 * 15
 DISCOVERY_TIMEOUT = 10
@@ -98,6 +99,9 @@ class _ValidatedJWKClient:
         self.issuer_origin = issuer_origin
 
     def get_signing_key_from_jwt(self, token):
+        # PyJWT decodes the header with json.loads; its nesting is checked first.
+        if json_depth.jwt_json_exceeds(token):
+            raise jwt.DecodeError("Token JSON is nested too deeply")
         target = validate_outbound_url(self.jwks_uri, required_origin=self.issuer_origin)
         response = _request_oidc("GET", target)
         payload = response.json()
@@ -368,6 +372,8 @@ class OIDCOAuthProvider(OauthAdapter):
 
     def __validate_id_token(self, id_token):
         try:
+            if json_depth.jwt_json_exceeds(id_token):
+                raise jwt.DecodeError("Token JSON is nested too deeply")
             signing_key = _get_jwk_client(self.jwks_uri, self.issuer_origin).get_signing_key_from_jwt(id_token)
             claims = jwt.decode(
                 id_token,

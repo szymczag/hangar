@@ -11,6 +11,9 @@ from django.db import IntegrityError, transaction
 # Third Party imports
 from rest_framework import serializers
 
+# Fork (see FORK.md row 248): JSON fields check nesting before decoding.
+from plane.utils.serializer_fields import DepthLimitedJSONField
+
 # Module imports
 from .base import BaseSerializer, DynamicBaseSerializer
 from .user import UserLiteSerializer
@@ -146,7 +149,7 @@ class IssueCreateSerializer(BaseSerializer):
         # that allow nothing below a project MEMBER opt in, by naming the actor;
         # everywhere else the key is ignored, as it always was.
         if self.instance is None and self.context.get("property_values_actor") is not None:
-            fields["property_values"] = serializers.JSONField(write_only=True, required=False)
+            fields["property_values"] = DepthLimitedJSONField(write_only=True, required=False)
         return fields
 
     def to_representation(self, instance):

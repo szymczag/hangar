@@ -60,6 +60,46 @@ Stored HTML reaches readers through the editor (web and space), through the API
 what the allowlist removes; the API and e-mails would not, which is why every
 write path sanitizes rather than relying on the editor.
 
+## JSON nesting depth
+
+No request body reaches the recursive JSON decoder without a depth check first.
+The API's JSON parser (`DepthLimitedJSONParser` in
+`apps/api/plane/utils/parsers.py`, the default for every DRF view) answers
+**400** to a body nested deeper than **256** levels before decoding it, with
+`"error_code": "json_too_deep"` in the response body. The check reads the text
+the decoder would read: bytes are decoded once, in the encoding JSON detection
+picks, and that same string is checked and parsed.
+
+The same bound applies wherever the API decodes JSON itself:
+
+- a JSON value sent in a form or multipart field. Every serializer JSON field
+  is `DepthLimitedJSONField` (`plane.utils.serializer_fields`), including the
+  fields `ModelSerializer` generates for a model `JSONField`; a value over the
+  limit fails validation with the code `json_too_deep`.
+- a filter query parameter, an import configuration, and an identity
+  provider's response (`plane.utils.json_depth`).
+- an identity provider's ID token. The header and claims allow 32 levels and
+  are checked before the token library decodes them.
+- a security-key response. The credential and its client data allow 32
+  levels, and each response field is capped at 64 KiB, before the WebAuthn
+  library reads them.
+
+Rich-text documents are the deepest legitimate payloads: each nested list costs
+four levels, so a page with about sixty nested lists inside a table still
+saves. When the live server's save is refused with `json_too_deep`, it stops
+syncing that page as it does for a page over the size limit: editors see a
+banner asking them to reduce the nesting of lists, tables or callouts, and the
+connection is closed so the same document is not sent again.
+
+The request log stores a body nested deeper than 32 levels as a size marker
+only, and the Content-Security-Policy report endpoint refuses such a report,
+so nothing from an over-deep body is logged.
+
+`python manage.py resanitize_rich_text` also lists stored JSON values (any
+model `JSONField`) nested deeper than 256 levels, by model, field and id. It
+only reports them: a client cannot save such a value back unchanged, so an
+editor has to reduce its nesting.
+
 ## Rows written before the current rules
 
 Rows stored before a rule existed keep what they were stored with. The command

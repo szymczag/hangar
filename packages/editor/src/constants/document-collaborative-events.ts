@@ -26,7 +26,7 @@ export type RestoredPayload = CreatePayload<{ deleted_page_ids?: string[] }>;
 export type ErrorPayload = CreatePayload<{
   error_message: string;
   error_type: "fetch" | "store";
-  error_code?: "content_too_large" | "page_locked" | "page_archived";
+  error_code?: "content_too_large" | "json_too_deep" | "page_locked" | "page_archived";
   should_disconnect?: boolean;
 }>;
 

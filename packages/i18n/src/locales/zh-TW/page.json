@@ -127,5 +127,8 @@
   },
   "page_content_limit_banner": {
     "message": "已達到內容上限，即時同步已關閉。請建立新頁面或使用巢狀頁面以繼續同步。"
+  },
+  "page_nesting_limit_banner": {
+    "message": "已達到巢狀上限，即時同步已關閉。請減少清單、表格或標註區塊的巢狀層級以繼續同步。"
   }
 }

@@ -11,6 +11,8 @@ import pytest
 from django.core.cache import cache
 from rest_framework.test import APIClient
 
+from plane.web import views
+
 REPORT_URL = "/api/csp-report/"
 
 
@@ -82,6 +84,44 @@ class TestCspReportEndpoint:
         assert client.post(REPORT_URL, "not json", content_type="application/csp-report").status_code == 400
         oversized = report(**{"blocked-uri": "x" * 20000})
         assert client.post(REPORT_URL, oversized, content_type="application/csp-report").status_code == 413
+
+    @pytest.mark.parametrize(
+        "body",
+        ["[" * 16_000, '{"csp-report":' + "[" * 16_000, "[" * 40 + "]" * 40],
+        ids=["unclosed", "inside-a-report", "closed"],
+    )
+    def test_rejects_deep_nesting_without_parsing_it(self, monkeypatch, caplog, body):
+        def fail(*args, **kwargs):
+            raise AssertionError("an over-deep report must not be parsed")
+
+        monkeypatch.setattr(views.json, "loads", fail)
+        with caplog.at_level("WARNING", logger="plane.security.csp"):
+            response = APIClient().post(REPORT_URL, body, content_type="application/csp-report")
+
+        assert response.status_code == 400
+        assert not [r for r in caplog.records if r.name == "plane.security.csp"]
+
+    @pytest.mark.parametrize("encoding", ["utf-16-le", "utf-16-be", "utf-32-le"])
+    def test_rejects_deep_nesting_in_any_encoding_the_decoder_reads(self, monkeypatch, caplog, encoding):
+        # Checked on the text the decoder would read, not on the raw bytes.
+        body = ('{"csp-report": ["\u2200\u2222", ' + "[" * 1_000).encode(encoding)
+
+        def fail(*args, **kwargs):
+            raise AssertionError("an over-deep report must not be parsed")
+
+        monkeypatch.setattr(views.json, "loads", fail)
+        with caplog.at_level("WARNING", logger="plane.security.csp"):
+            response = APIClient().post(REPORT_URL, body, content_type="application/csp-report")
+
+        assert response.status_code == 400
+        assert not [r for r in caplog.records if r.name == "plane.security.csp"]
+
+    def test_accepts_a_report_in_a_wide_encoding(self, caplog):
+        body = json.dumps({"csp-report": {"violated-directive": "script-src", "blocked-uri": "inline"}})
+        with caplog.at_level("WARNING", logger="plane.security.csp"):
+            response = APIClient().post(REPORT_URL, body.encode("utf-16"), content_type="application/csp-report")
+        assert response.status_code == 204
+        assert [r for r in caplog.records if r.name == "plane.security.csp"]
 
     def test_logging_is_rate_limited_per_client(self, caplog):
         client = APIClient()

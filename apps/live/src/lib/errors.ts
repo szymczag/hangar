@@ -22,6 +22,8 @@ export class AppError extends Error {
   method?: string;
   url?: string;
   code?: string;
+  // Fork (see FORK.md row 248): the API's own error code from the response body, when it names one.
+  errorCode?: string;
   context?: Record<string, any>;
 
   constructor(messageOrError: string | unknown, data?: Partial<Omit<AppError, "name" | "message">>) {
@@ -53,6 +55,9 @@ export class AppError extends Error {
       this.method = axiosError.config?.method?.toUpperCase();
       this.url = axiosError.config?.url;
       this.code = axiosError.code;
+      if (typeof responseData?.error_code === "string") {
+        this.errorCode = responseData.error_code;
+      }
       return;
     }
 

@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 from functools import wraps
-import json
 from typing import Any
 from uuid import UUID
 
@@ -59,6 +58,7 @@ from plane.ext.utils.importers.todoist_csv import (
     TodoistImportPreview,
     parse_todoist_csv,
 )
+from plane.utils import json_depth
 
 
 ALLOWED_CONTENT_TYPES = {
@@ -195,8 +195,8 @@ def _load_config(request) -> tuple[dict[str, Any] | None, Response | None]:
         config = raw_config
     else:
         try:
-            config = json.loads(raw_config)
-        except (TypeError, json.JSONDecodeError):
+            config = json_depth.loads(raw_config)
+        except (TypeError, ValueError):
             return None, _error("invalid_config", "The import configuration is not valid JSON.")
     if not isinstance(config, dict):
         return None, _error("invalid_config", "The import configuration must be a JSON object.")

@@ -127,5 +127,8 @@
   },
   "page_content_limit_banner": {
     "message": "Đã đạt giới hạn nội dung và đồng bộ trực tiếp đã tắt. Tạo trang mới hoặc dùng trang lồng nhau để tiếp tục đồng bộ."
+  },
+  "page_nesting_limit_banner": {
+    "message": "Đã đạt giới hạn lồng nhau và đồng bộ trực tiếp đã tắt. Hãy giảm mức lồng nhau của danh sách, bảng hoặc khối chú thích để tiếp tục đồng bộ."
   }
 }

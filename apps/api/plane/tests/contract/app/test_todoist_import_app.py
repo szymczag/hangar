@@ -771,6 +771,22 @@ class TestTodoistImportAPI:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data["error"]["code"] == "invalid_config"
 
+    def test_over_deep_configuration_is_rejected_before_decoding(self, session_client, workspace, import_project):
+        content = csv_content()
+        response = session_client.post(
+            import_url(workspace),
+            {
+                "project_id": str(import_project.id),
+                "preview_token": preview_token(session_client, workspace, import_project, content),
+                "config": '{"assignee_mapping": ' + "[" * 100_000 + "]" * 100_000 + "}",
+                "file": upload(content),
+            },
+            format="multipart",
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.data["error"]["code"] == "invalid_config"
+
     def test_nested_module_conflict_configuration_is_strict(self, session_client, workspace, import_project):
         module = Module.objects.create(name="Existing", project=import_project)
         content = section_csv(module.name)

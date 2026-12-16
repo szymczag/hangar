@@ -184,6 +184,15 @@ def test_redirects_are_refused_rather_than_followed(status_code):
         checked_response(OutboundResponse(status_code, b""))
 
 
+def test_response_json_refuses_over_deep_bodies_before_decoding():
+    assert OutboundResponse(200, b'{"keys": [{"kid": "a"}]}').json() == {"keys": [{"kid": "a"}]}
+    deep = OutboundResponse(200, b"[" * 100_000 + b"]" * 100_000)
+    with pytest.raises(ValueError, match="nested deeper than"):
+        deep.json()
+    # The refusal reads as a malformed body: no provider reason is copied.
+    assert OutboundResponse(400, b'{"error": ' + b"[" * 100_000 + b"}").provider_reason() == ""
+
+
 def test_error_statuses_raise():
     with pytest.raises(requests.HTTPError):
         checked_response(OutboundResponse(500, b""))

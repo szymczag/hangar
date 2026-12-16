@@ -60,6 +60,7 @@ from plane.ext.auth.webauthn import config, enrollment, pending
 from plane.ext.models import InstanceAdminWebAuthnChallenge, InstanceAdminWebAuthnCredential
 from plane.license.api.permissions import InstanceAdminPermission
 from plane.license.models import InstanceAdmin
+from plane.utils import json_depth
 from plane.utils.exception_logger import log_exception
 from plane.utils.ip_address import get_client_ip, get_user_agent
 
@@ -73,6 +74,39 @@ def _b64(raw):
 def _unb64(value):
     padding = "=" * (-len(value) % 4)
     return base64.urlsafe_b64decode(value + padding)
+
+
+# Longest credential accepted: the whole JSON string, and each base64url field
+# of its response. Attestation objects with a certificate chain are a few KiB.
+MAX_CREDENTIAL_CHARS = 64 * 1024
+
+
+def _bounded_credential(payload):
+    """The credential as a dict, or None when it is too large or nested too deeply.
+
+    py_webauthn decodes a credential string and its client data with
+    json.loads, so both are depth-checked first (plane.utils.json_depth), and
+    every response field is capped in length before the library decodes it.
+    """
+    if isinstance(payload, str):
+        if len(payload) > MAX_CREDENTIAL_CHARS:
+            return None
+        try:
+            payload = json_depth.loads(payload, json_depth.MAX_TOKEN_JSON_DEPTH)
+        except ValueError:
+            return None
+    if not isinstance(payload, dict):
+        return None
+    response = payload.get("response")
+    if not isinstance(response, dict):
+        return None
+    for value in response.values():
+        if isinstance(value, str) and len(value) > MAX_CREDENTIAL_CHARS:
+            return None
+    client_data = response.get("clientDataJSON")
+    if isinstance(client_data, str) and json_depth.base64url_json_exceeds(client_data):
+        return None
+    return payload
 
 
 def _error(code, http_status=status.HTTP_400_BAD_REQUEST):
@@ -215,7 +249,7 @@ class AdminWebAuthnAuthenticationVerifyEndpoint(_WebAuthnBase):
             return _error(error.code, status.HTTP_409_CONFLICT)
 
         pending.record_attempt(request)
-        payload = request.data.get("credential")
+        payload = _bounded_credential(request.data.get("credential"))
         if not payload:
             return _error("ADMIN_2FA_VERIFICATION_FAILED")
 
@@ -404,7 +438,7 @@ class AdminWebAuthnRegistrationVerifyEndpoint(_WebAuthnBase):
         if error is not None:
             return error
 
-        payload = request.data.get("credential")
+        payload = _bounded_credential(request.data.get("credential"))
         nickname = (request.data.get("nickname") or "").strip()[:64] or "Security key"
         handle = (request.data.get("user_handle") or "").strip()
         if not payload or not handle:

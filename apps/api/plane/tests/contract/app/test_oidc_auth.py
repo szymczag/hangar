@@ -23,6 +23,7 @@ from django.utils import timezone
 from plane.db.models import Account, User
 from plane.license.models import Instance, InstanceConfiguration
 
+from plane.ext.auth.provider import oidc as oidc_provider
 from plane.ext.auth.error import EXT_AUTHENTICATION_ERROR_CODES
 from plane.authentication.utils.outbound import (
     OutboundResponse,
@@ -596,3 +597,35 @@ class TestOIDCCallback:
     @staticmethod
     def _key():
         return get_rsa_key()
+
+
+def _nested(levels):
+    value = []
+    for _ in range(levels - 1):
+        value = [value]
+    return value
+
+
+@pytest.mark.contract
+class TestOIDCTokenNesting:
+    @pytest.mark.django_db
+    def test_over_deep_claims_are_refused_before_pyjwt_decodes_them(self, django_client, setup_instance, oidc_config):
+        with patch("plane.ext.auth.provider.oidc.jwt.decode", side_effect=AssertionError("decoded")):
+            response = run_callback(django_client, rsa_key=get_rsa_key(), token_overrides={"groups": _nested(40)})
+        assert error_code_of(response) == EXT_AUTHENTICATION_ERROR_CODES["OIDC_TOKEN_VALIDATION_FAILED"]
+        assert not User.objects.filter(email="oidc-user@hangar.test").exists()
+
+    @pytest.mark.django_db
+    def test_claims_within_the_limit_still_sign_in(self, django_client, setup_instance, oidc_config):
+        response = run_callback(django_client, rsa_key=get_rsa_key(), token_overrides={"groups": _nested(20)})
+        assert error_code_of(response) is None
+        assert User.objects.filter(email="oidc-user@hangar.test").exists()
+
+    def test_jwk_client_refuses_an_over_deep_header_before_fetching_keys(self):
+        token = jwt.encode({"sub": "1"}, get_rsa_key(), algorithm="RS256", headers={"x": _nested(40)})
+        client = oidc_provider._ValidatedJWKClient("https://idp.hangar.test/jwks", "https://idp.hangar.test")
+        with (
+            patch("plane.ext.auth.provider.oidc._request_oidc", side_effect=AssertionError("fetched")),
+            pytest.raises(jwt.DecodeError),
+        ):
+            client.get_signing_key_from_jwt(token)

@@ -127,5 +127,8 @@
   },
   "page_content_limit_banner": {
     "message": "Limita de conținut a fost atinsă, iar sincronizarea live este dezactivată. Creează o pagină nouă sau folosește pagini imbricate pentru a continua sincronizarea."
+  },
+  "page_nesting_limit_banner": {
+    "message": "Limita de imbricare a fost atinsă, iar sincronizarea live este dezactivată. Reduceți imbricarea listelor, tabelelor sau blocurilor evidențiate pentru a continua sincronizarea."
   }
 }

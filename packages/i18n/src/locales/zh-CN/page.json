@@ -127,5 +127,8 @@
   },
   "page_content_limit_banner": {
     "message": "已达到内容上限，实时同步已关闭。请创建新页面或使用嵌套页面以继续同步。"
+  },
+  "page_nesting_limit_banner": {
+    "message": "已达到嵌套上限，实时同步已关闭。请减少列表、表格或标注块的嵌套层级以继续同步。"
   }
 }

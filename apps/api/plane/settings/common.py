@@ -389,6 +389,14 @@ REST_FRAMEWORK = {
     },
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
+    # Fork (see FORK.md row 248): DRF's defaults in DRF's order, with the JSON
+    # parser refusing a body nested deeper than MAX_REQUEST_JSON_DEPTH before
+    # decoding it.
+    "DEFAULT_PARSER_CLASSES": (
+        "plane.utils.parsers.DepthLimitedJSONParser",
+        "rest_framework.parsers.FormParser",
+        "rest_framework.parsers.MultiPartParser",
+    ),
     "DEFAULT_FILTER_BACKENDS": ("django_filters.rest_framework.DjangoFilterBackend",),
     "EXCEPTION_HANDLER": "plane.authentication.adapter.exception.auth_exception_handler",
     # Preserve original Django URL parameter names (pk) instead of converting to 'id'

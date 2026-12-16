@@ -30,11 +30,17 @@ Names are compared lower-cased with everything but letters and digits removed,
 so ``X-CSRFToken``, ``x_csrf_token`` and ``xCsrfToken`` are the same name.
 Nothing here uses a regular expression or recurses beyond the JSON depth
 limit; every function does work linear in its input and stops at a fixed node
-budget and depth.
+budget and depth. A body nested deeper than MAX_PARSE_DEPTH is never handed to
+``json.loads``: the C decoder recurses once per level on the C stack, and a
+thread's stack (a request served through asgiref, a pytest-xdist worker)
+overflows long before Python's recursion limit is reached, which kills the
+process instead of raising ``RecursionError``.
 """
 
 import json
 from urllib.parse import quote, unquote_plus
+
+from plane.utils.json_depth import json_depth_exceeds
 
 REDACTED = "[REDACTED]"
 TRUNCATED = "[Truncated]"
@@ -42,6 +48,11 @@ TRUNCATED = "[Truncated]"
 # Deepest JSON nesting kept. Request bodies of the public API are at most a few
 # levels deep; anything below this is replaced by TRUNCATED.
 MAX_DEPTH = 10
+
+# Deepest JSON nesting that is parsed at all. A body nested deeper is recorded
+# as a size marker without being decoded (plane.utils.json_depth checks it
+# first). Below the request limit: the walk keeps only MAX_DEPTH levels anyway.
+MAX_PARSE_DEPTH = 32
 
 # Most JSON containers and scalars, or query parameters, visited per value.
 # Beyond it the rest is replaced by TRUNCATED, so a huge array costs no more
@@ -409,8 +420,8 @@ def redact_body(content, max_chars=MAX_STORED_BODY_CHARS):
 
     A JSON body is stored redacted as compact JSON, cut to ``max_chars`` with a
     marker naming the full size. Anything else (form data, multipart uploads,
-    binary or undecodable content, malformed or over-large JSON) is stored as a
-    marker with its size only. An empty body is None.
+    binary or undecodable content, malformed, over-large or over-deep JSON) is
+    stored as a marker with its size only. An empty body is None.
     """
     if not content:
         return None
@@ -419,9 +430,16 @@ def redact_body(content, max_chars=MAX_STORED_BODY_CHARS):
     size = len(content)
     if size > MAX_PARSE_BYTES:
         return _non_json_marker(size)
+    # Decoded once; the depth check and the parser read the same string.
     try:
-        parsed = json.loads(content.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError, RecursionError):
+        text = content.decode("utf-8")
+    except UnicodeDecodeError:
+        return _non_json_marker(size)
+    if json_depth_exceeds(text, MAX_PARSE_DEPTH):
+        return _non_json_marker(size)
+    try:
+        parsed = json.loads(text)
+    except (ValueError, RecursionError):
         return _non_json_marker(size)
     try:
         serialised = json.dumps(redact_data(parsed), ensure_ascii=False, separators=(",", ":"))

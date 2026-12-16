@@ -14,6 +14,7 @@ import pytz
 from plane.authentication.adapter.oauth import OauthAdapter
 from plane.authentication.services import ExternalIdentity
 from plane.license.utils.instance_value import get_configuration_value
+from plane.utils import json_depth
 from plane.authentication.adapter.error import (
     AUTHENTICATION_ERROR_CODES,
     AuthenticationException,
@@ -187,6 +188,10 @@ class GoogleOAuthProvider(OauthAdapter):
     def _validate_id_token(self):
         try:
             id_token = self.token_data.get("id_token")
+            # Fork (see FORK.md row 248): PyJWT decodes the header and claims
+            # with json.loads; their nesting is checked first.
+            if json_depth.jwt_json_exceeds(id_token):
+                raise jwt.DecodeError("Token JSON is nested too deeply")
             signing_key = _get_google_jwk_client().get_signing_key_from_jwt(id_token)
             claims = jwt.decode(
                 id_token,

@@ -300,3 +300,26 @@ class TestGoogleAuthentication:
 
         assert error_code_of(second) is None
         assert django_client.session.get("_auth_user_id") == str(bound.id)
+
+
+def _nested(levels):
+    value = []
+    for _ in range(levels - 1):
+        value = [value]
+    return value
+
+
+@pytest.mark.contract
+class TestGoogleTokenNesting:
+    @pytest.mark.django_db
+    def test_over_deep_claims_are_refused_before_pyjwt_decodes_them(self, django_client, setup_instance, google_config):
+        with patch("plane.authentication.provider.oauth.google.jwt.decode", side_effect=AssertionError("decoded")):
+            response = run_callback(django_client, token_overrides={"extra": _nested(40)})
+        assert error_code_of(response) == AUTHENTICATION_ERROR_CODES["GOOGLE_OAUTH_PROVIDER_ERROR"]
+        assert not User.objects.filter(email="google-user@hangar.test").exists()
+
+    @pytest.mark.django_db
+    def test_claims_within_the_limit_still_sign_in(self, django_client, setup_instance, google_config):
+        response = run_callback(django_client, token_overrides={"extra": _nested(20)})
+        assert error_code_of(response) is None
+        assert User.objects.filter(email="google-user@hangar.test").exists()

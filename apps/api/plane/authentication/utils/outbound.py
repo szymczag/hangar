@@ -38,6 +38,7 @@ import requests
 from django.conf import settings
 
 # Module imports
+from plane.utils import json_depth
 from plane.utils.ip_address import is_blocked_ip
 
 DEFAULT_TIMEOUT = 10
@@ -120,7 +121,8 @@ class OutboundResponse:
         return f" ({code}{': ' + description if description else ''})"
 
     def json(self):
-        return json.loads(self.body.decode("utf-8"))
+        """The body decoded as JSON; ValueError when it is malformed or nested too deep."""
+        return json_depth.loads(self.body.decode("utf-8"))
 
 
 def _normalize_hostname(hostname):

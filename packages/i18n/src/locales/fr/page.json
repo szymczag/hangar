@@ -127,5 +127,8 @@
   },
   "page_content_limit_banner": {
     "message": "Limite de contenu atteinte et la synchronisation en direct est désactivée. Créez une nouvelle page ou utilisez des pages imbriquées pour continuer la synchronisation."
+  },
+  "page_nesting_limit_banner": {
+    "message": "Limite d'imbrication atteinte et la synchronisation en direct est désactivée. Réduisez l'imbrication des listes, tableaux ou encadrés pour continuer la synchronisation."
   }
 }

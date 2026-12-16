@@ -64,6 +64,8 @@ export const PageRoot = observer(function PageRoot(props: TPageRootProps) {
   const [editorReady, setEditorReady] = useState(false);
   const [collaborationState, setCollaborationState] = useState<CollaborationState | null>(null);
   const [showContentTooLargeBanner, setShowContentTooLargeBanner] = useState(false);
+  // Fork (see FORK.md row 248): the API refused the document as nested too deeply.
+  const [showNestingLimitBanner, setShowNestingLimitBanner] = useState(false);
   // translation
   const { t } = useTranslation();
   // refs
@@ -117,6 +119,9 @@ export const PageRoot = observer(function PageRoot(props: TPageRootProps) {
     if (data.error_code === "content_too_large") {
       setShowContentTooLargeBanner(true);
     }
+    if (data.error_code === "json_too_deep") {
+      setShowNestingLimitBanner(true);
+    }
 
     // Call original error handler if exists
     customRealtimeEventHandlers?.error?.(params);
@@ -167,6 +172,9 @@ export const PageRoot = observer(function PageRoot(props: TPageRootProps) {
         />
         {showContentTooLargeBanner && (
           <Banner placement="page" variant="warning" title={t("page_content_limit_banner.message")} />
+        )}
+        {showNestingLimitBanner && (
+          <Banner placement="page" variant="warning" title={t("page_nesting_limit_banner.message")} />
         )}
         {/* positioning context for the floating navigation pane button when the toolbar is hidden */}
         <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden">

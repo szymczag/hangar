@@ -5,16 +5,22 @@
 """Rules of the request-log and activity-log redaction (plane.utils.log_redaction)."""
 
 import json
+import subprocess
+import sys
+import textwrap
 import time
+from pathlib import Path
 from urllib.parse import quote
 
 import pytest
 
 from plane.utils import log_redaction
+from plane.utils.json_depth import json_depth_exceeds
 from plane.utils.log_redaction import (
     MAX_DEPTH,
     MAX_NODES,
     MAX_PARSE_BYTES,
+    MAX_PARSE_DEPTH,
     MAX_STORED_BODY_CHARS,
     MAX_URL_VALUE_CHARS,
     REDACTED,
@@ -28,6 +34,9 @@ from plane.utils.log_redaction import (
     redact_query_string,
     redact_url,
 )
+
+# The API's root directory, which holds the plane package.
+API_ROOT = str(Path(log_redaction.__file__).resolve().parents[2])
 
 
 @pytest.mark.unit
@@ -395,11 +404,71 @@ class TestRedactBody:
         body = b"{" + b" " * MAX_PARSE_BYTES + b"}"
         assert redact_body(body) == f"[Non-JSON body, {len(body)} bytes]"
 
-    def test_deeply_nested_json_is_bounded(self):
-        body = (b"[" * 100_000) + (b"]" * 100_000)
+    @pytest.mark.parametrize(
+        "body",
+        [
+            (b"[" * 100_000) + (b"]" * 100_000),
+            b"[" * 100_000,
+            b'{"a":' * 50_000 + b"1" + b"}" * 50_000,
+            b'[{"token":"deep-secret","next":' * (MAX_PARSE_DEPTH // 2) + b"[]" + b"}]" * (MAX_PARSE_DEPTH // 2),
+        ],
+        ids=["closed", "unclosed", "objects", "just-over-the-limit"],
+    )
+    def test_deeply_nested_json_is_not_parsed(self, monkeypatch, body):
+        def fail(*args, **kwargs):
+            raise AssertionError("an over-deep body must not be parsed")
+
+        monkeypatch.setattr(log_redaction.json, "loads", fail)
+        assert redact_body(body) == f"[Non-JSON body, {len(body)} bytes]"
+
+    def test_nesting_up_to_the_parse_limit_is_parsed_and_cut(self):
+        body = b'[{"token":"deep-secret","n":' * (MAX_PARSE_DEPTH // 2) + b"1" + b"}]" * (MAX_PARSE_DEPTH // 2)
+        assert not json_depth_exceeds(body.decode())
         stored = redact_body(body)
-        # Either the parser refuses the nesting or the walk cuts it at MAX_DEPTH.
-        assert stored == f"[Non-JSON body, {len(body)} bytes]" or stored.count("[") <= MAX_DEPTH
+        assert "deep-secret" not in stored
+        assert stored.startswith(f'[{{"token":"{REDACTED}","n":[{{"token":"{REDACTED}"')
+        assert _depth(json.loads(stored)) == MAX_DEPTH
+        assert f'"{TRUNCATED}"' in stored
+
+    def test_deeply_nested_json_does_not_crash_a_small_thread_stack(self):
+        # The C JSON decoder recurses on the C stack. A thread's stack (an
+        # asgiref worker thread, a pytest-xdist worker) overflows long before
+        # Python's recursion limit, which kills the process with SIGSEGV
+        # instead of raising RecursionError. Run in a child process with a
+        # small thread stack so the outcome does not depend on the runner.
+        script = textwrap.dedent(
+            """
+            import sys, threading
+
+            sys.path.insert(0, sys.argv[1])
+            import plane.utils.log_redaction as module
+
+            if sys.argv[2] == "unchecked":
+                # Positive control: the same harness with the depth check off.
+                module.json_depth_exceeds = lambda *args, **kwargs: False
+
+            results = []
+            threading.stack_size(256 * 1024)
+            for body in (b"[" * 100_000 + b"]" * 100_000, b"[" * 100_000):
+                thread = threading.Thread(target=lambda: results.append(module.redact_body(body)))
+                thread.start()
+                thread.join()
+            print("|".join(results))
+            """
+        )
+
+        def run(mode):
+            return subprocess.run(
+                [sys.executable, "-c", script, API_ROOT, mode], capture_output=True, text=True, timeout=60
+            )
+
+        # The harness reaches the crash: without the check the decoder kills the child.
+        control = run("unchecked")
+        assert control.returncode in (-11, 139), (control.returncode, control.stderr[-2000:])
+
+        completed = run("checked")
+        assert completed.returncode == 0, (completed.returncode, completed.stderr[-2000:])
+        assert completed.stdout.strip() == "[Non-JSON body, 200000 bytes]|[Non-JSON body, 100000 bytes]"
 
     def test_huge_array_is_bounded_and_fast(self):
         body = json.dumps([{"token": "s", "n": i} for i in range(30_000)]).encode()
@@ -455,3 +524,11 @@ class TestBoundedURLWork:
         assert time.monotonic() - started < 0.5
         assert redacted["Referer"] == f"https://app.test/login?next={REDACTED}"
         assert long["Referer"] == f"[URL, {len(referer) * 50} characters]"
+
+
+def _depth(value):
+    if isinstance(value, dict):
+        return 1 + max((_depth(item) for item in value.values()), default=0)
+    if isinstance(value, list):
+        return 1 + max((_depth(item) for item in value), default=0)
+    return 0

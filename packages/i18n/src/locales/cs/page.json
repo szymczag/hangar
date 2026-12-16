@@ -127,5 +127,8 @@
   },
   "page_content_limit_banner": {
     "message": "Byl dosažen limit obsahu a živá synchronizace je vypnutá. Vytvořte novou stránku nebo použijte vnořené stránky a pokračujte v synchronizaci."
+  },
+  "page_nesting_limit_banner": {
+    "message": "Byl dosažen limit vnoření a živá synchronizace je vypnutá. Pro pokračování v synchronizaci snižte vnoření seznamů, tabulek nebo zvýrazněných bloků."
   }
 }

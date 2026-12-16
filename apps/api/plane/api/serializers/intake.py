@@ -9,6 +9,9 @@ from plane.db.models import IntakeIssue, Issue, State, StateGroup
 from plane.utils.timezone_converter import snooze_day_start
 from rest_framework import serializers
 
+# Fork (see FORK.md row 248): JSON fields check nesting before decoding.
+from plane.utils.serializer_fields import DepthLimitedJSONField
+
 
 class IssueForIntakeSerializer(BaseSerializer):
     """
@@ -18,7 +21,7 @@ class IssueForIntakeSerializer(BaseSerializer):
     content validation and priority assignment for triage workflows.
     """
 
-    description = serializers.JSONField(source="description_json", required=False, allow_null=True)
+    description = DepthLimitedJSONField(source="description_json", required=False, allow_null=True)
 
     class Meta:
         model = Issue

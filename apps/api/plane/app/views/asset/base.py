@@ -7,7 +7,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.parsers import MultiPartParser, FormParser
 
 # Module imports
 from ..base import BaseAPIView, BaseViewSet
@@ -27,6 +27,7 @@ from plane.db.models import (
 from plane.app.serializers import FileAssetSerializer
 from plane.settings.storage import S3Storage
 from plane.throttles.asset import AssetUploadThrottleMixin
+from plane.utils.parsers import DepthLimitedJSONParser
 from plane.utils.file_asset_upload import (
     UploadError,
     save_validated_multipart_asset,
@@ -155,7 +156,8 @@ def _unexpected_legacy_fields(request, allowed_fields):
 
 
 class FileAssetEndpoint(AssetUploadThrottleMixin, BaseAPIView):
-    parser_classes = (MultiPartParser, FormParser, JSONParser)
+    # Fork (see FORK.md row 248): the depth-limited JSON parser.
+    parser_classes = (MultiPartParser, FormParser, DepthLimitedJSONParser)
     permission_classes = [IsAuthenticated, WorkspaceMemberPermission]
 
     """
