@@ -338,8 +338,8 @@ commands. A rollback from such a release has the reverse problem; see
 installing `0.10.0` or later.
 
 `0.9.3`, like its candidate `0.9.3-rc.1`, adds one scheduled task,
-`delete_unbound_images`, which the scheduler (`beat-worker`) starts once a day and which takes no arguments. A
-`0.9.2` worker that receives it discards it, and the message carries no
+`delete_unbound_images`, which the scheduler (`beat-worker`) starts once a day
+and which takes no arguments. A `0.9.2` worker that receives it discards it, and the message carries no
 personal data, so the workers need not be stopped for an upgrade from `0.9.2`,
 and this task needs no queue drain before a rollback to `0.9.2`, `0.9.1` or
 `0.9.0`. A rollback to `0.8.0` or earlier still drains the queue first, as
@@ -656,8 +656,8 @@ upgrade an installation on any of them to `0.9.3` with `helm upgrade` and
 describes. The upgrade needs no change to the values unless
 `contentSecurityPolicy.spaceFrameAncestors` fails the check the 0.8.0-rc.1
 paragraph below describes. `0.4.0` is built from the `0.4.0-rc.4` source, so
-from `0.4.0-rc.4` the upgrade brings only what the 0.9.3, 0.9.3-rc.1, 0.9.2, 0.9.2-rc.1, 0.9.1,
-0.9.1-rc.1, 0.9.0, 0.9.0-rc.2, 0.9.0-rc.1, 0.8.0, 0.8.0-rc.1, 0.7.0, 0.6.0 and
+from `0.4.0-rc.4` the upgrade brings only what the 0.9.3, 0.9.3-rc.1, 0.9.2,
+0.9.2-rc.1, 0.9.1, 0.9.1-rc.1, 0.9.0, 0.9.0-rc.2, 0.9.0-rc.1, 0.8.0, 0.8.0-rc.1, 0.7.0, 0.6.0 and
 0.5.0 paragraphs below describe. From `0.4.0-rc.1` or `0.4.0-rc.2`, read the
 0.4.0-rc.3 invitation note below before you run it; from `0.4.0-rc.3`, the
 invitation switch keeps its value. From any candidate up to `0.4.0-rc.3`, rotate
@@ -743,10 +743,12 @@ from 0.9.2 with `helm upgrade` and `--version 0.9.3` without stopping the
 workers. No change to the values is required. Every release rebuilds all its
 images, so every image digest changes. Compared with 0.9.2, the images carry
 what the 0.9.3-rc.1 paragraph below describes; compared with 0.9.3-rc.1, the
-chart and the application code are unchanged. An upgrade test from 0.9.2 to
-0.9.3-rc.1 passed. From any older release or candidate, the upgrade to 0.9.3
-also restarts the evaluation PostgreSQL with the two logging options; where a
-paragraph above says only the images change, that is the one other change. The
+chart and the application code are unchanged. A Compose upgrade test of a
+populated installation from 0.9.2 to 0.9.3-rc.1 passed. From any release or
+candidate before 0.9.3-rc.1, the upgrade to 0.9.3 also restarts the evaluation
+PostgreSQL with the two logging options; where a candidate paragraph above,
+other than the 0.9.3-rc.1 one, says only the images change, that restart is
+the one other change. The
 [release notes](../releases/hangar-v0.9.3.md) list the API behaviour changes
 and what happens to export files written before the upgrade. From a release
 older than 0.9.2, including 0.9.2-rc.1, read the 0.9.2 paragraph below first.

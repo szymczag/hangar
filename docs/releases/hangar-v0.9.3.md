@@ -311,7 +311,8 @@ Product version is `v0.9.3`, Git tag `hangar-v0.9.3`, Helm chart version
 
 `0.9.3-rc.1` was the release candidate for this release and is superseded by
 it; do not install it, and upgrade an installation on it to `0.9.3`. An
-upgrade test from `0.9.2` to `0.9.3-rc.1` passed. The previous stable release, for upgrades and rollback, is `0.9.2`.
+upgrade test of a populated installation from `0.9.2` to `0.9.3-rc.1` passed.
+The previous stable release, for upgrades and rollback, is `0.9.2`.
 The release pipeline qualifies the Compose upgrade from `0.9.2` before it
 publishes this release: `0.9.2` is installed from its release assets, filled
 with data, backed up, upgraded with this release's script, and the backup is
@@ -335,13 +336,13 @@ In addition:
 
 - When the API serves a streaming response whose content is a synchronous
   iterator, such as a page's stored description or a static file, Django
-  issues a Python warning
-  ("StreamingHttpResponse must consume synchronous iterators in order to serve
-  them asynchronously") attributed to its own `django/core/handlers/asgi.py`.
-  Hangar does not route Python warnings into logging, so this warning reaches
-  the API console as plain text, not as JSON through the filtered handler. It
-  carries only that fixed message and its source location in Django, no
-  request or user data.
+  issues a Python warning, once per API worker process: "StreamingHttpResponse
+  must consume synchronous iterators in order to serve them asynchronously.
+  Use an asynchronous iterator instead.", attributed to its own
+  `django/core/handlers/asgi.py`. Hangar does not route Python warnings into
+  logging, so this warning reaches the API console as plain text, not as JSON
+  through the filtered handler. It carries only that fixed message and its
+  source location in Django, no request or user data.
 - The Helm chart cannot set `UNBOUND_IMAGE_SWEEP` or
   `ISSUE_EXPORT_RATE_LIMIT`, so on Kubernetes the sweep only logs and exports
   are limited to 10 an hour per user.

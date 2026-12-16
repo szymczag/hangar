@@ -9,9 +9,10 @@ oci://ghcr.io/szymczag/charts/hangar
 
 The latest stable chart is `0.9.3` (`appVersion: v0.9.3`). The release
 candidate `0.9.3-rc.1` is superseded by it, and so are the release candidates
-`0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`, `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`,
-`0.5.0-rc.1`, `0.4.0-rc.1`, `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`,
-`0.3.0-rc.1`, `0.3.0-rc.2`, `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do
+`0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
+`0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
+`0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
+`0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do
 not install those, and upgrade an installation on any of them to `0.9.3`.
 There is no chart `0.6.0-rc.1`: that publication stopped before the chart was
 pushed because its `live` image does not start, so do not deploy its images. The chart's evaluation profile is live-qualified on AMD64. The
@@ -75,11 +76,11 @@ sign-out columns of the user row, counts only the sub-work items the caller
 can list and answers 400 to malformed date filters. The image upload fix is in
 the `web` and `space` images, and the message fix in `web`, `space` and
 `admin`. The `live` and `proxy` code is unchanged. Compared with
-`0.9.3-rc.1`, the chart and the application code are unchanged; an upgrade
-test from `0.9.2` to `0.9.3-rc.1` passed. `0.9.2` is the previous stable
-release and the supported rollback target; rolling back from `0.9.3` to it
-needs no schema change, no values change and no queue
-drain; it drops the PostgreSQL options and brings back public-read export
+`0.9.3-rc.1`, the chart and the application code are unchanged; a Compose
+upgrade test of a populated installation from `0.9.2` to `0.9.3-rc.1` passed.
+`0.9.2` is the previous stable release and the supported rollback target;
+rolling back from `0.9.3` to it needs no schema change, no values change and
+no queue drain; it drops the PostgreSQL options and brings back public-read export
 files on path-style object storage and database error details in the logs
 and in the stored error texts of failed project copies, exports and email
 notifications.
