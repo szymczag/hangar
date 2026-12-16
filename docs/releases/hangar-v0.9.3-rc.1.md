@@ -6,11 +6,11 @@ compared with `0.9.2`.
 **Work item export files are private, and exports have their own rate limit.**
 Every export file is now stored without an ACL, on every object store, and the
 signed link the export records is the only way to read it: an unsigned request
-for a new export file is refused with 403, unless a bucket whose own policy grants anonymous read still serves it, such as the
-policy the inherited `manage.py update_bucket` command sets; no Hangar
-installer or chart sets one (see
-[object storage served on the application origin](../rich-text-sanitization.md#object-storage-served-on-the-application-origin)). `AWS_DEFAULT_ACL` is now unset (it
-was `public-read`), so no object Hangar stores is written with an ACL; every
+for a new export file is refused with 403, unless the bucket's own policy
+grants anonymous read, as the inherited `manage.py update_bucket` command can
+set. No Hangar installer or chart sets one (see
+[object storage served on the application origin](../rich-text-sanitization.md#object-storage-served-on-the-application-origin)).
+`AWS_DEFAULT_ACL` is now unset (it was `public-read`), so no object Hangar stores is written with an ACL; every
 read already went through a signed link. Starting an export
 (`POST /api/workspaces/<slug>/export-issues/`) now:
 
@@ -34,14 +34,17 @@ hash. Now:
   its message and `DETAIL` are not logged. The filter sits on every log
   handler of the API and the workers, including Celery's own handler and its
   task failure lines;
-- the API code also never formats a caught database error into log text, the
-  message of an exception it raises, or a stored field: a failed project
-  copy's errors (`ProjectCopyJob.errors`, which the web app shows), a failed
-  export's reason (`ExporterHistory.reason`) and a failed email
-  notification's last error (`EmailNotificationLog.last_error`). Those texts
-  now show only the error's type and the constraint it concerns. A test checks
-  every log call, raised exception and stored value inside a handler that can
-  catch a database error (#590);
+- where the API catches a database error, it puts the error into log text,
+  the message of an exception it raises, or a stored field only by its type
+  and the names of the constraint, table and column it concerns. The stored
+  fields are a failed project copy's errors (`ProjectCopyJob.errors`, which
+  the web app shows), a failed export's reason (`ExporterHistory.reason`) and
+  a failed email notification's last error
+  (`EmailNotificationLog.last_error`); other errors are stored as before. A
+  test scans every exception handler that can catch a database error and
+  checks its log calls, the arguments of the exceptions it raises, its
+  attribute assignments and the keywords of its `create` and `update` calls;
+  the three stored fields have their own tests (#590);
 - the bundled PostgreSQL starts with `log_min_error_statement=panic` and
   `log_error_verbosity=terse`, so it logs a failed statement's error message,
   including the name of a violated constraint, but not the statement's text,
@@ -220,7 +223,8 @@ application code, compared with `0.9.2`:
 - `api` carries the export, logging, sign-in, sub-work item count, date filter,
   page duplicate and `storage_metadata` changes, the error texts of failed
   project copies, exports and email notifications that name only the error's
-  type and constraint, and the unbound-image sweep
+  type and the constraint, table and column it concerns, and the unbound-image
+  sweep
   (the Celery workers, the scheduler and the migrator run the `api` image);
 - `web` removes an image whose upload fails from the editor and shows an
   "Image not uploaded" error message, translated into every language. The

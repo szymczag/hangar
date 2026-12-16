@@ -306,12 +306,14 @@ Celery's own handler and its task failure lines included, reduces a database
 error that reaches logging as an exception to its type and the constraint,
 table and column it concerns, with the stack frames; its message and `DETAIL`
 line, which quote row values, are not logged.
-A logger the configuration does not name, such as a library's, writes through
+A logger the configuration does not name and that is created after Django
+configures logging, such as botocore's, urllib3's or a Hangar module's own,
+writes through
 the same filtered handler at `WARNING` and above. A handler filter sees only exception
 objects, so text the API builds from a caught database error renders it by the
 same rule: a log message, the message of an exception raised from it, and a
-value stored on a record a user can read (an export's failure reason, a
-project copy's errors, an email notification's last error). The API renders no
+value stored on a record: a project copy's errors, which the web app shows,
+an export's failure reason and an email notification's last error. The API renders no
 traceback text of its own for such an error. A test checks the API code for
 this: in every handler that can catch a database error, a log call may pass the
 exception object itself, its type or its redacted form; the arguments of a
@@ -339,9 +341,11 @@ installing `0.10.0` or later.
 `0.9.3-rc.1` adds one scheduled task, `delete_unbound_images`, which the
 scheduler (`beat-worker`) starts once a day and which takes no arguments. A
 `0.9.2` worker that receives it discards it, and the message carries no
-personal data, so the workers need not be stopped for an upgrade from `0.9.2`
-and the queue need not be drained before a rollback to it or an earlier
-release. The scheduler keeps its schedule in the database and never removes an entry,
+personal data, so the workers need not be stopped for an upgrade from `0.9.2`,
+and this task needs no queue drain before a rollback to `0.9.2`, `0.9.1` or
+`0.9.0`. A rollback to `0.8.0` or earlier still drains the queue first, as
+[Rolling back from a release that added a background task](operations.md#rolling-back-from-a-release-that-added-a-background-task)
+describes. The scheduler keeps its schedule in the database and never removes an entry,
 so after a rollback the older scheduler still sends `delete_unbound_images`
 every day at 04:30 UTC, and an older worker discards it and logs that it did.
 This is harmless, and it stops after the next upgrade.
@@ -402,7 +406,8 @@ daily after the rollback, which is harmless; see
 The rollback brings back new export files written
 `public-read` to path-style object storage, exports without their own rate
 limit, database error messages and `DETAIL` lines with the row values they
-quote in the API and worker logs, sign-in and sign-out saves that write every
+quote in the API and worker logs and in the stored error texts of failed
+project copies, exports and email notifications, sign-in and sign-out saves that write every
 column of the user row, `sub_issues_count` that counts sub-work items of other
 projects and those a restricted guest cannot list, malformed date filters that
 get 500 or are ignored, the bookkeeping keys in `storage_metadata`, page
@@ -739,7 +744,8 @@ application code, `api`, `web`, `space` and `admin` change, and the
 all-in-one image bundles them. The `api` image stores export files without an
 ACL (an unsigned request gets 403 unless the bucket's own policy grants
 anonymous read, which no Hangar chart sets) and limits exports per user, keeps the row values that database errors quote
-out of its logs, the messages it raises and the error texts it stores for
+out of its logs, the messages of exceptions it raises from a caught database
+error and the error texts it stores for
 failed project copies, exports and email notifications, sends loggers the configuration does not name to the filtered console
 handler at `WARNING` and above, saves only the sign-in columns of the user
 row, counts in `sub_issues_count` only the sub-work items the caller can list,
