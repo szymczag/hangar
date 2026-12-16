@@ -69,11 +69,11 @@ class TestDepthLimitedJSONParser:
             parse(nested(MAX_REQUEST_JSON_DEPTH + 1).encode("utf-16"), encoding="utf-16")
 
     def test_keeps_drf_errors(self):
-        with pytest.raises(ParseError, match="JSON parse error"):
+        with pytest.raises(ParseError, match="^JSON parse error - the body is not valid JSON$"):
             parse(b"{not json")
-        with pytest.raises(ParseError, match="JSON parse error"):
+        with pytest.raises(ParseError, match="^JSON parse error - the body is not valid in its charset$"):
             parse(b"\xff\xfe\xfd")
-        with pytest.raises(ParseError, match="JSON parse error"):
+        with pytest.raises(ParseError, match="^JSON parse error - the body is not valid JSON$"):
             parse(b'{"a": NaN}')
         with pytest.raises(ParseError, match="Unsupported charset"):
             parse(b"{}", encoding="bz2_codec")

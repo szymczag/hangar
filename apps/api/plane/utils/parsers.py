@@ -17,7 +17,10 @@ from plane.utils.json_depth import MAX_REQUEST_JSON_DEPTH, json_depth_exceeds
 
 
 class DepthLimitedJSONParser(JSONParser):
-    """DRF's JSONParser, refusing a body nested deeper than ``max_depth`` before decoding it."""
+    """DRF's JSONParser, refusing a body nested deeper than ``max_depth`` before decoding it.
+
+    Error details are fixed text: the decoder's message is not returned to the client.
+    """
 
     max_depth = MAX_REQUEST_JSON_DEPTH
 
@@ -27,11 +30,11 @@ class DepthLimitedJSONParser(JSONParser):
         try:
             text = stream.read().decode(encoding)
         except UnicodeDecodeError as exc:
-            raise ParseError(f"JSON parse error - {exc}")
+            raise ParseError("JSON parse error - the body is not valid in its charset") from exc
         if json_depth_exceeds(text, self.max_depth):
             raise ParseError(f"JSON parse error - nested deeper than {self.max_depth} levels")
         try:
             parse_constant = json.strict_constant if self.strict else None
             return json.loads(text, parse_constant=parse_constant)
         except ValueError as exc:
-            raise ParseError(f"JSON parse error - {exc}")
+            raise ParseError("JSON parse error - the body is not valid JSON") from exc
