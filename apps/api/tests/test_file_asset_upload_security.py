@@ -269,6 +269,7 @@ def test_completion_rejects_spoofed_image_and_deletes_pending_object(
 
 @pytest.mark.django_db
 @pytest.mark.smoke
+@pytest.mark.storage
 @patch("plane.bgtasks.file_asset_task.delete_staging_asset.apply_async")
 def test_real_s3_text_upload_is_validated_and_promoted(_cleanup_task, django_user_model):
     from plane.db.models import Workspace

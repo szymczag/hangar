@@ -108,9 +108,13 @@ jobs:
       # ubuntu-latest has 4 vCPUs on a public repository. Each xdist worker gets
       # its own test database and its own Redis database (plane/settings/test.py);
       # loadfile keeps a module's tests and fixtures on one worker.
+      # The object-store endpoint is a name that never resolves, so a test that
+      # reaches real storage without the storage mark fails here instead of
+      # quietly using the compose stack's MinIO. storage-tests keeps the real one.
       - name: Run API test suite
         run: |
           docker compose -f docker-compose-test.yml run --rm --build \
+            -e AWS_S3_ENDPOINT_URL=http://storage.invalid:9000 \
             api-tests pytest -n 4 --dist loadfile -m "not storage" \
             --ignore=plane/tests/contract/app/test_todoist_import_app.py \
             --ignore=plane/tests/unit/ext/test_import_storage.py \
@@ -181,12 +185,12 @@ jobs:
 
       # Every other storage test in the suite mocks S3Storage, which cannot
       # answer whether an object was really written or who can read it back.
-      # These talk to the MinIO the compose file has always started and nothing
-      # has ever connected to.
+      # These talk to the compose stack's MinIO. No path is given, so a storage
+      # test runs here wherever it lives; the pytest job cannot reach MinIO.
       - name: Run tests that use real object storage
         run: |
           docker compose -f docker-compose-test.yml run --rm --build \
-            api-tests pytest -m storage plane/tests/integration
+            api-tests pytest -m storage
 
       - name: Tear down
         if: always()
