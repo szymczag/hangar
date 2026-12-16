@@ -84,8 +84,11 @@ export const usePageFallback = (args: TArgs) => {
   const canFallBack = hasConnectionFailed && !closedByServer;
 
   // The latest values, read when an attempt runs, so a re-render never starts one.
+  // Updated after each commit, before the effects below read it.
   const latest = useRef({ editorRef, fetchPageDescription, updatePageDescription, page, canFallBack });
-  latest.current = { editorRef, fetchPageDescription, updatePageDescription, page, canFallBack };
+  useEffect(() => {
+    latest.current = { editorRef, fetchPageDescription, updatePageDescription, page, canFallBack };
+  });
 
   const inFlightRef = useRef(false);
   const stoppedRef = useRef(false);
