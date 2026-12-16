@@ -17,6 +17,7 @@ relying-party ID satisfies the browser. That is a property of Chrome and of
 DNS, not of this code.
 """
 
+import base64
 import json
 import threading
 import uuid
@@ -564,3 +565,82 @@ def test_a_concurrent_assertion_waits_for_the_first_and_is_caught(admin_user, de
     credential = InstanceAdminWebAuthnCredential.objects.get(pk=credential_pk)
     assert credential.sign_count == stored + 1
     assert credential.disabled_at is not None
+
+
+def _b64url(raw):
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def _deep_client_data(kind):
+    return _b64url(b'{"type":"' + kind + b'","x":' + b"[" * 2000 + b"]" * 2000 + b"}")
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+@override_settings(**WEBAUTHN_SETTINGS)
+def test_over_deep_client_data_is_refused_before_the_library_reads_it(admin_user, client, device):
+    client.post(SIGN_IN, {"email": admin_user.email, "password": PASSWORD})
+    body = client.post(REG_OPTIONS, {}, content_type="application/json").json()
+    credential = device.create(rp_id=RP_ID, challenge=_challenge_of(body), origin=ORIGIN)
+    credential["response"]["clientDataJSON"] = _deep_client_data(b"webauthn.create")
+
+    with mock.patch.object(instance_webauthn.webauthn, "verify_registration_response") as verify:
+        response = client.post(
+            REG_VERIFY,
+            {"credential": credential, "challenge": _challenge_of(body), "user_handle": body["user_handle"]},
+            content_type="application/json",
+        )
+
+    assert response.status_code == 400
+    verify.assert_not_called()
+    assert not InstanceAdminWebAuthnCredential.objects.filter(user=admin_user).exists()
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+@override_settings(**WEBAUTHN_SETTINGS)
+@pytest.mark.parametrize("shape", ["deep-string", "deep-client-data", "oversized-field", "oversized-string"])
+def test_an_unbounded_assertion_is_refused_before_the_library_reads_it(admin_user, client, device, shape):
+    client.post(SIGN_IN, {"email": admin_user.email, "password": PASSWORD})
+    _register(client, device)
+    client.post("/api/instances/admins/sign-out/")
+    client.post(SIGN_IN, {"email": admin_user.email, "password": PASSWORD})
+    body = client.post(AUTH_OPTIONS, {}, content_type="application/json").json()
+    challenge = _challenge_of(body)
+    credential = device.get(rp_id=RP_ID, challenge=challenge, origin=ORIGIN)
+    if shape == "deep-string":
+        credential = '{"id": "x", "response": ' + "[" * 2000 + "]" * 2000 + "}"
+    elif shape == "deep-client-data":
+        credential["response"]["clientDataJSON"] = _deep_client_data(b"webauthn.get")
+    elif shape == "oversized-field":
+        credential["response"]["authenticatorData"] = "A" * (instance_webauthn.MAX_CREDENTIAL_CHARS + 1)
+    else:
+        credential = json.dumps(credential) + " " * instance_webauthn.MAX_CREDENTIAL_CHARS
+
+    with mock.patch.object(instance_webauthn.webauthn, "verify_authentication_response") as verify:
+        response = client.post(
+            AUTH_VERIFY, {"credential": credential, "challenge": challenge}, content_type="application/json"
+        )
+
+    assert response.status_code == 400
+    verify.assert_not_called()
+    assert client.get(ME).status_code in (401, 403)
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+@override_settings(**WEBAUTHN_SETTINGS)
+def test_an_assertion_sent_as_a_json_string_still_verifies(admin_user, client, device):
+    client.post(SIGN_IN, {"email": admin_user.email, "password": PASSWORD})
+    _register(client, device)
+    client.post("/api/instances/admins/sign-out/")
+    client.post(SIGN_IN, {"email": admin_user.email, "password": PASSWORD})
+    body = client.post(AUTH_OPTIONS, {}, content_type="application/json").json()
+    challenge = _challenge_of(body)
+    credential = json.dumps(device.get(rp_id=RP_ID, challenge=challenge, origin=ORIGIN))
+
+    response = client.post(
+        AUTH_VERIFY, {"credential": credential, "challenge": challenge}, content_type="application/json"
+    )
+
+    assert response.status_code == 200, response.content

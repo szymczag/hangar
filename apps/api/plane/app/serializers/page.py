@@ -4,6 +4,9 @@
 
 # Third party imports
 from rest_framework import serializers
+
+# Fork (see FORK.md row 248): JSON fields check nesting before decoding.
+from plane.utils.serializer_fields import DepthLimitedJSONField
 import base64
 
 # Module imports
@@ -201,7 +204,7 @@ class PageBinaryUpdateSerializer(serializers.Serializer):
 
     description_binary = serializers.CharField(required=False, allow_blank=True)
     description_html = serializers.CharField(required=False, allow_blank=True)
-    description_json = serializers.JSONField(required=False, allow_null=True)
+    description_json = DepthLimitedJSONField(required=False, allow_null=True)
 
     def validate_description_binary(self, value):
         """Validate the base64-encoded binary data"""

@@ -6,7 +6,9 @@
 
 Rule: no request body reaches the recursive JSON decoder without a nesting
 check first. A body nested deeper than MAX_REQUEST_JSON_DEPTH is refused with
-400 before it is decoded (see plane.utils.json_depth for why).
+400 before it is decoded (see plane.utils.json_depth for why); the response
+body carries ``"error_code": "json_too_deep"`` so a client can tell it from a
+malformed body.
 """
 
 from rest_framework.exceptions import ParseError
@@ -14,6 +16,20 @@ from rest_framework.parsers import JSONParser, get_encoding
 from rest_framework.utils import json
 
 from plane.utils.json_depth import MAX_REQUEST_JSON_DEPTH, json_depth_exceeds
+
+
+JSON_TOO_DEEP = "json_too_deep"
+
+
+class JSONTooDeep(ParseError):
+    """400 for a JSON body nested deeper than the limit, with its own ``error_code`` in the body."""
+
+    default_code = JSON_TOO_DEEP
+
+    def __init__(self, max_depth):
+        super().__init__(
+            {"error_code": JSON_TOO_DEEP, "detail": f"JSON parse error - nested deeper than {max_depth} levels"}
+        )
 
 
 class DepthLimitedJSONParser(JSONParser):
@@ -32,7 +48,7 @@ class DepthLimitedJSONParser(JSONParser):
         except UnicodeDecodeError as exc:
             raise ParseError("JSON parse error - the body is not valid in its charset") from exc
         if json_depth_exceeds(text, self.max_depth):
-            raise ParseError(f"JSON parse error - nested deeper than {self.max_depth} levels")
+            raise JSONTooDeep(self.max_depth)
         try:
             parse_constant = json.strict_constant if self.strict else None
             return json.loads(text, parse_constant=parse_constant)

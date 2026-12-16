@@ -127,5 +127,8 @@
   },
   "page_content_limit_banner": {
     "message": "Content limit reached and live sync is off. Create a new page or use nested pages to continue syncing."
+  },
+  "page_nesting_limit_banner": {
+    "message": "Nesting limit reached and live sync is off. Reduce the nesting of lists, tables or callouts to continue syncing."
   }
 }

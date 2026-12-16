@@ -119,6 +119,11 @@ CHILD = textwrap.dedent(
 
     setup_test_environment()
     connections.settings["default"]["NAME"] = args["database"]
+    if args["unchecked"]:
+        # Positive control: the same request with the parser's depth check off.
+        import plane.utils.parsers
+
+        plane.utils.parsers.json_depth_exceeds = lambda *a, **k: False
     levels = args["levels"]
     body = args["prefix"] + "[" * levels + "]" * levels + args["suffix"]
     result = {}
@@ -144,7 +149,17 @@ CHILD = textwrap.dedent(
 
 
 def request_in_small_thread(method, path, prefix, suffix, levels=100_000, user_id=None):
+    control = _run_child(method, path, prefix, suffix, levels, user_id, unchecked=True)
+    # The harness reaches the crash: without the check the decoder kills the child.
+    assert control.returncode in (-11, 139), (control.returncode, control.stderr[-3000:])
+    completed = _run_child(method, path, prefix, suffix, levels, user_id, unchecked=False)
+    assert completed.returncode == 0, (completed.returncode, completed.stderr[-3000:])
+    return json.loads(completed.stdout.strip().splitlines()[-1])
+
+
+def _run_child(method, path, prefix, suffix, levels, user_id, unchecked):
     args = {
+        "unchecked": unchecked,
         "database": connection.settings_dict["NAME"],
         "method": method,
         "path": path,
@@ -153,11 +168,9 @@ def request_in_small_thread(method, path, prefix, suffix, levels=100_000, user_i
         "levels": levels,
         "user_id": str(user_id) if user_id else None,
     }
-    completed = subprocess.run(
+    return subprocess.run(
         [sys.executable, "-c", CHILD, API_ROOT, json.dumps(args)], capture_output=True, text=True, timeout=120
     )
-    assert completed.returncode == 0, (completed.returncode, completed.stderr[-3000:])
-    return json.loads(completed.stdout.strip().splitlines()[-1])
 
 
 @pytest.mark.contract
@@ -168,7 +181,7 @@ class TestOverDeepBodiesOnAThread:
             "POST", "/auth/spaces/magic-generate/", '{"email": "depth@hangar.test", "x": ', "}"
         )
         assert result["status"] == 400, result
-        assert f"nested deeper than {MAX_REQUEST_JSON_DEPTH} levels" in result["body"]
+        assert json.loads(result["body"])["error_code"] == "json_too_deep"
 
     def test_authenticated_endpoint_answers_400(self, workspace, create_user, page):
         page, project = page
@@ -180,6 +193,7 @@ class TestOverDeepBodiesOnAThread:
             user_id=create_user.id,
         )
         assert result["status"] == 400, result
+        assert json.loads(result["body"])["error_code"] == "json_too_deep"
         page.refresh_from_db()
         assert page.description_json == {}
 
@@ -205,6 +219,10 @@ class TestDepthLimitOnRealEndpoints:
         response = save_page(session_client, workspace, project, page, body)
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json() == {
+            "error_code": "json_too_deep",
+            "detail": f"JSON parse error - nested deeper than {MAX_REQUEST_JSON_DEPTH} levels",
+        }
         page.refresh_from_db()
         assert page.description_json == {}
 

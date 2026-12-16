@@ -18,6 +18,11 @@ whose only difference is serialization (quoting, entity spelling) are counted
 separately and never rewritten: rewriting them changes nothing a reader sees and
 would touch every row in the database.
 
+It also reports every stored JSON value (any ``JSONField`` of the plane apps)
+nested deeper than MAX_REQUEST_JSON_DEPTH, which the API would now refuse to
+accept in a request. Those rows are only listed, never rewritten: the value is
+read as text in the database and checked without decoding it.
+
 Collaborative documents (description_binary) are not modified: rewriting a Yjs
 document outside its session would give it a history the clients do not share.
 The editor checks attribute values when it renders, so those documents are
@@ -27,8 +32,10 @@ covered at the point of display.
 from dataclasses import dataclass, field
 
 from bs4 import BeautifulSoup
+from django.apps import apps
 from django.core.management.base import BaseCommand
-from django.db import transaction
+from django.db import models, transaction
+from django.db.models.functions import Cast, Length
 
 from plane.db.models import (
     Description,
@@ -45,6 +52,7 @@ from plane.db.models import (
     Sticky,
 )
 from plane.utils.content_validator import validate_html_content
+from plane.utils.json_depth import MAX_REQUEST_JSON_DEPTH, json_depth_exceeds
 
 # (model, field, extra filter). Activity rows hold rich text only for these fields.
 TARGETS = [
@@ -96,7 +104,10 @@ class Tally:
 
 
 class Command(BaseCommand):
-    help = "Report (and with --apply, rewrite) stored rich text that the current HTML allowlist would change"
+    help = (
+        "Report (and with --apply, rewrite) stored rich text that the current HTML allowlist would change, "
+        "and list stored JSON nested deeper than the request limit"
+    )
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -122,6 +133,48 @@ class Command(BaseCommand):
 
         verb = "rewritten" if apply else "would be rewritten (run with --apply)"
         self.stdout.write(self.style.SUCCESS(f"{total_affected} row(s) {verb}."))
+        self._report_deep_json(batch_size)
+
+    def _report_deep_json(self, batch_size):
+        """List stored JSON nested deeper than the request limit. Writes nothing."""
+        total = 0
+        for model, field_name in json_fields():
+            count, samples = self._deep_rows(model, field_name, batch_size)
+            if not count:
+                continue
+            total += count
+            self.stdout.write(
+                f"{model.__name__}.{field_name}: {count} value(s) nested deeper than {MAX_REQUEST_JSON_DEPTH} levels"
+            )
+            self.stdout.write(f"  ids (first {SAMPLE_SIZE}): {', '.join(samples)}")
+        self.stdout.write(
+            f"{total} stored JSON value(s) nested deeper than {MAX_REQUEST_JSON_DEPTH} levels "
+            "(listed only; a client cannot save them back unchanged)."
+        )
+
+    def _deep_rows(self, model, field_name, batch_size):
+        manager = getattr(model, "all_objects", model._default_manager)
+        # Read as text in the database: decoding the value here could recurse
+        # as deeply as it is nested. Shorter text cannot reach the limit.
+        queryset = (
+            manager.annotate(_json_text=Cast(field_name, models.TextField()))
+            .annotate(_json_length=Length("_json_text"))
+            .filter(_json_length__gt=MAX_REQUEST_JSON_DEPTH)
+            .order_by("pk")
+            .values_list("pk", "_json_text")
+        )
+        count, samples, last_pk = 0, [], None
+        while True:
+            page = queryset if last_pk is None else queryset.filter(pk__gt=last_pk)
+            rows = list(page[:batch_size])
+            if not rows:
+                return count, samples
+            last_pk = rows[-1][0]
+            for pk, text in rows:
+                if text and json_depth_exceeds(text, MAX_REQUEST_JSON_DEPTH):
+                    count += 1
+                    if len(samples) < SAMPLE_SIZE:
+                        samples.append(str(pk))
 
     def _process(self, model, field_name, extra, apply, batch_size):
         tally = Tally()
@@ -162,3 +215,15 @@ class Command(BaseCommand):
                 # is produced for what is a correction of stored data.
                 with transaction.atomic():
                     manager.bulk_update(changed, [field_name], batch_size=batch_size)
+
+
+def json_fields():
+    """(model, field name) for every concrete JSONField of the plane apps."""
+    found = []
+    for model in apps.get_models():
+        if not model.__module__.startswith("plane.") or model._meta.proxy:
+            continue
+        for model_field in model._meta.concrete_fields:
+            if isinstance(model_field, models.JSONField):
+                found.append((model, model_field.name))
+    return found

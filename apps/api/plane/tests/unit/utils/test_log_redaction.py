@@ -423,7 +423,7 @@ class TestRedactBody:
 
     def test_nesting_up_to_the_parse_limit_is_parsed_and_cut(self):
         body = b'[{"token":"deep-secret","n":' * (MAX_PARSE_DEPTH // 2) + b"1" + b"}]" * (MAX_PARSE_DEPTH // 2)
-        assert not json_depth_exceeds(body)
+        assert not json_depth_exceeds(body.decode())
         stored = redact_body(body)
         assert "deep-secret" not in stored
         assert stored.startswith(f'[{{"token":"{REDACTED}","n":[{{"token":"{REDACTED}"')
@@ -443,6 +443,10 @@ class TestRedactBody:
             sys.path.insert(0, sys.argv[1])
             import plane.utils.log_redaction as module
 
+            if sys.argv[2] == "unchecked":
+                # Positive control: the same harness with the depth check off.
+                module.json_depth_exceeds = lambda *args, **kwargs: False
+
             results = []
             threading.stack_size(256 * 1024)
             for body in (b"[" * 100_000 + b"]" * 100_000, b"[" * 100_000):
@@ -452,7 +456,17 @@ class TestRedactBody:
             print("|".join(results))
             """
         )
-        completed = subprocess.run([sys.executable, "-c", script, API_ROOT], capture_output=True, text=True, timeout=60)
+
+        def run(mode):
+            return subprocess.run(
+                [sys.executable, "-c", script, API_ROOT, mode], capture_output=True, text=True, timeout=60
+            )
+
+        # The harness reaches the crash: without the check the decoder kills the child.
+        control = run("unchecked")
+        assert control.returncode in (-11, 139), (control.returncode, control.stderr[-2000:])
+
+        completed = run("checked")
         assert completed.returncode == 0, (completed.returncode, completed.stderr[-2000:])
         assert completed.stdout.strip() == "[Non-JSON body, 200000 bytes]|[Non-JSON body, 100000 bytes]"
 

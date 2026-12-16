@@ -15,6 +15,9 @@ from django.db import IntegrityError
 #  Third party imports
 from rest_framework import serializers
 
+# Fork (see FORK.md row 248): JSON fields check nesting before decoding.
+from plane.utils.serializer_fields import DepthLimitedJSONField
+
 # Module imports
 from plane.db.models import (
     Issue,
@@ -1030,7 +1033,7 @@ class IssueExpandSerializer(BaseSerializer):
     labels = serializers.SerializerMethodField()
     assignees = serializers.SerializerMethodField()
     state = StateLiteSerializer(read_only=True)
-    description = serializers.JSONField(source="description_json", read_only=True)
+    description = DepthLimitedJSONField(source="description_json", read_only=True)
 
     def get_labels(self, obj):
         expand = self.context.get("expand", [])

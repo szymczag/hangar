@@ -127,5 +127,8 @@
   },
   "page_content_limit_banner": {
     "message": "Osiągnięto limit treści, a synchronizacja na żywo jest wyłączona. Utwórz nową stronę lub użyj zagnieżdżonych stron, aby kontynuować synchronizację."
+  },
+  "page_nesting_limit_banner": {
+    "message": "Osiągnięto limit zagnieżdżenia, a synchronizacja na żywo jest wyłączona. Aby kontynuować synchronizację, należy zmniejszyć zagnieżdżenie list, tabel lub bloków wyróżnienia."
   }
 }

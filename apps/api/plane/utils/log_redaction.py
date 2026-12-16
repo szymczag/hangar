@@ -428,11 +428,18 @@ def redact_body(content, max_chars=MAX_STORED_BODY_CHARS):
     if isinstance(content, str):
         content = content.encode("utf-8", errors="replace")
     size = len(content)
-    if size > MAX_PARSE_BYTES or json_depth_exceeds(content, MAX_PARSE_DEPTH):
+    if size > MAX_PARSE_BYTES:
+        return _non_json_marker(size)
+    # Decoded once; the depth check and the parser read the same string.
+    try:
+        text = content.decode("utf-8")
+    except UnicodeDecodeError:
+        return _non_json_marker(size)
+    if json_depth_exceeds(text, MAX_PARSE_DEPTH):
         return _non_json_marker(size)
     try:
-        parsed = json.loads(content.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError, RecursionError):
+        parsed = json.loads(text)
+    except (ValueError, RecursionError):
         return _non_json_marker(size)
     try:
         serialised = json.dumps(redact_data(parsed), ensure_ascii=False, separators=(",", ":"))

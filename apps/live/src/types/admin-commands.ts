@@ -15,6 +15,8 @@ export enum ForceCloseReason {
   CRITICAL_ERROR = "critical_error",
   MEMORY_LEAK = "memory_leak",
   DOCUMENT_TOO_LARGE = "document_too_large",
+  // Fork (see FORK.md row 248): the API refused the document as nested too deeply.
+  DOCUMENT_TOO_DEEP = "document_too_deep",
   ADMIN_REQUEST = "admin_request",
   SERVER_SHUTDOWN = "server_shutdown",
   SECURITY_VIOLATION = "security_violation",
@@ -139,6 +141,8 @@ export function getForceCloseMessage(reason: ForceCloseReason): string {
     [ForceCloseReason.MEMORY_LEAK]: "Memory limit exceeded. Please refresh the page.",
     [ForceCloseReason.DOCUMENT_TOO_LARGE]:
       "Content limit reached and live sync is off. Create a new page or use nested pages to continue syncing.",
+    [ForceCloseReason.DOCUMENT_TOO_DEEP]:
+      "Nesting limit reached and live sync is off. Reduce the nesting of lists, tables or callouts to continue syncing.",
     [ForceCloseReason.ADMIN_REQUEST]: "Connection closed by administrator. Please try again later.",
     [ForceCloseReason.SERVER_SHUTDOWN]: "Server is shutting down. Please reconnect in a moment.",
     [ForceCloseReason.SECURITY_VIOLATION]: "Security violation detected. Connection terminated.",

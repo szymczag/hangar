@@ -127,5 +127,8 @@
   },
   "page_content_limit_banner": {
     "message": "Inhaltslimit erreicht, Live-Synchronisierung ist deaktiviert. Neue Seite erstellen oder verschachtelte Seiten verwenden, um die Synchronisierung fortzusetzen."
+  },
+  "page_nesting_limit_banner": {
+    "message": "Verschachtelungslimit erreicht, Live-Synchronisierung ist deaktiviert. Die Verschachtelung von Listen, Tabellen oder Hinweisblöcken verringern, um die Synchronisierung fortzusetzen."
   }
 }

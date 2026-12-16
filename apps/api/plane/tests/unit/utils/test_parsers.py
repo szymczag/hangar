@@ -57,7 +57,11 @@ class TestDepthLimitedJSONParser:
         monkeypatch.setattr(parsers.json, "loads", fail)
         with pytest.raises(ParseError) as raised:
             parse(body.encode())
-        assert str(raised.value.detail) == f"JSON parse error - nested deeper than {MAX_REQUEST_JSON_DEPTH} levels"
+        assert raised.value.detail == {
+            "error_code": "json_too_deep",
+            "detail": f"JSON parse error - nested deeper than {MAX_REQUEST_JSON_DEPTH} levels",
+        }
+        assert raised.value.status_code == 400
 
     def test_brackets_inside_strings_do_not_count(self):
         body = json.dumps({"text": "[" * 10_000, "quote": '\\"' + "{" * 500})

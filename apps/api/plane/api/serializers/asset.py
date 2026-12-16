@@ -5,6 +5,9 @@
 # Third party imports
 from rest_framework import serializers
 
+# Fork (see FORK.md row 248): JSON fields check nesting before decoding.
+from plane.utils.serializer_fields import DepthLimitedJSONField
+
 # Module imports
 from .base import BaseSerializer
 from plane.db.models import FileAsset
@@ -51,7 +54,7 @@ class AssetUpdateSerializer(serializers.Serializer):
     and upload confirmation for S3-based file storage workflows.
     """
 
-    attributes = serializers.JSONField(required=False, help_text="Additional attributes to update for the asset")
+    attributes = DepthLimitedJSONField(required=False, help_text="Additional attributes to update for the asset")
 
 
 class GenericAssetUploadSerializer(serializers.Serializer):

@@ -69,7 +69,7 @@ const fetchDocument = async ({ context, documentName: pageId, instance }: FetchP
   }
 };
 
-const storeDocument = async ({
+export const storeDocument = async ({
   context,
   state: pageBinaryData,
   documentName: pageId,
@@ -95,17 +95,23 @@ const storeDocument = async ({
 
     // Check error types
     const isContentTooLarge = appError.statusCode === 413;
+    // Fork (see FORK.md row 248): the API refuses a body nested deeper than its
+    // JSON limit with 400 and this code; re-sending the same document fails again.
+    const isNestedTooDeep = appError.statusCode === 400 && appError.errorCode === "json_too_deep";
 
     // Determine if we should disconnect and unload
-    const shouldDisconnect = isContentTooLarge;
+    const shouldDisconnect = isContentTooLarge || isNestedTooDeep;
 
     // Determine error message and code
     let errorMessage: string;
-    let errorCode: "content_too_large" | "page_locked" | "page_archived" | undefined;
+    let errorCode: "content_too_large" | "json_too_deep" | "page_locked" | "page_archived" | undefined;
 
     if (isContentTooLarge) {
       errorMessage = "Document is too large to save. Please reduce the content size.";
       errorCode = "content_too_large";
+    } else if (isNestedTooDeep) {
+      errorMessage = "Document is nested too deeply to save. Reduce the nesting of lists, tables or callouts.";
+      errorCode = "json_too_deep";
     } else {
       errorMessage = "Unable to save the page. Please try again.";
     }
@@ -117,7 +123,11 @@ const storeDocument = async ({
     if (shouldDisconnect) {
       // Map error code to ForceCloseReason with proper types
       const reason =
-        errorCode === "content_too_large" ? ForceCloseReason.DOCUMENT_TOO_LARGE : ForceCloseReason.CRITICAL_ERROR;
+        errorCode === "content_too_large"
+          ? ForceCloseReason.DOCUMENT_TOO_LARGE
+          : errorCode === "json_too_deep"
+            ? ForceCloseReason.DOCUMENT_TOO_DEEP
+            : ForceCloseReason.CRITICAL_ERROR;
 
       const closeCode = errorCode === "content_too_large" ? CloseCode.DOCUMENT_TOO_LARGE : CloseCode.FORCE_CLOSE;
 

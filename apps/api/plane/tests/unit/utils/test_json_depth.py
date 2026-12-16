@@ -4,13 +4,23 @@
 
 """The nesting-depth check run before untrusted JSON is decoded (plane.utils.json_depth)."""
 
+import base64
 import json
 import random
 import time
 
 import pytest
 
-from plane.utils.json_depth import MAX_REQUEST_JSON_DEPTH, JSONTooDeepError, json_depth_exceeds, loads
+from plane.utils.json_depth import (
+    MAX_REQUEST_JSON_DEPTH,
+    MAX_TOKEN_JSON_DEPTH,
+    JSONTooDeepError,
+    base64url_json_exceeds,
+    decode_json_bytes,
+    json_depth_exceeds,
+    jwt_json_exceeds,
+    loads,
+)
 from plane.utils.log_redaction import MAX_PARSE_BYTES, MAX_PARSE_DEPTH
 
 
@@ -68,7 +78,10 @@ class TestJsonDepthScan:
                 depth = _depth(json.loads(text))
                 for limit in (depth - 1, depth) if depth else (0,):
                     assert json_depth_exceeds(text, limit) is (depth > limit), (text, limit)
-                assert json_depth_exceeds(text.encode(), depth) is False
+                for encoding in ("utf-8", "utf-16", "utf-16-le", "utf-32-be"):
+                    decoded = decode_json_bytes(text.encode(encoding))
+                    assert decoded == text
+                    assert json_depth_exceeds(decoded, depth) is False
 
     @pytest.mark.parametrize(
         "text",
@@ -86,8 +99,8 @@ class TestJsonDepthScan:
         assert json_depth_exceeds(text, MAX_PARSE_DEPTH)
 
     def test_is_linear_on_large_inputs(self):
-        wide = json.dumps([{"name": "[{" * 10, "items": list(range(10))} for _ in range(20_000)]).encode()
-        deep = b"[" * MAX_PARSE_BYTES
+        wide = json.dumps([{"name": "[{" * 10, "items": list(range(10))} for _ in range(20_000)])
+        deep = "[" * MAX_PARSE_BYTES
         started = time.monotonic()
         assert not json_depth_exceeds(wide)
         assert json_depth_exceeds(deep)
@@ -118,3 +131,65 @@ class TestBoundedLoads:
     def test_limit_is_far_below_the_thread_stack_overflow(self):
         # The decoder overflows a 1 MiB thread stack at about 8,200 levels.
         assert MAX_PARSE_DEPTH < MAX_REQUEST_JSON_DEPTH <= 8_200 // 16
+
+
+def _b64(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+@pytest.mark.unit
+class TestBytesAreDecodedOnce:
+    @pytest.mark.parametrize("content", [b"[]", bytearray(b"[]"), memoryview(b"[]"), None, 1])
+    def test_scan_reads_str_only(self, content):
+        with pytest.raises(TypeError):
+            json_depth_exceeds(content)
+
+    @pytest.mark.parametrize("encoding", ["utf-16-le", "utf-16-be", "utf-16", "utf-32-le", "utf-32-be"])
+    def test_wide_encodings_are_scanned_as_the_decoder_reads_them(self, monkeypatch, encoding):
+        # A character whose UTF-16 or UTF-32 form holds the byte of a quote
+        # must not hide the brackets after it.
+        body = ('["\u2200\u2222\u5b22", ' + "[" * (MAX_REQUEST_JSON_DEPTH + 1)).encode(encoding)
+
+        def fail(*args, **kwargs):
+            raise AssertionError("over-deep text must not be decoded")
+
+        monkeypatch.setattr(json, "loads", fail)
+        with pytest.raises(JSONTooDeepError):
+            loads(body)
+
+    @pytest.mark.parametrize("encoding", ["utf-8", "utf-16", "utf-16-be", "utf-32-le"])
+    def test_bytes_decode_as_json_loads_decodes_them(self, encoding):
+        value = {"text": '\u2200 [ { "', "items": [[1], {"a": None}]}
+        assert loads(json.dumps(value).encode(encoding)) == json.loads(json.dumps(value).encode(encoding)) == value
+
+    def test_undecodable_bytes_are_a_value_error(self):
+        with pytest.raises(ValueError):
+            loads(b'"\xff\xfe\xfd')
+
+    def test_non_text_is_refused(self):
+        with pytest.raises(TypeError):
+            loads({"a": 1})
+
+
+@pytest.mark.unit
+class TestTokenSegments:
+    def token(self, header, payload):
+        return f"{_b64(header)}.{_b64(payload)}.c2ln"
+
+    def test_ordinary_token(self):
+        assert not jwt_json_exceeds(self.token(b'{"alg":"RS256","kid":"k"}', b'{"sub":"1","aud":["a"]}'))
+
+    @pytest.mark.parametrize("segment", ["header", "payload"])
+    def test_deep_header_or_payload(self, segment):
+        deep = b'{"x":' + b"[" * 100_000 + b"]" * 100_000 + b"}"
+        plain = b'{"alg":"RS256"}'
+        token = self.token(deep, plain) if segment == "header" else self.token(plain, deep)
+        assert jwt_json_exceeds(token)
+        assert jwt_json_exceeds(token.encode())
+
+    def test_wide_encoding_in_a_segment(self):
+        assert base64url_json_exceeds(_b64(('["\u2200",' + "[" * MAX_TOKEN_JSON_DEPTH).encode("utf-16-le")))
+
+    @pytest.mark.parametrize("token", [None, 5, "", "not-a-token", "%%%.***.x"])
+    def test_values_the_library_refuses_itself(self, token):
+        assert jwt_json_exceeds(token) is False

@@ -17,7 +17,7 @@ export const broadcastError = async (
   errorMessage: string,
   errorType: "fetch" | "store",
   context: HocusPocusServerContext,
-  errorCode?: "content_too_large" | "page_locked" | "page_archived",
+  errorCode?: "content_too_large" | "json_too_deep" | "page_locked" | "page_archived",
   shouldDisconnect?: boolean
 ) => {
   try {
