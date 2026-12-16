@@ -91,7 +91,10 @@ describe("collaboration forced disconnection", () => {
         provider.emit("close", { event: { code: 1000, reason } });
       });
 
-      expect(session?.state.stage).toMatchObject({ kind: "disconnected", error: { type: "forced-close" } });
+      expect(session?.state.stage).toMatchObject({
+        kind: "disconnected",
+        error: { type: "forced-close", reason, permanent: true },
+      });
       expect(session?.state.isServerDisconnected).toBe(true);
       expect(provider.configuration.websocketProvider.shouldConnect).toBe(false);
       expect(provider.configuration.websocketProvider.disconnect).toHaveBeenCalledOnce();
@@ -130,5 +133,39 @@ describe("collaboration forced disconnection", () => {
     });
     expect(session?.state.stage).toEqual({ kind: "reconnecting", attempt: 1 });
     expect(provider.configuration.websocketProvider.shouldConnect).toBe(true);
+  });
+
+  it.each([
+    ["focus", () => window.dispatchEvent(new Event("focus"))],
+    ["visibility", () => document.dispatchEvent(new Event("visibilitychange"))],
+    ["online", () => window.dispatchEvent(new Event("online"))],
+  ])("does not reconnect on %s after the server closed the document", async (_label, trigger) => {
+    const provider = testState.providers[0];
+    await act(() => {
+      provider.emit("stateless", {
+        payload: JSON.stringify({ type: "force_close", reason: "document_too_deep", code: 4000 }),
+      });
+      provider.emit("close", { event: { code: 1000 } });
+    });
+    const ws = provider.configuration.websocketProvider;
+    ws.connect.mockClear();
+
+    await act(() => trigger());
+
+    expect(ws.connect).not.toHaveBeenCalled();
+    expect(ws.shouldConnect).toBe(false);
+    expect(session?.state.stage).toMatchObject({ kind: "disconnected", error: { reason: "document_too_deep" } });
+  });
+
+  it("still reconnects on focus after retries ran out on a transient loss", async () => {
+    const provider = testState.providers[0];
+    await act(() => {
+      for (let attempt = 0; attempt < 3; attempt++) provider.emit("close", { event: { code: 1006 } });
+    });
+    expect(session?.state.stage).toMatchObject({ kind: "disconnected", error: { type: "max-retries" } });
+
+    await act(() => window.dispatchEvent(new Event("focus")));
+
+    expect(provider.configuration.websocketProvider.connect).toHaveBeenCalledOnce();
   });
 });

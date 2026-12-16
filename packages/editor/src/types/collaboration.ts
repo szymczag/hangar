@@ -7,7 +7,17 @@
 export type CollaborationError =
   | { type: "auth-failed"; message: string }
   | { type: "network-error"; message: string }
-  | { type: "forced-close"; code: number; message: string }
+  | {
+      type: "forced-close";
+      code: number;
+      message: string;
+      // Fork (see FORK.md row 251): the server's ForceCloseReason, when its
+      // force_close message named one (e.g. "document_too_large").
+      reason?: string;
+      // The server closed the document; it does not reconnect on its own,
+      // on focus or when the browser comes back online.
+      permanent: boolean;
+    }
   | { type: "max-retries"; message: string };
 
 /**

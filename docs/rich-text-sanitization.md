@@ -91,6 +91,15 @@ syncing that page as it does for a page over the size limit: editors see a
 banner asking them to reduce the nesting of lists, tables or callouts, and the
 connection is closed so the same document is not sent again.
 
+After the server closes a page this way, the browser keeps the editor's
+content but does not send it again on its own: it does not reconnect on focus
+or when it comes back online, and the HTTP fallback save does not run. The
+fallback save, used while the live connection is lost, also stops for the page
+when the API refuses the document itself (a 4xx such as 400 `json_too_deep`,
+413, 403 or 404, which sending it again cannot change). Other failures are
+retried after 2 s, doubling up to 60 s, and the retries stop after five
+failures in a row.
+
 The request log stores a body nested deeper than 32 levels as a size marker
 only, and the Content-Security-Policy report endpoint refuses such a report,
 so nothing from an over-deep body is logged.
