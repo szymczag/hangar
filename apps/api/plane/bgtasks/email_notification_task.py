@@ -26,7 +26,7 @@ from plane.settings.redis import redis_instance
 from plane.utils.host import app_base_url
 from plane.utils.content_validator import sanitize_email_fragment
 from plane.utils.email import generate_plain_text_from_html
-from plane.utils.db_error_redaction import loggable_error
+from plane.utils.db_error_redaction import database_error, loggable_error
 from plane.utils.exception_logger import log_exception
 
 
@@ -217,9 +217,12 @@ def abandon_notifications(email_notification_ids, error):
     """Mark rows terminal immediately, for a failure no retry can clear."""
 
     try:
-        detail = f"{type(error).__name__}: {loggable_error(error)}"[:2000]
+        # A database error's description already names its type.
+        detail = loggable_error(error)
+        if database_error(error) is None:
+            detail = f"{type(error).__name__}: {detail}"
         EmailNotificationLog.objects.filter(pk__in=email_notification_ids, processed_at__isnull=True).update(
-            processed_at=timezone.now(), attempts=F("attempts") + 1, last_error=detail
+            processed_at=timezone.now(), attempts=F("attempts") + 1, last_error=detail[:2000]
         )
     except Exception as bookkeeping_error:
         log_exception(bookkeeping_error)
@@ -229,9 +232,12 @@ def record_failed_attempt(email_notification_ids, error):
     """Count an attempt, and stop retrying once the ceiling is reached."""
 
     try:
-        detail = f"{type(error).__name__}: {loggable_error(error)}"[:2000]
+        # A database error's description already names its type.
+        detail = loggable_error(error)
+        if database_error(error) is None:
+            detail = f"{type(error).__name__}: {detail}"
         EmailNotificationLog.objects.filter(pk__in=email_notification_ids).update(
-            attempts=F("attempts") + 1, last_error=detail
+            attempts=F("attempts") + 1, last_error=detail[:2000]
         )
         EmailNotificationLog.objects.filter(
             pk__in=email_notification_ids,

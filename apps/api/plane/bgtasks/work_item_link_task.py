@@ -18,6 +18,7 @@ import re
 from typing import Dict, Any, Tuple
 from typing import Optional
 from plane.db.models import IssueLink
+from plane.utils.db_error_redaction import loggable_error
 from plane.utils.exception_logger import log_exception
 from plane.utils.ip_address import is_blocked_ip
 from plane.utils.url_security import pinned_fetch, pinned_fetch_following_redirects, read_capped_body
@@ -185,7 +186,7 @@ def crawl_work_item_link_title_and_favicon(url: str) -> Dict[str, Any]:
     except Exception as e:
         log_exception(e)
         return {
-            "error": f"Unexpected error: {str(e)}",
+            "error": f"Unexpected error: {loggable_error(e)}",
             "title": None,
             "favicon": None,
             "url": url,
