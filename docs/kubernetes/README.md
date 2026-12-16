@@ -457,9 +457,10 @@ not a rollback target.
 this one; rolling back to it needs no schema change, no worker stop and no
 queue drain, because `0.9.4-rc.1` adds and changes no background task. The
 images change, and the chart drops `application.unboundImageSweep` and
-`application.issueExportRateLimit`: the `0.9.3` chart's schema refuses keys it
-does not know, so remove both from your values before `helm upgrade` with
-`--version 0.9.3`. The API ConfigMap then loses both keys, the API, Live,
+`application.issueExportRateLimit`. If your values set
+`application.unboundImageSweep` or `application.issueExportRateLimit`, remove
+them first, because the `0.9.3` chart's schema refuses keys it does not know;
+then run `helm upgrade` with `--version 0.9.3`. The API ConfigMap then loses both keys, the API, Live,
 worker and scheduler Pods restart, and the sweep runs in `dry-run` with exports
 limited to 10 an hour per user again, whatever you had set. The rollback also
 brings back JSON request bodies, form and multipart JSON values, filters,
@@ -826,10 +827,10 @@ Helm does not select a release candidate otherwise. No change to the values is
 required. Every release rebuilds all its images, so every image digest
 changes. Of the application code, `api`, `web` and `live` change, and the
 all-in-one image bundles them. The `api` image refuses JSON nested deeper than
-256 levels in a request body or a form or multipart JSON value with 400
-(`json_too_deep`) before parsing it, bounds the nesting of filters, import
-configurations, identity provider responses, ID tokens and security-key
-responses the same way, returns fixed text for JSON parse errors, caps rate
+256 levels before parsing it: a request body with 400 (`json_too_deep`), a
+form or multipart JSON value as a validation error of its field. It bounds the
+nesting of filters, import configurations and identity provider responses the
+same way, and of ID tokens and security-key responses at 32 levels, returns fixed text for JSON parse errors, caps rate
 counts and stores a database error's type once in an email notification's
 last error. `live` reports a page save refused as nested too deeply and closes
 the session, and `web` shows a banner for it in every language. The `space`,

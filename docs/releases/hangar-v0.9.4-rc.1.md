@@ -14,22 +14,24 @@ Now:
   This is the API's default JSON parser, so it covers every endpoint of the
   web app's API, the v1 API and the published boards;
 - a JSON value sent in a form or multipart field over the same limit fails
-  validation with the code `json_too_deep`. Every JSON field of every
+  validation of that field with the message "Value is nested deeper than 256
+  levels."; unlike a JSON body, the response carries no `error_code`. Every
+  JSON field of every
   serializer is checked this way, including the fields generated for a model's
   JSON column;
 - the same limit applies to the complex filter query parameter (400,
   `invalid_json`), the configuration of a Todoist import (400,
-  `invalid_config`) and the responses of identity providers (OAuth, OIDC
-  discovery, user info and signing keys), which are treated as malformed when
-  too deep;
+  `invalid_config`) and the responses of identity providers (OAuth providers,
+  and an OIDC provider's discovery document, user info and signing keys),
+  which are treated as malformed when too deep;
 - the header and claims of an ID token from Google or an OIDC provider may be
   nested at most 32 levels; a deeper token is refused before the token library
   reads it and before the provider's signing keys are fetched. A security key's
   credential and its client data may be nested at most 32 levels, and each
   field of its response has a size limit, both checked before the WebAuthn
   library reads them;
-- the request log stores a body nested deeper than 32 levels only as a size
-  marker, and the Content-Security-Policy report endpoint answers 400 to such a
+- the API activity log, which records requests made with an API key, stores a
+  body nested deeper than 32 levels only as a size marker, and the Content-Security-Policy report endpoint answers 400 to such a
   report and logs nothing of it.
 
 A malformed JSON body still gets 400, but its message is now fixed text, such
@@ -43,8 +45,8 @@ reduce the nesting of lists, tables or callouts; the live server closes the
 session, as it does for a page over the size limit, so the same document is
 not sent again. A page with about sixty nested lists inside a callout in a
 table still saves. `python manage.py resanitize_rich_text` now also lists
-stored JSON values nested deeper than 256 levels, by model, field and id,
-without decoding or changing them; see
+stored JSON values nested deeper than 256 levels, with a count per model and
+field and the ids of the first ten, without decoding or changing them; see
 [JSON nesting depth](../rich-text-sanitization.md#json-nesting-depth).
 
 **Every rate limit takes a count from 1 to 999999.** Every rate setting of the
@@ -81,8 +83,11 @@ Upgrade notes. Read these before you upgrade from `0.9.3`:
    schema refuses such a value at `helm upgrade`, before anything changes.
 2. **API behaviour changes.** Clients of the web app's API, the v1 API and
    the published boards see these changes:
-   - a JSON body, or a JSON value in a form or multipart field, nested deeper
-     than 256 levels gets 400 (`json_too_deep`);
+   - a JSON body nested deeper than 256 levels gets 400 with
+     `"error_code": "json_too_deep"`;
+   - a JSON value in a form or multipart field nested deeper than 256 levels
+     fails that field's validation (normally 400) with "Value is nested deeper
+     than 256 levels.";
    - a filter or Todoist import configuration nested too deeply gets 400
      (`invalid_json` or `invalid_config`);
    - the message of a 400 for a malformed JSON body is fixed text and no longer
@@ -188,8 +193,8 @@ own. On Compose and Swarm:
 On Swarm, use `./swarm.sh` in place of `./setup.sh` in steps 1, 3 and 5.
 
 Use the `v0.9.4-rc.1` all-in-one image, or on Kubernetes run `helm upgrade`
-with `--version 0.9.4-rc.1`; the values need no change and the workers need
-not be stopped first. Upgrading from a release older than `0.9.3`, including
+with `--version 0.9.4-rc.1`; the values need no change unless a rate in them
+breaks the first upgrade note, and the workers need not be stopped first. Upgrading from a release older than `0.9.3`, including
 `0.9.3-rc.1`, also brings what the [`0.9.3` notes](hangar-v0.9.3.md) and the
 releases before it describe; read them first. In particular, an upgrade from
 `0.8.0` or earlier stops the workers before the API, as the
@@ -234,10 +239,10 @@ Compose, Swarm and the all-in-one image only the images change, and
 `plane.env` needs no change. On Compose run
 `HANGAR_RELEASE=v0.9.3 ./setup.sh upgrade` and then `./setup.sh start`; on
 Swarm run `HANGAR_RELEASE=v0.9.3 ./swarm.sh upgrade`; use the `v0.9.3`
-all-in-one image. On Kubernetes, first remove
-`application.unboundImageSweep` and `application.issueExportRateLimit` from
-your values, because the `0.9.3` chart's schema refuses keys it does not
-know, then run `helm upgrade` with `--version 0.9.3`. The ConfigMap then drops
+all-in-one image. On Kubernetes, if your values set
+`application.unboundImageSweep` or `application.issueExportRateLimit`, remove
+them first, because the `0.9.3` chart's schema refuses keys it does not know;
+then run `helm upgrade` with `--version 0.9.3`. The ConfigMap then drops
 both keys, so the API, Live, worker and scheduler Pods restart, and the sweep
 runs in `dry-run` and exports are limited to 10 an hour per user again,
 whatever you had set. The release check in this release's script never

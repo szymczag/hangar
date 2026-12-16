@@ -68,15 +68,17 @@ defaults are the API's own, so unchanged values change no behaviour, but the
 new ConfigMap checksum restarts the API, Live, worker and scheduler Pods once.
 The schema caps the count of every rate value at 999999, and the API refuses a
 larger count in any rate variable at startup. Its `api` image refuses JSON
-nested deeper than 256 levels in a request body or a form or multipart JSON
-value with 400 (`json_too_deep`) before parsing it, bounds filters, import
-configurations, identity provider responses, ID tokens and security-key
-responses the same way, and returns fixed text for JSON parse errors; `live`
+nested deeper than 256 levels before parsing it: a request body with 400
+(`json_too_deep`), a form or multipart JSON value as a validation error of its
+field. It bounds the nesting of filters, import configurations and identity
+provider responses the same way, and of ID tokens and security-key responses
+at 32 levels, and returns fixed text for JSON parse errors; `live`
 and `web` report a page save refused as nested too deeply. The `space`,
 `admin` and `proxy` code is unchanged. Rolling back from `0.9.4-rc.1` to
-`0.9.3` needs no schema change and no queue drain, but remove the two new
-values from your values first, because the `0.9.3` schema refuses them; the
-sweep then runs in `dry-run` and exports are limited to 10 an hour again.
+`0.9.3` needs no schema change and no queue drain. If your values set
+`application.unboundImageSweep` or `application.issueExportRateLimit`, remove
+them first, because the `0.9.3` chart's schema refuses keys it does not know;
+then run `helm upgrade` with `--version 0.9.3`. The sweep then runs in `dry-run` and exports are limited to 10 an hour again.
 `0.9.3` adds no migration. Its chart changes one value compared with
 `0.9.2`:
 `evaluation-postgresql.args` starts the evaluation PostgreSQL with
