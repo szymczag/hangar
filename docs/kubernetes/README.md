@@ -846,7 +846,7 @@ application code are unchanged. A Compose upgrade test of a populated
 installation from 0.9.3 to 0.9.4-rc.1 passed. A populated upgrade from
 0.9.4-rc.1 to 0.9.4-rc.2 was tested, and the save loop is gone in every
 scenario: a page nested too deeply and a 2.4 MB page each sent 1 refused save
-in 120 seconds, a locked page sent 1 and stopped, a read-only guest sent none
+in 120 seconds, the fallback save's one automatic attempt, a locked page sent 1 and stopped, a read-only guest sent none
 while the live server restarted, and with the API down the retries backed off
 after 2, 4, 8, 16 and 32 seconds and the warning showed from the fifth
 failure. From any release or candidate

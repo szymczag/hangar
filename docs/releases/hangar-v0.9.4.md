@@ -63,9 +63,10 @@ had these loops too, and after it closed a page as nested too deeply, it
 re-sent the page many times a second; `0.9.4-rc.2` fixed them. Now:
 
 - after the live server closes a page as too large (`document_too_large`) or
-  nested too deeply (`document_too_deep`), the browser does not send it again
-  on its own: it does not reconnect on focus or when it comes back online, and
-  the fallback save does not run. The limit banner shows. Any other close by
+  nested too deeply (`document_too_deep`), the browser does not reconnect on
+  focus or when it comes back online, and the fallback save makes at most one
+  automatic attempt, which the API refuses, and then stops. The limit banner
+  shows, and Ctrl+S saves once the page is reduced. Any other close by
   the server, such as an administrator's or a restart, reconnects as before;
 - the fallback save, Ctrl+S included, never runs on a page the user cannot
   edit: a viewer or guest, or a locked or archived page. If a page is locked
@@ -287,7 +288,7 @@ described above; `0.9.4-rc.2` fixed that save loop, and the fallback save on
 pages the user cannot edit, and changed nothing else. A populated upgrade from
 `0.9.4-rc.1` to `0.9.4-rc.2` was tested, and the save loop is gone in every
 scenario: a page nested too deeply and a 2.4 MB page each sent 1 refused save
-in 120 seconds, a locked page sent 1 and stopped, a read-only guest sent none
+in 120 seconds, the fallback save's one automatic attempt, a locked page sent 1 and stopped, a read-only guest sent none
 while the live server restarted, and with the API down the retries backed off
 after 2, 4, 8, 16 and 32 seconds and the warning showed from the fifth
 failure.
@@ -324,7 +325,10 @@ In addition:
   is not told that saving works again: the notice "Changes are being saved.
   Reload the page to resume live collaboration." does not appear, and the
   header keeps showing "Connection lost" while the page is in fact saved every
-  30 seconds. Reloading the page resumes live collaboration.
+  30 seconds. Reloading the page resumes live collaboration. The cause is that
+  the editor loses the mark of the server's close when the connection pauses
+  after it, which is also why the fallback save makes its one refused
+  automatic attempt after a limit close. Nothing loops and nothing is lost.
 - On Kubernetes this release is qualified for evaluation on AMD64 only: the
   production profile has still not completed qualification, so do not run the
   chart in production yet.

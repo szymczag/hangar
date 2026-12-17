@@ -89,12 +89,12 @@ four levels, so a page with about sixty nested lists inside a table still
 saves. When the live server's save is refused with `json_too_deep`, it stops
 syncing that page as it does for a page over the size limit: editors see a
 banner asking them to reduce the nesting of lists, tables or callouts, and the
-connection is closed so the same document is not sent again.
+connection is closed so the same document is not sent again in a loop.
 
 After the server closes a page this way, the browser keeps the editor's
-content but does not send it again on its own: it does not reconnect on focus
-or when it comes back online, and the automatic HTTP fallback save does not
-run. Pressing Ctrl+S makes one save attempt, so a page whose content was
+content: it does not reconnect on focus or when it comes back online, and the
+automatic HTTP fallback save makes at most one attempt, which the API refuses,
+and then stops. Pressing Ctrl+S makes one save attempt, so a page whose content was
 reduced can be saved. Once that save succeeds, the autosave runs again every
 30 seconds, until the API refuses the page again, although the header still
 says the connection is lost; reloading the page resumes live collaboration. Other forced closes (an
