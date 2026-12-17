@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.4-rc.2",
+  version: "0.9.4",
   highlights: [
     "Deeply nested JSON is refused before it is parsed.",
     "A page the server stops syncing is no longer sent again in a loop.",
