@@ -57,21 +57,35 @@ the live connection is lost, the web app saves a page over HTTP instead. Up to
 was refused: after the live server closed a page as too large, about once a
 second in `0.9.3` and `0.9.4-rc.1`, and after it closed a page as nested too
 deeply, many times a second in `0.9.4-rc.1`. It kept going until the tab was
-closed, and the limit banner did not appear. Now:
+closed, and the limit banner did not appear. It also ran on pages the user
+cannot edit: when the live connection dropped, for example while the live
+server restarted, the browser of a viewer or guest, or of anyone on a locked
+or archived page, sent a burst of saves the API refused (131 from one guest's
+browser in the `0.9.4-rc.1` stack test). Now:
 
 - after the live server closes a page as too large (`document_too_large`) or
   nested too deeply (`document_too_deep`), the browser does not send it again
   on its own: it does not reconnect on focus or when it comes back online, and
   the fallback save does not run. The limit banner shows. Any other close by
   the server, such as an administrator's or a restart, reconnects as before;
+- the fallback save, Ctrl+S included, never runs on a page the user cannot
+  edit: a viewer or guest, or a locked or archived page. If a page is locked
+  or archived while a save is under way, the refusal stops the fallback save
+  after that one request, without a banner, because the page already shows
+  its state;
 - the fallback save stops its automatic attempts when the API refuses the
   page itself, with any 4xx except 408, 425 and 429. A 401 shows a banner
   saying the session has ended; a 413 or a 400 `json_too_deep` shows the limit
   banner; any other refusal shows "Changes aren't being saved. Reload the page
   to keep working.";
 - other failures (5xx, network errors, 408, 425 and 429) are retried after 2,
-  4, 8, 16 and 32 seconds, then every 60 seconds. From the fifth failure in a
-  row the "Changes aren't being saved" banner shows, until a save succeeds;
+  4, 8, 16 and 32 seconds, then every 60 seconds. Failures are counted across
+  repeated losses of the connection, so a connection that keeps dropping
+  still raises the warning: from the fifth failure the "Changes aren't being
+  saved" banner shows;
+- the "Changes aren't being saved" and signed-out banners, and the failure
+  count, clear when live sync returns, when a save succeeds, or when the
+  editor moves to another page;
 - Ctrl+S (Cmd+S on a Mac) makes one save attempt after a stop or a limit
   close, so a page whose content was reduced can be saved. Once that save
   succeeds after a limit close, a notice says that changes are being saved,
@@ -314,7 +328,9 @@ Rolling back brings back:
 - the doubled type name in a failed email notification's last error;
 - page saves without a nesting limit, and no nesting limit banner;
 - the fallback save that re-sends a page the live server closed as too large,
-  about once a second, until the tab is closed, with no size limit banner.
+  about once a second, until the tab is closed, with no size limit banner,
+  and that sends refused saves from the browser of a user who cannot edit the
+  page whenever the live connection drops.
 
 Rolling back to `0.9.4-rc.1`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`,
 `0.9.0-rc.1` or `0.9.0-rc.2` is not supported, because they are superseded.

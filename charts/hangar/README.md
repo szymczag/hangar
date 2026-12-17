@@ -64,7 +64,10 @@ and its `api`, `live`, `space`, `admin` and `proxy` code are those of
 `0.9.4-rc.1`; only its `web` image changes: after the live server closes a
 page as too large or nested too deeply, the web app no longer re-sends the page
 in a loop and shows the limit banner; once Ctrl+S saves the reduced page, it
-saves again every 30 seconds. Upgrading from `0.9.4-rc.1` changes only the
+saves again every 30 seconds. Its fallback save no longer runs on a page the
+user cannot edit, which before sent refused saves whenever the live
+connection dropped, and its warning banners clear when live sync returns.
+Upgrading from `0.9.4-rc.1` changes only the
 images and the version, and the values need no change. Compared with `0.9.3`, the
 candidate adds no migration and no background task, so upgrade to it from
 `0.9.3` without stopping the workers. Its chart adds

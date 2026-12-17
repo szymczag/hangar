@@ -823,8 +823,11 @@ no application code changes.
 Release 0.9.4-rc.2 replaces 0.9.4-rc.1 and changes only the `web` code: after
 the live server closes a page as too large or nested too deeply, the web app no
 longer re-sends it in a loop and shows the limit banner; once Ctrl+S saves the
-reduced page, it saves again every 30 seconds. Its fallback save stops on a refusal the API will repeat and backs off
-on other failures. The chart, its values and the `api`, `live`, `space`,
+reduced page, it saves again every 30 seconds. Its fallback save stops on a
+refusal the API will repeat, backs off on other failures, clears its warning
+banners when live sync returns, and never runs on a page the user cannot edit
+(a viewer or guest, a locked or archived page), which before sent a burst of
+refused saves whenever the live connection dropped. The chart, its values and the `api`, `live`, `space`,
 `admin` and `proxy` code are those of 0.9.4-rc.1, so upgrade an installation on
 0.9.4-rc.1 with `helm upgrade` and `--version 0.9.4-rc.2`: only the images
 and the version change, and the values need no change. From 0.9.3, the upgrade
