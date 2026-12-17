@@ -6,11 +6,10 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.5-rc.1`. It is a release candidate for `0.9.5`;
-the current stable Hangar release for Docker Compose, Docker Swarm and the
-all-in-one image remains `0.9.4`. Helm installs a release candidate only when
-you name its version. On Kubernetes, both are qualified for evaluation on AMD64
-clusters only and are not yet a supported production release.
+The current release is `0.9.5`. It is a stable Hangar release for Docker
+Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
+for evaluation on AMD64 clusters only and is not yet a supported production
+release.
 
 > [!IMPORTANT]
 > Do not use the upstream Plane `plane-ce` chart for Hangar. It does not contain
@@ -55,7 +54,7 @@ Start with the [evaluation installation tutorial](evaluation-install.md) to
 exercise the released chart. Use the [production installation guide](production-install.md)
 only to review and help qualify the production profile.
 
-The tutorial installs stable `0.9.4`; the [chart README](../../charts/hangar/README.md)
+The tutorial installs stable `0.9.5`; the [chart README](../../charts/hangar/README.md)
 names the same versions and rollback targets. Each guide renders the chart with
 `helm template` before installing it and passes the target cluster's version with
 `--kube-version`: without a cluster connection Helm checks the chart's
@@ -64,7 +63,7 @@ names the same versions and rollback targets. Each guide renders the chart with
 
 ## Compatibility
 
-The `0.9.5-rc.1` qualification boundary is:
+The `0.9.5` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -410,7 +409,8 @@ task and changes no task's arguments, so the
 workers need not be stopped for an upgrade from `0.9.3`, and the queue need not
 be drained before a rollback to `0.9.3`.
 
-`0.9.5-rc.1` adds no background task and changes no task's arguments, so the
+`0.9.5`, like its candidate `0.9.5-rc.1`, adds no background task and changes
+no task's arguments, so the
 workers need not be stopped for an upgrade from `0.9.4`, and the queue need not
 be drained before a rollback to `0.9.4`.
 
@@ -418,12 +418,12 @@ be drained before a rollback to `0.9.4`.
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                               |
-| ------------------ | ------------------------------------------- |
-| Product version    | `v0.9.5-rc.1`                               |
-| Helm chart version | `0.9.5-rc.1`                                |
-| Git tag            | `hangar-v0.9.5-rc.1`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.5-rc.1` |
+| Identifier         | Current value                          |
+| ------------------ | -------------------------------------- |
+| Product version    | `v0.9.5`                               |
+| Helm chart version | `0.9.5`                                |
+| Git tag            | `hangar-v0.9.5`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.5` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -462,12 +462,15 @@ The `0.9.4` release candidates, `0.9.4-rc.1` and `0.9.4-rc.2`, are superseded
 by `0.9.4` and are not rollback targets; the web app of `0.9.4-rc.1` re-sends
 a page that the live server closed as too large or nested too deeply, without
 pause, and shows no limit banner.
-`0.9.4` is the current stable release and the supported rollback target for
+The `0.9.5` release candidate, `0.9.5-rc.1`, is superseded by `0.9.5` and is
+not a rollback target.
+`0.9.4` is the previous stable release and the supported rollback target for
 this one; rolling back to it needs no schema change, no worker stop, no queue
-drain and no change to the values, because `0.9.5-rc.1` adds and changes no
+drain and no change to the values, because `0.9.5` adds and changes no
 background task and its chart's templates, schema and values are those of
 `0.9.4`. Run `helm upgrade` with `--version 0.9.4`; only the images and the
-version change. The rollback brings back the `0.9.4` page editor after a
+version change. An all-in-one installation that follows the `stable` tag has
+to name `v0.9.4` to roll back, because `stable` now points to `0.9.5`. The rollback brings back the `0.9.4` page editor after a
 limit close: one automatic save attempt that the API refuses before the limit
 banner shows, and no notice that saving works again after Ctrl+S has saved
 the reduced page. It also brings back the build-time Vite and semver releases
@@ -475,7 +478,7 @@ of `0.9.4`, which do not affect a running deployment.
 Rolling back further, to `0.9.3`, needs no schema change, no worker stop and no
 queue drain either, because `0.9.4` adds and changes no background task. An
 all-in-one installation that follows the `stable` tag has to name `v0.9.3` to
-roll back that far, because `stable` points to `0.9.4`. The
+roll back that far, because `stable` points to `0.9.5`. The
 images change, and the chart drops `application.unboundImageSweep` and
 `application.issueExportRateLimit`. If your values set
 `application.unboundImageSweep` or `application.issueExportRateLimit`, remove
@@ -496,7 +499,7 @@ Rolling back further, to `0.9.2`, needs no schema change either. Every chart
 before `0.9.4-rc.1` refuses the two new values, so if your values set them,
 remove them first for this and every older target. An all-in-one
 installation that follows the `stable` tag has to name `v0.9.2` to roll back
-that far, because `stable` points to `0.9.4`. The images change, and
+that far, because `stable` points to `0.9.5`. The images change, and
 the chart drops `evaluation-postgresql.args`, so the evaluation PostgreSQL
 restarts with the PostgreSQL defaults for `log_min_error_statement` and
 `log_error_verbosity`; the production profile's values need no change.
@@ -520,7 +523,7 @@ sweep deleted stay deleted.
 Rolling back further, to `0.9.1`, needs no schema change either; as for
 `0.9.2`, the images change and the chart drops `evaluation-postgresql.args`.
 An all-in-one installation that follows the `stable` tag has to name `v0.9.1`
-to roll back that far, because `stable` points to `0.9.4`. `0.9.2` adds no
+to roll back that far, because `stable` points to `0.9.5`. `0.9.2` adds no
 background task, and a `0.9.1` worker discards `delete_unbound_images` like a
 `0.9.2` one, so the queue need not be drained first. Rolling back to `0.9.1`
 also brings back
@@ -530,7 +533,7 @@ project member endpoints.
 Rolling back further, to `0.9.0`, needs no schema change either; as for
 `0.9.2`, the images change and the chart drops `evaluation-postgresql.args`.
 An all-in-one installation that follows the `stable` tag has to name `v0.9.0`
-to roll back that far, because `stable` points to `0.9.4`. Neither `0.9.1` nor
+to roll back that far, because `stable` points to `0.9.5`. Neither `0.9.1` nor
 `0.9.2` adds a background task, and a `0.9.0` worker discards
 `delete_unbound_images` like a `0.9.2` one, so the queue need not be drained
 first. Rolling back to `0.9.0` also
@@ -553,7 +556,7 @@ Rolling back further, to `0.8.0`, needs no schema change either; as for
 `0.9.2`, the images change and the chart drops `evaluation-postgresql.args`.
 An all-in-one installation that
 follows the `stable` tag has to name `v0.8.0` to roll back that far, because
-`stable` points to `0.9.4`. Before rolling back to `0.8.0`, stop the API (scale
+`stable` points to `0.9.5`. Before rolling back to `0.8.0`, stop the API (scale
 it to 0) and let the current workers drain the queue: a `0.8.0` worker
 discards a forgotten-password message and logs it whole, email included, and
 fails a page copy that a `0.9.0` or later API queued. If such messages remain,
@@ -690,7 +693,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.5-rc.1` notes](../releases/hangar-v0.9.5-rc.1.md) — review
+- [Release `v0.9.5` notes](../releases/hangar-v0.9.5.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -722,12 +725,15 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.4`, tag `hangar-v0.9.4`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.4`, which is also the current stable
-release and the rollback target. The stable release before it is `0.9.3`, tag
-`hangar-v0.9.3`, and chart `ghcr.io/szymczag/charts/hangar:0.9.3`. The `0.9.4`
-release candidates, `0.9.4-rc.1` and `0.9.4-rc.2`, are superseded by `0.9.4`
-and are not rollback targets. Anybody still on rc.62 with
+The previous release is `0.9.5-rc.1`, tag `hangar-v0.9.5-rc.1`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.5-rc.1`, the release candidate for
+`0.9.5`, which `0.9.5` supersedes and which is not a rollback target. The
+previous stable release and the rollback target is `0.9.4`, tag
+`hangar-v0.9.4`, and chart `ghcr.io/szymczag/charts/hangar:0.9.4`. The stable
+release before it is `0.9.3`, tag `hangar-v0.9.3`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.3`. The `0.9.4` release candidates,
+`0.9.4-rc.1` and `0.9.4-rc.2`, are superseded by `0.9.4` and are not rollback
+targets. Anybody still on rc.62 with
 calendar capacity enabled should leave it immediately: every Google request fails
 on that release.
 
@@ -735,26 +741,26 @@ Charts `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3` were release candidates for
 `0.2.0` and are superseded by it; do not install them. `0.2.0-rc.1` and its
 images exist in the registry, but that candidate has no GitHub Release because a
 workflow bug skipped the release job. `0.2.0` is built from the `0.2.0-rc.3`
-source, so an installation on any of the candidates upgrades to `0.9.4` with
-`helm upgrade` and `--version 0.9.4`, after stopping the workers as the 0.9.0
-paragraph below describes; read the 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0, 0.8.0, 0.7.0, 0.6.0,
+source, so an installation on any of the candidates upgrades to `0.9.5` with
+`helm upgrade` and `--version 0.9.5`, after stopping the workers as the 0.9.0
+paragraph below describes; read the 0.9.5, 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0, 0.8.0, 0.7.0, 0.6.0,
 0.5.0 and 0.4.0 notes below first.
 
 Charts `0.3.0-rc.1` and `0.3.0-rc.2` were release candidates for `0.3.0` and are
 superseded by it; do not install them. `0.3.0` is built from the `0.3.0-rc.2`
-source, so an installation on either candidate upgrades to `0.9.4` with
-`helm upgrade` and `--version 0.9.4`, after stopping the workers as the 0.9.0
-paragraph below describes; read the 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0, 0.8.0, 0.7.0, 0.6.0,
+source, so an installation on either candidate upgrades to `0.9.5` with
+`helm upgrade` and `--version 0.9.5`, after stopping the workers as the 0.9.0
+paragraph below describes; read the 0.9.5, 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0, 0.8.0, 0.7.0, 0.6.0,
 0.5.0 and 0.4.0 notes below first.
 
 Charts `0.4.0-rc.1`, `0.4.0-rc.2`, `0.4.0-rc.3` and `0.4.0-rc.4` were release
 candidates for `0.4.0` and are superseded by it; do not install them, and
-upgrade an installation on any of them to `0.9.4` with `helm upgrade` and
-`--version 0.9.4`. First stop the workers as the 0.9.0 paragraph below
+upgrade an installation on any of them to `0.9.5` with `helm upgrade` and
+`--version 0.9.5`. First stop the workers as the 0.9.0 paragraph below
 describes. The upgrade needs no change to the values unless
 `contentSecurityPolicy.spaceFrameAncestors` fails the check the 0.8.0-rc.1
 paragraph below describes. `0.4.0` is built from the `0.4.0-rc.4` source, so
-from `0.4.0-rc.4` the upgrade brings only what the 0.9.4, 0.9.4-rc.2, 0.9.4-rc.1, 0.9.3, 0.9.3-rc.1, 0.9.2,
+from `0.4.0-rc.4` the upgrade brings only what the 0.9.5, 0.9.5-rc.1, 0.9.4, 0.9.4-rc.2, 0.9.4-rc.1, 0.9.3, 0.9.3-rc.1, 0.9.2,
 0.9.2-rc.1, 0.9.1, 0.9.1-rc.1, 0.9.0, 0.9.0-rc.2, 0.9.0-rc.1, 0.8.0, 0.8.0-rc.1, 0.7.0, 0.6.0 and
 0.5.0 paragraphs below describe. From `0.4.0-rc.1` or `0.4.0-rc.2`, read the
 0.4.0-rc.3 invitation note below before you run it; from `0.4.0-rc.3`, the
@@ -762,85 +768,116 @@ invitation switch keeps its value. From any candidate up to `0.4.0-rc.3`, rotate
 or purge the worker logs as the 0.4.0-rc.4 note below describes.
 
 Chart `0.5.0-rc.1` was the release candidate for `0.5.0` and is superseded by
-it; do not install it, and upgrade an installation on it to `0.9.4` with
-`helm upgrade` and `--version 0.9.4`, after stopping the workers as the 0.9.0
+it; do not install it, and upgrade an installation on it to `0.9.5` with
+`helm upgrade` and `--version 0.9.5`, after stopping the workers as the 0.9.0
 paragraph below describes. The upgrade runs no migration and needs no change to
 the values unless `contentSecurityPolicy.spaceFrameAncestors` fails the check
 the 0.8.0-rc.1 paragraph below describes; only the images change. `0.5.0` is
 built from the `0.5.0-rc.1` source plus the worklog and intake fixes of the
-0.5.0 paragraph below and the in-app release notes; read the 0.9.4, 0.9.3, 0.9.2, 0.9.1,
+0.5.0 paragraph below and the in-app release notes; read the 0.9.5, 0.9.4, 0.9.3, 0.9.2, 0.9.1,
 0.9.0, 0.8.0, 0.7.0, 0.6.0 and 0.5.0 paragraphs below first.
 
 Chart `0.6.0-rc.2` was the release candidate for `0.6.0` and is superseded by
-it; do not install it, and upgrade an installation on it to `0.9.4` with
-`helm upgrade` and `--version 0.9.4`, after stopping the workers as the 0.9.0
+it; do not install it, and upgrade an installation on it to `0.9.5` with
+`helm upgrade` and `--version 0.9.5`, after stopping the workers as the 0.9.0
 paragraph below describes. The upgrade runs no migration and needs no change to
 the values unless `contentSecurityPolicy.spaceFrameAncestors` fails the check
 the 0.8.0-rc.1 paragraph below describes; only the images change. `0.6.0` is
 built from the `0.6.0-rc.2` source plus the in-app release notes; no application
-code changes. There is no chart `0.6.0-rc.1`. Read the 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0,
+code changes. There is no chart `0.6.0-rc.1`. Read the 0.9.5, 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0,
 0.8.0 and 0.7.0 paragraphs below first.
 
 Charts `0.7.0-rc.1` and `0.7.0-rc.2` were the release candidates for `0.7.0` and
 are superseded by it; do not install them, and upgrade an installation on either
-of them to `0.9.4` with `helm upgrade` and `--version 0.9.4`, after stopping the
+of them to `0.9.5` with `helm upgrade` and `--version 0.9.5`, after stopping the
 workers as the 0.9.0 paragraph below describes. The upgrade runs no migration
 and needs no change to the values unless
 `contentSecurityPolicy.spaceFrameAncestors` fails the check the 0.8.0-rc.1
-paragraph below describes; only the images change. Read the 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0
+paragraph below describes; only the images change. Read the 0.9.5, 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0
 and 0.8.0 paragraphs below first. `0.7.0` is built from the `0.7.0-rc.2` source
 plus the editor focus fix the 0.7.0 paragraph below describes and the in-app
 release notes. From `0.7.0-rc.1`, read the live log note in the 0.7.0-rc.2
 paragraph below before or right after you run it.
 
 Chart `0.8.0-rc.1` was the release candidate for `0.8.0` and is superseded
-by it; do not install it, and upgrade an installation on it to `0.9.4` with
-`helm upgrade` and `--version 0.9.4`, after stopping the workers as the 0.9.0
+by it; do not install it, and upgrade an installation on it to `0.9.5` with
+`helm upgrade` and `--version 0.9.5`, after stopping the workers as the 0.9.0
 paragraph below describes. The upgrade needs no change to the values and runs
 no migration; only the images change. `0.8.0` is built from the
 `0.8.0-rc.1` source plus the Compose and Swarm embedding setting and the draft
 move fix the 0.8.0 paragraph below describes and the in-app release notes.
-Read the 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0 and 0.8.0 paragraphs below first.
+Read the 0.9.5, 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0 and 0.8.0 paragraphs below first.
 
 Charts `0.9.0-rc.1` and `0.9.0-rc.2` were the release candidates for `0.9.0`
 and are superseded by it; do not install them, and upgrade an installation on
-either of them to `0.9.4` with `helm upgrade` and `--version 0.9.4`. The
+either of them to `0.9.5` with `helm upgrade` and `--version 0.9.5`. The
 upgrade needs no change to the values and runs no migration, and the workers
 need not be stopped first: the candidates' workers already run
 `send_password_reset_email`. Only the images change. `0.9.0` is built from the
 `0.9.0-rc.2` source plus the in-app release notes; no application code
-changes. Read the 0.9.4, 0.9.3, 0.9.2 and 0.9.1 paragraphs below first.
+changes. Read the 0.9.5, 0.9.4, 0.9.3, 0.9.2 and 0.9.1 paragraphs below first.
 
 Chart `0.9.1-rc.1` was the release candidate for `0.9.1` and is superseded by
-it; do not install it, and upgrade an installation on it to `0.9.4` with
-`helm upgrade` and `--version 0.9.4`. The upgrade needs no change to the
+it; do not install it, and upgrade an installation on it to `0.9.5` with
+`helm upgrade` and `--version 0.9.5`. The upgrade needs no change to the
 values, runs no migration and needs no worker stop; only the images change.
 `0.9.1` is built from the `0.9.1-rc.1` source plus the sign-in fix the 0.9.1
-paragraph below describes and the in-app release notes. Read the 0.9.4, 0.9.3 and 0.9.2
+paragraph below describes and the in-app release notes. Read the 0.9.5, 0.9.4, 0.9.3 and 0.9.2
 paragraphs below first.
 
 Chart `0.9.2-rc.1` was the release candidate for `0.9.2` and is superseded by
-it; do not install it, and upgrade an installation on it to `0.9.4` with
-`helm upgrade` and `--version 0.9.4`. The upgrade needs no change to the
+it; do not install it, and upgrade an installation on it to `0.9.5` with
+`helm upgrade` and `--version 0.9.5`. The upgrade needs no change to the
 values, runs no migration and needs no worker stop; only the images change.
 `0.9.2` is built from the `0.9.2-rc.1` source plus the in-app release notes;
-no application code changes. Read the 0.9.4 and 0.9.3 paragraphs below first.
+no application code changes. Read the 0.9.5, 0.9.4 and 0.9.3 paragraphs below first.
 
 Chart `0.9.3-rc.1` was the release candidate for `0.9.3` and is superseded by
-it; do not install it, and upgrade an installation on it to `0.9.4` with
-`helm upgrade` and `--version 0.9.4`. The upgrade needs no change to the
+it; do not install it, and upgrade an installation on it to `0.9.5` with
+`helm upgrade` and `--version 0.9.5`. The upgrade needs no change to the
 values, runs no migration and needs no worker stop; only the images change.
 `0.9.3` is built from the `0.9.3-rc.1` source plus the in-app release notes;
-no application code changes. Read the 0.9.4 and 0.9.3 paragraphs below first.
+no application code changes. Read the 0.9.5, 0.9.4 and 0.9.3 paragraphs below first.
 
 Charts `0.9.4-rc.1` and `0.9.4-rc.2` were the release candidates for `0.9.4`
 and are superseded by it; do not install them, and upgrade an installation on
-either of them to `0.9.4` with `helm upgrade` and `--version 0.9.4`. The
+either of them to `0.9.5` with `helm upgrade` and `--version 0.9.5`. The
 upgrade needs no change to the values, runs no migration and needs no worker
 stop; only the images and the version change.
 `0.9.4` is built from the `0.9.4-rc.2` source plus the in-app release notes;
 no application code changes. From `0.9.4-rc.1`, the upgrade also brings the
-`web` save loop fix the 0.9.4-rc.2 paragraph below describes.
+`web` save loop fix the 0.9.4-rc.2 paragraph below describes. Read the 0.9.5
+paragraph below first.
+
+Chart `0.9.5-rc.1` was the release candidate for `0.9.5` and is superseded by
+it; do not install it, and upgrade an installation on it to `0.9.5` with
+`helm upgrade` and `--version 0.9.5`. The upgrade needs no change to the
+values, runs no migration and needs no worker stop; only the images and the
+version change. `0.9.5` is built from the `0.9.5-rc.1` source plus the in-app
+release notes; no application code changes.
+
+Release 0.9.5 adds no database or license migration compared with 0.9.4, and
+no background task. Its chart is that of 0.9.5-rc.1, whose templates, schema,
+values and Secrets are those of 0.9.4, so upgrade from 0.9.4 with
+`helm upgrade` and `--version 0.9.5` without stopping the workers and without
+changing the values; the ConfigMaps stay the same. Every release rebuilds all
+its images, so every image digest changes. Compared with 0.9.4, the images
+carry what the 0.9.5-rc.1 paragraph below describes; compared with
+0.9.5-rc.1, the chart and the application code are unchanged. A Compose
+upgrade test of a populated installation from 0.9.4 to 0.9.5-rc.1 passed:
+after a page nested too deeply and a page over the size limit were closed by
+the live server, the limit banner showed from the close itself and no save
+request was sent in 120 seconds, and after a successful Ctrl+S the saving
+notice replaced the banner and stayed while the autosave ran. The same test
+found one limitation: after such a close, the browser reconnects to the live
+server when the network comes back; the live server stores the page again,
+the API refuses it once and the live server closes it again, hiding the limit
+banner for about ten seconds. The browser sends no save request and nothing
+loops. The [release notes](../releases/hangar-v0.9.5.md) describe it. From a
+release older than 0.9.4, including 0.9.4-rc.1 and 0.9.4-rc.2, read the 0.9.4
+paragraph below first. Rolling back to 0.9.4 needs no schema change, no queue
+drain and no change to the values; [Release identity](#release-identity)
+describes it.
 
 Release 0.9.5-rc.1 adds no database or license migration compared with
 0.9.4, and no background task. Its chart's templates, schema, values and
@@ -856,8 +893,9 @@ page, the notice "Changes are being saved. Reload the page to resume live
 collaboration." shows while the 30-second autosave runs. Live collaboration on
 that page stays off until it is reloaded. The `web`, `admin` and `space` front
 ends are built with Vite 8.2.6, and the `live` image carries semver 7.8.6;
-the [release notes](../releases/hangar-v0.9.5-rc.1.md) explain why the
-releases they replace never affected a running deployment. The `api` and `proxy` code is
+the [0.9.5 release notes](../releases/hangar-v0.9.5.md) explain why the
+releases they replace never affected a running deployment, and describe the
+save behaviour as released. The `api` and `proxy` code is
 unchanged, and the all-in-one image bundles the others. From a release older
 than 0.9.4, including 0.9.4-rc.1 and 0.9.4-rc.2, read the 0.9.4 paragraph
 below first. Rolling back to 0.9.4 needs no schema change, no queue drain and

@@ -7,15 +7,13 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.9.4` (`appVersion: v0.9.4`). Release candidate
-`0.9.5-rc.1` is also published; Helm installs it only when you name its
-version. The release candidates `0.9.4-rc.1` and `0.9.4-rc.2` are superseded
-by `0.9.4`, and so are the
-release candidates `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
+The latest stable chart is `0.9.5` (`appVersion: v0.9.5`). The release
+candidate `0.9.5-rc.1` is superseded by it, and so are the release candidates
+`0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
 `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
 `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
 `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do
-not install those, and upgrade an installation on any of them to `0.9.4`.
+not install those, and upgrade an installation on any of them to `0.9.5`.
 There is no chart `0.6.0-rc.1`: that publication stopped before the chart was
 pushed because its `live` image does not start, so do not deploy its images. The chart's evaluation profile is live-qualified on AMD64. The
 chart is qualified for evaluation only and is not yet supported for production. Release packaging stages these versions and immutable
@@ -45,7 +43,7 @@ Inspect the published chart without registry credentials:
 
 ```bash
 helm show chart oci://ghcr.io/szymczag/charts/hangar \
-  --version 0.9.4
+  --version 0.9.5
 ```
 
 Do not use `0.1.0-rc.1`, `0.1.0-rc.2`, `0.1.0-rc.20`, `0.1.0-rc.24`,
@@ -58,21 +56,26 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.4`, or name `0.9.5-rc.1` to test the release candidate. The
-candidate adds no migration and no background task, and its templates, schema,
-values and Secrets are those of `0.9.4`, so upgrade to it from `0.9.4` with
-`helm upgrade` and `--version 0.9.5-rc.1` without stopping the workers and
-without changing the values; only the images and the version change. Of the
+Use `0.9.5`. Compared with `0.9.4`, it adds no migration and no background
+task, and its templates, schema, values and Secrets are those of `0.9.4`, so
+upgrade to it from `0.9.4` or `0.9.5-rc.1` with `helm upgrade` and
+`--version 0.9.5` without stopping the workers and without changing the
+values; only the images and the version change. Compared with `0.9.5-rc.1`,
+the chart and the application code are unchanged. Of the
 application code, only `web` changes: after the live server closes a page as
 too large or nested too deeply, it makes no automatic save attempt and shows
 the limit banner when the server closes the page, and once Ctrl+S (Cmd+S on
 macOS) saves the reduced page it shows that changes are being saved while the
 30-second autosave runs; live collaboration on that page stays off until it is
-reloaded. The front ends are built with Vite 8.2.6 and `live` carries semver
+reloaded, except that the browser reconnects when the network comes back, and
+the live server then closes the page again after one refused store, hiding the
+limit banner for about ten seconds. A Compose upgrade test of a populated
+installation from `0.9.4` to `0.9.5-rc.1` passed. The front ends are built with Vite 8.2.6 and `live` carries semver
 7.8.6; neither the Vite nor the semver release they replace affected a running
-deployment. Rolling back
-from `0.9.5-rc.1` to `0.9.4` needs no schema change, no queue drain and no
+deployment. `0.9.4` is the previous stable release and the supported rollback target;
+rolling back from `0.9.5` to it needs no schema change, no queue drain and no
 change to the values: run `helm upgrade` with `--version 0.9.4`.
+`0.9.5-rc.1` is not a rollback target.
 `0.9.4` compared with `0.9.3` adds no migration and no background
 task, so upgrade to it from `0.9.3`, `0.9.4-rc.1` or `0.9.4-rc.2` without
 stopping the workers. Its chart adds
@@ -101,7 +104,7 @@ upgrading from either candidate changes only the images and the version; the
 values need no change. A Compose upgrade
 test of a populated installation from `0.9.3` to `0.9.4-rc.1` passed, and so
 did one from `0.9.4-rc.1` to `0.9.4-rc.2`, in which the save loop was gone.
-`0.9.3` is the previous stable release and the supported rollback target;
+`0.9.3` is the stable release before it and a supported rollback target;
 rolling back from `0.9.4` to it needs no schema change and no queue drain.
 If your values set
 `application.unboundImageSweep` or `application.issueExportRateLimit`, remove

@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.5-rc.1",
+  version: "0.9.5",
   highlights: [
     "Vite and semver are updated to releases that fix two advisories.",
     "After a limit close, the page editor waits for Ctrl+S to save.",
