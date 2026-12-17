@@ -6,7 +6,7 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.4-rc.1`. It is a release candidate for `0.9.4`;
+The current release is `0.9.4-rc.2`. It is a release candidate for `0.9.4`;
 the current stable Hangar release for Docker Compose, Docker Swarm and the
 all-in-one image remains `0.9.3`. Helm installs a release candidate only when
 you name its version. On Kubernetes, both are qualified for evaluation on AMD64
@@ -64,7 +64,7 @@ names the same versions and rollback targets. Each guide renders the chart with
 
 ## Compatibility
 
-The `0.9.4-rc.1` qualification boundary is:
+The `0.9.4-rc.2` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -405,7 +405,8 @@ so after a rollback the older scheduler still sends `delete_unbound_images`
 every day at 04:30 UTC, and an older worker discards it and logs that it did.
 This is harmless, and it stops after the next upgrade.
 
-`0.9.4-rc.1` adds no background task and changes no task's arguments, so the
+`0.9.4-rc.2`, like `0.9.4-rc.1`, adds no background task and changes no
+task's arguments, so the
 workers need not be stopped for an upgrade from `0.9.3`, and the queue need not
 be drained before a rollback to `0.9.3`.
 
@@ -415,10 +416,10 @@ The product, chart, and Git identifiers are deliberately different:
 
 | Identifier         | Current value                               |
 | ------------------ | ------------------------------------------- |
-| Product version    | `v0.9.4-rc.1`                               |
-| Helm chart version | `0.9.4-rc.1`                                |
-| Git tag            | `hangar-v0.9.4-rc.1`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.4-rc.1` |
+| Product version    | `v0.9.4-rc.2`                               |
+| Helm chart version | `0.9.4-rc.2`                                |
+| Git tag            | `hangar-v0.9.4-rc.2`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.4-rc.2` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -453,9 +454,14 @@ The `0.9.2` release candidate, `0.9.2-rc.1`, is superseded by `0.9.2` and is
 not a rollback target.
 The `0.9.3` release candidate, `0.9.3-rc.1`, is superseded by `0.9.3` and is
 not a rollback target.
+The first `0.9.4` release candidate, `0.9.4-rc.1`, is superseded by
+`0.9.4-rc.2` and is not a rollback target: its web app re-sends a page that
+the live server closed as too large or nested too deeply, without pause, and
+shows no limit banner. Upgrade an installation on it to `0.9.4-rc.2` with
+`helm upgrade` and `--version 0.9.4-rc.2`; only the images change.
 `0.9.3` is the current stable release and the supported rollback target for
 this one; rolling back to it needs no schema change, no worker stop and no
-queue drain, because `0.9.4-rc.1` adds and changes no background task. The
+queue drain, because `0.9.4-rc.2` adds and changes no background task. The
 images change, and the chart drops `application.unboundImageSweep` and
 `application.issueExportRateLimit`. If your values set
 `application.unboundImageSweep` or `application.issueExportRateLimit`, remove
@@ -467,10 +473,12 @@ brings back JSON request bodies, form and multipart JSON values, filters,
 import configurations, provider responses, ID tokens and security-key
 responses decoded without a nesting limit, so deeply nested JSON can again
 crash an API worker process; JSON parse errors that quote the decoder's
-message; rate settings with any count; and page saves without a nesting limit.
+message; rate settings with any count; page saves without a nesting limit;
+and the web app's fallback save that re-sends a page the live server closed as
+too large, about once a second, with no size limit banner.
 Rolling back further, to `0.9.2`, needs no schema change either. Every chart
-before `0.9.4-rc.1` refuses the two new values, so remove them first for this
-and every older target. An all-in-one
+before `0.9.4-rc.1` refuses the two new values, so if your values set them,
+remove them first for this and every older target. An all-in-one
 installation that follows the `stable` tag has to name `v0.9.2` to roll back
 that far, because `stable` points to `0.9.3`. The images change, and
 the chart drops `evaluation-postgresql.args`, so the evaluation PostgreSQL
@@ -666,7 +674,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.4-rc.1` notes](../releases/hangar-v0.9.4-rc.1.md) — review
+- [Release `v0.9.4-rc.2` notes](../releases/hangar-v0.9.4-rc.2.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -698,12 +706,14 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.3`, tag `hangar-v0.9.3`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.3`, which is also the current stable
-release and the rollback target. The stable release before it is `0.9.2`, tag
-`hangar-v0.9.2`, and chart `ghcr.io/szymczag/charts/hangar:0.9.2`. The `0.9.3`
-release candidate, `0.9.3-rc.1`, is superseded by `0.9.3` and is not a
-rollback target. Anybody still on rc.62 with
+The previous release is `0.9.4-rc.1`, tag `hangar-v0.9.4-rc.1`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.4-rc.1`, the first release candidate for
+`0.9.4`, which `0.9.4-rc.2` supersedes and which is not a rollback target. The
+current stable release and the rollback target is `0.9.3`, tag
+`hangar-v0.9.3`, and chart `ghcr.io/szymczag/charts/hangar:0.9.3`. The stable
+release before it is `0.9.2`, tag `hangar-v0.9.2`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.2`. The `0.9.3` release candidate,
+`0.9.3-rc.1`, is superseded by `0.9.3` and is not a rollback target. Anybody still on rc.62 with
 calendar capacity enabled should leave it immediately: every Google request fails
 on that release.
 
@@ -809,6 +819,20 @@ values, runs no migration and needs no worker stop; only the images change.
 `0.9.3` is built from the `0.9.3-rc.1` source plus the in-app release notes;
 no application code changes.
 
+Release 0.9.4-rc.2 replaces 0.9.4-rc.1 and changes only the `web` code: after
+the live server closes a page as too large or nested too deeply, the web app no
+longer re-sends it in a loop, shows the limit banner, and saves again only on
+Ctrl+S; its fallback save stops on a refusal the API will repeat and backs off
+on other failures. The chart, its values and the `api`, `live`, `space`,
+`admin` and `proxy` code are those of 0.9.4-rc.1, so upgrade an installation on
+0.9.4-rc.1 with `helm upgrade` and `--version 0.9.4-rc.2`: only the images
+change, and the ConfigMap checksum stays the same. From 0.9.3, the upgrade
+brings everything the 0.9.4-rc.1 paragraph below describes, with
+`--version 0.9.4-rc.2`. The
+[release notes](../releases/hangar-v0.9.4-rc.2.md) describe the save
+behaviour. Rolling back to 0.9.3 works as the 0.9.4-rc.1 paragraph below
+describes; 0.9.4-rc.1 is not a rollback target.
+
 Release 0.9.4-rc.1 adds no database or license migration compared with 0.9.3.
 The chart adds two values to the API ConfigMap: `application.unboundImageSweep`
 renders `UNBOUND_IMAGE_SWEEP` (`"off"`, `dry-run` or `"on"`, default `dry-run`)
@@ -824,7 +848,8 @@ naming the setting; `helm upgrade` refuses such a value in your values before
 anything changes. The release adds no background task, so upgrade from 0.9.3
 with `helm upgrade` and `--version 0.9.4-rc.1` without stopping the workers;
 Helm does not select a release candidate otherwise. No change to the values is
-required. Every release rebuilds all its images, so every image digest
+required unless a rate in them has a count above 999999. Every release
+rebuilds all its images, so every image digest
 changes. Of the application code, `api`, `web` and `live` change, and the
 all-in-one image bundles them. The `api` image refuses JSON nested deeper than
 256 levels before parsing it: a request body with 400 (`json_too_deep`), a

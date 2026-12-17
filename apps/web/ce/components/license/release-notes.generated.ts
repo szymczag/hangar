@@ -11,9 +11,10 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.4-rc.1",
+  version: "0.9.4-rc.2",
   highlights: [
     "Deeply nested JSON is refused before it is parsed.",
+    "A page the server stops syncing is no longer sent again in a loop.",
     "Every rate limit takes a count from 1 to 999999.",
     "The Helm chart can set the unbound-image sweep and the export rate limit.",
   ],

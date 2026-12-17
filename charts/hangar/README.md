@@ -8,9 +8,10 @@ oci://ghcr.io/szymczag/charts/hangar
 ```
 
 The latest stable chart is `0.9.3` (`appVersion: v0.9.3`). Release candidate
-`0.9.4-rc.1` is also published; Helm installs it only when you name its
-version. The release candidate `0.9.3-rc.1` is superseded by `0.9.3`, and so
-are the release candidates
+`0.9.4-rc.2` is also published; Helm installs it only when you name its
+version. It supersedes the release candidate `0.9.4-rc.1`; do not install
+that, and upgrade an installation on it to `0.9.4-rc.2`. The release candidate
+`0.9.3-rc.1` is superseded by `0.9.3`, and so are the release candidates
 `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
 `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
 `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
@@ -58,7 +59,12 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.3`, or name `0.9.4-rc.1` to test the release candidate. The
+Use `0.9.3`, or name `0.9.4-rc.2` to test the release candidate. Its chart
+and its `api`, `live`, `space`, `admin` and `proxy` code are those of
+`0.9.4-rc.1`; only its `web` image changes: after the live server closes a
+page as too large or nested too deeply, the web app no longer re-sends the page
+in a loop, shows the limit banner and saves again only on Ctrl+S. Upgrading
+from `0.9.4-rc.1` changes only the images. Compared with `0.9.3`, the
 candidate adds no migration and no background task, so upgrade to it from
 `0.9.3` without stopping the workers. Its chart adds
 `application.unboundImageSweep` (`UNBOUND_IMAGE_SWEEP`: `"off"`, `dry-run` or
@@ -74,7 +80,7 @@ field. It bounds the nesting of filters, import configurations and identity
 provider responses the same way, and of ID tokens and security-key responses
 at 32 levels, and returns fixed text for JSON parse errors; `live`
 and `web` report a page save refused as nested too deeply. The `space`,
-`admin` and `proxy` code is unchanged. Rolling back from `0.9.4-rc.1` to
+`admin` and `proxy` code is unchanged. Rolling back from `0.9.4-rc.2` to
 `0.9.3` needs no schema change and no queue drain. If your values set
 `application.unboundImageSweep` or `application.issueExportRateLimit`, remove
 them first, because the `0.9.3` chart's schema refuses keys it does not know;
