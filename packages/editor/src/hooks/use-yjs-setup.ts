@@ -56,6 +56,9 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
   // whether the server has closed the document for good.
   const forcedCloseReasonRef = useRef<string | undefined>(undefined);
   const serverClosedRef = useRef(false);
+  // Set while this hook holds the provider paused after a close: the close
+  // that pausing causes repeats that close and must not replace its stage.
+  const pausedRef = useRef(false);
   const isDisposedRef = useRef(false);
   const stageRef = useRef<CollabStage>({ kind: "initial" });
   const lastReconnectTimeRef = useRef(0);
@@ -68,6 +71,7 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
     forcedCloseSignalRef.current = false;
     forcedCloseReasonRef.current = undefined;
     serverClosedRef.current = false;
+    pausedRef.current = false;
     stageRef.current = { kind: "initial" };
 
     const provider = new HocuspocusProvider({
@@ -118,6 +122,7 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
     });
 
     const pauseProvider = () => {
+      pausedRef.current = true;
       const wsProvider = provider.configuration.websocketProvider;
       if (wsProvider) {
         try {
@@ -157,7 +162,8 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
     };
 
     const handleClose = (closeEvent: { event?: { code?: number; reason?: string } }) => {
-      if (isDisposedRef.current) return;
+      // The stage of the close that paused the provider stands until it reconnects.
+      if (isDisposedRef.current || pausedRef.current) return;
 
       const closeCode = closeEvent.event?.code;
       const wsProvider = provider.configuration.websocketProvider;
@@ -247,6 +253,7 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
           lastReconnectTimeRef.current = now;
 
           // Re-enable connection on tab focus (even if manually disconnected before sleep)
+          pausedRef.current = false;
           wsProvider.shouldConnect = true;
 
           // Reset retry count for fresh reconnection attempt
@@ -269,6 +276,7 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
 
       const wsProvider = provider.configuration.websocketProvider;
       if (wsProvider) {
+        pausedRef.current = false;
         wsProvider.shouldConnect = true;
         wsProvider.disconnect();
         wsProvider.connect();

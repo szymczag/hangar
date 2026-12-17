@@ -135,6 +135,8 @@ export const usePageFallback = (args: TArgs) => {
   // the user cannot edit is never saved from here.
   const canEdit = page.isContentEditable === true;
   const canFallBack = canEdit && hasConnectionFailed && (!closedByServer || resumedAfterClose);
+  // The autosave runs after a refusing close: the saving notice shows exactly then.
+  const savingAfterClose = canFallBack && closedByServer;
 
   // The latest values, read when an attempt runs, so a re-render never starts one.
   // Updated after each commit, before the effects below read it.
@@ -325,6 +327,6 @@ export const usePageFallback = (args: TArgs) => {
     saveWarning,
     // The refusing close no longer applies: show the saving notice, not its limit.
     resumedAfterClose,
-    isSavingAfterClose: resumedAfterClose && saveLimit === null,
+    isSavingAfterClose: savingAfterClose && saveLimit === null,
   };
 };

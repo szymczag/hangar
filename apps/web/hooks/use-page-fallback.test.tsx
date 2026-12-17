@@ -42,7 +42,7 @@ const SYNCED = { stage: { kind: "synced" }, isServerSynced: true, isServerDiscon
 const apiError = (status: number, data: unknown = {}) =>
   Object.assign(new Error("refused"), { response: { status, data } });
 
-type THookProps = { collaborationState: CollaborationState; nextPage?: { id: string } };
+type THookProps = { collaborationState: CollaborationState; nextPage?: { id?: string; isContentEditable?: boolean } };
 
 const setup = (state: CollaborationState, outcome: () => Promise<void>, editable = true) => {
   const page = { id: "page-1", name: "Page", description_html: "<p>a</p>", isContentEditable: editable };
@@ -295,12 +295,11 @@ describe("usePageFallback on Ctrl+S", () => {
 
 describe("usePageFallback after a limit close and a successful Ctrl+S", () => {
   const resume = async (outcome: { refuse: Error | null }) => {
-    const ctx = setup(closedFor("document_too_deep"), () =>
-      outcome.refuse ? Promise.reject(outcome.refuse) : Promise.resolve()
-    );
+    const state = closedFor("document_too_deep");
+    const ctx = setup(state, () => (outcome.refuse ? Promise.reject(outcome.refuse) : Promise.resolve()));
     await pressCtrlS();
     expect(ctx.updatePageDescription).toHaveBeenCalledTimes(1);
-    return ctx;
+    return { ...ctx, state };
   };
 
   it("resumes the 30 s autosave without an extra save", async () => {
@@ -348,6 +347,43 @@ describe("usePageFallback after a limit close and a successful Ctrl+S", () => {
     expect(fallback.getPageLimit(state, hook.result.current.saveLimit, hook.result.current.resumedAfterClose)).toBe(
       "json_too_deep"
     );
+  });
+
+  it("shows the saving notice after a refused Ctrl+S and a successful one, while the autosave runs", async () => {
+    const outcome = { refuse: apiError(400, { error_code: "json_too_deep" }) as Error | null };
+    const state = closedFor("document_too_deep");
+    const { hook, updatePageDescription } = setup(state, () =>
+      outcome.refuse ? Promise.reject(outcome.refuse) : Promise.resolve()
+    );
+    await pressCtrlS();
+    expect(hook.result.current.saveLimit).toBe("json_too_deep");
+    expect(hook.result.current.isSavingAfterClose).toBe(false);
+
+    outcome.refuse = null;
+    await pressCtrlS();
+    // The editor re-renders with the same close.
+    hook.rerender({ collaborationState: state });
+    expect(updatePageDescription).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.isSavingAfterClose).toBe(true);
+    expect(
+      fallback.getPageLimit(state, hook.result.current.saveLimit, hook.result.current.resumedAfterClose)
+    ).toBeNull();
+
+    await wait(30_000);
+    expect(updatePageDescription).toHaveBeenCalledTimes(3);
+    expect(hook.result.current.isSavingAfterClose).toBe(true);
+  });
+
+  it("hides the saving notice when the autosave stops because the page became read-only", async () => {
+    const outcome = { refuse: null as Error | null };
+    const { hook, updatePageDescription, state } = await resume(outcome);
+    expect(hook.result.current.isSavingAfterClose).toBe(true);
+
+    hook.rerender({ collaborationState: state, nextPage: { isContentEditable: false } });
+    await wait(60_000);
+
+    expect(hook.result.current.isSavingAfterClose).toBe(false);
+    expect(updatePageDescription).toHaveBeenCalledTimes(1);
   });
 
   it("ends with the close it applied to", async () => {
