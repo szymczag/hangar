@@ -136,7 +136,10 @@ export const WorkspaceAuthWrapper = observer(function WorkspaceAuthWrapper(props
   };
 
   // if list of workspaces are not there then we have to render the spinner
-  if (isParentLoading || allWorkspaces === undefined || loader) {
+  // Fork (see FORK.md row 252): the member information loads behind the open
+  // workspace when it is fetched again (reconnecting refetches it); replacing
+  // the workspace with the spinner then would unmount the open page.
+  if (isParentLoading || allWorkspaces === undefined || (loader && !currentWorkspaceInfo)) {
     return (
       <div className="grid h-full place-items-center rounded-lg border border-subtle p-4">
         <div className="flex flex-col items-center gap-3 text-center">
