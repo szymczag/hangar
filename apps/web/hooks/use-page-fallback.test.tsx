@@ -42,8 +42,10 @@ const SYNCED = { stage: { kind: "synced" }, isServerSynced: true, isServerDiscon
 const apiError = (status: number, data: unknown = {}) =>
   Object.assign(new Error("refused"), { response: { status, data } });
 
-const setup = (state: CollaborationState, outcome: () => Promise<void>) => {
-  const page = { id: "page-1", name: "Page", description_html: "<p>a</p>" };
+type THookProps = { collaborationState: CollaborationState; nextPage?: { id: string } };
+
+const setup = (state: CollaborationState, outcome: () => Promise<void>, editable = true) => {
+  const page = { id: "page-1", name: "Page", description_html: "<p>a</p>", isContentEditable: editable };
   // As the page store does: optimistic update, then roll back on failure.
   const updatePageDescription = vi.fn(async (document: { description_html: string }) => {
     const previous = page.description_html;
@@ -63,16 +65,16 @@ const setup = (state: CollaborationState, outcome: () => Promise<void>) => {
   };
   const fetchPageDescription = vi.fn(async () => new ArrayBuffer(0));
   const hook = renderHook(
-    ({ collaborationState }) =>
+    ({ collaborationState, nextPage }: THookProps) =>
       usePageFallback({
         editorRef: { current: editor } as never,
         fetchPageDescription,
         collaborationState,
         // New function identities on every render, as the page passes them.
         updatePageDescription: (document) => updatePageDescription(document),
-        page: page as never,
+        page: (nextPage ? { ...page, ...nextPage } : page) as never,
       }),
-    { initialProps: { collaborationState: state } }
+    { initialProps: { collaborationState: state } as THookProps }
   );
   return { hook, updatePageDescription, fetchPageDescription };
 };
@@ -363,6 +365,168 @@ describe("usePageFallback after a limit close and a successful Ctrl+S", () => {
 
   it("shows the limit before any save succeeds", () => {
     expect(fallback.getPageLimit(closedFor("document_too_large"), null, false)).toBe("content_too_large");
+  });
+});
+
+describe("usePageFallback when live sync comes back", () => {
+  it("clears the warning after five transient failures, without a request", async () => {
+    const { hook, updatePageDescription } = setup(LOST, () => Promise.reject(apiError(503)));
+    await wait(31_000);
+    expect(updatePageDescription).toHaveBeenCalledTimes(5);
+    expect(hook.result.current.saveWarning).toBe("not_saving");
+
+    hook.rerender({ collaborationState: SYNCED });
+    await wait(10 * 60_000);
+
+    expect(hook.result.current.saveWarning).toBeNull();
+    expect(updatePageDescription).toHaveBeenCalledTimes(5);
+  });
+
+  it.each([
+    ["403", apiError(403), "saveWarning"],
+    ["401", apiError(401), "saveWarning"],
+    ["413", apiError(413), "saveLimit"],
+  ] as const)("clears the banner a %s stop set", async (_label, error, field) => {
+    const { hook } = setup(LOST, () => Promise.reject(error));
+    await wait(0);
+    expect(hook.result.current[field]).not.toBeNull();
+
+    hook.rerender({ collaborationState: SYNCED });
+
+    expect(hook.result.current[field]).toBeNull();
+  });
+
+  it("after live sync is back, starts the next loss without the stop or the old failures", async () => {
+    let fail = true;
+    const { hook, updatePageDescription } = setup(LOST, () =>
+      fail ? Promise.reject(apiError(503)) : Promise.resolve()
+    );
+    await wait(31_000);
+    hook.rerender({ collaborationState: SYNCED });
+    await wait(0);
+
+    hook.rerender({ collaborationState: { ...LOST, stage: { ...LOST.stage } } as CollaborationState });
+    await wait(0);
+    expect(updatePageDescription).toHaveBeenCalledTimes(6);
+    // One failure in the new episode: retrying, no warning yet.
+    expect(hook.result.current.saveWarning).toBeNull();
+    fail = false;
+    await wait(2_000);
+    expect(updatePageDescription).toHaveBeenCalledTimes(7);
+  });
+
+  it("counts failures across repeated losses of the connection", async () => {
+    let fail = true;
+    const { hook, updatePageDescription } = setup(LOST, () =>
+      fail ? Promise.reject(apiError(503)) : Promise.resolve()
+    );
+    const RECONNECTING = {
+      stage: { kind: "reconnecting", attempt: 1 },
+      isServerSynced: false,
+      isServerDisconnected: false,
+    } as CollaborationState;
+    const cycle = async () => {
+      // A tab focus tries the socket again, which fails again within a second.
+      hook.rerender({ collaborationState: RECONNECTING });
+      hook.rerender({ collaborationState: { ...LOST, stage: { ...LOST.stage } } as CollaborationState });
+      await wait(1_000);
+    };
+
+    await wait(1_000);
+    await cycle();
+    await cycle();
+    await cycle();
+    expect(updatePageDescription).toHaveBeenCalledTimes(4);
+    expect(hook.result.current.saveWarning).toBeNull();
+    await cycle();
+    expect(updatePageDescription).toHaveBeenCalledTimes(5);
+    expect(hook.result.current.saveWarning).toBe("not_saving");
+    // A new loss alone does not clear it.
+    await cycle();
+    expect(hook.result.current.saveWarning).toBe("not_saving");
+
+    // A success clears it.
+    fail = false;
+    await cycle();
+    expect(hook.result.current.saveWarning).toBeNull();
+  });
+
+  it("clears the accumulated warning when live sync is back", async () => {
+    const { hook } = setup(LOST, () => Promise.reject(apiError(503)));
+    await wait(31_000);
+    expect(hook.result.current.saveWarning).toBe("not_saving");
+
+    hook.rerender({ collaborationState: SYNCED });
+    expect(hook.result.current.saveWarning).toBeNull();
+
+    // The count starts over after live sync: one failure shows nothing.
+    hook.rerender({ collaborationState: { ...LOST, stage: { ...LOST.stage } } as CollaborationState });
+    await wait(0);
+    expect(hook.result.current.saveWarning).toBeNull();
+  });
+
+  it("clears the banners when the page changes", async () => {
+    const { hook } = setup(LOST, () => Promise.reject(apiError(403)));
+    await wait(0);
+    expect(hook.result.current.saveWarning).toBe("not_saving");
+
+    hook.rerender({ collaborationState: LOST, nextPage: { id: "page-2" } });
+    expect(hook.result.current.saveWarning).toBeNull();
+  });
+
+  it("keeps the limit of a refusing close: that close does not reconnect", () => {
+    expect(fallback.getPageLimit(closedFor("document_too_deep"), null, false)).toBe("json_too_deep");
+  });
+
+  it("does not skip the first attempt of a later loss after a resume", async () => {
+    const closed = closedFor("document_too_deep");
+    const { hook, updatePageDescription } = setup(closed, () => Promise.resolve());
+    // The save succeeds and the stage changes before the resume renders: the
+    // skip it set must not survive the stage change.
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true }));
+      await vi.advanceTimersByTimeAsync(600);
+      hook.rerender({ collaborationState: SYNCED });
+    });
+    expect(updatePageDescription).toHaveBeenCalledTimes(1);
+
+    hook.rerender({ collaborationState: { ...LOST, stage: { ...LOST.stage } } as CollaborationState });
+    await wait(0);
+
+    expect(updatePageDescription).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("usePageFallback on a page the user cannot edit", () => {
+  it.each([
+    ["a read-only role or guest", LOST],
+    ["a locked or archived page", LOST],
+    ["a resumed limit close", closedFor("document_too_deep")],
+  ])("sends nothing for %s, also on Ctrl+S", async (_label, state) => {
+    // isContentEditable is false for a viewer or guest and for a locked or archived page.
+    const { hook, updatePageDescription, fetchPageDescription } = setup(state, () => Promise.resolve(), false);
+
+    await wait(10 * 60_000);
+    await pressCtrlS();
+    hook.rerender({ collaborationState: SYNCED });
+    hook.rerender({ collaborationState: { ...LOST, stage: { ...LOST.stage } } as CollaborationState });
+    await wait(5 * 60_000);
+
+    expect(fetchPageDescription).not.toHaveBeenCalled();
+    expect(updatePageDescription).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["locked", { error_code: 4701, error_message: "PAGE_LOCKED" }],
+    ["archived", { error_code: 4702, error_message: "PAGE_ARCHIVED" }],
+  ])("stops silently on a %s refusal that races the page state", async (_label, data) => {
+    const { hook, updatePageDescription } = setup(LOST, () => Promise.reject(apiError(400, data)));
+
+    await wait(10 * 60_000);
+
+    expect(updatePageDescription).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.saveWarning).toBeNull();
+    expect(hook.result.current.saveLimit).toBeNull();
   });
 });
 
