@@ -366,6 +366,76 @@ describe("usePageFallback after a limit close and a successful Ctrl+S", () => {
   });
 });
 
+describe("usePageFallback when live sync comes back", () => {
+  it("clears the warning after five transient failures, without a request", async () => {
+    const { hook, updatePageDescription } = setup(LOST, () => Promise.reject(apiError(503)));
+    await wait(31_000);
+    expect(updatePageDescription).toHaveBeenCalledTimes(5);
+    expect(hook.result.current.saveWarning).toBe("not_saving");
+
+    hook.rerender({ collaborationState: SYNCED });
+    await wait(10 * 60_000);
+
+    expect(hook.result.current.saveWarning).toBeNull();
+    expect(updatePageDescription).toHaveBeenCalledTimes(5);
+  });
+
+  it.each([
+    ["403", apiError(403), "saveWarning"],
+    ["401", apiError(401), "saveWarning"],
+    ["413", apiError(413), "saveLimit"],
+  ] as const)("clears the banner a %s stop set", async (_label, error, field) => {
+    const { hook } = setup(LOST, () => Promise.reject(error));
+    await wait(0);
+    expect(hook.result.current[field]).not.toBeNull();
+
+    hook.rerender({ collaborationState: SYNCED });
+
+    expect(hook.result.current[field]).toBeNull();
+  });
+
+  it("starts the next loss of the connection without the stop or the old failures", async () => {
+    let fail = true;
+    const { hook, updatePageDescription } = setup(LOST, () =>
+      fail ? Promise.reject(apiError(503)) : Promise.resolve()
+    );
+    await wait(31_000);
+    hook.rerender({ collaborationState: SYNCED });
+    await wait(0);
+
+    hook.rerender({ collaborationState: { ...LOST, stage: { ...LOST.stage } } as CollaborationState });
+    await wait(0);
+    expect(updatePageDescription).toHaveBeenCalledTimes(6);
+    // One failure in the new episode: retrying, no warning yet.
+    expect(hook.result.current.saveWarning).toBeNull();
+    fail = false;
+    await wait(2_000);
+    expect(updatePageDescription).toHaveBeenCalledTimes(7);
+  });
+
+  it("keeps the limit of a refusing close: that close does not reconnect", () => {
+    expect(fallback.getPageLimit(closedFor("document_too_deep"), null, false)).toBe("json_too_deep");
+  });
+
+  it("does not skip the first attempt of a later loss after a resume", async () => {
+    const closed = closedFor("document_too_deep");
+    const { hook, updatePageDescription } = setup(closed, () => Promise.resolve());
+    // The save succeeds and the stage changes before the resume renders: the
+    // skip it set must not survive the stage change.
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true }));
+      await vi.advanceTimersByTimeAsync(600);
+      hook.rerender({ collaborationState: SYNCED });
+    });
+    expect(updatePageDescription).toHaveBeenCalledTimes(1);
+
+    hook.rerender({ collaborationState: { ...LOST, stage: { ...LOST.stage } } as CollaborationState });
+    await wait(0);
+
+    expect(updatePageDescription).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("page limit banners", () => {
   it.each([
     ["document_too_large", "content_too_large"],
