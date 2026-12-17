@@ -6,10 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.4`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
-release.
+The current release is `0.9.5-rc.1`. It is a release candidate for `0.9.5`;
+the current stable Hangar release for Docker Compose, Docker Swarm and the
+all-in-one image remains `0.9.4`. Helm installs a release candidate only when
+you name its version. On Kubernetes, both are qualified for evaluation on AMD64
+clusters only and are not yet a supported production release.
 
 > [!IMPORTANT]
 > Do not use the upstream Plane `plane-ce` chart for Hangar. It does not contain
@@ -63,7 +64,7 @@ names the same versions and rollback targets. Each guide renders the chart with
 
 ## Compatibility
 
-The `0.9.4` qualification boundary is:
+The `0.9.5-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -409,16 +410,20 @@ task and changes no task's arguments, so the
 workers need not be stopped for an upgrade from `0.9.3`, and the queue need not
 be drained before a rollback to `0.9.3`.
 
+`0.9.5-rc.1` adds no background task and changes no task's arguments, so the
+workers need not be stopped for an upgrade from `0.9.4`, and the queue need not
+be drained before a rollback to `0.9.4`.
+
 ## Release identity
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                          |
-| ------------------ | -------------------------------------- |
-| Product version    | `v0.9.4`                               |
-| Helm chart version | `0.9.4`                                |
-| Git tag            | `hangar-v0.9.4`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.4` |
+| Identifier         | Current value                               |
+| ------------------ | ------------------------------------------- |
+| Product version    | `v0.9.5-rc.1`                               |
+| Helm chart version | `0.9.5-rc.1`                                |
+| Git tag            | `hangar-v0.9.5-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.5-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -457,11 +462,20 @@ The `0.9.4` release candidates, `0.9.4-rc.1` and `0.9.4-rc.2`, are superseded
 by `0.9.4` and are not rollback targets; the web app of `0.9.4-rc.1` re-sends
 a page that the live server closed as too large or nested too deeply, without
 pause, and shows no limit banner.
-`0.9.3` is the previous stable release and the supported rollback target for
-this one; rolling back to it needs no schema change, no worker stop and no
-queue drain, because `0.9.4` adds and changes no background task. An
+`0.9.4` is the current stable release and the supported rollback target for
+this one; rolling back to it needs no schema change, no worker stop, no queue
+drain and no change to the values, because `0.9.5-rc.1` adds and changes no
+background task and its chart's templates, schema and values are those of
+`0.9.4`. Run `helm upgrade` with `--version 0.9.4`; only the images and the
+version change. The rollback brings back the `0.9.4` page editor after a
+limit close: one automatic save attempt that the API refuses before the limit
+banner shows, and no notice that saving works again after Ctrl+S has saved
+the reduced page. It also brings back the build-time Vite and semver releases
+of `0.9.4`, which do not affect a running deployment.
+Rolling back further, to `0.9.3`, needs no schema change, no worker stop and no
+queue drain either, because `0.9.4` adds and changes no background task. An
 all-in-one installation that follows the `stable` tag has to name `v0.9.3` to
-roll back, because `stable` now points to `0.9.4`. The
+roll back that far, because `stable` points to `0.9.4`. The
 images change, and the chart drops `application.unboundImageSweep` and
 `application.issueExportRateLimit`. If your values set
 `application.unboundImageSweep` or `application.issueExportRateLimit`, remove
@@ -676,7 +690,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.4` notes](../releases/hangar-v0.9.4.md) — review
+- [Release `v0.9.5-rc.1` notes](../releases/hangar-v0.9.5-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -708,15 +722,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.4-rc.2`, tag `hangar-v0.9.4-rc.2`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.4-rc.2`, the second release candidate for
-`0.9.4`, which `0.9.4` supersedes and which is not a rollback target; neither
-is the first, `0.9.4-rc.1`. The previous stable release and the rollback
-target is `0.9.3`, tag `hangar-v0.9.3`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.3`. The stable release before it is
-`0.9.2`, tag `hangar-v0.9.2`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.2`. The `0.9.3` release candidate,
-`0.9.3-rc.1`, is superseded by `0.9.3` and is not a rollback target. Anybody still on rc.62 with
+The previous release is `0.9.4`, tag `hangar-v0.9.4`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.4`, which is also the current stable
+release and the rollback target. The stable release before it is `0.9.3`, tag
+`hangar-v0.9.3`, and chart `ghcr.io/szymczag/charts/hangar:0.9.3`. The `0.9.4`
+release candidates, `0.9.4-rc.1` and `0.9.4-rc.2`, are superseded by `0.9.4`
+and are not rollback targets. Anybody still on rc.62 with
 calendar capacity enabled should leave it immediately: every Google request fails
 on that release.
 
@@ -830,6 +841,27 @@ stop; only the images and the version change.
 `0.9.4` is built from the `0.9.4-rc.2` source plus the in-app release notes;
 no application code changes. From `0.9.4-rc.1`, the upgrade also brings the
 `web` save loop fix the 0.9.4-rc.2 paragraph below describes.
+
+Release 0.9.5-rc.1 adds no database or license migration compared with
+0.9.4, and no background task. Its chart's templates, schema, values and
+Secrets are those of 0.9.4, so upgrade from 0.9.4 with `helm upgrade` and
+`--version 0.9.5-rc.1` without stopping the workers and without changing the
+values; Helm does not select a release candidate otherwise. The ConfigMaps
+stay the same; only the images and the version change, and every image digest
+changes because every release rebuilds all its images. Of the application
+code, only `web` changes: after the live server closes a page as too large or
+nested too deeply, the web app makes no automatic save attempt and shows the
+limit banner when the server closes the page; once Ctrl+S saves the reduced
+page, the notice "Changes are being saved. Reload the page to resume live
+collaboration." shows while the 30-second autosave runs. Live collaboration on
+that page stays off until it is reloaded. The `web`, `admin` and `space` front
+ends are built with Vite 8.2.6, and the `live` image carries semver 7.8.6;
+the [release notes](../releases/hangar-v0.9.5-rc.1.md) explain why the
+releases they replace never affected a running deployment. The `api` and `proxy` code is
+unchanged, and the all-in-one image bundles the others. From a release older
+than 0.9.4, including 0.9.4-rc.1 and 0.9.4-rc.2, read the 0.9.4 paragraph
+below first. Rolling back to 0.9.4 needs no schema change, no queue drain and
+no change to the values; [Release identity](#release-identity) describes it.
 
 Release 0.9.4 adds no database or license migration compared with 0.9.3. Its
 chart is that of 0.9.4-rc.1 and 0.9.4-rc.2: the two new values,
