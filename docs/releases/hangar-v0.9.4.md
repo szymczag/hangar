@@ -40,8 +40,8 @@ is no longer returned.
 
 The collaborative page editor follows the same limit. When the live server's
 save of a page is refused as nested too deeply, the live server closes the
-session, as it does for a page over the size limit, and editors see a banner
-saying that the nesting limit is reached and live sync is off, and asking them
+session, as it does for a page over the size limit, and editors then see a
+banner, once the fallback save's one automatic attempt is refused, saying that the nesting limit is reached and live sync is off, and asking them
 to reduce the nesting of lists, tables or callouts, then press Ctrl+S (Cmd+S
 on macOS) to save or reload the page. A page with about sixty nested lists inside a callout in a
 table still saves. `python manage.py resanitize_rich_text` now also lists
@@ -65,8 +65,9 @@ re-sent the page many times a second; `0.9.4-rc.2` fixed them. Now:
 - after the live server closes a page as too large (`document_too_large`) or
   nested too deeply (`document_too_deep`), the browser does not reconnect on
   focus or when it comes back online, and the fallback save makes at most one
-  automatic attempt, which the API refuses, and then stops. The limit banner
-  shows, and Ctrl+S saves once the page is reduced. Any other close by
+  automatic attempt, which the API refuses, and then stops. That refusal,
+  not the close itself, shows the limit banner, and Ctrl+S saves once the
+  page is reduced. Any other close by
   the server, such as an administrator's or a restart, reconnects as before;
 - the fallback save, Ctrl+S included, never runs on a page the user cannot
   edit: a viewer or guest, or a locked or archived page. If a page is locked
@@ -88,8 +89,9 @@ re-sent the page many times a second; `0.9.4-rc.2` fixed them. Now:
   editor moves to another page;
 - Ctrl+S (Cmd+S on macOS) makes one save attempt after a stop or a limit
   close, so a page whose content was reduced can be saved. Once that save
-  succeeds after a limit close, the autosave runs again every 30 seconds until
-  the API refuses the page again. Live collaboration stays off until the page
+  succeeds after a limit close, the limit banner clears and the autosave runs
+  again every 30 seconds until the API refuses the page again. Live
+  collaboration stays off until the page
   is reloaded; the known limitations below say what the editor sees.
 
 The editor never discards its content: what an editor typed stays in the
@@ -321,8 +323,11 @@ In addition:
 - After the live server closes a page as too large or nested too deeply, live
   collaboration on that page stays off in that tab until it is reloaded, even
   once Ctrl+S has saved the reduced page; until then, other editors' changes
-  do not appear and changes are saved over HTTP every 30 seconds. The editor
-  is not told that saving works again: the notice "Changes are being saved.
+  do not appear and changes are saved over HTTP every 30 seconds. The limit
+  banner appears only after the fallback save's one refused automatic
+  attempt, not as soon as the server closes the page. After Ctrl+S has saved
+  the reduced page, the limit banner clears, but the editor is not told that
+  saving works again: the notice "Changes are being saved.
   Reload the page to resume live collaboration." does not appear, and the
   header keeps showing "Connection lost" while the page is in fact saved every
   30 seconds. Reloading the page resumes live collaboration. The cause is that
