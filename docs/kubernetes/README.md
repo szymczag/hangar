@@ -873,8 +873,8 @@ refused saves whenever the live connection dropped. The chart, its values and th
 and the version change, and the values need no change. From 0.9.3, the upgrade
 brings everything the 0.9.4-rc.1 paragraph below describes, with
 `--version 0.9.4-rc.2`. The
-[release notes](../releases/hangar-v0.9.4-rc.2.md) describe the save
-behaviour. Rolling back to 0.9.3 works as the 0.9.4-rc.1 paragraph below
+[0.9.4 release notes](../releases/hangar-v0.9.4.md) describe the save
+behaviour as released. Rolling back to 0.9.3 works as the 0.9.4-rc.1 paragraph below
 describes; 0.9.4-rc.1 is not a rollback target.
 
 Release 0.9.4-rc.1 adds no database or license migration compared with 0.9.3.
