@@ -106,8 +106,9 @@ attempts when the API refuses the document itself (a 4xx such as 400
 change) and says so in a banner: the limit, an ended session, or that changes
 are not being saved. The next loss of the connection or Ctrl+S tries again.
 Other failures are retried after 2 s, doubling up to 60 s, and keep being
-retried at that interval; from the fifth failure in a row a banner says that
-changes are not being saved, until a save succeeds.
+retried at that interval. Failures are counted across losses of the
+connection, and from the fifth a banner says that changes are not being saved;
+the count and the banner end only when a save succeeds or live sync is back.
 
 The request log stores a body nested deeper than 32 levels as a size marker
 only, and the Content-Security-Policy report endpoint refuses such a report,

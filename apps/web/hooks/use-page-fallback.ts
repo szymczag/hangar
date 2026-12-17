@@ -71,7 +71,16 @@ export const isClosedByServer = (state: CollaborationState | null): boolean => {
   return stage?.kind === "disconnected" && stage.error.type === "forced-close" && stage.error.permanent;
 };
 
-type TSaveFailure = { retryable: boolean; limit: TPageSaveLimit | null; status: number | undefined };
+type TSaveFailure = {
+  retryable: boolean;
+  limit: TPageSaveLimit | null;
+  status: number | undefined;
+  // The page became locked or archived: the page itself shows that, so no save banner.
+  pageClosed?: boolean;
+};
+
+// The description endpoint's refusals for a locked or archived page (apps/api/plane/utils/error_codes.py).
+const PAGE_CLOSED_CODES = new Set<unknown>([4701, 4702, "PAGE_LOCKED", "PAGE_ARCHIVED"]);
 
 export const classifySaveFailure = (error: unknown): TSaveFailure => {
   const response = (error as { response?: { status?: unknown; data?: unknown } } | null)?.response;
@@ -81,9 +90,16 @@ export const classifySaveFailure = (error: unknown): TSaveFailure => {
   if (status === 413) return { retryable: false, limit: "content_too_large", status };
   const errorCode = (response?.data as { error_code?: unknown } | undefined)?.error_code;
   if (status === 400 && errorCode === "json_too_deep") return { retryable: false, limit: "json_too_deep", status };
+  const errorMessage = (response?.data as { error_message?: unknown } | undefined)?.error_message;
+  if (status === 400 && (PAGE_CLOSED_CODES.has(errorCode) || PAGE_CLOSED_CODES.has(errorMessage))) {
+    return { retryable: false, limit: null, status, pageClosed: true };
+  }
   if (status >= 400 && status < 500) return { retryable: RETRYABLE_CLIENT_STATUSES.has(status), limit: null, status };
   return { retryable: true, limit: null, status };
 };
+
+const isLiveStage = (stage: CollaborationState["stage"] | null | undefined) =>
+  stage?.kind === "synced" || stage?.kind === "awaiting-sync";
 
 export const fallbackRetryDelay = (failures: number) =>
   Math.min(FALLBACK_RETRY_BASE_MS * 2 ** Math.max(failures - 1, 0), FALLBACK_RETRY_MAX_MS);
@@ -92,8 +108,20 @@ export const usePageFallback = (args: TArgs) => {
   const { editorRef, fetchPageDescription, collaborationState, updatePageDescription, page } = args;
 
   const [isFetchingFallbackBinary, setIsFetchingFallbackBinary] = useState(false);
-  const [saveLimit, setSaveLimit] = useState<TPageSaveLimit | null>(null);
+  // Fork (see FORK.md row 251): a limit refusal is kept with the collaboration
+  // stage it was seen in and ends with it (the next loss is tried again). The
+  // warning lasts until a save succeeds or live sync is back, so failures
+  // across several losses of the connection still reach it.
+  const [savedLimit, setSavedLimit] = useState<{ value: TPageSaveLimit; stage: unknown } | null>(null);
   const [saveWarning, setSaveWarning] = useState<TPageSaveWarning | null>(null);
+  const currentStage = collaborationState?.stage ?? null;
+  const saveLimit = savedLimit && savedLimit.stage === currentStage ? savedLimit.value : null;
+  // Live sync back clears the warning, adjusted while rendering the new stage.
+  const [seenStage, setSeenStage] = useState(currentStage);
+  if (seenStage !== currentStage) {
+    setSeenStage(currentStage);
+    if (isLiveStage(currentStage)) setSaveWarning(null);
+  }
   // After a refusing close, a successful Ctrl+S shows the editor can save the
   // page over HTTP: the autosave resumes until the API refuses it again. Kept
   // as the stage it applies to, so a reconnect or a later close ends it.
@@ -103,17 +131,21 @@ export const usePageFallback = (args: TArgs) => {
   // Derive connection failure from collaboration state
   const hasConnectionFailed = collaborationState?.stage.kind === "disconnected";
   const closedByServer = isClosedByServer(collaborationState);
-  const canFallBack = hasConnectionFailed && (!closedByServer || resumedAfterClose);
+  // The editor's own read-only signal (role, guest, locked, archived): a page
+  // the user cannot edit is never saved from here.
+  const canEdit = page.isContentEditable === true;
+  const canFallBack = canEdit && hasConnectionFailed && (!closedByServer || resumedAfterClose);
 
   // The latest values, read when an attempt runs, so a re-render never starts one.
   // Updated after each commit, before the effects below read it.
-  const stage = collaborationState?.stage ?? null;
+  const stage = currentStage;
   const latest = useRef({
     editorRef,
     fetchPageDescription,
     updatePageDescription,
     page,
     canFallBack,
+    canEdit,
     hasConnectionFailed,
     stage,
   });
@@ -124,6 +156,7 @@ export const usePageFallback = (args: TArgs) => {
       updatePageDescription,
       page,
       canFallBack,
+      canEdit,
       hasConnectionFailed,
       stage,
     };
@@ -144,10 +177,16 @@ export const usePageFallback = (args: TArgs) => {
     retryTimerRef.current = null;
   };
 
-  const resetStop = () => {
+  // Lets the next attempt run now; the failure count stays.
+  const allowAttempt = () => {
     stoppedRef.current = false;
-    failuresRef.current = 0;
     nextAttemptAtRef.current = 0;
+  };
+
+  // A save went through or live sync is back: the failures are over.
+  const resetStop = () => {
+    allowAttempt();
+    failuresRef.current = 0;
   };
 
   /**
@@ -167,8 +206,8 @@ export const usePageFallback = (args: TArgs) => {
     } = latest.current;
     if (inFlightRef.current) return;
     if (manual) {
-      if (!latest.current.hasConnectionFailed) return;
-      resetStop();
+      if (!latest.current.hasConnectionFailed || !latest.current.canEdit) return;
+      allowAttempt();
     } else {
       if (!latest.current.canFallBack || stoppedRef.current) return;
       if (Date.now() < nextAttemptAtRef.current) return;
@@ -209,7 +248,7 @@ export const usePageFallback = (args: TArgs) => {
         description_json: json,
       });
       resetStop();
-      setSaveLimit(null);
+      setSavedLimit(null);
       setSaveWarning(null);
       if (manual && !latest.current.canFallBack) {
         skipResumeAttemptRef.current = true;
@@ -221,13 +260,17 @@ export const usePageFallback = (args: TArgs) => {
       failuresRef.current += 1;
       if (!failure.retryable) {
         stoppedRef.current = true;
+        // A locked or archived page stops silently: the page shows it.
+        if (failure.pageClosed) return;
         if (failure.limit) {
-          setSaveLimit(failure.limit);
+          setSavedLimit({ value: failure.limit, stage: latest.current.stage });
         } else {
           setSaveWarning(failure.status === 401 ? "signed_out" : "not_saving");
         }
       } else {
-        if (failuresRef.current >= WARN_AFTER_FAILURES) setSaveWarning("not_saving");
+        if (failuresRef.current >= WARN_AFTER_FAILURES) {
+          setSaveWarning("not_saving");
+        }
         const delay = fallbackRetryDelay(failuresRef.current);
         nextAttemptAtRef.current = Date.now() + delay;
         retryTimerRef.current = setTimeout(() => {
@@ -246,20 +289,27 @@ export const usePageFallback = (args: TArgs) => {
   // A new page starts with a clean slate; leaving one cancels its pending retry.
   useEffect(() => {
     resetStop();
-    setSaveLimit(null);
+    setSavedLimit(null);
     setSaveWarning(null);
     return clearRetry;
   }, [page.id]);
 
-  // Each loss of the connection starts afresh with one attempt; nothing when
-  // the server refused the document.
+  // Any stage change ends a pending resume skip; live sync back clears the
+  // stop and the failure count (their banners end with the stage above).
+  useEffect(() => {
+    skipResumeAttemptRef.current = false;
+    if (isLiveStage(stage)) resetStop();
+  }, [stage]);
+
+  // Each loss of the connection makes one fresh attempt, even after a stop;
+  // nothing when the server refused the document.
   useEffect(() => {
     if (canFallBack) {
       if (skipResumeAttemptRef.current) {
         skipResumeAttemptRef.current = false;
         return;
       }
-      resetStop();
+      allowAttempt();
       void attemptSave();
     } else {
       hasShownFallbackWarning.current = false;
