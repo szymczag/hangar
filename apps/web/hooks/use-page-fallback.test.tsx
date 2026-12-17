@@ -42,8 +42,8 @@ const SYNCED = { stage: { kind: "synced" }, isServerSynced: true, isServerDiscon
 const apiError = (status: number, data: unknown = {}) =>
   Object.assign(new Error("refused"), { response: { status, data } });
 
-const setup = (state: CollaborationState, outcome: () => Promise<void>) => {
-  const page = { id: "page-1", name: "Page", description_html: "<p>a</p>" };
+const setup = (state: CollaborationState, outcome: () => Promise<void>, editable = true) => {
+  const page = { id: "page-1", name: "Page", description_html: "<p>a</p>", isContentEditable: editable };
   // As the page store does: optimistic update, then roll back on failure.
   const updatePageDescription = vi.fn(async (document: { description_html: string }) => {
     const previous = page.description_html;
@@ -433,6 +433,39 @@ describe("usePageFallback when live sync comes back", () => {
     await wait(0);
 
     expect(updatePageDescription).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("usePageFallback on a page the user cannot edit", () => {
+  it.each([
+    ["a read-only role or guest", LOST],
+    ["a locked or archived page", LOST],
+    ["a resumed limit close", closedFor("document_too_deep")],
+  ])("sends nothing for %s, also on Ctrl+S", async (_label, state) => {
+    // isContentEditable is false for a viewer or guest and for a locked or archived page.
+    const { hook, updatePageDescription, fetchPageDescription } = setup(state, () => Promise.resolve(), false);
+
+    await wait(10 * 60_000);
+    await pressCtrlS();
+    hook.rerender({ collaborationState: SYNCED });
+    hook.rerender({ collaborationState: { ...LOST, stage: { ...LOST.stage } } as CollaborationState });
+    await wait(5 * 60_000);
+
+    expect(fetchPageDescription).not.toHaveBeenCalled();
+    expect(updatePageDescription).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["locked", { error_code: 4701, error_message: "PAGE_LOCKED" }],
+    ["archived", { error_code: 4702, error_message: "PAGE_ARCHIVED" }],
+  ])("stops silently on a %s refusal that races the page state", async (_label, data) => {
+    const { hook, updatePageDescription } = setup(LOST, () => Promise.reject(apiError(400, data)));
+
+    await wait(10 * 60_000);
+
+    expect(updatePageDescription).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.saveWarning).toBeNull();
+    expect(hook.result.current.saveLimit).toBeNull();
   });
 });
 

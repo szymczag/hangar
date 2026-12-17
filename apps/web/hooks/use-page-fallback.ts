@@ -71,7 +71,16 @@ export const isClosedByServer = (state: CollaborationState | null): boolean => {
   return stage?.kind === "disconnected" && stage.error.type === "forced-close" && stage.error.permanent;
 };
 
-type TSaveFailure = { retryable: boolean; limit: TPageSaveLimit | null; status: number | undefined };
+type TSaveFailure = {
+  retryable: boolean;
+  limit: TPageSaveLimit | null;
+  status: number | undefined;
+  // The page became locked or archived: the page itself shows that, so no save banner.
+  pageClosed?: boolean;
+};
+
+// The description endpoint's refusals for a locked or archived page (apps/api/plane/utils/error_codes.py).
+const PAGE_CLOSED_CODES = new Set<unknown>([4701, 4702, "PAGE_LOCKED", "PAGE_ARCHIVED"]);
 
 export const classifySaveFailure = (error: unknown): TSaveFailure => {
   const response = (error as { response?: { status?: unknown; data?: unknown } } | null)?.response;
@@ -81,6 +90,10 @@ export const classifySaveFailure = (error: unknown): TSaveFailure => {
   if (status === 413) return { retryable: false, limit: "content_too_large", status };
   const errorCode = (response?.data as { error_code?: unknown } | undefined)?.error_code;
   if (status === 400 && errorCode === "json_too_deep") return { retryable: false, limit: "json_too_deep", status };
+  const errorMessage = (response?.data as { error_message?: unknown } | undefined)?.error_message;
+  if (status === 400 && (PAGE_CLOSED_CODES.has(errorCode) || PAGE_CLOSED_CODES.has(errorMessage))) {
+    return { retryable: false, limit: null, status, pageClosed: true };
+  }
   if (status >= 400 && status < 500) return { retryable: RETRYABLE_CLIENT_STATUSES.has(status), limit: null, status };
   return { retryable: true, limit: null, status };
 };
@@ -109,7 +122,10 @@ export const usePageFallback = (args: TArgs) => {
   // Derive connection failure from collaboration state
   const hasConnectionFailed = collaborationState?.stage.kind === "disconnected";
   const closedByServer = isClosedByServer(collaborationState);
-  const canFallBack = hasConnectionFailed && (!closedByServer || resumedAfterClose);
+  // The editor's own read-only signal (role, guest, locked, archived): a page
+  // the user cannot edit is never saved from here.
+  const canEdit = page.isContentEditable === true;
+  const canFallBack = canEdit && hasConnectionFailed && (!closedByServer || resumedAfterClose);
 
   // The latest values, read when an attempt runs, so a re-render never starts one.
   // Updated after each commit, before the effects below read it.
@@ -120,6 +136,7 @@ export const usePageFallback = (args: TArgs) => {
     updatePageDescription,
     page,
     canFallBack,
+    canEdit,
     hasConnectionFailed,
     stage,
   });
@@ -130,6 +147,7 @@ export const usePageFallback = (args: TArgs) => {
       updatePageDescription,
       page,
       canFallBack,
+      canEdit,
       hasConnectionFailed,
       stage,
     };
@@ -173,7 +191,7 @@ export const usePageFallback = (args: TArgs) => {
     } = latest.current;
     if (inFlightRef.current) return;
     if (manual) {
-      if (!latest.current.hasConnectionFailed) return;
+      if (!latest.current.hasConnectionFailed || !latest.current.canEdit) return;
       resetStop();
     } else {
       if (!latest.current.canFallBack || stoppedRef.current) return;
@@ -227,6 +245,8 @@ export const usePageFallback = (args: TArgs) => {
       failuresRef.current += 1;
       if (!failure.retryable) {
         stoppedRef.current = true;
+        // A locked or archived page stops silently: the page shows it.
+        if (failure.pageClosed) return;
         if (failure.limit) {
           setSavedLimit({ value: failure.limit, stage: latest.current.stage });
         } else {
