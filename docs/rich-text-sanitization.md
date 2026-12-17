@@ -92,9 +92,13 @@ banner asking them to reduce the nesting of lists, tables or callouts, and the
 connection is closed so the same document is not sent again in a loop.
 
 After the server closes a page this way, the browser keeps the editor's
-content but does not send it again on its own: it does not reconnect on focus
-or when it comes back online, and the automatic HTTP fallback save does not
-run. Pressing Ctrl+S makes one save attempt, so a page whose content was
+content: it does not reconnect on focus or when the tab becomes visible, and
+the automatic HTTP fallback save does not run. When the browser comes back
+online, it does reconnect to the live server: the live server stores the
+document again, the API refuses it once, and the live server closes the page
+again, so the limit banner is hidden for about ten seconds in between. The
+browser sends no save request for it, and nothing repeats until the next time
+the network comes back. Pressing Ctrl+S makes one save attempt, so a page whose content was
 reduced can be saved. Once that save succeeds, a notice replaces the limit
 banner and says that changes are being saved, and the autosave runs again
 every 30 seconds, until the API refuses the page again. The header still says
