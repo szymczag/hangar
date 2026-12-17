@@ -190,6 +190,59 @@ describe("collaboration forced disconnection", () => {
     }
   );
 
+  it.each(["document_too_large", "document_too_deep"])(
+    "keeps the %s close when pausing the provider closes its socket again",
+    async (reason) => {
+      const provider = testState.providers[0];
+      await act(() => {
+        provider.emit("stateless", { payload: JSON.stringify({ type: "force_close", reason, code: 4000 }) });
+        provider.emit("close", { event: { code: 1000 } });
+      });
+      const closedStage = session?.state.stage;
+
+      // Pausing closes the socket, which reports one more close.
+      await act(() => {
+        provider.emit("close", { event: { code: 1005 } });
+      });
+
+      expect(session?.state.stage).toBe(closedStage);
+      expect(session?.state.stage).toMatchObject({
+        kind: "disconnected",
+        error: { type: "forced-close", reason, permanent: true },
+      });
+    }
+  );
+
+  it("keeps the retries-exhausted stage when pausing closes the socket again", async () => {
+    const provider = testState.providers[0];
+    await act(() => {
+      for (let attempt = 0; attempt < 3; attempt++) provider.emit("close", { event: { code: 1006 } });
+    });
+    const closedStage = session?.state.stage;
+
+    await act(() => {
+      provider.emit("close", { event: { code: 1005 } });
+    });
+
+    expect(session?.state.stage).toBe(closedStage);
+  });
+
+  it("handles closes again once focus reconnects a paused provider", async () => {
+    const provider = testState.providers[0];
+    await act(() => {
+      provider.emit("stateless", { payload: JSON.stringify({ type: "force_close", reason: "admin_request" }) });
+      provider.emit("close", { event: { code: 1000 } });
+    });
+    await act(() => window.dispatchEvent(new Event("focus")));
+    expect(provider.configuration.websocketProvider.connect).toHaveBeenCalledOnce();
+
+    await act(() => {
+      provider.emit("close", { event: { code: 1006 } });
+    });
+
+    expect(session?.state.stage).toMatchObject({ kind: "reconnecting", attempt: 1 });
+  });
+
   it("treats a forced close code without a reason as not permanent", async () => {
     const provider = testState.providers[0];
     await act(() => {
