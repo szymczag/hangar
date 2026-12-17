@@ -28,7 +28,7 @@ affects a running Hangar deployment, `0.9.4` included:
 **After a limit close, the page editor waits for Ctrl+S to save.** When the
 live server closes a page as too large (`document_too_large`) or nested too
 deeply (`document_too_deep`), the browser keeps the editor's content and no
-longer sends it on its own. In `0.9.4` the fallback save made one automatic
+longer sends it to the API on its own. In `0.9.4` the fallback save made one automatic
 attempt after such a close, which the API refused, and only that refusal
 showed the limit banner. Now:
 
@@ -43,7 +43,9 @@ showed the limit banner. Now:
   clears if the page becomes read-only;
 - live collaboration on that page stays off in that tab until the page is
   reloaded, so the header keeps showing "Connection lost" while the page is
-  saved over HTTP. Reloading the page resumes live collaboration;
+  saved over HTTP. Reloading the page resumes live collaboration. When the
+  network comes back, the browser reconnects briefly, as the known
+  limitations below describe;
 - any other close by the server, such as an administrator's or a restart,
   reconnects as before, and the rest of the fallback save behaves as in
   `0.9.4`.
@@ -155,6 +157,13 @@ What remains:
   do not appear and the header shows "Connection lost"; nothing is saved on
   its own until Ctrl+S has saved the reduced page, and from then on changes
   are saved over HTTP every 30 seconds. Reloading the page resumes live collaboration.
+- After a limit close, the browser still reconnects to the live server when
+  the network comes back (its `online` event). The live server then stores
+  the page again, the API refuses it once, and the live server closes the page
+  again; the limit banner is hidden for about ten seconds in between. The
+  browser sends no save request, nothing repeats until the network comes back
+  again, and nothing restarts. Focus and switching back to the tab do not
+  reconnect.
 - A page nested deeper than 256 levels cannot be saved until its nesting is
   reduced. The banner names lists, tables and callouts but not which part of
   the page is too deep.
@@ -177,8 +186,10 @@ stand in the way of a rollback. Everything created on this release stays
 readable there.
 
 Rolling back brings back the `0.9.4` page editor after a limit close: one
-automatic save attempt that the API refuses before the limit banner shows, and
-no notice that saving works again after Ctrl+S has saved the reduced page. It
+automatic save attempt that the API refuses before the limit banner shows,
+and a reconnect after such a close, when the tab regains focus or the network
+comes back, that repeats the close and another refused attempt, hiding the banner
+for about ten seconds each time; and no notice that saving works again after Ctrl+S has saved the reduced page. It
 also brings back the build-time Vite and semver releases, which do not affect
 a running deployment.
 
