@@ -42,6 +42,8 @@ const SYNCED = { stage: { kind: "synced" }, isServerSynced: true, isServerDiscon
 const apiError = (status: number, data: unknown = {}) =>
   Object.assign(new Error("refused"), { response: { status, data } });
 
+type THookProps = { collaborationState: CollaborationState; nextPage?: { id: string } };
+
 const setup = (state: CollaborationState, outcome: () => Promise<void>, editable = true) => {
   const page = { id: "page-1", name: "Page", description_html: "<p>a</p>", isContentEditable: editable };
   // As the page store does: optimistic update, then roll back on failure.
@@ -63,16 +65,16 @@ const setup = (state: CollaborationState, outcome: () => Promise<void>, editable
   };
   const fetchPageDescription = vi.fn(async () => new ArrayBuffer(0));
   const hook = renderHook(
-    ({ collaborationState }) =>
+    ({ collaborationState, nextPage }: THookProps) =>
       usePageFallback({
         editorRef: { current: editor } as never,
         fetchPageDescription,
         collaborationState,
         // New function identities on every render, as the page passes them.
         updatePageDescription: (document) => updatePageDescription(document),
-        page: page as never,
+        page: (nextPage ? { ...page, ...nextPage } : page) as never,
       }),
-    { initialProps: { collaborationState: state } }
+    { initialProps: { collaborationState: state } as THookProps }
   );
   return { hook, updatePageDescription, fetchPageDescription };
 };
@@ -394,7 +396,7 @@ describe("usePageFallback when live sync comes back", () => {
     expect(hook.result.current[field]).toBeNull();
   });
 
-  it("starts the next loss of the connection without the stop or the old failures", async () => {
+  it("after live sync is back, starts the next loss without the stop or the old failures", async () => {
     let fail = true;
     const { hook, updatePageDescription } = setup(LOST, () =>
       fail ? Promise.reject(apiError(503)) : Promise.resolve()
@@ -411,6 +413,65 @@ describe("usePageFallback when live sync comes back", () => {
     fail = false;
     await wait(2_000);
     expect(updatePageDescription).toHaveBeenCalledTimes(7);
+  });
+
+  it("counts failures across repeated losses of the connection", async () => {
+    let fail = true;
+    const { hook, updatePageDescription } = setup(LOST, () =>
+      fail ? Promise.reject(apiError(503)) : Promise.resolve()
+    );
+    const RECONNECTING = {
+      stage: { kind: "reconnecting", attempt: 1 },
+      isServerSynced: false,
+      isServerDisconnected: false,
+    } as CollaborationState;
+    const cycle = async () => {
+      // A tab focus tries the socket again, which fails again within a second.
+      hook.rerender({ collaborationState: RECONNECTING });
+      hook.rerender({ collaborationState: { ...LOST, stage: { ...LOST.stage } } as CollaborationState });
+      await wait(1_000);
+    };
+
+    await wait(1_000);
+    await cycle();
+    await cycle();
+    await cycle();
+    expect(updatePageDescription).toHaveBeenCalledTimes(4);
+    expect(hook.result.current.saveWarning).toBeNull();
+    await cycle();
+    expect(updatePageDescription).toHaveBeenCalledTimes(5);
+    expect(hook.result.current.saveWarning).toBe("not_saving");
+    // A new loss alone does not clear it.
+    await cycle();
+    expect(hook.result.current.saveWarning).toBe("not_saving");
+
+    // A success clears it.
+    fail = false;
+    await cycle();
+    expect(hook.result.current.saveWarning).toBeNull();
+  });
+
+  it("clears the accumulated warning when live sync is back", async () => {
+    const { hook } = setup(LOST, () => Promise.reject(apiError(503)));
+    await wait(31_000);
+    expect(hook.result.current.saveWarning).toBe("not_saving");
+
+    hook.rerender({ collaborationState: SYNCED });
+    expect(hook.result.current.saveWarning).toBeNull();
+
+    // The count starts over after live sync: one failure shows nothing.
+    hook.rerender({ collaborationState: { ...LOST, stage: { ...LOST.stage } } as CollaborationState });
+    await wait(0);
+    expect(hook.result.current.saveWarning).toBeNull();
+  });
+
+  it("clears the banners when the page changes", async () => {
+    const { hook } = setup(LOST, () => Promise.reject(apiError(403)));
+    await wait(0);
+    expect(hook.result.current.saveWarning).toBe("not_saving");
+
+    hook.rerender({ collaborationState: LOST, nextPage: { id: "page-2" } });
+    expect(hook.result.current.saveWarning).toBeNull();
   });
 
   it("keeps the limit of a refusing close: that close does not reconnect", () => {
