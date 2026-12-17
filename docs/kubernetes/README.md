@@ -458,7 +458,8 @@ The first `0.9.4` release candidate, `0.9.4-rc.1`, is superseded by
 `0.9.4-rc.2` and is not a rollback target: its web app re-sends a page that
 the live server closed as too large or nested too deeply, without pause, and
 shows no limit banner. Upgrade an installation on it to `0.9.4-rc.2` with
-`helm upgrade` and `--version 0.9.4-rc.2`; only the images change.
+`helm upgrade` and `--version 0.9.4-rc.2`; only the images and the version
+change, and the values need no change.
 `0.9.3` is the current stable release and the supported rollback target for
 this one; rolling back to it needs no schema change, no worker stop and no
 queue drain, because `0.9.4-rc.2` adds and changes no background task. The
@@ -821,12 +822,12 @@ no application code changes.
 
 Release 0.9.4-rc.2 replaces 0.9.4-rc.1 and changes only the `web` code: after
 the live server closes a page as too large or nested too deeply, the web app no
-longer re-sends it in a loop, shows the limit banner, and saves again only on
-Ctrl+S; its fallback save stops on a refusal the API will repeat and backs off
+longer re-sends it in a loop and shows the limit banner; once Ctrl+S saves the
+reduced page, it saves again every 30 seconds. Its fallback save stops on a refusal the API will repeat and backs off
 on other failures. The chart, its values and the `api`, `live`, `space`,
 `admin` and `proxy` code are those of 0.9.4-rc.1, so upgrade an installation on
 0.9.4-rc.1 with `helm upgrade` and `--version 0.9.4-rc.2`: only the images
-change, and the ConfigMap checksum stays the same. From 0.9.3, the upgrade
+and the version change, and the values need no change. From 0.9.3, the upgrade
 brings everything the 0.9.4-rc.1 paragraph below describes, with
 `--version 0.9.4-rc.2`. The
 [release notes](../releases/hangar-v0.9.4-rc.2.md) describe the save

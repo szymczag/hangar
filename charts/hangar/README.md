@@ -63,8 +63,9 @@ Use `0.9.3`, or name `0.9.4-rc.2` to test the release candidate. Its chart
 and its `api`, `live`, `space`, `admin` and `proxy` code are those of
 `0.9.4-rc.1`; only its `web` image changes: after the live server closes a
 page as too large or nested too deeply, the web app no longer re-sends the page
-in a loop, shows the limit banner and saves again only on Ctrl+S. Upgrading
-from `0.9.4-rc.1` changes only the images. Compared with `0.9.3`, the
+in a loop and shows the limit banner; once Ctrl+S saves the reduced page, it
+saves again every 30 seconds. Upgrading from `0.9.4-rc.1` changes only the
+images and the version, and the values need no change. Compared with `0.9.3`, the
 candidate adds no migration and no background task, so upgrade to it from
 `0.9.3` without stopping the workers. Its chart adds
 `application.unboundImageSweep` (`UNBOUND_IMAGE_SWEEP`: `"off"`, `dry-run` or

@@ -72,11 +72,11 @@ closed, and the limit banner did not appear. Now:
 - other failures (5xx, network errors, 408, 425 and 429) are retried after 2,
   4, 8, 16 and 32 seconds, then every 60 seconds. From the fifth failure in a
   row the "Changes aren't being saved" banner shows, until a save succeeds;
-- Ctrl+S makes one save attempt after a stop or a limit close, so a page whose
-  content was reduced can be saved. Once that save succeeds after a limit
-  close, a notice says that changes are being saved, and the autosave runs
-  again every 30 seconds until the API refuses the page again. Live
-  collaboration stays off until the page is reloaded.
+- Ctrl+S (Cmd+S on a Mac) makes one save attempt after a stop or a limit
+  close, so a page whose content was reduced can be saved. Once that save
+  succeeds after a limit close, a notice says that changes are being saved,
+  and the autosave runs again every 30 seconds until the API refuses the page
+  again. Live collaboration stays off until the page is reloaded.
 
 The editor never discards its content: what an editor typed stays in the
 browser while saving is stopped. The size limit banner now also ends with
@@ -134,10 +134,11 @@ Upgrade notes. Read these before you upgrade from `0.9.3`:
    upgrade or after, run `python manage.py resanitize_rich_text` in the `api`
    container; without `--apply` it only reports.
 4. **Upgrade an installation on `0.9.4-rc.1`.** `0.9.4-rc.1` has the save
-   loop described above; upgrade it to this release the same way, with
-   `0.9.4-rc.2` in place of `0.9.4-rc.1`. Only the images change: the chart,
-   its values and the API are those of `0.9.4-rc.1`, so the ConfigMap and its
-   checksum stay the same.
+   loop described above. Upgrade it to this release with the "Upgrade from
+   `0.9.3`" steps below, starting with `update-script`, because the
+   `0.9.4-rc.1` script refuses a newer release than its own. Only the images
+   and the version change: the chart's templates, its values and the API are
+   those of `0.9.4-rc.1`, so the values need no change.
 5. **No new or changed background task.** This release adds no task and
    changes no task's arguments, so the workers need not be stopped before the
    API, and the queue need not be drained before a rollback to `0.9.3`.
