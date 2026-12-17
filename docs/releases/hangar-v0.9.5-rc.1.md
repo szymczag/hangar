@@ -5,8 +5,8 @@ compared with `0.9.4`: updated build dependencies and a fix to the page
 editor's save after a limit close. This is its first release candidate.
 
 **Vite and semver are updated to releases that fix two advisories.** Vite
-moves from 8.2.4 to 8.2.6, with its bundler Rolldown at 1.2.19, which fixes
-GHSA-p4f5-76q4-ffq7. Every copy of semver is pinned to a fixed release of its
+moves from 8.2.4 to 8.2.6, which fixes GHSA-p4f5-76q4-ffq7; its bundler
+Rolldown moves with it from 1.2.16 to 1.2.19. Every copy of semver is pinned to a fixed release of its
 line, 5.7.3, 6.3.2 or 7.8.6, which fixes GHSA-rfgr-cjwv-66j6. Neither issue
 affects a running Hangar deployment, `0.9.4` included:
 
@@ -38,8 +38,9 @@ showed the limit banner. Now:
   reduced can be saved. Once that save succeeds, the limit banner clears and
   the notice "Changes are being saved. Reload the page to resume live
   collaboration." takes its place. The autosave then runs every 30 seconds
-  until the API refuses the page again, and the notice shows for exactly as
-  long as that autosave runs; it clears if the page becomes read-only;
+  until the API refuses the page again. The notice shows while that autosave
+  runs, unless a warning that changes are not being saved takes its place; it
+  clears if the page becomes read-only;
 - live collaboration on that page stays off in that tab until the page is
   reloaded, so the header keeps showing "Connection lost" while the page is
   saved over HTTP. Reloading the page resumes live collaboration;
@@ -150,9 +151,10 @@ What remains:
 
 - After the live server closes a page as too large or nested too deeply, live
   collaboration on that page stays off in that tab until it is reloaded, even
-  once Ctrl+S has saved the reduced page; until then, other editors' changes
-  do not appear, changes are saved over HTTP every 30 seconds, and the header
-  shows "Connection lost". Reloading the page resumes live collaboration.
+  once Ctrl+S has saved the reduced page. Until then other editors' changes
+  do not appear and the header shows "Connection lost"; nothing is saved on
+  its own until Ctrl+S has saved the reduced page, and from then on changes
+  are saved over HTTP every 30 seconds. Reloading the page resumes live collaboration.
 - A page nested deeper than 256 levels cannot be saved until its nesting is
   reduced. The banner names lists, tables and callouts but not which part of
   the page is too deep.

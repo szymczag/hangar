@@ -69,7 +69,8 @@ the limit banner when the server closes the page, and once Ctrl+S (Cmd+S on
 macOS) saves the reduced page it shows that changes are being saved while the
 30-second autosave runs; live collaboration on that page stays off until it is
 reloaded. The front ends are built with Vite 8.2.6 and `live` carries semver
-7.8.6; neither earlier release affected a running deployment. Rolling back
+7.8.6; neither the Vite nor the semver release they replace affected a running
+deployment. Rolling back
 from `0.9.5-rc.1` to `0.9.4` needs no schema change, no queue drain and no
 change to the values: run `helm upgrade` with `--version 0.9.4`.
 `0.9.4` compared with `0.9.3` adds no migration and no background
