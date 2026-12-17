@@ -472,7 +472,9 @@ background task and its chart's templates, schema and values are those of
 version change. An all-in-one installation that follows the `stable` tag has
 to name `v0.9.4` to roll back, because `stable` now points to `0.9.5`. The rollback brings back the `0.9.4` page editor after a
 limit close: one automatic save attempt that the API refuses before the limit
-banner shows, and no notice that saving works again after Ctrl+S has saved
+banner shows, and a reconnect after such a close, when the tab regains focus or
+the network comes back, repeats the close and another refused attempt, hiding
+the banner for about ten seconds each time; and no notice that saving works again after Ctrl+S has saved
 the reduced page. It also brings back the build-time Vite and semver releases
 of `0.9.4`, which do not affect a running deployment.
 Rolling back further, to `0.9.3`, needs no schema change, no worker stop and no
@@ -586,7 +588,7 @@ either, and only the images change: every
 `contentSecurityPolicy.spaceFrameAncestors` value that `0.8.0` accepts,
 `0.7.0` accepts too. An all-in-one installation that follows the `stable` tag
 has to name `v0.7.0` to roll back that far, because `stable` points to
-`0.9.1`. Rolling back to `0.7.0` also brings back
+`0.9.5`. Rolling back to `0.7.0` also brings back
 the Spaces start page without `X-Content-Type-Options` and `Referrer-Policy`,
 the board pages' older header set (`Referrer-Policy: origin-when-cross-origin`,
 HSTS with `preload`, no `X-Frame-Options`), an embedding list that the `space`
@@ -607,7 +609,7 @@ does not apply there. Images bound on `0.8.0` or `0.8.0-rc.1` stay bound.
 Rolling back further, to `0.6.0`, needs no schema change or values change
 either, and only the images change. An all-in-one installation that follows
 the `stable` tag has to name `v0.6.0` to roll back that far, because `stable`
-points to `0.9.4`. Rolling back to `0.6.0` also brings back the editor's toolbar,
+points to `0.9.5`. Rolling back to `0.6.0` also brings back the editor's toolbar,
 menus, popovers, tables, image controls, code block and callout colour picker
 on the `v1.4` components, editor links with any scheme that parses, the inline
 handler attributes written on link hover, the error on Escape in the emoji
@@ -626,7 +628,7 @@ back.
 Rolling back further, to `0.5.0`, needs no schema change or values change
 either, and only the images change. An all-in-one installation that follows
 the `stable` tag has to name `v0.5.0` to roll back that far, because `stable`
-points to `0.9.4`. Rolling back to `0.5.0` also brings back the visual test seed
+points to `0.9.5`. Rolling back to `0.5.0` also brings back the visual test seed
 command that runs without an opt-in, the callout logo that the editor's
 Markdown serializer writes unchecked, the active cycles upsell page, the old
 callout logo picker, profile activity rows that do not say what a worklog entry

@@ -186,8 +186,10 @@ stand in the way of a rollback. Everything created on this release stays
 readable there.
 
 Rolling back brings back the `0.9.4` page editor after a limit close: one
-automatic save attempt that the API refuses before the limit banner shows, and
-no notice that saving works again after Ctrl+S has saved the reduced page. It
+automatic save attempt that the API refuses before the limit banner shows,
+and a reconnect after such a close, when the tab regains focus or the network
+comes back, repeats the close and another refused attempt, hiding the banner
+for about ten seconds each time; and no notice that saving works again after Ctrl+S has saved the reduced page. It
 also brings back the build-time Vite and semver releases, which do not affect
 a running deployment.
 
