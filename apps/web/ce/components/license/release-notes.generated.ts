@@ -11,10 +11,11 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.5",
+  version: "0.9.6-rc.1",
   highlights: [
-    "Vite and semver are updated to releases that fix two advisories.",
-    "After a limit close, the page editor waits for Ctrl+S to save.",
+    "After a limit close, coming back online no longer reconnects the page.",
+    "A user removed from a workspace sees its no-access screen.",
+    "picomatch and postcss are pinned per release line, and postcss moves to 8.5.35.",
   ],
   upstream: {
     version: "1.4.3",
