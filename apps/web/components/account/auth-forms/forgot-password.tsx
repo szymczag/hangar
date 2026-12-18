@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { useEffect } from "react";
 import { observer } from "mobx-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -20,7 +21,7 @@ import { setToast } from "@plane/blocks/toast";
 
 import { checkEmailValidity } from "@plane/utils";
 // hooks
-import { emailFromNavigation } from "@/helpers/password-reset";
+import { clearEmailFromAddressBar, emailFromNavigation } from "@/helpers/password-reset";
 import useTimer from "@/hooks/use-timer";
 // services
 import { AuthService } from "@/services/auth.service";
@@ -46,6 +47,10 @@ export const ForgotPasswordForm = observer(function ForgotPasswordForm() {
   // The sign-in form passes the email in router state, so it never enters the address or history;
   // an `email` query parameter is the fallback for a link typed or shared by hand.
   const email = emailFromNavigation(location.state, searchParams.get("email"));
+  // The field is prefilled on mount; the email then leaves the address bar and this history entry.
+  useEffect(() => {
+    clearEmailFromAddressBar();
+  }, []);
   // plane hooks
   const { t } = useTranslation();
   // timer
