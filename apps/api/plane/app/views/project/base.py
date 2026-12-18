@@ -561,6 +561,10 @@ class DeployBoardViewSet(BaseViewSet):
         serializer = DeployBoardSerializer(project_deploy_board)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+    # Publishing makes project content readable outside the project, so
+    # publish, changing the publish settings and unpublish are project-admin
+    # actions; reads stay with ProjectEntityPermission.
+    @allow_permission([ROLE.ADMIN])
     def create(self, request, slug, project_id):
         # Fork (see FORK.md): publishing is what makes project content readable
         # without an account, so where the instance forbids it the board is not
@@ -609,3 +613,11 @@ class DeployBoardViewSet(BaseViewSet):
 
         serializer = DeployBoardSerializer(project_deploy_board)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+    @allow_permission([ROLE.ADMIN])
+    def partial_update(self, request, *args, **kwargs):
+        return super().partial_update(request, *args, **kwargs)
+
+    @allow_permission([ROLE.ADMIN])
+    def destroy(self, request, *args, **kwargs):
+        return super().destroy(request, *args, **kwargs)
