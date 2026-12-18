@@ -22,6 +22,7 @@ from rest_framework.response import Response
 # Module imports
 from ..base import BaseViewSet
 from plane.app.permissions import allow_permission, guest_visible_issues_q, ROLE
+from plane.utils.guest_visibility import is_restricted_guest, restricted_guest_hides
 from plane.db.models import (
     Intake,
     IntakeIssue,
@@ -200,7 +201,8 @@ class IntakeIssueViewSet(BaseViewSet):
         if not intake:
             return Response({"error": "Intake not found"}, status=status.HTTP_404_NOT_FOUND)
 
-        project = Project.objects.get(pk=project_id)
+        # 404 for a missing project.
+        Project.objects.get(pk=project_id)
         filters = issue_filters(request.GET, "GET", "issue__")
         intake_issue = (
             IntakeIssue.objects.filter(intake_id=intake.id, project_id=project_id, **filters)
@@ -228,16 +230,7 @@ class IntakeIssueViewSet(BaseViewSet):
         if intake_status:
             intake_issue = intake_issue.filter(status__in=intake_status)
 
-        if (
-            ProjectMember.objects.filter(
-                workspace__slug=slug,
-                project_id=project_id,
-                member=request.user,
-                role=ROLE.GUEST.value,
-                is_active=True,
-            ).exists()
-            and not project.guest_view_all_features
-        ):
+        if is_restricted_guest(request.user.id, project_id, workspace__slug=slug):
             intake_issue = intake_issue.filter(created_by=request.user)
         return self.paginate(
             request=request,
@@ -548,7 +541,8 @@ class IntakeIssueViewSet(BaseViewSet):
         # items; answer 404 instead of failing on the missing row.
         if intake_id is None:
             return Response({"error": "Intake not found"}, status=status.HTTP_404_NOT_FOUND)
-        project = Project.objects.get(pk=project_id)
+        # 404 for a missing project.
+        Project.objects.get(pk=project_id)
         intake_issue = (
             IntakeIssue.objects.select_related("issue")
             .prefetch_related("issue__labels", "issue__assignees")
@@ -574,17 +568,7 @@ class IntakeIssueViewSet(BaseViewSet):
             )
             .get(intake_id=intake_id.id, issue_id=pk, project_id=project_id)
         )
-        if (
-            ProjectMember.objects.filter(
-                workspace__slug=slug,
-                project_id=project_id,
-                member=request.user,
-                role=ROLE.GUEST.value,
-                is_active=True,
-            ).exists()
-            and not project.guest_view_all_features
-            and not intake_issue.created_by == request.user
-        ):
+        if restricted_guest_hides(request.user.id, project_id, intake_issue.created_by_id, workspace__slug=slug):
             return Response(
                 {"error": "You are not allowed to view this issue"},
                 status=status.HTTP_403_FORBIDDEN,
@@ -627,20 +611,11 @@ class IntakeWorkItemDescriptionVersionEndpoint(BaseAPIView):
 
     @allow_permission(allowed_roles=[ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST])
     def get(self, request, slug, project_id, work_item_id, pk=None):
-        project = Project.objects.get(pk=project_id)
+        # 404 for a missing project.
+        Project.objects.get(pk=project_id)
         issue = Issue.objects.get(workspace__slug=slug, project_id=project_id, pk=work_item_id)
 
-        if (
-            ProjectMember.objects.filter(
-                workspace__slug=slug,
-                project_id=project_id,
-                member=request.user,
-                role=ROLE.GUEST.value,
-                is_active=True,
-            ).exists()
-            and not project.guest_view_all_features
-            and not issue.created_by == request.user
-        ):
+        if restricted_guest_hides(request.user.id, project_id, issue.created_by_id, workspace__slug=slug):
             return Response(
                 {"error": "You are not allowed to view this issue"},
                 status=status.HTTP_403_FORBIDDEN,

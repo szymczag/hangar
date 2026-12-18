@@ -30,6 +30,7 @@ from rest_framework.response import Response
 # Module imports
 from plane.app.views.base import BaseAPIView
 from plane.app.permissions import ROLE, WorkspaceUserPermission
+from plane.utils.guest_visibility import visible_issues_q
 from plane.db.models import (
     Workspace,
     Project,
@@ -101,12 +102,7 @@ class GlobalSearchEndpoint(BaseAPIView):
         # Guests only see issues they created unless guest_view_all_features
         issues = Issue.issue_objects.filter(
             q,
-            Q(project__project_projectmember__role__gt=ROLE.GUEST.value)
-            | Q(project__guest_view_all_features=True)
-            | Q(created_by=self.request.user),
-            project__project_projectmember__member=self.request.user,
-            project__project_projectmember__is_active=True,
-            project__project_projectmember__deleted_at__isnull=True,
+            visible_issues_q(self.request.user),
             project__archived_at__isnull=True,
             workspace__slug=slug,
         )
@@ -271,12 +267,7 @@ class GlobalSearchEndpoint(BaseAPIView):
         # Guests only see intake issues they created unless guest_view_all_features
         issues = Issue.objects.filter(
             q,
-            Q(project__project_projectmember__role__gt=ROLE.GUEST.value)
-            | Q(project__guest_view_all_features=True)
-            | Q(created_by=self.request.user),
-            project__project_projectmember__member=self.request.user,
-            project__project_projectmember__is_active=True,
-            project__project_projectmember__deleted_at__isnull=True,
+            visible_issues_q(self.request.user),
             project__archived_at__isnull=True,
             workspace__slug=slug,
         ).filter(models.Q(issue_intake__status=0) | models.Q(issue_intake__status=-2))
@@ -457,12 +448,7 @@ class SearchEndpoint(BaseAPIView):
                     issues = (
                         Issue.issue_objects.filter(
                             q,
-                            Q(project__project_projectmember__role__gt=ROLE.GUEST.value)
-                            | Q(project__guest_view_all_features=True)
-                            | Q(created_by=self.request.user),
-                            project__project_projectmember__member=self.request.user,
-                            project__project_projectmember__is_active=True,
-                            project__project_projectmember__deleted_at__isnull=True,
+                            visible_issues_q(self.request.user),
                             workspace__slug=slug,
                             project_id=project_id,
                         )
@@ -670,12 +656,7 @@ class SearchEndpoint(BaseAPIView):
                     issues = (
                         Issue.issue_objects.filter(
                             q,
-                            Q(project__project_projectmember__role__gt=ROLE.GUEST.value)
-                            | Q(project__guest_view_all_features=True)
-                            | Q(created_by=self.request.user),
-                            project__project_projectmember__member=self.request.user,
-                            project__project_projectmember__is_active=True,
-                            project__project_projectmember__deleted_at__isnull=True,
+                            visible_issues_q(self.request.user),
                             workspace__slug=slug,
                         )
                         .order_by("-created_at")
