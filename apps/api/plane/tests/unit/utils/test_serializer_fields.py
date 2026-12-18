@@ -139,9 +139,10 @@ def _serializer_classes(root=PLANE_ROOT, prefix="plane."):
     """Every serializer class defined under ``root``, found by importing all of its modules first.
 
     Importing only modules named ``serializer...`` would miss a serializer defined in a view, a
-    task or a utility module; it would never be registered as a subclass. Tests, migrations and
-    the process entry points in ``NOT_WALKED`` are skipped, and any other module that fails to
-    import fails the test instead of being left out.
+    task or a utility module; it would never be registered as a subclass. The modules of tests,
+    migrations and the process entry points in ``NOT_WALKED`` are not imported, but
+    ``walk_packages`` still imports each of their packages' ``__init__`` to look inside. Any
+    other module that fails to import fails the test instead of being left out.
     """
     for module in pkgutil.walk_packages([str(root)], prefix=prefix):
         parts = module.name[len(prefix) :].split(".")
