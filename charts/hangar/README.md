@@ -306,7 +306,7 @@ behind the God Mode switch "Members can invite to workspaces", which is off
 after an upgrade from `0.3.0`, so workspace members can no longer invite people
 until an operator turns it on. Its workers no longer log task arguments, which
 held password-reset tokens and sign-in codes up to `0.3.0`; logs written before
-the upgrade are not rewritten, so rotate or purge them. Rolling back to
+the upgrade are not rewritten, so restrict who can read them. Rolling back to
 `0.3.0`, the row stays and `0.3.0` does not read it.
 That rollback also brings back a public board API that names every project member,
 workspace members who can manage any pending invitation and the worker log of
