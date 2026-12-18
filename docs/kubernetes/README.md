@@ -870,6 +870,34 @@ values, runs no migration and needs no worker stop; only the images and the
 version change. `0.9.5` is built from the `0.9.5-rc.1` source plus the in-app
 release notes; no application code changes.
 
+Release 0.9.6-rc.1 adds no database or license migration compared with
+0.9.5, and no background task. Its chart's templates, schema, values and
+Secrets are those of 0.9.5, so upgrade from 0.9.5 with `helm upgrade` and
+`--version 0.9.6-rc.1` without stopping the workers and without changing the
+values; Helm does not select a release candidate otherwise. The ConfigMaps
+stay the same; only the images and the version change, and every image digest
+changes because every release rebuilds all its images. Of the application
+code, only `web` changes. When the network comes back, the web app reloads
+the workspace's member information behind the open screen instead of
+replacing it with a spinner, so after the live server closes a page as too
+large or nested too deeply, nothing reconnects the page until it is reloaded
+or another page is opened, and the limit banner stays; this fixes the 0.9.5
+limitation the 0.9.5 paragraph below describes. When that reload, or any other,
+finds that the user is no longer a member of the workspace (an empty
+membership, or a 403 or 404), the web app forgets the user's roles in that
+workspace and shows "Not Authorized!"; a request that only fails keeps what is
+shown. Every copy of picomatch is pinned within its release line, 2.3.2 or
+4.0.7, and postcss moves from 8.5.25 to 8.5.35; `web`, `space` and `live`
+ship postcss through sanitize-html, Vite builds the `web`, `admin` and `space`
+front ends with both, and `live` carries picomatch 4.0.7. No
+advisory affects the releases they replace; the
+[release notes](../releases/hangar-v0.9.6-rc.1.md) say where each reaches the
+images. The `api` and
+`proxy` code is unchanged, and the all-in-one image bundles the others. From a
+release older than 0.9.5, including 0.9.5-rc.1, read the 0.9.5 paragraph below
+first. Rolling back to 0.9.5 needs no schema change, no queue drain and no
+change to the values; [Release identity](#release-identity) describes it.
+
 Release 0.9.5 adds no database or license migration compared with 0.9.4, and
 no background task. Its chart is that of 0.9.5-rc.1, whose templates, schema,
 values and Secrets are those of 0.9.4, so upgrade from 0.9.4 with
@@ -892,33 +920,6 @@ release older than 0.9.4, including 0.9.4-rc.1 and 0.9.4-rc.2, read the 0.9.4
 paragraph below first. Rolling back to 0.9.4 needs no schema change, no queue
 drain and no change to the values; [Release identity](#release-identity)
 describes it.
-
-Release 0.9.6-rc.1 adds no database or license migration compared with
-0.9.5, and no background task. Its chart's templates, schema, values and
-Secrets are those of 0.9.5, so upgrade from 0.9.5 with `helm upgrade` and
-`--version 0.9.6-rc.1` without stopping the workers and without changing the
-values; Helm does not select a release candidate otherwise. The ConfigMaps
-stay the same; only the images and the version change, and every image digest
-changes because every release rebuilds all its images. Of the application
-code, only `web` changes. When the network comes back, the web app reloads
-the workspace's member information behind the open screen instead of
-replacing it with a spinner, so after the live server closes a page as too
-large or nested too deeply, nothing reconnects the page until it is reloaded
-or another page is opened, and the limit banner stays; this fixes the 0.9.5
-limitation the 0.9.5 paragraph below describes. When that reload, or any other,
-finds that the user is no longer a member of the workspace (an empty
-membership, or a 403 or 404), the web app forgets the user's roles in that
-workspace and shows "Not Authorized!"; a request that only fails keeps what is
-shown. Every copy of picomatch is pinned within its release line, 2.3.2 or
-4.0.7, and postcss moves from 8.5.25 to 8.5.35; the `web`, `admin` and `space`
-front ends are built with both, and the `live` image carries both. No
-advisory affects the releases they replace; the
-[release notes](../releases/hangar-v0.9.6-rc.1.md) say where each reaches the
-images. The `api` and
-`proxy` code is unchanged, and the all-in-one image bundles the others. From a
-release older than 0.9.5, including 0.9.5-rc.1, read the 0.9.5 paragraph below
-first. Rolling back to 0.9.5 needs no schema change, no queue drain and no
-change to the values; [Release identity](#release-identity) describes it.
 
 Release 0.9.5-rc.1 adds no database or license migration compared with
 0.9.4, and no background task. Its chart's templates, schema, values and

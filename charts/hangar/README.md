@@ -71,8 +71,9 @@ another page is opened, and the limit banner stays; and when that reload finds
 that the user is no longer a member of the workspace, it shows the no-access
 screen instead of the roles the user had. Every copy of picomatch is pinned
 within its release line, 2.3.2 or 4.0.7, and postcss moves from 8.5.25 to
-8.5.35; the front ends are built with both and `live` carries both, and no
-advisory affects the releases they replace. Rolling back from `0.9.6-rc.1` to
+8.5.35; `web`, `space` and `live` ship postcss through sanitize-html, Vite
+builds the front ends with both, and no advisory affects the releases they
+replace. Rolling back from `0.9.6-rc.1` to
 `0.9.5` needs no schema change, no queue drain and no change to the values:
 run `helm upgrade` with `--version 0.9.5`.
 `0.9.5` compared with `0.9.4` adds no migration and no background

@@ -46,10 +46,11 @@ display was wrong. Now:
 picomatch 4 is pinned to 4.0.7; both are at or above the releases that fix
 GHSA-c2c7-rcm5-vvqj and GHSA-3v7f-55p6-f55p. postcss moves from 8.5.25 to
 8.5.35, and all its users share that one copy. Every user of picomatch or
-postcss now gets a version inside the range it declares. No advisory affects `0.9.5`'s copies of either.
-postcss reaches the published images through sanitize-html; picomatch reaches
-the `live` image, and so the all-in-one image, only through a file-watcher
-library that `live` never starts. The other copies are used only while
+postcss now gets a version inside the range it declares. No advisory affects
+`0.9.5`'s copies of either. postcss reaches the published images through
+sanitize-html; picomatch reaches the `live` image, and so the all-in-one
+image, only through a file-watcher library that `live` never starts. The
+other copies are used only while
 building. The production dependency audit in CI now runs without any
 exception.
 
@@ -81,9 +82,12 @@ application code, compared with `0.9.5`:
 
 - `web` carries the two fixes above. The in-app release notes name this
   release;
-- `web`, `admin` and `space` are built with postcss 8.5.35 and picomatch
-  4.0.7 for Vite;
-- `live` carries postcss 8.5.35 and picomatch 4.0.7;
+- `web`, `space` and `live` ship postcss 8.5.35 through sanitize-html, which
+  cleans HTML there;
+- Vite builds the `web`, `admin` and `space` front ends with postcss 8.5.35
+  and picomatch 4.0.7;
+- `live` also carries picomatch 4.0.7, for a file-watcher library it never
+  starts;
 - the `api` and `proxy` code is unchanged;
 - the all-in-one image bundles all of these.
 
