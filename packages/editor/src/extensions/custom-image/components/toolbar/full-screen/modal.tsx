@@ -14,6 +14,7 @@ import { Icon } from "@makeplane/propel/components/icon";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { Toolbar, ToolbarButton, ToolbarGroup, ToolbarSeparator } from "@makeplane/propel/elements/toolbar";
 import { cn } from "@plane/utils";
+import { openImageInNewTab } from "../../../open-image";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2;
@@ -107,7 +108,7 @@ function ImageViewerControls(props: ViewerControlsProps) {
             type="button"
             size="md"
             labeled={false}
-            onClick={() => window.open(downloadSrc, "_blank", "noopener,noreferrer")}
+            onClick={() => openImageInNewTab(downloadSrc)}
             aria-label="Download image"
           >
             <Icon icon={DownloadOutline} />
@@ -118,7 +119,7 @@ function ImageViewerControls(props: ViewerControlsProps) {
             type="button"
             size="md"
             labeled={false}
-            onClick={() => window.open(src, "_blank", "noopener,noreferrer")}
+            onClick={() => openImageInNewTab(src)}
             aria-label="Open image in new tab"
           >
             <Icon icon={NewTabOutline} />
