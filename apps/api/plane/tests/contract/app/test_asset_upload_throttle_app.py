@@ -60,6 +60,7 @@ from plane.db.models import (
     User,
     WorkspaceMember,
 )
+from plane.db.models.issue import IssueAttachment
 from plane.ext.views.instance_branding import InstanceLogoEndpoint
 from plane.license.models import InstanceAdmin
 from plane.settings.storage import S3Storage
@@ -688,11 +689,17 @@ SERVER_SIDE_COPY_ALLOWLIST = {
     "plane.ext.views.import_job.TodoistImportEndpoint",
 }
 
-# What stores a file. Callees are resolved to the objects themselves rather than
-# matched by name, so an alias (`Asset = FileAsset`), a manager reached another
-# way (`FileAsset._base_manager`, `self.model.objects` where `model` is
-# FileAsset) or a related manager (`workspace.assets.create(...)`) is recognised.
-FILE_ASSET_MANAGER_CALLS = {"create", "bulk_create", "get_or_create", "update_or_create"}
+# What stores a file. A row of any model with a FileField (FileAsset,
+# IssueAttachment, every other one the app registry lists) is a stored file,
+# whatever its FileField is given: creating one, saving one unless
+# `update_fields` names no FileField, `update()` naming a FileField by keyword
+# (rebinding rows through `update(**fields)` is not a store), and a
+# ModelSerializer of one saving all count. Callees are resolved to the objects
+# themselves rather than matched by name, so an alias (`Asset = FileAsset`), a
+# manager reached another way (`FileAsset._base_manager`, `self.model.objects`
+# where `model` is FileAsset) or a related manager
+# (`workspace.assets.create(...)`) is recognised.
+FILE_MODEL_MANAGER_CALLS = {"create", "bulk_create", "get_or_create", "update_or_create"}
 # S3Storage's storing methods. The name counts whatever the call resolves to, so
 # a subclass that overrides one is still recognised.
 STORAGE_CALLS = {"generate_presigned_post", "upload_file", "copy_object"}
@@ -1097,18 +1104,48 @@ def _related_accessors():
     return accessors
 
 
-def _is_file_asset(model):
-    from plane.db.models import FileAsset
+@functools.lru_cache(maxsize=1)
+def _file_field_models():
+    """Every installed model with a FileField."""
+    from django.apps import apps
+    from django.db import models
 
-    return inspect.isclass(model) and issubclass(model, FileAsset)
+    return tuple(
+        model
+        for model in apps.get_models()
+        if any(isinstance(field, models.FileField) for field in model._meta.get_fields())
+    )
 
 
-def _is_file_asset_serializer(obj):
+def _is_file_model(model):
+    """A model with a FileField: a row of it is a stored file, however its file was bound."""
+    return inspect.isclass(model) and issubclass(model, _file_field_models())
+
+
+def _may_write_file_field(call):
+    """A model `save()` that may write a FileField: any but one whose literal
+    `update_fields` names no FileField."""
+    for keyword in call.keywords:
+        if keyword.arg is None:
+            return True
+        if keyword.arg != "update_fields":
+            continue
+        value = keyword.value
+        if not isinstance(value, (ast.List, ast.Tuple, ast.Set)):
+            return True
+        fields = [_literal(element) for element in value.elts]
+        if not all(isinstance(field, str) for field in fields):
+            return True
+        return any(field in _file_field_names() for field in fields)
+    return True
+
+
+def _is_file_model_serializer(obj):
     from rest_framework import serializers
 
     if not (inspect.isclass(obj) and issubclass(obj, serializers.ModelSerializer)):
         return False
-    return _is_file_asset(getattr(getattr(obj, "Meta", None), "model", None))
+    return _is_file_model(getattr(getattr(obj, "Meta", None), "model", None))
 
 
 def _related_manager_model(descriptor):
@@ -1211,20 +1248,22 @@ def _resolve(chain, namespace, owner):
 
 def _unresolved_create_may_store(chain):
     """A create-like call on an unresolvable object, unless the related manager
-    it goes through is known and creates something other than FileAsset."""
+    it goes through is known and creates only models without a FileField."""
     if len(chain) >= 3:
         models_created = _related_accessors().get(chain[-2][0])
-        if models_created and not any(_is_file_asset(model) for model in models_created):
+        if models_created and not any(_is_file_model(model) for model in models_created):
             return False
     return True
 
 
 def _call_stores(call, owner, namespace, file_names=frozenset()):
-    """How one call node stores a FileAsset row or an object, or None.
+    """How one call node stores a row of a FileField model or an object, or None.
 
     Returns "stores" when it does, "unresolved" when a create-like call on an
     object the scan cannot resolve might.
     """
+    from django.db import models
+
     chain = _chain(call.func)
     if not chain:
         return None
@@ -1234,25 +1273,35 @@ def _call_stores(call, owner, namespace, file_names=frozenset()):
     for callee in _resolve(chain, namespace, owner):
         if callee is UNKNOWN:
             continue
-        if _is_file_asset(callee) or any(callee is known for known in _storing_functions()):
+        if _is_file_model(callee) or any(callee is known for known in _storing_functions()):
             return "stores"
         bound_to = getattr(callee, "__self__", None)
-        if name in FILE_ASSET_MANAGER_CALLS and _is_file_asset(getattr(bound_to, "model", None)):
+        if name in FILE_MODEL_MANAGER_CALLS and _is_file_model(getattr(bound_to, "model", None)):
             return "stores"
     if len(chain) == 1:
         return None
     verdict = None
     for base in _resolve(chain[:-1], namespace, owner):
         if base is UNKNOWN:
-            if name in FILE_ASSET_MANAGER_CALLS and _unresolved_create_may_store(chain):
+            if name in FILE_MODEL_MANAGER_CALLS and _unresolved_create_may_store(chain):
                 verdict = verdict or "unresolved"
-            if name == "save" and _is_file_asset_serializer(getattr(owner, "serializer_class", None)):
+            if name == "save" and _is_file_model_serializer(getattr(owner, "serializer_class", None)):
                 return "stores"
-        elif name in FILE_ASSET_MANAGER_CALLS and _is_file_asset(_related_manager_model(base)):
+        elif name in FILE_MODEL_MANAGER_CALLS and _is_file_model(_related_manager_model(base)):
             return "stores"
-        elif name == "save" and _is_file_asset_serializer(base):
+        elif name == "save" and _is_file_model_serializer(base):
             return "stores"
-        elif isinstance(base, _SuperOf) and name in ("create", "save") and _is_file_asset_serializer(base.owner):
+        elif name == "save" and _is_file_model(base) and _may_write_file_field(call):
+            # An instance of a FileField model (`row = Model.objects.get(...)`).
+            return "stores"
+        elif (
+            name == "update"
+            and isinstance(base, (models.Manager, models.QuerySet))
+            and _is_file_model(base.model)
+            and any(keyword.arg in _file_field_names() for keyword in call.keywords)
+        ):
+            return "stores"
+        elif isinstance(base, _SuperOf) and name in ("create", "save") and _is_file_model_serializer(base.owner):
             return "stores"
     return verdict
 
@@ -1551,6 +1600,62 @@ class _BoundFileProbe:
         attachment.asset = upload
 
 
+class _AttachmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = IssueAttachment
+        fields = ["id", "asset"]
+
+
+# Files that reach a FileField where the binding rule cannot follow them: a
+# helper's result, a parameter, a tuple and `self`. The row is what counts.
+def _uploaded_file(request):
+    return request.FILES["file"]
+
+
+def _put_in_file_field(row, upload):
+    row.asset = upload
+
+
+class _HelperResultProbe:
+    def post(self, request):
+        return IssueAttachment.objects.create(asset=_uploaded_file(request))
+
+
+class _ParameterProbe:
+    def post(self, request):
+        attachment = IssueAttachment.objects.get(pk=request.data["id"])
+        _put_in_file_field(attachment, request.FILES["file"])
+        attachment.save()
+
+
+class _TupleProbe:
+    def post(self, request):
+        upload, name = request.FILES["file"], request.data["name"]
+        attachment = IssueAttachment(attributes={"name": name})
+        attachment.asset = upload
+        attachment.save()
+
+
+class _SelfProbe:
+    def post(self, request):
+        self.upload = request.FILES["file"]
+        asset = FileAsset.objects.get(pk=request.data["id"])
+        asset.asset = self.upload
+        asset.save()
+
+
+class _SerializerProbe:
+    def post(self, request):
+        serializer = _AttachmentSerializer(data={"asset": _uploaded_file(request)})
+        serializer.is_valid(raise_exception=True)
+        return serializer.save()
+
+
+class _UpdateProbe:
+    def post(self, request):
+        return IssueAttachment.objects.filter(pk=request.data["id"]).update(asset=_uploaded_file(request))
+
+
 class _PerMethodProbe:
     def read(self, client):
         return client.get_object(Bucket="b", Key="k")
@@ -1724,6 +1829,22 @@ class TestEveryRoutedStoringViewIsThrottled:
         assert any(_file_field_write(node, file_names) for node in ast.walk(tree))
         assert any(_raw_write(node, file_names) for node in ast.walk(tree))
 
+    def test_every_model_with_a_file_field_is_pinned(self):
+        """The models come from the app registry, not a list kept by hand."""
+        assert {FileAsset, IssueAttachment} <= set(_file_field_models())
+        assert all(_is_file_model(model) for model in _file_field_models())
+        assert not _is_file_model(Issue)
+
+    @pytest.mark.parametrize(
+        "probe",
+        [_HelperResultProbe, _ParameterProbe, _TupleProbe, _SelfProbe, _SerializerProbe, _UpdateProbe],
+    )
+    def test_a_file_model_row_stores_however_its_file_was_bound(self, probe, monkeypatch):
+        assert _scan(probe).stores
+        # Without the pinned models only the binding rule is left, and it misses each.
+        monkeypatch.setattr(sys.modules[__name__], "_file_field_models", lambda: ())
+        assert not _scan(probe)
+
     def test_a_file_bound_to_a_local_name_stores_in_a_scanned_view(self):
         """The scan sees the local binding: a view that assigns it to a FileField stores."""
         assert _scan(_BoundFileProbe).stores
@@ -1775,6 +1896,17 @@ class TestEveryRoutedStoringViewIsThrottled:
             "Workspace.objects.get(slug='x').assets.create(asset='x')",
             "save_validated_multipart_asset(request)",
             "_AssetSerializer(data=d).save()",
+            # Any model with a FileField, whatever the field is given.
+            "IssueAttachment(asset=key).save()",
+            "IssueAttachment.objects.create(asset=key)",
+            "Issue.objects.get(pk=1).issue_attachment.create(asset=key)",
+            "IssueAttachment.objects.get(pk=1).save()",
+            "FileAsset.objects.get(pk=1).save()",
+            "FileAsset.objects.get(pk=1).save(update_fields=['asset', 'size'])",
+            "FileAsset.objects.get(pk=1).save(update_fields=fields)",
+            "FileAsset.objects.get(pk=1).save(**options)",
+            "IssueAttachment.objects.filter(pk=1).update(asset=key)",
+            "_AttachmentSerializer(data=d).save()",
             # Stores outside FileAsset: the import source and the export file.
             "upload_import_source(content, key)",
             "ImportSourceStorage().upload(content, key)",
@@ -1807,6 +1939,11 @@ class TestEveryRoutedStoringViewIsThrottled:
             "Workspace.objects.filter(a=1).update_or_create(name='x')",
             "Workspace.objects.get(slug='x').members.create(member=m)",
             "FileAsset.objects.filter(asset='x').first()",
+            # A save or update that leaves the FileField alone.
+            "FileAsset.objects.get(pk=1).save(update_fields=['is_deleted', 'deleted_at'])",
+            "IssueAttachment.objects.get(pk=1).save(update_fields=('attributes',))",
+            "FileAsset.objects.filter(pk=1).update(is_uploaded=True)",
+            "Issue.objects.get(pk=1).save()",
             # A related manager known to create something else.
             "workspace.members.create(member=m)",
             "S3Storage().generate_presigned_url(object_name='x')",
@@ -1827,11 +1964,14 @@ class TestEveryRoutedStoringViewIsThrottled:
             "upload_import_source": upload_import_source,
             "upload_to_s3": upload_to_s3,
             "FileAsset": FileAsset,
+            "IssueAttachment": IssueAttachment,
+            "Issue": Issue,
             "AliasedAsset": AliasedAsset,
             "S3Storage": S3Storage,
             "Workspace": Workspace,
             "_OverridingStorage": _OverridingStorage,
             "_AssetSerializer": _AssetSerializer,
+            "_AttachmentSerializer": _AttachmentSerializer,
             "save_validated_multipart_asset": save_validated_multipart_asset,
         }
         calls = [node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Call)]
