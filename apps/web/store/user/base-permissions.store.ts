@@ -26,6 +26,15 @@ import userService from "@/services/user.service";
 // derived services
 const workspaceService = new WorkspaceService();
 
+/**
+ * @description Fork (see FORK.md row 253): whether a member information request was refused (403, 404),
+ * as opposed to failing (no response, 5xx, 408, 429). The service rejects with the HTTP response.
+ */
+export const isMemberInfoRefusal = (error: unknown): boolean => {
+  const status = (error as { status?: unknown } | undefined)?.status;
+  return status === 403 || status === 404;
+};
+
 type ETempUserRole = TUserPermissions | EUserWorkspaceRoles | EUserProjectRoles; // TODO: Remove this once we have migrated user permissions to enums to plane constants package
 
 export interface IBaseUserPermissionStore {
@@ -249,7 +258,17 @@ export class BaseUserPermissionStore implements IBaseUserPermissionStore {
       return response;
     } catch (error) {
       console.error("Error fetching user workspace information", error);
-      this.loader = false;
+      // Fork (see FORK.md row 253): a refusal means the user is no longer a
+      // member, so the workspace's roles are dropped and the wrapper shows its
+      // no-access screen; any other failure keeps them.
+      runInAction(() => {
+        if (isMemberInfoRefusal(error)) {
+          unset(this.workspaceUserInfo, workspaceSlug);
+          unset(this.projectUserInfo, workspaceSlug);
+          unset(this.workspaceProjectsPermissions, workspaceSlug);
+        }
+        this.loader = false;
+      });
       throw error;
     }
   };

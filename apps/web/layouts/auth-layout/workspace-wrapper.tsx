@@ -38,6 +38,7 @@ import { useProjectState } from "@/hooks/store/use-project-state";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUser, useUserPermissions } from "@/hooks/store/user";
 import { usePlatformOS } from "@/hooks/use-platform-os";
+import { isMemberInfoRefusal } from "@/store/user/base-permissions.store";
 
 interface IWorkspaceAuthWrapper {
   children: ReactNode;
@@ -74,7 +75,9 @@ export const WorkspaceAuthWrapper = observer(function WorkspaceAuthWrapper(props
   useSWR(
     workspaceSlug && currentWorkspace ? WORKSPACE_MEMBER_ME_INFORMATION(workspaceSlug.toString()) : null,
     workspaceSlug && currentWorkspace ? () => fetchUserWorkspaceInfo(workspaceSlug.toString()) : null,
-    { revalidateIfStale: false, revalidateOnFocus: false }
+    // Fork (see FORK.md row 253): a refusal is final; retrying it would only
+    // show the spinner over the no-access screen again.
+    { revalidateIfStale: false, revalidateOnFocus: false, shouldRetryOnError: (error) => !isMemberInfoRefusal(error) }
   );
   useSWR(
     workspaceSlug && currentWorkspace ? WORKSPACE_PROJECTS_ROLES_INFORMATION(workspaceSlug.toString()) : null,

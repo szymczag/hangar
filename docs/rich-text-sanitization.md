@@ -97,6 +97,8 @@ when the tab becomes visible or when the browser comes back online, and the
 automatic HTTP fallback save does not run. Coming back online refreshes the
 workspace's data behind the open page, which stays as it was: live sync stays
 off until the page is reloaded or another page is opened, and the banner stays.
+(If that refresh is refused because the user is no longer a member of the
+workspace, the workspace shows its no-access screen instead.)
 Pressing Ctrl+S makes one save attempt, so a page whose content was reduced can
 be saved. Once that save succeeds, a notice replaces the limit
 banner and says that changes are being saved, and the autosave runs again
