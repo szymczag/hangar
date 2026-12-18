@@ -19,6 +19,7 @@ from openpyxl import Workbook, load_workbook
 
 
 # Module imports
+from plane.utils import json_depth
 from plane.utils.csv_utils import sanitize_csv_row, sanitize_csv_value
 
 
@@ -47,7 +48,8 @@ class JSONFormatter(BaseFormatter):
         return json.dumps(data, indent=self.indent, default=str)
 
     def decode(self, content: str) -> List[Dict]:
-        return json.loads(content)
+        # JSONTooDeepError is a ValueError, as a malformed document's error is.
+        return json_depth.loads(content)
 
     @property
     def extension(self) -> str:
@@ -96,10 +98,11 @@ class CSVFormatter(BaseFormatter):
 
             if isinstance(value, str):
                 try:
-                    parsed = json.loads(value)
+                    parsed = json_depth.loads(value)
                     if isinstance(parsed, (list, dict)):
                         value = parsed
-                except (json.JSONDecodeError, TypeError):
+                # A cell nested too deep stays text, as a malformed one does.
+                except (json.JSONDecodeError, json_depth.JSONTooDeepError, TypeError):
                     pass
 
             current[parts[-1]] = value
@@ -259,10 +262,11 @@ class XLSXFormatter(BaseFormatter):
                     # Try to parse JSON strings back to lists/dicts
                     if isinstance(value, str):
                         try:
-                            parsed = json.loads(value)
+                            parsed = json_depth.loads(value)
                             if isinstance(parsed, (list, dict)):
                                 value = parsed
-                        except (json.JSONDecodeError, TypeError):
+                        # A cell nested too deep stays text, as a malformed one does.
+                        except (json.JSONDecodeError, json_depth.JSONTooDeepError, TypeError):
                             pass
                     row_dict[headers[i]] = value
             result.append(row_dict)
