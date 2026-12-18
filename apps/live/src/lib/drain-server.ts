@@ -5,6 +5,36 @@
  */
 
 import type { Hocuspocus } from "@hocuspocus/server";
+import type { WebSocketServer } from "ws";
+
+/** Close code for a restart: clients treat it as a lost connection and reconnect. */
+export const SERVICE_RESTART_CLOSE = { code: 1012, reason: "Server restarting" } as const;
+
+/**
+ * Close every collaboration socket with the restart code and wait for them to close, terminating the ones
+ * still open after `graceMs`. Closing a socket stores its documents, and a closed socket can send no further
+ * edits, so the drain that follows stores each document's final state. A socket accepted after this starts
+ * is closed the same way.
+ */
+export async function closeWebSockets(server: WebSocketServer, graceMs: number): Promise<void> {
+  server.on("connection", (socket) => socket.close(SERVICE_RESTART_CLOSE.code, SERVICE_RESTART_CLOSE.reason));
+  const sockets = [...server.clients];
+  const closed = Promise.all(
+    sockets.map((socket) => new Promise<void>((resolve) => socket.once("close", () => resolve())))
+  );
+  for (const socket of sockets) socket.close(SERVICE_RESTART_CLOSE.code, SERVICE_RESTART_CLOSE.reason);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = await Promise.race([
+    closed.then(() => false),
+    new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(true), graceMs);
+    }),
+  ]);
+  clearTimeout(timer);
+  if (!timedOut) return;
+  for (const socket of sockets) socket.terminate();
+  await closed;
+}
 
 /** Keep persistence and Redis available until body/title saves and unload hooks finish. */
 export async function drainCollaborationServer(instance: Hocuspocus, timeoutMs = 60_000): Promise<void> {

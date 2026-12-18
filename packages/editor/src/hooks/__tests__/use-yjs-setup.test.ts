@@ -23,6 +23,7 @@ interface TestProvider extends EventEmitter {
     };
   };
   destroy: Mock;
+  options: { onSynced: () => void };
 }
 
 const testState = vi.hoisted(() => ({ providers: [] as TestProvider[] }));
@@ -41,7 +42,7 @@ vi.mock("@hocuspocus/provider", async () => {
         this.removeAllListeners();
       });
 
-      constructor() {
+      constructor(public options: { onSynced: () => void }) {
         super();
         testState.providers.push(this);
       }
@@ -79,6 +80,53 @@ afterEach(async () => {
   await act(() => root.unmount());
   container.remove();
   Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+});
+
+// Emits one transient close at each offset (ms) from `start`, as failed reconnects would.
+async function loseConnection(provider: TestProvider, offsets: number[], start = Date.now()) {
+  const now = vi.spyOn(Date, "now");
+  try {
+    await act(() => {
+      for (const offset of offsets) {
+        now.mockReturnValue(start + offset);
+        provider.emit("close", { event: { code: 1006 } });
+      }
+    });
+  } finally {
+    now.mockRestore();
+  }
+}
+
+describe("reconnecting after a lost connection", () => {
+  it("keeps reconnecting through a server restart instead of giving up after three attempts", async () => {
+    const provider = testState.providers[0];
+    // The server's restart close, then failed attempts as the provider backs off, over about 25 s.
+    await loseConnection(provider, [0, 1_000, 3_000, 7_000, 15_000, 25_000]);
+
+    expect(session?.state.stage).toMatchObject({ kind: "reconnecting", attempt: 6 });
+    expect(provider.configuration.websocketProvider.shouldConnect).toBe(true);
+    expect(provider.configuration.websocketProvider.disconnect).not.toHaveBeenCalled();
+  });
+
+  it("gives up once the loss has lasted a minute", async () => {
+    const provider = testState.providers[0];
+    const start = Date.now();
+    await loseConnection(provider, [0, 1_000, 3_000, 59_999], start);
+    expect(session?.state.stage).toMatchObject({ kind: "reconnecting", attempt: 4 });
+
+    await loseConnection(provider, [60_000], start);
+    expect(session?.state.stage).toMatchObject({ kind: "disconnected", error: { type: "max-retries" } });
+    expect(provider.configuration.websocketProvider.shouldConnect).toBe(false);
+  });
+
+  it("measures a new loss afresh after the connection came back", async () => {
+    const provider = testState.providers[0];
+    const start = Date.now();
+    await loseConnection(provider, [0, 1_000, 3_000, 50_000], start);
+    await act(() => provider.options.onSynced());
+    await loseConnection(provider, [60_000, 61_000, 63_000], start);
+    expect(session?.state.stage).toMatchObject({ kind: "reconnecting", attempt: 3 });
+  });
 });
 
 describe("collaboration forced disconnection", () => {
@@ -165,9 +213,7 @@ describe("collaboration forced disconnection", () => {
 
   it("still reconnects on focus after retries ran out on a transient loss", async () => {
     const provider = testState.providers[0];
-    await act(() => {
-      for (let attempt = 0; attempt < 3; attempt++) provider.emit("close", { event: { code: 1006 } });
-    });
+    await loseConnection(provider, [0, 30_000, 60_000]);
     expect(session?.state.stage).toMatchObject({ kind: "disconnected", error: { type: "max-retries" } });
 
     await act(() => window.dispatchEvent(new Event("focus")));
@@ -215,9 +261,7 @@ describe("collaboration forced disconnection", () => {
 
   it("keeps the retries-exhausted stage when pausing closes the socket again", async () => {
     const provider = testState.providers[0];
-    await act(() => {
-      for (let attempt = 0; attempt < 3; attempt++) provider.emit("close", { event: { code: 1006 } });
-    });
+    await loseConnection(provider, [0, 30_000, 60_000]);
     const closedStage = session?.state.stage;
 
     await act(() => {
