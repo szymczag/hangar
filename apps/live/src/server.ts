@@ -26,9 +26,9 @@ import { closeWebSockets, drainCollaborationServer, withinShutdownDeadline } fro
 // redis
 import { redisManager } from "@/redis";
 
-// Below the 10 s default stop timeout of Docker and Podman (the Compose file and the chart allow more), so the
+// LIVE_SHUTDOWN_TIMEOUT_SECONDS (7 s by default, below the 10 s default stop timeout of Docker and Podman), so the
 // process exits on its own and Redis disconnects cleanly before a SIGKILL.
-export const SHUTDOWN_TIMEOUT_MS = 7_000;
+export const SHUTDOWN_TIMEOUT_MS = env.LIVE_SHUTDOWN_TIMEOUT_SECONDS * 1_000;
 // Part of the deadline above: how long clients get to answer the restart close before their sockets are dropped.
 const SOCKET_CLOSE_GRACE_MS = 2_000;
 

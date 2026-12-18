@@ -76,3 +76,21 @@ describe("LIVE_SERVER_SECRET_KEY", () => {
     );
   });
 });
+
+describe("LIVE_SHUTDOWN_TIMEOUT_SECONDS", () => {
+  it("defaults to 7 s, below the 10 s default container stop timeout", async () => {
+    expect((await envModule()).env.LIVE_SHUTDOWN_TIMEOUT_SECONDS).toBe(7);
+  });
+
+  it("accepts a longer deadline for a longer stop grace period", async () => {
+    expect((await load({ LIVE_SHUTDOWN_TIMEOUT_SECONDS: "50" })).exited).toBe(false);
+    const { env } = await import("@/env");
+    expect(env.LIVE_SHUTDOWN_TIMEOUT_SECONDS).toBe(50);
+  });
+
+  it.each(["2", "301", "7.5", "seven", "-1"])("refuses %j", async (value) => {
+    const result = await load({ LIVE_SHUTDOWN_TIMEOUT_SECONDS: value });
+    expect(result.exited).toBe(true);
+    expect(result.message).toContain("Invalid environment variables");
+  });
+});
