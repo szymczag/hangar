@@ -20,12 +20,15 @@ object itself (log calls only), as ``type(e)``, or through
 - ``raise``: the arguments of a raised exception (``raise X(...)``; ``from e``
   is a cause, not text);
 - ``store``: a value assigned to an attribute (a model field) or a key
-  (``obj.data["error"] = ...``), passed to ``setattr``, ``.append``,
-  ``.extend`` or ``.insert``, passed as a keyword to
-  ``.create``/``.update``/``.update_or_create``/``.get_or_create`` or to a
-  constructor (a capitalised callee: ``Model(reason=...)``), or passed to
-  ``.bulk_create``/``.bulk_update``;
+  (``obj.data["error"] = ...``), passed to ``setattr``, passed as a keyword to
+  ``.create``/``.update_or_create``/``.get_or_create`` or to a constructor (a
+  capitalised callee: ``Model(reason=...)``), or passed in any position to
+  ``.append``/``.extend``/``.insert``, ``.bulk_create``/``.bulk_update``,
+  ``.update`` (a queryset or a dict), a cache or Redis write
+  (``.set``/``.setex``/``.hset``/``.set_many``) or a task's ``.update_state``;
 - ``return``: a returned value;
+- ``yield``: a yielded value (``yield``/``yield from``), which reaches whoever
+  iterates the generator, such as a streamed response;
 - ``response``: the arguments of a ``Response``, ``JsonResponse`` or other
   callee whose name contains ``Response``, returned or not;
 - ``traceback``: ``traceback.format_exc``/``format_exception``/``print_exc``/
@@ -37,20 +40,32 @@ counts as the exception, also when it was first assigned to a variable (plain,
 annotated, tuple or augmented assignment) or bound by a ``for`` loop over it
 (``for arg in e.args``).
 
-Helpers are followed one level. When the handler passes the exception, an
-alias or derived text to a function defined in ``apps/api/plane``, that
-function's parameter is treated as the exception (an alias argument) or as
-derived text (any other argument), and the function's whole body is held to the
-same rules, except ``return``: a call's result already counts as derived in the
-caller. A finding is reported against the helper. The callee is resolved by
-name only: a function defined in an enclosing function, a module-level
+Names the handler binds to the exception or to derived text outlive the
+``except`` block (only the handler's own name is unbound when it ends). The
+statements that can run after the ``try`` statement in the same function are
+held to the same rules for those names: its ``finally`` block, the statements
+that follow it in each enclosing block, and the whole body of each enclosing
+loop (a later iteration). So ``error = e`` in the handler and
+``Log.objects.create(reason=str(error))`` after the loop is a finding. The
+check does not follow control flow: a name keeps its taint after it is
+reassigned to a constant, and a ``return`` in the handler does not exempt what
+follows.
+
+Helpers are followed up to ``HELPER_DEPTH`` calls deep. When checked code
+passes the exception, an alias or derived text to a function defined in
+``apps/api/plane``, that function's parameter is treated as the exception (an
+alias argument) or as derived text (any other argument), and the function's
+whole body is held to the same rules, except ``return`` and ``yield``: a call's
+result already counts as derived in the caller. A finding is reported against
+the helper. The helper's own calls are followed the same way, each function
+once per set of tainted parameters, so recursion ends. The callee is resolved
+by name only: a function defined in an enclosing function, a module-level
 function of the same module, a ``from plane... import``/relative import of a
 module-level function (re-exports followed), or ``self.name``/``cls.name`` for
-a method of the enclosing class itself. Not followed: a helper's own calls
-(one level only), methods of other objects or base classes, ``module.name``
-calls, celery ``.delay``/``.apply_async``, and the log helpers and safe
-wrappers above, which are trusted. A ``*args``/``**kwargs`` argument marks the
-parameters it can reach as derived.
+a method of the enclosing class itself. Not followed: methods of other objects
+or base classes, ``module.name`` calls, celery ``.delay``/``.apply_async``,
+and the log helpers and safe wrappers above, which are trusted. A
+``*args``/``**kwargs`` argument marks the parameters it can reach as derived.
 """
 
 import ast
@@ -64,9 +79,22 @@ LOG_METHODS = {"debug", "info", "warning", "warn", "error", "exception", "critic
 # Project functions that write their argument to the log.
 LOG_HELPERS = {"print", "log_exception", "log_reset_enqueue_failure", "_log_failure"}
 TRACEBACK_RENDERERS = {"format_exc", "format_exception", "format_exception_only", "print_exc", "print_exception"}
-STORE_METHODS = {"create", "update", "update_or_create", "get_or_create"}
-# Methods whose positional arguments are stored.
-STORE_ARGUMENT_METHODS = {"append", "extend", "insert", "bulk_create", "bulk_update"}
+# Methods whose keyword arguments are stored.
+STORE_METHODS = {"create", "update_or_create", "get_or_create"}
+# Methods whose arguments, positional or keyword, are stored.
+STORE_ARGUMENT_METHODS = {
+    "append",
+    "extend",
+    "insert",
+    "bulk_create",
+    "bulk_update",
+    "update",
+    "set",
+    "setex",
+    "hset",
+    "set_many",
+    "update_state",
+}
 # Handlers naming any of these can catch a database error.
 DATABASE_CAPABLE = {
     "Exception",
@@ -83,6 +111,9 @@ DATABASE_CAPABLE = {
 }
 SAFE_WRAPPERS = {"loggable_error", "type"}
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+LOOPS = (ast.For, ast.AsyncFor, ast.While)
+# How many calls deep helpers are followed from a handler.
+HELPER_DEPTH = 4
 
 # (path relative to plane/, enclosing function, kind) -> (count, reason)
 ALLOWED = {
@@ -256,6 +287,9 @@ def _findings(statements, aliases, derived, helper=False):
         elif isinstance(node, ast.Return) and not helper and node.value is not None:
             if not _is_response(node.value) and _uses(node.value, tainted):
                 findings.append(("return", node.lineno))
+        elif isinstance(node, (ast.Yield, ast.YieldFrom)) and not helper and node.value is not None:
+            if _uses(node.value, tainted):
+                findings.append(("yield", node.lineno))
         elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)) and node.value is not None:
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             stored = any(isinstance(target, (ast.Attribute, ast.Subscript)) for target in targets)
@@ -292,6 +326,21 @@ class Project:
                 source = (PLANE / relative).read_text()
             self.trees[relative] = ast.parse(source) if source is not None else None
         return self.trees[relative]
+
+    def scope(self, relative, function):
+        """The classes and functions enclosing ``function`` in ``relative``, ending with it."""
+
+        def walk(node, chain):
+            for child in ast.iter_child_nodes(node):
+                if child is function:
+                    return [*chain, child]
+                found = walk(child, [*chain, child] if isinstance(child, (*FUNCTIONS, ast.ClassDef)) else chain)
+                if found:
+                    return found
+            return None
+
+        tree = self.tree(relative)
+        return (walk(tree, []) if tree is not None else None) or [function]
 
     def resolve(self, relative, name, depth=0):
         """(path, function) of the module-level function ``name`` refers to in ``relative``, or None."""
@@ -368,10 +417,16 @@ def _parameter_taint(call, function, bound, aliases, tainted):
     return exception, derived
 
 
-def _helper_findings(handler, aliases, derived, relative, scope, project):
-    """(path, function, kind, line) found in the plane functions the handler passes the exception to."""
+def _check(statements, aliases, derived, relative, function, scope, project, helper=False, seen=None, depth=0):
+    """(path, function, kind, line) found in ``statements`` and in the helpers they pass the exception to."""
+    aliases, derived = _taint(statements, aliases, derived)
+    for kind, line in _findings(statements, aliases, derived, helper):
+        yield relative, function, kind, line
+    if depth >= HELPER_DEPTH:
+        return
+    seen = set() if seen is None else seen
     tainted = aliases | derived
-    for call in ast.walk(ast.Module(body=handler.body, type_ignores=[])):
+    for call in ast.walk(ast.Module(body=statements, type_ignores=[])):
         if not isinstance(call, ast.Call) or _is_log_call(call) or _callee_name(call) in SAFE_WRAPPERS:
             continue
         if not any(_uses(value, tainted) for value in [*call.args, *(k.value for k in call.keywords)]):
@@ -379,28 +434,63 @@ def _helper_findings(handler, aliases, derived, relative, scope, project):
         target = _callee(call, relative, scope, project)
         if target is None:
             continue
-        path, function, bound = target
-        exception, text = _parameter_taint(call, function, bound, aliases, tainted)
-        if not exception and not text:
+        path, callee, bound = target
+        exception, text = _parameter_taint(call, callee, bound, aliases, tainted)
+        key = (path, id(callee), frozenset(exception), frozenset(text))
+        if (not exception and not text) or key in seen:
             continue
-        exception, text = _taint(function.body, exception, text)
-        for kind, line in _findings(function.body, exception, text, helper=True):
-            yield path, function.name, kind, line
+        seen.add(key)
+        yield from _check(
+            callee.body, exception, text, path, callee.name, project.scope(path, callee), project, True, seen, depth + 1
+        )
+
+
+def _blocks(node):
+    """The statement lists directly inside ``node``."""
+    for _field, value in ast.iter_fields(node):
+        if not isinstance(value, list):
+            continue
+        if value and isinstance(value[0], ast.stmt):
+            yield value
+        for item in value:
+            if isinstance(item, (ast.ExceptHandler, ast.match_case)):
+                yield item.body
+
+
+def _after(node, target):
+    """The statements of ``node`` that can run after the statement ``target`` ends, or None if it is not inside."""
+    for block in _blocks(node):
+        for index, statement in enumerate(block):
+            if statement is target:
+                inner = []
+            elif isinstance(statement, (*FUNCTIONS, ast.ClassDef)):
+                continue
+            else:
+                inner = _after(statement, target)
+                if inner is None:
+                    continue
+                if isinstance(statement, LOOPS):
+                    inner = [*inner, *statement.body]
+            if isinstance(statement, (ast.Try, ast.TryStar)) and statement is not target:
+                inner = [*inner, *statement.finalbody]
+            return [*inner, *block[index + 1 :]]
+    return None
 
 
 def scan(source, relative="module.py", project=None):
     """(path, function, kind, line) of every use of a caught database-capable error's text."""
     project = project or Project({relative: source})
-    tree = ast.parse(source)
+    project.sources.setdefault(relative, source)
+    tree = project.tree(relative)
     found = {}
 
-    def visit(node, function, scope):
+    def visit(node, function, scope, owner):
         for child in ast.iter_child_nodes(node):
             if isinstance(child, FUNCTIONS):
-                visit(child, child.name, [*scope, child])
+                visit(child, child.name, [*scope, child], child)
                 continue
             if isinstance(child, ast.ClassDef):
-                visit(child, function, [*scope, child])
+                visit(child, function, [*scope, child], owner)
                 continue
             if (
                 isinstance(child, ast.ExceptHandler)
@@ -408,13 +498,17 @@ def scan(source, relative="module.py", project=None):
                 and _caught_names(child) & (DATABASE_CAPABLE | {"<bare>"})
             ):
                 aliases, derived = _taint(child.body, {child.name}, set())
-                for kind, line in _findings(child.body, aliases, derived):
-                    found[(relative, function, kind, line)] = None
-                for finding in _helper_findings(child, aliases, derived, relative, scope, project):
+                for finding in _check(child.body, aliases, derived, relative, function, scope, project):
                     found[finding] = None
-            visit(child, function, scope)
+                # Only the handler's own name is unbound when the block ends.
+                aliases.discard(child.name)
+                if aliases or derived:
+                    later = [*node.finalbody, *(_after(owner, node) or [])]
+                    for finding in _check(later, aliases, derived, relative, function, scope, project):
+                        found[finding] = None
+            visit(child, function, scope, owner)
 
-    visit(tree, "<module>", [])
+    visit(tree, "<module>", [], tree)
     return list(found)
 
 
@@ -491,6 +585,15 @@ def test_no_caught_database_error_text_is_logged_raised_or_stored():
         (["return HttpResponseBadRequest(e.args[0])"], "response"),
         (["for arg in e.args:", "    logger.error(arg)"], "log"),
         (["for index, arg in enumerate(e.args):", "    logger.error(arg)"], "log"),
+        (['data.update({"error": str(e)})'], "store"),
+        (["data.update(error=str(e))"], "store"),
+        (['cache.set("job:1", str(e), 60)'], "store"),
+        (['ri.set(key, f"{e}", ex=60)'], "store"),
+        (["cache.set_many({key: e.args})"], "store"),
+        (['self.update_state(state="FAILURE", meta={"error": str(e)})'], "store"),
+        (['yield f"data: {e}"'], "yield"),
+        (["yield from e.args"], "yield"),
+        (["message = str(e)", "yield message"], "yield"),
     ],
 )
 def test_each_rule_finds_the_old_form(lines, kind):
@@ -522,6 +625,10 @@ def test_each_rule_finds_the_old_form(lines, kind):
         ("except Exception as e:", ['return JsonResponse({"error": loggable_error(e)})']),
         ("except Exception as e:", ["for item in items:", "    logger.error(item)"]),
         ("except ValueError as e:", ['return Response({"error": str(e)}, status=400)', "errors.append(str(e))"]),
+        ("except Exception as e:", ['data.update({"error": loggable_error(e)})', 'cache.set(key, "failed", 60)']),
+        ("except Exception as e:", ['self.update_state(state="FAILURE", meta={"type": type(e).__name__})']),
+        ("except Exception as e:", ['yield "data: failed"', "yield loggable_error(e)"]),
+        ("except ValueError as e:", ['yield f"data: {e}"', "cache.set(key, str(e))"]),
     ],
 )
 def test_the_rules_accept_safe_forms(handler, lines):
@@ -660,3 +767,251 @@ def test_helpers_are_not_followed_from_handlers_that_cannot_catch_a_database_err
 def test_imports_from_outside_plane_are_not_followed():
     source = "from celery.utils import record\n" + _wrap("except Exception as e:", "record([1], e)")
     assert not scan(source, TASK, Project({TASK: source, "celery/utils.py": LEAKY_RECORD}))
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "lines, expected",
+    [
+        # Kept in a variable and used after the loop.
+        (
+            [
+                "def run():",
+                "    error = None",
+                "    for attempt in range(3):",
+                "        try:",
+                "            pass",
+                "        except Exception as e:",
+                "            error = e",
+                "    Log.objects.create(reason=str(error))",
+            ],
+            [("run", "store", 8)],
+        ),
+        # Used by a later iteration, before the try.
+        (
+            [
+                "def run():",
+                "    error = None",
+                "    while True:",
+                "        if error:",
+                '            logger.warning(f"retrying after {error}")',
+                "        try:",
+                "            pass",
+                "        except Exception as e:",
+                "            error = e",
+            ],
+            [("run", "log", 5)],
+        ),
+        # Derived text used in the finally block.
+        (
+            [
+                "def run(job):",
+                "    try:",
+                "        pass",
+                "    except Exception as e:",
+                "        message = str(e)",
+                "    finally:",
+                "        job.reason = message",
+            ],
+            [("run", "store", 7)],
+        ),
+        # The finally block of an enclosing try, and a return after it.
+        (
+            [
+                "def run(job):",
+                "    try:",
+                "        try:",
+                "            pass",
+                "        except Exception as e:",
+                "            message = str(e)",
+                "    finally:",
+                "        job.reason = message",
+                "    return message",
+            ],
+            [("run", "store", 8), ("run", "return", 9)],
+        ),
+        # An alias passed to a helper after the block.
+        (
+            [
+                "def record(error):",
+                "    Log.objects.create(reason=str(error))",
+                "def run():",
+                "    try:",
+                "        pass",
+                "    except Exception as e:",
+                "        error = e",
+                "    record(error)",
+            ],
+            [("record", "store", 2)],
+        ),
+    ],
+)
+def test_names_kept_after_the_except_block_are_checked(lines, expected):
+    source = _helper_module(*lines)
+    assert [finding[1:] for finding in scan(source, TASK)] == expected
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "lines",
+    [
+        # The object itself reaches a log call.
+        [
+            "def run():",
+            "    try:",
+            "        pass",
+            "    except Exception as e:",
+            "        error = e",
+            '    logger.error("failed: %s", error)',
+        ],
+        # A flag set in the handler carries no text.
+        [
+            "def run():",
+            "    try:",
+            "        pass",
+            "    except Exception as e:",
+            "        failed = True",
+            "    Log.objects.create(reason=str(failed))",
+        ],
+        # Statements before the try, outside a loop, cannot see the value.
+        [
+            "def run(job):",
+            '    message = "starting"',
+            "    job.reason = message",
+            "    try:",
+            "        pass",
+            "    except Exception as e:",
+            "        message = str(e)",
+        ],
+        # Another function's variable of the same name.
+        [
+            "def run():",
+            "    try:",
+            "        pass",
+            "    except Exception as e:",
+            "        message = str(e)",
+            "def other(job):",
+            '    message = "done"',
+            "    job.reason = message",
+        ],
+        # Rendered safely before it is kept.
+        [
+            "def run(job):",
+            "    try:",
+            "        pass",
+            "    except Exception as e:",
+            "        message = loggable_error(e)",
+            "    job.reason = message",
+        ],
+    ],
+)
+def test_names_kept_after_the_except_block_accept_safe_forms(lines):
+    source = _helper_module(*lines)
+    assert not scan(source, TASK), lines
+
+
+def _chain(length):
+    """A handler passing the exception through ``length`` helpers, the last of which stores it."""
+    lines = []
+    for index in range(1, length):
+        lines += [f"def helper{index}(error):", f"    helper{index + 1}(error)"]
+    lines += [f"def helper{length}(error):", "    Log.objects.create(reason=str(error))"]
+    return _helper_module(*lines) + _wrap("except Exception as e:", "helper1(e)")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "sources, expected",
+    [
+        # Two levels, across modules: an import in the helper's own module.
+        (
+            {
+                "utils/store.py": LEAKY_RECORD,
+                "utils/notes.py": "from .store import record\ndef note(error):\n    record([1], error)\n",
+                TASK: "from plane.utils.notes import note\n" + _wrap("except Exception as e:", "note(e)"),
+            },
+            [("utils/store.py", "record", "store", 2)],
+        ),
+        # Derived text passed on: the deeper helper treats it as derived.
+        (
+            {
+                TASK: _helper_module(
+                    "def note(text):",
+                    "    logger.error(text)",
+                    "def describe(error):",
+                    '    note(f"failed: {error}")',
+                )
+                + _wrap("except Exception as e:", "describe(e)"),
+            },
+            [(TASK, "note", "log", 2)],
+        ),
+        # A method calling another method of its class.
+        (
+            {
+                TASK: _helper_module(
+                    "class Job:",
+                    "    def save_error(self, error):",
+                    "        self.reason = str(error)",
+                    "    def fail(self, error):",
+                    "        self.save_error(error)",
+                    "    def run(self):",
+                    "        try:",
+                    "            pass",
+                    "        except Exception as e:",
+                    "            self.fail(e)",
+                )
+            },
+            [(TASK, "save_error", "store", 3)],
+        ),
+        # Recursion ends: each helper is checked once per set of tainted parameters.
+        (
+            {
+                TASK: _helper_module(
+                    "def retry(error, attempts):",
+                    "    if attempts:",
+                    "        retry(error, attempts - 1)",
+                    '    logger.error(f"failed: {error}")',
+                )
+                + _wrap("except Exception as e:", "retry(e, 3)"),
+            },
+            [(TASK, "retry", "log", 4)],
+        ),
+        # The deepest helper followed.
+        ({TASK: _chain(HELPER_DEPTH)}, [(TASK, f"helper{HELPER_DEPTH}", "store", HELPER_DEPTH * 2)]),
+    ],
+)
+def test_helpers_are_followed_more_than_one_level(sources, expected):
+    assert scan(sources[TASK], TASK, Project(sources)) == expected
+
+
+@pytest.mark.unit
+def test_helpers_are_followed_no_deeper_than_the_limit():
+    assert not scan(_chain(HELPER_DEPTH + 1), TASK)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "helpers, call",
+    [
+        # A deeper helper may return text; its caller's use of the result is checked.
+        (["def describe(error):", "    return str(error)", "def note(error):", "    describe(error)"], "note(e)"),
+        # A deeper helper that renders it safely.
+        (
+            [
+                "def record(error):",
+                "    Log.objects.create(reason=loggable_error(error))",
+                "def note(error):",
+                "    record(error)",
+            ],
+            "note(e)",
+        ),
+        # A deeper helper that receives no tainted argument.
+        (
+            ["def record(ids):", "    Log.objects.create(ids=str(ids))", "def note(error):", "    record([1])"],
+            "note(e)",
+        ),
+    ],
+)
+def test_deeper_helpers_accept_safe_forms(helpers, call):
+    source = _helper_module(*helpers) + _wrap("except Exception as e:", call)
+    assert not scan(source, TASK), (helpers, call)
