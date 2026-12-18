@@ -133,7 +133,7 @@ catalog:
   "oxfmt": "0.35.0"
   "oxlint": "1.51.0"
   "pdf-parse": "^2.4.5"
-  "postcss": "8.5.25"
+  "postcss": "8.5.35"
   "postcss-cli": "^11.0.0"
   "postcss-nested": "^6.0.1"
   "prosemirror-codemark": "^0.4.2"
@@ -237,12 +237,21 @@ overrides:
   "ajv@8": 8.18.0
   "undici@7": 7.30.1
   flatted: 3.4.2
-  picomatch: 2.3.2
+  # picomatch ReDoS and glob-matching bypass (GHSA-c2c7-rcm5-vvqj, GHSA-3v7f-55p6-f55p),
+  # fixed 2.3.2 and 4.0.4. 2.x via micromatch, anymatch and readdirp (chokidar 3);
+  # 4.x via vite, vitest, tinyglobby, tsdown and @parcel/watcher. Scoped per major
+  # so each parent stays in its caret range (vite 8.2.6 asks for ^4.0.5).
+  "picomatch@2": 2.3.2
+  "picomatch@4": 4.0.7
   "yaml@1": 1.10.3
   "yaml@2": 2.8.3
   "path-to-regexp@<1": 0.1.13
   defu: 6.1.5
-  postcss: 8.5.25
+  # postcss sourceMappingURL file disclosure (GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849,
+  # GHSA-fxqj-rqcc-2cmp, fixed 8.5.23) and </style> XSS (GHSA-qx2v-qp2m-jg93). Only 8.x
+  # is in the tree. Resolves through the catalog so direct and transitive users share
+  # one copy; keep it at or above every parent's floor (vite ^8.5.26, sanitize-html ^8.5.27).
+  postcss: "catalog:"
   # GHSA-rj75-hqrm-r3gf (quadratic selector parsing). @tailwindcss/typography
   # pins 6.0.10 exactly, so the floor has to be forced for the whole major.
   "postcss-selector-parser@6": 6.1.5
