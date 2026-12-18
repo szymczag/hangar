@@ -262,8 +262,8 @@ clickable only for `http`, `https`, `mailto` and `tel` addresses, and no longer
 logs an unhandled rejection when a page too large to save is closed. Its `live`
 request log no longer records cookies, credential headers or query strings, and
 every entry the `live` server writes through its logger is scrubbed of
-credentials; logs written by earlier releases are not rewritten, so rotate or
-delete them, and consider ending sessions and changing `LIVE_SERVER_SECRET_KEY`
+credentials; logs written by earlier releases are not rewritten, so restrict
+who can read them, and consider ending sessions and changing `LIVE_SERVER_SECRET_KEY`
 in the Secret named by `existingSecrets.live.name` (then restart the `live` and
 `worker` Deployments) if they may have been exposed; the Kubernetes guide's
 0.7.0 and 0.7.0-rc.2 upgrade notes give the commands. Its `api` image lets a

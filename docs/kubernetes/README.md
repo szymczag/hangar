@@ -1322,7 +1322,7 @@ Up to 0.7.0-rc.1, the `live` pods logged each request's full headers,
 including the session cookie and the secret key the `api` sends, and its query
 string. Logs written before the upgrade are not rewritten: treat the `live`
 pods' earlier logs, and every copy your log pipeline or backups hold, as
-sensitive, rotate or delete them, and restrict who can read them. If they may
+sensitive and restrict who can read them. If they may
 have been readable by someone other than your operators, take the steps that
 follow this paragraph. The `live` image's
 PDF export also draws emoji typed or picked in the editor, prints an unknown
@@ -1504,9 +1504,9 @@ Workspaces → Members can invite to workspaces**, which is off after the
 upgrade; setting a first password is rate limited; and the Celery workers no
 longer write task arguments, which held password-reset tokens, sign-in and
 e-mail-change codes and invitation join tokens, to their log. **Logs written
-before the upgrade are not rewritten**: after the upgrade, rotate or purge the
-worker pods' logs and every copy your cluster's log collection holds, or
-restrict who can read them, and consider password-reset links and sign-in codes
+before the upgrade are not rewritten**: after the upgrade, restrict who can
+read the worker pods' logs and every copy your cluster's log collection holds,
+and consider password-reset links and sign-in codes
 issued while someone other than their user could read those logs as exposed.
 The installer changes in this release, which make an outdated `setup.sh`
 refuse to upgrade, concern Docker Compose and Swarm; nothing changes on
@@ -1528,9 +1528,9 @@ import-worker Deployments where they are enabled, and the migration Job. Its Cel
 log: up to and including 0.4.0-rc.3, and in upstream Plane, the workers'
 `INFO` log carried password-reset tokens, sign-in and e-mail-change codes and
 invitation join tokens, and now shows `[redacted]` in their place. **Logs
-written before the upgrade are not rewritten**: after the upgrade, rotate or
-purge the worker pods' logs and every copy your cluster's log collection holds,
-or restrict who can read them, and consider password-reset links and sign-in
+written before the upgrade are not rewritten**: after the upgrade, restrict who
+can read the worker pods' logs and every copy your cluster's log collection
+holds, and consider password-reset links and sign-in
 codes issued while someone other than their user could read those logs as
 exposed; they expire on their own, and a user can request a new one. The `api`
 image also keeps the sender on a workspace invitation after its e-mail is sent,
