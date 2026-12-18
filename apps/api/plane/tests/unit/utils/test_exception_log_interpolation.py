@@ -44,7 +44,9 @@ Names the handler binds to the exception or to derived text outlive the
 ``except`` block (only the handler's own name is unbound when it ends). The
 statements that can run after the ``try`` statement in the same function are
 held to the same rules for those names: its ``finally`` block, the statements
-that follow it in each enclosing block, and the whole body of each enclosing
+that follow it in each enclosing block, the ``finally`` block of each
+enclosing ``try``, the ``else`` block of each enclosing ``try`` whose body
+holds it and of each enclosing loop, and the whole body of each enclosing
 loop (a later iteration). So ``error = e`` in the handler and
 ``Log.objects.create(reason=str(error))`` after the loop is a finding. The
 check does not follow control flow: a name keeps its taint after it is
@@ -470,9 +472,12 @@ def _after(node, target):
                 if inner is None:
                     continue
                 if isinstance(statement, LOOPS):
-                    inner = [*inner, *statement.body]
-            if isinstance(statement, (ast.Try, ast.TryStar)) and statement is not target:
-                inner = [*inner, *statement.finalbody]
+                    # A later iteration, then the loop's else when it ends without break.
+                    inner = [*inner, *statement.body, *statement.orelse]
+                if isinstance(statement, (ast.Try, ast.TryStar)):
+                    # The else runs only when the target is in the try's body.
+                    in_body = any(node is target for child in statement.body for node in ast.walk(child))
+                    inner = [*inner, *(statement.orelse if in_body else []), *statement.finalbody]
             return [*inner, *block[index + 1 :]]
     return None
 
@@ -830,6 +835,49 @@ def test_imports_from_outside_plane_are_not_followed():
             ],
             [("run", "store", 8), ("run", "return", 9)],
         ),
+        # The else block of an enclosing try.
+        (
+            [
+                "def run(job):",
+                "    try:",
+                "        try:",
+                "            pass",
+                "        except Exception as e:",
+                "            message = str(e)",
+                "    except KeyError:",
+                "        pass",
+                "    else:",
+                "        job.reason = message",
+            ],
+            [("run", "store", 10)],
+        ),
+        # The else block of an enclosing loop.
+        (
+            [
+                "def run(job, items):",
+                "    for item in items:",
+                "        try:",
+                "            pass",
+                "        except Exception as e:",
+                "            message = str(e)",
+                "    else:",
+                "        job.reason = message",
+            ],
+            [("run", "store", 8)],
+        ),
+        (
+            [
+                "def run(job):",
+                "    while job.pending:",
+                "        try:",
+                "            pass",
+                "        except Exception as e:",
+                "            message = str(e)",
+                "    else:",
+                "        job.reason = message",
+            ],
+            [("run", "store", 8)],
+        ),
         # An alias passed to a helper after the block.
         (
             [
@@ -882,6 +930,29 @@ def test_names_kept_after_the_except_block_are_checked(lines, expected):
             "        pass",
             "    except Exception as e:",
             "        message = str(e)",
+        ],
+        # The else of the handler's own try runs only when no exception was caught.
+        [
+            "def run(job):",
+            "    try:",
+            "        pass",
+            "    except Exception as e:",
+            "        message = str(e)",
+            "    else:",
+            "        job.reason = message",
+        ],
+        # The else of an enclosing try does not run after its own handler.
+        [
+            "def run(job):",
+            "    try:",
+            "        pass",
+            "    except KeyError:",
+            "        try:",
+            "            pass",
+            "        except Exception as e:",
+            "            message = str(e)",
+            "    else:",
+            "        job.reason = message",
         ],
         # Another function's variable of the same name.
         [
