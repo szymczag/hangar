@@ -142,7 +142,10 @@ export class WorkspaceDraftIssues implements IWorkspaceDraftIssues {
 
   private updateWorkspaceUserDraftIssueCount(workspaceSlug: string, increment: number) {
     const workspaceUserInfo = this.issueStore.rootStore.user.permission.workspaceUserInfo;
-    const currentCount = workspaceUserInfo[workspaceSlug]?.draft_issue_count ?? 0;
+    // Fork (see FORK.md row 253): only a membership that is still known is
+    // updated; creating an entry here would hide the workspace's no-access screen.
+    if (!workspaceUserInfo[workspaceSlug]) return;
+    const currentCount = workspaceUserInfo[workspaceSlug].draft_issue_count ?? 0;
 
     set(workspaceUserInfo, [workspaceSlug, "draft_issue_count"], currentCount + increment);
   }
@@ -237,7 +240,7 @@ export class WorkspaceDraftIssues implements IWorkspaceDraftIssues {
           const newIssueIds = issueIds.filter((issueId) => !existingIssueIds.includes(issueId));
           this.addIssue(results);
           // issue map update
-          update(this.issueMapIds, [workspaceSlug], (existingIssueIds = []) => [...newIssueIds, ...existingIssueIds]);
+          update(this.issueMapIds, [workspaceSlug], (storedIssueIds = []) => [...newIssueIds, ...storedIssueIds]);
           this.loader = undefined;
         } else {
           this.loader = "empty-state";
@@ -292,7 +295,7 @@ export class WorkspaceDraftIssues implements IWorkspaceDraftIssues {
         set(this.issuesMap, [issueId], {
           ...issueBeforeUpdate,
           ...payload,
-          ...{ updated_at: getCurrentDateTimeInISO() },
+          updated_at: getCurrentDateTimeInISO(),
         });
       });
       const response = await workspaceDraftService.updateIssue(workspaceSlug, issueId, payload);

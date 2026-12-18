@@ -14,9 +14,10 @@
  * close its live connection was created again, and its limit banner was gone
  * until live closed the document again (FORK.md row 252).
  *
- * When that refetch is refused (403 or 404), the user is no longer a member:
- * the screen is replaced by the no-access state rather than kept with the
- * earlier role; any other failure keeps the screen (FORK.md row 253).
+ * When that refetch finds the user is no longer a member (the API answers
+ * with an empty membership, or refuses with 403 or 404), the screen is
+ * replaced by the no-access state rather than kept with the earlier role; any
+ * other failure keeps the screen (FORK.md row 253).
  */
 
 import { act, cleanup, render } from "@testing-library/react";
@@ -103,14 +104,34 @@ vi.mock("@/hooks/store/user", () => ({
     };
   },
 }));
-// The member information request behind the real store.
+// The member information and project roles requests behind the real store.
 const workspaceMemberMe = vi.hoisted(() => vi.fn());
+const getWorkspaceUserProjectsRole = vi.hoisted(() => vi.fn());
 vi.mock("@/services/workspace.service", () => ({
   WorkspaceService: class {
     workspaceMemberMe = workspaceMemberMe;
-    getWorkspaceUserProjectsRole = async () => ({});
+    getWorkspaceUserProjectsRole = getWorkspaceUserProjectsRole;
   },
 }));
+
+// What the API answers for a user who is not an active member of the
+// workspace: 200 with `WorkspaceMemberMeSerializer(None).data`, no `id`, `role` null.
+const EMPTY_MEMBERSHIP = {
+  deleted_at: null,
+  role: null,
+  company_role: "",
+  view_props: null,
+  default_props: null,
+  issue_props: null,
+  is_active: false,
+  getting_started_checklist: null,
+  tips: null,
+  explored_features: null,
+  created_by: null,
+  updated_by: null,
+  workspace: null,
+  member: null,
+};
 vi.mock("@/services/project/project-member.service", () => ({ default: {} }));
 vi.mock("@/services/user.service", () => ({ default: {} }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
@@ -260,10 +281,53 @@ describe("WorkspaceAuthWrapper", () => {
 
     beforeEach(() => {
       workspaceMemberMe.mockReset();
-      workspaceMemberMe.mockResolvedValue({ role: 15 });
+      workspaceMemberMe.mockResolvedValue({ id: "member-1", role: 15 });
+      getWorkspaceUserProjectsRole.mockReset();
+      getWorkspaceUserProjectsRole.mockResolvedValue({ "project-1": 15 });
       vi.spyOn(console, "error").mockImplementation(() => undefined);
     });
     afterEach(() => dispose?.());
+
+    it("replaces the open screen with the no-access state when coming back online finds the membership removed", async () => {
+      const store = withRealStore();
+      const view = render(page({ errorRetryInterval: 10 }));
+      await act(async () => {});
+      expect(view.getByTestId("content").dataset.role).toBe("15");
+      expect(store.getProjectRoleByWorkspaceSlugAndProjectId("acme", "project-1")).toBe(15);
+
+      // The user was removed: the member information is an empty membership, and
+      // the project roles request is refused (the service rejects with the body).
+      workspaceMemberMe.mockResolvedValue(EMPTY_MEMBERSHIP);
+      getWorkspaceUserProjectsRole.mockRejectedValue({ detail: "refused" });
+      await dispatch("online");
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      });
+
+      expect(workspaceMemberMe).toHaveBeenCalledTimes(2);
+      expect(store.loader).toBe(false);
+      expect(store.workspaceInfoBySlug("acme")).toBeUndefined();
+      expect(store.getProjectRoleByWorkspaceSlugAndProjectId("acme", "project-1")).toBeUndefined();
+      expect(view.queryByTestId("content")).toBeNull();
+      expect(view.queryByTestId("spinner")).toBeNull();
+      expect(view.queryByText("Not Authorized!")).not.toBeNull();
+    });
+
+    it("shows the no-access state, never the screen, when the first load finds no membership", async () => {
+      workspaceMemberMe.mockResolvedValue(EMPTY_MEMBERSHIP);
+      const store = withRealStore();
+      const view = render(page({ errorRetryInterval: 10 }));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      });
+
+      expect(workspaceMemberMe).toHaveBeenCalledTimes(1);
+      expect(store.loader).toBe(false);
+      expect(store.workspaceUserInfo).toEqual({});
+      expect(view.queryByTestId("spinner")).toBeNull();
+      expect(view.queryByText("Not Authorized!")).not.toBeNull();
+      expect(renders).toEqual([]);
+    });
 
     it("replaces the open screen with the no-access state when coming back online is refused with a 403", async () => {
       const store = withRealStore();
