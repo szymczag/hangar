@@ -32,4 +32,6 @@ export type HocusPocusServerContext = {
   documentType: TDocumentTypes;
   workspaceSlug: string | null;
   userId: string;
+  // Set per socket by the collaboration controller; called once a page on the socket is authorized.
+  markAuthenticated?: () => void;
 };

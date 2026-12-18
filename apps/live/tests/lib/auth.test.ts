@@ -23,9 +23,10 @@ const PAGE_ID = "11111111-1111-4111-8111-111111111111";
 const connect = (
   documentName = PAGE_ID,
   documentType: string | null = "project_page",
-  user: { id: string; cookie: string } = { id: "user-1", cookie: "session=abc" }
+  user: { id: string; cookie: string } = { id: "user-1", cookie: "session=abc" },
+  markAuthenticated?: () => void
 ) => {
-  const context = {} as HocusPocusServerContext;
+  const context = { markAuthenticated } as HocusPocusServerContext;
   const connectionConfig = { readOnly: false };
   const result = onAuthenticate({
     requestHeaders: {},
@@ -117,5 +118,21 @@ describe("onAuthenticate page authorization", () => {
 
     expect(editor.connection.readOnly).toBe(false);
     expect(guest.connection.readOnly).toBe(true);
+  });
+
+  it("releases the socket's pre-authentication bounds only once the page is authorized", async () => {
+    const markAuthenticated = vi.fn();
+    getPageAccess.mockRejectedValueOnce(new AppError("Page not found", { statusCode: 404 }));
+    await expect(connect(PAGE_ID, "project_page", undefined, markAuthenticated).result).rejects.toBeDefined();
+    getPageAccess.mockResolvedValueOnce({ project_id: "real-project" });
+    await expect(connect(PAGE_ID, "project_page", undefined, markAuthenticated).result).rejects.toBeDefined();
+    currentUser.mockResolvedValueOnce({ id: "someone-else", display_name: "U" });
+    await expect(connect(PAGE_ID, "project_page", undefined, markAuthenticated).result).rejects.toBeDefined();
+    await expect(connect(PAGE_ID, "workspace_page", undefined, markAuthenticated).result).rejects.toBeDefined();
+    expect(markAuthenticated).not.toHaveBeenCalled();
+
+    getPageAccess.mockResolvedValueOnce({ project_id: "real-project", read_only: true });
+    await expect(connect(PAGE_ID, "project_page", undefined, markAuthenticated).result).resolves.toBeDefined();
+    expect(markAuthenticated).toHaveBeenCalledOnce();
   });
 });
