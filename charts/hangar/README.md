@@ -262,8 +262,8 @@ clickable only for `http`, `https`, `mailto` and `tel` addresses, and no longer
 logs an unhandled rejection when a page too large to save is closed. Its `live`
 request log no longer records cookies, credential headers or query strings, and
 every entry the `live` server writes through its logger is scrubbed of
-credentials; logs written by earlier releases are not rewritten, so rotate or
-delete them, and consider ending sessions and changing `LIVE_SERVER_SECRET_KEY`
+credentials; logs written by earlier releases are not rewritten, so restrict
+who can read them, and consider ending sessions and changing `LIVE_SERVER_SECRET_KEY`
 in the Secret named by `existingSecrets.live.name` (then restart the `live` and
 `worker` Deployments) if they may have been exposed; the Kubernetes guide's
 0.7.0 and 0.7.0-rc.2 upgrade notes give the commands. Its `api` image lets a
@@ -306,7 +306,7 @@ behind the God Mode switch "Members can invite to workspaces", which is off
 after an upgrade from `0.3.0`, so workspace members can no longer invite people
 until an operator turns it on. Its workers no longer log task arguments, which
 held password-reset tokens and sign-in codes up to `0.3.0`; logs written before
-the upgrade are not rewritten, so rotate or purge them. Rolling back to
+the upgrade are not rewritten, so restrict who can read them. Rolling back to
 `0.3.0`, the row stays and `0.3.0` does not read it.
 That rollback also brings back a public board API that names every project member,
 workspace members who can manage any pending invitation and the worker log of
