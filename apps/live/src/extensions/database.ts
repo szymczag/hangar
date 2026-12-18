@@ -69,6 +69,19 @@ const fetchDocument = async ({ context, documentName: pageId, instance }: FetchP
   }
 };
 
+// Fork (see FORK.md row 254): the API's refusals for a locked or archived page
+// (apps/api/plane/utils/error_codes.py). Editors are told which one applies; the
+// connection stays open, as the page itself becomes read-only.
+const PAGE_CLOSED_CODES = new Map<string, "page_locked" | "page_archived">([
+  ["4701", "page_locked"],
+  ["4702", "page_archived"],
+]);
+
+const PAGE_CLOSED_MESSAGES = {
+  page_locked: "The page is locked. Changes made after it was locked were not saved.",
+  page_archived: "The page is archived. Changes made after it was archived were not saved.",
+};
+
 export const storeDocument = async ({
   context,
   state: pageBinaryData,
@@ -98,6 +111,8 @@ export const storeDocument = async ({
     // Fork (see FORK.md row 248): the API refuses a body nested deeper than its
     // JSON limit with 400 and this code; re-sending the same document fails again.
     const isNestedTooDeep = appError.statusCode === 400 && appError.errorCode === "json_too_deep";
+    const pageClosed =
+      appError.statusCode === 400 && appError.errorCode ? PAGE_CLOSED_CODES.get(appError.errorCode) : undefined;
 
     // Determine if we should disconnect and unload
     const shouldDisconnect = isContentTooLarge || isNestedTooDeep;
@@ -112,6 +127,9 @@ export const storeDocument = async ({
     } else if (isNestedTooDeep) {
       errorMessage = "Document is nested too deeply to save. Reduce the nesting of lists, tables or callouts.";
       errorCode = "json_too_deep";
+    } else if (pageClosed) {
+      errorMessage = PAGE_CLOSED_MESSAGES[pageClosed];
+      errorCode = pageClosed;
     } else {
       errorMessage = "Unable to save the page. Please try again.";
     }

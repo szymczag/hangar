@@ -139,5 +139,11 @@
   },
   "page_saving_without_live_sync_banner": {
     "message": "變更正在儲存。請重新載入頁面以恢復即時協作。"
+  },
+  "page_locked_save_banner": {
+    "message": "此頁面已鎖定。鎖定後所做的變更未被儲存。"
+  },
+  "page_archived_save_banner": {
+    "message": "此頁面已封存。封存後所做的變更未被儲存。"
   }
 }

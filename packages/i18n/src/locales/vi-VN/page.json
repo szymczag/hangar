@@ -139,5 +139,11 @@
   },
   "page_saving_without_live_sync_banner": {
     "message": "Các thay đổi đang được lưu. Hãy tải lại trang để tiếp tục cộng tác trực tiếp."
+  },
+  "page_locked_save_banner": {
+    "message": "Trang này đã bị khóa. Các thay đổi sau khi khóa chưa được lưu."
+  },
+  "page_archived_save_banner": {
+    "message": "Trang này đã được lưu trữ. Các thay đổi sau khi lưu trữ chưa được lưu."
   }
 }

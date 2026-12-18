@@ -139,5 +139,11 @@
   },
   "page_saving_without_live_sync_banner": {
     "message": "Zmiany są zapisywane. Aby wznowić współpracę na żywo, należy odświeżyć stronę."
+  },
+  "page_locked_save_banner": {
+    "message": "Ta strona jest zablokowana. Zmiany wprowadzone po jej zablokowaniu nie zostały zapisane."
+  },
+  "page_archived_save_banner": {
+    "message": "Ta strona jest zarchiwizowana. Zmiany wprowadzone po jej zarchiwizowaniu nie zostały zapisane."
   }
 }

@@ -139,5 +139,11 @@
   },
   "page_saving_without_live_sync_banner": {
     "message": "Değişiklikler kaydediliyor. Canlı iş birliğine devam etmek için sayfayı yeniden yükleyin."
+  },
+  "page_locked_save_banner": {
+    "message": "Bu sayfa kilitli. Kilitlendikten sonra yapılan değişiklikler kaydedilmedi."
+  },
+  "page_archived_save_banner": {
+    "message": "Bu sayfa arşivlendi. Arşivlendikten sonra yapılan değişiklikler kaydedilmedi."
   }
 }

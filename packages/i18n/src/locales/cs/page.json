@@ -139,5 +139,11 @@
   },
   "page_saving_without_live_sync_banner": {
     "message": "Změny se ukládají. Pro obnovení živé spolupráce stránku znovu načtěte."
+  },
+  "page_locked_save_banner": {
+    "message": "Tato stránka je uzamčena. Změny provedené po jejím uzamčení nebyly uloženy."
+  },
+  "page_archived_save_banner": {
+    "message": "Tato stránka je archivována. Změny provedené po její archivaci nebyly uloženy."
   }
 }
