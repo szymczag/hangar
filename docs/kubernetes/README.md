@@ -766,8 +766,7 @@ from `0.4.0-rc.4` the upgrade brings only what the 0.9.5, 0.9.5-rc.1, 0.9.4, 0.9
 0.9.2-rc.1, 0.9.1, 0.9.1-rc.1, 0.9.0, 0.9.0-rc.2, 0.9.0-rc.1, 0.8.0, 0.8.0-rc.1, 0.7.0, 0.6.0 and
 0.5.0 paragraphs below describe. From `0.4.0-rc.1` or `0.4.0-rc.2`, read the
 0.4.0-rc.3 invitation note below before you run it; from `0.4.0-rc.3`, the
-invitation switch keeps its value. From any candidate up to `0.4.0-rc.3`, rotate
-or purge the worker logs as the 0.4.0-rc.4 note below describes.
+invitation switch keeps its value.
 
 Chart `0.5.0-rc.1` was the release candidate for `0.5.0` and is superseded by
 it; do not install it, and upgrade an installation on it to `0.9.5` with
