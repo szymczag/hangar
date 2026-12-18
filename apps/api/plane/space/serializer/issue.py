@@ -35,6 +35,8 @@ from plane.db.models import (
 from plane.utils.content_validator import (
     validate_html_content,
     validate_binary_data,
+    REACTION_ERROR,
+    is_valid_reaction,
 )
 from plane.ext.services import project_default_issue_type
 from plane.utils.file_asset_metadata import PublicStorageMetadataField
@@ -164,6 +166,11 @@ class IssueReactionSerializer(BaseSerializer):
         model = IssueReaction
         fields = ["issue", "reaction", "workspace", "project", "actor"]
         read_only_fields = ["workspace", "project", "issue", "actor"]
+
+    def validate_reaction(self, value):
+        if not is_valid_reaction(value):
+            raise serializers.ValidationError(REACTION_ERROR)
+        return value
 
 
 class IssueSerializer(BaseSerializer):
@@ -419,6 +426,11 @@ class CommentReactionSerializer(BaseSerializer):
         model = CommentReaction
         fields = "__all__"
         read_only_fields = ["workspace", "project", "comment", "actor"]
+
+    def validate_reaction(self, value):
+        if not is_valid_reaction(value):
+            raise serializers.ValidationError(REACTION_ERROR)
+        return value
 
 
 class IssueVoteSerializer(BaseSerializer):
