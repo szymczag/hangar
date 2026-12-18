@@ -3,6 +3,7 @@
 # See the LICENSE file for details.
 
 # Python imports
+import re
 from functools import wraps
 
 # Django imports
@@ -51,6 +52,14 @@ def cache_response(timeout=60 * 60, path=None, user=True):
     return decorator
 
 
+_GLOB_SPECIAL = re.compile(r"([\\*?\[\]])")
+
+
+def _glob_escape(value):
+    """Escape Redis glob characters so that the value matches only itself."""
+    return _GLOB_SPECIAL.sub(r"\\\1", value)
+
+
 def invalidate_cache_directly(path=None, url_params=False, user=True, request=None, multiple=False):
     if url_params and path:
         path_with_values = path
@@ -64,7 +73,9 @@ def invalidate_cache_directly(path=None, url_params=False, user=True, request=No
     key = generate_cache_key(custom_path, auth_header)
 
     if multiple:
-        cache.delete_many(keys=cache.keys(f"*{key}*"))
+        # SCAN (delete_pattern), never KEYS, which blocks Redis while it walks
+        # the whole keyspace; the key itself matches literally.
+        cache.delete_pattern(f"*{_glob_escape(key)}*")
     else:
         cache.delete(key)
 

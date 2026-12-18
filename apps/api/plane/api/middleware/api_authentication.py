@@ -51,4 +51,7 @@ class APIKeyAuthentication(authentication.BaseAuthentication):
 
         # Validate the API token
         user, token = self.validate_api_token(token)
+        # APITokenLogMiddleware reads this from the Django request to log only
+        # requests an API key authenticated.
+        getattr(request, "_request", request).api_key_authenticated = True
         return user, token

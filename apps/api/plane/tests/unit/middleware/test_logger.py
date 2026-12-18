@@ -58,6 +58,7 @@ class TestAPITokenLogMiddleware:
             HTTP_COOKIE=self.COOKIE,
         )
         request.user = AnonymousUser()
+        request.api_key_authenticated = True
         response = HttpResponse(b"{}")
         with patch("plane.middleware.logger.process_logs") as process_logs:
             middleware.process_request(request, response, request_body=b"")
@@ -82,6 +83,13 @@ class TestAPITokenLogMiddleware:
 
     def test_no_log_without_api_key(self, middleware, request_factory):
         request = request_factory.get("/api/v1/workspaces/")
+        request.user = AnonymousUser()
+        with patch("plane.middleware.logger.process_logs") as process_logs:
+            middleware.process_request(request, HttpResponse(b"{}"), request_body=b"")
+            assert not process_logs.delay.called
+
+    def test_no_log_for_a_key_that_did_not_authenticate(self, middleware, request_factory):
+        request = request_factory.get("/api/v1/workspaces/", HTTP_X_API_KEY=self.API_KEY)
         request.user = AnonymousUser()
         with patch("plane.middleware.logger.process_logs") as process_logs:
             middleware.process_request(request, HttpResponse(b"{}"), request_body=b"")
@@ -148,6 +156,7 @@ def _request_with_headers(request_factory, body, content_type="application/json"
         HTTP_X_API_KEY="plane_api_middleware_secret",
     )
     request.user = AnonymousUser()
+    request.api_key_authenticated = True
     return request
 
 
@@ -250,11 +259,18 @@ RESET_SECRET = "client-reset-token-value"
 @pytest.mark.unit
 @pytest.mark.django_db
 class TestResetPathThroughURLConf:
-    """Requests through the real URLconf and middleware stack, not a mocked resolver."""
+    """Requests through the real URLconf and middleware stack, not a mocked resolver.
+
+    These routes take no API key, so no row would be written; the key is treated
+    as authenticated here so that the stored path is still checked.
+    """
 
     def _send(self, path):
         client = Client(raise_request_exception=False)
-        with patch("plane.middleware.logger.process_logs") as task:
+        with (
+            patch("plane.middleware.logger.process_logs") as task,
+            patch("plane.middleware.logger._authenticated_by_api_key", return_value=True),
+        ):
             response = client.post(path, data={}, HTTP_X_API_KEY="plane_api_urlconf_probe")
             assert task.delay.call_count == 1
             return response, task.delay.call_args.kwargs["log_data"]
@@ -299,6 +315,7 @@ class TestActivityRowSurvivesHostileInput:
             HTTP_REFERER="https://app.test/?" + "next=/x?" * 5000 + "token=referer-secret",
         )
         request.user = AnonymousUser()
+        request.api_key_authenticated = True
 
         _response, row = _run_and_persist(request)
 
