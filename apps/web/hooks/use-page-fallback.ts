@@ -155,6 +155,38 @@ export const classifySaveFailure = (error: unknown): TSaveFailure => {
 const isLiveStage = (stage: CollaborationState["stage"] | null | undefined) =>
   stage?.kind === "synced" || stage?.kind === "awaiting-sync";
 
+/** A lock or archive warning ends once the page is unlocked or restored. */
+const getVisibleSaveWarning = (warning: TPageSaveWarning | null, page: TPageInstance): TPageSaveWarning | null => {
+  if (warning === "page_locked") return page.is_locked ? warning : null;
+  if (warning === "page_archived") return page.archived_at ? warning : null;
+  return warning;
+};
+
+/**
+ * Fork (see FORK.md row 254): the live server's notice that it could not store
+ * the page as it is locked or archived, for users who could otherwise edit it.
+ */
+const usePageClosedNotice = (
+  page: TPageInstance,
+  latest: React.RefObject<{ page: TPageInstance }>,
+  setSaveWarning: (warning: TPageSaveWarning) => void
+) => {
+  const realtime = page.editor?.editorRef;
+  const pageId = page.id;
+  useEffect(() => {
+    const listener = realtime?.listenToRealTimeUpdate();
+    if (!listener) return;
+    const handleMessage = (message: { payload: unknown }) => {
+      const reason = getPageClosedNotice(message?.payload, pageId);
+      if (!reason || !latest.current.page.canCurrentUserEditPage) return;
+      markPageClosed(latest.current.page, reason);
+      setSaveWarning(reason);
+    };
+    listener.on("stateless", handleMessage);
+    return () => listener.off("stateless", handleMessage);
+  }, [realtime, pageId, latest, setSaveWarning]);
+};
+
 export const fallbackRetryDelay = (failures: number) =>
   Math.min(FALLBACK_RETRY_BASE_MS * 2 ** Math.max(failures - 1, 0), FALLBACK_RETRY_MAX_MS);
 
@@ -219,22 +251,7 @@ export const usePageFallback = (args: TArgs) => {
     };
   });
 
-  // Fork (see FORK.md row 254): the live server's notice that it could not
-  // store the page as it is locked or archived, for users who could otherwise edit it.
-  const realtime = page.editor?.editorRef;
-  const pageId = page.id;
-  useEffect(() => {
-    const listener = realtime?.listenToRealTimeUpdate();
-    if (!listener) return;
-    const handleMessage = (message: { payload: unknown }) => {
-      const reason = getPageClosedNotice(message?.payload, pageId);
-      if (!reason || !latest.current.page.canCurrentUserEditPage) return;
-      markPageClosed(latest.current.page, reason);
-      setSaveWarning(reason);
-    };
-    listener.on("stateless", handleMessage);
-    return () => listener.off("stateless", handleMessage);
-  }, [realtime, pageId]);
+  usePageClosedNotice(page, latest, setSaveWarning);
 
   const inFlightRef = useRef(false);
   const stoppedRef = useRef(false);
@@ -397,14 +414,10 @@ export const usePageFallback = (args: TArgs) => {
 
   useAutoSave(attemptSave);
 
-  // A lock or archive warning ends once the page is unlocked or restored.
-  const pageStillClosed =
-    (saveWarning === "page_locked" && !!page.is_locked) || (saveWarning === "page_archived" && !!page.archived_at);
-
   return {
     isFetchingFallbackBinary,
     saveLimit,
-    saveWarning: isPageClosedReason(saveWarning) && !pageStillClosed ? null : saveWarning,
+    saveWarning: getVisibleSaveWarning(saveWarning, page),
     // The refusing close no longer applies: show the saving notice, not its limit.
     resumedAfterClose,
     isSavingAfterClose: savingAfterClose && saveLimit === null,
