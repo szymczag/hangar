@@ -75,6 +75,7 @@ from plane.throttles.asset import (
     IssueExportRateThrottle,
     PageDuplicateRateThrottle,
 )
+from plane.utils.file_asset_permissions import bind_embedded_pending_assets
 from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
 
 setup_instance = _google_auth.setup_instance
@@ -692,9 +693,10 @@ SERVER_SIDE_COPY_ALLOWLIST = {
 # What stores a file. A row of any model with a FileField (FileAsset,
 # IssueAttachment, every other one the app registry lists) is a stored file,
 # whatever its FileField is given: creating one, saving one unless
-# `update_fields` names no FileField, `update()` naming a FileField by keyword
-# (rebinding rows through `update(**fields)` is not a store), and a
-# ModelSerializer of one saving all count. Callees are resolved to the objects
+# `update_fields` names no FileField, `update()` naming a FileField or
+# spreading a mapping the scan cannot read (SPREAD_UPDATE_ALLOWLIST names the
+# exceptions), `bulk_update()` unless its literal field list names no
+# FileField, and a ModelSerializer of one saving all count. Callees are resolved to the objects
 # themselves rather than matched by name, so an alias (`Asset = FileAsset`), a
 # manager reached another way (`FileAsset._base_manager`, `self.model.objects`
 # where `model` is FileAsset) or a related manager
@@ -793,6 +795,16 @@ UNRESOLVED_CREATE_ALLOWLIST = {
     # Called only with ImportWorkspaceBudget and ImportUserBudget, the Todoist
     # import admission rows.
     "plane.ext.imports.services._create_budget_row: model.objects.create": "import budget row",
+}
+
+# `update(**mapping)` on a FileField model counts as storing, since the mapping
+# may name a FileField. These functions only ever spread other fields, by
+# "<module>.<function>".
+SPREAD_UPDATE_ALLOWLIST = {
+    # Rebinds pending images to the entity that embeds them: callers pass
+    # foreign keys only (issue_id, page_id, comment_id, draft_issue_id), next
+    # to entity_type. It never touches the stored object.
+    "plane.utils.file_asset_permissions.bind_embedded_pending_assets": "rebinds pending assets",
 }
 
 # `getattr(...)(...)` in a routed creating view hides its callee from the scan.
@@ -1128,16 +1140,40 @@ def _may_write_file_field(call):
     for keyword in call.keywords:
         if keyword.arg is None:
             return True
-        if keyword.arg != "update_fields":
-            continue
-        value = keyword.value
-        if not isinstance(value, (ast.List, ast.Tuple, ast.Set)):
-            return True
-        fields = [_literal(element) for element in value.elts]
-        if not all(isinstance(field, str) for field in fields):
-            return True
-        return any(field in _file_field_names() for field in fields)
+        if keyword.arg == "update_fields":
+            return _names_file_field(keyword.value)
     return True
+
+
+def _names_file_field(fields):
+    """A field list (`update_fields`, `bulk_update`'s fields) that may name a
+    FileField: anything but a literal list of names without one."""
+    if fields is None:
+        return False
+    if not isinstance(fields, (ast.List, ast.Tuple, ast.Set)):
+        return True
+    names = [_literal(element) for element in fields.elts]
+    if not all(isinstance(name, str) for name in names):
+        return True
+    return any(name in _file_field_names() for name in names)
+
+
+def _update_writes_file_field(call):
+    """`update()` naming a FileField: "stores"; spreading a mapping the scan
+    cannot read: "spread"; otherwise None. A spread literal dict is read."""
+    verdict = None
+    for keyword in call.keywords:
+        if keyword.arg in _file_field_names():
+            return "stores"
+        if keyword.arg is not None:
+            continue
+        mapping = keyword.value
+        if isinstance(mapping, ast.Dict) and all(isinstance(_literal(key), str) for key in mapping.keys):
+            if any(_literal(key) in _file_field_names() for key in mapping.keys):
+                return "stores"
+            continue
+        verdict = "spread"
+    return verdict
 
 
 def _is_file_model_serializer(obj):
@@ -1260,7 +1296,8 @@ def _call_stores(call, owner, namespace, file_names=frozenset()):
     """How one call node stores a row of a FileField model or an object, or None.
 
     Returns "stores" when it does, "unresolved" when a create-like call on an
-    object the scan cannot resolve might.
+    object the scan cannot resolve might, "spread" for `update(**mapping)` on a
+    FileField model (a store outside SPREAD_UPDATE_ALLOWLIST).
     """
     from django.db import models
 
@@ -1294,13 +1331,15 @@ def _call_stores(call, owner, namespace, file_names=frozenset()):
         elif name == "save" and _is_file_model(base) and _may_write_file_field(call):
             # An instance of a FileField model (`row = Model.objects.get(...)`).
             return "stores"
-        elif (
-            name == "update"
-            and isinstance(base, (models.Manager, models.QuerySet))
-            and _is_file_model(base.model)
-            and any(keyword.arg in _file_field_names() for keyword in call.keywords)
-        ):
-            return "stores"
+        elif isinstance(base, (models.Manager, models.QuerySet)) and _is_file_model(base.model):
+            if name == "update" and _update_writes_file_field(call):
+                return _update_writes_file_field(call)
+            if name == "bulk_update":
+                positional = _positional(call)
+                fields = positional[1] if len(positional) > 1 else None
+                fields = next((k.value for k in call.keywords if k.arg == "fields"), fields)
+                if fields is None or _names_file_field(fields):
+                    return "stores"
         elif isinstance(base, _SuperOf) and name in ("create", "save") and _is_file_model_serializer(base.owner):
             return "stores"
     return verdict
@@ -1412,6 +1451,7 @@ class ScanResult:
         self.unresolved = []  # (where, callee) of create-like calls on unknown objects
         self.dynamic = []  # (where, callee) of getattr(...)(...) in the view's classes
         self.truncated = []  # objects left unscanned at SCAN_DEPTH
+        self.allowed_spread = []  # SPREAD_UPDATE_ALLOWLIST functions reached
 
     def __bool__(self):
         return bool(self.stores or self.unresolved)
@@ -1476,10 +1516,15 @@ def _scan(view_class):
                 verdict = _call_stores(node, next_owner, namespace, file_names)
                 if verdict is not None:
                     entry = (_where(obj), ast.unparse(node.func))
+                    if verdict == "spread":
+                        if entry[0] in SPREAD_UPDATE_ALLOWLIST:
+                            result.allowed_spread.append(entry[0])
+                        else:
+                            verdict = "stores"
                     if verdict == "stores":
                         result.stores.append(entry)
                         return result
-                    if f"{entry[0]}: {entry[1]}" not in UNRESOLVED_CREATE_ALLOWLIST:
+                    if verdict == "unresolved" and f"{entry[0]}: {entry[1]}" not in UNRESOLVED_CREATE_ALLOWLIST:
                         result.unresolved.append(entry)
                 # Every callee, however its result is used (`helper(x).data`).
                 chain = _chain(node.func)
@@ -1656,6 +1701,30 @@ class _UpdateProbe:
         return IssueAttachment.objects.filter(pk=request.data["id"]).update(asset=_uploaded_file(request))
 
 
+class _SpreadUpdateProbe:
+    def post(self, request):
+        fields = {"asset": _uploaded_file(request)}
+        return IssueAttachment.objects.filter(pk=request.data["id"]).update(**fields)
+
+
+class _LiteralSpreadUpdateProbe:
+    def post(self, request):
+        return FileAsset.objects.filter(pk=request.data["id"]).update(**{"asset": _uploaded_file(request)})
+
+
+class _BulkUpdateProbe:
+    def post(self, request):
+        rows = list(IssueAttachment.objects.filter(pk=request.data["id"]))
+        for row in rows:
+            _put_in_file_field(row, request.FILES["file"])
+        return IssueAttachment.objects.bulk_update(rows, ["asset"])
+
+
+class _RebindProbe:
+    def post(self, request):
+        return bind_embedded_pending_assets(html="", workspace_id=1, project_id=1, uploader_id=1, fields={})
+
+
 class _PerMethodProbe:
     def read(self, client):
         return client.get_object(Bucket="b", Key="k")
@@ -1714,7 +1783,7 @@ class TestEveryRoutedStoringViewIsThrottled:
     def test_no_allowlist_entry_is_stale(self):
         routed, classless = _routed_post_handlers()
         assert set(CLASSLESS_ROUTES) <= classless
-        seen_unresolved, seen_dynamic = set(), set()
+        seen_unresolved, seen_dynamic, seen_spread = set(), set(), set()
         for view, handlers in routed.items():
             if not _creates(view, handlers):
                 continue
@@ -1722,7 +1791,9 @@ class TestEveryRoutedStoringViewIsThrottled:
                 result = _scan(view)
             seen_unresolved |= {f"{where}: {callee}" for where, callee in result.unresolved}
             seen_dynamic |= {f"{where}: {callee}" for where, callee in result.dynamic}
+            seen_spread |= set(result.allowed_spread)
         assert set(UNRESOLVED_CREATE_ALLOWLIST) <= seen_unresolved
+        assert set(SPREAD_UPDATE_ALLOWLIST) <= seen_spread
         assert set(DYNAMIC_CALL_ALLOWLIST) <= seen_dynamic
 
     @staticmethod
@@ -1837,13 +1908,34 @@ class TestEveryRoutedStoringViewIsThrottled:
 
     @pytest.mark.parametrize(
         "probe",
-        [_HelperResultProbe, _ParameterProbe, _TupleProbe, _SelfProbe, _SerializerProbe, _UpdateProbe],
+        [
+            _HelperResultProbe,
+            _ParameterProbe,
+            _TupleProbe,
+            _SelfProbe,
+            _SerializerProbe,
+            _UpdateProbe,
+            _SpreadUpdateProbe,
+            _LiteralSpreadUpdateProbe,
+            _BulkUpdateProbe,
+        ],
     )
     def test_a_file_model_row_stores_however_its_file_was_bound(self, probe, monkeypatch):
         assert _scan(probe).stores
         # Without the pinned models only the binding rule is left, and it misses each.
         monkeypatch.setattr(sys.modules[__name__], "_file_field_models", lambda: ())
         assert not _scan(probe)
+
+    def test_a_spread_update_counts_unless_its_function_is_allowed(self, monkeypatch):
+        """`update(**mapping)` may name a FileField: it stores, except in a
+        function SPREAD_UPDATE_ALLOWLIST names, which is recorded instead."""
+        assert self._verdicts("FileAsset.objects.filter(pk=1).update(**fields)") == {"spread"}
+
+        result = _scan(_RebindProbe)
+        assert not result
+        assert result.allowed_spread == ["plane.utils.file_asset_permissions.bind_embedded_pending_assets"]
+        monkeypatch.setattr(sys.modules[__name__], "SPREAD_UPDATE_ALLOWLIST", {})
+        assert _scan(_RebindProbe).stores
 
     def test_a_file_bound_to_a_local_name_stores_in_a_scanned_view(self):
         """The scan sees the local binding: a view that assigns it to a FileField stores."""
@@ -1906,6 +1998,10 @@ class TestEveryRoutedStoringViewIsThrottled:
             "FileAsset.objects.get(pk=1).save(update_fields=fields)",
             "FileAsset.objects.get(pk=1).save(**options)",
             "IssueAttachment.objects.filter(pk=1).update(asset=key)",
+            "IssueAttachment.objects.filter(pk=1).update(**{'asset': key})",
+            "IssueAttachment.objects.bulk_update(rows, ['asset'])",
+            "FileAsset.objects.bulk_update(rows, fields=fields)",
+            "FileAsset.objects.bulk_update(rows, ('size', 'asset'))",
             "_AttachmentSerializer(data=d).save()",
             # Stores outside FileAsset: the import source and the export file.
             "upload_import_source(content, key)",
@@ -1943,6 +2039,8 @@ class TestEveryRoutedStoringViewIsThrottled:
             "FileAsset.objects.get(pk=1).save(update_fields=['is_deleted', 'deleted_at'])",
             "IssueAttachment.objects.get(pk=1).save(update_fields=('attributes',))",
             "FileAsset.objects.filter(pk=1).update(is_uploaded=True)",
+            "FileAsset.objects.filter(pk=1).update(**{'is_uploaded': True})",
+            "FileAsset.objects.bulk_update(rows, ['is_deleted', 'deleted_at'])",
             "Issue.objects.get(pk=1).save()",
             # A related manager known to create something else.
             "workspace.members.create(member=m)",
