@@ -6,9 +6,10 @@
 
 import { logger } from "@plane/logger";
 import { AppError } from "@/lib/errors";
-import { Server } from "./server";
+import { createShutdownHandler } from "@/lib/shutdown";
+import { Server, SHUTDOWN_TIMEOUT_MS } from "./server";
 
-let server: Server;
+let server: Server | undefined;
 
 async function startServer() {
   server = new Server();
@@ -23,34 +24,15 @@ async function startServer() {
 
 startServer();
 
-// Handle process signals
-process.on("SIGTERM", async () => {
-  logger.info("Received SIGTERM signal. Initiating graceful shutdown...");
-  try {
-    if (server) {
-      await server.destroy();
-    }
-    logger.info("Server shut down gracefully");
-  } catch (error) {
-    logger.error("Error during graceful shutdown:", error);
-    process.exit(1);
-  }
-  process.exit(0);
+// SIGTERM (container stop) and SIGINT stop the server gracefully. The server's own deadline rejects first; this
+// one also covers a Redis disconnect that hangs after it.
+const shutdown = createShutdownHandler({
+  destroy: () => server?.destroy() ?? Promise.resolve(),
+  exit: (code) => process.exit(code),
+  timeoutMs: SHUTDOWN_TIMEOUT_MS + 1_000,
 });
-
-process.on("SIGINT", async () => {
-  logger.info("Received SIGINT signal. Killing node process...");
-  try {
-    if (server) {
-      await server.destroy();
-    }
-    logger.info("Server shut down gracefully");
-  } catch (error) {
-    logger.error("Error during graceful shutdown:", error);
-    process.exit(1);
-  }
-  process.exit(1);
-});
+process.on("SIGTERM", (signal) => void shutdown(signal));
+process.on("SIGINT", (signal) => void shutdown(signal));
 
 process.on("unhandledRejection", (err: Error) => {
   const error = new AppError(err);

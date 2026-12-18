@@ -31,6 +31,15 @@ const envSchema = z.object({
   // when they resolve to private infrastructure (for example an internal S3
   // service). Connections are still pinned to the resolved address.
   PDF_ASSET_ALLOWED_HOSTS: z.string().default(""),
+  // Seconds a SIGTERM or SIGINT may take to close sockets, store open documents and disconnect Redis before
+  // live gives up and exits 1. Keep it below the container stop timeout: the 7 s default fits the 10 s default
+  // of Docker and Podman; the Compose file and the chart set it to fit their longer grace periods.
+  LIVE_SHUTDOWN_TIMEOUT_SECONDS: z.coerce
+    .number()
+    .int("LIVE_SHUTDOWN_TIMEOUT_SECONDS must be a whole number of seconds")
+    .min(3, "LIVE_SHUTDOWN_TIMEOUT_SECONDS must be at least 3")
+    .max(300, "LIVE_SHUTDOWN_TIMEOUT_SECONDS must be at most 300")
+    .default(7),
   // Redis configuration
   REDIS_HOST: z.string().optional(),
   REDIS_PORT: z.string().default("6379").transform(Number),

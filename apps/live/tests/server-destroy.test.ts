@@ -17,6 +17,7 @@ vi.mock("@/env", () => ({
     LIVE_BASE_PATH: "/live",
     COMPRESSION_LEVEL: 6,
     COMPRESSION_THRESHOLD: 1024,
+    LIVE_SHUTDOWN_TIMEOUT_SECONDS: 7,
     CORS_ALLOWED_ORIGINS: "",
   },
 }));
@@ -28,7 +29,7 @@ vi.mock("@/lib/drain-server", async (importOriginal) => ({
   drainCollaborationServer: mocks.drain,
 }));
 
-const { Server } = await import("@/server");
+const { Server, SHUTDOWN_TIMEOUT_MS } = await import("@/server");
 
 function serverWith(closeError?: Error) {
   const server = new Server();
@@ -41,6 +42,10 @@ function serverWith(closeError?: Error) {
 
 describe("Server.destroy", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it("takes its deadline from LIVE_SHUTDOWN_TIMEOUT_SECONDS", () => {
+    expect(SHUTDOWN_TIMEOUT_MS).toBe(7_000);
+  });
 
   it("keeps draining when the HTTP server fails to close", async () => {
     let drained = false;

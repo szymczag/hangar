@@ -619,6 +619,12 @@ Action [3]: 4
 
 If all goes well, you will see the confirmation from docker cli
 
+On a stop or restart, `live` closes the editors' connections, stores every open
+page and exits within `LIVE_SHUTDOWN_TIMEOUT_SECONDS` (25 s by default in
+`docker-compose.yml`, 3 to 300), below the service's 30 s `stop_grace_period`.
+Open editors reconnect on their own once it is back. If you set a longer value
+in `plane.env`, raise `stop_grace_period` with it.
+
 ---
 
 ### Upgrading Hangar Version
