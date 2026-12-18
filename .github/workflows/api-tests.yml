@@ -158,10 +158,14 @@ jobs:
           cp apps/api/.env.example apps/api/.env
           printf '\nSECRET_KEY="%s"\n' "$(openssl rand -hex 32)" >> apps/api/.env
 
+      # The same unresolvable object-store endpoint as the pytest job: a test
+      # that reaches real storage without the storage mark fails here too.
+      # storage-tests runs the marked ones against MinIO.
       - name: Run Todoist importer tests
         run: |
           docker compose -f docker-compose-test.yml run ${{ matrix.compose_args }} --rm --build \
-            api-tests pytest ${{ matrix.tests }}
+            -e AWS_S3_ENDPOINT_URL=http://storage.invalid:9000 \
+            api-tests pytest -m "not storage" ${{ matrix.tests }}
 
       - name: Tear down
         if: always()

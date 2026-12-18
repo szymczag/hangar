@@ -75,7 +75,7 @@ docker compose -f docker-compose-test.yml run --rm --build api-tests \
 - Test ids must be identical in every worker. Do not compute a `parametrize` value with `uuid4()`, random data or the time at collection; xdist stops with "Different tests were collected".
 - A test that talks to a real object store must carry the `storage` mark and write under its own key prefix (the `object_store` fixture in `plane/tests/integration/conftest.py`); every other test mocks `S3Storage` or `boto3`. Workers share one bucket.
 - The main run points `AWS_S3_ENDPOINT_URL` at `storage.invalid`, a name that never resolves, so an unmarked test that reaches real storage fails instead of quietly using MinIO.
-- The four Todoist importer modules are ignored here because CI runs each as its own job.
+- The four Todoist importer modules are ignored here because CI runs each as its own job, with the same `storage.invalid` endpoint and `-m "not storage"`.
 
 ### Migration-backed security invariants
 
