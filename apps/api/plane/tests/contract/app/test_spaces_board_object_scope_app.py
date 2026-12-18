@@ -298,7 +298,7 @@ class TestSpacesBoardObjectScope:
     def test_cannot_react_to_issue_outside_board_project(self, attacker_client, board, victim):
         response = attacker_client.post(
             issue_reactions_url(board["anchor"], victim["issue"].id),
-            {"reaction": "smile"},
+            {"reaction": "128516"},
             format="json",
         )
         assert response.status_code == status.HTTP_404_NOT_FOUND, (
@@ -320,7 +320,7 @@ class TestSpacesBoardObjectScope:
     def test_cannot_react_to_comment_outside_board_project(self, attacker_client, board, victim):
         response = attacker_client.post(
             comment_reactions_url(board["anchor"], victim["comment"].id),
-            {"reaction": "smile"},
+            {"reaction": "128516"},
             format="json",
         )
         assert response.status_code == status.HTTP_404_NOT_FOUND, (
@@ -426,7 +426,7 @@ class TestSpacesBoardObjectScope:
     def test_can_react_to_issue_in_board_project(self, session_client, board):
         response = session_client.post(
             issue_reactions_url(board["anchor"], board["issue"].id),
-            {"reaction": "smile"},
+            {"reaction": "128516"},
             format="json",
         )
         assert response.status_code == status.HTTP_201_CREATED, (
@@ -437,7 +437,7 @@ class TestSpacesBoardObjectScope:
     def test_can_react_to_comment_in_board_project(self, session_client, board):
         response = session_client.post(
             comment_reactions_url(board["anchor"], board["comment"].id),
-            {"reaction": "smile"},
+            {"reaction": "128516"},
             format="json",
         )
         assert response.status_code == status.HTTP_201_CREATED, (
