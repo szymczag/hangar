@@ -18,7 +18,7 @@ export const RELEASE_NOTES: TBuildIdentity = {
     "picomatch and postcss are pinned per release line, and postcss moves to 8.5.35.",
   ],
   upstream: {
-    version: "1.4.3",
+    version: "1.5.0",
     revision: "917b23a6",
   },
 };

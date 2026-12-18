@@ -52,9 +52,22 @@ remembering to look:
    the baseline, so the issue stays open, with the assessment recorded on it, until a
    sync catches up.
 
+   A release absorbed area by area moves the baseline by assessment instead of by a
+   sync. The move is allowed only when every security advisory the release fixes and
+   every upstream `fix` commit in it has been assessed on the issue (already present,
+   ported in a named pull request, or not applicable with the reason). The pull
+   request then sets `package_version` to that release and `synced_at` to the day of
+   the move, and leaves `revision` alone. Advisories fixed only in a later release
+   stay listed.
+
 **Syncs are signed squash commits.** `preview` requires signed commits and upstream's
 commits are not signed, so an upstream release is absorbed as one signed squash
-commit (v1.4.3 arrived as `eca57c46d1`, #348), not as a merge. Two things follow:
+commit (v1.4.3 arrived as `eca57c46d1`, #348), not as a merge. v1.5.0 was not
+merged or squashed either. It was absorbed area by area: the fix audit (#412 to
+#424), deployment (#426), backend and uv (#434), the editor and the web layout
+(0.2.0), and Propel and `@plane/blocks` (ledger rows 156 to 204). Its advisories and
+fix commits are assessed on #408, so the baseline records `package_version` 1.5.0
+by assessment (step 5 above). Two things follow:
 
 - `revision` stays the last upstream commit that is actually in Hangar's history
   (`917b23a6c16d`, v1.4.0). Release metadata and release notes check that it is an
@@ -69,7 +82,7 @@ commit (v1.4.3 arrived as `eca57c46d1`, #348), not as a merge. Two things follow
   ```bash
   git fetch upstream --tags
   base=$(git rev-parse "v$(jq -r .package_version UPSTREAM_BASE.json)^{commit}")
-  git merge-tree --write-tree --merge-base "$base" HEAD v1.5.0
+  git merge-tree --write-tree --merge-base "$base" HEAD v1.5.2
   ```
 
 **Migrations keep Hangar's numbers.** Upstream migrations that Hangar already carries
