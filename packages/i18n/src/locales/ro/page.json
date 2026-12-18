@@ -139,5 +139,11 @@
   },
   "page_saving_without_live_sync_banner": {
     "message": "Modificările sunt salvate. Reîncărcați pagina pentru a relua colaborarea live."
+  },
+  "page_locked_save_banner": {
+    "message": "Această pagină este blocată. Modificările făcute după blocare nu au fost salvate."
+  },
+  "page_archived_save_banner": {
+    "message": "Această pagină este arhivată. Modificările făcute după arhivare nu au fost salvate."
   }
 }

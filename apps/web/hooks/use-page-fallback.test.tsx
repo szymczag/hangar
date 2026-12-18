@@ -19,6 +19,15 @@ import type { CollaborationState } from "@plane/editor";
 import * as fallback from "./use-page-fallback";
 import { usePageFallback } from "./use-page-fallback";
 
+const pageLocales = Object.fromEntries(
+  Object.entries(
+    import.meta.glob<Record<string, unknown>>("../../../packages/i18n/src/locales/*/page.json", {
+      eager: true,
+      import: "default",
+    })
+  ).map(([path, value]) => [path.split("/").at(-2) ?? path, value])
+);
+
 vi.mock("@plane/editor/lib", () => ({
   convertBinaryDataToBase64String: () => "AA==",
   getBinaryDataFromDocumentEditorHTMLString: () => new Uint8Array([0]),
@@ -42,10 +51,44 @@ const SYNCED = { stage: { kind: "synced" }, isServerSynced: true, isServerDiscon
 const apiError = (status: number, data: unknown = {}) =>
   Object.assign(new Error("refused"), { response: { status, data } });
 
-type THookProps = { collaborationState: CollaborationState; nextPage?: { id?: string; isContentEditable?: boolean } };
+type THookProps = {
+  collaborationState: CollaborationState;
+  nextPage?: { id?: string; isContentEditable?: boolean; is_locked?: boolean; archived_at?: string | null };
+};
 
-const setup = (state: CollaborationState, outcome: () => Promise<void>, editable = true) => {
-  const page = { id: "page-1", name: "Page", description_html: "<p>a</p>", isContentEditable: editable };
+// The live connection's stateless messages, as the editor ref exposes them.
+const createRealtime = () => {
+  const listeners = new Set<(message: { payload: unknown }) => void>();
+  return {
+    listeners,
+    editorRef: {
+      listenToRealTimeUpdate: () => ({
+        on: (_event: string, callback: (message: { payload: unknown }) => void) => listeners.add(callback),
+        off: (_event: string, callback: (message: { payload: unknown }) => void) => listeners.delete(callback),
+      }),
+    },
+    send: (payload: unknown) => act(() => listeners.forEach((listener) => listener({ payload }))),
+  };
+};
+
+const setup = (
+  state: CollaborationState,
+  outcome: () => Promise<void>,
+  editable = true,
+  extra: Record<string, unknown> = {}
+) => {
+  const page: Record<string, unknown> & { description_html: string } = {
+    id: "page-1",
+    name: "Page",
+    description_html: "<p>a</p>",
+    isContentEditable: editable,
+    canCurrentUserEditPage: true,
+    is_locked: false,
+    archived_at: null,
+    ...extra,
+  };
+  // As the page store does: set the fields in place.
+  page.mutateProperties = vi.fn((data: Record<string, unknown>) => Object.assign(page, data));
   // As the page store does: optimistic update, then roll back on failure.
   const updatePageDescription = vi.fn(async (document: { description_html: string }) => {
     const previous = page.description_html;
@@ -76,7 +119,7 @@ const setup = (state: CollaborationState, outcome: () => Promise<void>, editable
       }),
     { initialProps: { collaborationState: state } as THookProps }
   );
-  return { hook, updatePageDescription, fetchPageDescription };
+  return { hook, page, updatePageDescription, fetchPageDescription };
 };
 
 beforeEach(() => {
@@ -555,14 +598,101 @@ describe("usePageFallback on a page the user cannot edit", () => {
   it.each([
     ["locked", { error_code: 4701, error_message: "PAGE_LOCKED" }],
     ["archived", { error_code: 4702, error_message: "PAGE_ARCHIVED" }],
-  ])("stops silently on a %s refusal that races the page state", async (_label, data) => {
+  ])("stops on a %s refusal that races the page state", async (_label, data) => {
     const { hook, updatePageDescription } = setup(LOST, () => Promise.reject(apiError(400, data)));
 
     await wait(10 * 60_000);
 
     expect(updatePageDescription).toHaveBeenCalledTimes(1);
-    expect(hook.result.current.saveWarning).toBeNull();
     expect(hook.result.current.saveLimit).toBeNull();
+  });
+});
+
+// The live server's realtime error event (apps/live/src/utils/broadcast-error.ts).
+const notice = (code: string, overrides: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    action: "error",
+    affectedPages: { currentPage: "page-1", parentPage: null, descendantPages: [] },
+    data: { error_type: "store", error_code: code, error_message: "refused" },
+    ...overrides,
+  });
+
+describe("usePageFallback on a page locked or archived meanwhile", () => {
+  it.each([
+    ["locked", { error_code: 4701, error_message: "PAGE_LOCKED" }, "page_locked", { is_locked: true }],
+    [
+      "archived",
+      { error_code: 4702, error_message: "PAGE_ARCHIVED" },
+      "page_archived",
+      { archived_at: expect.any(String) },
+    ],
+    ["locked (message only)", { error_message: "PAGE_LOCKED" }, "page_locked", { is_locked: true }],
+  ])("a %s refusal marks the page and says so", async (_label, data, warning, fields) => {
+    const { hook, page, updatePageDescription } = setup(LOST, () => Promise.reject(apiError(400, data)));
+
+    await wait(0);
+
+    expect(hook.result.current.saveWarning).toBe(warning);
+    expect(page.mutateProperties).toHaveBeenCalledWith(fields);
+    // The page is read-only from now on: nothing is sent again, Ctrl+S included.
+    hook.rerender({ collaborationState: LOST, nextPage: { isContentEditable: false } });
+    await wait(10 * 60_000);
+    await pressCtrlS();
+    expect(updatePageDescription).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the warning when live sync is back and ends it once the page is unlocked", async () => {
+    const { hook } = setup(LOST, () => Promise.reject(apiError(400, { error_code: 4701 })));
+    await wait(0);
+
+    hook.rerender({ collaborationState: SYNCED, nextPage: { isContentEditable: false } });
+    expect(hook.result.current.saveWarning).toBe("page_locked");
+
+    hook.rerender({ collaborationState: SYNCED, nextPage: { is_locked: false } });
+    expect(hook.result.current.saveWarning).toBeNull();
+  });
+
+  it.each([
+    ["page_locked", { is_locked: true }],
+    ["page_archived", { archived_at: expect.any(String) }],
+  ])("the live server's %s notice marks the page and says so", async (code, fields) => {
+    const realtime = createRealtime();
+    const { hook, page, updatePageDescription } = setup(SYNCED, () => Promise.resolve(), true, {
+      editor: { editorRef: realtime.editorRef },
+    });
+
+    await realtime.send(notice(code));
+
+    expect(hook.result.current.saveWarning).toBe(code);
+    expect(page.mutateProperties).toHaveBeenCalledWith(fields);
+    expect(updatePageDescription).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["another page", notice("page_locked", { affectedPages: { currentPage: "page-2" } }), true],
+    ["another code", notice("content_too_large"), true],
+    ["a load failure", notice("page_locked", { data: { error_type: "fetch", error_code: "page_locked" } }), true],
+    ["a legacy action name", "locked", true],
+    ["a user who cannot edit the page", notice("page_locked"), false],
+  ])("ignores a notice for %s", async (_label, payload, canEdit) => {
+    const realtime = createRealtime();
+    const { hook, page } = setup(SYNCED, () => Promise.resolve(), true, {
+      editor: { editorRef: realtime.editorRef },
+      canCurrentUserEditPage: canEdit,
+    });
+
+    await realtime.send(payload);
+
+    expect(hook.result.current.saveWarning).toBeNull();
+    expect(page.mutateProperties).not.toHaveBeenCalled();
+  });
+
+  it("stops listening when the page closes", () => {
+    const realtime = createRealtime();
+    const { hook } = setup(SYNCED, () => Promise.resolve(), true, { editor: { editorRef: realtime.editorRef } });
+    expect(realtime.listeners.size).toBe(1);
+    hook.unmount();
+    expect(realtime.listeners.size).toBe(0);
   });
 });
 
@@ -587,5 +717,17 @@ describe("page limit banners", () => {
   it("a manual disconnect is not a server close", () => {
     const manual = disconnected({ type: "forced-close", code: 0, message: "Manually disconnected", permanent: false });
     expect(fallback.isClosedByServer(manual)).toBe(false);
+  });
+});
+
+describe("save warning banners", () => {
+  it.each(Object.entries(fallback.SAVE_WARNING_MESSAGES))("%s has its own text in every locale", (_warning, key) => {
+    const [section, field] = key.split(".");
+    expect(Object.keys(pageLocales)).toEqual(expect.arrayContaining(["en", "de", "ja", "zh-TW"]));
+    for (const locale of Object.keys(pageLocales)) {
+      const text = (pageLocales[locale] as Record<string, Record<string, unknown>>)[section]?.[field];
+      expect(typeof text, `${locale} ${key}`).toBe("string");
+    }
+    expect(new Set(Object.values(fallback.SAVE_WARNING_MESSAGES)).size).toBe(4);
   });
 });

@@ -117,6 +117,14 @@ retried at that interval. Failures are counted across losses of the
 connection, and from the fifth a banner says that changes are not being saved;
 the count and the banner end only when a save succeeds or live sync is back.
 
+When a page is locked or archived while someone is editing it, the API refuses
+their next save. Whether the live server or the fallback save sent it, the
+page is marked locked or archived, becomes read-only, and a banner says that
+changes made after it was locked or archived were not saved. Nothing is sent
+again. The banner stays when live sync comes back and ends when the page is
+unlocked or restored, or another page is opened. Users who cannot edit the
+page do not see it.
+
 The request log stores a body nested deeper than 32 levels as a size marker
 only, and the Content-Security-Policy report endpoint refuses such a report,
 so nothing from an over-deep body is logged.

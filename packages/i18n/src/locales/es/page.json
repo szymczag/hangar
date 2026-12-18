@@ -139,5 +139,11 @@
   },
   "page_saving_without_live_sync_banner": {
     "message": "Los cambios se están guardando. Recargue la página para reanudar la colaboración en vivo."
+  },
+  "page_locked_save_banner": {
+    "message": "Esta página está bloqueada. Los cambios realizados después del bloqueo no se guardaron."
+  },
+  "page_archived_save_banner": {
+    "message": "Esta página está archivada. Los cambios realizados después del archivado no se guardaron."
   }
 }

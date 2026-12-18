@@ -139,5 +139,11 @@
   },
   "page_saving_without_live_sync_banner": {
     "message": "Perubahan sedang disimpan. Muat ulang halaman untuk melanjutkan kolaborasi langsung."
+  },
+  "page_locked_save_banner": {
+    "message": "Halaman ini dikunci. Perubahan yang dibuat setelah halaman dikunci tidak disimpan."
+  },
+  "page_archived_save_banner": {
+    "message": "Halaman ini diarsipkan. Perubahan yang dibuat setelah halaman diarsipkan tidak disimpan."
   }
 }
