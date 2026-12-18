@@ -23,6 +23,7 @@ from unittest import mock
 from uuid import uuid4
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -30,6 +31,7 @@ from plane.db.models import (
     CommentReaction,
     DeployBoard,
     Intake,
+    IntakeIssue,
     Issue,
     IssueComment,
     IssueReaction,
@@ -659,3 +661,122 @@ class TestSpacesBoardCommentWritableFields:
         assert comment.actor_id == create_user.id
         assert comment.access == "EXTERNAL"
         assert comment.parent_id is None
+
+
+def _hide_from_board(issue, how):
+    """Make a work item one the board does not show (draft, archived or triage)."""
+    if how == "archived":
+        Issue.objects.filter(pk=issue.pk).update(archived_at=timezone.now())
+    elif how == "draft":
+        Issue.objects.filter(pk=issue.pk).update(is_draft=True)
+    else:
+        triage = State.objects.create(name="Triage", project=issue.project, workspace=issue.workspace, group="triage")
+        Issue.objects.filter(pk=issue.pk).update(state=triage)
+
+
+HIDDEN = pytest.mark.parametrize("how", ["archived", "draft", "triage"])
+
+
+@pytest.mark.contract
+class TestSpacesBoardHiddenReads:
+    """A signed-in visitor reads only their own submissions to the board's own
+    intake; comments and comment reactions are readable (and reactable) only on
+    work items the board shows."""
+
+    @pytest.fixture
+    def intake_issue(self, db, workspace, board, create_user):
+        issue = Issue.objects.create(
+            name="Intake submission", workspace=workspace, project=board["project"], created_by=create_user
+        )
+        intake_issue = IntakeIssue.objects.create(
+            intake=board["intake"], issue=issue, project=board["project"], workspace=workspace, status=-2
+        )
+        # save() takes the audit user from the request, so set the submitter directly.
+        IntakeIssue.objects.filter(pk=intake_issue.pk).update(created_by=create_user)
+        return intake_issue
+
+    @pytest.mark.django_db
+    def test_intake_list_hides_other_users_submissions(self, attacker_client, board, intake_issue):
+        response = attacker_client.get(intake_issues_url(board["anchor"], board["intake"].id))
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data == []
+
+    @pytest.mark.django_db
+    def test_intake_list_shows_own_submissions(self, session_client, board, intake_issue):
+        response = session_client.get(intake_issues_url(board["anchor"], board["intake"].id))
+        assert response.status_code == status.HTTP_200_OK
+        assert [str(row["id"]) for row in response.data] == [str(intake_issue.issue_id)]
+
+    @pytest.mark.django_db
+    def test_intake_list_rejects_an_intake_the_board_does_not_publish(self, session_client, board, workspace):
+        other_intake = Intake.objects.create(name="Second Intake", project=board["project"], workspace=workspace)
+        response = session_client.get(intake_issues_url(board["anchor"], other_intake.id))
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
+    @pytest.mark.django_db
+    def test_intake_list_rejects_another_projects_intake(self, session_client, board, victim):
+        response = session_client.get(intake_issues_url(board["anchor"], victim["intake"].id))
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
+    @pytest.mark.django_db
+    def test_intake_retrieve_shows_own_submission(self, session_client, board, intake_issue):
+        response = session_client.get(f"{intake_issues_url(board['anchor'], board['intake'].id)}{intake_issue.id}/")
+        assert response.status_code == status.HTTP_200_OK
+        assert str(response.data["id"]) == str(intake_issue.issue_id)
+
+    @pytest.mark.django_db
+    def test_intake_retrieve_hides_other_users_submissions(self, attacker_client, board, intake_issue):
+        response = attacker_client.get(f"{intake_issues_url(board['anchor'], board['intake'].id)}{intake_issue.id}/")
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
+    @pytest.mark.django_db
+    def test_intake_retrieve_rejects_an_intake_the_board_does_not_publish(
+        self, session_client, board, workspace, create_user
+    ):
+        other_intake = Intake.objects.create(name="Second Intake", project=board["project"], workspace=workspace)
+        issue = Issue.objects.create(name="Other intake item", workspace=workspace, project=board["project"])
+        other = IntakeIssue.objects.create(
+            intake=other_intake, issue=issue, project=board["project"], workspace=workspace
+        )
+        IntakeIssue.objects.filter(pk=other.pk).update(created_by=create_user)
+        response = session_client.get(f"{intake_issues_url(board['anchor'], other_intake.id)}{other.id}/")
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
+    @pytest.mark.django_db
+    def test_comments_listed_on_issue_the_board_shows(self, board):
+        response = APIClient().get(comments_url(board["anchor"], board["issue"].id))
+        assert response.status_code == status.HTTP_200_OK
+        assert [str(row["id"]) for row in response.data] == [str(board["comment"].id)]
+
+    @HIDDEN
+    @pytest.mark.django_db
+    def test_comments_hidden_on_issue_the_board_does_not_show(self, board, how):
+        _hide_from_board(board["issue"], how)
+        response = APIClient().get(comments_url(board["anchor"], board["issue"].id))
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data == []
+
+    @HIDDEN
+    @pytest.mark.django_db
+    def test_comment_reactions_hidden_on_issue_the_board_does_not_show(self, session_client, board, create_user, how):
+        CommentReaction.objects.create(
+            comment=board["comment"],
+            project=board["project"],
+            workspace=board["project"].workspace,
+            actor=create_user,
+            reaction="+1",
+        )
+        url = comment_reactions_url(board["anchor"], board["comment"].id)
+        assert len(session_client.get(url).data) == 1
+        _hide_from_board(board["issue"], how)
+        assert session_client.get(url).data == []
+
+    @HIDDEN
+    @pytest.mark.django_db
+    def test_cannot_react_to_comment_on_issue_the_board_does_not_show(self, attacker_client, board, how):
+        _hide_from_board(board["issue"], how)
+        response = attacker_client.post(
+            comment_reactions_url(board["anchor"], board["comment"].id), {"reaction": "smile"}, format="json"
+        )
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert not CommentReaction.objects.filter(comment=board["comment"]).exists()

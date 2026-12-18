@@ -89,13 +89,22 @@ def _issue_in_board_scope(issue_id, project_deploy_board):
     ).exists()
 
 
+def _board_issues(project_deploy_board):
+    """The work items the board shows: not draft, archived or triage."""
+    return Issue.issue_objects.filter(
+        project_id=project_deploy_board.project_id,
+        workspace_id=project_deploy_board.workspace_id,
+    )
+
+
 def _comment_in_board_scope(comment_id, project_deploy_board):
-    """A public (EXTERNAL) comment in the board's project + workspace."""
+    """A public (EXTERNAL) comment on a work item the board shows."""
     return IssueComment.objects.filter(
         id=comment_id,
         project_id=project_deploy_board.project_id,
         workspace_id=project_deploy_board.workspace_id,
         access="EXTERNAL",
+        issue__in=_board_issues(project_deploy_board),
     ).exists()
 
 
@@ -285,6 +294,8 @@ class IssueCommentPublicViewSet(BaseViewSet):
                     .filter(project_id=project_deploy_board.project_id)
                     .filter(issue_id=self.kwargs.get("issue_id"))
                     .filter(access="EXTERNAL")
+                    # Only comments on work items the board shows.
+                    .filter(issue__in=_board_issues(project_deploy_board))
                     .select_related("project")
                     .select_related("workspace")
                     .select_related("issue")
@@ -535,6 +546,7 @@ class CommentReactionPublicViewSet(BaseViewSet):
                     # through the public board, matching create()'s
                     # _comment_in_board_scope check.
                     .filter(comment__access="EXTERNAL")
+                    .filter(comment__issue__in=_board_issues(project_deploy_board))
                     .order_by("-created_at")
                     .distinct()
                 )
