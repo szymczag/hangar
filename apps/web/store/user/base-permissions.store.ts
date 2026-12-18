@@ -26,6 +26,23 @@ import userService from "@/services/user.service";
 // derived services
 const workspaceService = new WorkspaceService();
 
+/**
+ * @description Fork (see FORK.md row 253): whether a member information request was refused (403, 404),
+ * as opposed to failing (no response, 5xx, 408, 429). The service rejects with the HTTP response.
+ */
+export const isMemberInfoRefusal = (error: unknown): boolean => {
+  const status = (error as { status?: unknown } | undefined)?.status;
+  return status === 403 || status === 404;
+};
+
+/**
+ * @description Fork (see FORK.md row 253): whether a member information response describes a membership.
+ * For a user who is not an active member the API answers 200 with the serializer's empty shape: no `id`,
+ * `role` null (and `member`, `workspace` null, `is_active` false).
+ */
+export const isWorkspaceMembership = (response: IWorkspaceMemberMe | null | undefined): boolean =>
+  !!response?.id && response.role !== null && response.role !== undefined;
+
 type ETempUserRole = TUserPermissions | EUserWorkspaceRoles | EUserProjectRoles; // TODO: Remove this once we have migrated user permissions to enums to plane constants package
 
 export interface IBaseUserPermissionStore {
@@ -51,7 +68,7 @@ export interface IBaseUserPermissionStore {
     onPermissionAllowed?: () => boolean
   ) => boolean;
   // actions
-  fetchUserWorkspaceInfo: (workspaceSlug: string) => Promise<IWorkspaceMemberMe>;
+  fetchUserWorkspaceInfo: (workspaceSlug: string) => Promise<IWorkspaceMemberMe | undefined>;
   leaveWorkspace: (workspaceSlug: string) => Promise<void>;
   fetchUserProjectInfo: (workspaceSlug: string, projectId: string) => Promise<TProjectMembership>;
   fetchUserProjectPermissions: (workspaceSlug: string) => Promise<IUserProjectsRole>;
@@ -236,23 +253,42 @@ export class BaseUserPermissionStore implements IBaseUserPermissionStore {
    * @param { string } workspaceSlug
    * @returns { Promise<IWorkspaceMemberMe | undefined> }
    */
-  fetchUserWorkspaceInfo = async (workspaceSlug: string): Promise<IWorkspaceMemberMe> => {
+  fetchUserWorkspaceInfo = async (workspaceSlug: string): Promise<IWorkspaceMemberMe | undefined> => {
     try {
       this.loader = true;
       const response = await workspaceService.workspaceMemberMe(workspaceSlug);
-      if (response) {
-        runInAction(() => {
-          set(this.workspaceUserInfo, [workspaceSlug], response);
-          this.loader = false;
-        });
-      }
-      return response;
+      // Fork (see FORK.md row 253): an answer without a membership (the user
+      // was removed) drops the workspace's roles, as a refusal does.
+      const isMember = isWorkspaceMembership(response);
+      runInAction(() => {
+        if (isMember) set(this.workspaceUserInfo, [workspaceSlug], response);
+        else this.dropWorkspaceRoles(workspaceSlug);
+        this.loader = false;
+      });
+      return isMember ? response : undefined;
     } catch (error) {
       console.error("Error fetching user workspace information", error);
-      this.loader = false;
+      // Fork (see FORK.md row 253): a refusal means the user is no longer a
+      // member, so the workspace's roles are dropped and the wrapper shows its
+      // no-access screen; any other failure keeps them.
+      runInAction(() => {
+        if (isMemberInfoRefusal(error)) this.dropWorkspaceRoles(workspaceSlug);
+        this.loader = false;
+      });
       throw error;
     }
   };
+
+  /**
+   * @description Fork (see FORK.md row 253): forgets the user's member information, project memberships and
+   * project roles in a workspace whose membership is gone; other workspaces are untouched.
+   * @param { string } workspaceSlug
+   */
+  private dropWorkspaceRoles(workspaceSlug: string): void {
+    unset(this.workspaceUserInfo, workspaceSlug);
+    unset(this.projectUserInfo, workspaceSlug);
+    unset(this.workspaceProjectsPermissions, workspaceSlug);
+  }
 
   /**
    * @description Leaves a workspace

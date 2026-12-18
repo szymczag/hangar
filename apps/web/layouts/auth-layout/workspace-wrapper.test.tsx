@@ -13,6 +13,11 @@
  * replaced by the spinner, which unmounted an open page: after a server limit
  * close its live connection was created again, and its limit banner was gone
  * until live closed the document again (FORK.md row 252).
+ *
+ * When that refetch finds the user is no longer a member (the API answers
+ * with an empty membership, or refuses with 403 or 404), the screen is
+ * replaced by the no-access state rather than kept with the earlier role; any
+ * other failure keeps the screen (FORK.md row 253).
  */
 
 import { act, cleanup, render } from "@testing-library/react";
@@ -27,6 +32,8 @@ const permissions = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   const store = {
     version: 0,
+    // The real store, when a test uses it instead of this stand-in.
+    real: null as null | Record<string, unknown>,
     loader: false,
     // Member information per workspace slug, and the role the next response carries.
     infoBySlug: {} as Record<string, { role: number }>,
@@ -87,6 +94,7 @@ vi.mock("@/hooks/store/user", () => ({
   useUser: () => ({ signOut: async () => undefined, data: { email: "member@example.com" } }),
   useUserPermissions: () => {
     useSyncExternalStore(permissions.subscribe, () => permissions.version);
+    if (permissions.real) return permissions.real;
     return {
       loader: permissions.loader,
       workspaceInfoBySlug: (slug: string) => permissions.infoBySlug[slug],
@@ -96,9 +104,42 @@ vi.mock("@/hooks/store/user", () => ({
     };
   },
 }));
+// The member information and project roles requests behind the real store.
+const workspaceMemberMe = vi.hoisted(() => vi.fn());
+const getWorkspaceUserProjectsRole = vi.hoisted(() => vi.fn());
+vi.mock("@/services/workspace.service", () => ({
+  WorkspaceService: class {
+    workspaceMemberMe = workspaceMemberMe;
+    getWorkspaceUserProjectsRole = getWorkspaceUserProjectsRole;
+  },
+}));
+
+// What the API answers for a user who is not an active member of the
+// workspace: 200 with `WorkspaceMemberMeSerializer(None).data`, no `id`, `role` null.
+const EMPTY_MEMBERSHIP = {
+  deleted_at: null,
+  role: null,
+  company_role: "",
+  view_props: null,
+  default_props: null,
+  issue_props: null,
+  is_active: false,
+  getting_started_checklist: null,
+  tips: null,
+  explored_features: null,
+  created_by: null,
+  updated_by: null,
+  workspace: null,
+  member: null,
+};
+vi.mock("@/services/project/project-member.service", () => ({ default: {} }));
+vi.mock("@/services/user.service", () => ({ default: {} }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 
+import { reaction, toJS } from "mobx";
 import { useUserPermissions } from "@/hooks/store/user";
+import type { RootStore } from "@/store/root.store";
+import { BaseUserPermissionStore } from "@/store/user/base-permissions.store";
 import { WorkspaceAuthWrapper } from "./workspace-wrapper";
 
 // Every render of the open screen, with the workspace and role it showed.
@@ -111,10 +152,10 @@ function Screen() {
   return <div data-testid="content" data-role={role} />;
 }
 
-const page = () => (
+const page = (overrides: { errorRetryInterval?: number } = {}) => (
   // The application's SWR configuration, with a fresh cache per test and no
   // deduplication window, so a test can fetch again right after a response.
-  <SWRConfig value={{ ...WEB_SWR_CONFIG, provider: () => new Map(), dedupingInterval: 0 }}>
+  <SWRConfig value={{ ...WEB_SWR_CONFIG, provider: () => new Map(), dedupingInterval: 0, ...overrides }}>
     <WorkspaceAuthWrapper>
       <Screen />
     </WorkspaceAuthWrapper>
@@ -139,6 +180,7 @@ const respond = async () => {
 
 describe("WorkspaceAuthWrapper", () => {
   beforeEach(() => {
+    permissions.real = null;
     permissions.update({ loader: false, infoBySlug: {}, slug: "acme" });
     permissions.nextRole = 15;
     permissions.pending = [];
@@ -221,5 +263,128 @@ describe("WorkspaceAuthWrapper", () => {
 
     await respond();
     expect(view.getByTestId("content").dataset.role).toBe("15");
+  });
+
+  describe("with the permissions store", () => {
+    let dispose: (() => void) | undefined;
+
+    // The real store; the wrapper re-renders when its loader or member information changes.
+    const withRealStore = () => {
+      const store = new BaseUserPermissionStore({ router: { workspaceSlug: "acme" } } as unknown as RootStore);
+      dispose = reaction(
+        () => [store.loader, JSON.stringify(toJS(store.workspaceUserInfo))],
+        () => permissions.update({})
+      );
+      permissions.real = store as unknown as Record<string, unknown>;
+      return store;
+    };
+
+    beforeEach(() => {
+      workspaceMemberMe.mockReset();
+      workspaceMemberMe.mockResolvedValue({ id: "member-1", role: 15 });
+      getWorkspaceUserProjectsRole.mockReset();
+      getWorkspaceUserProjectsRole.mockResolvedValue({ "project-1": 15 });
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+    });
+    afterEach(() => dispose?.());
+
+    it("replaces the open screen with the no-access state when coming back online finds the membership removed", async () => {
+      const store = withRealStore();
+      const view = render(page({ errorRetryInterval: 10 }));
+      await act(async () => {});
+      expect(view.getByTestId("content").dataset.role).toBe("15");
+      expect(store.getProjectRoleByWorkspaceSlugAndProjectId("acme", "project-1")).toBe(15);
+
+      // The user was removed: the member information is an empty membership, and
+      // the project roles request is refused (the service rejects with the body).
+      workspaceMemberMe.mockResolvedValue(EMPTY_MEMBERSHIP);
+      getWorkspaceUserProjectsRole.mockRejectedValue({ detail: "refused" });
+      await dispatch("online");
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      });
+
+      expect(workspaceMemberMe).toHaveBeenCalledTimes(2);
+      expect(store.loader).toBe(false);
+      expect(store.workspaceInfoBySlug("acme")).toBeUndefined();
+      expect(store.getProjectRoleByWorkspaceSlugAndProjectId("acme", "project-1")).toBeUndefined();
+      expect(view.queryByTestId("content")).toBeNull();
+      expect(view.queryByTestId("spinner")).toBeNull();
+      expect(view.queryByText("Not Authorized!")).not.toBeNull();
+    });
+
+    it("shows the no-access state, never the screen, when the first load finds no membership", async () => {
+      workspaceMemberMe.mockResolvedValue(EMPTY_MEMBERSHIP);
+      const store = withRealStore();
+      const view = render(page({ errorRetryInterval: 10 }));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      });
+
+      expect(workspaceMemberMe).toHaveBeenCalledTimes(1);
+      expect(store.loader).toBe(false);
+      expect(store.workspaceUserInfo).toEqual({});
+      expect(view.queryByTestId("spinner")).toBeNull();
+      expect(view.queryByText("Not Authorized!")).not.toBeNull();
+      expect(renders).toEqual([]);
+    });
+
+    it("replaces the open screen with the no-access state when coming back online is refused with a 403", async () => {
+      const store = withRealStore();
+      // A short retry interval, so a retry would run within the test.
+      const view = render(page({ errorRetryInterval: 10 }));
+      await act(async () => {});
+      expect(view.getByTestId("content").dataset.role).toBe("15");
+
+      workspaceMemberMe.mockRejectedValue({ status: 403 });
+      await dispatch("online");
+
+      expect(workspaceMemberMe).toHaveBeenCalledTimes(2);
+      expect(store.loader).toBe(false);
+      expect(view.queryByTestId("content")).toBeNull();
+      expect(view.queryByTestId("spinner")).toBeNull();
+      expect(view.queryByText("Not Authorized!")).not.toBeNull();
+
+      // The refusal is not retried, so the spinner does not come back over it.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      });
+      expect(workspaceMemberMe).toHaveBeenCalledTimes(2);
+      expect(view.queryByTestId("spinner")).toBeNull();
+      expect(view.queryByText("Not Authorized!")).not.toBeNull();
+    });
+
+    it("keeps the open screen and its role when coming back online fails with a 500", async () => {
+      const store = withRealStore();
+      const view = render(page());
+      await act(async () => {});
+      const content = view.getByTestId("content");
+
+      workspaceMemberMe.mockRejectedValueOnce({ status: 500 });
+      await dispatch("online");
+
+      expect(workspaceMemberMe).toHaveBeenCalledTimes(2);
+      expect(store.loader).toBe(false);
+      expect(view.getByTestId("content")).toBe(content);
+      expect(content.dataset.role).toBe("15");
+      expect(view.queryByText("Not Authorized!")).toBeNull();
+    });
+
+    it("retries a failed refetch behind the same screen", async () => {
+      withRealStore();
+      const view = render(page({ errorRetryInterval: 10 }));
+      await act(async () => {});
+      const content = view.getByTestId("content");
+
+      workspaceMemberMe.mockRejectedValueOnce({ status: 503 });
+      await dispatch("online");
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      });
+
+      expect(workspaceMemberMe).toHaveBeenCalledTimes(3);
+      expect(view.getByTestId("content")).toBe(content);
+      expect(content.dataset.role).toBe("15");
+    });
   });
 });
