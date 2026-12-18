@@ -687,6 +687,20 @@ describe("usePageFallback on a page locked or archived meanwhile", () => {
     expect(page.mutateProperties).not.toHaveBeenCalled();
   });
 
+  it("says so when the lock event reached the page first", async () => {
+    const realtime = createRealtime();
+    // canCurrentUserEditPage follows the role only; a locked page stays editable by role.
+    const { hook, page } = setup(SYNCED, () => Promise.resolve(), false, {
+      editor: { editorRef: realtime.editorRef },
+      is_locked: true,
+    });
+
+    await realtime.send(notice("page_locked"));
+
+    expect(hook.result.current.saveWarning).toBe("page_locked");
+    expect(page.mutateProperties).not.toHaveBeenCalled();
+  });
+
   it("stops listening when the page closes", () => {
     const realtime = createRealtime();
     const { hook } = setup(SYNCED, () => Promise.resolve(), true, { editor: { editorRef: realtime.editorRef } });
