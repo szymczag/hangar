@@ -63,3 +63,24 @@ class TestExportObjectIsPrivate:
         exporter.refresh_from_db()
         assert exporter.status == "completed"
         assert exporter.url == "https://objects.example.com/signed"
+
+    def test_the_object_key_carries_the_full_export_token(self, workspace, create_user):
+        import io
+        from unittest import mock
+
+        from plane.bgtasks.export_task import upload_to_s3
+        from plane.db.models import ExporterHistory
+
+        exporter = ExporterHistory.objects.create(workspace=workspace, initiated_by=create_user, provider="csv")
+        client = mock.Mock()
+        client.generate_presigned_url.return_value = "https://objects.example.com/signed"
+        with (
+            override_settings(USE_MINIO=False, AWS_S3_ENDPOINT_URL="https://objects.example.com"),
+            mock.patch("plane.bgtasks.export_task.boto3.client", return_value=client),
+        ):
+            upload_to_s3(io.BytesIO(b"zip"), workspace.id, exporter.token, workspace.slug)
+
+        key = client.upload_fileobj.call_args.args[2]
+        assert key.startswith(f"{workspace.id}/export-{workspace.slug}-{exporter.token}-")
+        exporter.refresh_from_db()
+        assert exporter.key == key

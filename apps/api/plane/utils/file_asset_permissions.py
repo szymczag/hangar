@@ -72,6 +72,11 @@ def _asset_issue_id(asset: FileAsset):
     return None
 
 
+def _bound_to_work_item(asset: FileAsset) -> bool:
+    """Whether the asset is bound to a work item or a comment."""
+    return bool(asset.issue_id or asset.comment_id)
+
+
 def visible_work_item_fields(*, user_id, workspace, project_id, issue_id):
     """Fields that anchor a new asset to a work item the caller can see, or None.
 
@@ -271,12 +276,18 @@ def can_read_file_asset(*, user_id, asset: FileAsset) -> bool:
     if asset.entity_type == FileAsset.EntityTypeContext.WORKSPACE_LOGO:
         return True
 
+    # An older asset stored without a project but bound to a work item or
+    # comment belongs to that work item's project and is read under its rules.
+    project_id = asset.owning_project_id()
+    if project_id is None and _bound_to_work_item(asset):
+        return False
+
     project_membership = None
-    if asset.project_id:
+    if project_id:
         project_membership = _active_project_membership(
             user_id=user_id,
             workspace_id=asset.workspace_id,
-            project_id=asset.project_id,
+            project_id=project_id,
         )
         if not project_membership.exists():
             return False
@@ -284,7 +295,7 @@ def can_read_file_asset(*, user_id, asset: FileAsset) -> bool:
         issue_id = _asset_issue_id(asset)
         if issue_id and issue_hidden_from_user(
             user_id=user_id,
-            project_id=asset.project_id,
+            project_id=project_id,
             issue_id=issue_id,
             workspace_scope={"workspace_id": asset.workspace_id},
         ):
@@ -316,7 +327,7 @@ def can_read_file_asset(*, user_id, asset: FileAsset) -> bool:
 
     if asset.draft_issue_id:
         return asset.created_by_id == user_id and project_membership is not None
-    if asset.project_id:
+    if project_id:
         return True
     return asset.created_by_id == user_id or is_workspace_asset_admin(
         user_id=user_id,
@@ -344,11 +355,16 @@ def can_mutate_file_asset(*, user_id, asset: FileAsset) -> bool:
             workspace_id=asset.workspace_id,
             project_id=asset.project_id,
         )
-    if asset.project_id:
+    # An older asset stored without a project but bound to a work item or
+    # comment belongs to that work item's project and is changed under its rules.
+    project_id = asset.owning_project_id()
+    if project_id is None and _bound_to_work_item(asset):
+        return False
+    if project_id:
         project_membership = _active_project_membership(
             user_id=user_id,
             workspace_id=asset.workspace_id,
-            project_id=asset.project_id,
+            project_id=project_id,
         )
         # Active membership of the asset's project first, for a workspace admin
         # too: can_read_file_asset already refuses a non-member, and an asset a
@@ -364,7 +380,7 @@ def can_mutate_file_asset(*, user_id, asset: FileAsset) -> bool:
         issue_id = _asset_issue_id(asset)
         if issue_id and issue_hidden_from_user(
             user_id=user_id,
-            project_id=asset.project_id,
+            project_id=project_id,
             issue_id=issue_id,
             workspace_scope={"workspace_id": asset.workspace_id},
         ):
