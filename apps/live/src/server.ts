@@ -12,6 +12,7 @@ import type { Express, Request, Response, Router } from "express";
 import express from "express";
 import expressWs from "express-ws";
 import helmet from "helmet";
+import type { WebSocketServer } from "ws";
 // plane imports
 import { registerController } from "@plane/decorators";
 import { logger, loggerMiddleware } from "@plane/logger";
@@ -21,22 +22,26 @@ import { CONTROLLERS } from "@/controllers";
 import { env } from "@/env";
 // hocuspocus server
 import { HocusPocusServerManager } from "@/hocuspocus";
-import { drainCollaborationServer, withinShutdownDeadline } from "@/lib/drain-server";
+import { closeWebSockets, drainCollaborationServer, withinShutdownDeadline } from "@/lib/drain-server";
 // redis
 import { redisManager } from "@/redis";
 
-// Below the 30s container stop grace period, so Redis still disconnects cleanly before a SIGKILL.
-const SHUTDOWN_TIMEOUT_MS = 25_000;
+// Below the 10 s default stop timeout of Docker and Podman (the Compose file and the chart allow more), so the
+// process exits on its own and Redis disconnects cleanly before a SIGKILL.
+export const SHUTDOWN_TIMEOUT_MS = 7_000;
+// Part of the deadline above: how long clients get to answer the restart close before their sockets are dropped.
+const SOCKET_CLOSE_GRACE_MS = 2_000;
 
 export class Server {
   private app: Express;
   private router: Router;
   private hocuspocusServer: Hocuspocus | undefined;
   private httpServer: HttpServer | undefined;
+  private webSocketServer: WebSocketServer;
 
   constructor() {
     this.app = express();
-    expressWs(this.app);
+    this.webSocketServer = expressWs(this.app).getWss();
     this.setupMiddleware();
     this.router = express.Router();
     this.app.set("port", env.PORT || 3000);
@@ -116,10 +121,12 @@ export class Server {
         })
       : Promise.resolve(undefined);
 
-    if (this.hocuspocusServer) this.hocuspocusServer.closeConnections();
     try {
       // Redis stays up until pending saves finish: the Redis extension takes a lock for every store.
       await withinShutdownDeadline(async (remainingMs) => {
+        // Upgraded sockets keep the HTTP server open, and closing a document's connection leaves its socket
+        // open, so the sockets are closed first; clients reconnect to the restarted server.
+        await closeWebSockets(this.webSocketServer, Math.min(SOCKET_CLOSE_GRACE_MS, remainingMs()));
         const [httpError] = await Promise.all([
           httpClosed,
           this.hocuspocusServer ? drainCollaborationServer(this.hocuspocusServer, remainingMs()) : Promise.resolve(),

@@ -4,9 +4,11 @@
  * See the LICENSE file for details.
  */
 
+import { EventEmitter } from "node:events";
 import { Hocuspocus } from "@hocuspocus/server";
+import type { WebSocketServer } from "ws";
 import { describe, expect, it, vi } from "vitest";
-import { drainCollaborationServer, withinShutdownDeadline } from "@/lib/drain-server";
+import { closeWebSockets, drainCollaborationServer, withinShutdownDeadline } from "@/lib/drain-server";
 
 function serverWithDocument() {
   const document = { name: "wiki" };
@@ -120,5 +122,36 @@ describe("real Hocuspocus shutdown", () => {
 
   it("bounds a stuck shutdown step with the overall deadline", async () => {
     await expect(withinShutdownDeadline(() => new Promise(() => {}), 20)).rejects.toThrow("shutdown timed out");
+  });
+});
+
+describe("collaboration socket close on shutdown", () => {
+  function socket(answersClose: boolean) {
+    const ws = Object.assign(new EventEmitter(), {
+      close: vi.fn(() => {
+        if (answersClose) setTimeout(() => ws.emit("close"), 0);
+      }),
+      terminate: vi.fn(() => setTimeout(() => ws.emit("close"), 0)),
+    });
+    return ws;
+  }
+
+  it("closes sockets with the restart code and drops the ones that do not answer within the grace period", async () => {
+    const answering = socket(true);
+    const silent = socket(false);
+    const server = Object.assign(new EventEmitter(), { clients: new Set([answering, silent]) });
+    const started = Date.now();
+    await closeWebSockets(server as unknown as WebSocketServer, 50);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(45);
+    for (const ws of [answering, silent]) expect(ws.close).toHaveBeenCalledWith(1012, "Server restarting");
+    expect(silent.terminate).toHaveBeenCalled();
+  });
+
+  it("closes a socket accepted after the shutdown started", async () => {
+    const server = Object.assign(new EventEmitter(), { clients: new Set() });
+    await closeWebSockets(server as unknown as WebSocketServer, 50);
+    const late = socket(true);
+    server.emit("connection", late);
+    expect(late.close).toHaveBeenCalledWith(1012, "Server restarting");
   });
 });
