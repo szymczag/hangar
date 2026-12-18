@@ -3,8 +3,8 @@
 # See the LICENSE file for details.
 
 from plane.db.models import WorkspaceMember, ProjectMember
+from plane.utils.guest_visibility import guest_visible_issues_q, issue_hidden_from_user  # noqa: F401
 from functools import wraps
-from django.db.models import Q
 from rest_framework.response import Response
 from rest_framework import status
 
@@ -104,27 +104,6 @@ def allow_permission(allowed_roles, level="PROJECT", creator=False, model=None):
     return decorator
 
 
-def guest_visible_issues_q(user_id):
-    """Issues ``user_id`` may see under the restricted-guest rule, as a Q.
-
-    In a project where the user is a restricted guest (role GUEST, active,
-    ``guest_view_all_features`` off) only the issues they created match; in
-    every other project there is no limit. It does not check membership: use it
-    on issues the caller reached through one they may see, such as the children
-    ``sub_issues_count`` counts, together with ``project_id=OuterRef(...)`` so
-    only children in the parent's own project count, as in the sub-work item
-    list. The restricted projects are one uncorrelated subquery, so inside a
-    per-row subquery it adds no query per row.
-    """
-    restricted_projects = ProjectMember.objects.filter(
-        member_id=user_id,
-        role=ROLE.GUEST.value,
-        is_active=True,
-        project__guest_view_all_features=False,
-    ).values("project_id")
-    return Q(created_by_id=user_id) | ~Q(project_id__in=restricted_projects)
-
-
 def issue_hidden_from_guest(request, slug, project_id, issue_id):
     """Return True when the caller is a *restricted* project guest who must not
     see the given issue's data or sub-resources.
@@ -147,32 +126,3 @@ def issue_hidden_from_guest(request, slug, project_id, issue_id):
         issue_id=issue_id,
         workspace_scope={"workspace__slug": slug},
     )
-
-
-def issue_hidden_from_user(*, user_id, project_id, issue_id, workspace_scope):
-    """The rule behind ``issue_hidden_from_guest``, for callers holding a user id
-    rather than a request, such as the file asset read check.
-
-    ``workspace_scope`` is the lookup that pins the workspace, for example
-    ``{"workspace__slug": slug}`` or ``{"workspace_id": workspace_id}``.
-    """
-    from plane.db.models import Issue
-
-    is_restricted_guest = ProjectMember.objects.filter(
-        **workspace_scope,
-        project_id=project_id,
-        member_id=user_id,
-        role=ROLE.GUEST.value,
-        is_active=True,
-        project__guest_view_all_features=False,
-    ).exists()
-    if not is_restricted_guest:
-        return False
-
-    owns_issue = Issue.objects.filter(
-        **workspace_scope,
-        pk=issue_id,
-        project_id=project_id,
-        created_by_id=user_id,
-    ).exists()
-    return not owns_issue

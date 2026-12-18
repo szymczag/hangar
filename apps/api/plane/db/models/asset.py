@@ -14,7 +14,7 @@ from django.db import models
 from plane.utils.path_validator import sanitize_filename
 
 from .base import BaseModel
-from .project import ROLE, ProjectMember
+from .project import ProjectMember
 
 
 def get_upload_path(instance, filename):
@@ -150,7 +150,9 @@ class FileAsset(BaseModel):
         )
         if membership is None:
             return False
-        if membership["role"] != ROLE.GUEST.value or membership["project__guest_view_all_features"]:
+        from plane.utils.guest_visibility import is_restricted_membership
+
+        if not is_restricted_membership(membership["role"], membership["project__guest_view_all_features"]):
             return True
 
         issue_id = self.issue_id or (self.comment.issue_id if self.comment_id else None)

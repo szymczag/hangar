@@ -35,7 +35,7 @@ from plane.utils.serializers import writable_data
 from plane.utils.content_validator import validate_html_content
 from plane.ext.services.markdown import resolve_markdown_input
 from .base import BaseAPIView
-from .issue import is_restricted_guest
+from plane.utils.guest_visibility import is_restricted_guest, restricted_guest_hides
 from plane.db.models.intake import SourceType
 from plane.utils.openapi import (
     intake_docs,
@@ -88,7 +88,9 @@ class IntakeIssueListCreateAPIEndpoint(BaseAPIView):
             .order_by(self.kwargs.get("order_by", "-created_at"))
         )
         # Restricted guests only see the intake work items they submitted
-        if is_restricted_guest(self.request.user.id, self.kwargs.get("project_id"), self.kwargs.get("slug")):
+        if is_restricted_guest(
+            self.request.user.id, self.kwargs.get("project_id"), workspace__slug=self.kwargs.get("slug")
+        ):
             queryset = queryset.filter(created_by=self.request.user)
         return queryset
 
@@ -274,7 +276,9 @@ class IntakeIssueDetailAPIEndpoint(BaseAPIView):
             .order_by(self.kwargs.get("order_by", "-created_at"))
         )
         # Restricted guests only see the intake work items they submitted
-        if is_restricted_guest(self.request.user.id, self.kwargs.get("project_id"), self.kwargs.get("slug")):
+        if is_restricted_guest(
+            self.request.user.id, self.kwargs.get("project_id"), workspace__slug=self.kwargs.get("slug")
+        ):
             queryset = queryset.filter(created_by=self.request.user)
         return queryset
 
@@ -516,7 +520,7 @@ class IntakeIssueDetailAPIEndpoint(BaseAPIView):
             intake_id=intake.id,
         )
         # Restricted guests only see the intake work items they submitted
-        if intake_issue.created_by_id != request.user.id and is_restricted_guest(request.user.id, project_id, slug):
+        if restricted_guest_hides(request.user.id, project_id, intake_issue.created_by_id, workspace__slug=slug):
             raise IntakeIssue.DoesNotExist()
 
         # Only the work item's creator, a project admin or a workspace admin can delete it

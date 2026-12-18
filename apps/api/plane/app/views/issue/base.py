@@ -34,6 +34,7 @@ from rest_framework.response import Response
 
 # Module imports
 from plane.app.permissions import ROLE, allow_permission, guest_visible_issues_q
+from plane.utils.guest_visibility import is_restricted_guest, restricted_guest_hides, visible_issues_q
 from plane.app.serializers import (
     IssueCreateSerializer,
     IssueDetailSerializer,
@@ -101,14 +102,7 @@ class IssueListEndpoint(BaseAPIView):
 
         # Restrict guests without full feature access to issues they created,
         # mirroring IssueViewSet.list.
-        if ProjectMember.objects.filter(
-            workspace__slug=slug,
-            project_id=project_id,
-            member=request.user,
-            role=ROLE.GUEST.value,
-            is_active=True,
-            project__guest_view_all_features=False,
-        ).exists():
+        if is_restricted_guest(request.user.id, project_id, workspace__slug=slug):
             queryset = queryset.filter(created_by=request.user)
 
         # Apply filtering from filterset
@@ -282,7 +276,8 @@ class IssueViewSet(BaseViewSet):
         if request.GET.get("updated_at__gt", None) is not None:
             extra_filters = {"updated_at__gt": request.GET.get("updated_at__gt")}
 
-        project = Project.objects.get(pk=project_id, workspace__slug=slug)
+        # 404 for a project outside the workspace.
+        Project.objects.get(pk=project_id, workspace__slug=slug)
         query_params = request.query_params.copy()
 
         filters = issue_filters(query_params, "GET")
@@ -321,16 +316,7 @@ class IssueViewSet(BaseViewSet):
             entity_identifier=project_id,
             user_id=request.user.id,
         )
-        if (
-            ProjectMember.objects.filter(
-                workspace__slug=slug,
-                project_id=project_id,
-                member=request.user,
-                role=5,
-                is_active=True,
-            ).exists()
-            and not project.guest_view_all_features
-        ):
+        if is_restricted_guest(request.user.id, project_id, workspace__slug=slug):
             issue_queryset = issue_queryset.filter(created_by=request.user)
             filtered_issue_queryset = filtered_issue_queryset.filter(created_by=request.user)
 
@@ -532,7 +518,8 @@ class IssueViewSet(BaseViewSet):
 
     @allow_permission(allowed_roles=[ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST], creator=True, model=Issue)
     def retrieve(self, request, slug, project_id, pk=None):
-        project = Project.objects.get(pk=project_id, workspace__slug=slug)
+        # 404 for a missing project.
+        Project.objects.get(pk=project_id, workspace__slug=slug)
 
         issue = (
             Issue.objects.filter(
@@ -639,17 +626,7 @@ class IssueViewSet(BaseViewSet):
         the requesting user then dont show the issue
         """
 
-        if (
-            ProjectMember.objects.filter(
-                workspace__slug=slug,
-                project_id=project_id,
-                member=request.user,
-                role=5,
-                is_active=True,
-            ).exists()
-            and not project.guest_view_all_features
-            and not issue.created_by == request.user
-        ):
+        if restricted_guest_hides(request.user.id, project_id, issue.created_by_id, workspace__slug=slug):
             return Response(
                 {"error": "You are not allowed to view this issue"},
                 status=status.HTTP_403_FORBIDDEN,
@@ -951,15 +928,9 @@ class IssuePaginatedViewSet(BaseViewSet):
         queryset = self.get_queryset().order_by("updated_at")
 
         # validation for guest user
-        project = Project.objects.get(pk=project_id, workspace__slug=slug)
-        project_member = ProjectMember.objects.filter(
-            workspace__slug=slug,
-            project_id=project_id,
-            member=request.user,
-            role=5,
-            is_active=True,
-        )
-        if project_member.exists() and not project.guest_view_all_features:
+        # 404 for a project outside the workspace.
+        Project.objects.get(pk=project_id, workspace__slug=slug)
+        if is_restricted_guest(request.user.id, project_id, workspace__slug=slug):
             base_queryset = base_queryset.filter(created_by=request.user)
             queryset = queryset.filter(created_by=request.user)
 
@@ -1073,30 +1044,10 @@ class IssueDetailEndpoint(BaseAPIView):
     def get(self, request, slug, project_id):
         filters = issue_filters(request.query_params, "GET")
 
-        # check for the project member role, if the role is 5 then check for the guest_view_all_features
-        #  if it is true then show all the issues else show only the issues created by the user
+        # Only the issues the caller may see (the shared work-item visibility rule).
         permission_subquery = (
             Issue.issue_objects.filter(workspace__slug=slug, project_id=project_id, id=OuterRef("id"))
-            .filter(
-                Q(
-                    project__project_projectmember__member=self.request.user,
-                    project__project_projectmember__is_active=True,
-                    project__project_projectmember__role__gt=ROLE.GUEST.value,
-                )
-                | Q(
-                    project__project_projectmember__member=self.request.user,
-                    project__project_projectmember__is_active=True,
-                    project__project_projectmember__role=ROLE.GUEST.value,
-                    project__guest_view_all_features=True,
-                )
-                | Q(
-                    project__project_projectmember__member=self.request.user,
-                    project__project_projectmember__is_active=True,
-                    project__project_projectmember__role=ROLE.GUEST.value,
-                    project__guest_view_all_features=False,
-                    created_by=self.request.user,
-                )
-            )
+            .filter(visible_issues_q(self.request.user))
             .values("id")
         )
         # Main issue query
@@ -1384,17 +1335,7 @@ class IssueDetailIdentifierEndpoint(BaseAPIView):
         the requesting user then dont show the issue
         """
 
-        if (
-            ProjectMember.objects.filter(
-                workspace__slug=slug,
-                project_id=project.id,
-                member=request.user,
-                role=5,
-                is_active=True,
-            ).exists()
-            and not project.guest_view_all_features
-            and not issue.created_by == request.user
-        ):
+        if restricted_guest_hides(request.user.id, project.id, issue.created_by_id, workspace__slug=slug):
             return Response(
                 {"error": "You are not allowed to view this issue"},
                 status=status.HTTP_403_FORBIDDEN,
