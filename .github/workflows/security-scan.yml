@@ -149,7 +149,7 @@ jobs:
       # advisory covers. The only production path is apps/live >
       # @effect/platform-node > @parcel/watcher, and apps/live never starts a
       # file watcher, so no pattern reaches picomatch. Drop the ignore once a fixed
-      # picomatch is published and raise the `picomatch` override to it.
+      # picomatch is published and raise the `picomatch@4` override to it.
       - name: Audit production dependencies
         run: |
           pnpm audit --prod || true
