@@ -8,6 +8,7 @@ import ast
 import importlib
 import json
 import pkgutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -128,10 +129,25 @@ class TestOtherFieldsDoNotDecodeJSON:
         assert issubclass(serializers.ModelSerializer.serializer_field_mapping[ModelHStoreField], serializers.DictField)
 
 
-def _plane_serializer_classes():
-    for module in pkgutil.walk_packages([str(PLANE_ROOT)], prefix="plane."):
-        if "serializer" in module.name and ".tests" not in module.name:
-            importlib.import_module(module.name)
+# Top-level modules of plane that start or configure a process instead of defining code.
+NOT_WALKED = {"settings", "asgi", "wsgi"}
+# Names under which a module can expose DRF's unbounded JSONField.
+DRF_FIELD_MODULES = {"rest_framework.serializers", "rest_framework.fields"}
+
+
+def _serializer_classes(root=PLANE_ROOT, prefix="plane."):
+    """Every serializer class defined under ``root``, found by importing all of its modules first.
+
+    Importing only modules named ``serializer...`` would miss a serializer defined in a view, a
+    task or a utility module; it would never be registered as a subclass. Tests, migrations and
+    the process entry points in ``NOT_WALKED`` are skipped, and any other module that fails to
+    import fails the test instead of being left out.
+    """
+    for module in pkgutil.walk_packages([str(root)], prefix=prefix):
+        parts = module.name[len(prefix) :].split(".")
+        if "tests" in parts or "migrations" in parts or parts[0] in NOT_WALKED:
+            continue
+        importlib.import_module(module.name)
 
     found, pending = set(), [serializers.BaseSerializer]
     while pending:
@@ -141,7 +157,7 @@ def _plane_serializer_classes():
                 found.add(sub)
                 pending.append(sub)
     return sorted(
-        (cls for cls in found if cls.__module__.startswith("plane.") and ".tests" not in cls.__module__),
+        (cls for cls in found if cls.__module__.startswith(prefix) and "tests" not in cls.__module__.split(".")),
         key=lambda cls: f"{cls.__module__}.{cls.__qualname__}",
     )
 
@@ -155,10 +171,74 @@ def _unbounded(field):
             yield from _unbounded(child)
 
 
+def _unbounded_fields(classes):
+    """(number of classes whose fields were built, names of unbounded JSON fields) for ``classes``."""
+    checked, offenders = 0, []
+    for cls in classes:
+        for name, field in getattr(cls, "_declared_fields", {}).items():
+            offenders += [f"{cls.__module__}.{cls.__qualname__}.{name}" for _ in _unbounded(field)]
+        try:
+            fields = cls().fields
+        except Exception:
+            # Some serializers need a request or instance to build fields;
+            # their declared fields and the mapping are checked separately.
+            continue
+        if not hasattr(fields, "items"):
+            # A class attribute named ``fields`` hides the property.
+            continue
+        checked += 1
+        for name, field in fields.items():
+            offenders += [f"{cls.__module__}.{cls.__qualname__}.{name}" for _ in _unbounded(field)]
+    return checked, offenders
+
+
+def _dotted(node):
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        prefix = _dotted(node.value)
+        return f"{prefix}.{node.attr}" if prefix else None
+    return None
+
+
+def _unbounded_constructions(source, filename="<source>"):
+    """Lines of ``source`` that construct, subclass or import DRF's unbounded ``JSONField``.
+
+    The field is reached through ``serializers`` or any name the module binds to
+    ``rest_framework.serializers`` or ``rest_framework.fields`` (``from rest_framework import
+    fields``, ``... as drf``, ``import rest_framework.fields as f``), or through the full dotted path.
+    """
+    tree = ast.parse(source, filename)
+    modules = {"serializers", *DRF_FIELD_MODULES}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "rest_framework":
+            modules |= {
+                alias.asname or alias.name
+                for alias in node.names
+                if f"rest_framework.{alias.name}" in DRF_FIELD_MODULES
+            }
+        elif isinstance(node, ast.Import):
+            modules |= {alias.asname for alias in node.names if alias.asname and alias.name in DRF_FIELD_MODULES}
+    lines = []
+    for node in ast.walk(tree):
+        # X.JSONField(...) or class Y(X.JSONField)
+        used = [node.func] if isinstance(node, ast.Call) else node.bases if isinstance(node, ast.ClassDef) else []
+        if isinstance(node, ast.ClassDef) and node.name == DepthLimitedJSONField.__name__:
+            used = []  # the bounded field itself
+        if any(
+            isinstance(item, ast.Attribute) and item.attr == "JSONField" and _dotted(item.value) in modules
+            for item in used
+        ):
+            lines.append(node.lineno)
+        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("rest_framework"):
+            lines += [node.lineno for alias in node.names if alias.name == "JSONField"]
+    return lines
+
+
 @pytest.mark.unit
 class TestEverySerializerJSONFieldIsBounded:
     def test_model_json_fields_map_to_the_bounded_field(self):
-        classes = [cls for cls in _plane_serializer_classes() if issubclass(cls, serializers.ModelSerializer)]
+        classes = [cls for cls in _serializer_classes() if issubclass(cls, serializers.ModelSerializer)]
         assert len(classes) > 100
         overridden = [
             cls for cls in classes if cls.serializer_field_mapping[models.JSONField] is not DepthLimitedJSONField
@@ -166,22 +246,7 @@ class TestEverySerializerJSONFieldIsBounded:
         assert overridden == []
 
     def test_declared_and_generated_fields(self):
-        checked, offenders = 0, []
-        for cls in _plane_serializer_classes():
-            for name, field in getattr(cls, "_declared_fields", {}).items():
-                offenders += [f"{cls.__module__}.{cls.__qualname__}.{name}" for _ in _unbounded(field)]
-            try:
-                fields = cls().fields
-            except Exception:
-                # Some serializers need a request or instance to build fields;
-                # their declared fields and the mapping are checked above.
-                continue
-            if not hasattr(fields, "items"):
-                # A class attribute named ``fields`` hides the property.
-                continue
-            checked += 1
-            for name, field in fields.items():
-                offenders += [f"{cls.__module__}.{cls.__qualname__}.{name}" for _ in _unbounded(field)]
+        checked, offenders = _unbounded_fields(_serializer_classes())
         assert offenders == []
         assert checked > 100
 
@@ -190,23 +255,63 @@ class TestEverySerializerJSONFieldIsBounded:
         for path in PLANE_ROOT.rglob("*.py"):
             if "tests" in path.parts or "migrations" in path.parts:
                 continue
-            for node in ast.walk(ast.parse(path.read_text(), str(path))):
-                # serializers.JSONField(...) or class X(serializers.JSONField)
-                used = (
-                    [node.func] if isinstance(node, ast.Call) else node.bases if isinstance(node, ast.ClassDef) else []
-                )
-                if isinstance(node, ast.ClassDef) and node.name == DepthLimitedJSONField.__name__:
-                    used = []  # the bounded field itself
-                if any(
-                    isinstance(item, ast.Attribute)
-                    and item.attr == "JSONField"
-                    and isinstance(item.value, ast.Name)
-                    and item.value.id == "serializers"
-                    for item in used
-                ):
-                    offenders.append(f"{path.relative_to(PLANE_ROOT)}:{node.lineno}")
-                if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("rest_framework"):
-                    offenders += [
-                        f"{path.relative_to(PLANE_ROOT)}:{node.lineno}" for a in node.names if a.name == "JSONField"
-                    ]
+            relative = path.relative_to(PLANE_ROOT)
+            offenders += [f"{relative}:{line}" for line in _unbounded_constructions(path.read_text(), str(path))]
         assert offenders == []
+
+
+VIEW_WITH_SERIALIZER = """
+from rest_framework import serializers
+
+
+class ThingSerializer(serializers.Serializer):
+    data = serializers.JSONField()
+"""
+
+
+@pytest.mark.unit
+class TestTheGuardsReachEverySerializer:
+    def test_a_serializer_in_a_views_module_is_found(self, tmp_path, monkeypatch):
+        package = tmp_path / "walkcheck"
+        for directory in (package, package / "views", package / "tests"):
+            directory.mkdir()
+            (directory / "__init__.py").write_text("")
+        (package / "views" / "thing.py").write_text(VIEW_WITH_SERIALIZER)
+        (package / "tests" / "test_thing.py").write_text(VIEW_WITH_SERIALIZER)
+        monkeypatch.syspath_prepend(str(tmp_path))
+        try:
+            classes = _serializer_classes(package, "walkcheck.")
+            assert [f"{cls.__module__}.{cls.__qualname__}" for cls in classes] == [
+                "walkcheck.views.thing.ThingSerializer"
+            ]
+            assert _unbounded_fields(classes) == (1, ["walkcheck.views.thing.ThingSerializer.data"] * 2)
+        finally:
+            for name in [name for name in sys.modules if name.split(".")[0] == "walkcheck"]:
+                del sys.modules[name]
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "from rest_framework import serializers\nfield = serializers.JSONField()\n",
+            "from rest_framework import fields\nfield = fields.JSONField()\n",
+            "from rest_framework import serializers as drf\nclass Data(drf.JSONField):\n    pass\n",
+            "import rest_framework.fields as f\nfield = f.JSONField()\n",
+            "import rest_framework\nfield = rest_framework.serializers.JSONField()\n",
+            "from rest_framework.fields import JSONField\n",
+            "from rest_framework.serializers import JSONField as Field\n",
+        ],
+    )
+    def test_the_source_scan_finds_each_form(self, source):
+        assert _unbounded_constructions(source)
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "from django.db import models\nfield = models.JSONField()\n",
+            "from django.db.models import fields\nfield = fields.JSONField()\n",
+            "from plane.utils.serializer_fields import DepthLimitedJSONField\nfield = DepthLimitedJSONField()\n",
+            "from rest_framework import serializers\nclass DepthLimitedJSONField(serializers.JSONField):\n    pass\n",
+        ],
+    )
+    def test_the_source_scan_accepts_other_json_fields(self, source):
+        assert not _unbounded_constructions(source)
