@@ -24,6 +24,7 @@ vi.mock("@/env", () => ({
     LIVE_BASE_PATH: "/live",
     COMPRESSION_LEVEL: 6,
     COMPRESSION_THRESHOLD: 1024,
+    LIVE_SHUTDOWN_TIMEOUT_SECONDS: 7,
     CORS_ALLOWED_ORIGINS: "",
   },
 }));

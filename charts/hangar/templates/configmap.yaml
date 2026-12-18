@@ -107,3 +107,7 @@ data:
   LIVE_BASE_PATH: "/live"
   CORS_ALLOWED_ORIGINS: {{ include "hangar.publicOrigin" . | quote }}
   PDF_ASSET_ALLOWED_HOSTS: {{ join "," .Values.live.pdfAssetAllowedHosts | quote }}
+  {{- if gt (add (int .Values.live.shutdownTimeoutSeconds) 2) (int .Values.podDefaults.terminationGracePeriodSeconds) }}
+  {{- fail "live.shutdownTimeoutSeconds must be at least 2 s below podDefaults.terminationGracePeriodSeconds" }}
+  {{- end }}
+  LIVE_SHUTDOWN_TIMEOUT_SECONDS: {{ .Values.live.shutdownTimeoutSeconds | quote }}

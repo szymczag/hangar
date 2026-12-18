@@ -52,6 +52,9 @@ x-mq-env: &mq-env # RabbitMQ Settings
 x-live-env: &live-env
   API_BASE_URL: ${API_BASE_URL:-http://api:8000}
   LIVE_SERVER_SECRET_KEY: ${LIVE_SERVER_SECRET_KEY}
+  # Live's own shutdown deadline (3-300 s); keep it below the live service's
+  # stop_grace_period (30 s) so Live exits before Docker sends SIGKILL.
+  LIVE_SHUTDOWN_TIMEOUT_SECONDS: ${LIVE_SHUTDOWN_TIMEOUT_SECONDS:-25}
 
 x-mail-env: &mail-env
   # Like the God Mode block below, this list is the whole environment the API
@@ -228,6 +231,7 @@ services:
   live:
     # On SIGTERM Live closes its collaboration connections, which stores open
     # documents through the API; give it time before Docker sends SIGKILL.
+    # Live gives up after LIVE_SHUTDOWN_TIMEOUT_SECONDS (25 s here).
     stop_grace_period: 30s
     image: ${DOCKERHUB_USER:-ghcr.io/szymczag}/hangar-live:${APP_RELEASE:-stable}
     security_opt:
