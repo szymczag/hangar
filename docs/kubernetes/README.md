@@ -6,7 +6,7 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.6-rc.1`. It is a release candidate for `0.9.6`;
+The current release is `0.9.6-rc.2`. It is a release candidate for `0.9.6`;
 the current stable Hangar release for Docker Compose, Docker Swarm and the
 all-in-one image remains `0.9.5`. Helm installs a release candidate only when
 you name its version. On Kubernetes, both are qualified for evaluation on AMD64
@@ -64,7 +64,7 @@ names the same versions and rollback targets. Each guide renders the chart with
 
 ## Compatibility
 
-The `0.9.6-rc.1` qualification boundary is:
+The `0.9.6-rc.2` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -415,9 +415,9 @@ no task's arguments, so the
 workers need not be stopped for an upgrade from `0.9.4`, and the queue need not
 be drained before a rollback to `0.9.4`.
 
-`0.9.6-rc.1` adds no background task and changes no task's arguments, so the
-workers need not be stopped for an upgrade from `0.9.5`, and the queue need not
-be drained before a rollback to `0.9.5`.
+`0.9.6-rc.2`, like `0.9.6-rc.1`, adds no background task and changes no task's
+arguments, so the workers need not be stopped for an upgrade from `0.9.5`, and
+the queue need not be drained before a rollback to `0.9.5`.
 
 ## Release identity
 
@@ -425,10 +425,10 @@ The product, chart, and Git identifiers are deliberately different:
 
 | Identifier         | Current value                               |
 | ------------------ | ------------------------------------------- |
-| Product version    | `v0.9.6-rc.1`                               |
-| Helm chart version | `0.9.6-rc.1`                                |
-| Git tag            | `hangar-v0.9.6-rc.1`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.6-rc.1` |
+| Product version    | `v0.9.6-rc.2`                               |
+| Helm chart version | `0.9.6-rc.2`                                |
+| Git tag            | `hangar-v0.9.6-rc.2`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.6-rc.2` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -469,18 +469,35 @@ a page that the live server closed as too large or nested too deeply, without
 pause, and shows no limit banner.
 The `0.9.5` release candidate, `0.9.5-rc.1`, is superseded by `0.9.5` and is
 not a rollback target.
+The first `0.9.6` release candidate, `0.9.6-rc.1`, is superseded by
+`0.9.6-rc.2` and is not a rollback target: it does not have the invitation,
+account, project publishing and page rules of `0.9.6-rc.2`. Upgrade an
+installation on it to `0.9.6-rc.2` with `helm upgrade` and `--version
+0.9.6-rc.2`; only the images change.
 `0.9.5` is the current stable release and the supported rollback target for
 this one; rolling back to it needs no schema change, no worker stop, no queue
-drain and no change to the values, because `0.9.6-rc.1` adds and changes no
+drain and no change to the values, because `0.9.6-rc.2` adds and changes no
 background task and its chart's templates, schema and values are those of
 `0.9.5`. Run `helm upgrade` with `--version 0.9.5`; only the images and the
-version change. The rollback brings back the `0.9.5` web app: when the network
-comes back, the open screen is replaced by a spinner and opened again, which
-after a limit close reconnects the page, closes it again and hides the limit
-banner for about ten seconds; and a user removed from a workspace keeps seeing
-it, with their project roles, until the page is reloaded, while the API
-refuses their requests. It also brings back postcss 8.5.25 and picomatch 2.3.2
-for every user of picomatch, which no advisory affects.
+version change. A rollback does not undo what `0.9.6-rc.2` did to accounts:
+email addresses it marked as verified stay verified, which `0.9.5` ignores for
+invitations; personal API tokens it deactivated stay inactive; passwords it
+replaced stay replaced; and sessions it ended stay ended. Users still have to
+reset their password or create new tokens, and a rollback does not restore an
+integration that stopped at its owner's first proof. The rollback brings back
+the `0.9.5` API: invitations listed, accepted and applied at sign-in without
+proof of the email address, with the token and invite link in the invitations
+list; password sign-ups with sign-up disabled admitted without the invitation
+token; passwords, sessions and API tokens that survive the first proof of the
+address; project publishing by any project member; page updates that store the
+lock state and archive date; and page locking by any project member. It also
+brings back the `0.9.5` web app: when the network comes back, the open screen
+is replaced by a spinner and opened again, which after a limit close reconnects
+the page, closes it again and hides the limit banner for about ten seconds; and
+a user removed from a workspace keeps seeing it, with their project roles,
+until the page is reloaded, while the API refuses their requests. It also
+brings back postcss 8.5.25 and picomatch 2.3.2 for every user of picomatch,
+which no advisory affects.
 Rolling back further, to `0.9.4`, needs no schema change, no worker stop, no
 queue drain and no change to the values either, because `0.9.5` adds and
 changes no background task and its chart's templates, schema and values are
@@ -711,7 +728,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.6-rc.1` notes](../releases/hangar-v0.9.6-rc.1.md) — review
+- [Release `v0.9.6-rc.2` notes](../releases/hangar-v0.9.6-rc.2.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -743,14 +760,16 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.5`, tag `hangar-v0.9.5`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.5`, which is also the current stable
-release and the rollback target. The stable release before it is `0.9.4`, tag
-`hangar-v0.9.4`, and chart `ghcr.io/szymczag/charts/hangar:0.9.4`. The `0.9.5`
-release candidate, `0.9.5-rc.1`, is superseded by `0.9.5` and is not a
-rollback target. Anybody still on rc.62 with
-calendar capacity enabled should leave it immediately: every Google request fails
-on that release.
+The previous release is `0.9.6-rc.1`, tag `hangar-v0.9.6-rc.1`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.6-rc.1`, the first release candidate for
+`0.9.6`, which `0.9.6-rc.2` supersedes and which is not a rollback target. The
+current stable release and the rollback target is `0.9.5`, tag `hangar-v0.9.5`,
+and chart `ghcr.io/szymczag/charts/hangar:0.9.5`. The stable release before it
+is `0.9.4`, tag `hangar-v0.9.4`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.4`. The `0.9.5` release candidate,
+`0.9.5-rc.1`, is superseded by `0.9.5` and is not a rollback target. Anybody
+still on rc.62 with calendar capacity enabled should leave it immediately:
+every Google request fails on that release.
 
 Charts `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3` were release candidates for
 `0.2.0` and are superseded by it; do not install them. `0.2.0-rc.1` and its
@@ -869,6 +888,41 @@ it; do not install it, and upgrade an installation on it to `0.9.5` with
 values, runs no migration and needs no worker stop; only the images and the
 version change. `0.9.5` is built from the `0.9.5-rc.1` source plus the in-app
 release notes; no application code changes.
+
+Release 0.9.6-rc.2 replaces 0.9.6-rc.1 and adds no database or license
+migration and no background task compared with 0.9.6-rc.1 or 0.9.5. Its chart's
+templates, schema, values and Secrets are those of 0.9.5, so upgrade from 0.9.5
+or 0.9.6-rc.1 with `helm upgrade` and `--version 0.9.6-rc.2` without stopping
+the workers and without changing the values; only the images and the version
+change, and the ConfigMaps stay the same. Compared with 0.9.6-rc.1, the `api`
+and `web` code change. The `api` image accepts a workspace invitation from the
+invitations list, during onboarding or at sign-in only for an account whose
+email address is verified; otherwise the invitee accepts with the link in the
+invitation email, whose token is the proof. The invitations list no longer
+returns the token or the invite link. Accounts created with a password,
+accounts whose address was changed before this release and the instance
+administrator created at setup are not verified; a sign-in with an email code
+or a password reset verifies them. No data migration marks any account
+verified. With `ENABLE_SIGNUP` off, a password sign-up has to carry the
+invitation token, which the invite link brings to the form. Publishing a
+project, changing its publish settings and unpublishing it need the project
+admin role; page create and update ignore `is_locked`, `archived_at` and the
+audit fields; and only a page's owner or a project admin may lock it. The `web`
+image keeps the invite link through sign-in and sign-up. The first time an
+account proves its email address (an email code, a provider sign-in or a
+password reset), every session of the account ends and every personal API token
+it has is deactivated, and a sign-in proof also replaces the password, so the
+user sets a new one; instance administrators are exempt. Integrations and CI
+that use a personal API token of such an account stop working at that moment
+without warning: rotate those tokens on purpose. Promoting an account to
+instance administrator through the API needs a verified email address, and a
+confirmed email change ends every session. The `live`, `space`, `admin` and
+`proxy` code is that of 0.9.6-rc.1. From 0.9.5, the upgrade also brings what
+the 0.9.6-rc.1 paragraph below describes. The [release
+notes](../releases/hangar-v0.9.6-rc.2.md) list the upgrade notes. Rolling back
+to 0.9.5 needs no schema change, no queue drain and no change to the values;
+[Release identity](#release-identity) describes it. 0.9.6-rc.1 is not a
+rollback target.
 
 Release 0.9.6-rc.1 adds no database or license migration compared with
 0.9.5, and no background task. Its chart's templates, schema, values and

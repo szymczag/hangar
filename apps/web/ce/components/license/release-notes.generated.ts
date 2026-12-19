@@ -11,11 +11,13 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.6-rc.1",
+  version: "0.9.6-rc.2",
   highlights: [
+    "Accepting an invitation needs proof of the email address.",
+    "The first proof of an email address ends earlier access to the account.",
+    "Project publishing and page locking are limited to the roles that own them.",
     "After a limit close, coming back online no longer reconnects the page.",
     "A user removed from a workspace sees its no-access screen.",
-    "picomatch and postcss are pinned per release line, and postcss moves to 8.5.35.",
   ],
   upstream: {
     version: "1.4.3",
