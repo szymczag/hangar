@@ -415,3 +415,28 @@ def has_alphanumeric(value):
         bool: True if the value contains at least one letter or digit.
     """
     return any(char.isalnum() for char in (value or ""))
+
+
+# A reaction is one emoji, stored as its decimal Unicode code points joined by
+# "-" (the form the reaction pickers send and stringToEmoji reads back). Each
+# part is canonical (no leading zero), a Unicode scalar value, and the longest
+# emoji sequences stay well within the part limit.
+MAX_REACTION_CODE_POINTS = 16
+_REACTION_CODE_POINT = re.compile(r"0|[1-9][0-9]{0,6}")
+REACTION_ERROR = "A reaction is one emoji, given as decimal code points joined by '-'."
+
+
+def is_valid_reaction(value):
+    """Check that a reaction value is an emoji in its stored form."""
+    if not isinstance(value, str):
+        return False
+    parts = value.split("-")
+    if len(parts) > MAX_REACTION_CODE_POINTS:
+        return False
+    for part in parts:
+        if not _REACTION_CODE_POINT.fullmatch(part):
+            return False
+        code_point = int(part)
+        if code_point > 0x10FFFF or 0xD800 <= code_point <= 0xDFFF:
+            return False
+    return True

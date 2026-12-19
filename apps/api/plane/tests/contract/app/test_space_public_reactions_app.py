@@ -131,7 +131,7 @@ class TestEmptyReactionAndVoteItems:
         client = board["client"]
 
         before = client.get(_url(board, board["untouched"])).json()["reaction_items"]
-        created = client.post(_url(board, board["untouched"], "reactions/"), {"reaction": "1f680"}, format="json")
+        created = client.post(_url(board, board["untouched"], "reactions/"), {"reaction": "128640"}, format="json")
         detail = client.get(_url(board, board["untouched"])).json()
         listed = client.get(_url(board, board["untouched"], "reactions/")).json()
 
@@ -139,11 +139,11 @@ class TestEmptyReactionAndVoteItems:
         assert created.status_code == status.HTTP_201_CREATED
         assert set(created.json()["actor_detail"]) == PUBLIC_ACTOR_FIELDS
         assert [(r["reaction"], r["actor_details"]["id"]) for r in detail["reaction_items"]] == [
-            ("1f680", str(board["visitor"].id))
+            ("128640", str(board["visitor"].id))
         ]
         assert set(detail["reaction_items"][0]["actor_details"]) == PUBLIC_ACTOR_FIELDS
         assert detail["vote_items"] == []
-        assert [(r["reaction"], r["actor_detail"]["id"]) for r in listed] == [("1f680", str(board["visitor"].id))]
+        assert [(r["reaction"], r["actor_detail"]["id"]) for r in listed] == [("128640", str(board["visitor"].id))]
 
     def test_the_first_vote_is_stored_and_shown(self, board):
         client = board["client"]

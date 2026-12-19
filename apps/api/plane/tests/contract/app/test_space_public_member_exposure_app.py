@@ -388,7 +388,7 @@ class TestPublicComments:
 
         response = client.post(
             f"/api/public/anchor/{board['anchor']}/issues/{board['issue'].id}/reactions/",
-            {"reaction": "1f680"},
+            {"reaction": "128640"},
             format="json",
         )
 
