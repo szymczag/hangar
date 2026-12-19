@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.6-rc.2",
+  version: "0.9.6",
   highlights: [
     "Accepting an invitation needs proof of the email address.",
     "The first proof of an email address ends earlier access to the account.",
