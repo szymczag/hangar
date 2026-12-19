@@ -60,7 +60,6 @@ from plane.db.models import (
     ProjectUserProperty,
     ModuleIssue,
     Project,
-    ProjectMember,
     UserRecentVisit,
 )
 from plane.utils.filters import ComplexFilterBackend, IssueFilterSet
@@ -1210,20 +1209,15 @@ class IssueDetailIdentifierEndpoint(BaseAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Fetch the project
-        project = Project.objects.get(identifier__iexact=project_identifier, workspace__slug=slug)
-
-        # Check if the user is a member of the project
-        if not ProjectMember.objects.filter(
+        # Resolve the project through the caller's active membership, so a
+        # project the caller is not a member of answers 404 like a missing one.
+        project = Project.objects.get(
+            identifier__iexact=project_identifier,
             workspace__slug=slug,
-            project_id=project.id,
-            member=request.user,
-            is_active=True,
-        ).exists():
-            return Response(
-                {"error": "You are not allowed to view this issue"},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            project_projectmember__member=request.user,
+            project_projectmember__is_active=True,
+            project_projectmember__deleted_at__isnull=True,
+        )
 
         # Fetch the issue
         issue = (

@@ -8,6 +8,7 @@ from rest_framework import serializers
 # Module imports
 from .base import BaseSerializer, DynamicBaseSerializer
 from .user import UserLiteSerializer, UserAdminLiteSerializer
+from .favorite import get_favorite_entities
 
 
 from plane.db.models import (
@@ -29,6 +30,7 @@ from plane.db.models import (
 )
 from plane.utils.constants import RESTRICTED_WORKSPACE_SLUGS
 from plane.utils.url import contains_url
+from plane.utils.guest_visibility import guest_visible_issues_q
 from plane.utils.content_validator import (
     validate_html_content,
     validate_binary_data,
@@ -345,7 +347,12 @@ class WorkspaceRecentVisitSerializer(BaseSerializer):
 
         if entity_model and entity_serializer:
             try:
-                entity = entity_model.objects.get(pk=entity_identifier)
+                # Only an entity the visitor can still see: an active member of
+                # its project, under the page and work-item visibility rules.
+                entities = get_favorite_entities(entity_name, obj.user_id, obj.project_id)
+                if entity_name == "issue":
+                    entities = entities.filter(guest_visible_issues_q(obj.user_id))
+                entity = entities.get(pk=entity_identifier, workspace_id=obj.workspace_id)
 
                 return entity_serializer(entity).data
             except entity_model.DoesNotExist:
