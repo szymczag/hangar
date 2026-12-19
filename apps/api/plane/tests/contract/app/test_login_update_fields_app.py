@@ -46,8 +46,6 @@ SIGN_OUT = set(SIGN_OUT_UPDATE_FIELDS)
 PROFILE_SYNC = {"first_name", "last_name", "display_name", "avatar", "avatar_asset_id", "updated_at"}
 # django.contrib.auth.login() stamps last_login with update_fields itself.
 DJANGO_LAST_LOGIN = {"last_login"}
-# A provider sign-in of an account whose email is not yet verified proves it.
-EMAIL_PROOF = {"is_email_verified", "updated_at"}
 
 
 def _users_updates(context):
@@ -123,6 +121,8 @@ class TestProviderMetadataColumns:
             avatar="https://example.com/old.png",
             last_login_medium="gitlab",
             is_password_autoset=True,
+            # Already proven: a first proof also replaces the password (test_account_claim_app.py).
+            is_email_verified=True,
         )
         existing.set_password("an-unusable-looking-password")
         existing.save()
@@ -135,11 +135,10 @@ class TestProviderMetadataColumns:
             _gitlab_callback({"avatar_url": "https://example.com/new.png", "name": "New", "family_name": "Name"})
 
         updates = _users_updates(context)
-        _assert_only(updates, PROFILE_SYNC, ADAPTER_SIGN_IN, DJANGO_LAST_LOGIN, EMAIL_PROOF)
-        assert PROFILE_SYNC in updates and ADAPTER_SIGN_IN in updates and EMAIL_PROOF in updates
+        _assert_only(updates, PROFILE_SYNC, ADAPTER_SIGN_IN, DJANGO_LAST_LOGIN)
+        assert PROFILE_SYNC in updates and ADAPTER_SIGN_IN in updates
         existing.refresh_from_db()
         assert existing.password == stored_hash
-        assert existing.is_email_verified is True
         assert (existing.first_name, existing.last_name, existing.avatar) == (
             "New",
             "Name",

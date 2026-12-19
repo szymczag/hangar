@@ -3,7 +3,6 @@
 # See the LICENSE file for details.
 
 # Python imports
-import hmac
 import logging
 import os
 import uuid
@@ -14,6 +13,7 @@ from billiard.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from plane.utils.constant_time import secret_equals
 from plane.utils.url_security import pinned_fetch_following_redirects
 
 # Django imports
@@ -26,6 +26,7 @@ from plane.authentication.utils.sso_domain_policy import allowed_providers_for_e
 
 # Module imports
 from plane.authentication.services.invitations import active_signup_invitations
+from plane.authentication.utils.account_claim import prove_mailbox
 from plane.db.models import FileAsset, Profile, User
 from plane.license.utils.instance_value import get_configuration_value
 from plane.settings.storage import S3Storage
@@ -167,11 +168,7 @@ class Adapter:
             # The invite link reaches the sign-up form as next_path.
             token = self._invite_token_from_next_path()
             invitation = next(
-                (
-                    invite
-                    for invite in invitations
-                    if token and hmac.compare_digest(str(invite.token).encode(), token.encode())
-                ),
+                (invite for invite in invitations if token and secret_equals(token, str(invite.token))),
                 None,
             )
         if invitation is None:
@@ -536,9 +533,10 @@ class Adapter:
 
         elif self._sign_in_proves_mailbox() and not user.is_email_verified:
             # A magic code or OAuth sign-in proves the address, before the
-            # callback applies the invitations addressed to it.
-            user.is_email_verified = True
-            user.save(update_fields=["is_email_verified", "updated_at"])
+            # callback applies the invitations addressed to it. The first proof
+            # ends the password, sessions and API tokens that came before it;
+            # this request's own session is created after, at login.
+            prove_mailbox(user, rotate_password=True)
 
         # Check if IDP sync is enabled and user is not signing up
         if self.check_sync_enabled() and not is_signup:

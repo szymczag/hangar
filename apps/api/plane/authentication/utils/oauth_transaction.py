@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-import hmac
 import secrets
 import time
+
+from plane.utils.constant_time import secret_equals
 
 OAUTH_TRANSACTION_TTL = 60 * 10
 
@@ -28,7 +29,7 @@ def consume_oauth_transaction(request, key, state):
     valid = bool(
         state
         and expected_state
-        and hmac.compare_digest(state, expected_state)
+        and secret_equals(state, expected_state)
         and age is not None
         and 0 <= age <= OAUTH_TRANSACTION_TTL
     )

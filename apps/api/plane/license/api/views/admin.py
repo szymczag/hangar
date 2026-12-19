@@ -67,6 +67,13 @@ class InstanceAdminEndpoint(BaseAPIView):
 
         # Fetch the user
         user = User.objects.get(email=email)
+        # Until its address is proven, an account's password and sessions may belong
+        # to someone else, and an instance administrator keeps them through the proof.
+        if not user.is_email_verified:
+            return Response(
+                {"error": "The account's email address is not verified. Its owner must verify it first."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         instance_admin = InstanceAdmin.objects.create(instance=instance, user=user, role=role)
         serializer = InstanceAdminSerializer(instance_admin)
