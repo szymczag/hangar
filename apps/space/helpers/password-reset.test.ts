@@ -7,6 +7,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   addressWithoutResetLink,
+  clearEmailFromAddressBar,
   clearResetLinkFromAddressBar,
   emailFromNavigation,
   resetPasswordAction,
@@ -90,5 +91,28 @@ describe("emailFromNavigation", () => {
     [undefined, null, ""],
   ])("falls back to the query parameter, then to empty (%j, %j)", (state, query, expected) => {
     expect(emailFromNavigation(state, query)).toBe(expected);
+  });
+});
+
+describe("clearEmailFromAddressBar", () => {
+  it("drops the email from the current history entry, keeping the rest and the state", () => {
+    const state = { idx: 1, key: "k", usr: { email: "ada@example.com" } };
+    const replaceState = vi.fn();
+    clearEmailFromAddressBar({
+      history: { state, replaceState } as unknown as History,
+      location: { href: "https://hangar.test/accounts/forgot-password/?email=a%40b.c&next_path=%2Fws#top" } as Location,
+    });
+
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(replaceState).toHaveBeenCalledWith(state, "", "/accounts/forgot-password/?next_path=%2Fws#top");
+  });
+
+  it("leaves an address without an email alone", () => {
+    const replaceState = vi.fn();
+    clearEmailFromAddressBar({
+      history: { state: null, replaceState } as unknown as History,
+      location: { href: "https://hangar.test/accounts/forgot-password/?next_path=%2Fws" } as Location,
+    });
+    expect(replaceState).not.toHaveBeenCalled();
   });
 });

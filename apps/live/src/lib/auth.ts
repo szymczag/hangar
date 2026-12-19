@@ -90,6 +90,8 @@ export const onAuthenticate = async ({
   const access = await authorizePage(context, documentName);
   connectionConfig.readOnly = access.read_only;
   context.projectId = access.project_id;
+  // Only now is the socket released from its pre-authentication bounds.
+  context.markAuthenticated?.();
 
   return authenticated;
 };

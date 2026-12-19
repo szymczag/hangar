@@ -23,7 +23,8 @@ from rest_framework import serializers, status
 # Module imports
 from .. import BaseAPIView
 from plane.app.serializers import IssueSerializer
-from plane.app.permissions import ProjectEntityPermission, guest_visible_issues_q, issue_hidden_from_guest, ROLE
+from plane.app.permissions import ProjectEntityPermission, guest_visible_issues_q, issue_hidden_from_guest
+from plane.utils.guest_visibility import is_restricted_guest
 from plane.db.models import (
     Issue,
     IssueLink,
@@ -33,7 +34,6 @@ from plane.db.models import (
     IssueAssignee,
     ModuleIssue,
     Project,
-    ProjectMember,
 )
 from plane.bgtasks.issue_activities_task import issue_activity
 from plane.utils.timezone_converter import user_timezone_converter
@@ -177,14 +177,7 @@ class SubIssuesEndpoint(BaseAPIView):
         )
 
         # A restricted guest only sees the sub-issues they created, as in the issue list.
-        if ProjectMember.objects.filter(
-            workspace__slug=slug,
-            project_id=project_id,
-            member=request.user,
-            role=ROLE.GUEST.value,
-            is_active=True,
-            project__guest_view_all_features=False,
-        ).exists():
+        if is_restricted_guest(request.user.id, project_id, workspace__slug=slug):
             sub_issues = sub_issues.filter(created_by=request.user)
 
         # Ordering

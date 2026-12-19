@@ -419,6 +419,31 @@ task and changes no task's arguments, so the workers need not be stopped for an
 upgrade from `0.9.5`, and the queue need not be drained before a rollback to
 `0.9.5`.
 
+## Live shutdown
+
+On SIGTERM, Live stops accepting connections. It closes every collaboration
+WebSocket with code 1012 (`Server restarting`), which editors treat as a lost
+connection, and terminates any socket still open after 2 s. It then stores every
+open document through the API and disconnects Redis, and exits 0.
+`live.shutdownTimeoutSeconds` (default `50`, 3 to 300) bounds the whole
+shutdown. If it has not finished by then, for example because the API is too slow
+to store a document, Live logs the error and exits 1, and the editors still hold
+the unsaved content and send it again when they reconnect. The chart refuses a
+value that is not at least 2 s below
+`podDefaults.terminationGracePeriodSeconds` (default `60`), so Live exits before
+the kubelet sends SIGKILL. Raise both together if stores need longer.
+
+Editors keep reconnecting through a Live restart: they give up only once the
+connection has been lost for 60 s and at least three attempts have failed. After
+that they reconnect on focus or when the network returns. During a rolling update
+with two or more Live replicas (the default), editors reconnect to another Pod at
+once.
+
+Through `0.9.6`, a Live Pod with a connected editor ignored SIGTERM in practice. It
+waited for its own 25 s deadline and exited 1, and editors stopped reconnecting
+after about 3 s. No values change is needed: the chart sets
+`LIVE_SHUTDOWN_TIMEOUT_SECONDS` in the `<fullname>-live` ConfigMap.
+
 ## Release identity
 
 The product, chart, and Git identifiers are deliberately different:

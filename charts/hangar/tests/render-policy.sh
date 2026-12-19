@@ -157,6 +157,7 @@ assert_present '^  HARD_DELETE_AFTER_DAYS: "3650"$' "$boundary_render" "maximum 
 assert_present '^  NUM_PROXIES: "10"$' "$boundary_render" "maximum proxy hop count must render as an exact decimal integer"
 assert_absent '^[[:space:]]+(FILE_SIZE_LIMIT|SIGNED_URL_EXPIRATION|HARD_DELETE_AFTER_DAYS): "?[-+0-9.]+[eE][-+0-9]+' "$boundary_render" "maximum integer application settings must not use exponent notation"
 assert_present '^  PDF_ASSET_ALLOWED_HOSTS: "storage.internal"$' "$boundary_render" "Live PDF asset hostname allowlist must render exactly"
+assert_present '^  LIVE_SHUTDOWN_TIMEOUT_SECONDS: "50"$' "$production_render" "Live shutdown deadline must render below the termination grace period"
 live_secret_consumers="$(grep -Ec '^[[:space:]]+- name: LIVE_SERVER_SECRET_KEY$' "$production_render")"
 [[ "$live_secret_consumers" -eq 2 ]] || fail "only Live and the general worker must receive LIVE_SERVER_SECRET_KEY"
 
@@ -407,6 +408,10 @@ assert_invalid "HTTP production object storage" --set-string externalServices.ob
 assert_invalid "HTTP production public object storage" --set-string externalServices.objectStorage.publicEndpoint=http://s3.example.com
 assert_invalid "HTTP telemetry collector" --set-string observability.otlpEndpoint=http://otel.example.com
 assert_invalid "PDF asset allowlist containing a URL" --set-string 'live.pdfAssetAllowedHosts[0]=http://storage.internal'
+assert_invalid "Live shutdown deadline below 3 s" --set live.shutdownTimeoutSeconds=2
+assert_invalid "Live shutdown deadline above 300 s" --set live.shutdownTimeoutSeconds=301
+assert_invalid "Live shutdown deadline not below the termination grace period" \
+    --set live.shutdownTimeoutSeconds=59
 assert_invalid "disabled network policy" --set networkPolicy.enabled=false
 assert_invalid "unknown ingress-controller preset" --set-string networkPolicy.ingressController.preset=unknown
 assert_invalid "Gateway API with NGINX network-policy preset" --set gateway.enabled=true

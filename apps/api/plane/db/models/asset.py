@@ -14,7 +14,7 @@ from django.db import models
 from plane.utils.path_validator import sanitize_filename
 
 from .base import BaseModel
-from .project import ROLE, ProjectMember
+from .project import ProjectMember
 
 
 def get_upload_path(instance, filename):
@@ -120,6 +120,33 @@ class FileAsset(BaseModel):
 
         return None
 
+    def owning_project_id(self):
+        """The project that owns this asset.
+
+        ``project_id``, or for an older row stored without one, the project of the
+        work item or comment it is bound to (soft-deleted ones included). None when
+        it is bound to neither, or when the bound row is not in the asset's
+        workspace.
+        """
+        if self.project_id:
+            return self.project_id
+
+        from .issue import Issue, IssueComment
+
+        if self.issue_id:
+            return (
+                Issue.all_objects.filter(pk=self.issue_id, workspace_id=self.workspace_id)
+                .values_list("project_id", flat=True)
+                .first()
+            )
+        if self.comment_id:
+            return (
+                IssueComment.all_objects.filter(pk=self.comment_id, workspace_id=self.workspace_id)
+                .values_list("project_id", flat=True)
+                .first()
+            )
+        return None
+
     def is_project_accessible_to(self, user):
         """Return whether ``user`` may read this asset within its project.
 
@@ -132,17 +159,21 @@ class FileAsset(BaseModel):
         ``allow_permission(..., level="WORKSPACE")``). Lives on the model so the app and
         external-API asset views share one rule.
 
-        Assets with no project (workspace logos, user avatars and covers) are
-        workspace-level, so this returns True for them.
+        The project is ``owning_project_id()``: an older asset stored without a
+        project but bound to a work item or comment is checked against that work
+        item's project. Assets bound to no project at all (workspace logos, user
+        avatars and covers) are workspace-level, so this returns True for them; one
+        whose bound work item or comment cannot be resolved returns False.
         """
-        if self.project_id is None:
-            return True
+        project_id = self.owning_project_id()
+        if project_id is None:
+            return not (self.issue_id or self.comment_id)
         # Scope the membership to the asset's workspace as well as its project.
         membership = (
             ProjectMember.objects.filter(
                 member=user,
                 workspace_id=self.workspace_id,
-                project_id=self.project_id,
+                project_id=project_id,
                 is_active=True,
             )
             .values("role", "project__guest_view_all_features")
@@ -150,7 +181,9 @@ class FileAsset(BaseModel):
         )
         if membership is None:
             return False
-        if membership["role"] != ROLE.GUEST.value or membership["project__guest_view_all_features"]:
+        from plane.utils.guest_visibility import is_restricted_membership
+
+        if not is_restricted_membership(membership["role"], membership["project__guest_view_all_features"]):
             return True
 
         issue_id = self.issue_id or (self.comment.issue_id if self.comment_id else None)
@@ -160,4 +193,4 @@ class FileAsset(BaseModel):
         from .issue import Issue
 
         # Issue.objects, as issue detail uses, so the guest's own archived and draft issues stay visible.
-        return Issue.objects.filter(pk=issue_id, project_id=self.project_id, created_by=user).exists()
+        return Issue.objects.filter(pk=issue_id, project_id=project_id, created_by=user).exists()

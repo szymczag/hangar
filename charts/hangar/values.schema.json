@@ -467,8 +467,11 @@
         { "$ref": "#/definitions/component" },
         {
           "type": "object",
-          "required": ["pdfAssetAllowedHosts"],
-          "properties": { "pdfAssetAllowedHosts": { "$ref": "#/definitions/hostnameList" } }
+          "required": ["pdfAssetAllowedHosts", "shutdownTimeoutSeconds"],
+          "properties": {
+            "pdfAssetAllowedHosts": { "$ref": "#/definitions/hostnameList" },
+            "shutdownTimeoutSeconds": { "type": "integer", "minimum": 3, "maximum": 300 }
+          }
         }
       ]
     },

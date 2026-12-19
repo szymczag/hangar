@@ -139,5 +139,11 @@
   },
   "page_saving_without_live_sync_banner": {
     "message": "更改正在保存。请重新加载页面以恢复实时协作。"
+  },
+  "page_locked_save_banner": {
+    "message": "此页面已锁定。锁定后所做的更改未被保存。"
+  },
+  "page_archived_save_banner": {
+    "message": "此页面已归档。归档后所做的更改未被保存。"
   }
 }

@@ -15,7 +15,8 @@ to, so its API must not either:
   actor shape only: ``id``, ``display_name``, ``avatar_url``, ``is_bot`` —
   never an email, a first or last name, or the raw avatar field;
 - the board settings do not name who published or last changed the board;
-- the intake list a signed-in visitor can read carries no assignees.
+- the intake items a signed-in visitor submitted carry no assignees when they
+  read them back.
 
 FORK.md, security invariant S30.
 """
@@ -166,6 +167,8 @@ def board(db, workspace, people):
     _stamp(intake_item, people["creator"])
     IssueAssignee.objects.create(issue=intake_item, assignee=people["assignee"], project=project)
     intake_issue = IntakeIssue.objects.create(intake=intake, issue=intake_item, project=project)
+    # The signed-in visitor submitted it; a visitor reads only their own submissions.
+    _stamp(intake_issue, people["visitor"])
     deploy_board = DeployBoard.objects.create(
         entity_name="project",
         entity_identifier=project.id,
@@ -385,7 +388,7 @@ class TestPublicComments:
 
         response = client.post(
             f"/api/public/anchor/{board['anchor']}/issues/{board['issue'].id}/reactions/",
-            {"reaction": "1f680"},
+            {"reaction": "128640"},
             format="json",
         )
 
@@ -416,6 +419,8 @@ class TestBoardSettings:
 @pytest.mark.contract
 @pytest.mark.django_db
 class TestPublicIntake:
+    """The submitter reads their own intake item; it names no assignee or member."""
+
     def _client(self, people):
         client = APIClient()
         client.force_authenticate(user=people["visitor"])

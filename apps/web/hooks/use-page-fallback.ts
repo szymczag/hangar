@@ -45,8 +45,19 @@ const FORCE_CLOSE_LIMITS: Record<string, TPageSaveLimit> = {
   document_too_deep: "json_too_deep",
 };
 
-/** Why saving does not happen, shown to the editor: a lost session or anything else. */
-export type TPageSaveWarning = "signed_out" | "not_saving";
+/** The API refused the save because the page was locked or archived meanwhile. */
+export type TPageClosedReason = "page_locked" | "page_archived";
+
+/** Why saving does not happen, shown to the editor: a lost session, a locked or archived page, or anything else. */
+export type TPageSaveWarning = "signed_out" | "not_saving" | TPageClosedReason;
+
+/** The banner text for each save warning (packages/i18n/src/locales/<locale>/page.json). */
+export const SAVE_WARNING_MESSAGES: Record<TPageSaveWarning, string> = {
+  signed_out: "page_save_signed_out_banner.message",
+  not_saving: "page_save_stopped_banner.message",
+  page_locked: "page_locked_save_banner.message",
+  page_archived: "page_archived_save_banner.message",
+};
 
 /** The limit a server force-close named, if any. */
 export const getForceCloseLimit = (state: CollaborationState | null): TPageSaveLimit | null => {
@@ -75,12 +86,55 @@ type TSaveFailure = {
   retryable: boolean;
   limit: TPageSaveLimit | null;
   status: number | undefined;
-  // The page became locked or archived: the page itself shows that, so no save banner.
-  pageClosed?: boolean;
+  // The page became locked or archived meanwhile.
+  pageClosed?: TPageClosedReason;
 };
 
 // The description endpoint's refusals for a locked or archived page (apps/api/plane/utils/error_codes.py).
-const PAGE_CLOSED_CODES = new Set<unknown>([4701, 4702, "PAGE_LOCKED", "PAGE_ARCHIVED"]);
+const PAGE_CLOSED_CODES = new Map<unknown, TPageClosedReason>([
+  [4701, "page_locked"],
+  ["PAGE_LOCKED", "page_locked"],
+  [4702, "page_archived"],
+  ["PAGE_ARCHIVED", "page_archived"],
+]);
+
+const isPageClosedReason = (value: unknown): value is TPageClosedReason =>
+  value === "page_locked" || value === "page_archived";
+
+/**
+ * The live server's notice that it could not store this page because the page
+ * is locked or archived (apps/live/src/extensions/database.ts), if the message
+ * is one.
+ */
+export const getPageClosedNotice = (payload: unknown, pageId: string | undefined): TPageClosedReason | null => {
+  if (typeof payload !== "string" || !pageId) return null;
+  let message: unknown;
+  try {
+    message = JSON.parse(payload);
+  } catch {
+    // Legacy stateless action names are not JSON.
+    return null;
+  }
+  const event = message as {
+    action?: unknown;
+    affectedPages?: { currentPage?: unknown };
+    data?: { error_type?: unknown; error_code?: unknown };
+  } | null;
+  if (event?.action !== "error" || event.affectedPages?.currentPage !== pageId) return null;
+  if (event.data?.error_type !== "store") return null;
+  const code = event.data.error_code;
+  return isPageClosedReason(code) ? code : null;
+};
+
+/**
+ * Fork (see FORK.md row 254): the API refused a save because the page was
+ * locked or archived. The page is marked so, as the realtime handler does: it
+ * is read-only from then on, so nothing is sent again.
+ */
+const markPageClosed = (page: TPageInstance, reason: TPageClosedReason) => {
+  if (reason === "page_locked" && !page.is_locked) page.mutateProperties({ is_locked: true });
+  if (reason === "page_archived" && !page.archived_at) page.mutateProperties({ archived_at: new Date().toISOString() });
+};
 
 export const classifySaveFailure = (error: unknown): TSaveFailure => {
   const response = (error as { response?: { status?: unknown; data?: unknown } } | null)?.response;
@@ -91,15 +145,47 @@ export const classifySaveFailure = (error: unknown): TSaveFailure => {
   const errorCode = (response?.data as { error_code?: unknown } | undefined)?.error_code;
   if (status === 400 && errorCode === "json_too_deep") return { retryable: false, limit: "json_too_deep", status };
   const errorMessage = (response?.data as { error_message?: unknown } | undefined)?.error_message;
-  if (status === 400 && (PAGE_CLOSED_CODES.has(errorCode) || PAGE_CLOSED_CODES.has(errorMessage))) {
-    return { retryable: false, limit: null, status, pageClosed: true };
-  }
+  const pageClosed =
+    status === 400 ? (PAGE_CLOSED_CODES.get(errorCode) ?? PAGE_CLOSED_CODES.get(errorMessage)) : undefined;
+  if (pageClosed) return { retryable: false, limit: null, status, pageClosed };
   if (status >= 400 && status < 500) return { retryable: RETRYABLE_CLIENT_STATUSES.has(status), limit: null, status };
   return { retryable: true, limit: null, status };
 };
 
 const isLiveStage = (stage: CollaborationState["stage"] | null | undefined) =>
   stage?.kind === "synced" || stage?.kind === "awaiting-sync";
+
+/** A lock or archive warning ends once the page is unlocked or restored. */
+const getVisibleSaveWarning = (warning: TPageSaveWarning | null, page: TPageInstance): TPageSaveWarning | null => {
+  if (warning === "page_locked") return page.is_locked ? warning : null;
+  if (warning === "page_archived") return page.archived_at ? warning : null;
+  return warning;
+};
+
+/**
+ * Fork (see FORK.md row 254): the live server's notice that it could not store
+ * the page as it is locked or archived, for users who could otherwise edit it.
+ */
+const usePageClosedNotice = (
+  page: TPageInstance,
+  latest: React.RefObject<{ page: TPageInstance }>,
+  setSaveWarning: (warning: TPageSaveWarning) => void
+) => {
+  const realtime = page.editor?.editorRef;
+  const pageId = page.id;
+  useEffect(() => {
+    const listener = realtime?.listenToRealTimeUpdate();
+    if (!listener) return;
+    const handleMessage = (message: { payload: unknown }) => {
+      const reason = getPageClosedNotice(message?.payload, pageId);
+      if (!reason || !latest.current.page.canCurrentUserEditPage) return;
+      markPageClosed(latest.current.page, reason);
+      setSaveWarning(reason);
+    };
+    listener.on("stateless", handleMessage);
+    return () => listener.off("stateless", handleMessage);
+  }, [realtime, pageId, latest, setSaveWarning]);
+};
 
 export const fallbackRetryDelay = (failures: number) =>
   Math.min(FALLBACK_RETRY_BASE_MS * 2 ** Math.max(failures - 1, 0), FALLBACK_RETRY_MAX_MS);
@@ -117,10 +203,11 @@ export const usePageFallback = (args: TArgs) => {
   const currentStage = collaborationState?.stage ?? null;
   const saveLimit = savedLimit && savedLimit.stage === currentStage ? savedLimit.value : null;
   // Live sync back clears the warning, adjusted while rendering the new stage.
+  // A locked or archived page's warning stays: live sync cannot save that page either.
   const [seenStage, setSeenStage] = useState(currentStage);
   if (seenStage !== currentStage) {
     setSeenStage(currentStage);
-    if (isLiveStage(currentStage)) setSaveWarning(null);
+    if (isLiveStage(currentStage)) setSaveWarning((warning) => (isPageClosedReason(warning) ? warning : null));
   }
   // After a refusing close, a successful Ctrl+S shows the editor can save the
   // page over HTTP: the autosave resumes until the API refuses it again. Kept
@@ -163,6 +250,8 @@ export const usePageFallback = (args: TArgs) => {
       stage,
     };
   });
+
+  usePageClosedNotice(page, latest, setSaveWarning);
 
   const inFlightRef = useRef(false);
   const stoppedRef = useRef(false);
@@ -262,8 +351,12 @@ export const usePageFallback = (args: TArgs) => {
       failuresRef.current += 1;
       if (!failure.retryable) {
         stoppedRef.current = true;
-        // A locked or archived page stops silently: the page shows it.
-        if (failure.pageClosed) return;
+        // A locked or archived page: marked so, and the editor is told.
+        if (failure.pageClosed) {
+          markPageClosed(latest.current.page, failure.pageClosed);
+          setSaveWarning(failure.pageClosed);
+          return;
+        }
         if (failure.limit) {
           setSavedLimit({ value: failure.limit, stage: latest.current.stage });
         } else {
@@ -324,7 +417,7 @@ export const usePageFallback = (args: TArgs) => {
   return {
     isFetchingFallbackBinary,
     saveLimit,
-    saveWarning,
+    saveWarning: getVisibleSaveWarning(saveWarning, page),
     // The refusing close no longer applies: show the saving notice, not its limit.
     resumedAfterClose,
     isSavingAfterClose: savingAfterClose && saveLimit === null,

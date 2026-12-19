@@ -11,7 +11,6 @@ from plane.db.models import (
     IssueVersion,
     IssueDescriptionVersion,
     Project,
-    ProjectMember,
     Issue,
 )
 from ..base import BaseAPIView
@@ -19,6 +18,7 @@ from plane.app.serializers import (
     IssueVersionDetailSerializer,
     IssueDescriptionVersionDetailSerializer,
 )
+from plane.utils.guest_visibility import restricted_guest_hides
 from plane.app.permissions import allow_permission, issue_hidden_from_guest, ROLE
 from plane.utils.global_paginator import paginate
 from plane.utils.timezone_converter import user_timezone_converter
@@ -92,20 +92,11 @@ class WorkItemDescriptionVersionEndpoint(BaseAPIView):
 
     @allow_permission(allowed_roles=[ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST])
     def get(self, request, slug, project_id, work_item_id, pk=None):
-        project = Project.objects.get(pk=project_id)
+        # 404 for a missing project.
+        Project.objects.get(pk=project_id)
         issue = Issue.objects.get(workspace__slug=slug, project_id=project_id, pk=work_item_id)
 
-        if (
-            ProjectMember.objects.filter(
-                workspace__slug=slug,
-                project_id=project_id,
-                member=request.user,
-                role=ROLE.GUEST.value,
-                is_active=True,
-            ).exists()
-            and not project.guest_view_all_features
-            and not issue.created_by == request.user
-        ):
+        if restricted_guest_hides(request.user.id, project_id, issue.created_by_id, workspace__slug=slug):
             return Response(
                 {"error": "You are not allowed to view this issue"},
                 status=status.HTTP_403_FORBIDDEN,

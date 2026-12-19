@@ -139,5 +139,11 @@
   },
   "page_saving_without_live_sync_banner": {
     "message": "変更は保存されています。リアルタイムの共同編集を再開するには、ページを再読み込みしてください。"
+  },
+  "page_locked_save_banner": {
+    "message": "このページはロックされています。ロック後の変更は保存されていません。"
+  },
+  "page_archived_save_banner": {
+    "message": "このページはアーカイブされています。アーカイブ後の変更は保存されていません。"
   }
 }

@@ -20,7 +20,7 @@ export const RELEASE_NOTES: TBuildIdentity = {
     "A user removed from a workspace sees its no-access screen.",
   ],
   upstream: {
-    version: "1.4.3",
+    version: "1.5.0",
     revision: "917b23a6",
   },
 };

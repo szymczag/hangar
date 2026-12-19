@@ -57,6 +57,9 @@ export class AppError extends Error {
       this.code = axiosError.code;
       if (typeof responseData?.error_code === "string") {
         this.errorCode = responseData.error_code;
+      } else if (typeof responseData?.error_code === "number") {
+        // Fork (see FORK.md row 254): numeric codes (e.g. 4701 PAGE_LOCKED) are kept as text.
+        this.errorCode = String(responseData.error_code);
       }
       return;
     }

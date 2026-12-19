@@ -52,3 +52,17 @@ export const emailFromNavigation = (state: unknown, queryEmail: string | null): 
   if (typeof fromState === "string" && fromState) return fromState;
   return queryEmail ?? "";
 };
+
+/**
+ * Removes the `email` parameter from the address bar and from this history
+ * entry, so the address the forgot-password page was opened with does not keep
+ * the email once the page has read it. Other parameters, the hash and the
+ * router's own state for the entry are kept; an address without an email is
+ * left alone.
+ */
+export const clearEmailFromAddressBar = (win: Pick<Window, "history" | "location"> = window) => {
+  const url = new URL(win.location.href);
+  if (!url.searchParams.has("email")) return;
+  url.searchParams.delete("email");
+  win.history.replaceState(win.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+};

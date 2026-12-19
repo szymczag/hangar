@@ -97,9 +97,27 @@ describe("storeDocument errors", () => {
   });
 
   it.each([
+    ["locked", 4701, "PAGE_LOCKED", "page_locked", "The page is locked."],
+    ["archived", 4702, "PAGE_ARCHIVED", "page_archived", "The page is archived."],
+  ])("tells editors the page is %s without closing the connection", async (_label, code, message, errorCode, text) => {
+    mocks.updateDescriptionBinary.mockRejectedValue(apiError(400, { error_code: code, error_message: message }));
+
+    await expect(store()).rejects.toBeDefined();
+
+    expect(mocks.broadcastError).toHaveBeenCalledTimes(1);
+    const [, pageId, sentMessage, type, , sentCode, disconnect] = mocks.broadcastError.mock.calls[0];
+    expect([pageId, type, sentCode, disconnect]).toEqual(["page-1", "store", errorCode, false]);
+    expect(sentMessage).toContain(text);
+    expect(sentMessage).toContain("were not saved");
+    expect(mocks.forceClose).not.toHaveBeenCalled();
+  });
+
+  it.each([
     ["another 400", apiError(400, { detail: "JSON parse error - the body is not valid JSON" })],
     ["a non-string code", apiError(400, { error_code: 5000 })],
     ["the code on another status", apiError(500, { error_code: "json_too_deep" })],
+    ["a lock code on another status", apiError(403, { error_code: 4701, error_message: "PAGE_LOCKED" })],
+    ["an unknown numeric code", apiError(400, { error_code: 4799 })],
   ])("treats %s as a retryable save failure", async (_label, error) => {
     mocks.updateDescriptionBinary.mockRejectedValue(error);
 

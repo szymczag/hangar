@@ -102,6 +102,11 @@ class RequestLoggerMiddleware:
         return response
 
 
+def _authenticated_by_api_key(request):
+    """Whether APIKeyAuthentication accepted this request's key."""
+    return getattr(request, "api_key_authenticated", False) is True
+
+
 class APITokenLogMiddleware:
     """
     Middleware to log External API requests to PostgreSQL.
@@ -127,8 +132,9 @@ class APITokenLogMiddleware:
     def process_request(self, request, response, request_body):
         api_key = request.headers.get(self.API_KEY_HEADER)
 
-        # If the API key is not present, return
-        if not api_key:
+        # Only a request whose key APIKeyAuthentication accepted is logged; a
+        # header alone, valid or not, writes no row.
+        if not api_key or not _authenticated_by_api_key(request):
             return
 
         user_agent = request.META.get("HTTP_USER_AGENT")

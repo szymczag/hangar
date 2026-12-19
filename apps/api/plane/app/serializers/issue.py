@@ -63,6 +63,8 @@ from plane.utils.file_asset_metadata import PublicStorageMetadataField
 from plane.utils.content_validator import (
     validate_html_content,
     validate_binary_data,
+    REACTION_ERROR,
+    is_valid_reaction,
 )
 
 
@@ -776,6 +778,11 @@ class IssueReactionSerializer(BaseSerializer):
         fields = "__all__"
         read_only_fields = ["workspace", "project", "issue", "actor", "deleted_at"]
 
+    def validate_reaction(self, value):
+        if not is_valid_reaction(value):
+            raise serializers.ValidationError(REACTION_ERROR)
+        return value
+
 
 class IssueReactionLiteSerializer(DynamicBaseSerializer):
     display_name = serializers.CharField(source="actor.display_name", read_only=True)
@@ -805,6 +812,11 @@ class CommentReactionSerializer(BaseSerializer):
             "updated_by",
         ]
         read_only_fields = ["workspace", "project", "comment", "actor", "deleted_at", "created_by", "updated_by"]
+
+    def validate_reaction(self, value):
+        if not is_valid_reaction(value):
+            raise serializers.ValidationError(REACTION_ERROR)
+        return value
 
 
 class IssueVoteSerializer(BaseSerializer):
