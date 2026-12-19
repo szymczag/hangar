@@ -98,7 +98,7 @@ from plane.utils.file_asset_upload import (
     validate_upload_metadata,
 )
 from plane.utils.file_asset_permissions import can_mutate_file_asset
-from plane.utils.issue_delete import detach_sub_issues_not_created_by
+from plane.utils.issue_delete import delete_work_item
 from plane.utils.serializers import writable_data
 from plane.utils.issue_relation_mapper import get_actual_relation
 from plane.bgtasks.webhook_task import model_activity
@@ -911,11 +911,13 @@ class IssueDetailAPIEndpoint(BaseAPIView):
             )
         current_instance = json.dumps(IssueSerializer(issue).data, cls=DjangoJSONEncoder)
         # A creator who is not a project admin only deletes their own sub-work items with it
-        if not ProjectMember.objects.filter(
-            workspace__slug=slug, member=request.user, role=20, project_id=project_id, is_active=True
-        ).exists():
-            detach_sub_issues_not_created_by(issue.id, request.user.id)
-        issue.delete()
+        delete_work_item(
+            issue,
+            request.user.id,
+            keep_others_sub_issues=not ProjectMember.objects.filter(
+                workspace__slug=slug, member=request.user, role=20, project_id=project_id, is_active=True
+            ).exists(),
+        )
         issue_activity.delay(
             type="issue.activity.deleted",
             requested_data=json.dumps({"issue_id": str(pk)}),

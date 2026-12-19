@@ -17,7 +17,18 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from plane.celery import app as celery_app
-from plane.db.models import Intake, IntakeIssue, Issue, Project, ProjectMember, State, User, WorkspaceMember
+from plane.db.models import (
+    Intake,
+    IntakeIssue,
+    Issue,
+    IssueActivity,
+    Project,
+    ProjectMember,
+    State,
+    User,
+    WorkspaceMember,
+)
+from plane.utils.issue_delete import delete_work_item
 
 
 @pytest.fixture(autouse=True)
@@ -204,3 +215,40 @@ class TestDeleteSubIssueScopeOtherRoutes:
         assert not alive(epic) and not alive(own)
         assert alive(foreign)
         assert Issue.objects.get(id=foreign.id).parent_id is None
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestDetachRecordsAndAtomicity:
+    def test_detached_item_records_parent_activity_and_updated_at(self, workspace, project, state):
+        attacker = make_user(workspace, project, role=15)
+        victim = make_user(workspace, project, role=15)
+        mine = make_issue(project, state, attacker)
+        foreign = make_issue(project, state, victim, parent=mine)
+        before = Issue.objects.get(id=foreign.id).updated_at
+
+        response = client_for(attacker).delete(delete_url(project, mine))
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        foreign = Issue.objects.get(id=foreign.id)
+        assert foreign.updated_at > before
+        assert foreign.updated_by_id == attacker.id
+        activity = IssueActivity.objects.get(issue_id=foreign.id, field="parent")
+        assert activity.actor_id == attacker.id
+        assert activity.old_identifier == mine.id
+        assert activity.old_value == f"{project.identifier}-{mine.sequence_id}"
+        assert activity.new_identifier is None
+
+    def test_failed_delete_keeps_sub_items_attached(self, workspace, project, state):
+        attacker = make_user(workspace, project, role=15)
+        victim = make_user(workspace, project, role=15)
+        mine = make_issue(project, state, attacker)
+        foreign = make_issue(project, state, victim, parent=mine)
+
+        with mock.patch.object(Issue, "save", side_effect=RuntimeError("save failed")):
+            with pytest.raises(RuntimeError):
+                delete_work_item(Issue.objects.get(id=mine.id), attacker.id, keep_others_sub_issues=True)
+
+        assert alive(mine)
+        assert Issue.objects.get(id=foreign.id).parent_id == mine.id
+        assert not IssueActivity.objects.filter(issue_id=foreign.id, field="parent").exists()

@@ -37,7 +37,7 @@ from plane.db.models import CycleIssue, FileAsset, Issue, IssueLink, IssueType, 
 from plane.db.models.issue_type import ProjectIssueType
 from plane.db.models.state import StateGroup
 from plane.utils.host import base_host
-from plane.utils.issue_delete import detach_sub_issues_not_created_by, is_project_or_workspace_admin
+from plane.utils.issue_delete import delete_work_item, is_project_or_workspace_admin
 
 from plane.ext.models import EpicUserProperty
 from plane.ext.serializers.issue_type import EpicSettingsSerializer, EpicUserPropertySerializer
@@ -239,9 +239,11 @@ class EpicDetailViewSet(BaseAPIView):
     def delete(self, request, slug, project_id, pk):
         epic = self.get_epic(slug, project_id, pk)
         # Only admins may delete work items they did not create, through the sub-work-item cascade too
-        if not is_project_or_workspace_admin(slug, project_id, request.user.id):
-            detach_sub_issues_not_created_by(epic.id, request.user.id)
-        epic.delete()
+        delete_work_item(
+            epic,
+            request.user.id,
+            keep_others_sub_issues=not is_project_or_workspace_admin(slug, project_id, request.user.id),
+        )
         issue_activity.delay(
             type="issue.activity.deleted",
             requested_data=json.dumps({"issue_id": str(pk)}),

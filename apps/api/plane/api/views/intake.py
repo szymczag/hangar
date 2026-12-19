@@ -30,7 +30,7 @@ from plane.app.permissions import ProjectLitePermission
 from plane.bgtasks.issue_activities_task import issue_activity
 from plane.db.models import Intake, IntakeIssue, Issue, Project, ProjectMember, State, StateGroup, WorkspaceMember
 from plane.utils.host import base_host
-from plane.utils.issue_delete import detach_sub_issues_not_created_by, is_project_or_workspace_admin
+from plane.utils.issue_delete import delete_work_item, is_project_or_workspace_admin
 from plane.ext.services import project_default_issue_type
 from plane.utils.serializers import writable_data
 from plane.utils.content_validator import validate_html_content
@@ -548,9 +548,11 @@ class IntakeIssueDetailAPIEndpoint(BaseAPIView):
         if intake_issue.status in [-2, -1, 0, 2]:
             # Delete the issue also
             # Only admins may delete work items they did not create, through the sub-work-item cascade too
-            if not is_project_or_workspace_admin(slug, project_id, request.user.id):
-                detach_sub_issues_not_created_by(issue.id, request.user.id)
-            issue.delete()
+            delete_work_item(
+                issue,
+                request.user.id,
+                keep_others_sub_issues=not is_project_or_workspace_admin(slug, project_id, request.user.id),
+            )
 
         intake_issue.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
