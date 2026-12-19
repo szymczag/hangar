@@ -23,7 +23,8 @@ test.afterEach(async ({ page }, testInfo) => {
 });
 
 test("a published board renders a work item with Trusted Types enforced", async ({ page, context, baseURL }) => {
-  await signIn(context, baseURL!);
+  // Publishing a project is a project admin's action.
+  await signIn(context, baseURL!, "admin");
   const workItem = await createWorkItem(context.request, baseURL!, "Trusted Types: published");
   const board = await post(
     context.request,
