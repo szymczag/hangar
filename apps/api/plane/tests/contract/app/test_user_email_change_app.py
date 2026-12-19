@@ -87,6 +87,20 @@ class TestUserEmailChangeVerification:
         assert create_user.is_email_verified is True
 
     @pytest.mark.django_db
+    def test_an_email_change_ends_every_session(self, session_client, create_user, mock_email_tasks):
+        """No session signed in before the change outlives it."""
+        from plane.db.models import Session
+        from plane.ext.auth.sessions import mint_app_session
+
+        other_sessions = [mint_app_session(create_user), mint_app_session(create_user)]
+        code = _generate_code(session_client, mock_email_tasks)
+
+        response = session_client.patch(reverse("user-email-update"), {"email": NEW_EMAIL, "code": code}, format="json")
+
+        assert response.status_code == status.HTTP_200_OK
+        assert not Session.objects.filter(session_key__in=other_sessions).exists()
+
+    @pytest.mark.django_db
     def test_correct_code_rejected_once_attempts_exhausted(self, session_client, create_user, mock_email_tasks):
         """Attempts are counted before the code is compared, so a used-up budget rejects even the correct code."""
         code = _generate_code(session_client, mock_email_tasks)

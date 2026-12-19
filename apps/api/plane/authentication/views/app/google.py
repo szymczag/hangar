@@ -5,7 +5,6 @@
 # Python imports
 import base64
 import hashlib
-import hmac
 import secrets
 import time
 
@@ -15,6 +14,7 @@ from django.views import View
 
 
 # Module imports
+from plane.utils.constant_time import secret_equals
 from plane.authentication.provider.oauth.google import GoogleOAuthProvider
 from plane.authentication.utils.login import user_login
 from plane.authentication.utils.redirection_path import get_redirection_path
@@ -100,7 +100,7 @@ class GoogleCallbackEndpoint(View):
             not code
             or not state
             or not expected_state
-            or not hmac.compare_digest(state, expected_state)
+            or not secret_equals(state, expected_state)
             or not isinstance(created_at, (int, float))
             or time.time() - created_at > GOOGLE_TRANSACTION_TTL
         ):

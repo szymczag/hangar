@@ -133,14 +133,17 @@ class TestWorkspaceInvitationsNeedProof:
         invitee.refresh_from_db()
         assert invitee.is_email_verified is False
 
-    def test_a_non_ascii_token_is_refused_not_an_error(self, workspace):
+    # The body is written as JSON text: a lone surrogate is a valid JSON escape
+    # but cannot be encoded as UTF-8, so the client could not send it otherwise.
+    @pytest.mark.parametrize("token", ["t\\u00f6ken", "\\ud800"], ids=["non-ascii", "lone-surrogate"])
+    def test_a_token_that_is_not_ascii_is_refused_not_an_error(self, workspace, token):
         invitee = _account()
         invite = _invite(workspace)
 
         response = _client(invitee).post(
             f"/api/workspaces/{workspace.slug}/invitations/{invite.id}/join/",
-            {"accepted": True, "token": "t\u00f6ken"},
-            format="json",
+            '{"accepted": true, "token": "%s"}' % token,
+            content_type="application/json",
         )
 
         assert response.status_code == status.HTTP_403_FORBIDDEN

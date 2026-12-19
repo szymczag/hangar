@@ -15,6 +15,7 @@ from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 
 # Module imports
+from plane.utils.constant_time import secret_equals
 from plane.authentication.adapter.error import (
     AUTHENTICATION_ERROR_CODES,
     AuthenticationException,
@@ -137,7 +138,7 @@ class SAMLCallbackEndpoint(View):
         relay_token = _validated_relay_token(request.POST.get("RelayState", ""))
         flow = cache.get(_relay_key(relay_token)) if relay_token else None
         browser_relay_token = request.COOKIES.get(SAML_CORRELATION_COOKIE_NAME, "")
-        browser_correlated = bool(relay_token) and hmac.compare_digest(browser_relay_token, relay_token)
+        browser_correlated = bool(relay_token) and secret_equals(browser_relay_token, relay_token)
 
         # Verify browser correlation before claiming the flow. A forwarded
         # RelayState/SAMLResponse must not consume the initiating browser's
