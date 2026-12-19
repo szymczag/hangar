@@ -32,8 +32,8 @@ token from the invitation email. This follows upstream Plane 1.5.1
   code or an identity provider proves the address itself. One invitation
   authorizes one sign-up, and an expired or already accepted invitation
   authorizes none;
-- the invitation token is compared in constant time, and a token that is not
-  ASCII is refused like any wrong token;
+- the invitation token is compared in constant time, as the next item
+  describes;
 - the web app keeps the invite link, its query string included, through the
   sign-in redirect, the sign-in and sign-up screens, the identity-provider
   start and a sign-in with an email code, so the link still works after the
@@ -50,13 +50,42 @@ The first upgrade note says which accounts this affects.
 
 **The first proof of an email address ends earlier access to the account.**
 
-> [!WARNING]
-> PLACEHOLDER for `fix/account-claim-ends-access` (pull request number to
-> come), which follows upstream Plane 1.5.3-rc1 (7fe3e20e00). Rule: the first
-> proof of the mailbox ends the earlier password and the other sessions of the
-> account. This section, its upgrade note, the per-image list, the comparison
-> with `0.9.6-rc.1` and the rollback list are completed when that pull request
-> is ready. Do not tag this release while this placeholder is here.
+Anyone can sign up with a password on an address they do not own, so until
+the address is proven, the password, sessions and API tokens of that account
+may belong to someone else. The first time an account's email address is
+proven, the access that existed before that proof ends. This follows upstream
+Plane 1.5.3-rc1 (7fe3e20e00). Now:
+
+- a first proof is a sign-in with an email code; a GitHub, GitLab or Gitea
+  sign-in of an existing account; a Google, OIDC or SAML sign-in whose
+  verified email equals the account's; or a completed password reset, in the
+  web app or on published boards;
+- the first proof ends every session of the account and deactivates every
+  personal API token it has. The token list shows a deactivated token as
+  inactive. The session of the sign-in that proved the address is created
+  afterwards and stays;
+- a sign-in proof replaces the password with an unusable random one, and the
+  user sets a new password from the profile security settings. A reset keeps
+  the password the user has just chosen;
+- the password change, the cleanup and the verified mark happen together. If
+  the cleanup fails, the account stays unverified and the next proof runs it
+  again. A profile update that started before the proof cannot undo it;
+- later proofs and password sign-ins change nothing, and instance
+  administrators are exempt: the administrator created at setup signs in with
+  the password chosen there;
+- because administrators are exempt, promoting an account to instance
+  administrator through the API (`POST /api/instances/admins/`) refuses an
+  account whose email address is not verified (400). The admin web app has no
+  screen that calls this endpoint.
+
+A confirmed email change now ends every session of the account, not only the
+current one. It does not change the password or the API tokens.
+
+Presented secrets are compared in constant time as bytes: invitation tokens
+at closed sign-up and at the invitation link, the OAuth state of every
+provider, and the SAML sign-in cookie. A value that is not ASCII, or that the
+encoding cannot represent, is refused like any wrong value instead of causing
+a server error, and an empty value never matches.
 
 **Project publishing and page locking are limited to the roles that own
 them.** Each rule follows upstream Plane: 1.5.1 (df04d09750, 514288c26c) and
@@ -146,8 +175,31 @@ No other security or privacy behaviour changes.
    invitation link. No data migration runs, and no existing account is marked
    verified.
 2. **The first proof of an email address ends earlier access to the
-   account.** PLACEHOLDER: the upgrade note of `fix/account-claim-ends-access`
-   goes here when that pull request is ready.
+   account.** The first time an account proves its email address, by
+   signing in with an email code, with GitHub, GitLab, Gitea, Google, OIDC or
+   SAML, or by resetting the password, its other sessions are signed out and
+   its personal API tokens are deactivated. After a sign-in (not a reset),
+   the old password stops working, and the user sets a new one from the
+   profile security settings. Users who relied on their password have to set
+   or reset it after their first email-code or provider sign-in. This
+   happens once per account, and only to accounts whose address was not yet
+   verified: mostly accounts created with a password, accounts whose address
+   was changed before this release, and accounts created by an administrator.
+   Instance administrators are exempt.
+
+   **Personal API tokens used by integrations or CI stop working without
+   warning** the first time their owner proves the address, if that owner's
+   address was not yet verified. Nothing is sent beforehand; the integration
+   simply starts getting 401. Before you upgrade, find the accounts with
+   unverified addresses that own tokens in use and rotate those tokens on
+   purpose: have the owner prove the address first, then create the new
+   token. A user whose tokens were deactivated this way has to create new
+   ones.
+
+   An account can be promoted to instance administrator through
+   `POST /api/instances/admins/` only once its email address is verified. A
+   confirmed email change now signs out every session of the account.
+
 3. **Only project admins publish a project, and page updates no longer set
    the lock state or the archive date.** A project member who is not an admin
    can no longer publish a project, change its publish settings or unpublish
@@ -161,7 +213,7 @@ No other security or privacy behaviour changes.
    `GET /api/users/me/workspaces/invitations/` has to take the link from the
    invitation email instead.
 5. **Upgrade an installation on `0.9.6-rc.1`.** `0.9.6-rc.1` does not have
-   the invitation, project publishing and page rules of this release. Upgrade
+   the invitation, account, project publishing and page rules of this release. Upgrade
    it to this release with the "Upgrade from `0.9.5`" steps below, starting
    with `update-script`, because the `0.9.6-rc.1` script refuses a newer
    release than its own. Only the images and the version change: the chart's
@@ -191,8 +243,8 @@ Each release builds all seven Hangar images (`web`, `admin`, `space`, `live`,
 and refreshed Alpine packages, so every image digest changes. Of the
 application code, compared with `0.9.5`:
 
-- `api` carries the invitation, email verification, sign-up, project
-  publishing and page rules above (the Celery workers, the scheduler and the
+- `api` carries the invitation, email verification, sign-up, account,
+  project publishing and page rules above (the Celery workers, the scheduler and the
   migrator run the `api` image). Published boards and the password reset of
   `space` are served by `api`;
 - `web` carries the two fixes to the open screen above and keeps the invite
@@ -325,7 +377,10 @@ Rolling back brings back:
 - publishing, changing and unpublishing a project by any project member,
   page create and update that store `is_locked` and `archived_at`, and
   locking a page by any project member;
-- PLACEHOLDER: what rolling back undoes of `fix/account-claim-ends-access`;
+- password, sessions and API tokens that survive the first proof of the
+  address, an email change that ends only the current session, promotion of
+  an unverified account to instance administrator, and secret comparisons
+  that answer a server error to some malformed values;
 - the `0.9.5` web app: when the network comes back, the open screen is
   replaced by a spinner and opened again, which after a limit close
   reconnects the page, closes it again and hides the limit banner for about

@@ -73,8 +73,11 @@ project admin role; page updates no longer set the lock state or the archive
 date; and only a page's owner or a project admin may lock it. No data
 migration marks any account verified; the
 [release notes](../../docs/releases/hangar-v0.9.6-rc.2.md) say which accounts
-are affected. PLACEHOLDER: the rule of `fix/account-claim-ends-access` is
-added here when that pull request is ready. Compared with `0.9.5`, `web` also
+are affected. The first proof of an account's email address ends every
+session of the account, deactivates its personal API tokens and, after a
+sign-in, replaces its password; instance administrators are exempt.
+Integrations that use a personal API token of such an account stop working
+at that moment, so rotate those tokens on purpose. Compared with `0.9.5`, `web` also
 carries the fixes of `0.9.6-rc.1`: when the network comes back, it reloads
 the workspace's member information behind the open screen instead of
 replacing it with a spinner, so after the live server closes a page as too

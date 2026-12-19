@@ -471,7 +471,7 @@ The `0.9.5` release candidate, `0.9.5-rc.1`, is superseded by `0.9.5` and is
 not a rollback target.
 The first `0.9.6` release candidate, `0.9.6-rc.1`, is superseded by
 `0.9.6-rc.2` and is not a rollback target: it does not have the invitation,
-project publishing and page rules of `0.9.6-rc.2`. Upgrade an installation on
+account, project publishing and page rules of `0.9.6-rc.2`. Upgrade an installation on
 it to `0.9.6-rc.2` with `helm upgrade` and `--version 0.9.6-rc.2`; only the
 images change.
 `0.9.5` is the current stable release and the supported rollback target for
@@ -484,6 +484,8 @@ which `0.9.5` ignores for invitations. The rollback brings back the `0.9.5`
 API: invitations listed, accepted and applied at sign-in without proof of the
 email address, with the token and invite link in the invitations list;
 password sign-ups with sign-up disabled admitted without the invitation token;
+passwords, sessions and API tokens that survive the first proof of the
+address;
 project publishing by any project member; page updates that store the lock
 state and archive date; and page locking by any project member. It also
 brings back the `0.9.5` web app: when the network
@@ -904,10 +906,15 @@ brings to the form. Publishing a project, changing its publish settings and
 unpublishing it need the project admin role; page create and update ignore
 `is_locked`, `archived_at` and the audit fields; and only a page's owner or a
 project admin may lock it. The `web` image keeps the invite link through
-sign-in and sign-up. PLACEHOLDER: the rule of
-`fix/account-claim-ends-access`, that the first proof of the mailbox ends
-the earlier password and the other sessions, is described here when that
-pull request is ready. The `live`, `space`, `admin` and `proxy` code is
+sign-in and sign-up. The first time an account proves its email address
+(an email code, a provider sign-in or a password reset), every session of
+the account ends and every personal API token it has is deactivated, and a
+sign-in proof also replaces the password, so the user sets a new one;
+instance administrators are exempt. Integrations and CI that use a personal
+API token of such an account stop working at that moment without warning:
+rotate those tokens on purpose. Promoting an account to instance
+administrator through the API needs a verified email address, and a confirmed
+email change ends every session. The `live`, `space`, `admin` and `proxy` code is
 that of 0.9.6-rc.1. From 0.9.5, the upgrade also brings what the 0.9.6-rc.1
 paragraph below describes. The
 [release notes](../releases/hangar-v0.9.6-rc.2.md) list the upgrade notes.
