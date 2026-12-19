@@ -108,7 +108,7 @@ def test_a_wrapped_database_error_is_stored_by_its_description(user, violate, re
 
 
 def test_a_failed_link_crawl_stores_no_row(user, violate):
-    """The crawl result becomes the link's ``metadata``, which the web app reads."""
+    """The crawl result becomes the link's ``metadata``, which the API returns."""
     with patch("plane.bgtasks.work_item_link_task.safe_get", side_effect=violate):
         result = crawl_work_item_link_title_and_favicon("https://example.com/")
 
