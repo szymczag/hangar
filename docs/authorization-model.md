@@ -359,13 +359,14 @@ sign-in of an existing account, a Google, OIDC or SAML sign-in whose asserted
 reset, and a confirmed email change. A password sign-in or sign-up never sets it.
 Identity providers are trusted for the address because every provider here only
 hands over an address it reports as verified; SAML assertions are trusted as the
-operator configured the identity provider. Auto-join (`SSO_AUTO_JOIN_WORKSPACES`)
+operator configured the identity provider. For GitLab and Gitea, "verified" relies
+on the operator's instance requiring email confirmation. Auto-join (`SSO_AUTO_JOIN_WORKSPACES`)
 does not use invitations and needs no email proof: it requires a domain pinned to
 the provider that signed the user in.
 
 With `ENABLE_SIGNUP=0`, only an invitee signs up. A magic-code or provider sign-up
 needs an active invitation for the address. A password sign-up must also carry
-that invitation's token in `next_path`, which the invite link brings to the form.
+that invitation's token in `next_path`, which the invite link brings to the form. Either sign-up stamps the invitation's `signup_authorized_at`, so one invitation authorizes one sign-up, as on the federated path.
 The web application keeps the invite link (query string included) through the
 sign-in redirect, the sign-in and sign-up screens and the provider start URLs, and
 `get_safe_redirect_url` encodes `next_path` so the link returns as one value.

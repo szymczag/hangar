@@ -234,7 +234,7 @@ class WorkspaceJoinEndpoint(BaseAPIView):
                 workspace__slug=slug,
             )
             token = str(request.data.get("token", ""))
-            if not token or not hmac.compare_digest(workspace_invite.token, token):
+            if not token or not hmac.compare_digest(workspace_invite.token.encode(), token.encode()):
                 return Response(
                     {"error": "You do not have permission to join the workspace"},
                     status=status.HTTP_403_FORBIDDEN,

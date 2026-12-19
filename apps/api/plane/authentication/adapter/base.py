@@ -167,7 +167,11 @@ class Adapter:
             # The invite link reaches the sign-up form as next_path.
             token = self._invite_token_from_next_path()
             invitation = next(
-                (invite for invite in invitations if token and hmac.compare_digest(str(invite.token), token)),
+                (
+                    invite
+                    for invite in invitations
+                    if token and hmac.compare_digest(str(invite.token).encode(), token.encode())
+                ),
                 None,
             )
         if invitation is None:
@@ -487,7 +491,7 @@ class Adapter:
         # If user is not present, create a new user
         if not user:
             # New user
-            self._check_signup(email)
+            signup_invite = self._check_signup(email)
 
             # Initialize user
             user = User(email=email, username=uuid.uuid4().hex)
@@ -523,6 +527,12 @@ class Adapter:
 
             # Create profile
             Profile.objects.create(user=user)
+
+            # With sign up disabled, the invitation that admitted this sign-up
+            # has authorized its one sign-up, as on the federated path.
+            if signup_invite is not None:
+                signup_invite.signup_authorized_at = timezone.now()
+                signup_invite.save(update_fields=["signup_authorized_at", "updated_at"])
 
         elif self._sign_in_proves_mailbox() and not user.is_email_verified:
             # A magic code or OAuth sign-in proves the address, before the
