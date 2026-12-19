@@ -138,3 +138,21 @@ class TestProjectMemberAddRole:
         response = add(admin_client, project, [{"member_id": "not-a-uuid", "role": 5}])
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_user_outside_the_workspace_is_refused(self, admin_client, project):
+        unique = uuid4().hex[:8]
+        outsider = User.objects.create(email=f"out-{unique}@plane.so", username=f"out_{unique}")
+
+        response = add(admin_client, project, [{"member_id": str(outsider.id), "role": 5}])
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert not ProjectMember.objects.filter(project=project, member=outsider).exists()
+
+    def test_inactive_workspace_member_is_refused(self, admin_client, workspace, project):
+        former = make_user(workspace, ws_role=15)
+        WorkspaceMember.objects.filter(workspace=workspace, member=former).update(is_active=False)
+
+        response = add(admin_client, project, [{"member_id": str(former.id), "role": 5}])
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert not ProjectMember.objects.filter(project=project, member=former).exists()

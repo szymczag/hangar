@@ -95,9 +95,17 @@ class ProjectMemberViewSet(BaseViewSet):
 
         # check the workspace role of the new user
         for member in member_roles:
-            workspace_member_role = WorkspaceMember.objects.get(
-                workspace__slug=slug, member=member, is_active=True
-            ).role
+            workspace_member_role = (
+                WorkspaceMember.objects.filter(workspace__slug=slug, member=member, is_active=True)
+                .values_list("role", flat=True)
+                .first()
+            )
+            # Only an active member of this workspace can be added to one of its projects
+            if workspace_member_role is None:
+                return Response(
+                    {"error": "Only active workspace members can be added"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             if workspace_member_role in [20] and member_roles.get(member) in [5, 15]:
                 return Response(
                     {"error": "You cannot add a user with role lower than the workspace role"},
