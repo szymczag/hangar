@@ -322,8 +322,9 @@ account, project publishing and page rules above.
 
 A Compose upgrade test of a populated installation from `0.9.5` to
 `0.9.6-rc.1` passed, and so did one from `0.9.6-rc.1` to `0.9.6-rc.2`. In the
-second, every image matched the release, no migration ran, `plane.env` changed only in its
-release version, and the services came up healthy without restarts. On
+second, every image matched the release, no migration ran, `plane.env`
+changed only in its release version, and the services came up healthy
+without restarts. On
 `0.9.6-rc.2`, a project member who is not an admin could not publish, change
 or unpublish a project, page updates no longer set the lock state or the
 archive date, and only the page's owner or a project admin could lock it. An
