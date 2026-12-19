@@ -356,8 +356,9 @@ class CycleViewSet(BaseViewSet):
 
         if cycle.end_date is not None and cycle.end_date < timezone.now():
             if "sort_order" in request_data:
-                # Can only change sort order for a completed cycle``
+                # A completed cycle takes only a sort order change, so the update applies that field alone
                 request_data = {"sort_order": request_data.get("sort_order", cycle.sort_order)}
+                partial = True
             else:
                 return Response(
                     {"error": "The Cycle has already been completed so it cannot be edited"},
@@ -366,7 +367,7 @@ class CycleViewSet(BaseViewSet):
 
         serializer = CycleWriteSerializer(
             cycle,
-            data=request.data,
+            data=request_data,
             partial=partial,
             context={"project_id": project_id},
         )
@@ -410,7 +411,7 @@ class CycleViewSet(BaseViewSet):
             model_activity.delay(
                 model_name="cycle",
                 model_id=str(cycle["id"]),
-                requested_data=request.data,
+                requested_data=request_data,
                 current_instance=current_instance,
                 actor_id=request.user.id,
                 slug=slug,
