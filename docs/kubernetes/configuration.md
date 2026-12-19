@@ -101,6 +101,11 @@ with the canonical HTTPS origin.
 Coordinate the ingress controller's request-body limit with
 `application.fileSizeLimit`. The lower limit wins.
 
+Live accepts collaboration WebSocket frames of at most 10 MiB, twice the default
+`application.fileSizeLimit`. Live does not read this value, so raising it above
+10 MiB does not raise that ceiling; a single page edit larger than 10 MiB closes
+the editor's socket.
+
 ### Unbound-image sweep and work item export rate
 
 `application.unboundImageSweep` renders as `UNBOUND_IMAGE_SWEEP` and

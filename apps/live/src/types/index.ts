@@ -32,6 +32,9 @@ export type HocusPocusServerContext = {
   documentType: TDocumentTypes;
   workspaceSlug: string | null;
   userId: string;
-  // Set per socket by the collaboration controller; called once a page on the socket is authorized.
+  // Set per socket by the collaboration controller (SocketGuard): markAuthenticated once a page on the socket is
+  // authorized, documentOpened and documentClosed by the `connected` hook.
   markAuthenticated?: () => void;
+  documentOpened?: (documentName: string) => void;
+  documentClosed?: (documentName: string) => void;
 };

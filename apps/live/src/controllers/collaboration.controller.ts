@@ -24,9 +24,9 @@ export class CollaborationController {
   @WSDecorator("/")
   handleConnection(ws: WebSocket, req: Request) {
     try {
-      // Initialize the connection with Hocuspocus; the socket is bounded until a page on it is authorized.
-      const markAuthenticated = guardUnauthenticatedSocket(ws);
-      this.hocusPocusServer.handleConnection(ws, req, { markAuthenticated });
+      // Initialize the connection with Hocuspocus; the socket is bounded until a page on it is authorized, and what it
+      // sends for pages without an open connection stays bounded after that.
+      this.hocusPocusServer.handleConnection(ws, req, guardUnauthenticatedSocket(ws));
 
       // Set up error handling for the connection
       ws.on("error", (error: Error) => {

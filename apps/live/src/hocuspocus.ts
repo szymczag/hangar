@@ -13,6 +13,7 @@ import { getExtensions } from "@/extensions";
 // lib
 import { onAuthenticate } from "@/lib/auth";
 import { beforeHandleMessage, onStateless } from "@/lib/stateless";
+import { connected } from "@/lib/unauthenticated-socket-guard";
 
 export class HocusPocusServerManager {
   private static instance: HocusPocusServerManager | null = null;
@@ -45,6 +46,7 @@ export class HocusPocusServerManager {
     this.server = new Hocuspocus({
       name: this.serverName,
       onAuthenticate,
+      connected,
       onStateless,
       beforeHandleMessage,
       extensions: getExtensions(),
