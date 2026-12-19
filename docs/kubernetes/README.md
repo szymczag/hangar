@@ -442,7 +442,7 @@ once.
 Through `0.9.6`, a Live Pod with a connected editor ignored SIGTERM in practice. It
 waited for its own 25 s deadline and exited 1, and editors stopped reconnecting
 after about 3 s. No values change is needed: the chart sets
-`LIVE_SHUTDOWN_TIMEOUT_SECONDS` in the Live ConfigMap.
+`LIVE_SHUTDOWN_TIMEOUT_SECONDS` in the `<fullname>-live` ConfigMap.
 
 ## Release identity
 

@@ -202,9 +202,10 @@ allows every origin.
 
 ## Live PDF asset egress
 
-| Value                       | Default | Constraint or effect                                                         |
-| --------------------------- | ------- | ---------------------------------------------------------------------------- |
-| `live.pdfAssetAllowedHosts` | `[]`    | Exact operator-trusted hostnames allowed to resolve to private address space |
+| Value                         | Default | Constraint or effect                                                                                                   |
+| ----------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `live.pdfAssetAllowedHosts`   | `[]`    | Exact operator-trusted hostnames allowed to resolve to private address space                                           |
+| `live.shutdownTimeoutSeconds` | `50`    | 3 to 300; at least 2 s below `podDefaults.terminationGracePeriodSeconds`. See [Live shutdown](README.md#live-shutdown) |
 
 PDF export validates all DNS answers and pins the socket to the address that was
 checked. It repeats that process for every redirect, rejects non-HTTP(S)
