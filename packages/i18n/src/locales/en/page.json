@@ -139,5 +139,11 @@
   },
   "page_saving_without_live_sync_banner": {
     "message": "Changes are being saved. Reload the page to resume live collaboration."
+  },
+  "page_locked_save_banner": {
+    "message": "This page is locked. Changes made after it was locked weren't saved."
+  },
+  "page_archived_save_banner": {
+    "message": "This page is archived. Changes made after it was archived weren't saved."
   }
 }
