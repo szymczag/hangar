@@ -32,8 +32,8 @@ token from the invitation email. This follows upstream Plane 1.5.1
   code or an identity provider proves the address itself. One invitation
   authorizes one sign-up, and an expired or already accepted invitation
   authorizes none;
-- the invitation token is compared in constant time, as the next item
-  describes;
+- the invitation token is compared in constant time, as the last paragraph
+  of the next item describes;
 - the web app keeps the invite link, its query string included, through the
   sign-in redirect, the sign-in and sign-up screens, the identity-provider
   start and a sign-in with an email code, so the link still works after the
@@ -49,7 +49,6 @@ A password sign-in or password sign-up never verifies the address. See
 The first upgrade note says which accounts this affects.
 
 **The first proof of an email address ends earlier access to the account.**
-
 Anyone can sign up with a password on an address they do not own, so until
 the address is proven, the password, sessions and API tokens of that account
 may belong to someone else. The first time an account's email address is
@@ -151,9 +150,8 @@ postcss now gets a version inside the range it declares. No advisory affects
 `0.9.5`'s copies of either. postcss reaches the published images through
 sanitize-html; picomatch reaches the `live` image, and so the all-in-one
 image, only through a file-watcher library that `live` never starts. The
-other copies are used only while
-building. The production dependency audit in CI now runs without any
-exception.
+other copies are used only while building. The production dependency audit
+in CI now runs without any exception.
 
 No other security or privacy behaviour changes.
 
@@ -169,8 +167,11 @@ No other security or privacy behaviour changes.
    setup. If such an account has pending invitations, the user can accept
    them with the link in the invitation email, or verify the address first by
    signing in with an email code or resetting the password. After that the
-   invitations appear as before. Accounts created with an email code, Google,
-   GitHub, GitLab, Gitea, OIDC or SAML are already verified. On an instance
+   invitations appear as before. Verifying is the first proof that the second
+   upgrade note describes: it deactivates the account's personal API tokens
+   and, after a sign-in, replaces its password. Accounts created with an
+   email code, Google, GitHub, GitLab, Gitea, OIDC or SAML are already
+   verified. On an instance
    with sign-up disabled, a password sign-up now has to come from the
    invitation link. No data migration runs, and no existing account is marked
    verified.
@@ -183,9 +184,9 @@ No other security or privacy behaviour changes.
    profile security settings. Users who relied on their password have to set
    or reset it after their first email-code or provider sign-in. This
    happens once per account, and only to accounts whose address was not yet
-   verified: mostly accounts created with a password, accounts whose address
-   was changed before this release, and accounts created by an administrator.
-   Instance administrators are exempt.
+   verified: mostly accounts created with a password and accounts whose
+   address was changed before this release. Instance administrators are
+   exempt.
 
    **Personal API tokens used by integrations or CI stop working without
    warning** the first time their owner proves the address, if that owner's
@@ -212,13 +213,13 @@ No other security or privacy behaviour changes.
    invite link.** An integration that read them from
    `GET /api/users/me/workspaces/invitations/` has to take the link from the
    invitation email instead.
-5. **Upgrade an installation on `0.9.6-rc.1`.** `0.9.6-rc.1` does not have
-   the invitation, account, project publishing and page rules of this release. Upgrade
-   it to this release with the "Upgrade from `0.9.5`" steps below, starting
-   with `update-script`, because the `0.9.6-rc.1` script refuses a newer
-   release than its own. Only the images and the version change: the chart's
-   templates and values are those of `0.9.6-rc.1`, so the values need no
-   change.
+5. **Upgrade an installation on `0.9.6-rc.1`.** `0.9.6-rc.1` does not have the
+   invitation, account, project publishing and page rules of this release.
+   Upgrade it to this release with the "Upgrade from `0.9.5`" steps below,
+   starting with `update-script`, because the `0.9.6-rc.1` script refuses a
+   newer release than its own. Only the images and the version change: the
+   chart's templates and values are those of `0.9.6-rc.1`, so the values need
+   no change.
 
 No migration. This release adds no database or license migration compared
 with `0.9.5` or `0.9.6-rc.1`, and the migrations lockfile is unchanged, so the
@@ -235,8 +236,7 @@ it does in every release: its header names `v0.9.6-rc.2`, and it pins the
 Hangar images to this release's digests. The Helm chart's templates, schema,
 values and Secrets are those of `0.9.5`; only its version, its image digests
 and its README change, so the values need no change and the ConfigMaps stay
-the same. The chart README and the Kubernetes guide now say, for logs that
-earlier releases wrote, to restrict who can read them.
+the same.
 
 Each release builds all seven Hangar images (`web`, `admin`, `space`, `live`,
 `api`, `proxy` and the all-in-one `aio`) afresh, with the release's version
@@ -244,9 +244,9 @@ and refreshed Alpine packages, so every image digest changes. Of the
 application code, compared with `0.9.5`:
 
 - `api` carries the invitation, email verification, sign-up, account,
-  project publishing and page rules above (the Celery workers, the scheduler and the
-  migrator run the `api` image). Published boards and the password reset of
-  `space` are served by `api`;
+  project publishing and page rules above (the Celery workers, the scheduler
+  and the migrator run the `api` image). The password reset of published
+  boards is served by `api` and verifies the address too;
 - `web` carries the two fixes to the open screen above and keeps the invite
   link through sign-in and sign-up. The in-app release notes name this
   release;
@@ -360,9 +360,13 @@ check in this release's script never refuses an older release, so it does not
 stand in the way of a rollback. Everything created on this release stays
 readable there.
 
-Email addresses this release marked as verified stay verified after a
-rollback, and `0.9.5` ignores the flag for invitations, so nothing needs
-undoing.
+A rollback does not undo what this release did to accounts. Email addresses
+it marked as verified stay verified, which `0.9.5` ignores for invitations.
+Personal API tokens it deactivated stay inactive, passwords it replaced stay
+replaced, and sessions it ended stay ended. Users still have to reset their
+password or create new tokens, and a rollback does not restore an
+integration that stopped at its owner's first proof. This holds for a
+rollback to `0.9.5` and for an installation left on `0.9.6-rc.1`.
 
 Rolling back brings back:
 
@@ -393,6 +397,6 @@ Rolling back brings back:
 
 Rolling back further, to `0.9.4`, works as the
 [`0.9.5` notes](hangar-v0.9.5.md#known-limitations-and-rollback) describe.
-Rolling back to `0.9.6-rc.1`, `0.9.5-rc.1`, `0.9.4-rc.2`, `0.9.4-rc.1`, `0.9.3-rc.1`,
-`0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1` or `0.9.0-rc.2` is not supported,
-because they are superseded.
+Rolling back to `0.9.6-rc.1`, `0.9.5-rc.1`, `0.9.4-rc.2`, `0.9.4-rc.1`,
+`0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1` or `0.9.0-rc.2` is not
+supported, because they are superseded.

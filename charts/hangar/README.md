@@ -59,39 +59,37 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.5`, or name `0.9.6-rc.2` to test the release candidate. The
-candidate adds no migration and no background task, and its templates, schema,
-values and Secrets are those of `0.9.5`, so upgrade to it from `0.9.5` or
-`0.9.6-rc.1` with `helm upgrade` and `--version 0.9.6-rc.2` without stopping
-the workers and without changing the values; only the images and the version
-change. Compared with `0.9.6-rc.1`, the `api` and `web` code change: a
-workspace invitation is accepted from the invitations list, during onboarding
-or at sign-in only by an account with a verified email address, and otherwise
-with the link in the invitation email; with sign-up disabled, a password
-sign-up has to carry the invitation token; publishing a project needs the
-project admin role; page updates no longer set the lock state or the archive
-date; and only a page's owner or a project admin may lock it. No data
-migration marks any account verified; the
-[release notes](../../docs/releases/hangar-v0.9.6-rc.2.md) say which accounts
-are affected. The first proof of an account's email address ends every
-session of the account, deactivates its personal API tokens and, after a
+Use `0.9.5`, or name `0.9.6-rc.2` to test the release candidate. The candidate
+adds no migration and no background task, and its templates, schema, values and
+Secrets are those of `0.9.5`, so upgrade to it from `0.9.5` or `0.9.6-rc.1`
+with `helm upgrade` and `--version 0.9.6-rc.2` without stopping the workers and
+without changing the values; only the images and the version change. Compared
+with `0.9.6-rc.1`, the `api` and `web` code change: a workspace invitation is
+accepted from the invitations list, during onboarding or at sign-in only by an
+account with a verified email address, and otherwise with the link in the
+invitation email; with sign-up disabled, a password sign-up has to carry the
+invitation token; publishing a project needs the project admin role; page
+updates no longer set the lock state or the archive date; and only a page's
+owner or a project admin may lock it. No data migration marks any account
+verified; the [release notes](../../docs/releases/hangar-v0.9.6-rc.2.md) say
+which accounts are affected. The first proof of an account's email address ends
+every session of the account, deactivates its personal API tokens and, after a
 sign-in, replaces its password; instance administrators are exempt.
-Integrations that use a personal API token of such an account stop working
-at that moment, so rotate those tokens on purpose. Compared with `0.9.5`, `web` also
-carries the fixes of `0.9.6-rc.1`: when the network comes back, it reloads
-the workspace's member information behind the open screen instead of
-replacing it with a spinner, so after the live server closes a page as too
-large or nested too deeply nothing reconnects the page until it is reloaded or
-another page is opened, and the limit banner stays; and when that reload finds
-that the user is no longer a member of the workspace, it shows the no-access
-screen instead of the roles the user had. Every copy of picomatch is pinned
-within its release line, 2.3.2 or 4.0.7, and postcss moves from 8.5.25 to
-8.5.35; `web`, `space` and `live` ship postcss through sanitize-html, Vite
-builds the front ends with both, and no advisory affects the releases they
-replace. Rolling back from `0.9.6-rc.2` to
-`0.9.5` needs no schema change, no queue drain and no change to the values:
-run `helm upgrade` with `--version 0.9.5`. `0.9.6-rc.1` is not a rollback
-target.
+Integrations that use a personal API token of such an account stop working at
+that moment, so rotate those tokens on purpose. Compared with `0.9.5`, `web`
+also carries the fixes of `0.9.6-rc.1`: when the network comes back, it reloads
+the workspace's member information behind the open screen instead of replacing
+it with a spinner, so after the live server closes a page as too large or
+nested too deeply nothing reconnects the page until it is reloaded or another
+page is opened, and the limit banner stays; and when that reload finds that the
+user is no longer a member of the workspace, it shows the no-access screen
+instead of the roles the user had. Every copy of picomatch is pinned within its
+release line, 2.3.2 or 4.0.7, and postcss moves from 8.5.25 to 8.5.35; `web`,
+`space` and `live` ship postcss through sanitize-html, Vite builds the front
+ends with both, and no advisory affects the releases they replace. Rolling back
+from `0.9.6-rc.2` to `0.9.5` needs no schema change, no queue drain and no
+change to the values: run `helm upgrade` with `--version 0.9.5`. `0.9.6-rc.1`
+is not a rollback target.
 `0.9.5` compared with `0.9.4` adds no migration and no background
 task, and its templates, schema, values and Secrets are those of `0.9.4`, so
 upgrade to it from `0.9.4` or `0.9.5-rc.1` with `helm upgrade` and
