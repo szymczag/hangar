@@ -18,10 +18,20 @@ const socket = () => Object.assign(new EventEmitter(), { close: vi.fn(), termina
 const guard = (ws: ReturnType<typeof socket>) =>
   guardUnauthenticatedSocket(ws as never, { maxBytes: 100, maxDocuments: 2, timeoutMs: 1000 });
 
+// A lib0 var-uint, as Hocuspocus length-prefixes the page name.
+const varUint = (value: number) => {
+  const bytes: number[] = [];
+  while (value >= 0x80) {
+    bytes.push((value & 0x7f) | 0x80);
+    value = Math.floor(value / 128);
+  }
+  bytes.push(value);
+  return Buffer.from(bytes);
+};
 // A Hocuspocus message: the page name as a var-string, then the rest of the frame.
 const frame = (name: string, size: number) => {
   const encoded = Buffer.from(name);
-  return Buffer.concat([Buffer.from([encoded.length]), encoded, Buffer.alloc(size)]);
+  return Buffer.concat([varUint(encoded.length), encoded, Buffer.alloc(size)]);
 };
 
 const expectRejected = (ws: ReturnType<typeof socket>, reason = "Authentication required") => {
@@ -141,6 +151,60 @@ describe("guardUnauthenticatedSocket", () => {
     ws.emit("message", frame("a", 1000));
     documentClosed("a");
     ws.emit("message", frame("a", 200));
+    expectRejected(ws, "Too many unopened documents");
+  });
+
+  it.each([
+    ["a truncated frame", () => Buffer.concat([Buffer.from([200]), Buffer.from("a"), Buffer.alloc(99)])],
+    ["a non-UTF-8 page name", () => Buffer.concat([Buffer.from([1, 0xff]), Buffer.alloc(99)])],
+    [
+      "an overlong length prefix",
+      () => Buffer.concat([Buffer.from([0x81, 0x80, 0x80, 0x80, 0x80, 0x00]), Buffer.from("a"), Buffer.alloc(94)]),
+    ],
+  ])("counts %s toward the budget and never matches an open page", (_kind, malformed) => {
+    const ws = socket();
+    const { documentOpened } = guard(ws);
+    documentOpened("a");
+    documentOpened("\uFFFD");
+    ws.emit("message", malformed());
+    expectRejected(ws, "Too many unopened documents");
+  });
+
+  it("reads a multi-byte length prefix", () => {
+    const ws = socket();
+    const { documentOpened } = guard(ws);
+    const long = "p".repeat(200);
+    expect(frame(long, 0).subarray(0, 2)).toEqual(Buffer.from([0xc8, 0x01]));
+    documentOpened(long);
+    ws.emit("message", frame(long, 1000));
+    expect(ws.close).not.toHaveBeenCalled();
+    ws.emit("message", frame("q".repeat(200), 0));
+    expectRejected(ws, "Too many unopened documents");
+  });
+
+  it("releases a page's queued bytes when it reopens", () => {
+    const ws = socket();
+    const { documentOpened, documentClosed } = guard(ws);
+    documentOpened("a");
+    documentClosed("a");
+    ws.emit("message", frame("a", 60));
+    documentOpened("a");
+    ws.emit("message", frame("b", 60));
+    expect(ws.close).not.toHaveBeenCalled();
+  });
+
+  it("leaves two open pages alone and counts the one that closes", () => {
+    const ws = socket();
+    const { documentOpened, documentClosed } = guard(ws);
+    documentOpened("a");
+    documentOpened("b");
+    ws.emit("message", frame("a", 1000));
+    ws.emit("message", frame("b", 1000));
+    expect(ws.close).not.toHaveBeenCalled();
+    documentClosed("a");
+    ws.emit("message", frame("b", 1000));
+    expect(ws.close).not.toHaveBeenCalled();
+    ws.emit("message", frame("a", 100));
     expectRejected(ws, "Too many unopened documents");
   });
 
