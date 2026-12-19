@@ -101,7 +101,13 @@ from plane.utils.file_asset_permissions import can_mutate_file_asset
 from plane.utils.serializers import writable_data
 from plane.utils.issue_relation_mapper import get_actual_relation
 from plane.bgtasks.webhook_task import model_activity
-from plane.app.permissions import ROLE, guest_visible_issues_q
+from plane.app.permissions import ROLE
+from plane.utils.guest_visibility import (
+    guest_cannot_view_issue,
+    guest_visible_issues_q,
+    is_restricted_guest,
+    visible_issues_q,
+)
 from plane.utils.openapi import (
     work_item_docs,
     work_item_relation_docs,
@@ -186,53 +192,6 @@ def user_has_issue_permission(user_id, project_id, issue=None, allowed_roles=Non
         qs = qs.filter(role__in=allowed_roles)
 
     return qs.exists()
-
-
-def is_restricted_guest(user_id, project_id, slug):
-    """A "restricted guest" holds the GUEST role on a project that has not
-    enabled `guest_view_all_features`, and may only see work items they
-    created (mirrors `IssueViewSet.list`/`.retrieve` in app/views/issue)."""
-    return ProjectMember.objects.filter(
-        workspace__slug=slug,
-        project_id=project_id,
-        member_id=user_id,
-        is_active=True,
-        role=ROLE.GUEST.value,
-        project__guest_view_all_features=False,
-    ).exists()
-
-
-def guest_cannot_view_issue(user_id, issue, slug):
-    """True when `issue` exists but a restricted guest did not create it.
-    Callers deny the whole request with 404, the same response as a missing
-    issue."""
-    return issue is not None and issue.created_by_id != user_id and is_restricted_guest(user_id, issue.project_id, slug)
-
-
-def visible_issue_q(user):
-    """Issue filter for work items `user` may view, across projects: every
-    issue in a project where they are an active member above GUEST or a GUEST
-    with `guest_view_all_features`, otherwise only the issues they created."""
-    return (
-        Q(
-            project__project_projectmember__member=user,
-            project__project_projectmember__is_active=True,
-            project__project_projectmember__role__gt=ROLE.GUEST.value,
-        )
-        | Q(
-            project__project_projectmember__member=user,
-            project__project_projectmember__is_active=True,
-            project__project_projectmember__role=ROLE.GUEST.value,
-            project__guest_view_all_features=True,
-        )
-        | Q(
-            project__project_projectmember__member=user,
-            project__project_projectmember__is_active=True,
-            project__project_projectmember__role=ROLE.GUEST.value,
-            project__guest_view_all_features=False,
-            created_by=user,
-        )
-    )
 
 
 class WorkspaceIssueAPIEndpoint(BaseAPIView):
@@ -321,7 +280,7 @@ class WorkspaceIssueAPIEndpoint(BaseAPIView):
                     sequence_id=issue_identifier,
                 )
             )
-            if guest_cannot_view_issue(request.user.id, issue, slug):
+            if guest_cannot_view_issue(request.user.id, issue, workspace__slug=slug):
                 raise Issue.DoesNotExist()
             return Response(
                 IssueSerializer(issue, fields=self.fields, expand=self.expand).data,
@@ -416,7 +375,7 @@ class IssueListCreateAPIEndpoint(BaseAPIView):
                 workspace__slug=slug,
                 project_id=project_id,
             )
-            if guest_cannot_view_issue(request.user.id, issue, slug):
+            if guest_cannot_view_issue(request.user.id, issue, workspace__slug=slug):
                 raise Issue.DoesNotExist()
             return Response(
                 IssueSerializer(issue, fields=self.fields, expand=self.expand).data,
@@ -425,7 +384,7 @@ class IssueListCreateAPIEndpoint(BaseAPIView):
 
         # Restricted guests (GUEST role, guest_view_all_features disabled) may
         # only see work items they created -- mirrors IssueViewSet.list.
-        restricted_guest = is_restricted_guest(request.user.id, project_id, slug)
+        restricted_guest = is_restricted_guest(request.user.id, project_id, workspace__slug=slug)
 
         # Custom ordering for priority and state
         priority_order = ["urgent", "high", "medium", "low", "none"]
@@ -677,7 +636,7 @@ class IssueDetailAPIEndpoint(BaseAPIView):
             )
             .get(workspace__slug=slug, project_id=project_id, pk=pk)
         )
-        if guest_cannot_view_issue(request.user.id, issue, slug):
+        if guest_cannot_view_issue(request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
         return Response(
             IssueSerializer(issue, fields=self.fields, expand=self.expand).data,
@@ -1219,7 +1178,7 @@ class IssueLinkListCreateAPIEndpoint(BaseAPIView):
             project_id=self.kwargs.get("project_id"),
             pk=self.kwargs.get("issue_id"),
         )
-        if guest_cannot_view_issue(self.request.user.id, issue, slug):
+        if guest_cannot_view_issue(self.request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
         return (
             IssueLink.objects.filter(workspace__slug=slug)
@@ -1331,7 +1290,7 @@ class IssueLinkDetailAPIEndpoint(BaseAPIView):
             project_id=self.kwargs.get("project_id"),
             pk=self.kwargs.get("issue_id"),
         )
-        if guest_cannot_view_issue(self.request.user.id, issue, slug):
+        if guest_cannot_view_issue(self.request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
         return (
             IssueLink.objects.filter(workspace__slug=slug)
@@ -1485,7 +1444,7 @@ class IssueCommentListCreateAPIEndpoint(BaseAPIView):
             project_id=self.kwargs.get("project_id"),
             pk=self.kwargs.get("issue_id"),
         )
-        if guest_cannot_view_issue(self.request.user.id, issue, slug):
+        if guest_cannot_view_issue(self.request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
         return (
             IssueComment.objects.filter(workspace__slug=slug)
@@ -1573,7 +1532,7 @@ class IssueCommentListCreateAPIEndpoint(BaseAPIView):
         Supports external ID tracking for integration purposes.
         """
         issue = Issue.objects.get(workspace__slug=slug, project_id=project_id, pk=issue_id)
-        if guest_cannot_view_issue(request.user.id, issue, slug):
+        if guest_cannot_view_issue(request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
 
         # Validation check if the issue already exists
@@ -1648,7 +1607,7 @@ class IssueCommentDetailAPIEndpoint(BaseAPIView):
             project_id=self.kwargs.get("project_id"),
             pk=self.kwargs.get("issue_id"),
         )
-        if guest_cannot_view_issue(self.request.user.id, issue, slug):
+        if guest_cannot_view_issue(self.request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
         return (
             IssueComment.objects.filter(workspace__slug=slug)
@@ -1730,7 +1689,7 @@ class IssueCommentDetailAPIEndpoint(BaseAPIView):
         Validates external ID uniqueness if provided.
         """
         issue = Issue.objects.get(workspace__slug=slug, project_id=project_id, pk=issue_id)
-        if guest_cannot_view_issue(request.user.id, issue, slug):
+        if guest_cannot_view_issue(request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
         issue_comment = IssueComment.objects.get(workspace__slug=slug, project_id=project_id, issue_id=issue_id, pk=pk)
         # Only the comment author or a project admin may modify a comment.
@@ -1816,7 +1775,7 @@ class IssueCommentDetailAPIEndpoint(BaseAPIView):
         Records deletion activity for audit purposes.
         """
         issue = Issue.objects.get(workspace__slug=slug, project_id=project_id, pk=issue_id)
-        if guest_cannot_view_issue(request.user.id, issue, slug):
+        if guest_cannot_view_issue(request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
         issue_comment = IssueComment.objects.get(workspace__slug=slug, project_id=project_id, issue_id=issue_id, pk=pk)
         # Only the comment author or a project admin may delete a comment.
@@ -1877,7 +1836,7 @@ class IssueActivityListAPIEndpoint(BaseAPIView):
         Excludes comment, vote, reaction, and draft activities.
         """
         issue = Issue.objects.get(workspace__slug=slug, project_id=project_id, pk=issue_id)
-        if guest_cannot_view_issue(request.user.id, issue, slug):
+        if guest_cannot_view_issue(request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
 
         issue_activities = (
@@ -1940,7 +1899,7 @@ class IssueActivityDetailAPIEndpoint(BaseAPIView):
         Excludes comment, vote, reaction, and draft activities.
         """
         issue = Issue.objects.get(workspace__slug=slug, project_id=project_id, pk=issue_id)
-        if guest_cannot_view_issue(request.user.id, issue, slug):
+        if guest_cannot_view_issue(request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
 
         issue_activity = (
@@ -2068,7 +2027,7 @@ class IssueAttachmentListCreateAPIEndpoint(AssetUploadThrottleMixin, BaseAPIView
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        if guest_cannot_view_issue(request.user.id, issue, slug):
+        if guest_cannot_view_issue(request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
 
         external_id = request.data.get("external_id")
@@ -2205,7 +2164,7 @@ class IssueAttachmentListCreateAPIEndpoint(AssetUploadThrottleMixin, BaseAPIView
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        if guest_cannot_view_issue(request.user.id, issue, slug):
+        if guest_cannot_view_issue(request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
 
         issue_attachments = FileAsset.objects.filter(
@@ -2246,7 +2205,7 @@ class IssueAttachmentDetailAPIEndpoint(BaseAPIView):
         Records deletion activity and triggers metadata cleanup.
         """
         issue = Issue.objects.get(pk=issue_id, workspace__slug=slug, project_id=project_id)
-        if guest_cannot_view_issue(request.user.id, issue, slug):
+        if guest_cannot_view_issue(request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
 
         issue_attachment = FileAsset.objects.filter(
@@ -2338,7 +2297,7 @@ class IssueAttachmentDetailAPIEndpoint(BaseAPIView):
             )
 
         issue = Issue.objects.get(pk=issue_id, workspace__slug=slug, project_id=project_id)
-        if guest_cannot_view_issue(request.user.id, issue, slug):
+        if guest_cannot_view_issue(request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
 
         # Get the asset
@@ -2414,7 +2373,7 @@ class IssueAttachmentDetailAPIEndpoint(BaseAPIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        if guest_cannot_view_issue(request.user.id, issue, slug):
+        if guest_cannot_view_issue(request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
 
         issue_attachment = FileAsset.objects.filter(
@@ -2513,7 +2472,7 @@ class IssueSearchEndpoint(BaseAPIView):
         # can span several projects, so this is a per-row EXISTS check
         # mirroring IssueDetailEndpoint.get's tiered membership check.
         visible_issue_subquery = (
-            Issue.issue_objects.filter(id=OuterRef("id")).filter(visible_issue_q(self.request.user)).values("id")
+            Issue.issue_objects.filter(id=OuterRef("id")).filter(visible_issues_q(self.request.user)).values("id")
         )
 
         # Filter issues
@@ -2615,11 +2574,11 @@ class IssueRelationListCreateAPIEndpoint(BaseAPIView):
         Returns a structured response with relations grouped by type.
         """
         issue = Issue.objects.get(workspace__slug=slug, project_id=project_id, pk=issue_id)
-        if guest_cannot_view_issue(request.user.id, issue, slug):
+        if guest_cannot_view_issue(request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
 
         # Only list related work items the caller may view.
-        visible_issue_ids = Issue.objects.filter(visible_issue_q(request.user)).values("id")
+        visible_issue_ids = Issue.objects.filter(visible_issues_q(request.user)).values("id")
         relations = IssueRelation.objects.filter(
             Q(issue_id=issue_id, related_issue_id__in=visible_issue_ids)
             | Q(related_issue_id=issue_id, issue_id__in=visible_issue_ids),

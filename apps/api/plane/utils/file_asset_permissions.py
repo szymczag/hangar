@@ -3,7 +3,8 @@
 
 from django.core.cache import cache
 
-from plane.app.permissions import ROLE, issue_hidden_from_user
+from plane.app.permissions import ROLE
+from plane.utils.guest_visibility import is_restricted_guest, issue_hidden_from_user
 from plane.db.models import FileAsset, Issue, IssueComment, ProjectMember, ProjectPage, WorkspaceMember
 
 
@@ -124,19 +125,6 @@ def is_pending_create_asset(asset: FileAsset) -> bool:
     return asset.entity_type in PENDING_CREATE_ENTITY_TYPES and is_unbound_asset(asset)
 
 
-def _is_restricted_guest(*, user_id, workspace_id, project_id) -> bool:
-    """A GUEST of a project whose ``guest_view_all_features`` is off: the caller
-    ``issue_hidden_from_user`` limits to the work items they created."""
-    return ProjectMember.objects.filter(
-        workspace_id=workspace_id,
-        project_id=project_id,
-        member_id=user_id,
-        role=ROLE.GUEST.value,
-        is_active=True,
-        project__guest_view_all_features=False,
-    ).exists()
-
-
 PENDING_EMBED_READ_CACHE_SECONDS = 60
 
 
@@ -183,7 +171,7 @@ def pending_asset_embedded_for(*, user_id, asset: FileAsset) -> bool:
         deleted_at__isnull=True,
         updated_at__gte=asset.created_at,
     )
-    if _is_restricted_guest(user_id=user_id, workspace_id=asset.workspace_id, project_id=asset.project_id):
+    if is_restricted_guest(user_id, asset.project_id, workspace_id=asset.workspace_id):
         issues = issues.filter(created_by_id=user_id)
     decision = issues.filter(description_html__contains=str(asset.id)).exists()
 

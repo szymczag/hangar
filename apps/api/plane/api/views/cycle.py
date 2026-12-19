@@ -49,7 +49,7 @@ from plane.utils.cycle_transfer_issues import transfer_cycle_issues
 from plane.utils.order_queryset import CYCLE_ORDER_BY_ALLOWLIST, ISSUE_ORDER_BY_ALLOWLIST, sanitize_order_by
 from plane.utils.host import base_host
 from .base import BaseAPIView
-from .issue import guest_cannot_view_issue, is_restricted_guest
+from plane.utils.guest_visibility import guest_cannot_view_issue, is_restricted_guest
 from plane.bgtasks.webhook_task import model_activity
 from plane.utils.openapi.decorators import cycle_docs
 from plane.utils.openapi import (
@@ -939,7 +939,7 @@ class CycleIssueListCreateAPIEndpoint(BaseAPIView):
 
         # Restricted guests (GUEST role, guest_view_all_features disabled) may
         # only see work items they created -- mirrors IssueDetailEndpoint.get.
-        if is_restricted_guest(request.user.id, project_id, slug):
+        if is_restricted_guest(request.user.id, project_id, workspace__slug=slug):
             issues = issues.filter(created_by=request.user)
 
         return self.paginate(
@@ -1135,7 +1135,7 @@ class CycleIssueDetailAPIEndpoint(BaseAPIView):
         Returns paginated results with work item details, assignees, and labels.
         """
         issue = Issue.objects.get(workspace__slug=slug, project_id=project_id, pk=issue_id)
-        if guest_cannot_view_issue(request.user.id, issue, slug):
+        if guest_cannot_view_issue(request.user.id, issue, workspace__slug=slug):
             raise Issue.DoesNotExist()
 
         cycle_issue = CycleIssue.objects.get(

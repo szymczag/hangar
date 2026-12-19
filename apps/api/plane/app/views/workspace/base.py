@@ -34,7 +34,7 @@ from plane.app.permissions import (
 # Module imports
 from plane.app.serializers import WorkSpaceSerializer, WorkspaceThemeSerializer
 from plane.app.views.base import BaseAPIView, BaseViewSet
-from plane.app.views.workspace.user import _visible_issues_q
+from plane.utils.guest_visibility import visible_issues_q
 from plane.ext.services.worklog_access import worklog_activity_visible_q
 from plane.db.models import (
     Issue,
@@ -356,7 +356,7 @@ class ExportWorkspaceUserActivityEndpoint(BaseAPIView):
         user_activities = (
             IssueActivity.objects.filter(
                 ~Q(field__in=["comment", "vote", "reaction", "draft"]),
-                _visible_issues_q(request.user, prefix="issue__"),
+                visible_issues_q(request.user, prefix="issue__"),
                 workspace__slug=slug,
                 created_at__date=request.data.get("date"),
                 actor_id=user_id,

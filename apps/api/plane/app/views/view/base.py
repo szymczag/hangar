@@ -24,6 +24,7 @@ from rest_framework.response import Response
 
 # Module imports
 from plane.app.permissions import allow_permission, guest_visible_issues_q, ROLE
+from plane.utils.guest_visibility import visible_issues_q
 from plane.app.serializers import IssueViewSerializer, ViewIssueListSerializer
 from plane.app.serializers.favorite import get_favorite_entities
 from plane.db.models import (
@@ -176,26 +177,8 @@ class WorkspaceViewIssuesViewSet(BaseViewSet):
     filterset_class = IssueFilterSet
 
     def _get_project_permission_filters(self):
-        """
-        Get common project permission filters for guest users and role-based access control.
-        Returns Q object for filtering issues based on user role and project settings.
-        """
-        return Q(
-            Q(
-                project__project_projectmember__role=5,
-                project__guest_view_all_features=True,
-            )
-            | Q(
-                project__project_projectmember__role=5,
-                project__guest_view_all_features=False,
-                created_by=self.request.user,
-            )
-            |
-            # For other roles (role > 5), show all issues
-            Q(project__project_projectmember__role__gt=5),
-            project__project_projectmember__member=self.request.user,
-            project__project_projectmember__is_active=True,
-        )
+        """Issues the caller may see: the shared work-item visibility rule."""
+        return visible_issues_q(self.request.user)
 
     def apply_annotations(self, issues):
         return (
