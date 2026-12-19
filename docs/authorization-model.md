@@ -255,7 +255,8 @@ the Spaces short link `/<workspace>/<project>` uses, answers only an active
 member of the project: without a session it is 401, and anyone else, a
 workspace admin who is not a member included, gets the 404 of a project that is
 not published. The `anchor` field of the workspace project list
-(`projects/details/`) is null for the same people. The link to share with
+(`projects/details/`), of the project detail and of the duplicate response is
+null for the same people. The link to share with
 anyone else is the board's own, `/issues/<anchor>`. The short link sends a
 top-level visitor without a session to sign-in and back, and everything else
 to not found. `test_space_project_anchor_lookup_app.py` pins this (FORK.md

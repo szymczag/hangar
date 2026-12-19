@@ -72,8 +72,15 @@ def _project_list_queryset(user, slug):
             ).values("role")
         )
         .annotate(
+            # The board's share link, for active members of the project only, as
+            # in ProjectViewSet.get_queryset.
             anchor=DeployBoard.objects.filter(
-                entity_name="project", entity_identifier=OuterRef("pk"), workspace__slug=slug
+                entity_name="project",
+                entity_identifier=OuterRef("pk"),
+                workspace__slug=slug,
+                project_id__in=ProjectMember.objects.filter(
+                    member_id=user.id, workspace__slug=slug, is_active=True
+                ).values("project_id"),
             ).values("anchor")
         )
         .annotate(sort_order=Subquery(sort_order))

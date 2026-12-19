@@ -131,3 +131,57 @@ class TestProjectListAnchor:
         client, _ = _client(workspace, workspace_role=20, project=project, project_active=False)
 
         assert self._anchor_of(client, workspace, project) is None
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestProjectRetrieveAnchor:
+    """``GET /api/workspaces/<slug>/projects/<id>/`` names the anchor to members only."""
+
+    def _url(self, workspace, project):
+        return f"/api/workspaces/{workspace.slug}/projects/{project.id}/"
+
+    def test_project_member_sees_anchor(self, workspace, project, board):
+        client, _ = _client(workspace, project=project)
+
+        response = client.get(self._url(workspace, project))
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["anchor"] == board.anchor
+
+    @pytest.mark.parametrize("workspace_role", [20, 15])
+    def test_non_member_does_not_see_anchor(self, workspace, project, board, workspace_role):
+        client, _ = _client(workspace, workspace_role=workspace_role)
+
+        response = client.get(self._url(workspace, project))
+
+        assert response.json().get("anchor") is None
+        assert board.anchor not in response.content.decode()
+
+    def test_inactive_member_does_not_see_anchor(self, workspace, project, board):
+        client, _ = _client(workspace, workspace_role=20, project=project, project_active=False)
+
+        response = client.get(self._url(workspace, project))
+
+        assert response.json().get("anchor") is None
+        assert board.anchor not in response.content.decode()
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestProjectCopyListAnchor:
+    """The project shape returned by duplicate follows the same member rule."""
+
+    def test_anchor_only_for_active_members(self, workspace, project, board):
+        from plane.ext.views.project_copy import _project_list_queryset
+
+        _, member = _client(workspace, project=project)
+        _, admin = _client(workspace, workspace_role=20)
+        _, inactive = _client(workspace, project=project, project_active=False)
+
+        def anchor_for(user):
+            return _project_list_queryset(user, workspace.slug).get(pk=project.pk).anchor
+
+        assert anchor_for(member) == board.anchor
+        assert anchor_for(admin) is None
+        assert anchor_for(inactive) is None
