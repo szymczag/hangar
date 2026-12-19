@@ -15,7 +15,7 @@ import { useYjsSetup } from "../use-yjs-setup";
 
 interface TestProvider extends EventEmitter {
   document: Doc;
-  options: { onAuthenticationFailed?: () => void };
+  options: { onSynced: () => void; onAuthenticationFailed?: () => void };
   configuration: {
     websocketProvider: {
       shouldConnect: boolean;
@@ -24,7 +24,6 @@ interface TestProvider extends EventEmitter {
     };
   };
   destroy: Mock;
-  options: { onSynced: () => void };
 }
 
 const testState = vi.hoisted(() => ({ providers: [] as TestProvider[] }));
