@@ -71,6 +71,7 @@ from plane.utils.grouper import (
     issue_queryset_grouper,
 )
 from plane.utils.host import base_host
+from plane.utils.issue_delete import detach_sub_issues_not_created_by, is_project_or_workspace_admin
 from plane.utils.serializers import writable_data
 from plane.utils.issue_filters import issue_filters
 from plane.utils.order_queryset import order_issue_queryset
@@ -743,6 +744,10 @@ class IssueViewSet(BaseViewSet):
     @allow_permission([ROLE.ADMIN], creator=True, model=Issue)
     def destroy(self, request, slug, project_id, pk=None):
         issue = Issue.objects.get(workspace__slug=slug, project_id=project_id, pk=pk)
+
+        # Only admins may delete work items they did not create, through the sub-work-item cascade too
+        if not is_project_or_workspace_admin(slug, project_id, request.user.id):
+            detach_sub_issues_not_created_by(issue.id, request.user.id)
 
         issue.delete()
         # delete the issue from recent visits
