@@ -202,10 +202,9 @@ allows every origin.
 
 ## Live PDF asset egress
 
-| Value                         | Default | Constraint or effect                                                                                                   |
-| ----------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `live.pdfAssetAllowedHosts`   | `[]`    | Exact operator-trusted hostnames allowed to resolve to private address space                                           |
-| `live.shutdownTimeoutSeconds` | `50`    | 3 to 300; at least 2 s below `podDefaults.terminationGracePeriodSeconds`. See [Live shutdown](README.md#live-shutdown) |
+| Value                       | Default | Constraint or effect                                                         |
+| --------------------------- | ------- | ---------------------------------------------------------------------------- |
+| `live.pdfAssetAllowedHosts` | `[]`    | Exact operator-trusted hostnames allowed to resolve to private address space |
 
 PDF export validates all DNS answers and pins the socket to the address that was
 checked. It repeats that process for every redirect, rejects non-HTTP(S)
@@ -214,6 +213,15 @@ before rendering. An allowlisted hostname still uses DNS pinning, but its
 resolved address is intentionally permitted to be private. Use this only when a
 trusted S3-compatible service returns an internal hostname in presigned URLs.
 Public storage origins and the chart's default public endpoint require no entry.
+
+## Live shutdown
+
+| Value                         | Default | Constraint or effect                                                     |
+| ----------------------------- | ------- | ------------------------------------------------------------------------ |
+| `live.shutdownTimeoutSeconds` | `50`    | 3 to 300; at least 2 s below `podDefaults.terminationGracePeriodSeconds` |
+
+See [Live shutdown](README.md#live-shutdown) and the termination grace period
+under `podDefaults` below.
 
 ## Secret interface
 
