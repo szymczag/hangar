@@ -33,9 +33,13 @@ export const RICH_DESCRIPTION = [
   "<p>last paragraph</p>",
 ].join("");
 
-export async function signIn(context: BrowserContext, baseURL: string) {
+/**
+ * Signs in as a seeded user: `light` is a project member, `admin` the
+ * project's admin, which publishing a project requires.
+ */
+export async function signIn(context: BrowserContext, baseURL: string, user: "light" | "admin" = "light") {
   await context.addCookies([
-    { name: "session-id", value: seed.users.light.sessionCookie!, url: baseURL, httpOnly: true, sameSite: "Lax" },
+    { name: "session-id", value: seed.users[user].sessionCookie!, url: baseURL, httpOnly: true, sameSite: "Lax" },
   ]);
 }
 
