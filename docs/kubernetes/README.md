@@ -917,12 +917,11 @@ proves its email address, every session of the account ends, every personal
 API token it has is deactivated and, after a sign-in, its password is
 replaced, so integrations and CI that use a personal API token of such an
 account stop working at that moment without warning. Rotate those tokens on
-purpose. Instance administrators are exempt.
-
-<!-- PLACEHOLDER, to be replaced before the tag: the result of the
-0.9.6-rc.2 stack test, and any limitation it finds. -->
-
-From a release older than 0.9.5, including 0.9.5-rc.1, read the 0.9.5
+purpose. Instance administrators are exempt. A Compose upgrade test of a
+populated installation from 0.9.5 to 0.9.6-rc.1 passed, and so did one from
+0.9.6-rc.1 to 0.9.6-rc.2, in which the invitation, account, project
+publishing and page rules held; a deactivated personal API token was refused
+with 403. The test found no new limitation. From a release older than 0.9.5, including 0.9.5-rc.1, read the 0.9.5
 paragraph below first. Rolling back to 0.9.5 needs no schema change, no queue
 drain and no change to the values, and it does not undo what 0.9.6 did to
 accounts; [Release identity](#release-identity) describes it.

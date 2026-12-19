@@ -189,7 +189,7 @@ No other security or privacy behaviour changes.
    **Personal API tokens used by integrations or CI stop working without
    warning** the first time their owner proves the address, if that owner's
    address was not yet verified. Nothing is sent beforehand; the integration
-   simply starts getting 401. Before you upgrade, find the accounts with
+   simply starts getting 403. Before you upgrade, find the accounts with
    unverified addresses that own tokens in use and rotate those tokens on
    purpose: have the owner prove the address first, then create the new
    token. A user whose tokens were deactivated this way has to create new
@@ -320,9 +320,22 @@ and are superseded by it; do not install them, and upgrade an installation on
 either of them to `0.9.6`. `0.9.6-rc.1` does not have the invitation,
 account, project publishing and page rules above.
 
-> [!WARNING]
-> PLACEHOLDER, to be replaced before the tag: the result of the `0.9.6-rc.2`
-> stack test, and any limitation it finds, go here.
+A Compose upgrade test of a populated installation from `0.9.5` to
+`0.9.6-rc.1` passed, and so did one from `0.9.6-rc.1` to `0.9.6-rc.2`. In the
+second, every image matched the release, no migration ran, `plane.env` changed only in its
+release version, and the services came up healthy without restarts. On
+`0.9.6-rc.2`, a project member who is not an admin could not publish, change
+or unpublish a project, page updates no longer set the lock state or the
+archive date, and only the page's owner or a project admin could lock it. An
+account with an unverified address saw no invitations and could not bulk
+accept them, joined with the invitation token without being marked verified,
+and saw its invitations, without the token, once an email-code sign-in had
+verified it. With sign-up disabled, a password sign-up was refused without the
+invitation token and admitted with the invite link. The first proof of the
+address ended the earlier session, refused the old password and the
+deactivated personal API token (403), and kept the session of the sign-in
+that proved it; a password reset did the same and kept the new password. The
+test found no new limitation.
 
 The previous stable release, for upgrades and rollback, is `0.9.5`. The
 release pipeline qualifies the Compose upgrade from `0.9.5` before it
