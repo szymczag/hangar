@@ -5,7 +5,7 @@
  */
 
 import type { FormEvent, ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { observer } from "mobx-react";
 import { Link, useLocation } from "react-router";
 import { useSearchParams } from "next/navigation";
@@ -21,7 +21,7 @@ import { SitesAuthService } from "@plane/services";
 // helpers
 import type { EAuthenticationErrorCodes } from "@/helpers/authentication.helper";
 import { authErrorHandler } from "@/helpers/authentication.helper";
-import { emailFromNavigation } from "@/helpers/password-reset";
+import { clearEmailFromAddressBar, emailFromNavigation } from "@/helpers/password-reset";
 import { checkEmailValidity } from "@/helpers/string.helper";
 // hooks
 import useTimer from "@/hooks/use-timer";
@@ -40,6 +40,10 @@ export const ForgotPasswordForm = observer(function ForgotPasswordForm() {
   // address or history; an `email` query parameter is the fallback for a link
   // typed or shared by hand, and otherwise the field starts empty.
   const [email, setEmail] = useState(() => emailFromNavigation(location.state, searchParams.get("email")));
+  // Read once above; the email then leaves the address bar and this history entry.
+  useEffect(() => {
+    clearEmailFromAddressBar();
+  }, []);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<ReactNode>(undefined);
   const { timer: resendTimer, setTimer: setResendTimer } = useTimer(0);
