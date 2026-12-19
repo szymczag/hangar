@@ -19,10 +19,10 @@ from django.utils import timezone
 from django.db.models import Prefetch
 
 # Module imports
-from plane.db.models import ExporterHistory, Issue, IssueComment, IssueRelation, IssueSubscriber
+from plane.db.models import ExporterHistory, Issue, IssueComment, IssueSubscriber
 from plane.utils.db_error_redaction import loggable_error
 from plane.utils.exception_logger import log_exception
-from plane.utils.guest_visibility import visible_issues_q
+from plane.utils.guest_visibility import visible_issues_q, visible_relation_prefetches
 from plane.utils.porters.exporter import DataExporter
 from plane.utils.porters.serializers.issue import IssueExportSerializer
 
@@ -185,14 +185,8 @@ def issue_export_task(
                     "issue_comments",
                     queryset=IssueComment.objects.select_related("actor").order_by("created_at"),
                 ),
-                Prefetch(
-                    "issue_relation",
-                    queryset=IssueRelation.objects.select_related("related_issue", "related_issue__project"),
-                ),
-                Prefetch(
-                    "issue_related",
-                    queryset=IssueRelation.objects.select_related("issue", "issue__project"),
-                ),
+                # Relations can cross projects: only list related work items the exporter may view.
+                *visible_relation_prefetches(exporter_instance.initiated_by_id),
                 Prefetch(
                     "parent",
                     queryset=Issue.objects.select_related("type", "project"),

@@ -2729,13 +2729,14 @@ class IssueRelationListCreateAPIEndpoint(BaseAPIView):
         actual_relation = get_actual_relation(relation_type)
         is_reverse = relation_type in ["blocking", "start_after", "finish_after"]
 
-        # Scope to workspace to prevent cross-tenant IDOR
-        # Relations can cross projects so only workspace scope is enforced
+        # Relations can cross projects: keep the workspace's work items the caller may view and drop the rest.
         issues = list(
             Issue.issue_objects.filter(
                 workspace__slug=slug,
                 pk__in=issues,
-            ).values_list("id", flat=True)
+            )
+            .filter(pk__in=Issue.objects.filter(visible_issues_q(request.user)).values("id"))
+            .values_list("id", flat=True)
         )
 
         IssueRelation.objects.bulk_create(
