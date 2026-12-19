@@ -24,8 +24,8 @@ const unauthorized: AxiosAdapter = async (config) => {
 describe("APIService 401 handling", () => {
   const replace = vi.fn();
 
-  const setPath = (pathname: string) => {
-    vi.stubGlobal("window", { location: { pathname, replace } });
+  const setPath = (pathname: string, search = "") => {
+    vi.stubGlobal("window", { location: { pathname, search, replace } });
   };
 
   beforeEach(() => {
@@ -50,6 +50,18 @@ describe("APIService 401 handling", () => {
     await expect(new TestService().get("/users/me/", {}, { adapter: unauthorized })).rejects.toThrow();
 
     expect(replace).toHaveBeenCalledWith("/?next_path=%2Fa%26b%3Dc");
+  });
+
+  // An invite link carries its invitation id and token in the query string;
+  // an account that has not proved its address can only accept with them.
+  it("keeps the query string of the page in next_path", async () => {
+    setPath("/workspace-invitations/", "?invitation_id=i1&slug=acme&token=t1");
+
+    await expect(new TestService().get("/users/me/", {}, { adapter: unauthorized })).rejects.toThrow();
+
+    expect(replace).toHaveBeenCalledWith(
+      `/?next_path=${encodeURIComponent("/workspace-invitations/?invitation_id=i1&slug=acme&token=t1")}`
+    );
   });
 
   // The entry page fetches the current user on mount. Redirecting it to

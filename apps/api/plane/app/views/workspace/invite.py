@@ -32,6 +32,7 @@ from plane.authentication.utils.sso_domain_policy import (
     invitation_policy_snapshot,
     invitation_rejection_reason,
 )
+from plane.authentication.utils.workspace_project_join import can_claim_invites_by_email
 from plane.bgtasks.workspace_invitation_task import workspace_invitation
 from plane.db.models import Profile, Workspace, WorkspaceMember, WorkspaceMemberInvite
 from plane.utils.cache import invalidate_cache, invalidate_cache_directly
@@ -233,7 +234,7 @@ class WorkspaceJoinEndpoint(BaseAPIView):
                 workspace__slug=slug,
             )
             token = str(request.data.get("token", ""))
-            if not token or not hmac.compare_digest(workspace_invite.token, token):
+            if not token or not hmac.compare_digest(workspace_invite.token.encode(), token.encode()):
                 return Response(
                     {"error": "You do not have permission to join the workspace"},
                     status=status.HTTP_403_FORBIDDEN,
@@ -315,12 +316,23 @@ class UserWorkspaceInvitationsViewSet(BaseViewSet):
         # Self-service route with no `slug`, so the role decorators do not
         # apply. Authorization is the `email=request.user.email` filter in
         # get_queryset() above, as for create() below: callers see only
-        # invitations addressed to their own email.
-        return super().list(request)
+        # invitations addressed to their own email. Neither action asks for
+        # the emailed invite token, so both require a verified email, and the
+        # list never returns the token.
+        if not can_claim_invites_by_email(request.user):
+            return Response([], status=status.HTTP_200_OK)
+        serializer = WorkSpaceMemberInvitePublicSerializer(self.get_queryset(), many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
     @invalidate_cache(path="/api/workspaces/", user=False)
     @invalidate_cache(path="/api/users/me/workspaces/", multiple=True)
     def create(self, request):
+        if not can_claim_invites_by_email(request.user):
+            return Response(
+                {"error": "Verify your email to accept workspace invitations"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         invitations = request.data.get("invitations", [])
         if not invitations:
             return Response({"error": "Invitations are required"}, status=status.HTTP_400_BAD_REQUEST)

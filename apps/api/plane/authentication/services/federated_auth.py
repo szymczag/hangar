@@ -182,6 +182,13 @@ def authenticate_external_identity(adapter) -> FederatedAuthenticationResult:
             if user.is_bot:
                 raise _auth_error("BOT_USER_LOGIN_FORBIDDEN", email)
 
+            if not user.is_email_verified and user.email.casefold() == email.casefold():
+                # The provider vouched for this address (email_verified is
+                # required above), so it proves the account's email before the
+                # callback applies the invitations addressed to it.
+                user.is_email_verified = True
+                user.save(update_fields=["is_email_verified", "updated_at"])
+
             adapter.save_user_data(user)
 
             if adapter.token_data:

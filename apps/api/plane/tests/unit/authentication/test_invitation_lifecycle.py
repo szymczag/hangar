@@ -44,7 +44,8 @@ def test_only_pending_unexpired_invite_authorizes_signup():
 @pytest.mark.django_db(transaction=True)
 def test_accepted_invite_is_consumed_transactionally(mocker):
     mocker.patch("plane.authentication.utils.workspace_project_join.invalidate_cache_directly")
-    user = UserFactory(email="invitee@hangar.test")
+    # Accepted invitations are applied at sign-in only for a verified email.
+    user = UserFactory(email="invitee@hangar.test", is_email_verified=True)
     workspace = WorkspaceFactory()
     invite = create_invite(
         workspace,
@@ -62,7 +63,7 @@ def test_accepted_invite_is_consumed_transactionally(mocker):
 
 @pytest.mark.django_db(transaction=True)
 def test_expired_accepted_invite_grants_no_membership():
-    user = UserFactory(email="expired@hangar.test")
+    user = UserFactory(email="expired@hangar.test", is_email_verified=True)
     workspace = WorkspaceFactory()
     invite = create_invite(
         workspace,

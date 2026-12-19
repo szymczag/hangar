@@ -175,6 +175,8 @@ class ResetPasswordEndpoint(View):
             # set_password also hashes the password that the user will get
             user.set_password(password)
             user.is_password_autoset = False
+            # The reset link is only mailed to the account's address
+            user.is_email_verified = True
             user.save()
 
             url = urljoin(

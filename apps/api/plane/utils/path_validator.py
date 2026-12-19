@@ -179,7 +179,9 @@ def get_safe_redirect_url(base_url: str, next_path: str = "", params: dict = {})
 
     # Add the next path to the parameters
     if validated_path:
-        query_parts.append(f"next_path={validated_path}")
+        # Encoded, so a next_path with its own query string (an invite link
+        # and its token) stays one value and adds no parameters of its own.
+        query_parts.append(urlencode({"next_path": validated_path}))
 
     # Add additional parameters
     if params:
