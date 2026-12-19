@@ -3,10 +3,12 @@
 # See the LICENSE file for details.
 
 # Python imports
+import hmac
 import logging
 import os
 import uuid
 from io import BytesIO
+from urllib.parse import parse_qs, urlparse
 
 from billiard.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
@@ -153,10 +155,21 @@ class Adapter:
 
         from django.db import connection
 
-        invitation = active_signup_invitations(
+        invitations = active_signup_invitations(
             email,
             for_update=connection.in_atomic_block,
-        ).first()
+        )
+        if self._sign_in_proves_mailbox():
+            invitation = invitations.first()
+        else:
+            # A password sign-up does not prove the address, so with sign up
+            # disabled it must carry the token of an invitation to that address.
+            # The invite link reaches the sign-up form as next_path.
+            token = self._invite_token_from_next_path()
+            invitation = next(
+                (invite for invite in invitations if token and hmac.compare_digest(str(invite.token), token)),
+                None,
+            )
         if invitation is None:
             self.logger.warning("Sign up is disabled and invite is not present")
             # Raise exception
@@ -167,6 +180,19 @@ class Adapter:
             )
 
         return invitation
+
+    def _sign_in_proves_mailbox(self):
+        """Whether this sign-in shows control of the account's mailbox.
+
+        A magic code is mailed to the address, and every OAuth, OIDC and SAML
+        provider here only hands over an address it reports as verified; all of
+        them set no usable password. A password proves nothing about the address.
+        """
+        return bool((self.user_data or {}).get("user", {}).get("is_password_autoset"))
+
+    def _invite_token_from_next_path(self):
+        next_path = self.request.POST.get("next_path") or ""
+        return parse_qs(urlparse(str(next_path)).query).get("token", [""])[0]
 
     def get_avatar_download_headers(self):
         return {}
@@ -497,6 +523,12 @@ class Adapter:
 
             # Create profile
             Profile.objects.create(user=user)
+
+        elif self._sign_in_proves_mailbox() and not user.is_email_verified:
+            # A magic code or OAuth sign-in proves the address, before the
+            # callback applies the invitations addressed to it.
+            user.is_email_verified = True
+            user.save(update_fields=["is_email_verified", "updated_at"])
 
         # Check if IDP sync is enabled and user is not signing up
         if self.check_sync_enabled() and not is_signup:

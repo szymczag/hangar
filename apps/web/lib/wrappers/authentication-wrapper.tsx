@@ -109,7 +109,11 @@ export const AuthenticationWrapper = observer(function AuthenticationWrapper(pro
 
     if (pageType === EPageTypes.NON_AUTHENTICATED) {
       if (!currentUser?.id) return null;
-      return currentUserProfile?.id && isUserOnboard ? getWorkspaceRedirectionUrl() : "/onboarding";
+      if (currentUserProfile?.id && isUserOnboard) return getWorkspaceRedirectionUrl();
+      // A new account still follows next_path: an invite link is a public page,
+      // and accepting the invitation there with its token is what gives the
+      // account a workspace. Private pages send it on to /onboarding.
+      return nextPath && isValidURL(nextPath) ? nextPath : "/onboarding";
     }
 
     if (pageType === EPageTypes.ONBOARDING) {

@@ -336,6 +336,41 @@ The public API (`/api/v1/workspaces/<slug>/invitations/`) was already
 admin-only (`WorkspaceOwnerPermission`) and is not widened by the setting.
 `test_workspace_invite_access_app.py` pins the matrix above.
 
+### Claiming an invitation
+
+An invitation is claimed by its invitee, and the claim needs proof of the invited
+address: a verified email on the account, or the token from the invitation email.
+
+| Path                                                                              | Proof required                                                   |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `/api/workspaces/<slug>/invitations/<id>/join/` (the emailed link)                | the invitation token; the account email must match               |
+| `/api/users/me/workspaces/invitations/` list and bulk accept                      | a verified email; otherwise an empty list and `403`              |
+| `/api/workspaces/<slug>/projects/<project_id>/join/<id>/` (the emailed link)      | the invitation token; the account email must match               |
+| `/api/users/me/workspaces/<slug>/projects/invitations/` list                      | refused (`405`); the self-service list never returns invitations |
+| accepted invitations applied at sign-in (`process_workspace_project_invitations`) | a verified email                                                 |
+
+The self-service list never returns the token or the invite link. Accepting with
+the token does not verify the account: it proves one invitation, not the email.
+
+`is_email_verified` is set where control of the mailbox is shown: an account
+created by a magic code or a provider, a magic-code or GitHub, GitLab or Gitea
+sign-in of an existing account, a Google, OIDC or SAML sign-in whose asserted
+(and required verified) email equals the account email, a completed password
+reset, and a confirmed email change. A password sign-in or sign-up never sets it.
+Identity providers are trusted for the address because every provider here only
+hands over an address it reports as verified; SAML assertions are trusted as the
+operator configured the identity provider. Auto-join (`SSO_AUTO_JOIN_WORKSPACES`)
+does not use invitations and needs no email proof: it requires a domain pinned to
+the provider that signed the user in.
+
+With `ENABLE_SIGNUP=0`, only an invitee signs up. A magic-code or provider sign-up
+needs an active invitation for the address. A password sign-up must also carry
+that invitation's token in `next_path`, which the invite link brings to the form.
+The web application keeps the invite link (query string included) through the
+sign-in redirect, the sign-in and sign-up screens and the provider start URLs, and
+`get_safe_redirect_url` encodes `next_path` so the link returns as one value.
+`test_invitation_email_proof_app.py` pins these rules.
+
 ## What the instance tells a visitor without a session
 
 `/api/instances/` is `AllowAny` because every sign-in page reads it before anyone

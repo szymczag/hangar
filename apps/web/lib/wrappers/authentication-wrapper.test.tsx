@@ -185,6 +185,24 @@ describe("signed-in visitor on the sign-in page", () => {
     expect(state.calls).toEqual([{ method: "replace", to: "/onboarding" }]);
   });
 
+  // A new account that came from an invite link accepts it there, with the
+  // token from the link, before onboarding.
+  it("follows a same-origin next_path, query included, when not yet onboarded", () => {
+    state.profile = { id: "p1", is_onboarded: false };
+    state.nextPath = "/workspace-invitations/?invitation_id=i1&slug=acme&token=t1";
+    renderClient(page(EPageTypes.NON_AUTHENTICATED));
+    expect(state.calls).toEqual([
+      { method: "replace", to: "/workspace-invitations/?invitation_id=i1&slug=acme&token=t1" },
+    ]);
+  });
+
+  it("goes to onboarding instead of an off-site next_path when not yet onboarded", () => {
+    state.profile = { id: "p1", is_onboarded: false };
+    state.nextPath = "//example.com/workspace-invitations/";
+    renderClient(page(EPageTypes.NON_AUTHENTICATED));
+    expect(state.calls).toEqual([{ method: "replace", to: "/onboarding" }]);
+  });
+
   it("sees the page it opened when signed out", () => {
     state.user = undefined;
     state.profile = undefined;

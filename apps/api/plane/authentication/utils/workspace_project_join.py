@@ -17,6 +17,16 @@ from plane.utils.cache import invalidate_cache_directly
 from plane.authentication.services.invitations import accepted_membership_invitations
 
 
+def can_claim_invites_by_email(user):
+    """Whether the invitations addressed to the user's email may be claimed without the emailed token.
+
+    Only a verified email may. The invitation token proves the invitee received
+    the invitation email; an account whose address was never proved has to
+    present it, through the link in that email.
+    """
+    return bool(user.is_email_verified)
+
+
 def _process_workspace_project_invitations(user):
     """This function takes in User and adds him to all workspace and projects that the user has accepted invited of"""
 
@@ -83,6 +93,9 @@ def _process_workspace_project_invitations(user):
 
 def process_workspace_project_invitations(user):
     """Consume accepted workspace/project invitations in one transaction."""
+    # Applied on sign-in without the emailed token, so only for a verified email.
+    if not can_claim_invites_by_email(user):
+        return
     with transaction.atomic():
         _process_workspace_project_invitations(user)
 
