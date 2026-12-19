@@ -18,6 +18,7 @@ import { LogoSpinner } from "@/components/common/logo-spinner";
 import { WORKSPACE_INVITATION } from "@plane/constants";
 // helpers
 import { EPageTypes } from "@/helpers/authentication.helper";
+import { getInvitationPathParams } from "@/helpers/workspace-invitation";
 // hooks
 import { useUser } from "@/hooks/store/user";
 import { useAppRouter } from "@/hooks/use-app-router";
@@ -38,29 +39,29 @@ function WorkspaceInvitationPage() {
   const router = useAppRouter();
   // query params
   const searchParams = useSearchParams();
-  const invitation_id = searchParams.get("invitation_id");
-  const slug = searchParams.get("slug");
+  // both go into API request paths: only a workspace slug and a UUID are used
+  const invitationParams = getInvitationPathParams(searchParams.get("slug"), searchParams.get("invitation_id"));
   const token = searchParams.get("token");
   // store hooks
   const { data: currentUser } = useUser();
 
   const { data: invitationDetail, error } = useSWR(
-    invitation_id && slug && WORKSPACE_INVITATION(invitation_id.toString()),
-    invitation_id && slug
-      ? () => workspaceService.getWorkspaceInvitation(slug.toString(), invitation_id.toString())
+    invitationParams && WORKSPACE_INVITATION(invitationParams.invitationId),
+    invitationParams
+      ? () => workspaceService.getWorkspaceInvitation(invitationParams.slug, invitationParams.invitationId)
       : null
   );
 
   const handleAccept = () => {
-    if (!invitationDetail) return;
+    if (!invitationDetail || !invitationParams) return;
     workspaceService
-      .joinWorkspace(invitationDetail.workspace.slug, invitationDetail.id, {
+      .joinWorkspace(invitationParams.slug, invitationParams.invitationId, {
         accepted: true,
         token: token,
       })
       .then(() => {
         if (invitationDetail.email === currentUser?.email) {
-          router.push(`/${invitationDetail.workspace.slug}`);
+          router.push(`/${invitationParams.slug}`);
         } else {
           router.push("/");
         }
@@ -70,9 +71,9 @@ function WorkspaceInvitationPage() {
   };
 
   const handleReject = () => {
-    if (!invitationDetail || !token) return;
+    if (!invitationDetail || !token || !invitationParams) return;
     void workspaceService
-      .joinWorkspace(invitationDetail.workspace.slug, invitationDetail.id, {
+      .joinWorkspace(invitationParams.slug, invitationParams.invitationId, {
         accepted: false,
         token: token,
       })
@@ -106,7 +107,7 @@ function WorkspaceInvitationPage() {
               ]}
             />
           )
-        ) : error || invitationDetail?.responded_at ? (
+        ) : error || invitationDetail?.responded_at || !invitationParams ? (
           invitationDetail?.accepted ? (
             <EmptyStateDetailed
               align="center"

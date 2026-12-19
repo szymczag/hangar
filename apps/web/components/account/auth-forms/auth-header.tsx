@@ -14,6 +14,7 @@ import { getFileURL } from "@plane/utils";
 import { LogoSpinner } from "@/components/common/logo-spinner";
 // helpers
 import { EAuthModes, EAuthSteps } from "@/helpers/authentication.helper";
+import { getInvitationPathParams } from "@/helpers/workspace-invitation";
 // hooks
 import { useInstance } from "@/hooks/store/use-instance";
 // services
@@ -69,9 +70,12 @@ export const AuthHeader = observer(function AuthHeader(props: TAuthHeader) {
     ? { sign_in_header: config.sign_in_header, sign_in_subheader: config.sign_in_subheader }
     : undefined;
 
+  // both go into an API request path: only a workspace slug and a UUID are used
+  const invitationParams = getInvitationPathParams(workspaceSlug, invitationId);
   const { data: invitation, isLoading } = useSWR(
-    workspaceSlug && invitationId ? `WORKSPACE_INVITATION_${workspaceSlug}_${invitationId}` : null,
-    async () => workspaceSlug && invitationId && workSpaceService.getWorkspaceInvitation(workspaceSlug, invitationId),
+    invitationParams ? `WORKSPACE_INVITATION_${invitationParams.slug}_${invitationParams.invitationId}` : null,
+    async () =>
+      invitationParams && workSpaceService.getWorkspaceInvitation(invitationParams.slug, invitationParams.invitationId),
     {
       revalidateOnFocus: false,
       shouldRetryOnError: false,

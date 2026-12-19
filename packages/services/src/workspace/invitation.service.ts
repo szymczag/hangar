@@ -68,7 +68,10 @@ export class WorkspaceInvitationService extends APIService {
    * @returns
    */
   async update(workspaceSlug: string, invitationId: string, data: Partial<IWorkspaceMember>): Promise<any> {
-    return this.patch(`/api/workspaces/${workspaceSlug}/invitations/${invitationId}/`, data)
+    return this.patch(
+      `/api/workspaces/${encodeURIComponent(workspaceSlug)}/invitations/${encodeURIComponent(invitationId)}/`,
+      data
+    )
       .then((response) => response?.data)
       .catch((error) => {
         throw error?.response?.data;
@@ -82,7 +85,9 @@ export class WorkspaceInvitationService extends APIService {
    * @returns
    */
   async destroy(workspaceSlug: string, invitationId: string): Promise<any> {
-    return this.delete(`/api/workspaces/${workspaceSlug}/invitations/${invitationId}/`)
+    return this.delete(
+      `/api/workspaces/${encodeURIComponent(workspaceSlug)}/invitations/${encodeURIComponent(invitationId)}/`
+    )
       .then((response) => response?.data)
       .catch((error) => {
         throw error?.response?.data;
@@ -98,9 +103,13 @@ export class WorkspaceInvitationService extends APIService {
    * @throws {Error} If the API request fails
    */
   async join(workspaceSlug: string, invitationId: string, data: any): Promise<any> {
-    return this.post(`/api/workspaces/${workspaceSlug}/invitations/${invitationId}/join/`, data, {
-      headers: {},
-    })
+    return this.post(
+      `/api/workspaces/${encodeURIComponent(workspaceSlug)}/invitations/${encodeURIComponent(invitationId)}/join/`,
+      data,
+      {
+        headers: {},
+      }
+    )
       .then((response) => response?.data)
       .catch((error) => {
         throw error?.response?.data;
