@@ -8,8 +8,9 @@ Anyone can sign up with a password for an address they do not own. Until the
 address is proven, whatever access the account has -- its password, its
 sessions, its API tokens -- may belong to someone else. When the mailbox is
 proven for the first time (``is_email_verified`` going from false to true), that
-access ends, and only then is the account marked verified, so a cleanup that
-fails runs again on the next proof.
+access ends and the account is marked verified in one transaction, holding the
+account's row: a cleanup that fails leaves the account unverified, so it runs
+again on the next proof, and two proofs at once do the work once.
 
 Instance administrators are exempt: the administrator created at setup signs in
 with the password chosen there and has never proven the address.
@@ -17,13 +18,15 @@ with the password chosen there and has never proven the address.
 
 import uuid
 
-from plane.db.models import APIToken
+from django.db import transaction
+
+from plane.db.models import APIToken, User
 from plane.ext.auth.sessions import end_user_sessions
 from plane.license.models import InstanceAdmin
 
 
 def end_unverified_access(user):
-    """End every session and API token of the account. Call after its new password is saved."""
+    """End every session and API token of the account."""
     end_user_sessions(user)
     APIToken.objects.filter(user=user, is_active=True).update(is_active=False)
 
@@ -38,16 +41,19 @@ def prove_mailbox(user, *, rotate_password):
     """
     if user.is_email_verified:
         return
-    fields = ["is_email_verified", "updated_at"]
-    if not InstanceAdmin.objects.filter(user=user).exists():
-        if rotate_password:
-            # Saved on its own first, so the old password cannot open a session
-            # after the sessions are ended.
-            user.set_password(uuid.uuid4().hex)
-            user.save(update_fields=["password", "updated_at"])
-            # The account now signs in by mailbox; set-password lets the owner choose one.
-            user.is_password_autoset = True
-            fields.append("is_password_autoset")
-        end_unverified_access(user)
-    user.is_email_verified = True
-    user.save(update_fields=fields)
+    with transaction.atomic():
+        account = User.objects.select_for_update().get(pk=user.pk)
+        if not account.is_email_verified:
+            fields = ["is_email_verified", "updated_at"]
+            if not InstanceAdmin.objects.filter(user=account).exists():
+                if rotate_password:
+                    # The account now signs in by mailbox; set-password lets the owner choose one.
+                    account.set_password(uuid.uuid4().hex)
+                    account.is_password_autoset = True
+                    fields += ["password", "is_password_autoset"]
+                end_unverified_access(account)
+            account.is_email_verified = True
+            account.save(update_fields=fields)
+    # The caller goes on with its own copy of the account; it must not save the old values back.
+    for field in ("password", "is_password_autoset", "is_email_verified", "updated_at"):
+        setattr(user, field, getattr(account, field))

@@ -370,17 +370,21 @@ made by someone who does not own the address (`plane/authentication/utils/accoun
 A magic-code, GitHub, GitLab, Gitea or federated proof replaces the password with
 an unusable random one (the owner chooses a new one through set-password); a
 reset keeps the password just chosen. Either way every session of the account
-ends and its API tokens are deactivated (they are listed as inactive), and only
-then is the account marked verified, so a cleanup that fails runs again on the
-next proof. The proving sign-in's own session is created afterwards and stays.
-Instance administrators are exempt: the administrator created at setup signs in
-with the password chosen there. A confirmed email change ends every session of
-the account, in the same transaction as the new address.
+ends and its API tokens are deactivated (they are listed as inactive). All of
+this and the verified mark are one transaction holding the account's row, so a
+cleanup that fails leaves the account unverified and runs again on the next
+proof; a profile update writes only the fields it changes, so a request that
+read the account before the proof cannot write the old password back. The
+proving sign-in's own session is created afterwards and stays. Instance
+administrators are exempt: the administrator created at setup signs in with the
+password chosen there. For that reason an account is promoted to instance
+administrator only once its address is verified. A confirmed email change ends
+every session of the account, in the same transaction as the new address.
 
 Every comparison of a presented secret with a stored one (invitation tokens, OAuth
 state, the SAML correlation cookie) goes through `plane.utils.constant_time.secret_equals`,
 which compares UTF-8 bytes, so a value that is not ASCII is refused rather than
-raising.
+raising. An empty value never matches.
 
 With `ENABLE_SIGNUP=0`, only an invitee signs up. A magic-code or provider sign-up
 needs an active invitation for the address. A password sign-up must also carry

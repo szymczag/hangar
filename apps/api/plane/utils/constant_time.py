@@ -8,7 +8,8 @@
 or cookie a client sends with any other character answered 500 instead of being
 refused. Both sides are compared as UTF-8 bytes; a lone surrogate (valid JSON,
 not encodable as UTF-8) is carried through with ``surrogatepass`` and simply
-does not match. Anything that is not a string never matches.
+does not match. Anything that is not a string, and an empty string on either
+side, never matches.
 """
 
 import hmac
@@ -16,6 +17,8 @@ import hmac
 
 def secret_equals(presented, expected) -> bool:
     if not isinstance(presented, str) or not isinstance(expected, str):
+        return False
+    if not presented or not expected:
         return False
     return hmac.compare_digest(
         presented.encode("utf-8", "surrogatepass"),

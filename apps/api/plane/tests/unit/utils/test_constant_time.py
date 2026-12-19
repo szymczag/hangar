@@ -24,6 +24,12 @@ def test_the_secret_matches():
 
 
 @pytest.mark.unit
+def test_an_empty_secret_matches_nothing():
+    assert secret_equals("", "") is False
+    assert secret_equals("token", "") is False
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize("state", ["st\u00e4te", "\ud800"])
 def test_an_oauth_state_that_is_not_ascii_is_refused(state):
     request = RequestFactory().get("/")
