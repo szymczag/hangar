@@ -230,7 +230,11 @@ acted on the board in public:
   "is this user assigned here?" for every id a visitor tries.
 - No payload carries `created_by` or `updated_by`: on the board settings that is
   whoever published it, on a comment possibly an admin who edited it.
-- The intake a signed-in visitor can read carries no assignees.
+- A signed-in visitor reads back only the intake items they submitted, and only
+  through the board's own intake (any other intake is 404). Those items carry no
+  assignees.
+- Comments and their reactions are listed only on a work item the board shows
+  (not draft, archived or triage), and only such a comment takes a new reaction.
 - The vote and reaction lists of a work item (`issues/<id>/votes/` and
   `issues/<id>/reactions/`, signed in) answer only for a work item the board
   shows and only while that feature is on, with the same public actor. A work
