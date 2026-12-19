@@ -12,7 +12,7 @@ from rest_framework.permissions import AllowAny
 
 # Module imports
 from .base import BaseAPIView
-from plane.db.models import Project, DeployBoard
+from plane.db.models import Project, DeployBoard, ProjectMember
 from plane.space.serializer.public import PublicDeployBoardSerializer
 
 
@@ -66,7 +66,9 @@ class WorkspaceProjectDeployBoardEndpoint(BaseAPIView):
 
 
 class WorkspaceProjectAnchorEndpoint(BaseAPIView):
-    permission_classes = [AllowAny]
+    # The anchor is the board's share link: only an active member of the project
+    # may look it up by project id. Without a session the request is refused
+    # (401); anyone else gets the same 404 as for a project that is not published.
 
     def get(self, request, slug, project_id):
         project_deploy_board = DeployBoard.objects.get(
@@ -75,6 +77,9 @@ class WorkspaceProjectAnchorEndpoint(BaseAPIView):
             entity_identifier=project_id,
             entity_name="project",
             is_disabled=False,
+            project_id__in=ProjectMember.objects.filter(
+                member=request.user, workspace__slug=slug, is_active=True
+            ).values("project_id"),
         )
         # Fork (see FORK.md, S30): without the audit users who published the board.
         serializer = PublicDeployBoardSerializer(project_deploy_board)
