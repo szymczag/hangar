@@ -167,11 +167,12 @@ No other security or privacy behaviour changes.
    the invitation email, or verify the address first by signing in with an
    email code or resetting the password. After that the invitations appear as
    before. Verifying is the first proof that the second upgrade note describes:
-   it deactivates the account's personal API tokens and, after a sign-in,
-   replaces its password. Accounts created with an email code, Google, GitHub,
-   GitLab, Gitea, OIDC or SAML are already verified. On an instance with
-   sign-up disabled, a password sign-up now has to come from the invitation
-   link. No data migration runs, and no existing account is marked verified.
+   except for instance administrators, it deactivates the account's personal
+   API tokens and, after a sign-in, replaces its password. Accounts created
+   with an email code, Google, GitHub, GitLab, Gitea, OIDC or SAML are already
+   verified. On an instance with sign-up disabled, a password sign-up now has
+   to come from the invitation link. No data migration runs, and no existing
+   account is marked verified.
 2. **The first proof of an email address ends earlier access to the
    account.** The first time an account proves its email address, by
    signing in with an email code, with GitHub, GitLab, Gitea, Google, OIDC or
@@ -213,10 +214,10 @@ No other security or privacy behaviour changes.
    invitation email instead.
 
 No migration. This release adds no database or license migration compared
-with `0.9.5`, and the migrations lockfile is unchanged, so the
-upgrade needs no downtime for the schema. It adds no background task and
-changes no task's arguments, so the workers need not be stopped before the
-API, and the queue need not be drained before a rollback to `0.9.5`.
+with `0.9.5`, and the migrations lockfile is unchanged, so the upgrade needs
+no downtime for the schema. It adds no background task and changes no task's
+arguments, so the workers need not be stopped before the API, and the queue
+need not be drained before a rollback to `0.9.5`.
 
 No setting changes. The upgrade adds nothing to `plane.env`, and the Compose
 and Swarm deployment contract is that of `0.9.5`: the services,
@@ -251,17 +252,17 @@ application code, compared with `0.9.5`:
 - the `proxy` code is unchanged;
 - the all-in-one image bundles all of these.
 
-Upgrade from `0.9.5`, after reading the upgrade notes above.
-The installers pick `0.9.6` on their own as the latest stable release, but the
-`0.9.5` script refuses a newer release than its own, so on Compose and Swarm:
+Upgrade from `0.9.5`, after reading the upgrade notes above. The installers
+pick `0.9.6` on their own as the latest stable release, but the `0.9.5`
+script refuses a newer release than its own, so on Compose and Swarm:
 
 1. Let the script replace itself: `./setup.sh update-script`. It downloads the
    script of the latest stable release, `0.9.6`, verifies it and changes
    nothing if a check fails. It checks the Cosign signature of `SHA256SUMS`
-   only when `cosign` is installed; without it, it prints a `WARNING` and compares the script only with the
-   `SHA256SUMS` downloaded beside it. Add `HANGAR_REQUIRE_SIGNATURE=1` to make
-   the signature check mandatory: without Cosign the command then refuses and
-   leaves the old script in place.
+   only when `cosign` is installed; without it, it prints a `WARNING` and
+   compares the script only with the `SHA256SUMS` downloaded beside it. Add
+   `HANGAR_REQUIRE_SIGNATURE=1` to make the signature check mandatory: without
+   Cosign the command then refuses and leaves the old script in place.
 2. On Compose, back up before you upgrade: run `./setup.sh backup` while the
    services are running and keep `plane-app/plane.env` with it
    (`install -m 600 plane-app/plane.env plane-app/backup/<folder>/plane.env`).
@@ -291,10 +292,10 @@ or on Kubernetes run `helm upgrade` with `--version 0.9.6`; the values need no
 change, and the workers need not be stopped first. Upgrading from a release
 older than `0.9.5`, including `0.9.5-rc.1`, also brings what the
 [`0.9.5` notes](hangar-v0.9.5.md) and the releases before it describe; read
-them first. In particular, an upgrade from
-`0.9.3` or earlier must check every rate setting against the first upgrade
-note of `0.9.4`, and an upgrade from `0.8.0` or earlier stops the workers
-before the API, as the [`0.9.0` notes](hangar-v0.9.0.md) describe.
+them first. In particular, an upgrade from `0.9.3` or earlier must check
+every rate setting against the first upgrade note of `0.9.4`, and an upgrade
+from `0.8.0` or earlier stops the workers before the API, as the
+[`0.9.0` notes](hangar-v0.9.0.md) describe.
 
 If you run `0.9.6-rc.2`, nothing changes but the version: `0.9.6` is built
 from the `0.9.6-rc.2` source with its own release notes, and no application
@@ -404,6 +405,6 @@ Rolling back brings back:
 
 Rolling back further, to `0.9.4`, works as the
 [`0.9.5` notes](hangar-v0.9.5.md#known-limitations-and-rollback) describe.
-Rolling back to `0.9.6-rc.2`, `0.9.6-rc.1`, `0.9.5-rc.1`, `0.9.4-rc.2`, `0.9.4-rc.1`,
-`0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1` or `0.9.0-rc.2` is not
-supported, because they are superseded.
+Rolling back to `0.9.6-rc.2`, `0.9.6-rc.1`, `0.9.5-rc.1`, `0.9.4-rc.2`,
+`0.9.4-rc.1`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1` or
+`0.9.0-rc.2` is not supported, because they are superseded.

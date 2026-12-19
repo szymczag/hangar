@@ -957,10 +957,10 @@ instance administrator through the API needs a verified email address, and a
 confirmed email change ends every session. The `live`, `space`, `admin` and
 `proxy` code is that of 0.9.6-rc.1. From 0.9.5, the upgrade also brings what
 the 0.9.6-rc.1 paragraph below describes. The [0.9.6 release
-notes](../releases/hangar-v0.9.6.md) list the upgrade notes as released. Rolling back
-to 0.9.5 needs no schema change, no queue drain and no change to the values;
-[Release identity](#release-identity) describes it. 0.9.6-rc.1 is not a
-rollback target.
+notes](../releases/hangar-v0.9.6.md) list the upgrade notes as released.
+Rolling back to 0.9.5 needs no schema change, no queue drain and no change to
+the values; [Release identity](#release-identity) describes it. 0.9.6-rc.1 is
+not a rollback target.
 
 Release 0.9.6-rc.1 adds no database or license migration compared with
 0.9.5, and no background task. Its chart's templates, schema, values and
