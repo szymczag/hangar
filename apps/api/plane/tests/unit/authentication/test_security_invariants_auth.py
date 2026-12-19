@@ -24,7 +24,7 @@ from rest_framework.test import APIClient
 
 from plane.authentication import rate_limit
 from plane.authentication.session import CsrfEnforcedSessionAuthentication
-from plane.authentication.utils import oauth_transaction
+from plane.utils import constant_time
 from plane.authentication.utils.oauth_transaction import (
     OAUTH_TRANSACTION_TTL,
     consume_oauth_transaction,
@@ -136,9 +136,9 @@ class TestOAuthTransaction:
     def test_state_is_compared_in_constant_time(self):
         request = _request()
         state = start_oauth_transaction(request, "provider_app", host="h", next_path="/")
-        with patch.object(oauth_transaction.hmac, "compare_digest", wraps=oauth_transaction.hmac.compare_digest) as spy:
+        with patch.object(constant_time.hmac, "compare_digest", wraps=constant_time.hmac.compare_digest) as spy:
             assert consume_oauth_transaction(request, "provider_app", state)[1] is True
-        spy.assert_called_once_with(state, state)
+        spy.assert_called_once_with(state.encode(), state.encode())
 
     def test_a_state_issued_for_one_provider_does_not_complete_another(self):
         request = _request()

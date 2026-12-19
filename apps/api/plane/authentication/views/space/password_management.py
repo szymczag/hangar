@@ -26,6 +26,7 @@ from plane.license.models import Instance
 from plane.db.models import User
 from plane.license.utils.instance_value import get_configuration_value
 from plane.mailer.configuration import is_email_delivery_configured
+from plane.authentication.utils.account_claim import prove_mailbox
 from plane.authentication.utils.password import is_password_strong
 from plane.authentication.adapter.error import (
     AuthenticationException,
@@ -171,9 +172,12 @@ class ResetPasswordSpaceEndpoint(View):
             # set_password also hashes the password that the user will get
             user.set_password(password)
             user.is_password_autoset = False
-            # The reset link is only mailed to the account's address
-            user.is_email_verified = True
+            # Saved before ending access, so the old password cannot open a
+            # session that outlives it.
             user.save()
+            # The reset link is only mailed to the account's address: a first
+            # proof ends the sessions and API tokens that came before it.
+            prove_mailbox(user, rotate_password=False)
 
             # Fork (see FORK.md): back to space's sign-in, which says the password was reset.
             return HttpResponseRedirect(space_sign_in_after_reset(request))

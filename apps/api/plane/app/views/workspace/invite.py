@@ -4,7 +4,6 @@
 
 # Python imports
 from datetime import datetime, timedelta
-import hmac
 
 import jwt
 
@@ -21,6 +20,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 # Module imports
+from plane.utils.constant_time import secret_equals
 from plane.app.permissions.workspace_invite import ADMIN, WorkspaceInvitePermission
 from plane.app.serializers import (
     WorkSpaceMemberInviteSerializer,
@@ -234,7 +234,7 @@ class WorkspaceJoinEndpoint(BaseAPIView):
                 workspace__slug=slug,
             )
             token = str(request.data.get("token", ""))
-            if not token or not hmac.compare_digest(workspace_invite.token.encode(), token.encode()):
+            if not token or not secret_equals(token, workspace_invite.token):
                 return Response(
                     {"error": "You do not have permission to join the workspace"},
                     status=status.HTTP_403_FORBIDDEN,

@@ -9,6 +9,7 @@ import logging
 import secrets
 
 # Django imports
+from django.db import transaction
 from django.db.models import Case, Count, IntegerField, Q, When
 from django.contrib.auth import logout
 from django.utils import timezone
@@ -33,6 +34,7 @@ from plane.app.serializers import (
     UserSerializer,
 )
 from plane.app.views.base import BaseAPIView, BaseViewSet
+from plane.ext.auth.sessions import end_user_sessions
 from plane.db.models import (
     Account,
     IssueActivity,
@@ -279,7 +281,11 @@ class UserEndpoint(BaseViewSet):
         user.email = new_email
         # The new address was confirmed with the code mailed to it
         user.is_email_verified = True
-        user.save()
+        # The change ends every session of the account, saved together with the
+        # new address so no session outlives it.
+        with transaction.atomic():
+            user.save()
+            end_user_sessions(user)
 
         # delete the cache
         cache.delete(cache_key)

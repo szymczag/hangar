@@ -9,6 +9,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from plane.authentication.adapter.error import AUTHENTICATION_ERROR_CODES, AuthenticationException
+from plane.authentication.utils.account_claim import prove_mailbox
 from plane.authentication.utils.account_state import is_deactivated
 from plane.db.models import Account, FederatedIdentity, Profile, User
 from plane.db.models.federated_identity import federated_binding_key
@@ -185,9 +186,9 @@ def authenticate_external_identity(adapter) -> FederatedAuthenticationResult:
             if not user.is_email_verified and user.email.casefold() == email.casefold():
                 # The provider vouched for this address (email_verified is
                 # required above), so it proves the account's email before the
-                # callback applies the invitations addressed to it.
-                user.is_email_verified = True
-                user.save(update_fields=["is_email_verified", "updated_at"])
+                # callback applies the invitations addressed to it, and ends the
+                # access that came before the proof.
+                prove_mailbox(user, rotate_password=True)
 
             adapter.save_user_data(user)
 

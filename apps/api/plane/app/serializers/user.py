@@ -38,6 +38,14 @@ class UserSerializer(BaseSerializer):
     def validate_cover_image_asset(self, value):
         return self._validate_own_asset(value, FileAsset.EntityTypeContext.USER_COVER)
 
+    def update(self, instance, validated_data):
+        # Only the columns this request changes are written: the account may have
+        # changed since this request read it (a new password, a proven mailbox).
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save(update_fields=[*validated_data, "updated_at"])
+        return instance
+
     class Meta:
         model = User
         # Exclude password field from the serializer
