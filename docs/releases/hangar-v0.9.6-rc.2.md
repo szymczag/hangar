@@ -160,21 +160,19 @@ No other security or privacy behaviour changes.
 **Upgrade notes.** Read these before you upgrade:
 
 1. **Accepting a workspace invitation from the invitations list or during
-   onboarding now requires a verified email address.** Three groups of
-   accounts are not verified: accounts created with a password, accounts
-   whose email address was changed before this release (the old code cleared
-   the flag on every change), and the instance administrator created at
-   setup. If such an account has pending invitations, the user can accept
-   them with the link in the invitation email, or verify the address first by
-   signing in with an email code or resetting the password. After that the
-   invitations appear as before. Verifying is the first proof that the second
-   upgrade note describes: it deactivates the account's personal API tokens
-   and, after a sign-in, replaces its password. Accounts created with an
-   email code, Google, GitHub, GitLab, Gitea, OIDC or SAML are already
-   verified. On an instance
-   with sign-up disabled, a password sign-up now has to come from the
-   invitation link. No data migration runs, and no existing account is marked
-   verified.
+   onboarding now requires a verified email address.** Three groups of accounts
+   are not verified: accounts created with a password, accounts whose email
+   address was changed before this release (the old code cleared the flag on
+   every change), and the instance administrator created at setup. If such an
+   account has pending invitations, the user can accept them with the link in
+   the invitation email, or verify the address first by signing in with an
+   email code or resetting the password. After that the invitations appear as
+   before. Verifying is the first proof that the second upgrade note describes:
+   it deactivates the account's personal API tokens and, after a sign-in,
+   replaces its password. Accounts created with an email code, Google, GitHub,
+   GitLab, Gitea, OIDC or SAML are already verified. On an instance with
+   sign-up disabled, a password sign-up now has to come from the invitation
+   link. No data migration runs, and no existing account is marked verified.
 2. **The first proof of an email address ends earlier access to the
    account.** The first time an account proves its email address, by
    signing in with an email code, with GitHub, GitLab, Gitea, Google, OIDC or
@@ -201,14 +199,15 @@ No other security or privacy behaviour changes.
    `POST /api/instances/admins/` only once its email address is verified. A
    confirmed email change now signs out every session of the account.
 
-3. **Only project admins publish a project, and page updates no longer set
-   the lock state or the archive date.** A project member who is not an admin
-   can no longer publish a project, change its publish settings or unpublish
-   it, and an integration that does so through the API as such a member gets 403. Creating or updating a page now ignores `is_locked`, `archived_at` and
-   the audit fields instead of storing them; an integration that set them
-   that way has to call the lock and archive actions, which only the page's
-   owner or a project admin may do. The web app needs no change: it already
-   offered these actions to those roles only.
+3. **Only project admins publish a project, and page updates no longer set the
+   lock state or the archive date.** A project member who is not an admin can
+   no longer publish a project, change its publish settings or unpublish it,
+   and an integration that does so through the API as such a member gets 403.
+   Creating or updating a page now ignores `is_locked`, `archived_at` and the
+   audit fields instead of storing them; an integration that set them that way
+   has to call the lock and archive actions, which only the page's owner or a
+   project admin may do. The web app needs no change: it already offered these
+   actions to those roles only.
 4. **The invitations list no longer returns the invitation token or the
    invite link.** An integration that read them from
    `GET /api/users/me/workspaces/invitations/` has to take the link from the
@@ -360,13 +359,12 @@ check in this release's script never refuses an older release, so it does not
 stand in the way of a rollback. Everything created on this release stays
 readable there.
 
-A rollback does not undo what this release did to accounts. Email addresses
-it marked as verified stay verified, which `0.9.5` ignores for invitations.
+A rollback does not undo what this release did to accounts. Email addresses it
+marked as verified stay verified, which `0.9.5` ignores for invitations.
 Personal API tokens it deactivated stay inactive, passwords it replaced stay
 replaced, and sessions it ended stay ended. Users still have to reset their
-password or create new tokens, and a rollback does not restore an
-integration that stopped at its owner's first proof. This holds for a
-rollback to `0.9.5` and for an installation left on `0.9.6-rc.1`.
+password or create new tokens, and a rollback does not restore an integration
+that stopped at its owner's first proof.
 
 Rolling back brings back:
 
