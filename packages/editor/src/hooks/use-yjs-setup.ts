@@ -174,6 +174,14 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
       // The stage of the close that paused the provider stands until it reconnects.
       if (isDisposedRef.current || pausedRef.current) return;
 
+      // Fork (see FORK.md row 264): the server closes a socket whose page it refused (1008 once the
+      // pre-authentication deadline passes); retrying sends the same refused credentials, so the refusal
+      // stays and only focus or online try again.
+      if (stageRef.current.kind === "disconnected" && stageRef.current.error.type === "auth-failed") {
+        pauseProvider();
+        return;
+      }
+
       const closeCode = closeEvent.event?.code;
       const wsProvider = provider.configuration.websocketProvider;
       const shouldConnect = wsProvider.shouldConnect;

@@ -15,6 +15,7 @@ import { useYjsSetup } from "../use-yjs-setup";
 
 interface TestProvider extends EventEmitter {
   document: Doc;
+  options: { onAuthenticationFailed?: () => void };
   configuration: {
     websocketProvider: {
       shouldConnect: boolean;
@@ -42,7 +43,7 @@ vi.mock("@hocuspocus/provider", async () => {
         this.removeAllListeners();
       });
 
-      constructor(public options: { onSynced: () => void }) {
+      constructor(public options: { onSynced: () => void; onAuthenticationFailed?: () => void }) {
         super();
         testState.providers.push(this);
       }
@@ -293,5 +294,36 @@ describe("collaboration forced disconnection", () => {
       provider.emit("close", { event: { code: 4001 } });
     });
     expect(session?.state.stage).toMatchObject({ kind: "disconnected", error: { permanent: false } });
+  });
+
+  it("keeps a refused authentication when the server then closes the socket with 1008", async () => {
+    const provider = testState.providers[0];
+    await act(() => provider.options.onAuthenticationFailed?.());
+    const refusedStage = session?.state.stage;
+    expect(refusedStage).toMatchObject({ kind: "disconnected", error: { type: "auth-failed" } });
+
+    await act(() => {
+      provider.emit("close", { event: { code: 1008, reason: "Authentication required" } });
+      // Pausing closes the socket, which reports one more close.
+      provider.emit("close", { event: { code: 1005 } });
+    });
+
+    expect(session?.state.stage).toBe(refusedStage);
+    expect(provider.configuration.websocketProvider.shouldConnect).toBe(false);
+    expect(provider.configuration.websocketProvider.disconnect).toHaveBeenCalledOnce();
+    expect(provider.configuration.websocketProvider.connect).not.toHaveBeenCalled();
+
+    // Focus still tries again, as it did while the refused socket stayed open.
+    await act(() => window.dispatchEvent(new Event("focus")));
+    expect(provider.configuration.websocketProvider.connect).toHaveBeenCalledOnce();
+  });
+
+  it("retries a 1008 close that follows no refusal, as any other lost connection", async () => {
+    const provider = testState.providers[0];
+    await act(() => {
+      provider.emit("close", { event: { code: 1008, reason: "Authentication required" } });
+    });
+    expect(session?.state.stage).toEqual({ kind: "reconnecting", attempt: 1 });
+    expect(provider.configuration.websocketProvider.shouldConnect).toBe(true);
   });
 });

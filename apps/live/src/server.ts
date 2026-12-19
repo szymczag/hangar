@@ -23,6 +23,7 @@ import { env } from "@/env";
 // hocuspocus server
 import { HocusPocusServerManager } from "@/hocuspocus";
 import { closeWebSockets, drainCollaborationServer, withinShutdownDeadline } from "@/lib/drain-server";
+import { WS_MAX_PAYLOAD_BYTES } from "@/lib/unauthenticated-socket-guard";
 // redis
 import { redisManager } from "@/redis";
 
@@ -41,7 +42,7 @@ export class Server {
 
   constructor() {
     this.app = express();
-    this.webSocketServer = expressWs(this.app).getWss();
+    this.webSocketServer = expressWs(this.app, undefined, { wsOptions: { maxPayload: WS_MAX_PAYLOAD_BYTES } }).getWss();
     this.setupMiddleware();
     this.router = express.Router();
     this.app.set("port", env.PORT || 3000);
