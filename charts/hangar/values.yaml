@@ -308,6 +308,10 @@ live:
   # Exact internal hostnames that PDF image fetching may reach. Leave empty for
   # public object-storage URLs; add only operator-trusted storage endpoints.
   pdfAssetAllowedHosts: []
+  # Seconds Live may take on SIGTERM to close sockets, store open documents and
+  # disconnect Redis before it exits 1 (3-300). Must stay at least 2 s below
+  # podDefaults.terminationGracePeriodSeconds, so Live exits before SIGKILL.
+  shutdownTimeoutSeconds: 50
   image:
     repository: ghcr.io/szymczag/hangar-live
     tag: v0.1.0-rc.4

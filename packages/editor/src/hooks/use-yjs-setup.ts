@@ -37,6 +37,10 @@ type UseYjsSetupArgs = {
 };
 
 const DEFAULT_MAX_RETRIES = 3;
+// Fork (see FORK.md row 255): a lost connection is given up only after it has
+// lasted this long as well, so a live server restart does not strand the page.
+// The provider backs off between attempts (up to 30 s).
+const RECONNECT_WINDOW_MS = 60_000;
 
 export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseYjsSetupArgs) => {
   // Current collaboration stage
@@ -51,6 +55,8 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
 
   // Use refs for values that need to be mutated from callbacks
   const retryCountRef = useRef(0);
+  // When the current run of failed reconnects began (row 255).
+  const lostSinceRef = useRef<number | undefined>(undefined);
   const forcedCloseSignalRef = useRef(false);
   // Fork (see FORK.md row 251): the reason a force_close message named, and
   // whether the server has closed the document for good.
@@ -67,6 +73,7 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
   useEffect(() => {
     // Reset refs when creating new provider (e.g., document switch)
     retryCountRef.current = 0;
+    lostSinceRef.current = undefined;
     isDisposedRef.current = false;
     forcedCloseSignalRef.current = false;
     forcedCloseReasonRef.current = undefined;
@@ -91,6 +98,7 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
           return;
         }
         retryCountRef.current = 0;
+        lostSinceRef.current = undefined;
         // After successful connection, transition to awaiting-sync (onSynced will move to synced)
         const newStage = { kind: "awaiting-sync" as const };
         stageRef.current = newStage;
@@ -114,6 +122,7 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
       onSynced: () => {
         if (isDisposedRef.current) return;
         retryCountRef.current = 0;
+        lostSinceRef.current = undefined;
         // Document sync complete
         const newStage = { kind: "synced" as const };
         stageRef.current = newStage;
@@ -188,6 +197,7 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
         setStage(newStage);
 
         retryCountRef.current = 0;
+        lostSinceRef.current = undefined;
         forcedCloseSignalRef.current = false;
         forcedCloseReasonRef.current = undefined;
 
@@ -202,12 +212,13 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
       } else {
         // Transient connection loss: attempt reconnection
         retryCountRef.current++;
+        lostSinceRef.current ??= Date.now();
 
-        if (retryCountRef.current >= DEFAULT_MAX_RETRIES) {
+        if (retryCountRef.current >= DEFAULT_MAX_RETRIES && Date.now() - lostSinceRef.current >= RECONNECT_WINDOW_MS) {
           // Exceeded max retry attempts
           const error: CollaborationError = {
             type: "max-retries",
-            message: `Failed to connect after ${DEFAULT_MAX_RETRIES} attempts`,
+            message: `Failed to connect after ${retryCountRef.current} attempts`,
           };
           const newStage = { kind: "disconnected" as const, error };
           stageRef.current = newStage;
@@ -258,6 +269,7 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange }: UseY
 
           // Reset retry count for fresh reconnection attempt
           retryCountRef.current = 0;
+          lostSinceRef.current = undefined;
 
           // Move to connecting state
           const newStage = { kind: "connecting" as const };

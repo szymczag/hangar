@@ -214,6 +214,15 @@ resolved address is intentionally permitted to be private. Use this only when a
 trusted S3-compatible service returns an internal hostname in presigned URLs.
 Public storage origins and the chart's default public endpoint require no entry.
 
+## Live shutdown
+
+| Value                         | Default | Constraint or effect                                                     |
+| ----------------------------- | ------- | ------------------------------------------------------------------------ |
+| `live.shutdownTimeoutSeconds` | `50`    | 3 to 300; at least 2 s below `podDefaults.terminationGracePeriodSeconds` |
+
+See [Live shutdown](README.md#live-shutdown) and the termination grace period
+under `podDefaults` below.
+
 ## Secret interface
 
 The chart stores only Secret names and key names in the Helm release.
@@ -595,6 +604,12 @@ or dependency high availability.
 `podDefaults` supplies shared node selectors, tolerations, affinity, topology
 spread, and a termination grace period. Component templates combine these values
 with their security constraints.
+
+`live.shutdownTimeoutSeconds` (default `50`, 3 to 300) is how long Live may
+take on SIGTERM to close its WebSockets, store open documents and disconnect
+Redis before it exits 1. Rendering fails unless it is at least 2 s below
+`podDefaults.terminationGracePeriodSeconds` (default `60`). See
+[Live shutdown](README.md#live-shutdown).
 
 Evaluation dependencies are fixed to `kubernetes.io/arch: amd64`. All application
 images in `0.1.0` are also AMD64-only.
