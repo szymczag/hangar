@@ -81,10 +81,19 @@ class ProjectViewSet(BaseViewSet):
                 ).values("role")
             )
             .annotate(
+                # Fork (see FORK.md): the anchor is the board's share link, so it is
+                # given only to active members of the project, as by the Spaces
+                # anchor lookup; a workspace admin or a viewer of a public project
+                # who is not a member sees null.
                 anchor=DeployBoard.objects.filter(
                     entity_name="project",
                     entity_identifier=OuterRef("pk"),
                     workspace__slug=self.kwargs.get("slug"),
+                    project_id__in=ProjectMember.objects.filter(
+                        member_id=self.request.user.id,
+                        workspace__slug=self.kwargs.get("slug"),
+                        is_active=True,
+                    ).values("project_id"),
                 ).values("anchor")
             )
             .annotate(sort_order=Subquery(sort_order))

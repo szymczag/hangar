@@ -7,9 +7,10 @@
 import { redirect } from "react-router";
 // plane imports
 import { SitesProjectPublishService } from "@plane/services";
-import type { TProjectPublishSettings } from "@plane/types";
 // components
 import { LogoSpinner } from "@/components/common/logo-spinner";
+// helpers
+import { NOT_FOUND_PATH, projectAnchorRedirectPath, type ProjectAnchorLookup } from "@/helpers/project-anchor-redirect";
 import type { Route } from "./+types/page";
 
 const publishService = new SitesProjectPublishService();
@@ -19,33 +20,26 @@ export const clientLoader = async ({ params, request }: Route.ClientLoaderArgs) 
 
   // Validate required params
   if (!workspaceSlug || !projectId) {
-    throw redirect("/404");
+    throw redirect(NOT_FOUND_PATH);
   }
 
-  // Extract query params from the request URL
-  const url = new URL(request.url);
-  const board = url.searchParams.get("board");
-  const peekId = url.searchParams.get("peekId");
-
-  let response: TProjectPublishSettings | undefined = undefined;
-
+  let lookup: ProjectAnchorLookup;
   try {
-    response = await publishService.retrieveSettingsByProjectId(workspaceSlug, projectId);
-  } catch {
-    throw redirect("/404");
+    const response = await publishService.retrieveSettingsByProjectId(workspaceSlug, projectId);
+    lookup = { ok: true, entityName: response?.entity_name, anchor: response?.anchor };
+  } catch (error) {
+    lookup = { ok: false, status: (error as { status?: number } | undefined)?.status };
   }
 
-  if (response?.entity_name === "project") {
-    let redirectUrl = `/issues/${response?.anchor}`;
-    const urlParams = new URLSearchParams();
-    if (board) urlParams.append("board", String(board));
-    if (peekId) urlParams.append("peekId", String(peekId));
-    if (urlParams.toString()) redirectUrl += `?${urlParams.toString()}`;
-
-    throw redirect(redirectUrl);
-  } else {
-    throw redirect("/404");
-  }
+  throw redirect(
+    projectAnchorRedirectPath({
+      workspaceSlug,
+      projectId,
+      search: new URL(request.url).searchParams,
+      framed: window.self !== window.top,
+      lookup,
+    })
+  );
 };
 
 export default function IssuesPage() {

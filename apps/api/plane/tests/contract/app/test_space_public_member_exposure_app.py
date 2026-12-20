@@ -408,8 +408,11 @@ class TestBoardSettings:
         _assert_absent(response.content.decode(), people["publisher"])
 
     def test_anchor_lookup_does_not_name_the_publisher(self, board, people):
+        # The lookup by project id answers only a project member.
         workspace = board["workspace"]
-        response = APIClient().get(f"/api/public/workspaces/{workspace.slug}/projects/{board['project'].id}/anchor/")
+        client = APIClient()
+        client.force_authenticate(user=people["bystander"])
+        response = client.get(f"/api/public/workspaces/{workspace.slug}/projects/{board['project'].id}/anchor/")
 
         assert response.status_code == status.HTTP_200_OK
         assert "created_by" not in response.json() and "updated_by" not in response.json()
