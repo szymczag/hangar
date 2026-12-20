@@ -20,6 +20,14 @@ Enrollment is open only to an administrator who has **never** had a key. Once a
 key exists, a password alone can never register another one: a further key is
 added from a signed-in console session, or after a shell reset.
 
+### One sign-out after upgrading to 0.9.7
+
+A signed-in session on an admin path is honoured only if the console sign-in
+marked it (`ADMIN_SESSION_KEY`), with or without `ADMIN_WEBAUTHN_REQUIRED`.
+Console sessions opened before the upgrade do not carry the marker, so each
+administrator is signed out of God Mode once and signs in again (password, then
+key). Application sessions are not affected.
+
 ### When a key is disabled
 
 Hangar disables a key whose signature counter goes backwards, because that is
@@ -138,6 +146,7 @@ failure away from needing server access.
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A password alone opens nothing              | The password step never creates a session; `request.user` stays anonymous                                                                                                                                                             |
 | A half-authenticated session grants nothing | `InstanceAdminPermission` additionally requires a completion marker                                                                                                                                                                   |
+| Only a console sign-in opens the console    | A signed-in session on an admin path must carry the marker that only the console sign-in sets (`ADMIN_SESSION_KEY`); an application session sent as the admin cookie is signed out. This holds with `ADMIN_WEBAUTHN_REQUIRED=0` too   |
 | A challenge is used once                    | Conditional `UPDATE`, not read-then-write, so concurrent verifies cannot both win                                                                                                                                                     |
 | A challenge belongs to one session          | Bound to the issuing session key                                                                                                                                                                                                      |
 | Registration cannot authenticate            | Challenges carry a purpose                                                                                                                                                                                                            |

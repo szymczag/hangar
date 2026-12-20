@@ -21,7 +21,7 @@
           },
           "code": {
             "label": "Jedinečný kód",
-            "placeholder": "123456",
+            "placeholder": "12345678",
             "helper_text": "Overovací kód bol odoslaný na váš nový e-mail.",
             "errors": {
               "required": "Jedinečný kód je povinný",

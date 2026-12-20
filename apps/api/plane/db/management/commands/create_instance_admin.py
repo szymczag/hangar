@@ -17,6 +17,15 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         # Positional argument
         parser.add_argument("admin_email", type=str, help="Instance Admin Email")
+        parser.add_argument(
+            "--allow-unverified-email",
+            action="store_true",
+            help=(
+                "Promote the account even though its email address is not verified. Until the address "
+                "is proven, its password and sessions may belong to someone else, and an instance "
+                "administrator keeps them through the proof."
+            ),
+        )
 
     def handle(self, *args, **options):
         admin_email = options.get("admin_email", False)
@@ -27,6 +36,20 @@ class Command(BaseCommand):
         user = User.objects.filter(email=admin_email).first()
         if user is None:
             raise CommandError("User with the provided email does not exist.")
+
+        if not user.is_email_verified:
+            if not options.get("allow_unverified_email"):
+                raise CommandError(
+                    "The account's email address is not verified. Its owner must verify it first "
+                    "(magic code, provider sign-in or password reset), or pass --allow-unverified-email "
+                    "if you know who holds its password and sessions."
+                )
+            self.stderr.write(
+                self.style.WARNING(
+                    "Promoting an account whose email address is not verified: it keeps its password "
+                    "and sessions when the address is proven."
+                )
+            )
 
         try:
             # Get the instance

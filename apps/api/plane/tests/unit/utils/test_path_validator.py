@@ -90,3 +90,40 @@ class TestValidateNextPathAuthorityRelative:
             f"{obfuscated_next_path!r} must be rejected — browsers strip tab/CR/LF before parsing, "
             "so this collapses to an authority-relative '///evil.com' navigation"
         )
+
+
+class TestValidateNextPathPercentEncoded:
+    """A next_path is accepted only when its fully percent-decoded form passes the same checks."""
+
+    @pytest.mark.parametrize(
+        "encoded_next_path",
+        [
+            "/%2Fexample.com/",
+            "/%2fexample.com/",
+            "/%5Cexample.com/",
+            "/%09/example.com/",
+            "/%0A/example.com/",
+            "/%0d/example.com/",
+            "/a/%2E./b",
+            "/a%252e%252e/b",
+            "/%252Fexample.com/",
+            "/%25252Fexample.com/",
+            # still changing after the decode bound
+            "/%2525252525252Fexample.com/",
+        ],
+    )
+    def test_rejects_paths_whose_decoded_form_is_rejected(self, encoded_next_path):
+        assert validate_next_path(encoded_next_path) == ""
+
+    @pytest.mark.parametrize(
+        "safe_next_path",
+        [
+            "/workspace/projects/?tab=x",
+            "/workspace/pages/My%20Page",
+            "/workspace/search?q=a%26b",
+            "/zesp%C3%B3%C5%82/projects/",
+            "/workspace-invitations/?invitation_id=3fa85f64-5717-4562-b3fc-2c963f66afa6&slug=acme&token=t1",
+        ],
+    )
+    def test_accepts_legitimate_paths_unchanged(self, safe_next_path):
+        assert validate_next_path(safe_next_path) == safe_next_path

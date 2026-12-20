@@ -33,6 +33,7 @@ from django.test import Client, override_settings
 from django.test.utils import CaptureQueriesContext
 
 from plane.authentication.adapter.error import AUTHENTICATION_ERROR_CODES
+from plane.authentication.utils.login import ADMIN_SESSION_KEY
 from plane.db.models import Session, User
 from plane.ext.auth.sessions import mint_admin_session, mint_app_session
 from plane.ext.auth.webauthn import pending
@@ -157,6 +158,25 @@ def test_a_registered_key_authenticates_on_the_next_sign_in(admin_user, client, 
     assert response.status_code == 200, response.content
     assert client.get(ME).status_code == 200
     assert read_admin_session(client).get(pending.VERIFIED_AT_KEY) is not None
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+@override_settings(**WEBAUTHN_SETTINGS, ADMIN_WEBAUTHN_REQUIRED=True)
+def test_a_key_sign_in_marks_the_console_session_and_opens_admin_paths(admin_user, client, device):
+    """Both second-factor completions set the console marker the session middleware requires."""
+    client.post(SIGN_IN, {"email": admin_user.email, "password": PASSWORD})
+    assert read_admin_session(client).get(ADMIN_SESSION_KEY) is None
+    assert _register(client, device).status_code == 200
+    assert read_admin_session(client).get(ADMIN_SESSION_KEY) is True
+    client.post("/api/instances/admins/sign-out/")
+
+    client.post(SIGN_IN, {"email": admin_user.email, "password": PASSWORD})
+    assert _assert_with_key(client, device).status_code == 200
+
+    assert read_admin_session(client).get(ADMIN_SESSION_KEY) is True
+    assert client.get(ME).status_code == 200
+    assert client.get("/api/instances/configurations/").status_code == 200
 
 
 @pytest.mark.unit

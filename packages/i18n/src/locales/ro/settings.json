@@ -21,7 +21,7 @@
           },
           "code": {
             "label": "Cod unic",
-            "placeholder": "123456",
+            "placeholder": "12345678",
             "helper_text": "Codul de verificare a fost trimis la noul e-mail.",
             "errors": {
               "required": "Codul unic este obligatoriu",

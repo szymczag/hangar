@@ -3,6 +3,7 @@
 # See the LICENSE file for details.
 
 import json
+import re
 import uuid
 import pytest
 from django.core.cache import cache
@@ -155,6 +156,18 @@ class TestMagicLinkGenerate:
         mock_magic_link.assert_called_once()
         args = mock_magic_link.call_args[0]
         assert args[0] == "user@plane.so"  # First arg should be the email
+
+    @pytest.mark.django_db
+    @patch("plane.bgtasks.magic_link_code_task.magic_link.delay")
+    def test_generated_code_is_eight_digits(self, mock_magic_link, api_client, setup_user, setup_instance):
+        """The emailed sign-in code is an 8-digit number."""
+        ri = redis_instance()
+        ri.delete("magic_user@plane.so")
+        ri.delete("magic_user@plane.so:issued")
+
+        response = api_client.post(reverse("magic-generate"), {"email": "user@plane.so"}, format="json")
+        assert response.status_code == status.HTTP_200_OK
+        assert re.fullmatch(r"[1-9]\d{7}", mock_magic_link.call_args[0][2])
 
     @pytest.mark.django_db
     @patch("plane.bgtasks.magic_link_code_task.magic_link.delay")
