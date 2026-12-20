@@ -31,6 +31,12 @@ from plane.db.models import (
 from plane.utils.issue_delete import delete_work_item
 
 
+@pytest.fixture
+def commit_callbacks(django_capture_on_commit_callbacks):
+    """The cascade is queued on commit and the test transaction never commits: run it after the request."""
+    return django_capture_on_commit_callbacks
+
+
 @pytest.fixture(autouse=True)
 def _run_cascade_in_process():
     """The delete cascade is a Celery task; run it in-process and keep the activity task out."""
@@ -88,7 +94,7 @@ def alive(issue):
 @pytest.mark.contract
 @pytest.mark.django_db
 class TestIssueDeleteSubIssueScope:
-    def test_member_delete_keeps_other_peoples_sub_issues(self, workspace, project, state):
+    def test_member_delete_keeps_other_peoples_sub_issues(self, commit_callbacks, workspace, project, state):
         attacker = make_user(workspace, project, role=15)
         victim = make_user(workspace, project, role=15)
         mine = make_issue(project, state, attacker)
@@ -97,7 +103,8 @@ class TestIssueDeleteSubIssueScope:
         foreign_under_own = make_issue(project, state, victim, parent=own_child)
         foreign_child = make_issue(project, state, victim, parent=foreign)
 
-        response = client_for(attacker).delete(delete_url(project, mine))
+        with commit_callbacks(execute=True):
+            response = client_for(attacker).delete(delete_url(project, mine))
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
         assert not alive(mine) and not alive(own_child)
@@ -107,26 +114,30 @@ class TestIssueDeleteSubIssueScope:
         assert Issue.objects.get(id=foreign_under_own.id).parent_id is None
         assert Issue.objects.get(id=foreign_child.id).parent_id == foreign.id
 
-    def test_admin_delete_still_removes_the_sub_issues(self, workspace, project, state):
+    def test_admin_delete_still_removes_the_sub_issues(self, commit_callbacks, workspace, project, state):
         admin = make_user(workspace, project, role=20)
         author = make_user(workspace, project, role=15)
         parent = make_issue(project, state, author)
         child = make_issue(project, state, author, parent=parent)
 
-        response = client_for(admin).delete(delete_url(project, parent))
+        with commit_callbacks(execute=True):
+            response = client_for(admin).delete(delete_url(project, parent))
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
         assert not alive(parent) and not alive(child)
 
     def test_v1_creator_delete_keeps_other_peoples_sub_issues(
-        self, api_key_client, create_user, workspace, project, state
+        self, commit_callbacks, api_key_client, create_user, workspace, project, state
     ):
         ProjectMember.objects.create(project=project, member=create_user, workspace=workspace, role=15)
         victim = make_user(workspace, project, role=15)
         mine = make_issue(project, state, create_user)
         foreign = make_issue(project, state, victim, parent=mine)
 
-        response = api_key_client.delete(f"/api/v1/workspaces/{workspace.slug}/projects/{project.id}/issues/{mine.id}/")
+        with commit_callbacks(execute=True):
+            response = api_key_client.delete(
+                f"/api/v1/workspaces/{workspace.slug}/projects/{project.id}/issues/{mine.id}/"
+            )
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
         assert not alive(mine) and alive(foreign)
@@ -149,22 +160,23 @@ class TestDeleteSubIssueScopeOtherRoutes:
         IntakeIssue.objects.create(intake=intake, issue=issue, project=project, workspace=project.workspace)
         return issue
 
-    def test_member_intake_delete_keeps_other_peoples_sub_issues(self, workspace, project, state):
+    def test_member_intake_delete_keeps_other_peoples_sub_issues(self, commit_callbacks, workspace, project, state):
         attacker = make_user(workspace, project, role=15)
         victim = make_user(workspace, project, role=15)
         mine = self._intake_issue(project, state, attacker)
         foreign = make_issue(project, state, victim, parent=mine)
 
-        response = client_for(attacker).delete(
-            f"/api/workspaces/{workspace.slug}/projects/{project.id}/intake-issues/{mine.id}/"
-        )
+        with commit_callbacks(execute=True):
+            response = client_for(attacker).delete(
+                f"/api/workspaces/{workspace.slug}/projects/{project.id}/intake-issues/{mine.id}/"
+            )
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
         assert not alive(mine) and alive(foreign)
         assert Issue.objects.get(id=foreign.id).parent_id is None
 
     def test_v1_member_intake_delete_keeps_other_peoples_sub_issues(
-        self, api_key_client, create_user, workspace, project, state
+        self, commit_callbacks, api_key_client, create_user, workspace, project, state
     ):
         Project.objects.filter(id=project.id).update(intake_view=True)
         WorkspaceMember.objects.filter(workspace=workspace, member=create_user).update(role=15)
@@ -173,28 +185,30 @@ class TestDeleteSubIssueScopeOtherRoutes:
         mine = self._intake_issue(project, state, create_user)
         foreign = make_issue(project, state, victim, parent=mine)
 
-        response = api_key_client.delete(
-            f"/api/v1/workspaces/{workspace.slug}/projects/{project.id}/intake-issues/{mine.id}/"
-        )
+        with commit_callbacks(execute=True):
+            response = api_key_client.delete(
+                f"/api/v1/workspaces/{workspace.slug}/projects/{project.id}/intake-issues/{mine.id}/"
+            )
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
         assert not alive(mine) and alive(foreign)
 
-    def test_admin_intake_delete_still_removes_the_sub_issues(self, workspace, project, state):
+    def test_admin_intake_delete_still_removes_the_sub_issues(self, commit_callbacks, workspace, project, state):
         admin = make_user(workspace, project, role=20)
         author = make_user(workspace, project, role=15)
         parent = self._intake_issue(project, state, author)
         child = make_issue(project, state, author, parent=parent)
 
-        response = client_for(admin).delete(
-            f"/api/workspaces/{workspace.slug}/projects/{project.id}/intake-issues/{parent.id}/"
-        )
+        with commit_callbacks(execute=True):
+            response = client_for(admin).delete(
+                f"/api/workspaces/{workspace.slug}/projects/{project.id}/intake-issues/{parent.id}/"
+            )
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
         assert not alive(parent) and not alive(child)
 
     def test_member_epic_delete_keeps_other_peoples_sub_issues(
-        self, session_client, workspace, project, state, create_user, _no_epic_activity
+        self, commit_callbacks, session_client, workspace, project, state, create_user, _no_epic_activity
     ):
         ProjectMember.objects.create(project=project, member=create_user, workspace=workspace, role=20)
         base = f"/api/workspaces/{workspace.slug}/projects/{project.id}"
@@ -209,7 +223,8 @@ class TestDeleteSubIssueScopeOtherRoutes:
         own = make_issue(project, state, attacker, parent=epic)
         foreign = make_issue(project, state, victim, parent=epic)
 
-        response = client_for(attacker).delete(f"{base}/epics/{epic_id}/")
+        with commit_callbacks(execute=True):
+            response = client_for(attacker).delete(f"{base}/epics/{epic_id}/")
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
         assert not alive(epic) and not alive(own)
@@ -220,14 +235,15 @@ class TestDeleteSubIssueScopeOtherRoutes:
 @pytest.mark.contract
 @pytest.mark.django_db
 class TestDetachRecordsAndAtomicity:
-    def test_detached_item_records_parent_activity_and_updated_at(self, workspace, project, state):
+    def test_detached_item_records_parent_activity_and_updated_at(self, commit_callbacks, workspace, project, state):
         attacker = make_user(workspace, project, role=15)
         victim = make_user(workspace, project, role=15)
         mine = make_issue(project, state, attacker)
         foreign = make_issue(project, state, victim, parent=mine)
         before = Issue.objects.get(id=foreign.id).updated_at
 
-        response = client_for(attacker).delete(delete_url(project, mine))
+        with commit_callbacks(execute=True):
+            response = client_for(attacker).delete(delete_url(project, mine))
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
         foreign = Issue.objects.get(id=foreign.id)
@@ -252,3 +268,15 @@ class TestDetachRecordsAndAtomicity:
         assert alive(mine)
         assert Issue.objects.get(id=foreign.id).parent_id == mine.id
         assert not IssueActivity.objects.filter(issue_id=foreign.id, field="parent").exists()
+
+    def test_cascade_waits_for_the_outer_commit(self, commit_callbacks, workspace, project, state):
+        author = make_user(workspace, project, role=15)
+        issue = make_issue(project, state, author)
+
+        with mock.patch("plane.utils.issue_delete.soft_delete_related_objects") as cascade:
+            with commit_callbacks(execute=False) as callbacks:
+                delete_work_item(Issue.objects.get(id=issue.id), author.id, keep_others_sub_issues=True)
+                cascade.delay.assert_not_called()
+            assert len(callbacks) == 1
+            callbacks[0]()
+            cascade.delay.assert_called_once_with("db", "issue", issue.id)

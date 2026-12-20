@@ -67,15 +67,18 @@ def detach_sub_issues_not_created_by(issue_id, user_id):
 def delete_work_item(issue, user_id, *, keep_others_sub_issues):
     """Soft-delete ``issue``; with ``keep_others_sub_issues``, detach other people's sub-work items first.
 
-    The detach and the delete commit together. The cascade to related rows (sub-work items included)
-    is queued only after that commit, so it never sees the sub-work items before they were detached.
+    The detach and the delete commit together, so a failed delete leaves every sub-work item attached.
+    The cascade to related rows (sub-work items included) is queued on commit of the outermost
+    transaction, so it only ever reads the committed, detached state, even when a caller wraps this
+    in its own transaction.
     """
     with transaction.atomic():
         if keep_others_sub_issues:
             detach_sub_issues_not_created_by(issue.id, user_id)
         issue.deleted_at = timezone.now()
         issue.save()
-    soft_delete_related_objects.delay(issue._meta.app_label, issue._meta.model_name, issue.pk)
+        app_label, model_name, pk = issue._meta.app_label, issue._meta.model_name, issue.pk
+        transaction.on_commit(lambda: soft_delete_related_objects.delay(app_label, model_name, pk))
 
 
 def is_project_or_workspace_admin(slug, project_id, user_id):
