@@ -6,10 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.6`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
-release.
+The current release is `0.9.7-rc.1`. It is a release candidate for `0.9.7`;
+the current stable Hangar release for Docker Compose, Docker Swarm and the
+all-in-one image remains `0.9.6`. Helm installs a release candidate only when
+you name its version. On Kubernetes, both are qualified for evaluation on AMD64
+clusters only and are not yet a supported production release.
 
 > [!IMPORTANT]
 > Do not use the upstream Plane `plane-ce` chart for Hangar. It does not contain
@@ -63,13 +64,13 @@ names the same versions and rollback targets. Each guide renders the chart with
 
 ## Compatibility
 
-The `0.9.6` qualification boundary is:
+The `0.9.7-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
 | Kubernetes             | 1.30 through 1.36, including 1.36.2                              |
 | Helm                   | 4.2                                                              |
-| Inherited Plane source | `v1.4.0` (`917b23a6`) with the `v1.4.3` changes backported       |
+| Inherited Plane source | `v1.4.0` (`917b23a6`) with the `v1.5.0` changes absorbed         |
 | Node architecture      | `linux/amd64`                                                    |
 | Pod Security Admission | Restricted                                                       |
 | Ingress                | TLS-enabled controller with WebSocket support                    |
@@ -419,6 +420,10 @@ task and changes no task's arguments, so the workers need not be stopped for an
 upgrade from `0.9.5`, and the queue need not be drained before a rollback to
 `0.9.5`.
 
+`0.9.7-rc.1` adds no background task and changes no task's arguments, so the
+workers need not be stopped for an upgrade from `0.9.6`, and the queue need not
+be drained before a rollback to `0.9.6`.
+
 ## Live shutdown
 
 On SIGTERM, Live stops accepting connections. It closes every collaboration
@@ -448,12 +453,12 @@ after about 3 s. No values change is needed: the chart sets
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                          |
-| ------------------ | -------------------------------------- |
-| Product version    | `v0.9.6`                               |
-| Helm chart version | `0.9.6`                                |
-| Git tag            | `hangar-v0.9.6`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.6` |
+| Identifier         | Current value                               |
+| ------------------ | ------------------------------------------- |
+| Product version    | `v0.9.7-rc.1`                               |
+| Helm chart version | `0.9.7-rc.1`                                |
+| Git tag            | `hangar-v0.9.7-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.7-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -497,14 +502,47 @@ not a rollback target.
 The `0.9.6` release candidates, `0.9.6-rc.1` and `0.9.6-rc.2`, are superseded
 by `0.9.6` and are not rollback targets; `0.9.6-rc.1` does not have the
 invitation, account, project publishing and page rules of `0.9.6`.
-`0.9.5` is the previous stable release and the supported rollback target for
+`0.9.6` is the current stable release and the supported rollback target for
 this one; rolling back to it needs no schema change, no worker stop, no queue
-drain and no change to the values, because `0.9.6` adds and changes no
-background task and its chart's templates, schema and values are those of
-`0.9.5`. Run `helm upgrade` with `--version 0.9.5`; only the images and the
-version change. An all-in-one installation that follows the `stable` tag has
-to name `v0.9.5` to roll back, because `stable` now points to `0.9.6`. A
-rollback does not undo what `0.9.6` did to accounts:
+drain and no change to the values, because `0.9.7-rc.1` adds and changes no
+background task, and the `0.9.6` chart accepts and ignores
+`live.shutdownTimeoutSeconds`, the one value `0.9.7-rc.1` adds. Run
+`helm upgrade` with `--version 0.9.6`; the images and the version change, and
+the Live ConfigMap loses `LIVE_SHUTDOWN_TIMEOUT_SECONDS`. A rollback does not
+undo what `0.9.7-rc.1` did to data: sub-work items that a delete detached stay
+without a parent. The rollback brings back the `0.9.6` API: the
+restricted-guest rule only where `0.9.6` applied it, so analytics, epics,
+reactions, notifications, the activity feed, the dashboard, recents, page
+images, relations and search again show or count work items a restricted
+guest or former member cannot view; the project write rules of `0.9.6` for
+page parents, cycles, project members, estimates, work item deletes,
+workspace views, labels and intake; the Spaces short link for anyone; older
+assets authorized by uploader or workspace admin alone; published boards that
+list every intake item; reactions stored as any text; and API activity rows
+for refused keys. It also brings back the `0.9.6` live server and web app:
+collaboration sockets without the authorization deadline, a stop that waits
+for the deadline with an editor connected and exits with an error, editors
+that give up reconnecting after about three seconds, and a page save refused
+because the page is locked or archived that fails without notice.
+
+The rollback also brings back the `0.9.6` authentication rules: God Mode
+no longer requires the console mark on a session, sign-in applies project
+invitations again, a malformed invitation list answers a server error,
+`next_path` is checked only before decoding, and `create_instance_admin`
+promotes an unverified account without a flag. God Mode sessions opened on
+`0.9.7-rc.1` keep working, because `0.9.6` ignores the console mark; console
+sessions opened after the rollback carry no mark, so upgrading again signs
+each administrator out of God Mode once more. New sign-in and email-change
+codes have 6 digits again, and an 8-digit code sent before the rollback still
+works until it expires.
+
+Rolling back further, to `0.9.5`, needs no schema change, no worker stop, no
+queue drain and no change to the values either, because `0.9.6` adds and
+changes no background task and its chart's templates, schema and values are
+those of `0.9.5`. Run `helm upgrade` with `--version 0.9.5`. An all-in-one
+installation that follows the `stable` tag has to name `v0.9.5` to roll back
+that far, because `stable` points to `0.9.6`. That rollback does not undo what
+`0.9.6` did to accounts:
 email addresses it marked as verified stay verified, which `0.9.5` ignores for
 invitations; personal API tokens it deactivated stay inactive; passwords it
 replaced stay replaced; and sessions it ended stay ended. Users still have to
@@ -753,7 +791,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.6` notes](../releases/hangar-v0.9.6.md) — review
+- [Release `v0.9.7-rc.1` notes](../releases/hangar-v0.9.7-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -785,15 +823,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.6-rc.2`, tag `hangar-v0.9.6-rc.2`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.6-rc.2`, the second release candidate for
-`0.9.6`, which `0.9.6` supersedes and which is not a rollback target; neither
-is the first candidate, `0.9.6-rc.1`. The previous stable release and the
-rollback target is `0.9.5`, tag `hangar-v0.9.5`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.5`. The stable release before it is
-`0.9.4`, tag `hangar-v0.9.4`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.4`. The `0.9.5` release candidate,
-`0.9.5-rc.1`, is superseded by `0.9.5` and is not a rollback target. Anybody
+The previous release is `0.9.6`, tag `hangar-v0.9.6`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.6`, which is also the current stable
+release and the rollback target. The stable release before it is `0.9.5`, tag
+`hangar-v0.9.5`, and chart `ghcr.io/szymczag/charts/hangar:0.9.5`. The `0.9.6`
+release candidates, `0.9.6-rc.1` and `0.9.6-rc.2`, are superseded by `0.9.6`
+and are not rollback targets. Anybody
 still on rc.62 with calendar capacity enabled should leave it immediately:
 every Google request fails on that release.
 
@@ -925,6 +960,52 @@ stop; only the images and the version change. `0.9.6` is built from the
 changes. From `0.9.6-rc.1`, the upgrade also brings the `api` and `web`
 changes the 0.9.6-rc.2 paragraph below describes; read the upgrade notes in
 the [release notes](../releases/hangar-v0.9.6.md) first.
+
+Release 0.9.7-rc.1 adds no database or license migration compared with
+0.9.6, and no background task. Its chart adds one value,
+`live.shutdownTimeoutSeconds` (default `50`, 3 to 300), which renders as
+`LIVE_SHUTDOWN_TIMEOUT_SECONDS` in the Live ConfigMap; the rest of its
+templates, schema, values and Secrets are those of 0.9.6. The chart refuses to
+render unless that value is at least 2 s below
+`podDefaults.terminationGracePeriodSeconds` (default `60`), so if your values
+set a grace period below 52 s, lower `live.shutdownTimeoutSeconds` with it
+first. Then upgrade from 0.9.6 with `helm upgrade` and `--version 0.9.7-rc.1`
+without stopping the workers; Helm does not select a release candidate
+otherwise. Every release rebuilds all its images, so every image digest
+changes. The `api` image applies the restricted-guest rule to analytics,
+epics, reactions, notifications, the activity feed, the dashboard, recents,
+page images, relations and search; a work item link to a project the caller
+is not a member of answers 404 instead of 403. It limits page re-parenting,
+cycle updates, v1 cycle owners, project member roles, guest project leads,
+estimates, work item deletes, workspace views, project labels and intake
+updates to the roles that own them, and several of these now answer 400 where
+they were accepted or answered a server error before. Older assets attached to
+a work item or comment follow that work item's project; published boards show
+a visitor only their own intake items; reactions must be emoji; and the API
+activity log records only requests with a valid API key. The Spaces short link
+`/<workspace>/<project>` works only for a signed-in project member; share the
+board link `/issues/<anchor>` instead. The `live` image closes a collaboration
+socket on which no page is authorized within 10 s, limits frames to 10 MiB and
+stops as [Live shutdown](#live-shutdown) describes; the `web` and `space`
+images carry the editor and page changes the
+[release notes](../releases/hangar-v0.9.7-rc.1.md) list, with its upgrade
+notes. On God Mode paths the `api` image honours only sessions that the God
+Mode sign-in marked, so each administrator is signed out of God Mode once
+after the upgrade and signs in again; application sessions are not affected.
+Sign-in and email-change codes have 8 digits; signing in no longer applies
+project invitations, which the invitee accepts with the link; creating
+invitations with a malformed list or a role other than 5, 15 or 20 answers
+400; `next_path` is checked after decoding; and `create_instance_admin`
+refuses an account whose email address is not verified unless
+`--allow-unverified-email` is passed. The `web` image shows a malformed
+invitation link as not active, and the `admin` image's God Mode sign-in and
+setup forms no longer show text from the address and name the real setup
+errors. The `proxy` code is unchanged.
+
+From a release older than 0.9.6, including 0.9.6-rc.1 and 0.9.6-rc.2, read
+the 0.9.6 paragraph below first. Rolling back to 0.9.6 needs no schema change,
+no queue drain and no change to the values;
+[Release identity](#release-identity) describes it.
 
 Release 0.9.6 adds no database or license migration compared with 0.9.5, and
 no background task. Its chart is that of 0.9.6-rc.2, whose templates, schema,
