@@ -395,7 +395,12 @@ read the account before the proof cannot write the old password back. The
 proving sign-in's own session is created afterwards and stays. Instance
 administrators are exempt: the administrator created at setup signs in with the
 password chosen there. For that reason an account is promoted to instance
-administrator only once its address is verified. A confirmed email change ends
+administrator only once its address is verified: `POST /api/instances/admins/`
+answers 400 otherwise, and the `create_instance_admin` management command refuses
+unless the operator passes `--allow-unverified-email` (it then warns). Creating an
+API token takes the same row lock as the proof; a token request authenticated
+before a proof that committed meanwhile is refused with 401, so no active token
+outlives the proof (instance administrators, exempt from the cleanup, are not refused). A confirmed email change ends
 every session of the account, in the same transaction as the new address.
 
 Every comparison of a presented secret with a stored one (invitation tokens, OAuth
@@ -409,6 +414,12 @@ that invitation's token in `next_path`, which the invite link brings to the form
 The web application keeps the invite link (query string included) through the
 sign-in redirect, the sign-in and sign-up screens and the provider start URLs, and
 `get_safe_redirect_url` encodes `next_path` so the link returns as one value.
+`validate_next_path` also requires the fully percent-decoded form of `next_path`
+to pass the same checks unchanged (at most three rounds of decoding).
+A project invitation is applied only by the join endpoint, for the signed-in
+invitee presenting its token; sign-in applies accepted workspace invitations
+only. Creating an invitation takes `emails` as a list of `{"email", "role"}`
+objects with a workspace role (5, 15 or 20); any other shape answers 400.
 `test_invitation_email_proof_app.py` pins these rules.
 
 ## What the instance tells a visitor without a session

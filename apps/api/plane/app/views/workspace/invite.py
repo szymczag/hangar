@@ -37,6 +37,7 @@ from plane.bgtasks.workspace_invitation_task import workspace_invitation
 from plane.db.models import Profile, Workspace, WorkspaceMember, WorkspaceMemberInvite
 from plane.utils.cache import invalidate_cache, invalidate_cache_directly
 from plane.utils.host import base_host
+from plane.utils.invite_payload import normalized_invite_entries
 from .. import BaseViewSet
 
 
@@ -90,12 +91,18 @@ class WorkspaceInvitationsViewset(BaseViewSet):
         # Check if email is provided
         if not emails:
             return Response({"error": "Emails are required"}, status=status.HTTP_400_BAD_REQUEST)
+        emails = normalized_invite_entries(emails)
+        if emails is None:
+            return Response(
+                {"error": "Emails must be a list of objects with an email and a workspace role"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         # check for role level of the requesting user
         requesting_user = WorkspaceMember.objects.get(workspace__slug=slug, member=request.user, is_active=True)
 
         # Check if any invited user has an higher role
-        if len([email for email in emails if int(email.get("role", 5)) > requesting_user.role]):
+        if len([email for email in emails if email["role"] > requesting_user.role]):
             return Response(
                 {"error": "You cannot invite a user with higher role"},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -139,7 +146,7 @@ class WorkspaceInvitationsViewset(BaseViewSet):
                             settings.SECRET_KEY,
                             algorithm="HS256",
                         ),
-                        role=email.get("role", 5),
+                        role=email["role"],
                         expires_at=timezone.now() + timedelta(days=7),
                         created_by=request.user,
                     )

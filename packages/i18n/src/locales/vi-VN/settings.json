@@ -21,7 +21,7 @@
           },
           "code": {
             "label": "Mã duy nhất",
-            "placeholder": "123456",
+            "placeholder": "12345678",
             "helper_text": "Mã xác minh đã được gửi tới email mới của bạn.",
             "errors": {
               "required": "Mã duy nhất là bắt buộc",
