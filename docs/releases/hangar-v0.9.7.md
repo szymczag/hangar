@@ -8,7 +8,8 @@ short link that works only for project members, bounds on collaboration
 sockets, and fixes to
 assets, reactions, published boards, the API activity log, page saves and the
 live server's shutdown. Its release candidate, `0.9.7-rc.1`, had the same
-code; only the in-app release notes and the known limitations below are new.
+code; only the in-app release notes, the stack test summary under known
+limitations and one clarification about the editor's save over HTTP are new.
 
 **Restricted guests see only their own work items in more places.** A
 restricted guest is a project guest in a project whose setting that lets
