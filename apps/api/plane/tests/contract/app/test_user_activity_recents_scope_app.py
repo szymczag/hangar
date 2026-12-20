@@ -95,6 +95,9 @@ class TestUserActivityAndRecentsScope:
         assert activities.data["results"] == []
         assert [row["entity_data"] for row in recents.data] == [None]
         assert list(dashboard.data["overdue_issues"]) == []
+        assert dashboard.data["assigned_issues_count"] == 0
+        assert dashboard.data["pending_issues_count"] == 0
+        assert list(dashboard.data["state_distribution"]) == []
 
         # With guest_view_all_features on, the work item is back.
         Project.objects.filter(pk=issue.project_id).update(guest_view_all_features=True)
@@ -102,3 +105,4 @@ class TestUserActivityAndRecentsScope:
         dashboard = session_client.get(DASHBOARD_URL.format(slug=workspace.slug))
         assert [row["entity_data"]["name"] for row in recents.data] == [issue.name]
         assert [row["name"] for row in dashboard.data["overdue_issues"]] == [issue.name]
+        assert dashboard.data["assigned_issues_count"] == 1

@@ -92,6 +92,8 @@ def hidden_from(user_id, project_id, issue_id):
         user_id=user_id,
         project_id=project_id,
         issue_id=issue_id,
+        # The task has no URL workspace: pin it to the workspace that holds
+        # the project (Project.workspace, related_name "workspace_project").
         workspace_scope={"workspace__workspace_project__id": project_id},
     )
 
