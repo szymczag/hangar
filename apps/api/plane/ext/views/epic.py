@@ -38,6 +38,7 @@ from plane.db.models.issue_type import ProjectIssueType
 from plane.db.models.state import StateGroup
 from plane.utils.guest_visibility import guest_cannot_view_issue
 from plane.utils.host import base_host
+from plane.utils.guest_visibility import visible_relation_prefetches
 
 from plane.ext.models import EpicUserProperty
 from plane.ext.serializers.issue_type import EpicSettingsSerializer, EpicUserPropertySerializer
@@ -199,7 +200,11 @@ class EpicDetailViewSet(BaseAPIView):
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST])
     def get(self, request, slug, project_id, pk):
-        epic = self.get_epic(slug, project_id, pk)
+        epic = (
+            epic_queryset(slug, project_id)
+            .prefetch_related(*visible_relation_prefetches(request.user, self.expand))
+            .get(pk=pk)
+        )
         # A restricted guest reads only the epics they created, as for work items
         if guest_cannot_view_issue(request.user.id, epic, workspace__slug=slug):
             return Response(
@@ -326,7 +331,7 @@ class EpicListEndpoint(BaseAPIView):
             epic_queryset(slug, project_id)
             .filter(guest_visible_issues_q(request.user.id), pk__in=epic_ids)
             .select_related("workspace", "project", "state", "parent")
-            .prefetch_related("assignees", "labels")
+            .prefetch_related("assignees", "labels", *visible_relation_prefetches(request.user, self.expand))
         )
         return Response(
             IssueSerializer(epics, many=True, fields=self.fields, expand=self.expand).data,

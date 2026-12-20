@@ -26,7 +26,7 @@ from plane.api.serializers import (
     IntakeIssueCreateSerializer,
     IntakeIssueUpdateSerializer,
 )
-from plane.app.permissions import ProjectLitePermission
+from plane.app.permissions import ROLE, ProjectLitePermission
 from plane.bgtasks.issue_activities_task import issue_activity
 from plane.db.models import Intake, IntakeIssue, Issue, Project, ProjectMember, State, StateGroup, WorkspaceMember
 from plane.utils.host import base_host
@@ -371,6 +371,20 @@ class IntakeIssueDetailAPIEndpoint(BaseAPIView):
             return Response(
                 {"error": "You cannot edit intake work items"},
                 status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # The web app's rule: only the work item's creator, a project admin or a
+        # workspace admin who is in the project may update it.
+        if not (
+            project_member.role == ROLE.ADMIN.value
+            or Issue.objects.filter(pk=issue_id, project_id=project_id, created_by=request.user).exists()
+            or WorkspaceMember.objects.filter(
+                workspace__slug=slug, member=request.user, role=ROLE.ADMIN.value, is_active=True
+            ).exists()
+        ):
+            return Response(
+                {"error": "Only admin or creator can update the work item"},
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         # Get issue data

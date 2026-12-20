@@ -11,7 +11,8 @@ and guests of a project with ``guest_view_all_features`` on see every work item
 of the project.
 
 Every check of this rule goes through this module: the queryset filters
-(``visible_issues_q``, ``guest_visible_issues_q``) and the per-object checks
+(``visible_issues_q``, ``guest_visible_issues_q``, ``visible_relation_prefetches``)
+and the per-object checks
 (``is_restricted_guest``, ``restricted_guest_hides``, ``guest_cannot_view_issue``,
 ``issue_hidden_from_user``, ``is_restricted_membership``).
 ``plane/tests/unit/utils/test_guest_visibility_guard.py`` fails when the rule is
@@ -117,3 +118,24 @@ def visible_issues_q(user, prefix=""):
         | Q(**{f"{prefix}project__guest_view_all_features": True})
         | Q(**{f"{prefix}created_by": user})
     )
+
+
+def visible_relation_prefetches(user, expand=("issue_relation", "issue_related")):
+    """Prefetches for the ``issue_relation`` and ``issue_related`` names in
+    ``expand`` that keep only relations whose other work item ``user`` (a user
+    or a user id) may view under ``visible_issues_q``. Relations can cross
+    projects, so the other side is checked on its own."""
+    from django.db.models import Prefetch
+
+    from plane.db.models import Issue, IssueRelation
+
+    visible_ids = Issue.objects.filter(visible_issues_q(user)).values("id")
+    querysets = {
+        "issue_relation": IssueRelation.objects.filter(related_issue_id__in=visible_ids).select_related(
+            "related_issue__project", "related_issue__state"
+        ),
+        "issue_related": IssueRelation.objects.filter(issue_id__in=visible_ids).select_related(
+            "issue__project", "issue__state"
+        ),
+    }
+    return [Prefetch(name, queryset=queryset) for name, queryset in querysets.items() if name in (expand or ())]
