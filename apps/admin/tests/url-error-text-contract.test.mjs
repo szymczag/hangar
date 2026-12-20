@@ -36,3 +36,44 @@ test("the sign-in form still maps error_code to a fixed message", () => {
   assert.match(FORMS["sign-in"], /authErrorHandler\(errorCode/);
   assert.match(FORMS["sign-in"], /<AuthBanner bannerData=\{errorInfo\}/);
 });
+
+// Every code the instance setup redirects with must reach the operator as its
+// fixed message: the same number in the admin enum, a message, and a banner.
+const API_ERRORS = read("apps/api/plane/authentication/adapter/error.py");
+const ADMIN_VIEWS = read("apps/api/plane/license/api/views/admin.py");
+const CONSTANTS = read("packages/constants/src/auth/index.ts");
+const HELPERS = read("apps/admin/app/(all)/(home)/auth-helpers.tsx");
+
+function setupErrorNames() {
+  const start = ADMIN_VIEWS.indexOf("class InstanceAdminSignUpEndpoint");
+  const body = ADMIN_VIEWS.slice(start, ADMIN_VIEWS.indexOf("\nclass ", start + 1));
+  return [...new Set([...body.matchAll(/AUTHENTICATION_ERROR_CODES\["([A-Z_0-9]+)"\]/g)].map(([, name]) => name))];
+}
+
+function adminEnum() {
+  const start = CONSTANTS.indexOf("export enum EAdminAuthErrorCodes");
+  const body = CONSTANTS.slice(start, CONSTANTS.indexOf("}", start));
+  return new Map([...body.matchAll(/([A-Z_0-9]+) = "(\d+)"/g)].map(([, name, code]) => [code, name]));
+}
+
+test("the setup form shows the fixed message for a numeric error_code", () => {
+  assert.match(FORMS.setup, /searchParams\?\.get\("error_code"\)/);
+  assert.match(FORMS.setup, /authErrorHandler\(errorCode/);
+  assert.match(FORMS.setup, /<AuthBanner bannerData=\{errorInfo\}/);
+});
+
+test("every error the setup endpoint redirects with has a banner", () => {
+  const names = setupErrorNames();
+  assert.ok(names.includes("ADMIN_ALREADY_EXIST") && names.includes("PASSWORD_TOO_WEAK"));
+  const enumByCode = adminEnum();
+  const bannerStart = HELPERS.indexOf("const bannerAlertErrorCodes");
+  const banners = HELPERS.slice(bannerStart, HELPERS.indexOf("];", bannerStart));
+  for (const name of names) {
+    const code = API_ERRORS.match(new RegExp(`"${name}": (\\d+),`))?.[1];
+    assert.ok(code, `${name} is not an API error code`);
+    const enumName = enumByCode.get(code);
+    assert.ok(enumName, `${name} (${code}) is missing from EAdminAuthErrorCodes`);
+    assert.match(HELPERS, new RegExp(`\\[EAdminAuthErrorCodes\\.${enumName}\\]: \\{`), `${enumName} needs a message`);
+    assert.match(banners, new RegExp(`EAdminAuthErrorCodes\\.${enumName},`), `${enumName} must be a banner code`);
+  }
+});

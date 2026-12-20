@@ -10,6 +10,7 @@ import { useSearchParams } from "next/navigation";
 import { HideOutline, ShowOutline } from "@makeplane/propel/icons";
 // plane internal packages
 import { API_BASE_URL, E_PASSWORD_STRENGTH } from "@plane/constants";
+import type { EAdminAuthErrorCodes, TAdminAuthErrorInfo } from "@plane/constants";
 import { Button } from "@makeplane/propel/components/button";
 import { Checkbox } from "@makeplane/propel/components/checkbox";
 import { InputField } from "@makeplane/propel/components/input-field";
@@ -18,7 +19,9 @@ import { IconButton } from "@makeplane/propel/components/icon-button";
 import { PasswordStrengthIndicator, usePasswordStrength } from "@plane/blocks/auth";
 import { validatePersonName, validateCompanyName } from "@plane/utils";
 // components
+import { AuthBanner } from "@/app/(all)/(home)/auth-banner";
 import { AuthHeader } from "@/app/(all)/(home)/auth-header";
+import { authErrorHandler } from "@/app/(all)/(home)/auth-helpers";
 import { FormHeader } from "./form-header";
 // hooks
 import { useCsrfToken } from "@/hooks/use-csrf-token";
@@ -54,7 +57,12 @@ export function InstanceSetupForm() {
   // and only an explicit "True" turns it on
   const telemetryParam = searchParams?.get("is_telemetry_enabled");
   const isTelemetryEnabledParam = telemetryParam === null ? undefined : telemetryParam === "True";
+  // only the fixed message for a numeric error_code; never text from the URL
+  const errorCode = searchParams?.get("error_code") || undefined;
   // state
+  const [errorInfo, setErrorInfo] = useState<TAdminAuthErrorInfo | undefined>(() =>
+    errorCode ? authErrorHandler(errorCode as EAdminAuthErrorCodes) : undefined
+  );
   const [showPassword, setShowPassword] = useState({
     password: false,
     retypePassword: false,
@@ -121,6 +129,7 @@ export function InstanceSetupForm() {
             onSubmit={() => setIsSubmitting(true)}
             onError={() => setIsSubmitting(false)}
           >
+            {errorInfo && <AuthBanner bannerData={errorInfo} handleBannerData={setErrorInfo} />}
             <input type="hidden" name="csrfmiddlewaretoken" value={csrfToken} />
             <input type="hidden" name="is_telemetry_enabled" value={formData.is_telemetry_enabled ? "True" : "False"} />
 
