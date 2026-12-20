@@ -25,6 +25,7 @@ from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
 from plane.utils.issue_filters import issue_filters
 from plane.utils.csv_utils import sanitize_csv_row
+from plane.utils.guest_visibility import visible_issues_q
 
 row_mapping = {
     "state__name": "State",
@@ -341,6 +342,8 @@ def analytic_export_task(email, data, slug, user_id):
             project__project_projectmember__member_id=user_id,
             project__project_projectmember__is_active=True,
             project__project_projectmember__deleted_at__isnull=True,
+            # A restricted guest counts only the work items they created
+            pk__in=Issue.objects.filter(visible_issues_q(user_id)).values("id"),
         )
         queryset = Issue.issue_objects.filter(**filters, workspace__slug=slug)
 

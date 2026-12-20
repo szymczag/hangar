@@ -4,7 +4,7 @@
 from django.core.cache import cache
 
 from plane.app.permissions import ROLE
-from plane.utils.guest_visibility import is_restricted_guest, issue_hidden_from_user
+from plane.utils.guest_visibility import is_restricted_guest, issue_hidden_from_user, restricted_guest_project_ids
 from plane.db.models import FileAsset, Issue, IssueComment, ProjectMember, ProjectPage, WorkspaceMember
 
 
@@ -300,10 +300,12 @@ def can_read_file_asset(*, user_id, asset: FileAsset) -> bool:
             return True
         if asset.page.access != asset.page.PUBLIC_ACCESS:
             return False
+        # A restricted guest sees only the pages they own, so a public page's
+        # images count only through a project where the caller is not one.
         page_links = ProjectPage.objects.filter(
             page_id=asset.page_id,
             workspace_id=asset.workspace_id,
-        )
+        ).exclude(project_id__in=restricted_guest_project_ids(user_id))
         if asset.project_id:
             return page_links.filter(project_id=asset.project_id).exists()
         return ProjectMember.objects.filter(

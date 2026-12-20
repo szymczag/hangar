@@ -32,6 +32,7 @@ from plane.db.models import (
 from plane.utils.analytics_plot import build_graph_plot, VALID_ANALYTICS_FIELDS, VALID_YAXIS
 from plane.utils.issue_filters import issue_filters
 from plane.app.permissions import allow_permission, ROLE
+from plane.utils.guest_visibility import guest_visible_issues_q, visible_issues_q
 
 
 class AnalyticsEndpoint(BaseAPIView):
@@ -62,6 +63,8 @@ class AnalyticsEndpoint(BaseAPIView):
             project__project_projectmember__member=request.user,
             project__project_projectmember__is_active=True,
             project__project_projectmember__deleted_at__isnull=True,
+            # A restricted guest counts only the work items they created
+            pk__in=Issue.objects.filter(visible_issues_q(request.user)).values("id"),
         )
 
         # Get the issues for the workspace with the additional filters applied
@@ -203,6 +206,7 @@ class SavedAnalyticEndpoint(BaseAPIView):
             project__project_projectmember__member=request.user,
             project__project_projectmember__is_active=True,
             project__project_projectmember__deleted_at__isnull=True,
+            pk__in=Issue.objects.filter(visible_issues_q(request.user)).values("id"),
             **filter,
         )
 
@@ -269,6 +273,7 @@ class DefaultAnalyticsEndpoint(BaseAPIView):
             project__project_projectmember__member=request.user,
             project__project_projectmember__is_active=True,
             project__project_projectmember__deleted_at__isnull=True,
+            pk__in=Issue.objects.filter(visible_issues_q(request.user)).values("id"),
             **filters,
         )
 
@@ -438,7 +443,7 @@ class ProjectStatsEndpoint(BaseAPIView):
         annotations = {}
         if "total_issues" in requested_fields:
             annotations["total_issues"] = (
-                Issue.issue_objects.filter(project_id=OuterRef("pk"))
+                Issue.issue_objects.filter(guest_visible_issues_q(request.user.id), project_id=OuterRef("pk"))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")
@@ -446,7 +451,11 @@ class ProjectStatsEndpoint(BaseAPIView):
 
         if "completed_issues" in requested_fields:
             annotations["completed_issues"] = (
-                Issue.issue_objects.filter(project_id=OuterRef("pk"), state__group__in=["completed", "cancelled"])
+                Issue.issue_objects.filter(
+                    guest_visible_issues_q(request.user.id),
+                    project_id=OuterRef("pk"),
+                    state__group__in=["completed", "cancelled"],
+                )
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")

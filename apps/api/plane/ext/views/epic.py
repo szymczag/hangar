@@ -36,7 +36,9 @@ from plane.bgtasks.issue_activities_task import issue_activity
 from plane.db.models import CycleIssue, FileAsset, Issue, IssueLink, IssueType, Project
 from plane.db.models.issue_type import ProjectIssueType
 from plane.db.models.state import StateGroup
+from plane.utils.guest_visibility import guest_cannot_view_issue
 from plane.utils.host import base_host
+from plane.utils.guest_visibility import visible_relation_prefetches
 from plane.utils.issue_delete import delete_work_item, is_project_or_workspace_admin
 
 from plane.ext.models import EpicUserProperty
@@ -199,7 +201,17 @@ class EpicDetailViewSet(BaseAPIView):
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST])
     def get(self, request, slug, project_id, pk):
-        epic = self.get_epic(slug, project_id, pk)
+        epic = (
+            epic_queryset(slug, project_id)
+            .prefetch_related(*visible_relation_prefetches(request.user, self.expand))
+            .get(pk=pk)
+        )
+        # A restricted guest reads only the epics they created, as for work items
+        if guest_cannot_view_issue(request.user.id, epic, workspace__slug=slug):
+            return Response(
+                {"error": "You are not allowed to view this issue"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         return Response(IssueSerializer(epic, fields=self.fields, expand=self.expand).data, status=status.HTTP_200_OK)
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
@@ -323,9 +335,9 @@ class EpicListEndpoint(BaseAPIView):
 
         epics = (
             epic_queryset(slug, project_id)
-            .filter(pk__in=epic_ids)
+            .filter(guest_visible_issues_q(request.user.id), pk__in=epic_ids)
             .select_related("workspace", "project", "state", "parent")
-            .prefetch_related("assignees", "labels")
+            .prefetch_related("assignees", "labels", *visible_relation_prefetches(request.user, self.expand))
         )
         return Response(
             IssueSerializer(epics, many=True, fields=self.fields, expand=self.expand).data,

@@ -34,7 +34,12 @@ from rest_framework.response import Response
 
 # Module imports
 from plane.app.permissions import ROLE, allow_permission, guest_visible_issues_q
-from plane.utils.guest_visibility import is_restricted_guest, restricted_guest_hides, visible_issues_q
+from plane.utils.guest_visibility import (
+    is_restricted_guest,
+    restricted_guest_hides,
+    visible_issues_q,
+    visible_relation_prefetches,
+)
 from plane.app.serializers import (
     IssueCreateSerializer,
     IssueDetailSerializer,
@@ -55,12 +60,10 @@ from plane.db.models import (
     IssueLabel,
     IssueLink,
     IssueReaction,
-    IssueRelation,
     IssueSubscriber,
     ProjectUserProperty,
     ModuleIssue,
     Project,
-    ProjectMember,
     UserRecentVisit,
 )
 from plane.utils.filters import ComplexFilterBackend, IssueFilterSet
@@ -117,7 +120,7 @@ class IssueListEndpoint(BaseAPIView):
         # Add select_related, prefetch_related if fields or expand is not None
         if self.fields or self.expand:
             issue_queryset = issue_queryset.select_related("workspace", "project", "state", "parent").prefetch_related(
-                "assignees", "labels", "issue_module__module"
+                "assignees", "labels", "issue_module__module", *visible_relation_prefetches(request.user, self.expand)
             )
 
         # Add annotations
@@ -605,6 +608,7 @@ class IssueViewSet(BaseViewSet):
                     queryset=IssueLink.objects.select_related("created_by"),
                 )
             )
+            .prefetch_related(*visible_relation_prefetches(request.user, self.expand))
             .annotate(
                 is_subscribed=Exists(
                     IssueSubscriber.objects.filter(
@@ -1062,21 +1066,7 @@ class IssueDetailEndpoint(BaseAPIView):
         )
 
         # Add additional prefetch based on expand parameter
-        if self.expand:
-            if "issue_relation" in self.expand:
-                issue = issue.prefetch_related(
-                    Prefetch(
-                        "issue_relation",
-                        queryset=IssueRelation.objects.select_related("related_issue"),
-                    )
-                )
-            if "issue_related" in self.expand:
-                issue = issue.prefetch_related(
-                    Prefetch(
-                        "issue_related",
-                        queryset=IssueRelation.objects.select_related("issue"),
-                    )
-                )
+        issue = issue.prefetch_related(*visible_relation_prefetches(request.user, self.expand))
 
         # Apply filtering from filterset
         issue = self.filter_queryset(issue)
@@ -1216,20 +1206,15 @@ class IssueDetailIdentifierEndpoint(BaseAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Fetch the project
-        project = Project.objects.get(identifier__iexact=project_identifier, workspace__slug=slug)
-
-        # Check if the user is a member of the project
-        if not ProjectMember.objects.filter(
+        # Resolve the project through the caller's active membership, so a
+        # project the caller is not a member of answers 404 like a missing one.
+        project = Project.objects.get(
+            identifier__iexact=project_identifier,
             workspace__slug=slug,
-            project_id=project.id,
-            member=request.user,
-            is_active=True,
-        ).exists():
-            return Response(
-                {"error": "You are not allowed to view this issue"},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            project_projectmember__member=request.user,
+            project_projectmember__is_active=True,
+            project_projectmember__deleted_at__isnull=True,
+        )
 
         # Fetch the issue
         issue = (
@@ -1307,6 +1292,7 @@ class IssueDetailIdentifierEndpoint(BaseAPIView):
                     queryset=IssueLink.objects.select_related("created_by"),
                 )
             )
+            .prefetch_related(*visible_relation_prefetches(request.user, self.expand))
             .annotate(
                 is_subscribed=Exists(
                     IssueSubscriber.objects.filter(

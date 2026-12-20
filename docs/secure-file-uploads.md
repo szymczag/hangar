@@ -344,7 +344,10 @@ pending image nothing embeds stays its uploader's until the unbound-image sweep
 below removes it.
 Entity association treats UUIDs as untrusted references: private drafts require
 their creator, and public pages still require an active project link and
-membership in that linked project. A work item attachment or description image
+membership in that linked project. Reading an image of a public page follows
+the page rule as well: a restricted guest reads only the images of pages they
+own, and an image stored without a project counts only through a linked project
+where the reader is not a restricted guest. A work item attachment or description image
 is anchored only to a work item the caller can see, the rule the dedicated
 attachment endpoint applies: a restricted guest only to a work item they
 created. The v2 upload, duplication and bulk association and the legacy

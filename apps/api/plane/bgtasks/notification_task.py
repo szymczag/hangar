@@ -28,6 +28,7 @@ from django.db.models import Subquery
 
 from plane.ext.services.worklog_access import WORKLOG_FIELD, can_read_worklogs
 from plane.utils.exception_logger import log_exception
+from plane.utils.guest_visibility import issue_hidden_from_user
 
 # Third Party imports
 from celery import shared_task
@@ -83,6 +84,20 @@ def get_removed_mentions(requested_instance, current_instance):
     return removed_mentions
 
 
+def hidden_from(user_id, project_id, issue_id):
+    """Whether the restricted-guest rule hides the work item from the user, who
+    then gets no notification, notification email or mention subscription for
+    it."""
+    return issue_hidden_from_user(
+        user_id=user_id,
+        project_id=project_id,
+        issue_id=issue_id,
+        # The task has no URL workspace: pin it to the workspace that holds
+        # the project (Project.workspace, related_name "workspace_project").
+        workspace_scope={"workspace__workspace_project__id": project_id},
+    )
+
+
 # Adds mentions as subscribers
 def extract_mentions_as_subscribers(project_id, issue_id, mentions):
     # mentions is an array of User IDs representing the FILTERED set of mentioned users
@@ -100,6 +115,7 @@ def extract_mentions_as_subscribers(project_id, issue_id, mentions):
             ).exists()
             and not Issue.objects.filter(project_id=project_id, pk=issue_id, created_by_id=mention_id).exists()
             and ProjectMember.objects.filter(project_id=project_id, member_id=mention_id, is_active=True).exists()
+            and not hidden_from(mention_id, project_id, issue_id)
         ):
             project = Project.objects.get(pk=project_id)
 
@@ -309,7 +325,11 @@ def notifications(
                 assignee__in=Subquery(project_members),
             ).values_list("assignee", flat=True)
 
-            issue_subscribers = list(set(issue_subscribers) - {uuid.UUID(actor_id)})
+            issue_subscribers = [
+                subscriber_id
+                for subscriber_id in set(issue_subscribers) - {uuid.UUID(actor_id)}
+                if not hidden_from(subscriber_id, project_id, issue_id)
+            ]
 
             for subscriber in issue_subscribers:
                 if issue.created_by_id and issue.created_by_id == subscriber:
@@ -477,7 +497,7 @@ def notifications(
             actor = User.objects.get(pk=actor_id)
 
             for mention_id in comment_mentions:
-                if mention_id != actor_id:
+                if mention_id != actor_id and not hidden_from(mention_id, project_id, issue_id):
                     preference = UserNotificationPreference.objects.get(user_id=mention_id)
                     for issue_activity in issue_activities_created:
                         notification = create_mention_notification(
@@ -533,8 +553,9 @@ def notifications(
                             )
                         bulk_notifications.append(notification)
 
+            # new_mentions stays unfiltered: update_mentions_for_issue records every mention.
             for mention_id in new_mentions:
-                if mention_id != actor_id:
+                if mention_id != actor_id and not hidden_from(mention_id, project_id, issue_id):
                     preference = UserNotificationPreference.objects.get(user_id=mention_id)
                     if (
                         last_activity is not None
@@ -587,7 +608,7 @@ def notifications(
                             bulk_email_logs.append(
                                 EmailNotificationLog(
                                     triggered_by_id=actor_id,
-                                    receiver_id=subscriber,
+                                    receiver_id=mention_id,
                                     entity_identifier=issue_id,
                                     entity_name="issue",
                                     data={
@@ -636,7 +657,7 @@ def notifications(
                                 bulk_email_logs.append(
                                     EmailNotificationLog(
                                         triggered_by_id=actor_id,
-                                        receiver_id=subscriber,
+                                        receiver_id=mention_id,
                                         entity_identifier=issue_id,
                                         entity_name="issue",
                                         data={

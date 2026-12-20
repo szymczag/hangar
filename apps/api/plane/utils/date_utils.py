@@ -6,7 +6,8 @@ from datetime import datetime, timedelta, date
 from django.utils import timezone
 from typing import Dict, Optional, List, Union, Tuple, Any
 
-from plane.db.models import User
+from plane.db.models import Project, User
+from plane.utils.guest_visibility import restricted_guest_project_ids
 
 
 def get_analytics_date_range(
@@ -150,6 +151,13 @@ def get_analytics_filters(
     if project_ids and isinstance(project_ids, str):
         project_ids = [str(project_id) for project_id in project_ids.split(",")]
 
+    # These filters also count cycles, modules, pages and views, so a project
+    # where the user is a restricted guest is left out entirely rather than
+    # narrowed to the work items they created.
+    viewable_projects = (
+        Project.objects.filter(workspace__slug=slug).exclude(pk__in=restricted_guest_project_ids(user.id)).values("pk")
+    )
+
     # Base filters for workspace and user
     base_filters = {
         "workspace__slug": slug,
@@ -157,6 +165,7 @@ def get_analytics_filters(
         "project__project_projectmember__is_active": True,
         "project__deleted_at__isnull": True,
         "project__archived_at__isnull": True,
+        "project__in": viewable_projects,
     }
 
     # Project filters
@@ -166,6 +175,7 @@ def get_analytics_filters(
         "project_projectmember__is_active": True,
         "deleted_at__isnull": True,
         "archived_at__isnull": True,
+        "pk__in": viewable_projects,
     }
 
     # Add project IDs to filters if provided

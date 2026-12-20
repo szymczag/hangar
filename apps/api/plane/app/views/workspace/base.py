@@ -250,6 +250,7 @@ class UserWorkspaceDashboardEndpoint(BaseAPIView):
 
         completed_issues = (
             Issue.issue_objects.filter(
+                visible_issues_q(request.user),
                 assignees__in=[request.user],
                 workspace__slug=slug,
                 completed_at__month=month,
@@ -262,27 +263,34 @@ class UserWorkspaceDashboardEndpoint(BaseAPIView):
             .order_by("week_in_month")
         )
 
-        assigned_issues = Issue.issue_objects.filter(workspace__slug=slug, assignees__in=[request.user]).count()
+        assigned_issues = Issue.issue_objects.filter(
+            visible_issues_q(request.user), workspace__slug=slug, assignees__in=[request.user]
+        ).count()
 
         pending_issues_count = Issue.issue_objects.filter(
             ~Q(state__group__in=["completed", "cancelled"]),
+            visible_issues_q(request.user),
             workspace__slug=slug,
             assignees__in=[request.user],
         ).count()
 
         completed_issues_count = Issue.issue_objects.filter(
-            workspace__slug=slug, assignees__in=[request.user], state__group="completed"
+            visible_issues_q(request.user), workspace__slug=slug, assignees__in=[request.user], state__group="completed"
         ).count()
 
         issues_due_week = (
-            Issue.issue_objects.filter(workspace__slug=slug, assignees__in=[request.user])
+            Issue.issue_objects.filter(
+                visible_issues_q(request.user), workspace__slug=slug, assignees__in=[request.user]
+            )
             .annotate(target_week=ExtractWeek("target_date"))
             .filter(target_week=timezone.now().date().isocalendar()[1])
             .count()
         )
 
         state_distribution = (
-            Issue.issue_objects.filter(workspace__slug=slug, assignees__in=[request.user], state__isnull=False)
+            Issue.issue_objects.filter(
+                visible_issues_q(request.user), workspace__slug=slug, assignees__in=[request.user], state__isnull=False
+            )
             .annotate(state_group=F("state__group"))
             .values("state_group")
             .annotate(state_count=Count("state_group"))
@@ -291,6 +299,7 @@ class UserWorkspaceDashboardEndpoint(BaseAPIView):
 
         overdue_issues = Issue.issue_objects.filter(
             ~Q(state__group__in=["completed", "cancelled"]),
+            visible_issues_q(request.user),
             workspace__slug=slug,
             assignees__in=[request.user],
             target_date__lt=timezone.now(),
@@ -299,6 +308,7 @@ class UserWorkspaceDashboardEndpoint(BaseAPIView):
 
         upcoming_issues = Issue.issue_objects.filter(
             ~Q(state__group__in=["completed", "cancelled"]),
+            visible_issues_q(request.user),
             start_date__gte=timezone.now(),
             workspace__slug=slug,
             assignees__in=[request.user],
