@@ -7,15 +7,13 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.9.6` (`appVersion: v0.9.6`). Release candidate
-`0.9.7-rc.1` is also published; Helm installs it only when you name its
-version. The release candidates `0.9.6-rc.1` and `0.9.6-rc.2` are superseded
-by `0.9.6`, and so are the
-release candidates `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
+The latest stable chart is `0.9.7` (`appVersion: v0.9.7`). The release
+candidate `0.9.7-rc.1` is superseded by it, and so are the
+release candidates `0.9.6-rc.1`, `0.9.6-rc.2`, `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
 `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
 `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
 `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do
-not install those, and upgrade an installation on any of them to `0.9.6`.
+not install those, and upgrade an installation on any of them to `0.9.7`.
 There is no chart `0.6.0-rc.1`: that publication stopped before the chart was
 pushed because its `live` image does not start, so do not deploy its images. The chart's evaluation profile is live-qualified on AMD64. The
 chart is qualified for evaluation only and is not yet supported for production. Release packaging stages these versions and immutable
@@ -45,7 +43,7 @@ Inspect the published chart without registry credentials:
 
 ```bash
 helm show chart oci://ghcr.io/szymczag/charts/hangar \
-  --version 0.9.6
+  --version 0.9.7
 ```
 
 Do not use `0.1.0-rc.1`, `0.1.0-rc.2`, `0.1.0-rc.20`, `0.1.0-rc.24`,
@@ -58,15 +56,16 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.6`, or name `0.9.7-rc.1` to test the release candidate. The
-candidate adds no migration and no background task. Its chart adds
+Use `0.9.7`. Compared with `0.9.6`, it adds no migration and no background
+task. Its chart, that of `0.9.7-rc.1`, adds
 `live.shutdownTimeoutSeconds` (default `50`, 3 to 300), the live server's
 shutdown deadline, and refuses to render unless it is at least 2 s below
 `podDefaults.terminationGracePeriodSeconds` (default `60`); if your values set
 a grace period below 52 s, lower the deadline with it. The rest of its
 templates, schema, values and Secrets are those of `0.9.6`, so upgrade to it
-from `0.9.6` with `helm upgrade` and `--version 0.9.7-rc.1` without stopping
-the workers. The `api` code applies the restricted-guest rule to analytics,
+from `0.9.6` or `0.9.7-rc.1` with `helm upgrade` and `--version 0.9.7`
+without stopping the workers. Compared with `0.9.7-rc.1`, only the version and
+the in-app release notes change. The `api` code applies the restricted-guest rule to analytics,
 epics, reactions, notifications, the activity feed, the dashboard, recents,
 page images, relations and search, and limits page re-parenting, cycle
 updates, project members, estimates, work item deletes, workspace views,
@@ -76,8 +75,9 @@ answer 400, and a work item link to a project the caller is not in answers
 members; share the board link `/issues/<anchor>` instead. The `live` code
 bounds collaboration sockets until a page is authorized, limits frames to
 10 MiB and stops promptly. The
-[release notes](../../docs/releases/hangar-v0.9.7-rc.1.md) list every change
-and its upgrade notes. Rolling back from `0.9.7-rc.1` to `0.9.6` needs no
+[release notes](../../docs/releases/hangar-v0.9.7.md) list every change
+and its upgrade notes. `0.9.6` is the previous stable release and the
+supported rollback target; rolling back from `0.9.7` to it needs no
 schema change, no queue drain and no change to the values: run `helm upgrade`
 with `--version 0.9.6`; the `0.9.6` chart ignores `live.shutdownTimeoutSeconds`.
 
@@ -87,9 +87,11 @@ upgrade; sign-in and email-change codes have 8 digits; signing in no longer
 applies project invitations; a malformed invitation list answers 400; and
 `create_instance_admin` needs `--allow-unverified-email` for an account whose
 email address is not verified. After a rollback to `0.9.6`, God Mode sessions
-opened on `0.9.7-rc.1` keep working and an 8-digit code already sent still
+opened on `0.9.7` keep working and an 8-digit code already sent still
 works until it expires; upgrading again signs the administrators out of God
-Mode once more.
+Mode once more. `0.9.7-rc.1` is not a rollback target.
+
+<!-- CHANGES SINCE RC.1 PLACEHOLDER: if anything besides the in-app release notes changed after hangar-v0.9.7-rc.1, say so in the paragraph above. -->
 
 `0.9.6` compared with `0.9.5` adds no migration and no background
 task, and its templates, schema, values and Secrets are those of `0.9.5`, so
@@ -120,7 +122,7 @@ instead of the roles the user had. Every copy of picomatch is pinned within its
 release line, 2.3.2 or 4.0.7, and postcss moves from 8.5.25 to 8.5.35; `web`,
 `space` and `live` ship postcss through sanitize-html, Vite builds the front
 ends with both, and no advisory affects the releases they replace. `0.9.5` is
-the previous stable release and the supported rollback target; rolling back
+the stable release before it and a supported rollback target; rolling back
 from `0.9.6` to it needs no schema change, no queue drain and no change to the
 values: run `helm upgrade` with `--version 0.9.5`. A rollback does not undo
 what `0.9.6` did to accounts: verified addresses stay verified, and
