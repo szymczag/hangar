@@ -75,9 +75,9 @@ upstream Plane: 96efe314cc, 5468ae375a, fa27712128, fd227964cd, 939b8c6ee8,
   unless the requester is a workspace admin;
 - a workspace guest named project lead when a project is created joins it as
   a guest, not an admin;
-- a project can link only its own estimate, or none; any other estimate gets
-  400. The workspace estimates list returns only estimates of projects the
-  caller can see;
+- a project can link only its own estimate, or none; linking any other
+  estimate gets 400. The workspace estimates list returns only estimates of
+  projects the caller can see;
 - deleting a work item takes with it only the sub-work items the deleter may
   delete. If the deleter is not an admin, sub-work items that someone else
   created are detached from it and stay in the project; each detached item
@@ -255,8 +255,8 @@ No other security or privacy behaviour changes.
    up. A v1 intake update by a project member who did not create the work
    item now answers 403, so integrations that triage intake with a member's
    API token need a project admin's or workspace admin's token.
-5. **Adding project members and linking estimates refuse more requests with
-   400.** Naming a user who is not an active member of the workspace now gets
+5. **Adding project members and linking estimates refuse more requests.**
+   Naming a user who is not an active member of the workspace now gets
    400; before, it was a server error. Roles other than the integers 5, 15
    and 20, and a member listed twice, are refused too. A project admin who is
    not a workspace admin can no longer change another project admin's role by

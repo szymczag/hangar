@@ -978,7 +978,9 @@ stops as [Live shutdown](#live-shutdown) describes; the `web` and `space`
 images carry the editor and page changes the
 [release notes](../releases/hangar-v0.9.7-rc.1.md) list, with its upgrade
 notes. The `admin` and `proxy` code is unchanged.
+
 <!-- 1B PLACEHOLDER: add the authentication changes of #636 and #644 here once they are confirmed. -->
+
 From a release older than 0.9.6, including 0.9.6-rc.1 and 0.9.6-rc.2, read
 the 0.9.6 paragraph below first. Rolling back to 0.9.6 needs no schema change,
 no queue drain and no change to the values;
