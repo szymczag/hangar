@@ -66,6 +66,12 @@ class ProjectSerializer(BaseSerializer):
             raise serializers.ValidationError("Choose a cover uploaded for this project.")
         return value
 
+    def validate_estimate(self, value):
+        # Only this project's own estimate (or null) can be linked
+        if value is not None and (self.instance is None or value.project_id != self.instance.id):
+            raise serializers.ValidationError("Invalid estimate.")
+        return value
+
     def validate_name(self, name):
         project_id = self.instance.id if self.instance else None
         workspace_id = self.context["workspace_id"]
