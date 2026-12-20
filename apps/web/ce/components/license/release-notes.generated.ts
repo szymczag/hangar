@@ -11,13 +11,13 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.6",
+  version: "0.9.7-rc.1",
   highlights: [
-    "Accepting an invitation needs proof of the email address.",
-    "The first proof of an email address ends earlier access to the account.",
-    "Project publishing and page locking are limited to the roles that own them.",
-    "After a limit close, coming back online no longer reconnects the page.",
-    "A user removed from a workspace sees its no-access screen.",
+    "Restricted guests see only their own work items in more places.",
+    "Writes inside a project keep to the roles that own them.",
+    "The Spaces short link opens a board only for project members.",
+    "Live bounds collaboration sockets until a page is authorized.",
+    "Older assets follow the rules of the project they belong to.",
   ],
   upstream: {
     version: "1.5.0",

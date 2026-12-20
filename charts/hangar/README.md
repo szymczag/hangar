@@ -7,8 +7,10 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.9.6` (`appVersion: v0.9.6`). The release
-candidates `0.9.6-rc.1` and `0.9.6-rc.2` are superseded by it, and so are the
+The latest stable chart is `0.9.6` (`appVersion: v0.9.6`). Release candidate
+`0.9.7-rc.1` is also published; Helm installs it only when you name its
+version. The release candidates `0.9.6-rc.1` and `0.9.6-rc.2` are superseded
+by `0.9.6`, and so are the
 release candidates `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
 `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
 `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
@@ -56,7 +58,29 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.6`. Compared with `0.9.5`, it adds no migration and no background
+Use `0.9.6`, or name `0.9.7-rc.1` to test the release candidate. The
+candidate adds no migration and no background task. Its chart adds
+`live.shutdownTimeoutSeconds` (default `50`, 3 to 300), the live server's
+shutdown deadline, and refuses to render unless it is at least 2 s below
+`podDefaults.terminationGracePeriodSeconds` (default `60`); if your values set
+a grace period below 52 s, lower the deadline with it. The rest of its
+templates, schema, values and Secrets are those of `0.9.6`, so upgrade to it
+from `0.9.6` with `helm upgrade` and `--version 0.9.7-rc.1` without stopping
+the workers. The `api` code applies the restricted-guest rule to analytics,
+epics, reactions, notifications, the activity feed, the dashboard, recents,
+page images, relations and search, and limits page re-parenting, cycle
+updates, project members, estimates, work item deletes, workspace views,
+labels and intake updates to the roles that own them; several of these now
+answer 400, and a work item link to a project the caller is not in answers
+404 instead of 403. The Spaces short link works only for signed-in project
+members; share the board link `/issues/<anchor>` instead. The `live` code
+bounds collaboration sockets until a page is authorized, limits frames to
+10 MiB and stops promptly. The
+[release notes](../../docs/releases/hangar-v0.9.7-rc.1.md) list every change
+and its upgrade notes. Rolling back from `0.9.7-rc.1` to `0.9.6` needs no
+schema change, no queue drain and no change to the values: run `helm upgrade`
+with `--version 0.9.6`; the `0.9.6` chart ignores `live.shutdownTimeoutSeconds`.
+`0.9.6` compared with `0.9.5` adds no migration and no background
 task, and its templates, schema, values and Secrets are those of `0.9.5`, so
 upgrade to it from `0.9.5`, `0.9.6-rc.1` or `0.9.6-rc.2` with `helm upgrade`
 and `--version 0.9.6` without stopping the workers and without changing the
