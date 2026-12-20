@@ -975,8 +975,6 @@ values, runs no migration and needs no worker stop; only the images and the
 version change. `0.9.7` is built from the `0.9.7-rc.1` source plus the in-app
 release notes.
 
-<!-- CHANGES SINCE RC.1 PLACEHOLDER: if anything besides the in-app release notes changed after hangar-v0.9.7-rc.1, name it here and in the 0.9.7 paragraph below. -->
-
 Release 0.9.7 adds no database or license migration compared with 0.9.6, and
 no background task. Its chart is that of 0.9.7-rc.1: it adds
 `live.shutdownTimeoutSeconds` (default `50`, 3 to 300) and refuses to render
@@ -986,7 +984,8 @@ set a grace period below 52 s, lower `live.shutdownTimeoutSeconds` with it
 first. Then upgrade from 0.9.6 with `helm upgrade` and `--version 0.9.7`
 without stopping the workers. Every release rebuilds all its images, so every
 image digest changes. Compared with 0.9.6, the images carry what the
-0.9.7-rc.1 paragraph below describes. Read the upgrade notes in the
+0.9.7-rc.1 paragraph below describes; compared with 0.9.7-rc.1, the chart and
+the application code are unchanged. Read the upgrade notes in the
 [release notes](../releases/hangar-v0.9.7.md) before you upgrade: each
 administrator is signed out of God Mode once; restricted guests and former
 members see less; the Spaces short link works only for signed-in project

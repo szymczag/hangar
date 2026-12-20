@@ -64,8 +64,8 @@ shutdown deadline, and refuses to render unless it is at least 2 s below
 a grace period below 52 s, lower the deadline with it. The rest of its
 templates, schema, values and Secrets are those of `0.9.6`, so upgrade to it
 from `0.9.6` or `0.9.7-rc.1` with `helm upgrade` and `--version 0.9.7`
-without stopping the workers. Compared with `0.9.7-rc.1`, only the version and
-the in-app release notes change. The `api` code applies the restricted-guest rule to analytics,
+without stopping the workers. Compared with `0.9.7-rc.1`, the chart and the
+application code are unchanged. The `api` code applies the restricted-guest rule to analytics,
 epics, reactions, notifications, the activity feed, the dashboard, recents,
 page images, relations and search, and limits page re-parenting, cycle
 updates, project members, estimates, work item deletes, workspace views,
@@ -90,8 +90,6 @@ email address is not verified. After a rollback to `0.9.6`, God Mode sessions
 opened on `0.9.7` keep working and an 8-digit code already sent still
 works until it expires; upgrading again signs the administrators out of God
 Mode once more. `0.9.7-rc.1` is not a rollback target.
-
-<!-- CHANGES SINCE RC.1 PLACEHOLDER: if anything besides the in-app release notes changed after hangar-v0.9.7-rc.1, say so in the paragraph above. -->
 
 `0.9.6` compared with `0.9.5` adds no migration and no background
 task, and its templates, schema, values and Secrets are those of `0.9.5`, so

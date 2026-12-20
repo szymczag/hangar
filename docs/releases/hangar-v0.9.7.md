@@ -10,8 +10,6 @@ assets, reactions, published boards, the API activity log, page saves and the
 live server's shutdown. Its release candidate, `0.9.7-rc.1`, had the same
 code; only the in-app release notes and the known limitations below are new.
 
-<!-- CHANGES SINCE RC.1 PLACEHOLDER: if anything besides the in-app release notes and these notes changed after hangar-v0.9.7-rc.1, describe it here and adjust the sentence above. -->
-
 **Restricted guests see only their own work items in more places.** A
 restricted guest is a project guest in a project whose setting that lets
 guests view all work items is off; such a guest sees only the work items they
@@ -242,7 +240,9 @@ open page and exits within its shutdown deadline, instead of waiting for that
 deadline with any editor connected and exiting with an error. Open editors
 keep reconnecting until the connection has been lost for 60 seconds and at
 least three attempts have failed, instead of giving up after about three
-seconds. The deadline is the new `LIVE_SHUTDOWN_TIMEOUT_SECONDS` setting; the
+seconds. While the live server stays down, the editor's save over HTTP starts
+only once it gives up, so after about a minute instead of a few seconds. The
+deadline is the new `LIVE_SHUTDOWN_TIMEOUT_SECONDS` setting; the
 second section says where it is set.
 
 No other security or privacy behaviour changes.
@@ -472,7 +472,19 @@ Product version is `v0.9.7`, Git tag `hangar-v0.9.7`, Helm chart version
 `0.9.7-rc.1` was the release candidate for this release and is superseded by
 it; do not install it, and upgrade an installation on it to `0.9.7`.
 
-<!-- STACK TEST PLACEHOLDER: summarize the 0.9.6 -> 0.9.7-rc.1 stack test from REPORT-097rc1.md here (result, what was checked, and any new limitation; add new limitations to the list below). -->
+A Compose upgrade test of a populated installation from `0.9.6` to
+`0.9.7-rc.1` passed. Every image matched the release, no migration ran,
+`plane.env` changed only in its release version, the Compose file gained only
+`LIVE_SHUTDOWN_TIMEOUT_SECONDS` besides its header and image pins, and the
+services came up healthy without restarts. On `0.9.7-rc.1`, the Spaces short
+link, the work item link, the restricted-guest rules, the project write rules,
+the invitation, code and `next_path` rules, `create_instance_admin` and the
+live socket bounds behaved as these notes describe; `0.9.6` failed the same
+checks. The God Mode session opened before the upgrade was signed out, the
+application session stayed signed in, and a new God Mode sign-in worked. A
+stop of the live server with an editor connected took about a second and
+exited cleanly, and the editor reconnected on its own. The test found no new
+limitation.
 
 The previous stable release, for upgrades and rollback, is `0.9.6`. The
 release pipeline qualifies the Compose upgrade from `0.9.6` before it
