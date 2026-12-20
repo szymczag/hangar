@@ -387,7 +387,7 @@ answers 400 otherwise, and the `create_instance_admin` management command refuse
 unless the operator passes `--allow-unverified-email` (it then warns). Creating an
 API token takes the same row lock as the proof; a token request authenticated
 before a proof that committed meanwhile is refused with 401, so no active token
-outlives the proof. A confirmed email change ends
+outlives the proof (instance administrators, exempt from the cleanup, are not refused). A confirmed email change ends
 every session of the account, in the same transaction as the new address.
 
 Every comparison of a presented secret with a stored one (invitation tokens, OAuth

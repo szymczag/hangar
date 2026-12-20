@@ -13,8 +13,11 @@ Naming the workspace is what makes a role requirement mean anything, so both
 halves are tested together.
 """
 
+import uuid
+
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -228,6 +231,35 @@ def test_an_unverified_account_still_mints_a_token(client_for, actor):
     workspace = WorkspaceFactory(owner=actor)
     WorkspaceMemberFactory(workspace=workspace, member=actor, role=ROLE.MEMBER.value)
     _set_minimum_role(ROLE.GUEST.value)
+
+    response = _mint(client_for, label="ci", workspace_slug=workspace.slug)
+
+    assert response.status_code == status.HTTP_201_CREATED
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_an_instance_admin_mints_a_token_through_a_mailbox_proof(client_for, actor, monkeypatch):
+    """Administrators keep their access through the proof, so the token request is not refused."""
+    from plane.app.views import api as api_views
+    from plane.db.models import User
+    from plane.license.models import Instance, InstanceAdmin
+
+    actor.is_email_verified = False
+    actor.save(update_fields=["is_email_verified"])
+    instance = Instance.objects.create(
+        instance_name="Test", instance_id=uuid.uuid4().hex, current_version="1.0.0", last_checked_at=timezone.now()
+    )
+    InstanceAdmin.objects.create(user=actor, instance=instance, role=20)
+    workspace = WorkspaceFactory(owner=actor)
+    WorkspaceMemberFactory(workspace=workspace, member=actor, role=ROLE.MEMBER.value)
+    _set_minimum_role(ROLE.GUEST.value)
+
+    def proof_commits_meanwhile():
+        User.objects.filter(pk=actor.pk).update(is_email_verified=True)
+        return ROLE.GUEST.value
+
+    monkeypatch.setattr(api_views, "api_token_minimum_role", proof_commits_meanwhile)
 
     response = _mint(client_for, label="ci", workspace_slug=workspace.slug)
 

@@ -64,6 +64,17 @@ class TestWorkspaceInvitationPayload:
         assert WorkspaceMemberInvite.objects.filter(workspace=workspace, email="invitee@plane.so", role=15).exists()
         send.assert_called_once()
 
+    def test_an_entry_without_a_role_is_a_guest_invitation(self, session_client, workspace):
+        with patch("plane.app.views.workspace.invite.workspace_invitation.delay"):
+            response = session_client.post(
+                f"/api/workspaces/{workspace.slug}/invitations/",
+                {"emails": [{"email": "guest@plane.so"}]},
+                format="json",
+            )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert WorkspaceMemberInvite.objects.get(workspace=workspace, email="guest@plane.so").role == 5
+
 
 @pytest.mark.contract
 @pytest.mark.django_db
@@ -76,3 +87,14 @@ class TestProjectInvitationPayload:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert not ProjectMemberInvite.objects.filter(project=project).exists()
+
+    def test_an_entry_without_a_role_is_a_guest_invitation(self, session_client, workspace, project):
+        with patch("plane.app.views.project.invite.project_invitation.delay"):
+            response = session_client.post(
+                f"/api/workspaces/{workspace.slug}/projects/{project.id}/invitations/",
+                {"emails": [{"email": "guest@plane.so"}]},
+                format="json",
+            )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert ProjectMemberInvite.objects.get(project=project, email="guest@plane.so").role == 5

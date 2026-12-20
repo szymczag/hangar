@@ -20,6 +20,14 @@ Enrollment is open only to an administrator who has **never** had a key. Once a
 key exists, a password alone can never register another one: a further key is
 added from a signed-in console session, or after a shell reset.
 
+### One sign-out after upgrading to 0.9.7
+
+A signed-in session on an admin path is honoured only if the console sign-in
+marked it (`ADMIN_SESSION_KEY`), with or without `ADMIN_WEBAUTHN_REQUIRED`.
+Console sessions opened before the upgrade do not carry the marker, so each
+administrator is signed out of God Mode once and signs in again (password, then
+key). Application sessions are not affected.
+
 ### When a key is disabled
 
 Hangar disables a key whose signature counter goes backwards, because that is

@@ -16,6 +16,7 @@ from django.db import transaction
 from .base import BaseAPIView
 from plane.db.models import APIToken, User, WorkspaceMember
 from plane.app.serializers import APITokenSerializer, APITokenReadSerializer
+from plane.license.models import InstanceAdmin
 
 # Fork (see FORK.md): a token used to be minted by anyone signed in and reached
 # every workspace its owner belonged to, so a guest in one workspace could act
@@ -67,9 +68,14 @@ class ApiTokenEndpoint(BaseAPIView):
             # Holds the account's row, as the first proof of its mailbox does
             # (authentication.utils.account_claim.prove_mailbox). A proof that
             # committed after this request was authenticated ended the session
-            # it came with and every token, so nothing is minted for it.
+            # it came with and every token, so nothing is minted for it. Instance
+            # administrators are exempt from that cleanup, and so from this.
             account = User.objects.select_for_update().only("id", "is_email_verified").get(pk=request.user.pk)
-            if account.is_email_verified and not request.user.is_email_verified:
+            if (
+                account.is_email_verified
+                and not request.user.is_email_verified
+                and not InstanceAdmin.objects.filter(user_id=account.pk).exists()
+            ):
                 return Response(
                     {"error": "Your session has ended. Sign in again."},
                     status=status.HTTP_401_UNAUTHORIZED,
