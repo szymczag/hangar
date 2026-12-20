@@ -21,6 +21,7 @@ from importlib import import_module
 from django.conf import settings
 from django.utils import timezone
 
+from plane.authentication.utils.login import ADMIN_SESSION_KEY
 from plane.db.models import Session
 from plane.ext.auth.webauthn import pending
 
@@ -51,6 +52,7 @@ def mint_admin_session(user, *, verified: bool = True) -> str:
     session["_auth_user_id"] = str(user.id)
     session["_auth_user_backend"] = "django.contrib.auth.backends.ModelBackend"
     session["_auth_user_hash"] = user.get_session_auth_hash()
+    session[ADMIN_SESSION_KEY] = True
     if verified:
         session[pending.VERIFIED_AT_KEY] = timezone.now().isoformat()
     session.save()

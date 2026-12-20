@@ -96,3 +96,25 @@ class TestProjectJoinCrossProjectActivation:
         removed.refresh_from_db()
         assert removed.is_active is True
         assert removed.role == GUEST
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestSignInAfterProjectJoin:
+    """The join endpoint applies a project invitation; signing in later applies nothing more."""
+
+    def test_signing_in_after_joining_neither_fails_nor_re_adds_a_removed_member(self, workspace, create_user):
+        from plane.authentication.utils.workspace_project_join import process_workspace_project_invitations
+
+        create_user.is_email_verified = True
+        create_user.save(update_fields=["is_email_verified"])
+        project = _make_project(workspace, "New Project", "NEW")
+        invite = _make_invite(project, create_user.email, GUEST)
+        assert _accept(create_user, invite).status_code == status.HTTP_200_OK
+        # an admin removes the member afterwards
+        ProjectMember.objects.filter(project=project, member=create_user).update(is_active=False)
+
+        process_workspace_project_invitations(create_user)
+
+        membership = ProjectMember.objects.get(project=project, member=create_user)
+        assert membership.is_active is False

@@ -192,3 +192,43 @@ def test_only_the_callers_own_records_are_reachable_without_a_workspace():
         "External API routes without a workspace slug are not covered by token scope "
         f"confinement: {sorted(unconfined - known_user_scoped)}"
     )
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_no_token_is_minted_when_the_mailbox_proof_commits_mid_request(client_for, actor, monkeypatch):
+    """The first proof of the mailbox ends earlier access, a token request in flight included."""
+    from plane.app.views import api as api_views
+    from plane.db.models import User
+
+    actor.is_email_verified = False
+    actor.save(update_fields=["is_email_verified"])
+    workspace = WorkspaceFactory(owner=actor)
+    WorkspaceMemberFactory(workspace=workspace, member=actor, role=ROLE.MEMBER.value)
+    _set_minimum_role(ROLE.GUEST.value)
+
+    def proof_commits_meanwhile():
+        User.objects.filter(pk=actor.pk).update(is_email_verified=True)
+        return ROLE.GUEST.value
+
+    monkeypatch.setattr(api_views, "api_token_minimum_role", proof_commits_meanwhile)
+
+    response = _mint(client_for, label="ci", workspace_slug=workspace.slug)
+
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert not APIToken.objects.filter(user=actor).exists()
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_an_unverified_account_still_mints_a_token(client_for, actor):
+    """Without a proof in between nothing changes; the proof itself deactivates the token later."""
+    actor.is_email_verified = False
+    actor.save(update_fields=["is_email_verified"])
+    workspace = WorkspaceFactory(owner=actor)
+    WorkspaceMemberFactory(workspace=workspace, member=actor, role=ROLE.MEMBER.value)
+    _set_minimum_role(ROLE.GUEST.value)
+
+    response = _mint(client_for, label="ci", workspace_slug=workspace.slug)
+
+    assert response.status_code == status.HTTP_201_CREATED

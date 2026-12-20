@@ -10,10 +10,11 @@ from typing import Optional
 from rest_framework.response import Response
 from rest_framework.request import Request
 from rest_framework import status
+from django.db import transaction
 
 # Module import
 from .base import BaseAPIView
-from plane.db.models import APIToken, WorkspaceMember
+from plane.db.models import APIToken, User, WorkspaceMember
 from plane.app.serializers import APITokenSerializer, APITokenReadSerializer
 
 # Fork (see FORK.md): a token used to be minted by anyone signed in and reached
@@ -62,14 +63,25 @@ class ApiTokenEndpoint(BaseAPIView):
         # Check the user type
         user_type = 1 if request.user.is_bot else 0
 
-        api_token = APIToken.objects.create(
-            label=label,
-            description=description,
-            user=request.user,
-            user_type=user_type,
-            expired_at=expired_at,
-            workspace_id=membership.workspace_id,
-        )
+        with transaction.atomic():
+            # Holds the account's row, as the first proof of its mailbox does
+            # (authentication.utils.account_claim.prove_mailbox). A proof that
+            # committed after this request was authenticated ended the session
+            # it came with and every token, so nothing is minted for it.
+            account = User.objects.select_for_update().only("id", "is_email_verified").get(pk=request.user.pk)
+            if account.is_email_verified and not request.user.is_email_verified:
+                return Response(
+                    {"error": "Your session has ended. Sign in again."},
+                    status=status.HTTP_401_UNAUTHORIZED,
+                )
+            api_token = APIToken.objects.create(
+                label=label,
+                description=description,
+                user=request.user,
+                user_type=user_type,
+                expired_at=expired_at,
+                workspace_id=membership.workspace_id,
+            )
 
         serializer = APITokenSerializer(api_token)
         # Token will be only visible while creating

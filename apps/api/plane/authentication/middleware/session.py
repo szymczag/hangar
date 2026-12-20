@@ -6,11 +6,14 @@ import time
 from importlib import import_module
 
 from django.conf import settings
+from django.contrib.auth import SESSION_KEY
 from django.contrib.sessions.backends.base import UpdateError
 from django.contrib.sessions.exceptions import SessionInterrupted
 from django.utils.cache import patch_vary_headers
 from django.utils.deprecation import MiddlewareMixin
 from django.utils.http import http_date
+
+from plane.authentication.utils.login import ADMIN_SESSION_KEY
 
 
 class SessionMiddleware(MiddlewareMixin):
@@ -22,9 +25,17 @@ class SessionMiddleware(MiddlewareMixin):
     def process_request(self, request):
         if "instances" in request.path:
             session_key = request.COOKIES.get(settings.ADMIN_SESSION_COOKIE_NAME)
+            session = self.SessionStore(session_key)
+            # The cookie name proves nothing: an application session's key sent
+            # as the admin cookie would otherwise reach the console without its
+            # own sign-in. A signed-in session without the console marker is
+            # treated as signed out; a pending second-factor step has no user yet.
+            if session_key and session.get(SESSION_KEY) and not session.get(ADMIN_SESSION_KEY):
+                session = self.SessionStore(None)
+            request.session = session
         else:
             session_key = request.COOKIES.get(settings.SESSION_COOKIE_NAME)
-        request.session = self.SessionStore(session_key)
+            request.session = self.SessionStore(session_key)
 
     def process_response(self, request, response):
         """

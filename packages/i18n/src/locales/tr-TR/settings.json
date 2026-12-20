@@ -21,7 +21,7 @@
           },
           "code": {
             "label": "Benzersiz kod",
-            "placeholder": "123456",
+            "placeholder": "12345678",
             "helper_text": "Doğrulama kodu yeni e-postanıza gönderildi.",
             "errors": {
               "required": "Benzersiz kod zorunludur",
