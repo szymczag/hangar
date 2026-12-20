@@ -94,6 +94,9 @@ export enum EAdminAuthErrorCodes {
   ADMIN_USER_ALREADY_EXIST = "5180",
   ADMIN_USER_DOES_NOT_EXIST = "5185",
   ADMIN_USER_DEACTIVATED = "5190",
+  // Fork (see FORK.md): shared codes the instance setup also redirects with.
+  INSTANCE_NOT_CONFIGURED = "5000",
+  PASSWORD_TOO_WEAK = "5021",
   // Fork (see FORK.md): WebAuthn second factor for the instance-admin console.
   ADMIN_2FA_REQUIRED = "5191",
   ADMIN_2FA_SESSION_EXPIRED = "5192",

@@ -8,7 +8,7 @@ from django.conf import settings
 
 # Python imports
 import os
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 
 def sanitize_filename(filename):
@@ -149,6 +149,17 @@ def validate_next_path(next_path: str) -> str:
 
     # Additional security checks
     if _contains_suspicious_patterns(next_path):
+        return ""
+
+    # Whoever reads this value back percent-decodes it, so its fully decoded
+    # form must pass the same checks unchanged. Three rounds cover any real
+    # nesting; a value still changing after that is refused.
+    decoded = next_path
+    for _ in range(3):
+        decoded = unquote(decoded)
+    if unquote(decoded) != decoded:
+        return ""
+    if decoded != next_path and validate_next_path(decoded) != decoded:
         return ""
 
     return next_path

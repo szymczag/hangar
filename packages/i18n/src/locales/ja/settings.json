@@ -21,7 +21,7 @@
           },
           "code": {
             "label": "認証コード",
-            "placeholder": "123456",
+            "placeholder": "12345678",
             "helper_text": "認証コードを新しいメールに送信しました。",
             "errors": {
               "required": "認証コードは必須です",

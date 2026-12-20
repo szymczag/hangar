@@ -36,6 +36,7 @@ from plane.db.models.project import ProjectNetwork
 from plane.authentication.utils.sso_domain_policy import invitation_rejection_reason
 from plane.bgtasks.project_invitation_task import project_invitation
 from plane.utils.host import base_host
+from plane.utils.invite_payload import normalized_invite_entries
 
 
 class ProjectInvitationsViewset(BaseViewSet):
@@ -75,6 +76,12 @@ class ProjectInvitationsViewset(BaseViewSet):
         # Check if email is provided
         if not emails:
             return Response({"error": "Emails are required"}, status=status.HTTP_400_BAD_REQUEST)
+        emails = normalized_invite_entries(emails)
+        if emails is None:
+            return Response(
+                {"error": "Emails must be a list of objects with an email and a role"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         for email in emails:
             # `.role` was read off the queryset itself, which raises
@@ -87,13 +94,7 @@ class ProjectInvitationsViewset(BaseViewSet):
                 .first()
             )
 
-            try:
-                invited_role = int(email.get("role", ROLE.GUEST.value))
-            except (TypeError, ValueError):
-                return Response(
-                    {"error": "Invalid role provided"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+            invited_role = email["role"]
 
             # Guests and admins hold the same role in every project of the
             # workspace, so a project invite may not move them off it.
@@ -122,7 +123,7 @@ class ProjectInvitationsViewset(BaseViewSet):
                             settings.SECRET_KEY,
                             algorithm="HS256",
                         ),
-                        role=email.get("role", 5),
+                        role=email["role"],
                         created_by=request.user,
                     )
                 )

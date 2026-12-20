@@ -25,6 +25,10 @@ SIGN_IN_UPDATE_FIELDS = [
     "token_updated_at",
     "updated_at",
 ]
+# Marks a session created by the instance-console sign-in. SessionMiddleware
+# honours a signed-in session on admin paths only when it carries this marker.
+ADMIN_SESSION_KEY = "hangar_admin_console"
+
 SIGN_OUT_UPDATE_FIELDS = ["last_logout_ip", "last_logout_time", "token", "token_updated_at", "updated_at"]
 
 
@@ -34,6 +38,7 @@ def user_login(request, user, is_app=False, is_admin=False, is_space=False):
     # If is admin cookie set the custom age
     if is_admin:
         request.session.set_expiry(settings.ADMIN_SESSION_COOKIE_AGE)
+        request.session[ADMIN_SESSION_KEY] = True
 
     device_info = {
         "user_agent": get_user_agent(request),

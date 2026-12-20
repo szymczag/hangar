@@ -8,8 +8,6 @@ from django.utils import timezone
 
 # Module imports
 from plane.db.models import (
-    ProjectMember,
-    ProjectMemberInvite,
     WorkspaceMember,
     WorkspaceMemberInvite,
 )
@@ -54,41 +52,13 @@ def _process_workspace_project_invitations(user):
         }
         transaction.on_commit(lambda kwargs=cache_kwargs: invalidate_cache_directly(**kwargs))
 
-    # Check if user has any project invites
-    project_member_invites = ProjectMemberInvite.objects.filter(email=user.email, accepted=True)
-
-    # Add user to workspace
-    WorkspaceMember.objects.bulk_create(
-        [
-            WorkspaceMember(
-                workspace_id=project_member_invite.workspace_id,
-                role=(project_member_invite.role if project_member_invite.role in [5, 15] else 15),
-                member=user,
-                created_by_id=project_member_invite.created_by_id,
-            )
-            for project_member_invite in project_member_invites
-        ],
-        ignore_conflicts=True,
-    )
-
-    # Now add the users to project
-    ProjectMember.objects.bulk_create(
-        [
-            ProjectMember(
-                workspace_id=project_member_invite.workspace_id,
-                role=(project_member_invite.role if project_member_invite.role in [5, 15] else 15),
-                member=user,
-                created_by_id=project_member_invite.created_by_id,
-            )
-            for project_member_invite in project_member_invites
-        ],
-        ignore_conflicts=True,
-    )
+    # Project invitations are not applied here: ProjectJoinEndpoint accepts one
+    # only for the signed-in invitee and creates the membership then. The
+    # accepted invitation it leaves behind grants nothing at a later sign-in.
 
     # Delete all the invites
     consumed_at = timezone.now()
     workspace_member_invites.update(consumed_at=consumed_at, deleted_at=consumed_at)
-    project_member_invites.delete()
 
 
 def process_workspace_project_invitations(user):

@@ -21,7 +21,7 @@
           },
           "code": {
             "label": "Code unique",
-            "placeholder": "123456",
+            "placeholder": "12345678",
             "helper_text": "Code de vérification envoyé à votre nouvel e-mail.",
             "errors": {
               "required": "Le code unique est requis",

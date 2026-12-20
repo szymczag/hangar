@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+import re
 from unittest.mock import patch
 
 import pytest
@@ -54,6 +55,10 @@ def _wrong_code(code):
 @pytest.mark.contract
 class TestUserEmailChangeVerification:
     """The email-change code allows MAX_VERIFY_ATTEMPTS tries and both endpoints are throttled per IP."""
+
+    @pytest.mark.django_db
+    def test_generated_code_is_eight_digits(self, session_client, create_user, mock_email_tasks):
+        assert re.fullmatch(r"[1-9]\d{7}", _generate_code(session_client, mock_email_tasks))
 
     @pytest.mark.django_db
     def test_code_invalidated_after_max_wrong_attempts(self, session_client, create_user, mock_email_tasks):

@@ -21,7 +21,7 @@
           },
           "code": {
             "label": "Kode unik",
-            "placeholder": "123456",
+            "placeholder": "12345678",
             "helper_text": "Kode verifikasi dikirim ke email baru Anda.",
             "errors": {
               "required": "Kode unik wajib diisi",
