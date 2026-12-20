@@ -53,6 +53,7 @@ from plane.app.views.base import BaseAPIView
 from plane.utils.timezone_converter import user_timezone_converter
 from plane.utils.global_paginator import paginate
 from plane.utils.host import base_host
+from plane.utils.issue_delete import delete_work_item, is_project_or_workspace_admin
 from plane.utils.serializers import writable_data
 from plane.db.models.intake import SourceType
 
@@ -594,7 +595,12 @@ class IntakeIssueViewSet(BaseViewSet):
         if intake_issue.status in [-2, -1, 0, 2]:
             # Delete the issue also
             issue = Issue.objects.filter(workspace__slug=slug, project_id=project_id, pk=pk).first()
-            issue.delete()
+            # Only admins may delete work items they did not create, through the sub-work-item cascade too
+            delete_work_item(
+                issue,
+                request.user.id,
+                keep_others_sub_issues=not is_project_or_workspace_admin(slug, project_id, request.user.id),
+            )
 
         intake_issue.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
