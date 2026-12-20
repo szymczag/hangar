@@ -10,34 +10,21 @@ import { useSearchParams } from "next/navigation";
 import { HideOutline, ShowOutline } from "@makeplane/propel/icons";
 // plane internal packages
 import { API_BASE_URL, E_PASSWORD_STRENGTH } from "@plane/constants";
+import type { EAdminAuthErrorCodes, TAdminAuthErrorInfo } from "@plane/constants";
 import { Button } from "@makeplane/propel/components/button";
 import { Checkbox } from "@makeplane/propel/components/checkbox";
 import { InputField } from "@makeplane/propel/components/input-field";
 import { Icon } from "@makeplane/propel/components/icon";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { PasswordStrengthIndicator, usePasswordStrength } from "@plane/blocks/auth";
-import { Banner } from "@makeplane/propel/components/banner";
 import { validatePersonName, validateCompanyName } from "@plane/utils";
 // components
+import { AuthBanner } from "@/app/(all)/(home)/auth-banner";
 import { AuthHeader } from "@/app/(all)/(home)/auth-header";
+import { authErrorHandler } from "@/app/(all)/(home)/auth-helpers";
 import { FormHeader } from "./form-header";
 // hooks
 import { useCsrfToken } from "@/hooks/use-csrf-token";
-
-// error codes
-enum EErrorCodes {
-  INSTANCE_NOT_CONFIGURED = "INSTANCE_NOT_CONFIGURED",
-  ADMIN_ALREADY_EXIST = "ADMIN_ALREADY_EXIST",
-  REQUIRED_EMAIL_PASSWORD_FIRST_NAME = "REQUIRED_EMAIL_PASSWORD_FIRST_NAME",
-  INVALID_EMAIL = "INVALID_EMAIL",
-  INVALID_PASSWORD = "INVALID_PASSWORD",
-  USER_ALREADY_EXISTS = "USER_ALREADY_EXISTS",
-}
-
-type TError = {
-  type: EErrorCodes | undefined;
-  message: string | undefined;
-};
 
 // form data
 type TFormData = {
@@ -70,9 +57,12 @@ export function InstanceSetupForm() {
   // and only an explicit "True" turns it on
   const telemetryParam = searchParams?.get("is_telemetry_enabled");
   const isTelemetryEnabledParam = telemetryParam === null ? undefined : telemetryParam === "True";
+  // only the fixed message for a numeric error_code; never text from the URL
   const errorCode = searchParams?.get("error_code") || undefined;
-  const errorMessage = searchParams?.get("error_message") || undefined;
   // state
+  const [errorInfo, setErrorInfo] = useState<TAdminAuthErrorInfo | undefined>(() =>
+    errorCode ? authErrorHandler(errorCode as EAdminAuthErrorCodes) : undefined
+  );
   const [showPassword, setShowPassword] = useState({
     password: false,
     retypePassword: false,
@@ -98,28 +88,6 @@ export function InstanceSetupForm() {
     if (isTelemetryEnabledParam !== undefined)
       setFormData((prev) => ({ ...prev, is_telemetry_enabled: isTelemetryEnabledParam }));
   }, [firstNameParam, lastNameParam, companyParam, emailParam, isTelemetryEnabledParam]);
-
-  // derived values
-  const errorData: TError = useMemo(() => {
-    if (errorCode && errorMessage) {
-      switch (errorCode) {
-        case EErrorCodes.INSTANCE_NOT_CONFIGURED:
-          return { type: EErrorCodes.INSTANCE_NOT_CONFIGURED, message: errorMessage };
-        case EErrorCodes.ADMIN_ALREADY_EXIST:
-          return { type: EErrorCodes.ADMIN_ALREADY_EXIST, message: errorMessage };
-        case EErrorCodes.REQUIRED_EMAIL_PASSWORD_FIRST_NAME:
-          return { type: EErrorCodes.REQUIRED_EMAIL_PASSWORD_FIRST_NAME, message: errorMessage };
-        case EErrorCodes.INVALID_EMAIL:
-          return { type: EErrorCodes.INVALID_EMAIL, message: errorMessage };
-        case EErrorCodes.INVALID_PASSWORD:
-          return { type: EErrorCodes.INVALID_PASSWORD, message: errorMessage };
-        case EErrorCodes.USER_ALREADY_EXISTS:
-          return { type: EErrorCodes.USER_ALREADY_EXISTS, message: errorMessage };
-        default:
-          return { type: undefined, message: undefined };
-      }
-    } else return { type: undefined, message: undefined };
-  }, [errorCode, errorMessage]);
 
   const isButtonDisabled = useMemo(
     () =>
@@ -154,11 +122,6 @@ export function InstanceSetupForm() {
             heading="Set up your Hangar instance"
             subHeading="After setup, you will be able to manage this Hangar instance."
           />
-          {errorData.type &&
-            errorData?.message &&
-            ![EErrorCodes.INVALID_EMAIL, EErrorCodes.INVALID_PASSWORD].includes(errorData.type) && (
-              <Banner placement="inline" variant="danger" description={errorData?.message} />
-            )}
           <form
             className="space-y-4"
             method="POST"
@@ -166,6 +129,7 @@ export function InstanceSetupForm() {
             onSubmit={() => setIsSubmitting(true)}
             onError={() => setIsSubmitting(false)}
           >
+            {errorInfo && <AuthBanner bannerData={errorInfo} handleBannerData={setErrorInfo} />}
             <input type="hidden" name="csrfmiddlewaretoken" value={csrfToken} />
             <input type="hidden" name="is_telemetry_enabled" value={formData.is_telemetry_enabled ? "True" : "False"} />
 
@@ -223,12 +187,10 @@ export function InstanceSetupForm() {
               placeholder="name@company.com"
               value={formData.email}
               onChange={(e) => handleFormChange("email", e.target.value)}
-              aria-invalid={errorData.type === EErrorCodes.INVALID_EMAIL}
               autoComplete="off"
               orientation="vertical"
               label="Email"
               required
-              error={errorData.type === EErrorCodes.INVALID_EMAIL && errorData.message ? errorData.message : undefined}
             />
 
             <InputField
@@ -259,16 +221,12 @@ export function InstanceSetupForm() {
                 placeholder="New password"
                 value={formData.password}
                 onChange={(e) => handleFormChange("password", e.target.value)}
-                aria-invalid={errorData.type === EErrorCodes.INVALID_PASSWORD}
                 onFocus={() => setIsPasswordInputFocused(true)}
                 onBlur={() => setIsPasswordInputFocused(false)}
                 autoComplete="new-password"
                 orientation="vertical"
                 label="Set a password"
                 required
-                error={
-                  errorData.type === EErrorCodes.INVALID_PASSWORD && errorData.message ? errorData.message : undefined
-                }
                 endIcon={
                   <IconButton
                     type="button"

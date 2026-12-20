@@ -116,6 +116,15 @@ const errorCodeMessages: {
     title: `User account deactivated`,
     message: () => `User account deactivated. Please contact ${SUPPORT_EMAIL ? SUPPORT_EMAIL : "administrator"}.`,
   },
+  // Fork (see FORK.md): shared codes the instance setup also redirects with.
+  [EAdminAuthErrorCodes.INSTANCE_NOT_CONFIGURED]: {
+    title: `Instance not configured`,
+    message: () => `The instance is not configured yet. Please try again.`,
+  },
+  [EAdminAuthErrorCodes.PASSWORD_TOO_WEAK]: {
+    title: `Password too weak`,
+    message: () => `This password is too weak. Choose a stronger one.`,
+  },
   // Fork (see FORK.md): WebAuthn second factor for the console.
   [EAdminAuthErrorCodes.ADMIN_2FA_REQUIRED]: {
     title: `Security key required`,
@@ -164,6 +173,8 @@ export const authErrorHandler = (errorCode: EAdminAuthErrorCodes, email?: string
     EAdminAuthErrorCodes.ADMIN_USER_ALREADY_EXIST,
     EAdminAuthErrorCodes.ADMIN_USER_DOES_NOT_EXIST,
     EAdminAuthErrorCodes.ADMIN_USER_DEACTIVATED,
+    EAdminAuthErrorCodes.INSTANCE_NOT_CONFIGURED,
+    EAdminAuthErrorCodes.PASSWORD_TOO_WEAK,
     // Fork (see FORK.md): second-factor codes surface the same way.
     ...SECOND_FACTOR_CODES,
   ];
