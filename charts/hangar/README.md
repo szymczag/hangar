@@ -80,6 +80,9 @@ bounds collaboration sockets until a page is authorized, limits frames to
 and its upgrade notes. Rolling back from `0.9.7-rc.1` to `0.9.6` needs no
 schema change, no queue drain and no change to the values: run `helm upgrade`
 with `--version 0.9.6`; the `0.9.6` chart ignores `live.shutdownTimeoutSeconds`.
+
+<!-- 1B PLACEHOLDER: add the authentication changes of #636 and #644 and their rollback effects here once they are confirmed. -->
+
 `0.9.6` compared with `0.9.5` adds no migration and no background
 task, and its templates, schema, values and Secrets are those of `0.9.5`, so
 upgrade to it from `0.9.5`, `0.9.6-rc.1` or `0.9.6-rc.2` with `helm upgrade`

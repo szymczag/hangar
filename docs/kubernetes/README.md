@@ -524,6 +524,9 @@ collaboration sockets without the authorization deadline, a stop that waits
 for the deadline with an editor connected and exits with an error, editors
 that give up reconnecting after about three seconds, and a page save refused
 because the page is locked or archived that fails without notice.
+
+<!-- 1B PLACEHOLDER: add the rollback effects of #636 and #644 here once they are confirmed (God Mode sign-out, code length, invitation rules). -->
+
 Rolling back further, to `0.9.5`, needs no schema change, no worker stop, no
 queue drain and no change to the values either, because `0.9.6` adds and
 changes no background task and its chart's templates, schema and values are

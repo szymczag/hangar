@@ -89,7 +89,8 @@ upstream Plane: 96efe314cc, 5468ae375a, fa27712128, fd227964cd, 939b8c6ee8,
 - an intake item's `duplicate_to` must be a work item of the same project, in
   the app and in the v1 API; otherwise 400. A v1 intake update needs the work
   item's creator, a project admin, or a workspace admin who is in the project;
-  other project members get 403.
+  other project members get 403, and a guest who did not create the item
+  still gets 400.
 
 **The Spaces short link opens a board only for project members.** The short
 link `/<workspace>/<project>` turns a project into its published board, and it
@@ -236,8 +237,10 @@ No other security or privacy behaviour changes.
    they did not create are refused; they no longer get notifications or emails
    for such work items; their activity feed, recently visited list and
    workspace dashboard drop work items they can no longer view, so the
-   dashboard counts follow the same rule and can be lower than before; images
-   in other users' public pages are no longer served to them; and analytics
+   dashboard counts follow the same rule and can be lower than before; an image
+   in another user's public page is no longer served to them through a linked
+   project where they are restricted guests, though another linked project
+   where they are not still serves it; and analytics
    and epics count only the work items they created, while advanced analytics
    and charts show nothing for a project where they are restricted guests.
    Admins, members and guests who may view all work items see what they saw
@@ -253,8 +256,9 @@ No other security or privacy behaviour changes.
    APIs. Existing intake items whose `duplicate_to` already points to a work
    item of another project keep it and keep showing it; nothing cleans them
    up. A v1 intake update by a project member who did not create the work
-   item now answers 403, so integrations that triage intake with a member's
-   API token need a project admin's or workspace admin's token.
+   item now answers 403 (a guest still gets 400), so integrations that
+   triage intake with a member's API token need a project admin's or
+   workspace admin's token.
 5. **Adding project members and linking estimates refuse more requests.**
    Naming a user who is not an active member of the workspace now gets
    400; before, it was a server error. Roles other than the integers 5, 15
@@ -292,9 +296,12 @@ No other security or privacy behaviour changes.
     (default `50`, 3 to 300) must be at least 2 seconds below
     `podDefaults.terminationGracePeriodSeconds` (default `60`), or the chart
     refuses to render. If your values set the grace period below 52 seconds,
-    lower `live.shutdownTimeoutSeconds` with it before you upgrade. A single
-    page edit larger than 10 MiB now closes the editor's collaboration socket,
-    whatever `application.fileSizeLimit` says.
+    lower `live.shutdownTimeoutSeconds` with it before you upgrade.
+12. **A single page edit larger than 10 MiB closes the editor's collaboration
+    socket.** This applies to every deployment. Live does not read the API's
+    request limit, so raising `FILE_SIZE_LIMIT` (Compose, Swarm and the
+    all-in-one image) or `application.fileSizeLimit` (Helm chart) above
+    10 MiB does not raise this limit.
 
 <!-- 1B PLACEHOLDER: the upgrade notes of #636 and #644 go here once they are confirmed. -->
 
@@ -306,9 +313,11 @@ need not be drained before a rollback to `0.9.6`.
 
 One optional setting is new. `LIVE_SHUTDOWN_TIMEOUT_SECONDS` (whole seconds,
 3 to 300) bounds the live server's shutdown; Live refuses to start with any
-other value. The Compose file sets it to 25, below the live service's
-30-second `stop_grace_period`; if you set a longer value in `plane.env`,
-raise `stop_grace_period` with it. Without the setting, as in the all-in-one
+other value. The Compose file's `x-live-env` block gains
+`LIVE_SHUTDOWN_TIMEOUT_SECONDS: ${LIVE_SHUTDOWN_TIMEOUT_SECONDS:-25}`, so Live
+gets 25 seconds unless `plane.env` sets another value, below the live
+service's 30-second `stop_grace_period`; if you set a longer value in
+`plane.env`, raise `stop_grace_period` with it. Without the setting, as in the all-in-one
 image, Live uses 7 seconds, below the 10-second default stop timeout of
 Docker and Podman. The upgrade adds nothing to `plane.env`, and the services,
 `variables.env` and the installers' questions are those of `0.9.6`. The
@@ -316,7 +325,8 @@ Compose file changes as it does in every release: its header names
 `v0.9.7-rc.1`, and it pins the Hangar images to this release's digests. The
 Helm chart gains `live.shutdownTimeoutSeconds`, which renders as
 `LIVE_SHUTDOWN_TIMEOUT_SECONDS` in the Live ConfigMap; the rest of its
-templates, schema, values and Secrets are those of `0.9.6`. The Kubernetes guide describes the shutdown under
+templates, schema, values and Secrets are those of `0.9.6`. The Kubernetes
+guide describes the shutdown under
 [Live shutdown](../kubernetes/README.md#live-shutdown).
 
 The upstream base is now recorded as Plane 1.5.0, by assessment: its changes
@@ -384,7 +394,7 @@ On Swarm, use `./swarm.sh` in place of `./setup.sh` in steps 1, 3 and 5.
 
 Use the `v0.9.7-rc.1` all-in-one image, or on Kubernetes run `helm upgrade`
 with `--version 0.9.7-rc.1`, after checking the termination grace period as
-the last upgrade note says; the workers need not be stopped first. Upgrading
+the eleventh upgrade note says; the workers need not be stopped first. Upgrading
 from a release older than `0.9.6`, including `0.9.6-rc.1` and `0.9.6-rc.2`,
 also brings what the [`0.9.6` notes](hangar-v0.9.6.md) and the releases before
 it describe; read them first. In particular, the first proof of an account's
@@ -439,6 +449,8 @@ all-in-one image, which the `stable` tag still points to; on Kubernetes run
 ConfigMap. The release check in this release's
 script never refuses an older release, so it does not stand in the way of a
 rollback. Everything created on this release stays readable there.
+
+<!-- 1B PLACEHOLDER: add the rollback effects of #636 and #644 here once they are confirmed (sessions the upgrade signed out stay signed out; sign-in and email-change codes go back to their 0.9.6 length; any other rule it adds). -->
 
 A rollback does not undo what this release did to data. Sub-work items that a
 delete detached stay without a parent, relations it dropped were never
