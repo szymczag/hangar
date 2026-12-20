@@ -2,8 +2,10 @@
 
 `0.9.7` is a security and maintenance release. These notes cover everything
 it brings compared with `0.9.6`: the restricted-guest rule applied to more of
-the API, tighter rules for writes inside a project, a Spaces short link that
-works only for project members, bounds on collaboration sockets, and fixes to
+the API, a God Mode that accepts only its own sign-in and longer sign-in
+codes, tighter rules for invitations and for writes inside a project, a Spaces
+short link that works only for project members, bounds on collaboration
+sockets, and fixes to
 assets, reactions, published boards, the API activity log, page saves and the
 live server's shutdown. This is its first release candidate.
 
@@ -52,6 +54,46 @@ A soft-deleted project membership no longer counts as membership anywhere the
 rule applies, and the user profile counts no longer count a work item twice
 for such a row. Only a project deletion leaves such a row, so no reachable
 state changes.
+
+**God Mode accepts only its own sign-in, and sign-in codes have 8 digits.**
+These follow upstream Plane 447733148f, d01950a222, 6a684a732f, cb8d8935f6,
+c2b4cc8d73, 3eb09f693f and 221acb411d, adapted. Now:
+
+- on God Mode paths, a signed-in session counts only if the God Mode sign-in
+  marked it as a console session. Any other session sent as the God Mode
+  cookie, such as an application session, is treated as signed out, also with
+  `ADMIN_WEBAUTHN_REQUIRED=0`. Console sessions opened before the upgrade
+  carry no mark, so each administrator is signed out of God Mode once, as the
+  thirteenth upgrade note says;
+- sign-in codes sent by email and email-change codes have 8 digits instead
+  of six. A 6-digit code issued before the upgrade still works until it
+  expires;
+- `next_path` must also pass its checks once fully percent-decoded (at most
+  three rounds of decoding), and the Gitea error redirects check it too;
+- signing in applies accepted workspace invitations only. A project invitation
+  is accepted only through its link, by the signed-in invitee. Before, a
+  verified user who had joined a project through its link could fail every
+  later sign-in with a server error;
+- creating workspace or project invitations needs `emails` as a list of
+  entries, each with an email and a role of 5, 15 or 20. A role given as a
+  digit string such as `"15"` is accepted, and an entry without a role invites
+  a guest. Anything else gets 400 instead of a server error;
+- creating a personal API token waits for a proof of the account's email
+  address that is in progress. If that proof finished after the request was
+  authenticated, the request gets 401 and no token is created, so no active
+  token outlives the proof. Instance administrators, whose access the proof
+  does not end, are not refused;
+- the `create_instance_admin` management command refuses an account whose
+  email address is not verified unless `--allow-unverified-email` is passed,
+  and then prints a warning;
+- in the web app, an invitation link whose workspace slug or invitation id is
+  malformed shows "This invitation link is not active anymore." and sends no
+  request. Accept, Ignore and the redirect after Accept use the checked values
+  from the link, and every invitation path is encoded;
+- the God Mode sign-in and setup forms no longer show text taken from the
+  address. The setup form now names the real setup errors, such as an
+  administrator who already exists, an invalid email address or a weak
+  password.
 
 **Writes inside a project keep to the roles that own them.** Each rule follows
 upstream Plane: 96efe314cc, 5468ae375a, fa27712128, fd227964cd, 939b8c6ee8,
@@ -200,25 +242,6 @@ least three attempts have failed, instead of giving up after about three
 seconds. The deadline is the new `LIVE_SHUTDOWN_TIMEOUT_SECONDS` setting; the
 second section says where it is set.
 
-<!-- BEGIN 1B PLACEHOLDER. Replace this block before the release is tagged. -->
-
-PENDING, TO BE CONFIRMED: authentication hardening (#636 and #644). This
-integration has not merged yet. When it does, each point below is checked
-against the merged pull requests and becomes a paragraph above and an upgrade
-note below; anything that does not hold is removed:
-
-- every God Mode session is signed out once after the upgrade, and the
-  administrators sign in again;
-- sign-in codes and email-change codes have 8 digits;
-- signing in no longer applies project invitations;
-- a malformed invitation list gets 400;
-- `create_instance_admin` needs `--allow-unverified-email` to promote an
-  account whose email address is not verified;
-- an invitation link with a bad workspace slug or invitation id shows as
-  inactive.
-
-<!-- END 1B PLACEHOLDER -->
-
 No other security or privacy behaviour changes.
 
 ## Migrations and compatibility
@@ -302,8 +325,29 @@ No other security or privacy behaviour changes.
     request limit, so raising `FILE_SIZE_LIMIT` (Compose, Swarm and the
     all-in-one image) or `application.fileSizeLimit` (Helm chart) above
     10 MiB does not raise this limit.
-
-<!-- 1B PLACEHOLDER: the upgrade notes of #636 and #644 go here once they are confirmed. -->
+13. **Every God Mode administrator is signed out of God Mode once.** Console
+    sessions opened before the upgrade lack the mark that God Mode now
+    requires, so each administrator signs in to God Mode again after the
+    upgrade (with `ADMIN_WEBAUTHN_REQUIRED` on: password, then security key).
+    Application sessions are not affected. See
+    [God Mode second factor](../god-mode-second-factor.md).
+14. **Sign-in and email-change codes have 8 digits.** Update any instructions
+    for your users that say 6. A 6-digit code issued before the upgrade still
+    works until it expires.
+15. **Signing in no longer applies project invitations.** A project invitee
+    accepts with the link in the invitation email while signed in; accepted
+    workspace invitations are applied at sign-in as before.
+16. **Creating invitations refuses malformed requests with 400.** Integrations
+    that create workspace or project invitations must send `emails` as a list
+    of entries with an email and a role of 5, 15 or 20; an unknown role or
+    another shape is refused.
+17. **`create_instance_admin` needs `--allow-unverified-email` for an account
+    whose email address is not verified.** Scripts that promote such an
+    account have to pass the flag, and the command then warns.
+18. **Malformed invitation links show as not active.** A link whose workspace
+    slug or invitation id is malformed shows "This invitation link is not
+    active anymore." and makes no request. The links Hangar sends always pass
+    this check.
 
 No migration. This release adds no database or license migration compared
 with `0.9.6`, and the migrations lockfile is unchanged, so the upgrade needs
@@ -311,23 +355,23 @@ no downtime for the schema. It adds no background task and changes no task's
 arguments, so the workers need not be stopped before the API, and the queue
 need not be drained before a rollback to `0.9.6`.
 
-One optional setting is new. `LIVE_SHUTDOWN_TIMEOUT_SECONDS` (whole seconds,
-3 to 300) bounds the live server's shutdown; Live refuses to start with any
+One optional setting is new. `LIVE_SHUTDOWN_TIMEOUT_SECONDS` (whole seconds, 3
+to 300) bounds the live server's shutdown; Live refuses to start with any
 other value. The Compose file's `x-live-env` block gains
 `LIVE_SHUTDOWN_TIMEOUT_SECONDS: ${LIVE_SHUTDOWN_TIMEOUT_SECONDS:-25}`, so Live
 gets 25 seconds unless `plane.env` sets another value, below the live
 service's 30-second `stop_grace_period`; if you set a longer value in
-`plane.env`, raise `stop_grace_period` with it. Without the setting, as in the all-in-one
-image, Live uses 7 seconds, below the 10-second default stop timeout of
-Docker and Podman. The upgrade adds nothing to `plane.env`, and the services,
-`variables.env` and the installers' questions are those of `0.9.6`. The
-Compose file changes as it does in every release: its header names
+`plane.env`, raise `stop_grace_period` with it. Without the setting, as in the
+all-in-one image, Live uses 7 seconds, below the 10-second default stop
+timeout of Docker and Podman. The upgrade adds nothing to `plane.env`, and the
+services, `variables.env` and the installers' questions are those of `0.9.6`.
+The Compose file changes as it does in every release: its header names
 `v0.9.7-rc.1`, and it pins the Hangar images to this release's digests. The
 Helm chart gains `live.shutdownTimeoutSeconds`, which renders as
 `LIVE_SHUTDOWN_TIMEOUT_SECONDS` in the Live ConfigMap; the rest of its
 templates, schema, values and Secrets are those of `0.9.6`. The Kubernetes
-guide describes the shutdown under
-[Live shutdown](../kubernetes/README.md#live-shutdown).
+guide describes the shutdown under [Live
+shutdown](../kubernetes/README.md#live-shutdown).
 
 The upstream base is now recorded as Plane 1.5.0, by assessment: its changes
 were absorbed area by area, and the in-app build dialog says "Built on Plane
@@ -338,17 +382,19 @@ Each release builds all seven Hangar images (`web`, `admin`, `space`, `live`,
 and refreshed Alpine packages, so every image digest changes. Of the
 application code, compared with `0.9.6`:
 
-- `api` carries the work item, project, asset, reaction, published board,
-  API activity log, cache and import rules above (the Celery workers, the
-  scheduler and the migrator run the `api` image);
+- `api` carries the God Mode session, code, `next_path`, invitation, API
+  token, `create_instance_admin`, work item, project, asset, reaction,
+  published board, API activity log, cache and import rules above (the
+  Celery workers, the scheduler and the migrator run the `api` image);
 - `live` carries the socket bounds, the prompt shutdown and the message for a
   save refused because the page is locked or archived;
-- `web` carries the locked or archived page banner, the forgot-password
-  address fix, and the editor's reconnect and image button changes. The
-  in-app release notes name this release;
-- `space` carries the short link rule, the forgot-password address fix and
-  the editor's image button change;
-- the `admin` and `proxy` code is unchanged;
+- `web` carries the invitation link check, the locked or archived page
+  banner, the forgot-password address fix, and the editor's reconnect and
+  image button changes. The in-app release notes name this release;
+- `space` carries the short link rule, the forgot-password address fix, the
+  8-digit code placeholder and the editor's image button change;
+- `admin` carries the God Mode sign-in and setup form changes;
+- the `proxy` code is unchanged;
 - the all-in-one image bundles all of these.
 
 The rest of the change is tests and CI: stricter guards on exception text,
@@ -450,7 +496,13 @@ ConfigMap. The release check in this release's
 script never refuses an older release, so it does not stand in the way of a
 rollback. Everything created on this release stays readable there.
 
-<!-- 1B PLACEHOLDER: add the rollback effects of #636 and #644 here once they are confirmed (sessions the upgrade signed out stay signed out; sign-in and email-change codes go back to their 0.9.6 length; any other rule it adds). -->
+God Mode sessions opened on this release keep working after a rollback,
+because `0.9.6` ignores the console mark. Console sessions opened on `0.9.6`
+after the rollback carry no mark, so upgrading again signs each administrator
+out of God Mode once more. New sign-in and email-change codes have 6 digits
+again; an 8-digit code sent before the rollback still works on `0.9.6` until
+it expires, because the code is compared as stored, and only the form's
+example still shows six digits.
 
 A rollback does not undo what this release did to data. Sub-work items that a
 delete detached stay without a parent, relations it dropped were never
@@ -458,6 +510,13 @@ stored, and reactions it refused were never stored.
 
 Rolling back brings back:
 
+- God Mode sessions that need no console mark, project
+  invitations applied at sign-in (with the sign-in failure for a verified
+  user who joined a project through its link), a server error for a
+  malformed invitation list, `next_path` checked only before decoding, API
+  tokens that can be created while a proof of the address is in progress,
+  `create_instance_admin` promoting an unverified account without a flag,
+  malformed invitation links sent to the API, and the `0.9.6` God Mode forms;
 - the restricted-guest rule only where `0.9.6` applied it: analytics, epics,
   reactions, notifications, the activity feed, the dashboard, recents, page
   images, relations and search once more show or count work items a

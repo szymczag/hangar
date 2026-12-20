@@ -14,10 +14,10 @@ export const RELEASE_NOTES: TBuildIdentity = {
   version: "0.9.7-rc.1",
   highlights: [
     "Restricted guests see only their own work items in more places.",
+    "God Mode accepts only its own sign-in, and sign-in codes have 8 digits.",
     "Writes inside a project keep to the roles that own them.",
     "The Spaces short link opens a board only for project members.",
     "Live bounds collaboration sockets until a page is authorized.",
-    "Older assets follow the rules of the project they belong to.",
   ],
   upstream: {
     version: "1.5.0",

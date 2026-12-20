@@ -525,7 +525,16 @@ for the deadline with an editor connected and exits with an error, editors
 that give up reconnecting after about three seconds, and a page save refused
 because the page is locked or archived that fails without notice.
 
-<!-- 1B PLACEHOLDER: add the rollback effects of #636 and #644 here once they are confirmed (God Mode sign-out, code length, invitation rules). -->
+The rollback also brings back the `0.9.6` authentication rules: God Mode
+no longer requires the console mark on a session, sign-in applies project
+invitations again, a malformed invitation list answers a server error,
+`next_path` is checked only before decoding, and `create_instance_admin`
+promotes an unverified account without a flag. God Mode sessions opened on
+`0.9.7-rc.1` keep working, because `0.9.6` ignores the console mark; console
+sessions opened after the rollback carry no mark, so upgrading again signs
+each administrator out of God Mode once more. New sign-in and email-change
+codes have 6 digits again, and an 8-digit code sent before the rollback still
+works until it expires.
 
 Rolling back further, to `0.9.5`, needs no schema change, no worker stop, no
 queue drain and no change to the values either, because `0.9.6` adds and
@@ -980,9 +989,18 @@ socket on which no page is authorized within 10 s, limits frames to 10 MiB and
 stops as [Live shutdown](#live-shutdown) describes; the `web` and `space`
 images carry the editor and page changes the
 [release notes](../releases/hangar-v0.9.7-rc.1.md) list, with its upgrade
-notes. The `admin` and `proxy` code is unchanged.
-
-<!-- 1B PLACEHOLDER: add the authentication changes of #636 and #644 here once they are confirmed. -->
+notes. On God Mode paths the `api` image honours only sessions that the God
+Mode sign-in marked, so each administrator is signed out of God Mode once
+after the upgrade and signs in again; application sessions are not affected.
+Sign-in and email-change codes have 8 digits; signing in no longer applies
+project invitations, which the invitee accepts with the link; creating
+invitations with a malformed list or a role other than 5, 15 or 20 answers
+400; `next_path` is checked after decoding; and `create_instance_admin`
+refuses an account whose email address is not verified unless
+`--allow-unverified-email` is passed. The `web` image shows a malformed
+invitation link as not active, and the `admin` image's God Mode sign-in and
+setup forms no longer show text from the address and name the real setup
+errors. The `proxy` code is unchanged.
 
 From a release older than 0.9.6, including 0.9.6-rc.1 and 0.9.6-rc.2, read
 the 0.9.6 paragraph below first. Rolling back to 0.9.6 needs no schema change,
