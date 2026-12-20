@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.7-rc.1",
+  version: "0.9.7",
   highlights: [
     "Restricted guests see only their own work items in more places.",
     "God Mode accepts only its own sign-in, and sign-in codes have 8 digits.",
