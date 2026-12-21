@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.9-rc.1",
+  version: "0.9.9",
   highlights: [
     "Activity and webhook values for rich text are sanitized.",
     "Work items added to a module through the v1 API are recorded.",
