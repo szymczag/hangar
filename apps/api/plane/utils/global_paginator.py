@@ -8,6 +8,9 @@ from math import ceil
 # third party imports
 from rest_framework.exceptions import ParseError
 
+# module imports
+from plane.utils.paginator import MAX_PAGINATION_OFFSET
+
 # constants
 PAGINATOR_MAX_LIMIT = 1000
 
@@ -58,6 +61,8 @@ def paginate(base_queryset, queryset, cursor, on_result):
     start_index = 0
     if cursor_object.current_page > 0:
         start_index = cursor_object.current_page * page_size
+    if start_index > MAX_PAGINATION_OFFSET:
+        raise ParseError(detail="Invalid cursor parameter.")
     end_index = min(start_index + page_size, total_results)
 
     # Get the paginated data

@@ -47,3 +47,13 @@ def test_valid_cursor_still_paginates(session_client, paginated_urls):
     for url in paginated_urls:
         response = session_client.get(url, {"cursor": "10:0:0"})
         assert response.status_code == status.HTTP_200_OK, url
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+@pytest.mark.parametrize("cursor", ["10:100000001:0", "10:99999999999999999999:0"])
+def test_page_past_the_offset_bound_returns_400(session_client, paginated_urls, cursor):
+    # The larger page overflows the database OFFSET, which was a 500
+    for url in paginated_urls:
+        response = session_client.get(url, {"cursor": cursor})
+        assert response.status_code == status.HTTP_400_BAD_REQUEST, url
