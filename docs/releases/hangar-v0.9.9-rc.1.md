@@ -72,12 +72,12 @@ strings that spelled the former product name in their own script now say
 Hangar, and Korean particles after it are corrected. German plurals and two
 French messages are fixed. The branding check now rejects such respellings.
 
-The web app also shows a label group's actions only to people who may edit
-the project's labels, keeps fully transparent theme colours transparent,
-takes an upload's type from its extension only when the extension is on the
-list of supported types, so a name such as `file.constructor` is refused, and
-no longer retries the project roles request after the
-server refused it. These follow upstream Plane 42fa1a29ed and 2c3817dcf1.
+The web app also shows a label group's actions only to people who may edit the
+project's labels, keeps fully transparent theme colours transparent, takes an
+upload's type from its extension only when the extension is on the list of
+supported types, so a name such as `file.constructor` is refused, and no longer
+retries the project roles request after the server refused it. The first two
+follow upstream Plane 42fa1a29ed and 2c3817dcf1.
 
 No other security or privacy behaviour changes.
 
@@ -256,8 +256,13 @@ Rolling back brings back:
 - asset and export links that ignore `MINIO_ENDPOINT_SSL`, and export links
   that, without the bundled object storage, are signed for boto3's default
   region;
-- the `0.9.8` web app: the phone sidebar that starts open, and the earlier
-  translations.
+- the other `0.9.8` API behaviour: no activity entry for a v1
+  `comment_markdown` edit, a v1 module `sort_order` outside ±10^9 that is
+  accepted, a v1 project created with intake on but without its intake, and the
+  earlier filter, export, analytics, notification email and time zone results;
+- the `0.9.8` web app: the phone sidebar that starts open, the label group,
+  theme colour, upload type and roles request behaviour of `0.9.8`, and the
+  earlier translations.
 
 Rolling back further, to `0.9.7`, works as the
 [`0.9.8` notes](hangar-v0.9.8.md#known-limitations-and-rollback) describe.
