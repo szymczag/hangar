@@ -7,6 +7,7 @@ from rest_framework import serializers
 
 # Module imports
 from .base import BaseSerializer
+from .cycle import MAX_SORT_ORDER
 from plane.db.models import (
     User,
     Module,
@@ -134,8 +135,15 @@ class ModuleUpdateSerializer(ModuleCreateSerializer):
         model = Module
         fields = ModuleCreateSerializer.Meta.fields + [
             "members",
+            "sort_order",
         ]
         read_only_fields = ModuleCreateSerializer.Meta.read_only_fields
+
+    def validate_sort_order(self, value):
+        # New modules are ranked 10000 below the lowest rank, which float rounding loses for huge values
+        if abs(value) > MAX_SORT_ORDER:
+            raise serializers.ValidationError("sort_order is out of range.")
+        return value
 
     def update(self, instance, validated_data):
         members = validated_data.pop("members", None)
