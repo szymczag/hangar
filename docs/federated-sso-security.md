@@ -273,6 +273,38 @@ and leave the Google button available, so a person can retry or choose another
 Google account. The setting applies to the main application only; public Space
 authentication is unchanged.
 
+### The provider switch decides sign-in
+
+A sign-in provider accepts sign-ins only while its switch under
+**Authentication** in God Mode is on: `IS_GOOGLE_ENABLED`, `IS_GITHUB_ENABLED`,
+`IS_GITLAB_ENABLED`, `IS_GITEA_ENABLED`, `IS_OIDC_ENABLED` or `IS_SAML_ENABLED`
+must be `1`. Stored credentials alone do not make a provider usable. With the
+switch off, the start URL and the callback, for the main application and for
+public Spaces, redirect with the provider's `*_NOT_CONFIGURED` error, including
+a callback for a sign-in that began before the switch was turned off. Switching
+a provider off therefore stops new sign-ins at once while its credentials stay
+stored for later. Existing sessions are not ended. The SAML service-provider
+metadata stays available while SAML is off, so the identity provider can be set
+up before sign-in is enabled.
+
+The switches default to `0`. With the default `SKIP_ENV_VAR=1`, the instance
+reads them from the database. `configure_instance` copies an `IS_*_ENABLED`
+environment variable into the database only when the key does not exist yet,
+which happens at the first boot of a new instance. On an existing instance the
+stored value wins, and setting or changing the environment variable later has no
+effect. Turn the provider on under **Authentication** in God Mode instead. The
+environment variable is read directly only when `SKIP_ENV_VAR=0`.
+
+> **Warning: upgrading to 0.9.8.** Since 0.9.8 GitHub, GitLab and Gitea also
+> follow this rule. An instance that has a provider's credentials stored but
+> never switched that provider on in God Mode stops accepting its sign-ins after
+> the upgrade, until an administrator switches it on under **Authentication**.
+> The sign-in screens already hid such a provider, so only links that call its
+> start URL directly were still working. Before upgrading, open God Mode →
+> **Authentication** and check each provider your users sign in with. A
+> provider shown as off with credentials filled in is affected: switch it on
+> there, before or right after the upgrade.
+
 ### Self-hosted provider egress policy (Gitea, GitLab)
 
 `GITEA_HOST` and `GITLAB_HOST` must be HTTPS origins in production. Every outbound
