@@ -486,7 +486,8 @@ def webhook_activity(
 @shared_task
 def model_activity(model_name, model_id, requested_data, current_instance, actor_id, slug, origin=None):
     """Function takes in two json and computes differences between keys of both the json"""
-    if current_instance is None:
+    # Fork (see FORK.md): an empty current_instance is a creation, like None.
+    if not current_instance:
         webhook_activity.delay(
             event=model_name,
             verb="created",
