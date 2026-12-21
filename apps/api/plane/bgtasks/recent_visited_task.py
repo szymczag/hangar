@@ -43,17 +43,20 @@ def recent_visited_task(entity_name, entity_identifier, user_id, project_id, slu
                 )
                 recent_visited.delete()
 
-            recent_activity = UserRecentVisit.objects.create(
+            # The audit fields go into the INSERT itself: a second save can miss a row
+            # that a concurrent task already evicted (the cap-at-20 delete above).
+            # disable_auto_set_user keeps BaseModel.save from clearing them, since a
+            # background task has no request user.
+            UserRecentVisit(
                 entity_name=entity_name,
                 entity_identifier=entity_identifier,
                 user_id=user_id,
                 visited_at=timezone.now(),
                 project_id=project_id,
                 workspace_id=workspace.id,
-            )
-            recent_activity.created_by_id = user_id
-            recent_activity.updated_by_id = user_id
-            recent_activity.save(update_fields=["created_by_id", "updated_by_id"])
+                created_by_id=user_id,
+                updated_by_id=user_id,
+            ).save(disable_auto_set_user=True)
 
         return
     except Exception as e:
