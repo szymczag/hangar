@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { Page } from "@playwright/test";
+import { devices, type Page } from "@playwright/test";
 import { capture } from "../src/capture.js";
 import { expect, fixtures, test } from "../src/fixtures.js";
 
@@ -24,7 +24,12 @@ import { expect, fixtures, test } from "../src/fixtures.js";
  * the response instead of writing it, which keeps them read-only.
  */
 
-const PHONE = { width: 390, height: 844 };
+// A phone, not a narrow desktop window: the sidebar decides it is a mobile
+// overlay from the user agent, so a desktop browser at phone width keeps it in
+// the page flow and squeezes the content beside it. The descriptor brings the
+// Android user agent, touch and mobile viewport handling; the viewport and the
+// scale are re-asserted after the spread, as in playwright.config.ts.
+test.use({ ...devices["Pixel 5"], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
 
 /** Serve the signed-in user's project navigation preference as tabbed. */
 async function withTabbedNavigation(page: Page): Promise<void> {
@@ -43,26 +48,26 @@ async function withTabbedNavigation(page: Page): Promise<void> {
   );
 }
 
+/** The first seeded work item's row in the list. */
+function firstWorkItemRow(page: Page) {
+  return page.getByRole("link").filter({ hasText: fixtures().workItems[0] }).first();
+}
+
 /** The project's work items on a phone, in tabbed navigation, waited on until the list and the tab bar render. */
 async function projectWorkItemsOnPhone(page: Page): Promise<void> {
   const seed = fixtures();
-  await page.setViewportSize(PHONE);
   await withTabbedNavigation(page);
   await page.goto(`/${seed.workspace.slug}/projects/${seed.project.id}/issues`);
-  await expect(page.getByText(seed.workItems[0], { exact: false }).first()).toBeVisible();
-  // The tab bar is measured after it mounts; once no tab is left beside the overflow menu, the layout is final.
-  await expect(page.getByRole("tab")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "More actions" }).first()).toBeVisible();
+  await expect(firstWorkItemRow(page)).toBeVisible();
+  // The tab bar's project switcher; the tabs beside it are measured once it has mounted.
+  await expect(page.getByRole("button", { name: /^Projects, / })).toBeVisible();
 }
 
 test("the project tab bar on a phone", async ({ asUser }) => {
   const page = await asUser("light");
   await projectWorkItemsOnPhone(page);
-  const seed = fixtures();
 
-  await capture(page, "mobile-project-work-items", {
-    ready: page.getByText(seed.workItems[0], { exact: false }).first(),
-  });
+  await capture(page, "mobile-project-work-items", { ready: firstWorkItemRow(page) });
 });
 
 test("the sidebar opened on a phone lies above the project tab bar", async ({ asUser }) => {
@@ -88,7 +93,6 @@ test("the sidebar opened on a phone lies above the project tab bar", async ({ as
 test("the bottom of a settings page on a phone", async ({ asUser }) => {
   const page = await asUser("admin");
   const seed = fixtures();
-  await page.setViewportSize(PHONE);
   await page.goto(`/${seed.workspace.slug}/settings`);
 
   // The last section of the page.
@@ -117,7 +121,6 @@ test("the bottom of a settings page on a phone", async ({ asUser }) => {
 test("the settings menu on a phone closes once an item is chosen", async ({ asUser }) => {
   const page = await asUser("admin");
   const seed = fixtures();
-  await page.setViewportSize(PHONE);
   await page.goto(`/${seed.workspace.slug}/settings`);
 
   await page.getByRole("button", { name: "Toggle settings menu" }).click();
