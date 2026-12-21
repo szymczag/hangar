@@ -11,13 +11,13 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.7",
+  version: "0.9.8-rc.1",
   highlights: [
-    "Restricted guests see only their own work items in more places.",
-    "God Mode accepts only its own sign-in, and sign-in codes have 8 digits.",
-    "Writes inside a project keep to the roles that own them.",
-    "The Spaces short link opens a board only for project members.",
-    "Live bounds collaboration sockets until a page is authorized.",
+    "GitHub, GitLab and Gitea sign-in follows the God Mode switch.",
+    "Points estimates accept only numbers.",
+    "The web app fits phone screens better.",
+    "Expanded sub-work items stay open after a refresh.",
+    "Work item, editor and API fixes from upstream 1.5.1 and 1.5.2.",
   ],
   upstream: {
     version: "1.5.0",
