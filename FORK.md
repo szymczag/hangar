@@ -70,9 +70,9 @@ fix commits are assessed on #408, so the baseline recorded `package_version` 1.5
 by assessment (step 5 above). v1.5.1 and v1.5.2 were absorbed the same way: their
 security fixes in 0.9.6 and 0.9.7, and their remaining fixes in #651, #652, #653,
 #654 and #650 (through #655). Every commit from v1.5.0 to v1.5.2 is assessed on #408
-([assessment](https://github.com/szymczag/hangar/issues/408#issuecomment-7906028230)): present, ported, or listed under "Upstream
-changes not adopted" below, so the baseline records `package_version` 1.5.2 by
-assessment. Two things follow:
+([assessment](https://github.com/szymczag/hangar/issues/408#issuecomment-7906028230)):
+present, ported, or listed under "Upstream changes not adopted" below, so the
+baseline records `package_version` 1.5.2 by assessment. Two things follow:
 
 - `revision` stays the last upstream commit that is actually in Hangar's history
   (`917b23a6c16d`, v1.4.0). Release metadata and release notes check that it is an
@@ -176,7 +176,7 @@ Upstream changes Hangar has decided not to take. A sync resolves their conflicts
   `apps/api/plane/space/{views,urls,utils}/` and the Spaces member store as ours
   and keep the public serializers in `plane/space/serializer/public.py`.
 - **Upstream's CI workflow hardening** (upstream bf90491e13, 8d650dd0f7 and
-  fa5637bd02, in v1.5.2). They change upstream's `build-branch.yml`,
+  fa5637bd02, in v1.5.1). They change upstream's `build-branch.yml`,
   `feature-deployment.yml` and its other workflows. Hangar's workflows are its own:
   it has no feature deployment, every third-party action is pinned to a commit SHA,
   and `Workflow lint` (actionlint and zizmor) refuses template injection into `run:`
@@ -185,13 +185,14 @@ Upstream changes Hangar has decided not to take. A sync resolves their conflicts
   abef17ae2e, in v1.5.1 and v1.5.2). Hangar raises npm, Python and Alpine package
   versions from its own Dependabot alerts and `Security scan` findings, against its
   own lockfiles and Dockerfiles, so these version bumps are not taken as such. The
-  bundled proxy's Caddy build already pins a newer `x/net` (`apps/proxy/Dockerfile.ce`),
-  and the web and admin images build no Caddy. abef17ae2e also opens God Mode with `window.location.assign`, because
-  react-router 8.5.2 refuses `navigate()` to another origin: when Hangar's own upgrade
-  reaches 8.5.2 (it pins 8.5.1), `user-menu-root.tsx` needs the same change.
-- **The Unsplash proxy fix** (upstream 0502bf94b4, in v1.5.1). Hangar removed the
+  bundled proxy's Caddy build already pins a newer `x/net`
+  (`apps/proxy/Dockerfile.ce`), and the web and admin images build no Caddy.
+  abef17ae2e also opens God Mode with `window.location.assign`, because react-router
+  8.5.2 refuses `navigate()` to another origin: when Hangar's own upgrade reaches
+  8.5.2 (it pins 8.5.1), `user-menu-root.tsx` needs the same change.
+- **The Unsplash proxy fix** (upstream 0502bf94b4, in v1.5.2). Hangar removed the
   Unsplash endpoint (S21), so there is nothing to fix.
-- **A default `NUM_PROXIES` of 1** (upstream 3ad2c27f1c, in v1.5.1). Hangar keeps no
+- **A default `NUM_PROXIES` of 1** (upstream 3ad2c27f1c, in v1.5.2). Hangar keeps no
   default proxy count (rows 220 and 226): what sits in front of the bundled proxy
   is the operator's, and a wrong count either lets a client vary its throttle key or
   puts every client in one bucket. An unset value is named by a production warning,
