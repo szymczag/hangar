@@ -42,6 +42,9 @@ export function clickHandler(_options: ClickHandlerOptions): Plugin {
         // empty attribute to the current page, so check the attribute first.
         const href = anchor.getAttribute("href") ? anchor.href : "";
         if (href && isNavigableHref(href)) {
+          // Stop the native anchor navigation, otherwise read-only (non-editable)
+          // views open the link twice: once here and once via the <a target="_blank">.
+          event.preventDefault();
           // Always a new browsing context without an opener, so the opened
           // page cannot navigate this one (reverse tabnabbing).
           window.open(href, "_blank", "noopener,noreferrer");
