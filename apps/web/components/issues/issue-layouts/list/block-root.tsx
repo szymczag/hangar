@@ -10,6 +10,7 @@ import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { attachInstruction, extractInstruction } from "@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item";
 import { observer } from "mobx-react";
+import { useParams } from "next/navigation";
 // plane helpers
 import { useOutsideClickDetector } from "@plane/hooks";
 // types
@@ -20,12 +21,13 @@ import RenderIfVisible from "@/components/core/render-if-visible-HOC";
 import { ListLoaderItemRow } from "@/components/ui/loader/layouts/list-layout-loader";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useUser } from "@/hooks/store/user";
 import type { TSelectionHelper } from "@/hooks/use-multiple-select";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // types
 import { HIGHLIGHT_CLASS, getIssueBlockId, isIssueNew } from "../utils";
 import { IssueBlock } from "./block";
-import { getExpandedBlockKey, isIssueBlockExpanded } from "./expanded-issues-storage";
+import { getExpandedBlockKey, getExpandedBlocksStorageKey, isIssueBlockExpanded } from "./expanded-issues-storage";
 import type { TRenderQuickActions } from "./list-view-types";
 
 type Props = {
@@ -68,11 +70,21 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
     shouldRenderByDefault,
     isEpic = false,
   } = props;
+  // router
+  const { workspaceSlug } = useParams();
+  // store hooks
+  const { data: currentUser } = useUser();
   // states
   // rows that were left expanded are restored from local storage. `IssueBlock` fetches their sub-work items once it
   // renders, so a restored row is never force-rendered below, otherwise off screen rows would send requests too
   const [isRestoredExpanded] = useState(
-    () => !isEpic && nestingLevel < 3 && isIssueBlockExpanded(getExpandedBlockKey(issueId, groupId, nestingLevel))
+    () =>
+      !isEpic &&
+      nestingLevel < 3 &&
+      isIssueBlockExpanded(
+        getExpandedBlocksStorageKey(currentUser?.id, workspaceSlug?.toString()),
+        getExpandedBlockKey(issueId, groupId, nestingLevel)
+      )
   );
   const [isExpanded, setExpanded] = useState<boolean>(isRestoredExpanded);
   const [instruction, setInstruction] = useState<"DRAG_OVER" | "DRAG_BELOW" | undefined>(undefined);

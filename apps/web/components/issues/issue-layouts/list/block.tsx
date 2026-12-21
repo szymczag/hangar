@@ -29,11 +29,16 @@ import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
 import { useProject } from "@/hooks/store/use-project";
+import { useUser } from "@/hooks/store/user";
 import { useListRowPropertiesBudget } from "@/hooks/use-list-row-properties-budget";
 import type { TSelectionHelper } from "@/hooks/use-multiple-select";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import { calculateIdentifierWidth } from "../utils";
-import { getExpandedBlockKey, persistIssueBlockExpandedState } from "./expanded-issues-storage";
+import {
+  getExpandedBlockKey,
+  getExpandedBlocksStorageKey,
+  persistIssueBlockExpandedState,
+} from "./expanded-issues-storage";
 import type { TRenderQuickActions } from "./list-view-types";
 
 // parents whose sub-work items were requested since the page loaded, by an expand click or by a restored row
@@ -88,6 +93,7 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
   const { getProjectIdentifierById, currentProjectNextSequenceId } = useProject();
   const { getIsIssuePeeked, peekIssue, setPeekIssue, subIssues: subIssuesStore } = useIssueDetail();
   const { issuesFilter } = useIssuesStore();
+  const { data: currentUser } = useUser();
 
   const handleIssuePeekOverview = (issue: TIssue) =>
     workspaceSlug &&
@@ -175,7 +181,11 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
         requestedSubIssues.add(issue.id);
         subIssuesStore.fetchSubIssues(workspaceSlug.toString(), issue.project_id, issue.id);
       }
-      persistIssueBlockExpandedState(getExpandedBlockKey(issue.id, groupId, nestingLevel), nextState);
+      persistIssueBlockExpandedState(
+        getExpandedBlocksStorageKey(currentUser?.id, workspaceSlug),
+        getExpandedBlockKey(issue.id, groupId, nestingLevel),
+        nextState
+      );
       setExpanded(nextState);
     }
   };
