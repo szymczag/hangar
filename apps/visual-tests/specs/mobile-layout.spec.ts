@@ -12,10 +12,10 @@ import { expect, fixtures, test } from "../src/fixtures.js";
  * The phone layout, captured full-viewport on purpose: each story is about
  * what fits on the screen and what covers what.
  *
- * - The project tab bar shows only its overflow menu when no tab fits beside
- *   it, instead of forcing one tab and pushing the menu out of view.
- * - The sidebar, opened from the tab bar, lies above the page headers, so its
- *   own toggle stays reachable.
+ * - The sidebar lies above the page headers, so its own toggle stays
+ *   reachable and closes it.
+ * - The project tab bar keeps its overflow menu in view, showing no tab
+ *   rather than forcing one that pushes the menu out.
  * - The bottom of a settings page can be scrolled into view below the mobile
  *   settings bar, and the settings menu closes once an item is chosen.
  *
@@ -63,19 +63,8 @@ async function projectWorkItemsOnPhone(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: /^Projects, / })).toBeVisible();
 }
 
-test("the project tab bar on a phone", async ({ asUser }) => {
-  const page = await asUser("light");
-  await projectWorkItemsOnPhone(page);
-
-  await capture(page, "mobile-project-work-items", { ready: firstWorkItemRow(page) });
-});
-
-test("the sidebar opened on a phone lies above the project tab bar", async ({ asUser }) => {
-  const page = await asUser("light");
-  await projectWorkItemsOnPhone(page);
-
-  await page.getByRole("button", { name: "Expand sidebar" }).first().click();
-
+/** The main sidebar, waited on until its personal entries have settled. */
+async function settledSidebar(page: Page) {
   // Scoped to the main sidebar: the same links exist in the peek view, which
   // is present in the DOM whether or not it is on screen. The personal entries
   // arrive item by item and re-sort as they land; once all three are present
@@ -84,10 +73,29 @@ test("the sidebar opened on a phone lies above the project tab bar", async ({ as
   await Promise.all(
     ["Drafts", "Your work", "Stickies"].map((entry) => expect(sidebar.getByRole("link", { name: entry })).toBeVisible())
   );
-  // The sidebar's own toggle is the control the tab bar used to cover.
-  const collapse = page.getByRole("button", { name: "Collapse sidebar" }).first();
+  return sidebar;
+}
 
-  await capture(page, "mobile-sidebar-open", { ready: collapse });
+test("the sidebar on a phone lies above the project tab bar", async ({ asUser }) => {
+  const page = await asUser("light");
+  await projectWorkItemsOnPhone(page);
+  const sidebar = await settledSidebar(page);
+
+  // The page opens with the sidebar out. Its own toggle is the control the tab bar used to cover.
+  await capture(page, "mobile-sidebar-open", { ready: sidebar.getByRole("button", { name: "Collapse sidebar" }) });
+});
+
+test("the project tab bar on a phone", async ({ asUser }) => {
+  const page = await asUser("light");
+  await projectWorkItemsOnPhone(page);
+  const sidebar = await settledSidebar(page);
+
+  // A click, not a forced one: it fails if anything lies on top of the sidebar's toggle.
+  await sidebar.getByRole("button", { name: "Collapse sidebar" }).click();
+  // The tab bar offers the toggle back once the sidebar is closed.
+  await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+
+  await capture(page, "mobile-project-work-items", { ready: firstWorkItemRow(page) });
 });
 
 test("the bottom of a settings page on a phone", async ({ asUser }) => {
