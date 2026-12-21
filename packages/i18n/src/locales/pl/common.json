@@ -897,6 +897,19 @@
       "save_as": "Zapisz jako",
       "save_options": "Opcje zapisu widoku",
       "update_view": "Zaktualizuj widok"
+    },
+    "filter_item": {
+      "remove": "Usuń filtr",
+      "invalid": "Nieprawidłowy filtr",
+      "invalid_tooltip": "Ten warunek filtra nie jest już prawidłowy. Właściwość mogła zostać usunięta lub dostęp do niej mógł zostać zmieniony."
+    },
+    "operators": {
+      "is": "jest",
+      "is_any_of": "jest jednym z",
+      "between": "między"
+    },
+    "properties": {
+      "subscriber": "Subskrybent"
     }
   },
   "submitting": "Wysyłanie"

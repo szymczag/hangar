@@ -897,6 +897,19 @@
       "save_as": "Speichern unter",
       "save_options": "Optionen zum Speichern der Ansicht",
       "update_view": "Ansicht aktualisieren"
+    },
+    "filter_item": {
+      "remove": "Filter entfernen",
+      "invalid": "Ungültiger Filter",
+      "invalid_tooltip": "Diese Filterbedingung ist nicht mehr gültig. Die Eigenschaft wurde möglicherweise gelöscht oder Ihr Zugriff darauf hat sich geändert."
+    },
+    "operators": {
+      "is": "ist",
+      "is_any_of": "ist eines von",
+      "between": "zwischen"
+    },
+    "properties": {
+      "subscriber": "Abonnent"
     }
   },
   "submitting": "Wird gesendet"

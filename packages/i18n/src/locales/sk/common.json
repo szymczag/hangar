@@ -897,6 +897,19 @@
       "save_as": "Uložiť ako",
       "save_options": "Možnosti uloženia pohľadu",
       "update_view": "Aktualizovať pohľad"
+    },
+    "filter_item": {
+      "remove": "Odstrániť filter",
+      "invalid": "Neplatný filter",
+      "invalid_tooltip": "Táto podmienka filtra už nie je platná. Vlastnosť mohla byť odstránená alebo sa mohol zmeniť váš prístup k nej."
+    },
+    "operators": {
+      "is": "je",
+      "is_any_of": "je ktorýkoľvek z",
+      "between": "medzi"
+    },
+    "properties": {
+      "subscriber": "Odberateľ"
     }
   },
   "submitting": "Odosielanie"

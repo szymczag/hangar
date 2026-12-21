@@ -897,6 +897,19 @@
       "save_as": "Farklı kaydet",
       "save_options": "Görünüm kaydetme seçenekleri",
       "update_view": "Görünümü güncelle"
+    },
+    "filter_item": {
+      "remove": "Filtreyi kaldır",
+      "invalid": "Geçersiz filtre",
+      "invalid_tooltip": "Bu filtre koşulu artık geçerli değil. Özellik silinmiş veya bu özelliğe erişiminiz değişmiş olabilir."
+    },
+    "operators": {
+      "is": "eşittir",
+      "is_any_of": "şunlardan biri",
+      "between": "arasında"
+    },
+    "properties": {
+      "subscriber": "Abone"
     }
   },
   "submitting": "Gönderiliyor"
