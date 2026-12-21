@@ -391,7 +391,9 @@ externalServices:
 browser-facing presigned URLs; leave it empty only when it is identical to
 `endpoint`. Set `pathStyle: true` only when required by the S3-compatible
 provider. The production profile requires HTTPS for both endpoints. Credentials
-come from the object-storage Secret, not this block.
+come from the object-storage Secret, not this block. Presigned URLs are signed
+for `region`; with `pathStyle: false` that includes work item export download
+links.
 
 Browsers fetch presigned URLs directly from object storage, so the chart adds
 its origins to the frontends' Content-Security-Policy (`img-src`, `connect-src`

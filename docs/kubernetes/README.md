@@ -319,6 +319,14 @@ the API, Live, worker and scheduler Pods. See the
 and [Secure file uploads](../secure-file-uploads.md) for the sweep's rules and
 bounds.
 
+A work item export's download link is signed for
+`externalServices.objectStorage.region` (rendered as `AWS_REGION`) when
+`pathStyle` is `false`; Hangar `0.9.8` (chart `0.9.8`) and earlier signed it
+for boto3's default region there, which storage in another region refuses. The chart renders
+`MINIO_ENDPOINT_SSL` from the scheme of `endpoint`. It forces https only on the
+`WEB_URL` fallback for presigned URLs, which the chart never reaches because it
+always renders `AWS_S3_PUBLIC_ENDPOINT_URL` (`publicEndpoint`, else `endpoint`).
+
 ## Database error logging
 
 PostgreSQL logs a failed statement with its text and, for a constraint

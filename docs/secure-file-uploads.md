@@ -26,6 +26,16 @@ separate configured public endpoint, or the trusted `WEB_URL` compatibility
 fallback for the bundled object storage (`USE_MINIO=1`). Request `Host` headers never select an outbound storage
 destination.
 
+On that `WEB_URL` fallback, `MINIO_ENDPOINT_SSL=1` makes presigned URLs use
+https even when `WEB_URL` is http, for an install whose TLS ends at a proxy in
+front of it. Asset URLs and work item export download links follow the same
+rule. With `MINIO_ENDPOINT_SSL` unset or `0`, they use the scheme of `WEB_URL`.
+An explicit public endpoint (`AWS_S3_PUBLIC_ENDPOINT_URL`) is used as written.
+
+Without the bundled object storage (`USE_MINIO=0`), export download links are
+signed for `AWS_REGION`, also when `AWS_S3_ENDPOINT_URL` points at a regional S3
+endpoint. With `AWS_REGION` empty, boto3 picks its default region.
+
 ## Upload rate limit
 
 Every request that creates a file asset spends one per-user budget: the

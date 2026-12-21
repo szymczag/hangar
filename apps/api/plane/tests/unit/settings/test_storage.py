@@ -79,6 +79,24 @@ class TestS3StorageEndpoints:
         public_client.generate_presigned_post.assert_called_once()
         request.get_host.assert_not_called()
 
+    @pytest.mark.parametrize(
+        "flag, expected",
+        [("1", "https://hangar.example.com"), ("0", "http://hangar.example.com")],
+    )
+    @patch("plane.settings.storage.boto3")
+    def test_minio_fallback_honours_endpoint_ssl_flag(self, mock_boto3, flag, expected):
+        """MINIO_ENDPOINT_SSL=1 presigns on https when TLS ends at a proxy and WEB_URL stays on http."""
+        env = {
+            "AWS_S3_ENDPOINT_URL": "http://object-storage:8333",
+            "USE_MINIO": "1",
+            "WEB_URL": "http://hangar.example.com",
+            "MINIO_ENDPOINT_SSL": flag,
+        }
+        with patch.dict(os.environ, env, clear=True):
+            S3Storage()
+
+        assert mock_boto3.client.call_args_list[1].kwargs["endpoint_url"] == expected
+
     @patch("plane.settings.storage.boto3")
     def test_delete_files_fails_on_partial_object_storage_errors(self, mock_boto3):
         mock_boto3.client.return_value.delete_objects.return_value = {
