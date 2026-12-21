@@ -7,10 +7,13 @@
 - A draft work item is visible only to its creator, so only the user who uploaded
   a draft's image reads it. Another project member, a project admin and a
   workspace admin do not (GHSA-rjjj-39cp-p75r).
-- A restricted guest (a GUEST of a project with ``guest_view_all_features`` off)
-  reads no image of another user's private page, whether the image carries a
-  project or not (GHSA-hv5g-8mxm-8262). The public-page case of the same rule is
+- Only its owner reads an image of a private page: a restricted guest, a member
+  and an admin of the project do not, whether the image carries a project or
+  not. The restricted-guest rule for public pages (GHSA-hv5g-8mxm-8262) is
   pinned in ``test_guest_page_asset_read_app.py``.
+
+Every refusal on the by-id route is checked against the owner's request to the
+same URL, which is redirected to a presigned URL.
 """
 
 from unittest import mock
@@ -100,6 +103,16 @@ def _get_by_id(user, workspace, project, asset):
     return response, storage_class.return_value.generate_presigned_url
 
 
+def _assert_refused_where_owner_reads(*, owner, other, workspace, project, asset):
+    response, presign = _get_by_id(owner, workspace, project, asset)
+    assert response.status_code == status.HTTP_302_FOUND
+    presign.assert_called_once()
+
+    response, presign = _get_by_id(other, workspace, project, asset)
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    presign.assert_not_called()
+
+
 @pytest.mark.contract
 @pytest.mark.django_db
 class TestDraftAssetRead:
@@ -120,24 +133,26 @@ class TestDraftAssetRead:
         asset = _draft_asset(workspace, project, owner)
 
         assert can_read_file_asset(user_id=other.id, asset=asset) is False
-
-        response, presign = _get_by_id(other, workspace, project, asset)
-        assert response.status_code == status.HTTP_404_NOT_FOUND
-        presign.assert_not_called()
+        _assert_refused_where_owner_reads(owner=owner, other=other, workspace=workspace, project=project, asset=asset)
 
 
 @pytest.mark.contract
 @pytest.mark.django_db
-class TestRestrictedGuestPageAssetRead:
+class TestPrivatePageAssetRead:
     @pytest.mark.parametrize("with_project", [True, False], ids=["with-project", "without-project"])
-    def test_restricted_guest_reads_no_image_of_another_users_private_page(
-        self, workspace, project, create_user, with_project
-    ):
+    def test_only_the_owner_reads_a_private_page_image(self, workspace, project, with_project):
+        owner = _user(workspace, project, workspace_role=MEMBER, project_role=MEMBER)
+        asset = _page_asset(workspace, project, owner, access=Page.PRIVATE_ACCESS, with_project=with_project)
+
+        assert can_read_file_asset(user_id=owner.id, asset=asset) is True
+        for workspace_role, project_role in [(GUEST, GUEST), (MEMBER, MEMBER), (ADMIN, ADMIN)]:
+            other = _user(workspace, project, workspace_role=workspace_role, project_role=project_role)
+            assert can_read_file_asset(user_id=other.id, asset=asset) is False
+
+    def test_the_by_id_route_refuses_a_restricted_guest_where_the_owner_reads(self, workspace, project):
+        owner = _user(workspace, project, workspace_role=MEMBER, project_role=MEMBER)
         guest = _user(workspace, project, workspace_role=GUEST, project_role=GUEST)
-        asset = _page_asset(workspace, project, create_user, access=Page.PRIVATE_ACCESS, with_project=with_project)
+        # The project route serves only assets that carry this project.
+        asset = _page_asset(workspace, project, owner, access=Page.PRIVATE_ACCESS, with_project=True)
 
-        assert can_read_file_asset(user_id=guest.id, asset=asset) is False
-
-        response, presign = _get_by_id(guest, workspace, project, asset)
-        assert response.status_code == status.HTTP_404_NOT_FOUND
-        presign.assert_not_called()
+        _assert_refused_where_owner_reads(owner=owner, other=guest, workspace=workspace, project=project, asset=asset)
