@@ -198,12 +198,15 @@ Upstream changes Hangar has decided not to take. A sync resolves their conflicts
   puts every client in one bucket. An unset value is named by a production warning,
   and the deployment files document how to set it.
 - **Reading the instance version only from `APP_VERSION`** (upstream 2ebda137c7, in
-  v1.5.2). Hangar's API image always sets `APP_VERSION` (a build argument the release
-  build passes, `v0.1.0` otherwise), so `register_instance` never reaches its
-  `package.json` fallback in an image; the fallback stays for runs outside one.
-- **The frontend Caddy asset rate limit** (upstream 413b875781, in v1.5.2). It changes
-  upstream's web and admin Caddyfiles, which Hangar does not ship (the Caddy entry
-  above).
+  v1.5.2, and 56f31f3515, in v1.5.3-rc1). Hangar's API image always sets `APP_VERSION`
+  (a build argument the release build passes, `v0.1.0` otherwise), so
+  `register_instance` never reaches its `package.json` fallback in an image; the
+  fallback stays for runs outside one. 56f31f3515 also makes web and admin show the
+  image tag as the version; Hangar's web and admin show their own build identity
+  instead.
+- **The frontend Caddy asset rate limit** (upstream 413b875781, in v1.5.2, and
+  707d1fb274, in v1.5.3-rc1). It changes upstream's web and admin Caddyfiles, which
+  Hangar does not ship (the Caddy entry above).
 - **Upstream release version bumps** (upstream 86063a2524 and 941da71ac2). Hangar
   versions its own releases; the upstream release it is built on is recorded in
   `UPSTREAM_BASE.json`.

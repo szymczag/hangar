@@ -11,13 +11,13 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.8",
+  version: "0.9.9-rc.1",
   highlights: [
-    "GitHub, GitLab and Gitea sign-in follows the God Mode switch.",
-    "Points estimates accept only numbers.",
-    "The web app fits phone screens better.",
-    "Expanded sub-work items stay open after a refresh.",
-    "Work item, editor and API fixes from upstream 1.5.1 and 1.5.2.",
+    "Activity and webhook values for rich text are sanitized.",
+    "Work items added to a module through the v1 API are recorded.",
+    "The phone sidebar starts collapsed.",
+    "API fixes from the upstream 1.5.3 release candidate.",
+    "Hangar is named in every language.",
   ],
   upstream: {
     version: "1.5.2",
