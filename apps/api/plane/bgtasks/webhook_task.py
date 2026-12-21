@@ -478,8 +478,6 @@ def webhook_activity(
         # Return if a does not exist error occurs
         if isinstance(e, ObjectDoesNotExist):
             return
-        if settings.DEBUG:
-            print(loggable_error(e))
         log_exception(e)
         return
 
