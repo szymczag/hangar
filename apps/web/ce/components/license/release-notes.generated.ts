@@ -20,7 +20,7 @@ export const RELEASE_NOTES: TBuildIdentity = {
     "Live bounds collaboration sockets until a page is authorized.",
   ],
   upstream: {
-    version: "1.5.0",
+    version: "1.5.2",
     revision: "917b23a6",
   },
 };
