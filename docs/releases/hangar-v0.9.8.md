@@ -206,10 +206,11 @@ script refuses a newer release than its own, so on Compose and Swarm:
 On Swarm, use `./swarm.sh` in place of `./setup.sh` in steps 1, 3 and 5.
 
 Use the `v0.9.8` all-in-one image, which the `stable` tag now also points to,
-or on Kubernetes run `helm upgrade` with `--version 0.9.8`; the values need no change, and the workers need
-not be stopped first. Upgrading from a release older than `0.9.7`, including
-`0.9.7-rc.1`, also brings what the [`0.9.7` notes](hangar-v0.9.7.md) and the
-releases before it describe; read them first. In particular, `0.9.7` signs
+or on Kubernetes run `helm upgrade` with `--version 0.9.8`; the values need no
+change, and the workers need not be stopped first. Upgrading from a release
+older than `0.9.7`, including `0.9.7-rc.1`, also brings what the [`0.9.7`
+notes](hangar-v0.9.7.md) and the releases before it describe; read them first.
+In particular, `0.9.7` signs
 each administrator out of God Mode once and its chart checks
 `live.shutdownTimeoutSeconds` against the termination grace period, the
 first proof of an account's email address that `0.9.6` introduced ends the
@@ -236,21 +237,23 @@ Product version is `v0.9.8`, Git tag `hangar-v0.9.8`, Helm chart version
 `0.9.8-rc.1` was the release candidate for this release and is superseded by
 it; do not install it, and upgrade an installation on it to `0.9.8`.
 
-A Compose upgrade test of a populated installation from `0.9.7` to
-`0.9.8-rc.1` passed. Every image matched the release, no migration ran,
-`plane.env` changed only in its release version, the Compose file and the
-migration script matched the release assets, and the services came up healthy
-without restarts. On `0.9.8-rc.1`, GitHub, GitLab and Gitea refused sign-in
-while switched off in God Mode and redirected to the provider once switched
-on; points estimates refused values that are not numbers, and burndown,
-progress and analytics worked with such a value already stored; a v1 API
-intake item with a 256-character name got 400 and one with 255 characters was
-created; and the phone layout, the expanded rows, the property dropdowns of
-the create dialog, the translations and the build dialog's "Built on Plane
-1.5.2" behaved as these notes describe. `0.9.7` failed the same checks. God
-Mode sessions opened before the upgrade stayed signed in, and the database
-showed no errors. The test used test credentials and did not complete a
-sign-in with a real provider. It found no new limitation.
+A Compose upgrade test of a populated installation from `0.9.7` to `0.9.8-rc.1`
+passed. Every image matched the release, no migration ran, `plane.env` changed
+only in its release version, the Compose file and the migration script matched
+the release assets, and the services came up healthy without restarts. On
+`0.9.8-rc.1`, GitHub, GitLab and Gitea refused sign-in while switched off in
+God Mode and redirected to the provider once switched on; points estimates
+refused values that are not numbers, and burndown, progress and analytics
+worked with such a value already stored; a v1 API intake item with a
+256-character name got 400 and one with 255 characters was created; and the
+phone layout, the expanded rows, the property dropdowns of the create dialog,
+the translations and the build dialog's "Built on Plane 1.5.2" behaved as these
+notes describe. `0.9.7` failed the same checks. God Mode sessions opened before
+the upgrade stayed signed in, and the database showed no errors. The test used
+test credentials and did not complete a sign-in with a real provider. Swarm,
+Helm and the all-in-one image were not run, and the dialog dropdown check was
+driven by Playwright with real mouse events, not by a person. It found no new
+limitation.
 
 The previous stable release, for upgrades and rollback, is `0.9.7`. The
 release pipeline qualifies the Compose upgrade from `0.9.7` before it
@@ -287,11 +290,11 @@ count as 0, as the second upgrade note says.
 stop and no change to `plane.env` or the Helm values: only the images and the
 version change. On Compose run `HANGAR_RELEASE=v0.9.7 ./setup.sh upgrade` and
 then `./setup.sh start`; on Swarm run `HANGAR_RELEASE=v0.9.7 ./swarm.sh
-upgrade`; use the `v0.9.7` all-in-one image (an installation that follows the `stable`
-tag has to name `v0.9.7`, because `stable` now points to `0.9.8`); on Kubernetes run `helm upgrade` with `--version 0.9.7`. The
-release check in this release's script never refuses an older release, so it
-does not stand in the way of a rollback. Everything created on this release
-stays readable there.
+upgrade`; use the `v0.9.7` all-in-one image (an installation that follows the
+`stable` tag has to name `v0.9.7`, because `stable` now points to `0.9.8`); on
+Kubernetes run `helm upgrade` with `--version 0.9.7`. The release check in this
+release's script never refuses an older release, so it does not stand in the
+way of a rollback. Everything created on this release stays readable there.
 
 A rollback changes no data. Providers switched on in God Mode stay switched
 on, which `0.9.7` ignores for GitHub, GitLab and Gitea. The expanded rows
