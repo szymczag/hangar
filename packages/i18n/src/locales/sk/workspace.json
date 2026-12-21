@@ -298,8 +298,8 @@
   "workspace_pages": {
     "empty_state": {
       "general": {
-        "title": "Napíšte poznámku, dokument alebo úplnú znalostnej bázu. Nechajte Galilea, Plenovho AI asistenta, aby vám pomohol začať",
-        "description": "Stránky sú priestor pre myšlienky v Plene. Zapíšte si poznámky zo stretnutí, jednoducho ich formátujte, vložte pracovné položky, rozložte ich pomocou knižnice komponentov a uchovajte ich všetky v kontexte vášho projektu. Aby ste skrátili prácu na akomkoľvek dokumente, vyvolajte Galilea, AI Plena, pomocou skratky alebo kliknutia na tlačidlo.",
+        "title": "Napíšte poznámku, dokument alebo úplnú znalostnej bázu. Nechajte Galilea, AI asistenta aplikácie Hangar, aby vám pomohol začať",
+        "description": "Stránky sú priestor pre myšlienky v aplikácii Hangar. Zapíšte si poznámky zo stretnutí, jednoducho ich formátujte, vložte pracovné položky, rozložte ich pomocou knižnice komponentov a uchovajte ich všetky v kontexte vášho projektu. Aby ste skrátili prácu na akomkoľvek dokumente, vyvolajte Galilea, AI aplikácie Hangar, pomocou skratky alebo kliknutia na tlačidlo.",
         "primary_button": {
           "text": "Vytvorte svoju prvú stránku"
         }

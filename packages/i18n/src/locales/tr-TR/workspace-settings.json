@@ -406,7 +406,7 @@
         "install": "Yükle",
         "installed": "Yüklendi",
         "configure": "Yapılandır",
-        "app_available": "Bu aplikasyonu bir Pleyn workspeysi ile kullanılabilir hale getirdiniz",
+        "app_available": "Bu aplikasyonu bir Hangar workspeysi ile kullanılabilir hale getirdiniz",
         "app_credentials_regenrated": {
           "title": "Uygulama kimlik bilgileri başarıyla yeniden oluşturuldu",
           "description": "İstemci sırrını kullanıldığı her yerde değiştirin. Önceki sır artık geçerli değil."
@@ -457,7 +457,7 @@
           "description": "Kullanıcılar Hangar ile kimlik doğrulaması yaptıktan sonra bu yola yönlendirilecektir.",
           "placeholder": "https://example.com https://example.com/"
         },
-        "app_available_description": "Kullanmaya başlamak için bir Pleyn workspeysi bağlayın",
+        "app_available_description": "Kullanmaya başlamak için bir Hangar workspeysi bağlayın",
         "client_id_and_secret": "Klayınt ID ve Sikrıt",
         "client_id_and_secret_description": "Bu gizli anahtarı kopyalayın ve güvenli bir yerde saklayın. Kapat düğmesine bastıktan sonra bu anahtarı bir daha göremezsiniz.",
         "client_id_and_secret_download": "Anahtarı buradan CSV olarak indirebilirsiniz.",
@@ -506,12 +506,12 @@
         "workspace_permissions": "Workspeysı permişınları",
         "workspace_permissions_description": "Workspeysı permişınları, workspeyse erişim vermek için kullanılır.",
         "with_the_permissions": "permişınlarla birlikte",
-        "app_consent_title": "{app} Pleyn workspeysinize ve profilinize erişim talep ediyor.",
+        "app_consent_title": "{app} Hangar workspeysinize ve profilinize erişim talep ediyor.",
         "choose_workspace_to_connect_app_with": "Aplikasyonu bağlamak için bir workspeysı seçin",
         "app_consent_workspace_permissions_title": "{app} şunları yapmak istiyor",
         "app_consent_user_permissions_title": "{app} ayrıca bir kullanıcının aşağıdaki kaynaklara erişim permişınını talep edebilir. Bu permişınlar yalnızca bir kullanıcı tarafından talep edilecek ve yetkilendirilecektir.",
         "app_consent_accept_title": "Kabul ederek",
-        "app_consent_accept_1": "Aplikasyona Pleyn içinde veya dışında kullanabileceğiniz her yerde Pleyn verilerinize erişim izni verirsiniz",
+        "app_consent_accept_1": "Aplikasyona Hangar içinde veya dışında kullanabileceğiniz her yerde Hangar verilerinize erişim izni verirsiniz",
         "app_consent_accept_2": "{app}'in Gizlilik Politikası ve Kullanım Koşullarını kabul edersiniz",
         "accepting": "Kabul ediliyor...",
         "accept": "Kabul et",

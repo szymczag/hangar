@@ -16,6 +16,14 @@ const RULES = [
     pattern:
       /\b(?:[Ss]ign(?:ed)?[ -]?(?:up|in) (?:to|for|with)|[Ll]og(?:ged)?[ -]?in (?:to|with)|[Ww]elcome to|[Bb]ack to|[Uu]sing) plane\b/g,
   },
+  // The product name written in another script or spelling in translated copy.
+  // Hangar stays in Latin script in every locale. Korean and Japanese also use
+  // the same loanword for "plain", so "plain text" is not matched there.
+  {
+    name: "product-name-transliteration",
+    pattern:
+      /Пл[еэ]йн|Πλ[έε][ιί]ν|플레인(?! ?텍스트)|プレ[ーイ]ン(?!テキスト)|普[兰蘭藍蓝]|平面(?:专业|專業)版|\bPle[jy]n/gu,
+  },
 ];
 
 const TEXT_FILE = /(?:^|\/)(?:[^/.]+|.*\.(?:cjs|css|env|html|js|json|jsx|md|mjs|py|sh|svg|ts|tsx|txt|yaml|yml))$/i;

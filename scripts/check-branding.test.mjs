@@ -57,3 +57,41 @@ test("allows a narrowly documented compatibility reference", () => {
 
   assert.deepEqual(findViolationsInText("apps/web/legacy.tsx", 'const bot = "intake@plane.so";', allowlist), []);
 });
+
+test("rejects the product name transliterated into another script or spelling", () => {
+  for (const copy of [
+    "Підключіть вашу організацію GitHub до Плейн.",
+    "Подключите Плэйн к GitHub.",
+    "깃허브 조직을 플레인과 연결하세요.",
+    "プレーンに接続します。",
+    "プレインに接続します。",
+    "Συνδέστε το Πλέιν.",
+    "连接到普兰。",
+    "平面專業版",
+    "平面专业版",
+    "Plejn Pro",
+    "Bir Pleyn workspeysi bağlayın",
+  ]) {
+    assert.deepEqual(
+      findViolationsInText("packages/i18n/src/locales/xx/example.json", `"key": "${copy}"`).map(({ rule }) => rule),
+      ["product-name-transliteration"],
+      copy
+    );
+  }
+});
+
+test("accepts Hangar and ordinary words that resemble the transliterations", () => {
+  for (const copy of [
+    "Підключіть вашу організацію GitHub до Hangar.",
+    "깃허브 조직을 Hangar와 연결하세요.",
+    "플레인 텍스트로 붙여넣기",
+    "プレーンテキストとして貼り付け",
+    "平面设计",
+    "Plein écran",
+    "Planuj cykle",
+    "plane geometry",
+    "Плен",
+  ]) {
+    assert.deepEqual(findViolationsInText("packages/i18n/src/locales/xx/example.json", `"key": "${copy}"`), [], copy);
+  }
+});
