@@ -21,6 +21,53 @@ type UseResponsiveTabLayoutProps = {
   isActive: (item: TNavigationItem) => boolean;
 };
 
+type TCountFittingTabsArgs = {
+  /** Measured tab widths in display order; `null` for a tab that is not measured. */
+  itemWidths: (number | null)[];
+  containerWidth: number;
+  /** Tabs the user has not hidden. */
+  visibleItemCount: number;
+  /** Tabs the user has hidden; they are listed in the overflow menu. */
+  hiddenItemCount: number;
+  gap: number;
+  overflowButtonWidth: number;
+};
+
+/**
+ * Counts how many tabs fit in the container next to the overflow button.
+ *
+ * The overflow button's space is reserved whenever the button is shown: while tabs remain to overflow, and while any
+ * tab is user-hidden. When not even one tab fits beside it (e.g. on phones), the count is 0 and only the overflow
+ * button, which lists every tab, is shown; forcing one tab would push the button out of the clipped container.
+ */
+export function countFittingTabs({
+  itemWidths,
+  containerWidth,
+  visibleItemCount,
+  hiddenItemCount,
+  gap,
+  overflowButtonWidth,
+}: TCountFittingTabsArgs): number {
+  let totalWidth = 0;
+  let count = 0;
+
+  for (let i = 0; i < itemWidths.length; i++) {
+    const itemWidth = itemWidths[i];
+    if (itemWidth === null) continue;
+
+    const widthWithGap = itemWidth + (count > 0 ? gap : 0);
+    const remainingItems = visibleItemCount - (i + 1);
+    const needsOverflowButton = remainingItems > 0 || hiddenItemCount > 0;
+    const reservedSpace = needsOverflowButton ? overflowButtonWidth + gap : 0;
+
+    if (totalWidth + widthWithGap + reservedSpace > containerWidth) break;
+    totalWidth += widthWithGap;
+    count++;
+  }
+
+  return count;
+}
+
 /**
  * Custom hook for managing responsive tab layout
  * Calculates which tabs fit in the visible area and which overflow
@@ -91,35 +138,16 @@ export const useResponsiveTabLayout = ({
   useEffect(() => {
     if (!containerWidth || itemRefs.current.length === 0) return;
 
-    let totalWidth = 0;
-    let count = 0;
-
-    for (let i = 0; i < itemRefs.current.length; i++) {
-      const item = itemRefs.current[i];
-      if (!item) continue;
-
-      const itemWidth = item.offsetWidth;
-      const widthWithGap = itemWidth + (count > 0 ? gap : 0);
-
-      // If we still have items to show, reserve space for overflow button
-      const remainingItems = visibleNavigationItems.length - (i + 1);
-      const reservedSpace = remainingItems > 0 ? overflowButtonWidth + gap : 0;
-
-      if (totalWidth + widthWithGap + reservedSpace <= containerWidth) {
-        totalWidth += widthWithGap;
-        count++;
-      } else {
-        break;
-      }
-    }
-
-    // Ensure at least one item is visible if there's space
-    if (count === 0 && visibleNavigationItems.length > 0 && containerWidth > overflowButtonWidth) {
-      count = 1;
-    }
-
+    const count = countFittingTabs({
+      itemWidths: itemRefs.current.map((item) => item?.offsetWidth ?? null),
+      containerWidth,
+      visibleItemCount: visibleNavigationItems.length,
+      hiddenItemCount: hiddenNavigationItems.length,
+      gap,
+      overflowButtonWidth,
+    });
     setVisibleCount(count);
-  }, [containerWidth, visibleNavigationItems.length, gap, overflowButtonWidth]);
+  }, [containerWidth, visibleNavigationItems.length, hiddenNavigationItems.length, gap, overflowButtonWidth]);
 
   // Memoize active tab index to prevent unnecessary re-renders
   const activeTabIndex = useMemo(
