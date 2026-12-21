@@ -315,7 +315,8 @@ export class WorkspaceService extends APIService {
     return this.get(`/api/users/me/workspaces/${workspaceSlug}/project-roles/`)
       .then((response) => response?.data)
       .catch((error) => {
-        throw error?.response?.data;
+        // Fork (see FORK.md row 288): the response, with its status, so a refusal is not retried.
+        throw error?.response;
       });
   }
 

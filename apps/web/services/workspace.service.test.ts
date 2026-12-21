@@ -40,3 +40,12 @@ describe("WorkspaceService invitation paths", () => {
     expect(del).toHaveBeenCalledWith(ENCODED);
   });
 });
+
+describe("WorkspaceService project roles", () => {
+  it("rejects with the HTTP response, so a caller can tell a refusal by its status", async () => {
+    const service = new WorkspaceService();
+    const response = { status: 403, data: { detail: "refused" } };
+    vi.spyOn(service, "get").mockRejectedValue({ response });
+    await expect(service.getWorkspaceUserProjectsRole("acme")).rejects.toBe(response);
+  });
+});

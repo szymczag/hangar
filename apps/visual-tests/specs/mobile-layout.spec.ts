@@ -12,8 +12,9 @@ import { expect, fixtures, test } from "../src/fixtures.js";
  * The phone layout, captured full-viewport on purpose: each story is about
  * what fits on the screen and what covers what.
  *
- * - The sidebar lies above the page headers, so its own toggle stays
- *   reachable and closes it.
+ * - The sidebar starts collapsed. Opened, it lies above the page headers, so
+ *   its own toggle stays reachable and closes it.
+ * - The work items header's layout button shows the active layout's icon.
  * - The project tab bar keeps its overflow menu in view, showing no tab
  *   rather than forcing one that pushes the menu out.
  * - The bottom of a settings page can be scrolled into view below the mobile
@@ -63,6 +64,14 @@ async function projectWorkItemsOnPhone(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: /^Projects, / })).toBeVisible();
 }
 
+/** Open the sidebar from the tab bar, after checking that the page opened with it collapsed. */
+async function openSidebar(page: Page): Promise<void> {
+  const expand = page.getByRole("button", { name: "Expand sidebar" });
+  await expect(expand).toBeVisible();
+  await expect(page.getByRole("button", { name: "Collapse sidebar" })).toBeHidden();
+  await expand.click();
+}
+
 /** The main sidebar, waited on until its personal entries have settled. */
 async function settledSidebar(page: Page) {
   // Scoped to the main sidebar: the same links exist in the peek view, which
@@ -79,15 +88,17 @@ async function settledSidebar(page: Page) {
 test("the sidebar on a phone lies above the project tab bar", async ({ asUser }) => {
   const page = await asUser("light");
   await projectWorkItemsOnPhone(page);
+  await openSidebar(page);
   const sidebar = await settledSidebar(page);
 
-  // The page opens with the sidebar out. Its own toggle is the control the tab bar used to cover.
+  // Its own toggle is the control the tab bar used to cover.
   await capture(page, "mobile-sidebar-open", { ready: sidebar.getByRole("button", { name: "Collapse sidebar" }) });
 });
 
 test("the project tab bar on a phone", async ({ asUser }) => {
   const page = await asUser("light");
   await projectWorkItemsOnPhone(page);
+  await openSidebar(page);
   const sidebar = await settledSidebar(page);
 
   // A click, not a forced one: it fails if anything lies on top of the sidebar's toggle.

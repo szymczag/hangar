@@ -41,13 +41,15 @@ export const SidebarWrapper = observer(function SidebarWrapper(props: TSidebarWr
   const ref = useRef<HTMLDivElement>(null);
 
   useOutsideClickDetector(ref, () => {
+    // Fork (see FORK.md row 288): sets rather than toggles. The sidebar renders this wrapper twice (its main
+    // and peek views), and both run this in one event, so a toggle would undo itself.
     if (sidebarCollapsed === false && window.innerWidth < 768) {
-      toggleSidebar();
+      toggleSidebar(true);
     }
   });
 
   useEffect(() => {
-    if (windowSize[0] < 768 && !sidebarCollapsed) toggleSidebar();
+    if (windowSize[0] < 768 && !sidebarCollapsed) toggleSidebar(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [windowSize]);
 
