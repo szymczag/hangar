@@ -236,15 +236,16 @@ group actions and the translations behaved as these notes describe. The
 earlier scenarios passed as on `0.9.8`, the database logged no errors, and an
 index check of 1129 indexes found no fault. The test found no regression.
 
-Some changes were not exercised there: a duplicated page keeping its work
-item embeds (the Compose worker has no `LIVE_BASE_URL`, so a duplicate is not
+Some changes were not exercised there: a duplicated page keeping its work item
+embeds (the Compose worker has no `LIVE_BASE_URL`, so a duplicate is not
 converted there), export links signed for `AWS_REGION` or forced to https by
-`MINIO_ENDPOINT_SSL=1`, the analytics windows, notification email, a reaction
-removed before its task ran, and the saved filter conversions. The roles
-request after a removal and the webhook receiver were simulated rather than
-real: the refusal was a simulated 403, and the payloads were read from the
-delivery log. Swarm, Helm and the all-in-one image were not run; the release
-pipeline's Helm test covers the chart.
+`MINIO_ENDPOINT_SSL=1`, the analytics windows, the module names in analytics
+export headers, notification email, a reaction removed before its task ran, the
+saved filter conversions, and a tap inside a phone menu other than the
+Customize navigation dialog. The roles request after a removal and the webhook
+receiver were simulated rather than real: the refusal was a simulated 403, and
+the payloads were read from the delivery log. Swarm, Helm and the all-in-one
+image were not run; the release pipeline's Helm test covers the chart.
 
 The previous stable release, for upgrades and rollback, is `0.9.8`. The
 release pipeline qualifies the Compose upgrade from `0.9.8` before it
@@ -275,11 +276,12 @@ apply:
   production profile has still not completed qualification, so do not run the
   chart in production yet.
 
-When a work item is deleted after a v1 module add notified people about it,
-the notification email task logs an `Issue.DoesNotExist` error once for each
-pending email about that work item and drops that email. Nothing changes for
-users: no mail can be written about a deleted work item, and emails about
-other work items are sent as usual.
+When a work item is deleted while emails about it are still pending, the
+notification email task logs an `Issue.DoesNotExist` error once for each such
+email and drops it. A v1 module add, which now notifies people about each
+added work item, is one way to reach this. Nothing changes for users: no mail
+can be written about a deleted work item, and emails about other work items
+are sent as usual.
 
 **Rolling back to `0.9.8`** needs no schema change, no queue drain, no worker
 stop and no change to `plane.env` or the Helm values: only the images and the
