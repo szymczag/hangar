@@ -495,7 +495,7 @@
     "project_timezone": "Fus orar proiect",
     "created_on": "Creat la",
     "updated_on": "Actualizat la",
-    "completed_on": "Completed on",
+    "completed_on": "Finalizat la",
     "update_project": "Actualizează proiectul",
     "identifier_already_exists": "Identificatorul există deja",
     "add_more": "Adaugă mai mult",
@@ -724,11 +724,11 @@
     "details": "Detalii",
     "project_structure": "Structura proiectului",
     "custom_properties": "Proprietăți personalizate",
-    "your_profile": "Your profile",
-    "developer": "Developer",
-    "work_structure": "Work structure",
-    "execution": "Execution",
-    "administration": "Administration",
+    "your_profile": "Profilul tău",
+    "developer": "Dezvoltator",
+    "work_structure": "Structura muncii",
+    "execution": "Execuție",
+    "administration": "Administrare",
     "clipboard_copy_failed": "Nu s-a putut copia în clipboard",
     "tooltip": {
       "copy_to_clipboard": "Copiază în clipboard",
@@ -897,6 +897,19 @@
       "save_as": "Salvează ca",
       "save_options": "Opțiuni de salvare a perspectivei",
       "update_view": "Actualizează perspectiva"
+    },
+    "filter_item": {
+      "remove": "Elimină filtrul",
+      "invalid": "Filtru invalid",
+      "invalid_tooltip": "Această condiție de filtrare nu mai este validă. Este posibil ca proprietatea să fi fost ștearsă sau ca accesul dvs. la ea să se fi modificat."
+    },
+    "operators": {
+      "is": "este",
+      "is_any_of": "este oricare dintre",
+      "between": "între"
+    },
+    "properties": {
+      "subscriber": "Abonat"
     }
   },
   "submitting": "Se trimite"

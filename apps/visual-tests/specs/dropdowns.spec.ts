@@ -83,3 +83,28 @@ test("the start date picker on the work item create modal", async ({ asUser }) =
 
   await capture(page, "dropdowns-start-date", { ready: calendar });
 });
+
+/**
+ * Behaviour, no screenshot: the dialog stops clicks inside it from reaching the
+ * list row behind it, and that must not keep an open property dropdown from
+ * closing when the user clicks elsewhere in the dialog.
+ */
+test("a property dropdown in the work item create modal closes on a click elsewhere in the dialog", async ({
+  asUser,
+}) => {
+  const page = await asUser("light");
+  const dialog = await openCreateModal(page);
+
+  await dialog.getByTestId("create-work-item-priority-select").click();
+  const low = page.getByRole("option", { name: "Low" });
+  await expect(low).toBeVisible();
+
+  // A point in the dialog's top padding, clear of every control.
+  const box = await dialog.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + 4);
+
+  await expect(low).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByPlaceholder("Title")).toBeVisible();
+});

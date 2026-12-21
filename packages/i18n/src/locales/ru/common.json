@@ -495,7 +495,7 @@
     "project_timezone": "Часовой пояс проекта",
     "created_on": "Создано",
     "updated_on": "Обновлено",
-    "completed_on": "Completed on",
+    "completed_on": "Завершено",
     "update_project": "Обновить проект",
     "identifier_already_exists": "Идентификатор уже существует",
     "add_more": "Добавить еще",
@@ -724,11 +724,11 @@
     "details": "Подробности",
     "project_structure": "Структура проекта",
     "custom_properties": "Пользовательские свойства",
-    "your_profile": "Your profile",
-    "developer": "Developer",
-    "work_structure": "Work structure",
-    "execution": "Execution",
-    "administration": "Administration",
+    "your_profile": "Ваш профиль",
+    "developer": "Разработчик",
+    "work_structure": "Структура работы",
+    "execution": "Выполнение",
+    "administration": "Администрирование",
     "clipboard_copy_failed": "Не удалось скопировать в буфер обмена",
     "tooltip": {
       "copy_to_clipboard": "Копировать в буфер обмена",
@@ -897,6 +897,19 @@
       "save_as": "Сохранить как",
       "save_options": "Параметры сохранения представления",
       "update_view": "Обновить представление"
+    },
+    "filter_item": {
+      "remove": "Удалить фильтр",
+      "invalid": "Недействительный фильтр",
+      "invalid_tooltip": "Это условие фильтра больше недействительно. Возможно, свойство было удалено или Ваш доступ к нему изменился."
+    },
+    "operators": {
+      "is": "равно",
+      "is_any_of": "любое из",
+      "between": "между"
+    },
+    "properties": {
+      "subscriber": "Подписчик"
     }
   },
   "submitting": "Отправка"

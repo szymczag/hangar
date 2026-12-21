@@ -495,7 +495,7 @@
     "project_timezone": "Proje Saat Dilimi",
     "created_on": "Oluşturulma tarihi",
     "updated_on": "Güncellenme tarihi",
-    "completed_on": "Completed on",
+    "completed_on": "Tamamlanma tarihi",
     "update_project": "Projeyi güncelle",
     "identifier_already_exists": "Tanımlayıcı zaten var",
     "add_more": "Daha fazla ekle",
@@ -724,11 +724,11 @@
     "details": "Ayrıntılar",
     "project_structure": "Proje yapısı",
     "custom_properties": "Özel özellikler",
-    "your_profile": "Your profile",
-    "developer": "Developer",
-    "work_structure": "Work structure",
-    "execution": "Execution",
-    "administration": "Administration",
+    "your_profile": "Profiliniz",
+    "developer": "Geliştirici",
+    "work_structure": "İş yapısı",
+    "execution": "Yürütme",
+    "administration": "Yönetim",
     "clipboard_copy_failed": "Panoya kopyalanamadı",
     "tooltip": {
       "copy_to_clipboard": "Panoya kopyala",
@@ -897,6 +897,19 @@
       "save_as": "Farklı kaydet",
       "save_options": "Görünüm kaydetme seçenekleri",
       "update_view": "Görünümü güncelle"
+    },
+    "filter_item": {
+      "remove": "Filtreyi kaldır",
+      "invalid": "Geçersiz filtre",
+      "invalid_tooltip": "Bu filtre koşulu artık geçerli değil. Özellik silinmiş veya bu özelliğe erişiminiz değişmiş olabilir."
+    },
+    "operators": {
+      "is": "eşittir",
+      "is_any_of": "şunlardan biri",
+      "between": "arasında"
+    },
+    "properties": {
+      "subscriber": "Abone"
     }
   },
   "submitting": "Gönderiliyor"

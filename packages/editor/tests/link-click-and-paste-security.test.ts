@@ -31,10 +31,10 @@ const linkWithChild = (rawHref: string, resolvedHref: string) => {
   return strong;
 };
 
-const click = (target: TFakeElement) => {
+const click = (target: TFakeElement, preventDefault = vi.fn()) => {
   const plugin = clickHandler({ type: {} as never });
   const handleClick = plugin.props.handleClick as (view: EditorView, pos: number, event: MouseEvent) => boolean;
-  return handleClick({} as EditorView, 0, { button: 0, target } as unknown as MouseEvent);
+  return handleClick({} as EditorView, 0, { button: 0, target, preventDefault } as unknown as MouseEvent);
 };
 
 describe("link click handler", () => {
@@ -48,6 +48,16 @@ describe("link click handler", () => {
 
     expect(click(linkWithChild("https://example.com/a", "https://example.com/a"))).toBe(true);
     expect(open).toHaveBeenCalledWith("https://example.com/a", "_blank", "noopener,noreferrer");
+  });
+
+  it("stops the anchor's own navigation when it opens the link, so a read-only view opens one tab", () => {
+    const open = vi.fn();
+    const preventDefault = vi.fn();
+    vi.stubGlobal("window", { open });
+
+    expect(click(linkWithChild("https://example.com/a", "https://example.com/a"), preventDefault)).toBe(true);
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledTimes(1);
   });
 
   it("never opens a script URL, including through a child of the link", () => {
