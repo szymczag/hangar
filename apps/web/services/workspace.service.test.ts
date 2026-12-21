@@ -6,6 +6,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { isMemberInfoRefusal } from "@/store/user/base-permissions.store";
 import { WorkspaceService } from "./workspace.service";
 
 afterEach(() => vi.restoreAllMocks());
@@ -38,5 +39,24 @@ describe("WorkspaceService invitation paths", () => {
     await service.deleteWorkspaceInvitations(SLUG, ID);
     expect(patch).toHaveBeenCalledWith(ENCODED, { role: 15 });
     expect(del).toHaveBeenCalledWith(ENCODED);
+  });
+});
+
+describe("WorkspaceService project roles", () => {
+  it("rejects with the HTTP response, so a caller can tell a refusal by its status", async () => {
+    const service = new WorkspaceService();
+    const response = { status: 403, data: { detail: "refused" } };
+    vi.spyOn(service, "get").mockRejectedValue({ response });
+    await expect(service.getWorkspaceUserProjectsRole("acme")).rejects.toBe(response);
+  });
+
+  it("rejects with the original error when there is no response, which is not a refusal", async () => {
+    const service = new WorkspaceService();
+    const error = Object.assign(new Error("Network Error"), { code: "ERR_NETWORK" });
+    vi.spyOn(service, "get").mockRejectedValue(error);
+    const rejection = await service.getWorkspaceUserProjectsRole("acme").catch((reason: unknown) => reason);
+    expect(rejection).toBe(error);
+    expect(isMemberInfoRefusal(rejection)).toBe(false);
+    expect(isMemberInfoRefusal({ status: 403 })).toBe(true);
   });
 });

@@ -82,7 +82,8 @@ export const WorkspaceAuthWrapper = observer(function WorkspaceAuthWrapper(props
   useSWR(
     workspaceSlug && currentWorkspace ? WORKSPACE_PROJECTS_ROLES_INFORMATION(workspaceSlug.toString()) : null,
     workspaceSlug && currentWorkspace ? () => fetchUserProjectPermissions(workspaceSlug.toString()) : null,
-    { revalidateIfStale: false, revalidateOnFocus: false }
+    // Fork (see FORK.md row 288): a refusal is final here too.
+    { revalidateIfStale: false, revalidateOnFocus: false, shouldRetryOnError: (error) => !isMemberInfoRefusal(error) }
   );
 
   // fetching workspace projects

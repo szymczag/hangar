@@ -9,7 +9,7 @@ import { useEffect } from "react";
 
 export const useOutsideClickDetector = (
   ref: React.RefObject<HTMLElement | null> | any,
-  callback: () => void,
+  callback: (event: MouseEvent) => void,
   useCapture = false
 ) => {
   const handleClick = (event: MouseEvent) => {
@@ -23,7 +23,7 @@ export const useOutsideClickDetector = (
         return;
       }
       // else call the callback
-      callback();
+      callback(event);
     }
   };
 

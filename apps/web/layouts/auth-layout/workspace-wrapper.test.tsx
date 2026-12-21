@@ -296,9 +296,9 @@ describe("WorkspaceAuthWrapper", () => {
       expect(store.getProjectRoleByWorkspaceSlugAndProjectId("acme", "project-1")).toBe(15);
 
       // The user was removed: the member information is an empty membership, and
-      // the project roles request is refused (the service rejects with the body).
+      // the project roles request is refused (the service rejects with the response).
       workspaceMemberMe.mockResolvedValue(EMPTY_MEMBERSHIP);
-      getWorkspaceUserProjectsRole.mockRejectedValue({ detail: "refused" });
+      getWorkspaceUserProjectsRole.mockRejectedValue({ status: 403, data: { detail: "refused" } });
       await dispatch("online");
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 200));
@@ -368,6 +368,47 @@ describe("WorkspaceAuthWrapper", () => {
       expect(view.getByTestId("content")).toBe(content);
       expect(content.dataset.role).toBe("15");
       expect(view.queryByText("Not Authorized!")).toBeNull();
+    });
+
+    it("does not retry a refused project roles request", async () => {
+      withRealStore();
+      const view = render(page({ errorRetryInterval: 10 }));
+      await act(async () => {});
+      expect(getWorkspaceUserProjectsRole).toHaveBeenCalledTimes(1);
+
+      // The user was removed: the next project roles request is refused.
+      workspaceMemberMe.mockResolvedValue(EMPTY_MEMBERSHIP);
+      getWorkspaceUserProjectsRole.mockRejectedValue({ status: 403, data: { detail: "refused" } });
+      await dispatch("online");
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      });
+
+      expect(getWorkspaceUserProjectsRole).toHaveBeenCalledTimes(2);
+      expect(view.queryByText("Not Authorized!")).not.toBeNull();
+    });
+
+    it("refuses the project roles request on the first load once, without retrying it", async () => {
+      workspaceMemberMe.mockRejectedValue({ status: 403 });
+      getWorkspaceUserProjectsRole.mockRejectedValue({ status: 403, data: { detail: "refused" } });
+      withRealStore();
+      render(page({ errorRetryInterval: 10 }));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      });
+
+      expect(getWorkspaceUserProjectsRole).toHaveBeenCalledTimes(1);
+    });
+
+    it("retries a project roles request that failed with a 500", async () => {
+      getWorkspaceUserProjectsRole.mockRejectedValueOnce({ status: 500 });
+      withRealStore();
+      render(page({ errorRetryInterval: 10 }));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      });
+
+      expect(getWorkspaceUserProjectsRole).toHaveBeenCalledTimes(2);
     });
 
     it("retries a failed refetch behind the same screen", async () => {
