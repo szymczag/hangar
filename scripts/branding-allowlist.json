@@ -71,6 +71,7 @@
   },
   {
     "pathPattern": "^\\.claude/skills/translate/SKILL\\.md$",
+    "linePattern": "transliterate the Hangar brand name into Cyrillic",
     "rules": ["product-name-transliteration"],
     "rationale": "The translation guide names the transliterated product name as a rendering to revert."
   },

@@ -95,7 +95,7 @@
     "configure_project_issue_sync_state": "이슈 동기화 상태 구성",
     "select_issue_sync_direction": "이슈 동기화 방향 선택",
     "allow_bidirectional_sync": "양방향 - GitLab과 Hangar 간에 이슈와 댓글을 양방향으로 동기화",
-    "allow_unidirectional_sync": "단방향 - GitLab에서 Hangar으로만 이슈와 댓글을 동기화",
+    "allow_unidirectional_sync": "단방향 - GitLab에서 Hangar로만 이슈와 댓글을 동기화",
     "allow_unidirectional_sync_warning": "GitLab Issue의 데이터가 연결된 Hangar 작업 항목의 데이터를 대체합니다 (GitLab → Hangar만)",
     "remove_project_issue_sync": "이 프로젝트 이슈 동기화 제거",
     "remove_project_issue_sync_confirmation": "이 프로젝트 이슈 동기화를 제거하시겠습니까?",
@@ -107,7 +107,7 @@
   },
   "gitlab_enterprise_integration": {
     "name": "GitLab Enterprise",
-    "description": "GitLab Enterprise 인스턴스를 Hangar과 연결하고 동기화합니다.",
+    "description": "GitLab Enterprise 인스턴스를 Hangar와 연결하고 동기화합니다.",
     "app_form_title": "GitLab Enterprise 구성",
     "app_form_description": "GitLab Enterprise를 Hangar에 연결하도록 구성합니다.",
     "base_url_title": "Base URL",
@@ -196,7 +196,7 @@
   },
   "bitbucket_dc_integration": {
     "name": "Bitbucket Data Center",
-    "description": "Bitbucket Data Center 리포지토리를 Hangar과 연결하고 동기화하세요."
+    "description": "Bitbucket Data Center 리포지토리를 Hangar와 연결하고 동기화하세요."
   },
   "oauth_bridge_integration": {
     "name": "OAuth Bridge",

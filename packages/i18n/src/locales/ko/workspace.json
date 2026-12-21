@@ -1,7 +1,7 @@
 {
   "workspace_creation": {
     "heading": "작업 공간 생성",
-    "subheading": "Hangar을 사용하려면 작업 공간을 생성하거나 참여해야 합니다.",
+    "subheading": "Hangar를 사용하려면 작업 공간을 생성하거나 참여해야 합니다.",
     "form": {
       "name": {
         "label": "작업 공간 이름",
