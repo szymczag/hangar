@@ -6,10 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.8`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
-release.
+The current release is `0.9.9-rc.1`. It is a release candidate for `0.9.9`;
+the current stable Hangar release for Docker Compose, Docker Swarm and the
+all-in-one image remains `0.9.8`. Helm installs a release candidate only when
+you name its version. On Kubernetes, both are qualified for evaluation on AMD64
+clusters only and are not yet a supported production release.
 
 > [!IMPORTANT]
 > Do not use the upstream Plane `plane-ce` chart for Hangar. It does not contain
@@ -63,7 +64,7 @@ names the same versions and rollback targets. Each guide renders the chart with
 
 ## Compatibility
 
-The `0.9.8` qualification boundary is:
+The `0.9.9-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -435,6 +436,10 @@ no task's arguments, so the workers need not be stopped for an upgrade from
 no task's arguments, so the workers need not be stopped for an upgrade from
 `0.9.7`, and the queue need not be drained before a rollback to `0.9.7`.
 
+`0.9.9-rc.1` adds no background task and changes no task's arguments, so the
+workers need not be stopped for an upgrade from `0.9.8`, and the queue need not
+be drained before a rollback to `0.9.8`.
+
 ## Live shutdown
 
 On SIGTERM, Live stops accepting connections. It closes every collaboration
@@ -464,12 +469,12 @@ after about 3 s. No values change is needed: the chart sets
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                          |
-| ------------------ | -------------------------------------- |
-| Product version    | `v0.9.8`                               |
-| Helm chart version | `0.9.8`                                |
-| Git tag            | `hangar-v0.9.8`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.8` |
+| Identifier         | Current value                               |
+| ------------------ | ------------------------------------------- |
+| Product version    | `v0.9.9-rc.1`                               |
+| Helm chart version | `0.9.9-rc.1`                                |
+| Git tag            | `hangar-v0.9.9-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.9-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -517,14 +522,26 @@ The `0.9.7` release candidate, `0.9.7-rc.1`, is superseded by `0.9.7` and is
 not a rollback target.
 The `0.9.8` release candidate, `0.9.8-rc.1`, is superseded by `0.9.8` and is
 not a rollback target.
-`0.9.7` is the previous stable release and the supported rollback target for
+`0.9.8` is the current stable release and the supported rollback target for
 this one; rolling back to it needs no schema change, no worker stop, no queue
-drain and no change to the values, because `0.9.8` adds and changes no
+drain and no change to the values, because `0.9.9-rc.1` adds and changes no
 background task and its chart's templates, schema and values are those of
-`0.9.7`. Run `helm upgrade` with `--version 0.9.7`; only the images and the
-version change. An all-in-one installation that follows the `stable` tag has
-to name `v0.9.7` to roll back, because `stable` now points to `0.9.8`. A
-rollback changes no data: providers switched on in God Mode
+`0.9.8`. Run `helm upgrade` with `--version 0.9.8`; only the images and the
+version change. A rollback changes no data: activity entries, notifications
+and subscriptions recorded on `0.9.9-rc.1` stay in place. The rollback brings
+back the `0.9.8` API: activity and webhook values built from the request body,
+no activity or notification for work items added to a module through the v1
+API, server errors for the requests that `0.9.9-rc.1` refuses with 400, and
+export links signed for boto3's default region when
+`externalServices.objectStorage.pathStyle` is `false`. It also brings back the
+`0.9.8` web app, with the phone sidebar that starts open.
+Rolling back further, to `0.9.7`, needs no schema change, no worker stop, no
+queue drain and no change to the values either, because `0.9.8` adds and
+changes no background task and its chart's templates, schema and values are
+those of `0.9.7`. Run `helm upgrade` with `--version 0.9.7`; only the images
+and the version change. An all-in-one installation that follows the `stable`
+tag has to name `v0.9.7` to roll back that far, because `stable` points to
+`0.9.8`. That rollback changes no data: providers switched on in God Mode
 stay switched on, which `0.9.7` ignores for GitHub, GitLab and Gitea. The
 rollback brings back the `0.9.7` API: GitHub, GitLab and Gitea sign-in through
 a provider switched off in God Mode while its credentials are stored, points
@@ -822,7 +839,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.8` notes](../releases/hangar-v0.9.8.md) — review
+- [Release `v0.9.9-rc.1` notes](../releases/hangar-v0.9.9-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -854,14 +871,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.8-rc.1`, tag `hangar-v0.9.8-rc.1`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.8-rc.1`, the release candidate for
-`0.9.8`, which `0.9.8` supersedes and which is not a rollback target. The
-previous stable release and the rollback target is `0.9.7`, tag
-`hangar-v0.9.7`, and chart `ghcr.io/szymczag/charts/hangar:0.9.7`. The stable
-release before it is `0.9.6`, tag `hangar-v0.9.6`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.6`. The `0.9.7` release candidate,
-`0.9.7-rc.1`, is superseded by `0.9.7` and is not a rollback target. Anybody
+The previous release is `0.9.8`, tag `hangar-v0.9.8`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.8`, which is also the current stable
+release and the rollback target. The stable release before it is `0.9.7`, tag
+`hangar-v0.9.7`, and chart `ghcr.io/szymczag/charts/hangar:0.9.7`. The `0.9.8`
+release candidate, `0.9.8-rc.1`, is superseded by `0.9.8` and is not a
+rollback target. Anybody
 still on rc.62 with calendar capacity enabled should leave it immediately:
 every Google request fails on that release.
 
@@ -1008,6 +1023,29 @@ it; do not install it, and upgrade an installation on it to `0.9.8` with
 values, runs no migration and needs no worker stop; only the images and the
 version change. `0.9.8` is built from the `0.9.8-rc.1` source plus the in-app
 release notes.
+
+Release 0.9.9-rc.1 adds no database or license migration compared with
+0.9.8, and no background task. Its chart's templates, schema, values and
+Secrets are those of 0.9.8, so upgrade from 0.9.8 with `helm upgrade` and
+`--version 0.9.9-rc.1` without stopping the workers and without changing the
+values; Helm does not select a release candidate otherwise. The ConfigMaps
+stay the same; only the images and the version change, and every image digest
+changes because every release rebuilds all its images. Read the upgrade notes
+in the [release notes](../releases/hangar-v0.9.9-rc.1.md) first: with
+`externalServices.objectStorage.pathStyle: false`, work item export download
+links are now signed for `externalServices.objectStorage.region`, so check
+that it names the bucket's region; adding work items to a module through the
+v1 API records activity, notifies subscribers and takes at most 1000 work
+items per request; and more invalid API requests get 400 instead of a server
+error. `MINIO_ENDPOINT_SSL` does not affect the chart, which always renders a
+public endpoint. The `api` image also sanitizes rich text in activity and
+webhook values as stored text is sanitized. The `web` image starts the phone
+sidebar collapsed and carries the label group, theme colour, upload name and
+roles request fixes; `web`, `space` and `admin` carry the translations that
+name Hangar in every locale. The `proxy` code is unchanged. From a release
+older than 0.9.8, including 0.9.8-rc.1, read the 0.9.8 paragraph below first.
+Rolling back to 0.9.8 needs no schema change, no queue drain and no change to
+the values; [Release identity](#release-identity) describes it.
 
 Release 0.9.8 adds no database or license migration compared with 0.9.7, and
 no background task. Its chart's templates, schema, values and Secrets are
