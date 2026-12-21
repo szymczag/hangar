@@ -29,11 +29,20 @@ import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
 import { useProject } from "@/hooks/store/use-project";
+import { useUser } from "@/hooks/store/user";
 import { useListRowPropertiesBudget } from "@/hooks/use-list-row-properties-budget";
 import type { TSelectionHelper } from "@/hooks/use-multiple-select";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import { calculateIdentifierWidth } from "../utils";
+import {
+  getExpandedBlockKey,
+  getExpandedBlocksStorageKey,
+  persistIssueBlockExpandedState,
+} from "./expanded-issues-storage";
 import type { TRenderQuickActions } from "./list-view-types";
+
+// parents whose sub-work items were requested since the page loaded, by an expand click or by a restored row
+const requestedSubIssues = new Set<string>();
 
 interface IssueBlockProps {
   issueId: string;
@@ -84,6 +93,7 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
   const { getProjectIdentifierById, currentProjectNextSequenceId } = useProject();
   const { getIsIssuePeeked, peekIssue, setPeekIssue, subIssues: subIssuesStore } = useIssueDetail();
   const { issuesFilter } = useIssuesStore();
+  const { data: currentUser } = useUser();
 
   const handleIssuePeekOverview = (issue: TIssue) =>
     workspaceSlug &&
@@ -135,6 +145,21 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
     );
   }, [isDraggingAllowed, issueId, groupId, setIsCurrentBlockDragging]);
 
+  // A row restored as expanded after a refresh loads its sub-work items here, not in `IssueBlockRoot`, because this
+  // component only mounts once the row is rendered. That way only rows on or near the screen send a request. The
+  // cache is not trusted to be complete (assigning a sub-work item elsewhere can leave it holding just that one), so
+  // each parent is fetched once per page load: an expand click records the parent before it fetches, and a row that
+  // mounts again does not ask again.
+  const issueProjectId = issue?.project_id;
+  useEffect(() => {
+    if (!isExpanded || !workspaceSlug || !issueProjectId || subIssuesCount === 0) return;
+    if (requestedSubIssues.has(issueId)) return;
+    requestedSubIssues.add(issueId);
+    subIssuesStore
+      .fetchSubIssues(workspaceSlug, issueProjectId, issueId)
+      .catch(() => requestedSubIssues.delete(issueId));
+  }, [isExpanded, workspaceSlug, issueProjectId, issueId, subIssuesCount, subIssuesStore]);
+
   if (!issue) return null;
 
   const projectIdentifier = getProjectIdentifierById(issue.project_id);
@@ -151,11 +176,17 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
     if (nestingLevel >= 3) {
       handleIssuePeekOverview(issue);
     } else {
-      setExpanded((prevState) => {
-        if (!prevState && workspaceSlug && issue && issue.project_id)
-          subIssuesStore.fetchSubIssues(workspaceSlug.toString(), issue.project_id, issue.id);
-        return !prevState;
-      });
+      const nextState = !isExpanded;
+      if (nextState && workspaceSlug && issue && issue.project_id) {
+        requestedSubIssues.add(issue.id);
+        subIssuesStore.fetchSubIssues(workspaceSlug.toString(), issue.project_id, issue.id);
+      }
+      persistIssueBlockExpandedState(
+        getExpandedBlocksStorageKey(currentUser?.id, workspaceSlug),
+        getExpandedBlockKey(issue.id, groupId, nestingLevel),
+        nextState
+      );
+      setExpanded(nextState);
     }
   };
 
