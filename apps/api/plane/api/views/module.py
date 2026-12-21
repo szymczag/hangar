@@ -6,7 +6,6 @@
 import json
 
 # Django imports
-from django.core import serializers
 from django.db.models import Count, F, Func, OuterRef, Prefetch, Q
 from django.utils import timezone
 from django.core.serializers.json import DjangoJSONEncoder
@@ -45,6 +44,7 @@ from plane.utils.guest_visibility import guest_cannot_view_issue, is_restricted_
 from plane.bgtasks.webhook_task import model_activity
 from plane.utils.host import base_host
 from plane.utils.order_queryset import ISSUE_ORDER_BY_ALLOWLIST, MODULE_ORDER_BY_ALLOWLIST, sanitize_order_by
+from plane.utils.paginator import MAX_LIMIT
 from plane.utils.openapi import (
     module_docs,
     module_issue_docs,
@@ -728,6 +728,12 @@ class ModuleIssueListCreateAPIEndpoint(BaseAPIView):
         issues = request.data.get("issues", [])
         if not len(issues):
             return Response({"error": "Issues are required"}, status=status.HTTP_400_BAD_REQUEST)
+        # Each added work item queues its own activity task, so one request adds at most a page of them
+        if len(issues) > MAX_LIMIT:
+            return Response(
+                {"error": f"At most {MAX_LIMIT} work items can be added at once"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         module = Module.objects.get(workspace__slug=slug, project_id=project_id, pk=module_id)
 
         issues = Issue.objects.filter(workspace__slug=slug, project_id=project_id, pk__in=issues).values_list(
@@ -735,8 +741,11 @@ class ModuleIssueListCreateAPIEndpoint(BaseAPIView):
         )
 
         module_issues = list(ModuleIssue.objects.filter(issue_id__in=issues))
+        # Work items already in this module get no second "added" activity or notification
+        already_in_module = {
+            module_issue.issue_id for module_issue in module_issues if module_issue.module_id == module.id
+        }
 
-        update_module_issue_activity = []
         records_to_update = []
         record_to_create = []
 
@@ -745,13 +754,6 @@ class ModuleIssueListCreateAPIEndpoint(BaseAPIView):
 
             if len(module_issue):
                 if module_issue[0].module_id != module_id:
-                    update_module_issue_activity.append(
-                        {
-                            "old_module_id": str(module_issue[0].module_id),
-                            "new_module_id": str(module_id),
-                            "issue_id": str(module_issue[0].issue_id),
-                        }
-                    )
                     module_issue[0].module_id = module_id
                     records_to_update.append(module_issue[0])
             else:
@@ -770,22 +772,21 @@ class ModuleIssueListCreateAPIEndpoint(BaseAPIView):
 
         ModuleIssue.objects.bulk_update(records_to_update, ["module"], batch_size=10)
 
-        # Capture Issue Activity
-        issue_activity.delay(
-            type="module.activity.created",
-            requested_data=json.dumps({"modules_list": str(issues)}),
-            actor_id=str(self.request.user.id),
-            issue_id=None,
-            project_id=str(self.kwargs.get("project_id", None)),
-            current_instance=json.dumps(
-                {
-                    "updated_module_issues": update_module_issue_activity,
-                    "created_module_issues": serializers.serialize("json", record_to_create),
-                }
-            ),
-            epoch=int(timezone.now().timestamp()),
-            origin=base_host(request=request, is_app=True),
-        )
+        # Capture Issue Activity: the task records one work item per call, as the web app sends it
+        for issue in issues:
+            if issue in already_in_module:
+                continue
+            issue_activity.delay(
+                type="module.activity.created",
+                requested_data=json.dumps({"module_id": str(module_id)}),
+                actor_id=str(self.request.user.id),
+                issue_id=str(issue),
+                project_id=str(project_id),
+                current_instance=None,
+                epoch=int(timezone.now().timestamp()),
+                notification=True,
+                origin=base_host(request=request, is_app=True),
+            )
 
         return Response(
             ModuleIssueSerializer(self.get_queryset(), many=True).data,

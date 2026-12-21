@@ -84,3 +84,29 @@ class TestExportObjectIsPrivate:
         assert key.startswith(f"{workspace.id}/export-{workspace.slug}-{exporter.token}-")
         exporter.refresh_from_db()
         assert exporter.key == key
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+@pytest.mark.parametrize("aws_region, region_name", [("eu-central-1", "eu-central-1"), ("", None)])
+def test_export_client_with_endpoint_signs_for_the_configured_region(workspace, create_user, aws_region, region_name):
+    """With an S3 endpoint set, the download link is signed for AWS_REGION (boto3's default when empty)."""
+    import io
+    from unittest import mock
+
+    from plane.bgtasks.export_task import upload_to_s3
+    from plane.db.models import ExporterHistory
+
+    exporter = ExporterHistory.objects.create(workspace=workspace, initiated_by=create_user, provider="json")
+    client = mock.Mock()
+    client.generate_presigned_url.return_value = "https://objects.example.com/signed"
+    with (
+        override_settings(
+            USE_MINIO=False, AWS_S3_ENDPOINT_URL="https://s3.eu-central-1.amazonaws.com", AWS_REGION=aws_region
+        ),
+        mock.patch("plane.bgtasks.export_task.boto3.client", return_value=client) as boto3_client,
+    ):
+        upload_to_s3(io.BytesIO(b"zip"), workspace.id, exporter.token, workspace.slug)
+
+    assert boto3_client.call_args.kwargs["endpoint_url"] == "https://s3.eu-central-1.amazonaws.com"
+    assert boto3_client.call_args.kwargs["region_name"] == region_name

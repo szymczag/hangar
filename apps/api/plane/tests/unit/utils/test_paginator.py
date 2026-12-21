@@ -159,6 +159,30 @@ class TestCursorBounds:
                 max_per_page=1000,
             )
 
+    @pytest.mark.parametrize("cursor", ["20:50000001:0", "20:99999999999999999999:0"])
+    def test_page_past_the_offset_bound_rejected_before_paginator(self, cursor):
+        # 50000001 pages of 20 rows start past MAX_PAGINATION_OFFSET; the larger one overflows OFFSET
+        request = _make_request(cursor=cursor)
+        with pytest.raises(ParseError):
+            BasePaginator().paginate(
+                request=request,
+                queryset=None,
+                paginator_cls=_ExplodingPaginator,
+                default_per_page=20,
+                max_per_page=1000,
+            )
+
+    def test_page_at_the_offset_bound_is_allowed(self):
+        request = _make_request(cursor="20:50000000:0")
+        response = BasePaginator().paginate(
+            request=request,
+            queryset=None,
+            paginator_cls=_StubGroupedPaginator,
+            default_per_page=20,
+            max_per_page=1000,
+        )
+        assert response.data["results"] == []
+
     def test_valid_cursor_passes_the_guard(self):
         request = _make_request(cursor="20:0:0")
         response = BasePaginator().paginate(

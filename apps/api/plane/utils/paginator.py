@@ -88,6 +88,10 @@ class CursorResult(Sequence):
 
 MAX_LIMIT = 1000
 
+# Highest row offset a cursor may reach. Far past any real list, and far below the
+# database's 64-bit OFFSET, which a larger page index would overflow (a 500).
+MAX_PAGINATION_OFFSET = 10**9
+
 
 class BadPaginationError(Exception):
     pass
@@ -700,6 +704,8 @@ class BasePaginator:
         # maximum page size, offset is a non-negative page index.
         effective_max_per_page = self._effective_max_per_page(max_per_page, default_per_page)
         if not (0 <= input_cursor.value <= effective_max_per_page) or input_cursor.offset < 0:
+            raise ParseError(detail="Invalid cursor parameter.")
+        if input_cursor.offset * per_page > MAX_PAGINATION_OFFSET:
             raise ParseError(detail="Invalid cursor parameter.")
 
         if not paginator:

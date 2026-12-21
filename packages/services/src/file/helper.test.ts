@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { getAssetIdFromUrl } from "./helper";
+import { getAssetIdFromUrl, getFileMetaDataForUpload } from "./helper";
 
 describe("getAssetIdFromUrl", () => {
   it.each([
@@ -54,4 +54,24 @@ describe("getAssetIdFromUrl", () => {
   ])("keeps the key of %j to one plain path segment", (input, expected) => {
     expect(getAssetIdFromUrl(input)).toBe(expected);
   });
+});
+
+// Plain text has no file signature, so the type comes from the extension.
+const textFile = (name: string) => new File(["plain text"], name);
+
+describe("getFileMetaDataForUpload", () => {
+  it.each([
+    ["notes.txt", "text/plain"],
+    ["Report.CSV", "text/csv"],
+    ["readme.md", "text/markdown"],
+  ])("takes the type of %j from its extension", async (name, type) => {
+    await expect(getFileMetaDataForUpload(textFile(name))).resolves.toEqual({ name, size: 10, type });
+  });
+
+  it.each(["file.constructor", "file.__proto__", "file.unknown"])(
+    "refuses %j, whose extension is not listed",
+    async (name) => {
+      await expect(getFileMetaDataForUpload(textFile(name))).rejects.toThrow("This file extension is not supported");
+    }
+  );
 });

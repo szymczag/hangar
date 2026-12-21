@@ -13,7 +13,7 @@ from django.conf import settings
 # Third party imports
 import boto3
 from botocore.exceptions import ClientError
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 # Module imports
 from plane.utils.exception_logger import log_exception
@@ -77,6 +77,9 @@ class S3Storage(S3Boto3Storage):
         public_endpoint_url = self.aws_s3_public_endpoint_url
         if not public_endpoint_url and os.environ.get("USE_MINIO") == "1":
             public_endpoint_url = os.environ.get("WEB_URL")
+            # MINIO_ENDPOINT_SSL=1 forces https when TLS ends at a proxy and WEB_URL stays on http.
+            if public_endpoint_url and os.environ.get("MINIO_ENDPOINT_SSL") == "1":
+                public_endpoint_url = urlparse(public_endpoint_url)._replace(scheme="https").geturl()
         public_endpoint_url = public_endpoint_url or self.aws_s3_endpoint_url
         self.s3_presign_client = (
             self.s3_client

@@ -16,7 +16,14 @@
   },
   {
     "pathPattern": "(^|/)tests?/|(^|/)__snapshots__/|\\.(test|spec)\\.",
-    "rules": ["product-name", "product-name-lowercase", "plane-domain", "upstream-repository", "plane-email"],
+    "rules": [
+      "product-name",
+      "product-name-lowercase",
+      "plane-domain",
+      "upstream-repository",
+      "plane-email",
+      "product-name-transliteration"
+    ],
     "rationale": "Compatibility fixtures and tests intentionally retain upstream-shaped sample data."
   },
   {
@@ -55,6 +62,18 @@
     "pathPattern": "^apps/web/ce/components/license/modal/community-modal-content\\.json$",
     "rules": ["product-name"],
     "rationale": "The Community information modal carries a narrow factual upstream attribution and non-affiliation notice."
+  },
+  {
+    "pathPattern": "^scripts/check-branding\\.mjs$",
+    "linePattern": "^\\s*(pattern: )?/Пл\\[",
+    "rules": ["product-name-transliteration"],
+    "rationale": "The rule's own pattern spells the forms it rejects."
+  },
+  {
+    "pathPattern": "^\\.claude/skills/translate/SKILL\\.md$",
+    "linePattern": "transliterate the Hangar brand name into Cyrillic",
+    "rules": ["product-name-transliteration"],
+    "rationale": "The translation guide names the transliterated product name as a rendering to revert."
   },
   {
     "pathPattern": ".*",
