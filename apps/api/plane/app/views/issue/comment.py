@@ -130,7 +130,8 @@ class IssueCommentViewSet(BaseViewSet):
             model_activity.delay(
                 model_name="issue_comment",
                 model_id=str(serializer.data["id"]),
-                requested_data=data,
+                # Fork (see FORK.md): the validated values, not the raw request.
+                requested_data=dict(serializer.validated_data),
                 current_instance=None,
                 actor_id=request.user.id,
                 slug=slug,
@@ -145,7 +146,6 @@ class IssueCommentViewSet(BaseViewSet):
             workspace__slug=slug, project_id=project_id, issue_id=issue_id, issue__project_id=project_id, pk=pk
         )
         data = {key: request.data[key] for key in COMMENT_WRITABLE_FIELDS if key in request.data}
-        requested_data = json.dumps(data, cls=DjangoJSONEncoder)
         current_instance = json.dumps(IssueCommentSerializer(issue_comment).data, cls=DjangoJSONEncoder)
         serializer = IssueCommentSerializer(issue_comment, data=data, partial=True)
         if serializer.is_valid():
@@ -153,9 +153,12 @@ class IssueCommentViewSet(BaseViewSet):
                 serializer.save(edited_at=timezone.now())
             else:
                 serializer.save()
+            # Fork (see FORK.md): activity and webhooks get the validated values
+            # (comment_html sanitized), never the raw request.
+            saved_data = dict(serializer.validated_data)
             issue_activity.delay(
                 type="comment.activity.updated",
-                requested_data=requested_data,
+                requested_data=json.dumps(saved_data, cls=DjangoJSONEncoder),
                 actor_id=str(request.user.id),
                 issue_id=str(issue_id),
                 project_id=str(project_id),
@@ -168,7 +171,7 @@ class IssueCommentViewSet(BaseViewSet):
             model_activity.delay(
                 model_name="issue_comment",
                 model_id=str(pk),
-                requested_data=data,
+                requested_data=saved_data,
                 current_instance=current_instance,
                 actor_id=request.user.id,
                 slug=slug,
