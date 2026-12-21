@@ -44,7 +44,7 @@ You must provide these environment variables:
 
 #### Storage Configuration
 
-- `AWS_REGION`: AWS region (e.g., us-east-1)
+- `AWS_REGION`: AWS region (e.g., us-east-1); presigned links, work item export downloads included, are signed for it, also with `AWS_S3_ENDPOINT_URL` set
 - `AWS_ACCESS_KEY_ID`: S3 access key
 - `AWS_SECRET_ACCESS_KEY`: S3 secret key
 - `AWS_S3_BUCKET_NAME`: S3 bucket name
