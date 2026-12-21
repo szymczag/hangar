@@ -1237,3 +1237,19 @@ def test_every_caller_passes_max_copies():
         violations += bound_violations(source, str(relative))
     assert callers, "the scan found no caller; it is not looking where the callers are"
     assert violations == []
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("entity_name, variant", [("PAGE", "document"), ("ISSUE", "rich")])
+def test_conversion_uses_the_editor_variant_of_the_entity(settings, entity_name, variant):
+    """A page converts with the document editor, whose schema keeps work item embeds."""
+    from plane.bgtasks.copy_s3_object import sync_with_external_service
+
+    settings.LIVE_URL = "http://live.internal"
+    settings.LIVE_SERVER_SECRET_KEY = "unit-test-live-secret"
+    with patch("plane.bgtasks.copy_s3_object.requests.post") as post:
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {}
+        sync_with_external_service(entity_name, "<p>body</p>")
+
+    assert post.call_args.kwargs["json"]["variant"] == variant
