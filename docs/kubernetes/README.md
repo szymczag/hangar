@@ -66,13 +66,11 @@ names the same versions and rollback targets. Each guide renders the chart with
 
 The `0.9.8-rc.1` qualification boundary is:
 
-<!-- BASELINE PLACEHOLDER: when #656 merges, change the inherited source row to "with the `v1.5.2` changes absorbed". -->
-
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
 | Kubernetes             | 1.30 through 1.36, including 1.36.2                              |
 | Helm                   | 4.2                                                              |
-| Inherited Plane source | `v1.4.0` (`917b23a6`) with the `v1.5.0` changes absorbed         |
+| Inherited Plane source | `v1.4.0` (`917b23a6`) with the `v1.5.2` changes absorbed         |
 | Node architecture      | `linux/amd64`                                                    |
 | Pod Security Admission | Restricted                                                       |
 | Ingress                | TLS-enabled controller with WebSocket support                    |

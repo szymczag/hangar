@@ -129,7 +129,12 @@ No other security or privacy behaviour changes.
    and calendar day list behave as the first section describes. Screenshots
    or instructions for phone users may need an update.
 
-<!-- BASELINE PLACEHOLDER: when chore/upstream-base-1.5.2 (#656) merges, say here that the upstream base is now recorded as Plane 1.5.2 by assessment and the build dialog says "Built on Plane 1.5.2", and regenerate the in-app release notes. -->
+The upstream base is now recorded as Plane 1.5.2, by assessment: the fixes of
+Plane 1.5.1 and 1.5.2 were absorbed area by area, in `0.9.6`, `0.9.7` and this
+release, and every commit is assessed in the
+[upstream assessment](https://github.com/szymczag/hangar/issues/408#issuecomment-7906028230).
+The in-app build dialog says "Built on Plane 1.5.2". The upstream revision is
+unchanged.
 
 No migration. This release adds no database or license migration compared
 with `0.9.7`, and the migrations lockfile is unchanged, so the upgrade needs
