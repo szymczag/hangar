@@ -287,9 +287,23 @@ stored for later. Existing sessions are not ended. The SAML service-provider
 metadata stays available while SAML is off, so the identity provider can be set
 up before sign-in is enabled.
 
-The switches default to `0`. A deployment that configured a provider only
-through environment variables must also set its `IS_*_ENABLED` variable to `1`,
-or turn the provider on in God Mode.
+The switches default to `0`. With the default `SKIP_ENV_VAR=1`, the instance
+reads them from the database. `configure_instance` copies an `IS_*_ENABLED`
+environment variable into the database only when the key does not exist yet,
+which happens at the first boot of a new instance. On an existing instance the
+stored value wins, and setting or changing the environment variable later has no
+effect. Turn the provider on under **Authentication** in God Mode instead. The
+environment variable is read directly only when `SKIP_ENV_VAR=0`.
+
+> **Warning: upgrading to 0.9.8.** Since 0.9.8 GitHub, GitLab and Gitea also
+> follow this rule. An instance that has a provider's credentials stored but
+> never switched that provider on in God Mode stops accepting its sign-ins after
+> the upgrade, until an administrator switches it on under **Authentication**.
+> The sign-in screens already hid such a provider, so only links that call its
+> start URL directly were still working. Before upgrading, open God Mode →
+> **Authentication** and check each provider your users sign in with. A
+> provider shown as off with credentials filled in is affected: switch it on
+> there, before or right after the upgrade.
 
 ### Self-hosted provider egress policy (Gitea, GitLab)
 
