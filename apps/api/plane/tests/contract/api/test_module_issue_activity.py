@@ -12,6 +12,7 @@ The view queued a single module.activity.created task with no work item and a
 returned, so the added work items never showed the module in their activity.
 """
 
+import uuid
 from unittest import mock
 
 import pytest
@@ -19,6 +20,7 @@ from rest_framework import status
 
 from plane.bgtasks.issue_activities_task import issue_activity
 from plane.db.models import Issue, IssueActivity, Module, ModuleIssue, Project, ProjectMember
+from plane.utils.paginator import MAX_LIMIT
 
 
 @pytest.fixture
@@ -94,3 +96,17 @@ class TestModuleIssueActivity:
         assert [call["issue_id"] for call in calls] == [str(issues[1].id)]
         activity = IssueActivity.objects.filter(issue=issues[0], field="modules", verb="created")
         assert activity.count() == 1
+
+    @pytest.mark.django_db
+    def test_more_than_a_page_of_work_items_is_refused(self, api_key_client, module, queued_activity):
+        url = (
+            f"/api/v1/workspaces/{module.workspace.slug}/projects/{module.project_id}"
+            f"/modules/{module.id}/module-issues/"
+        )
+        issues = [str(uuid.uuid4()) for _ in range(MAX_LIMIT + 1)]
+
+        response = api_key_client.post(url, {"issues": issues}, format="json")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert not ModuleIssue.objects.filter(module=module).exists()
+        queued_activity.delay.assert_not_called()
