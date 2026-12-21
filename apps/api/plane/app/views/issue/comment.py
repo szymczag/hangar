@@ -130,8 +130,8 @@ class IssueCommentViewSet(BaseViewSet):
             model_activity.delay(
                 model_name="issue_comment",
                 model_id=str(serializer.data["id"]),
-                # Fork (see FORK.md): the validated values, not the raw request.
-                requested_data=dict(serializer.validated_data),
+                # Fork (see FORK.md): the validated values of the fields sent, not the raw request.
+                requested_data={key: value for key, value in serializer.validated_data.items() if key in data},
                 current_instance=None,
                 actor_id=request.user.id,
                 slug=slug,
@@ -153,9 +153,9 @@ class IssueCommentViewSet(BaseViewSet):
                 serializer.save(edited_at=timezone.now())
             else:
                 serializer.save()
-            # Fork (see FORK.md): activity and webhooks get the validated values
-            # (comment_html sanitized), never the raw request.
-            saved_data = dict(serializer.validated_data)
+            # Fork (see FORK.md): activity and webhooks get the validated values of
+            # the fields sent (comment_html sanitized), never the raw request.
+            saved_data = {key: value for key, value in serializer.validated_data.items() if key in data}
             issue_activity.delay(
                 type="comment.activity.updated",
                 requested_data=json.dumps(saved_data, cls=DjangoJSONEncoder),

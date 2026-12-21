@@ -77,3 +77,19 @@ class TestV1CommentHtmlSanitize:
         assert_clean(comment.comment_html, "after")
         for task in tasks:
             assert_clean(sent_html(task), "after")
+
+    def test_update_from_markdown(self, api_key_client, workspace, issue, create_user, tasks):
+        comment = IssueComment.objects.create(
+            issue=issue, project=issue.project, workspace=workspace, comment_html="<p>before</p>", actor=create_user
+        )
+
+        response = api_key_client.patch(
+            f"{comments_url(workspace, issue)}{comment.id}/", {"comment_markdown": f"after\n\n{UNSAFE}"}, format="json"
+        )
+
+        assert response.status_code == 200, response.data
+        # Raw HTML in markdown is rendered as escaped text, so no tag survives.
+        for task in tasks:
+            html = sent_html(task)
+            assert "<script" not in html and "<img" not in html and "<a " not in html
+            assert "<p>after</p>" in html

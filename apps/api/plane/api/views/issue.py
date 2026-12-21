@@ -195,6 +195,16 @@ def user_has_issue_permission(user_id, project_id, issue=None, allowed_roles=Non
     return qs.exists()
 
 
+# Fork (see FORK.md)
+def validated_comment_data(serializer, data):
+    """The validated value of each comment field the request sent.
+
+    comment_html is the sanitized value, and comment_markdown arrives rendered as comment_html.
+    """
+    sent = {"comment_html" if key == "comment_markdown" else key for key in data}
+    return {key: value for key, value in serializer.validated_data.items() if key in sent}
+
+
 class WorkspaceIssueAPIEndpoint(BaseAPIView):
     """
     This viewset provides `retrieveByIssueId` on workspace level
@@ -1574,7 +1584,7 @@ class IssueCommentListCreateAPIEndpoint(BaseAPIView):
             issue_comment = IssueComment.objects.get(pk=serializer.instance.id)
             # Fork (see FORK.md): activity and webhooks get the validated values
             # (comment_html sanitized, comment_markdown rendered), never the raw request.
-            saved_data = dict(serializer.validated_data)
+            saved_data = validated_comment_data(serializer, request.data)
 
             issue_activity.delay(
                 type="comment.activity.created",
@@ -1741,7 +1751,7 @@ class IssueCommentDetailAPIEndpoint(BaseAPIView):
         if serializer.is_valid():
             serializer.save()
             # Fork (see FORK.md): the validated values, not the raw request.
-            saved_data = dict(serializer.validated_data)
+            saved_data = validated_comment_data(serializer, request.data)
             issue_activity.delay(
                 type="comment.activity.updated",
                 requested_data=json.dumps(saved_data, cls=DjangoJSONEncoder),
