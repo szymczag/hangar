@@ -20,7 +20,7 @@ from plane.authentication.provider.oauth.gitea import (
 def _provider(mocker, host):
     mocker.patch(
         "plane.authentication.provider.oauth.gitea.get_configuration_value",
-        return_value=("client-id", "client-secret", host),
+        return_value=("client-id", "client-secret", host, "1"),
     )
     request = MagicMock()
     request.is_secure.return_value = True

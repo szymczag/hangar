@@ -273,6 +273,24 @@ and leave the Google button available, so a person can retry or choose another
 Google account. The setting applies to the main application only; public Space
 authentication is unchanged.
 
+### The provider switch decides sign-in
+
+A sign-in provider accepts sign-ins only while its switch under
+**Authentication** in God Mode is on: `IS_GOOGLE_ENABLED`, `IS_GITHUB_ENABLED`,
+`IS_GITLAB_ENABLED`, `IS_GITEA_ENABLED`, `IS_OIDC_ENABLED` or `IS_SAML_ENABLED`
+must be `1`. Stored credentials alone do not make a provider usable. With the
+switch off, the start URL and the callback, for the main application and for
+public Spaces, redirect with the provider's `*_NOT_CONFIGURED` error, including
+a callback for a sign-in that began before the switch was turned off. Switching
+a provider off therefore stops new sign-ins at once while its credentials stay
+stored for later. Existing sessions are not ended. The SAML service-provider
+metadata stays available while SAML is off, so the identity provider can be set
+up before sign-in is enabled.
+
+The switches default to `0`. A deployment that configured a provider only
+through environment variables must also set its `IS_*_ENABLED` variable to `1`,
+or turn the provider on in God Mode.
+
 ### Self-hosted provider egress policy (Gitea, GitLab)
 
 `GITEA_HOST` and `GITLAB_HOST` must be HTTPS origins in production. Every outbound
