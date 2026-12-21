@@ -195,6 +195,16 @@ def user_has_issue_permission(user_id, project_id, issue=None, allowed_roles=Non
     return qs.exists()
 
 
+# Fork (see FORK.md)
+def validated_comment_data(serializer, data):
+    """The validated value of each comment field the request sent.
+
+    comment_html is the sanitized value, and comment_markdown arrives rendered as comment_html.
+    """
+    sent = {"comment_html" if key == "comment_markdown" else key for key in data}
+    return {key: value for key, value in serializer.validated_data.items() if key in sent}
+
+
 class WorkspaceIssueAPIEndpoint(BaseAPIView):
     """
     This viewset provides `retrieveByIssueId` on workspace level
@@ -1572,6 +1582,9 @@ class IssueCommentListCreateAPIEndpoint(BaseAPIView):
         if serializer.is_valid():
             serializer.save(project_id=project_id, issue_id=issue_id, actor=request.user)
             issue_comment = IssueComment.objects.get(pk=serializer.instance.id)
+            # Fork (see FORK.md): activity and webhooks get the validated values
+            # (comment_html sanitized, comment_markdown rendered), never the raw request.
+            saved_data = validated_comment_data(serializer, request.data)
 
             issue_activity.delay(
                 type="comment.activity.created",
@@ -1587,7 +1600,7 @@ class IssueCommentListCreateAPIEndpoint(BaseAPIView):
             model_activity.delay(
                 model_name="issue_comment",
                 model_id=str(serializer.instance.id),
-                requested_data=request.data,
+                requested_data=saved_data,
                 current_instance=None,
                 actor_id=request.user.id,
                 slug=slug,
@@ -1713,7 +1726,6 @@ class IssueCommentDetailAPIEndpoint(BaseAPIView):
                 {"error": "Only the comment author or a project admin can modify this comment."},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        requested_data = json.dumps(self.request.data, cls=DjangoJSONEncoder)
         current_instance = json.dumps(IssueCommentSerializer(issue_comment).data, cls=DjangoJSONEncoder)
 
         # Validation check if the issue already exists
@@ -1738,9 +1750,11 @@ class IssueCommentDetailAPIEndpoint(BaseAPIView):
         serializer = IssueCommentCreateSerializer(issue_comment, data=request.data, partial=True)
         if serializer.is_valid():
             serializer.save()
+            # Fork (see FORK.md): the validated values, not the raw request.
+            saved_data = validated_comment_data(serializer, request.data)
             issue_activity.delay(
                 type="comment.activity.updated",
-                requested_data=requested_data,
+                requested_data=json.dumps(saved_data, cls=DjangoJSONEncoder),
                 actor_id=str(request.user.id),
                 issue_id=str(issue_id),
                 project_id=str(project_id),
@@ -1751,7 +1765,7 @@ class IssueCommentDetailAPIEndpoint(BaseAPIView):
             model_activity.delay(
                 model_name="issue_comment",
                 model_id=str(pk),
-                requested_data=request.data,
+                requested_data=saved_data,
                 current_instance=current_instance,
                 actor_id=request.user.id,
                 slug=slug,

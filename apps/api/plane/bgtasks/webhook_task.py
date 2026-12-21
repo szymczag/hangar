@@ -50,6 +50,7 @@ from plane.db.models import (
     IssueLabel,
     IssueAssignee,
 )
+from plane.bgtasks.issue_activities_task import sanitize_rich_text_payload
 from plane.mailer.service import enqueue_rendered_email
 from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
@@ -485,7 +486,8 @@ def webhook_activity(
 @shared_task
 def model_activity(model_name, model_id, requested_data, current_instance, actor_id, slug, origin=None):
     """Function takes in two json and computes differences between keys of both the json"""
-    if current_instance is None:
+    # Fork (see FORK.md): an empty current_instance is a creation, like None.
+    if not current_instance:
         webhook_activity.delay(
             event=model_name,
             verb="created",
@@ -501,8 +503,11 @@ def model_activity(model_name, model_id, requested_data, current_instance, actor
         )
         return
 
-    # Load the current instance
-    current_instance = json.loads(current_instance) if current_instance is not None else None
+    # Fork (see FORK.md): rich-text values (description_html, comment_html) reach a
+    # webhook's old_value/new_value only through the shared HTML allowlist, whatever
+    # the view passed; the same guard issue_activity applies to the activity log.
+    requested_data = json.loads(sanitize_rich_text_payload(json.dumps(requested_data, cls=DjangoJSONEncoder)))
+    current_instance = json.loads(sanitize_rich_text_payload(current_instance))
 
     # Loop through all keys in requested data and check the current value and requested value
     for key in requested_data:
