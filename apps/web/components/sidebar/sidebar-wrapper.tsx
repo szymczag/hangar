@@ -22,6 +22,11 @@ import { AppSidebarToggleButton } from "./sidebar-toggle-button";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { Icon } from "@makeplane/propel/components/icon";
 
+// Fork (see FORK.md row 288): presses that reached a sidebar through React, including those inside a portal it
+// opened (a menu, the customize navigation dialog), which lie outside its DOM. Shared, because the sidebar renders
+// this wrapper twice (main and peek views) and both must ignore such a press.
+const pressesInsideSidebar = new WeakSet<Event>();
+
 type TSidebarWrapperProps = {
   title: string;
   children: React.ReactNode;
@@ -40,7 +45,8 @@ export const SidebarWrapper = observer(function SidebarWrapper(props: TSidebarWr
   // refs
   const ref = useRef<HTMLDivElement>(null);
 
-  useOutsideClickDetector(ref, () => {
+  useOutsideClickDetector(ref, (event) => {
+    if (pressesInsideSidebar.has(event)) return;
     // Fork (see FORK.md row 288): sets rather than toggles. The sidebar renders this wrapper twice (its main
     // and peek views), and both run this in one event, so a toggle would undo itself.
     if (sidebarCollapsed === false && window.innerWidth < 768) {
@@ -55,8 +61,15 @@ export const SidebarWrapper = observer(function SidebarWrapper(props: TSidebarWr
 
   return (
     <>
-      <CustomizeNavigationDialog isOpen={isCustomizeNavDialogOpen} onClose={() => setIsCustomizeNavDialogOpen(false)} />
-      <div ref={ref} className="relative flex h-full w-full animate-fade-in flex-col pt-2.5">
+      <div
+        ref={ref}
+        className="relative flex h-full w-full animate-fade-in flex-col pt-2.5"
+        onMouseDownCapture={(event) => pressesInsideSidebar.add(event.nativeEvent)}
+      >
+        <CustomizeNavigationDialog
+          isOpen={isCustomizeNavDialogOpen}
+          onClose={() => setIsCustomizeNavDialogOpen(false)}
+        />
         <div className="flex flex-col gap-3 px-3">
           {/* Workspace switcher and settings */}
 

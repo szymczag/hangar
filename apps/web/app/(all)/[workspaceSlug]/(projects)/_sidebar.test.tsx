@@ -36,7 +36,15 @@ vi.mock("@makeplane/propel/components/scroll-area", () => ({
 vi.mock("./extended-sidebar", () => ({ ExtendedAppSidebar: () => null }));
 vi.mock("./sidebar", async () => {
   const { SidebarWrapper } = await import("@/components/sidebar/sidebar-wrapper");
-  return { AppSidebar: () => <SidebarWrapper title="Projects">{null}</SidebarWrapper> };
+  const { createPortal } = await import("react-dom");
+  return {
+    // A menu opened from the sidebar renders into a portal outside the sidebar's DOM.
+    AppSidebar: () => (
+      <SidebarWrapper title="Projects">
+        {createPortal(<button type="button">Menu item</button>, document.body)}
+      </SidebarWrapper>
+    ),
+  };
 });
 
 import { ProjectAppSidebar } from "./_sidebar";
@@ -85,6 +93,21 @@ describe("ProjectAppSidebar", () => {
 
     expect(store.sidebarCollapsed).toBe(true);
     expect(isSidebarCollapsed(view)).toBe(true);
+  });
+
+  it("stays open on a phone when the user taps inside a portal opened from the sidebar", async () => {
+    setWidth(375);
+    const view = render(<ProjectAppSidebar />);
+    await act(async () => {});
+    await act(async () => store.toggleSidebar(false));
+
+    const [item] = view.getAllByRole("button", { name: "Menu item", hidden: true });
+    await act(async () => {
+      item.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+
+    expect(store.sidebarCollapsed).toBe(false);
+    expect(isSidebarCollapsed(view)).toBe(false);
   });
 
   it("keeps the saved collapse state at desktop width and saves a toggle", async () => {
