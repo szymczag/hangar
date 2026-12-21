@@ -124,8 +124,7 @@ No other security or privacy behaviour changes.
    the request failed with a server error. Nothing is written either way.
 4. **Expanded sub-work item rows are remembered per user.** After the upgrade,
    the list layout keeps open rows across a refresh, per user and workspace.
-   Rows start collapsed the first time; nothing an earlier release stored is
-   carried over.
+   Earlier releases did not keep expanded rows.
 5. **The phone layout changes.** The sidebar, tab bar, headers, settings menu
    and calendar day list behave as the first section describes. Screenshots
    or instructions for phone users may need an update.
