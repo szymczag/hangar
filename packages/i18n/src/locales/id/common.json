@@ -495,7 +495,7 @@
     "project_timezone": "Zona waktu proyek",
     "created_on": "Dibuat pada",
     "updated_on": "Diperbarui pada",
-    "completed_on": "Completed on",
+    "completed_on": "Selesai pada",
     "update_project": "Perbarui proyek",
     "identifier_already_exists": "Pengidentifikasi sudah ada",
     "add_more": "Tambah lebih banyak",
@@ -724,11 +724,11 @@
     "details": "Detail",
     "project_structure": "Struktur proyek",
     "custom_properties": "Properti kustom",
-    "your_profile": "Your profile",
-    "developer": "Developer",
-    "work_structure": "Work structure",
-    "execution": "Execution",
-    "administration": "Administration",
+    "your_profile": "Profil Anda",
+    "developer": "Pengembang",
+    "work_structure": "Struktur kerja",
+    "execution": "Eksekusi",
+    "administration": "Administrasi",
     "clipboard_copy_failed": "Gagal menyalin ke clipboard",
     "tooltip": {
       "copy_to_clipboard": "Salin ke clipboard",
@@ -897,6 +897,19 @@
       "save_as": "Simpan sebagai",
       "save_options": "Opsi simpan tampilan",
       "update_view": "Perbarui tampilan"
+    },
+    "filter_item": {
+      "remove": "Hapus filter",
+      "invalid": "Filter tidak valid",
+      "invalid_tooltip": "Kondisi filter ini sudah tidak valid. Properti mungkin telah dihapus atau akses Anda ke properti tersebut mungkin telah berubah."
+    },
+    "operators": {
+      "is": "adalah",
+      "is_any_of": "adalah salah satu dari",
+      "between": "antara"
+    },
+    "properties": {
+      "subscriber": "Pelanggan"
     }
   },
   "submitting": "Mengirim"
