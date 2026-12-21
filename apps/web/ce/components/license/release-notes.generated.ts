@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.8-rc.1",
+  version: "0.9.8",
   highlights: [
     "GitHub, GitLab and Gitea sign-in follows the God Mode switch.",
     "Points estimates accept only numbers.",
