@@ -20,7 +20,7 @@ export const RELEASE_NOTES: TBuildIdentity = {
     "Work item, editor and API fixes from upstream 1.5.1 and 1.5.2.",
   ],
   upstream: {
-    version: "1.5.0",
+    version: "1.5.2",
     revision: "917b23a6",
   },
 };
