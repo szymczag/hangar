@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.10-rc.1",
+  version: "0.9.10",
   highlights: [
     "Workshop rules hold on every route.",
     "Archived and deleted Workshops free trainer time.",
