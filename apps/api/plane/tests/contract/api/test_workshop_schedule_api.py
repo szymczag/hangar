@@ -331,6 +331,10 @@ class TestValidation:
         ("body", "message"),
         [
             ({"sessions": []}, "A Workshop requires between 1 and 50 sessions."),
+            (
+                {"sessions": [_session(FIRST + timedelta(days=day)) for day in range(51)]},
+                "A Workshop requires between 1 and 50 sessions.",
+            ),
             ({"sessions": ["9:00"]}, "Session 1 must be an object."),
             (
                 {"sessions": [{"starts_at": "2027-01-12T08:00:00", "ends_at": "2027-01-12T12:00:00"}]},
