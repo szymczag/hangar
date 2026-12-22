@@ -41,7 +41,7 @@ from django.db.models import Exists, F, OuterRef, Q
 from django.utils import timezone
 
 from plane.ext.capacity.crypto import decrypt_value
-from plane.ext.capacity.liveness import live_session_q
+from plane.ext.capacity.liveness import invited_session_q
 from plane.ext.capacity.google import GoogleCalendarError
 from plane.ext.models import GoogleTrainingRule, WorkshopSessionCalendarEvent
 
@@ -484,37 +484,43 @@ def sync_row(client, row, *, now=None):
 
 
 def reconcile_orphans(now=None):
-    """Make every invitation agree with whether its session still counts.
+    """Make every invitation that still lies ahead agree with the database.
 
     The helpers in the scheduling views cover the ordinary paths, and they are
     not the authority -- deleting or archiving the work item reaches the
     schedule and its sessions without passing through any of them, and so does
-    anything else that reaches the tables directly. This task is the authority:
-    it compares every row against what the database now says and fixes the
-    difference in both directions.
+    anything else that reaches the tables directly. This task is the authority
+    for invitations that have not ended yet, in both directions:
 
-    - An invitation is withdrawn when its session is gone, its trainer no longer
-      delivers it, or its Workshop is deleted or archived.
-    - An invitation that was withdrawn only because its Workshop was archived is
-      sent again once the work item is restored: the session still exists and
-      still names that trainer, which no other path leaves withdrawn.
+    - It withdraws an invitation whose session is gone, whose trainer no longer
+      delivers it, or whose Workshop is deleted or archived.
+    - It sends an invitation again when its Workshop is restored from the
+      archive: the session still exists and still names that trainer, which no
+      other path leaves withdrawn.
+
+    An invitation whose session has ended is never touched here. Its event is
+    the calendar's record of training that took place, and archiving completed
+    work -- by hand or by automation -- must not erase that record.
 
     Cheap when there is nothing to do, which is almost always: one query per
     direction, whatever the number of rows.
     """
+    from plane.db.models import Issue
     from plane.ext.models import WorkshopSession
 
     now = now or timezone.now()
     touched = []
     current = Exists(
         WorkshopSession.trainers.through.objects.filter(
-            live_session_q("workshopsession__"),
+            invited_session_q("workshopsession__"),
             workshopsession_id=OuterRef("session_id"),
             user_id=OuterRef("trainer_id"),
         )
     )
     departed = (
-        WorkshopSessionCalendarEvent.objects.filter(intent=WorkshopSessionCalendarEvent.Intent.PRESENT)
+        WorkshopSessionCalendarEvent.objects.filter(
+            intent=WorkshopSessionCalendarEvent.Intent.PRESENT, desired_ends_at__gt=now
+        )
         .exclude(current)
         .only(
             "id",
@@ -531,18 +537,27 @@ def reconcile_orphans(now=None):
     for row in departed.iterator(chunk_size=200):
         touched.extend(_mark_absent(row, now))
 
-    returning = set(
-        WorkshopSessionCalendarEvent.objects.filter(intent=WorkshopSessionCalendarEvent.Intent.ABSENT)
-        .filter(current)
-        .values_list("session_id", flat=True)
-        .distinct()
-    )
-    if returning:
-        sessions = (
-            WorkshopSession.objects.filter(id__in=returning)
-            .select_related("schedule__issue")
-            .prefetch_related("trainers")
+    def returning(**scope):
+        return WorkshopSessionCalendarEvent.objects.filter(
+            current, intent=WorkshopSessionCalendarEvent.Intent.ABSENT, session__ends_at__gt=now, **scope
         )
-        for session in sessions:
+
+    candidates = set(returning().values_list("session_id", "session__schedule__issue_id").distinct())
+    for session_id, issue_id in candidates:
+        # Under the locks a schedule edit takes, and checked again there: an
+        # edit that is removing this trainer right now must win, not be undone
+        # from a read taken before it committed. Whatever is locked is left for
+        # the next pass rather than waited on.
+        with transaction.atomic():
+            if not list(Issue.all_objects.select_for_update(skip_locked=True).filter(pk=issue_id).values_list("pk")):
+                continue
+            locked = list(
+                WorkshopSessionCalendarEvent.objects.select_for_update(skip_locked=True)
+                .filter(source_session_id=session_id)
+                .values_list("pk", flat=True)
+            )
+            if not locked or not returning(pk__in=locked).exists():
+                continue
+            session = WorkshopSession.objects.select_related("schedule__issue").get(pk=session_id)
             touched.extend(reconcile_session(session))
     return touched

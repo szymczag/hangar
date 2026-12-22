@@ -19,7 +19,7 @@ rows into `(key, starts_at, ends_at, status)` tuples and share everything after.
 
 from datetime import datetime
 
-from plane.ext.capacity.liveness import live_session_q
+from plane.ext.capacity.liveness import undeleted_session_q
 from plane.ext.models import GoogleTrainingEventLink
 
 # The only statuses that carry external workload. `recognized_occurrences`
@@ -58,7 +58,7 @@ def linked_sessions(workspace_id, trainer_id, event_keys, start, end):
         return {}
     return dict(
         GoogleTrainingEventLink.objects.filter(
-            live_session_q("session__"),
+            undeleted_session_q("session__"),
             workspace_id=workspace_id,
             trainer_id=trainer_id,
             session__trainers=trainer_id,

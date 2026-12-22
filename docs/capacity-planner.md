@@ -30,10 +30,23 @@ travel after. Each buffer is at most a day, so a block can begin two days before
 its session and end a day after it; every conflict check covers that whole
 reach.
 
-Archived and deleted Workshops take nobody's time. Their sessions block no
-booking or session edit, count in no workload or report, and their calendar
-invitations are withdrawn. Restoring a Workshop from the archive brings all of
-that back, including the invitations.
+Archiving and deleting a Workshop mean different things.
+
+- **Archiving** puts completed work away, by hand or by the project's
+  automation, and does not rewrite what happened. Sessions that have ended stay
+  in the ledger, the workload and the training report, and their calendar events
+  stay. Sessions that have not ended yet stop taking the trainer's time and
+  their invitations are withdrawn. Restoring the Workshop from the archive gives
+  those sessions their time and their invitations back; ended sessions are left
+  as they are.
+- **Deleting** removes the Workshop. None of its sessions takes anybody's time
+  or counts in the ledger, the workload or the training report, past ones
+  included: a deleted work item is purged after the retention period, and a
+  report must not count training whose record is about to disappear.
+  Invitations for sessions that have not ended are withdrawn; the calendar
+  events of sessions already delivered stay.
+
+The calendar reconciler never changes an invitation whose session has ended.
 
 The Workshop picker searches by name, by reference (`NET-12`) and by number (`12`
 or `#12`). It offers only Workshops in projects where the requester is Member or
@@ -548,7 +561,8 @@ exists.
 Per trainer it reports distinct Workshops, sessions, delivery minutes and
 preparation/travel minutes, and separately confirmed and pending external
 training. An invitation linked to a session counts as delivery only, exactly as
-in the weekly ledger. `export=csv` returns the same figures as a download.
+in the weekly ledger. Sessions of archived Workshops count; sessions of deleted
+Workshops do not. `export=csv` returns the same figures as a download.
 
 Because the figures come from a record rather than a live read, the response
 says how fresh it is: when each calendar was last swept successfully and last

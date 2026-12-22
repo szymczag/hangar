@@ -336,7 +336,13 @@ directions:
   the session still exists and still names that trainer, which no other path
   leaves withdrawn. The event keeps its identifier, so the send updates the
   event Google already knows and marks it confirmed again rather than creating a
-  second one.
+  second one. The send happens under the work item's lock, which a schedule
+  edit also takes, and is checked again there, so an edit removing that trainer
+  always wins. A locked Workshop is left for the next pass.
+
+Both directions apply only to invitations whose session has not ended. The
+event of a delivered session is the calendar's record of that training, and
+archiving completed work, which projects do routinely, must not erase it.
 
 Each direction is one query, whatever the number of rows. **That task is the
 authority; the helpers in the views only make the ordinary case prompt.**

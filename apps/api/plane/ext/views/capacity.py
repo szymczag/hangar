@@ -45,7 +45,7 @@ from plane.ext.capacity import (
 from plane.ext.capacity.training_events import EVENTS_SCOPE
 from plane.ext.capacity.booking import booking_preflight, snapshot_error
 from plane.ext.capacity.timezones import trainer_timezone
-from plane.ext.capacity.liveness import MAX_BUFFER_AFTER_MINUTES, MAX_BUFFER_BEFORE_MINUTES, live_session_q
+from plane.ext.capacity.liveness import MAX_BUFFER_AFTER_MINUTES, MAX_BUFFER_BEFORE_MINUTES, occupying_session_q
 from plane.ext.capacity.cache import clear_credential_cache, clear_selection_cache
 from plane.ext.capacity.throttles import CalendarCapacityUserThrottle, CalendarCapacityWorkspaceThrottle
 from plane.ext.models import (
@@ -1132,9 +1132,10 @@ def _blocks_conflict(
     # after it, so the window is widened by exactly those amounts on the matching
     # side -- but without any bound this walked every session the trainer has
     # ever had, and it does so while the trainer row is locked, which makes scan
-    # time into lock-hold time. Deleted and archived Workshops take nobody's time.
+    # time into lock-hold time. Deleted Workshops take nobody's time, and neither
+    # do the sessions of archived ones that have not happened yet.
     sessions = WorkshopSession.objects.filter(
-        live_session_q(),
+        occupying_session_q(now),
         schedule__workspace=workspace,
         trainers=trainer.user,
         starts_at__lt=blocked_end + timedelta(minutes=MAX_BUFFER_BEFORE_MINUTES),

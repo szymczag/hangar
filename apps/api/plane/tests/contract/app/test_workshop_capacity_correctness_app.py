@@ -164,65 +164,86 @@ def test_a_session_a_day_earlier_with_long_travel_after_still_collides(capacity,
 
 
 # --- 2. Deleted and archived Workshops --------------------------------------
+#
+# Deleting removes a Workshop. Archiving puts completed work away: what already
+# happened stays, and only what still lies ahead is let go.
+
+
+def _past_and_future(issue, trainer):
+    """One session already delivered and one still ahead, a day long each."""
+    today = timezone.now().replace(hour=9, minute=0, second=0, microsecond=0)
+    past = _session(issue, trainer, starts=today - timedelta(days=20))
+    future = _session(issue, trainer, starts=today + timedelta(days=20))
+    return past, future
+
+
+def _block(session):
+    return session.starts_at, session.ends_at
 
 
 @pytest.mark.contract
 @pytest.mark.django_db
-@pytest.mark.parametrize("retire", [_archive, _soft_delete])
-def test_a_retired_workshop_blocks_nobody(capacity, workspace, create_user, retire):
+def test_a_deleted_workshop_takes_no_time_and_counts_nowhere(capacity, workspace, create_user):
     profile = TrainerProfile.objects.create(workspace=workspace, user=create_user)
     project = _project(workspace, create_user)
     issue = _workshop(project, create_user, trainer=create_user)
-    _session(issue, create_user)
-    assert _conflicts(workspace, profile, STARTS, STARTS + timedelta(hours=1))
+    past, future = _past_and_future(issue, create_user)
+    GoogleTrainingEventLink.objects.create(workspace=workspace, trainer=create_user, event_key="past", session=past)
+    whole = (past.starts_at - timedelta(days=1), future.ends_at + timedelta(days=1))
+    assert _conflicts(workspace, profile, *_block(future))
+    assert session_workload(workspace.id, [create_user.id], *whole)[create_user.id]["session_count"] == 2
 
-    retire(issue)
+    _soft_delete(issue)
 
-    assert not _conflicts(workspace, profile, STARTS, STARTS + timedelta(hours=1))
-    assert calculation._workshops(workspace.id, [create_user.id], STARTS, STARTS + timedelta(days=1)) == {
-        create_user.id: []
-    }
-
-
-@pytest.mark.contract
-@pytest.mark.django_db
-def test_an_archived_legacy_schedule_blocks_nobody(capacity, workspace, create_user):
-    """A schedule from before sessions existed follows the same rule."""
-    project = _project(workspace, create_user)
-    issue = _workshop(project, create_user, trainer=create_user)
-    WorkshopSchedule.objects.create(issue=issue, starts_at=STARTS, ends_at=STARTS + timedelta(hours=4))
-    window = (STARTS, STARTS + timedelta(days=1))
-    assert calculation._workshops(workspace.id, [create_user.id], *window)[create_user.id]
-
-    _archive(issue)
-
-    assert calculation._workshops(workspace.id, [create_user.id], *window) == {create_user.id: []}
-
-
-@pytest.mark.contract
-@pytest.mark.django_db
-@pytest.mark.parametrize("retire", [_archive, _soft_delete])
-def test_a_retired_workshop_counts_in_no_workload_or_report(capacity, workspace, create_user, retire):
-    project = _project(workspace, create_user)
-    issue = _workshop(project, create_user, trainer=create_user)
-    session = _session(issue, create_user)
-    GoogleTrainingEventLink.objects.create(
-        workspace=workspace, trainer=create_user, event_key="invitation", session=session
-    )
-    window = (STARTS - timedelta(days=1), STARTS + timedelta(days=1))
-    assert session_workload(workspace.id, [create_user.id], *window)[create_user.id]["session_count"] == 1
-    assert linked_sessions(workspace.id, create_user.id, ["invitation"], *window) == {"invitation": session.id}
-
-    retire(issue)
-
-    assert session_workload(workspace.id, [create_user.id], *window)[create_user.id] == {
+    assert not _conflicts(workspace, profile, *_block(future))
+    assert calculation._workshops(workspace.id, [create_user.id], *whole) == {create_user.id: []}
+    assert session_workload(workspace.id, [create_user.id], *whole)[create_user.id] == {
         "workshop_count": 0,
         "session_count": 0,
         "delivery_minutes": 0,
         "buffer_minutes": 0,
     }
-    # The invitation is no longer accounted for as Hangar delivery.
-    assert linked_sessions(workspace.id, create_user.id, ["invitation"], *window) == {}
+    assert linked_sessions(workspace.id, create_user.id, ["past"], *whole) == {}
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_archiving_frees_only_the_time_still_ahead(capacity, workspace, create_user):
+    profile = TrainerProfile.objects.create(workspace=workspace, user=create_user)
+    project = _project(workspace, create_user)
+    issue = _workshop(project, create_user, trainer=create_user)
+    past, future = _past_and_future(issue, create_user)
+    GoogleTrainingEventLink.objects.create(workspace=workspace, trainer=create_user, event_key="past", session=past)
+    past_window = (past.starts_at - timedelta(days=1), past.ends_at + timedelta(days=1))
+
+    _archive(issue)
+
+    # Ahead: free again, and gone from the ledger.
+    assert not _conflicts(workspace, profile, *_block(future))
+    future_window = (future.starts_at - timedelta(days=1), future.ends_at + timedelta(days=1))
+    assert calculation._workshops(workspace.id, [create_user.id], *future_window) == {create_user.id: []}
+    # Delivered: still in the ledger, the workload and the training report.
+    assert calculation._workshops(workspace.id, [create_user.id], *past_window)[create_user.id]
+    delivered = session_workload(workspace.id, [create_user.id], *past_window)[create_user.id]
+    assert (delivered["workshop_count"], delivered["session_count"]) == (1, 1)
+    assert linked_sessions(workspace.id, create_user.id, ["past"], *past_window) == {"past": past.id}
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_an_archived_legacy_schedule_frees_only_the_time_still_ahead(capacity, workspace, create_user):
+    """A schedule from before sessions existed follows the same rule."""
+    project = _project(workspace, create_user)
+    today = timezone.now().replace(hour=9, minute=0, second=0, microsecond=0)
+    windows = {}
+    for name, starts in (("Delivered", today - timedelta(days=20)), ("Ahead", today + timedelta(days=20))):
+        issue = _workshop(project, create_user, trainer=create_user, name=name)
+        WorkshopSchedule.objects.create(issue=issue, starts_at=starts, ends_at=starts + timedelta(hours=4))
+        _archive(issue)
+        windows[name] = (starts - timedelta(days=1), starts + timedelta(days=1))
+
+    assert calculation._workshops(workspace.id, [create_user.id], *windows["Delivered"])[create_user.id]
+    assert calculation._workshops(workspace.id, [create_user.id], *windows["Ahead"]) == {create_user.id: []}
 
 
 def _connected_trainer(workspace, user):
@@ -262,44 +283,117 @@ def _synced(session):
 @pytest.mark.contract
 @pytest.mark.django_db
 @pytest.mark.parametrize("retire", [_archive, _soft_delete])
-def test_a_retired_workshop_has_its_invitation_withdrawn(writeback, workspace, create_user, retire):
+def test_retiring_a_workshop_withdraws_only_invitations_still_ahead(writeback, workspace, create_user, retire):
+    """A delivered session's event is the calendar's record of that training."""
     _connected_trainer(workspace, create_user)
     project = _project(workspace, create_user)
     issue = _workshop(project, create_user, trainer=create_user)
-    row = _synced(_session(issue, create_user))
+    past, future = (_synced(session) for session in _past_and_future(issue, create_user))
     assert reconcile_orphans() == []
 
     retire(issue)
 
-    assert reconcile_orphans() == [row.id]
-    row.refresh_from_db()
-    assert row.intent == WorkshopSessionCalendarEvent.Intent.ABSENT
-    assert row.state == WorkshopSessionCalendarEvent.State.PENDING
+    assert reconcile_orphans() == [future.id]
+    past.refresh_from_db()
+    future.refresh_from_db()
+    assert (past.intent, past.state) == (
+        WorkshopSessionCalendarEvent.Intent.PRESENT,
+        WorkshopSessionCalendarEvent.State.SYNCED,
+    )
+    assert (future.intent, future.state) == (
+        WorkshopSessionCalendarEvent.Intent.ABSENT,
+        WorkshopSessionCalendarEvent.State.PENDING,
+    )
 
 
 @pytest.mark.contract
 @pytest.mark.django_db
-def test_an_unarchived_workshop_has_its_invitation_sent_again(writeback, workspace, create_user):
+def test_a_delivered_session_whose_rows_lost_their_session_keeps_its_event(writeback, workspace, create_user):
+    """Deleting the work item detaches its calendar rows from their sessions.
+
+    Only the row's own dates say whether the training already happened.
+    """
     _connected_trainer(workspace, create_user)
     project = _project(workspace, create_user)
     issue = _workshop(project, create_user, trainer=create_user)
-    row = _synced(_session(issue, create_user))
+    past, future = (_synced(session) for session in _past_and_future(issue, create_user))
+    WorkshopSessionCalendarEvent.objects.update(session=None)
+
+    assert reconcile_orphans() == [future.id]
+    past.refresh_from_db()
+    assert past.intent == WorkshopSessionCalendarEvent.Intent.PRESENT
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_an_unarchived_workshop_has_only_its_invitations_still_ahead_sent_again(writeback, workspace, create_user):
+    _connected_trainer(workspace, create_user)
+    project = _project(workspace, create_user)
+    issue = _workshop(project, create_user, trainer=create_user)
+    past, future = (_synced(session) for session in _past_and_future(issue, create_user))
     _archive(issue)
     reconcile_orphans()
-    row.refresh_from_db()
-    row.synced_revision = row.revision
-    row.state = WorkshopSessionCalendarEvent.State.SYNCED
-    row.save()
+    # Both withdrawn and settled, as an earlier reconciler would have left them.
+    for row in (past, future):
+        row.refresh_from_db()
+        row.intent = WorkshopSessionCalendarEvent.Intent.ABSENT
+        row.synced_revision = row.revision
+        row.state = WorkshopSessionCalendarEvent.State.SYNCED
+        row.save()
 
     _unarchive(issue)
 
-    assert reconcile_orphans() == [row.id]
-    row.refresh_from_db()
-    assert row.intent == WorkshopSessionCalendarEvent.Intent.PRESENT
-    assert row.state == WorkshopSessionCalendarEvent.State.PENDING
-    assert row.synced_revision != row.revision
+    assert reconcile_orphans() == [future.id]
+    past.refresh_from_db()
+    future.refresh_from_db()
+    assert past.intent == WorkshopSessionCalendarEvent.Intent.ABSENT
+    assert past.synced_revision == past.revision
+    assert future.intent == WorkshopSessionCalendarEvent.Intent.PRESENT
+    assert future.state == WorkshopSessionCalendarEvent.State.PENDING
     # Settled: the next pass finds nothing in either direction.
     assert reconcile_orphans() == []
+
+
+@pytest.mark.contract
+@pytest.mark.django_db(transaction=True)
+def test_the_resend_waits_for_a_schedule_edit_holding_the_workshop(writeback, workspace, create_user):
+    """An edit removing the trainer holds the work item's lock until it commits.
+
+    The re-send must not act on what it read before that edit finished; it
+    leaves the Workshop for the next pass instead.
+    """
+    import threading
+
+    from django.db import transaction
+
+    _connected_trainer(workspace, create_user)
+    project = _project(workspace, create_user)
+    issue = _workshop(project, create_user, trainer=create_user)
+    _, future = (_synced(session) for session in _past_and_future(issue, create_user))
+    WorkshopSessionCalendarEvent.objects.filter(pk=future.pk).update(intent=WorkshopSessionCalendarEvent.Intent.ABSENT)
+    locked, release = threading.Event(), threading.Event()
+
+    def edit():
+        try:
+            with transaction.atomic():
+                Issue.all_objects.select_for_update().get(pk=issue.pk)
+                locked.set()
+                release.wait(timeout=30)
+        finally:
+            connection.close()
+
+    editor = threading.Thread(target=edit)
+    editor.start()
+    try:
+        assert locked.wait(timeout=30)
+        assert reconcile_orphans() == []
+        future.refresh_from_db()
+        assert future.intent == WorkshopSessionCalendarEvent.Intent.ABSENT
+    finally:
+        release.set()
+        editor.join(timeout=30)
+
+    assert reconcile_orphans() == [future.id]
 
 
 @pytest.mark.contract
