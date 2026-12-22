@@ -22,7 +22,8 @@
       "plane-domain",
       "upstream-repository",
       "plane-email",
-      "product-name-transliteration"
+      "product-name-transliteration",
+      "ai-brand-translation"
     ],
     "rationale": "Compatibility fixtures and tests intentionally retain upstream-shaped sample data."
   },
@@ -74,6 +75,12 @@
     "linePattern": "transliterate the Hangar brand name into Cyrillic",
     "rules": ["product-name-transliteration"],
     "rationale": "The translation guide names the transliterated product name as a rendering to revert."
+  },
+  {
+    "pathPattern": "^\\.claude/skills/translate/SKILL\\.md$",
+    "linePattern": "^\\| \\*\\*Hangar AI\\*\\* \\(formerly PI Chat\\)|Hangar AI → AI \u804a\u5929",
+    "rules": ["ai-brand-translation"],
+    "rationale": "The translation guide names the translated renderings of Hangar AI as forbidden."
   },
   {
     "pathPattern": ".*",
