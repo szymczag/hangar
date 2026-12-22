@@ -389,5 +389,66 @@
       "title": "Henüz çalışma alanı yok",
       "description": "Bu kurulumda oluşturulan çalışma alanları burada görünür."
     }
+  },
+  "workshop_planner": {
+    "sessions": {
+      "unsaved": "Kaydedilmemiş değişiklikler",
+      "empty_read_only": "Planlanmış oturum yok.",
+      "open_planner": "Atölye planlayıcısını açın",
+      "remove_all": {
+        "title": "Tüm oturumlar kaldırılsın mı?",
+        "content": "Tüm oturumlar eğitmenlerin kapasitesinden düşülür ve bunlar için gönderilen eğitim takvimi davetleri geri çekilir. İş öğesinin kendisi kalır.",
+        "confirm": "Tümünü kaldır",
+        "loading": "Kaldırılıyor"
+      },
+      "save_failed": {
+        "generic": "Her oturumu kontrol edin ve eğitmenlerinin atölyenin etkin atananları olduğundan emin olun.",
+        "same_trainer_twice": "{first} ve {second} oturumları aynı eğitmeni aynı anda iki yere yerleştiriyor.",
+        "double_booked": "{session} oturumu, {trainer} için zaten rezerve edilmiş bir kayıtla çakışıyor.",
+        "not_workshop": "Yalnızca atölye iş öğeleri planlanabilir.",
+        "no_trainer": "Önce bu atölyeye en az bir eğitmen atayın.",
+        "inactive_assignee": "Bu atölyenin tüm atananları etkin eğitmenler olmalıdır.",
+        "session_count": "Bir atölyede 1 ile 50 arasında oturum olmalıdır.",
+        "invalid_range": "{session} oturumunun başlangıcı bitişinden önce olmalıdır.",
+        "too_long": "{session} oturumu yedi günden uzun olamaz.",
+        "invalid_buffer": "{session} oturumu: hazırlık ve yolculuk süresi 0 ile 1440 arasında tam dakika olmalıdır.",
+        "session_no_trainer": "{session} oturumu için en az bir eğitmen gerekir.",
+        "trainer_not_assignee": "{session} oturumundaki tüm eğitmenler atölyenin etkin atananları olmalıdır.",
+        "stale": "Bu program başka bir yerde değiştirildi. İş öğesini yeniden yükleyip tekrar deneyin."
+      },
+      "retry_failed": {
+        "generic": "Birazdan tekrar deneyin.",
+        "writeback_disabled": "Takvime geri yazma bu örnekte kapalı."
+      }
+    },
+    "plans": {
+      "delete": {
+        "title": "\"{title}\" silinsin mi?",
+        "content": "Plan silinir ve bir eğitmen için ayırdığı tüm süreler başkalarının rezerve edebilmesi için serbest bırakılır. Bu plandan önceden planlanmış oturumlar iş öğelerinde kalır.",
+        "confirm": "Planı sil",
+        "loading": "Siliniyor"
+      },
+      "load_failed": "Kaydedilmiş planlar yüklenemedi.",
+      "load_more": "Daha fazla yükle",
+      "options_count": "{count, plural, one{# seçenek} other{# seçenek}}"
+    },
+    "picker": {
+      "search_failed": "Atölye iş öğeleri yüklenemedi."
+    },
+    "create": {
+      "types_failed": "Atölye türleri yüklenemedi.",
+      "checklist": "Kontrol listesi",
+      "checklist_none": "Kontrol listesi yok",
+      "checklist_default": "{name} (varsayılan)",
+      "needs_trainer": "Önce bir eğitmenle birlikte bir zaman seçin. Yeni bir atölye, onu yürütecek eğitmene atanır."
+    },
+    "templates": {
+      "name_required": "Şablona bir ad verin."
+    },
+    "workshops_card": {
+      "admin_only": "Atölyeleri yalnızca proje yöneticileri açıp kapatabilir."
+    },
+    "open_work_item": "{identifier} öğesini aç",
+    "retry": "Tekrar dene"
   }
 }

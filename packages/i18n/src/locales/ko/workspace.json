@@ -389,5 +389,66 @@
       "title": "아직 작업 공간이 없습니다",
       "description": "이 인스턴스에서 생성된 작업 공간이 여기에 표시됩니다."
     }
+  },
+  "workshop_planner": {
+    "sessions": {
+      "unsaved": "저장되지 않은 변경 사항",
+      "empty_read_only": "예정된 세션이 없습니다.",
+      "open_planner": "워크숍 플래너 열기",
+      "remove_all": {
+        "title": "모든 세션을 삭제하시겠습니까?",
+        "content": "모든 세션이 트레이너의 가용 시간에서 제외되고, 해당 세션에 대해 발송된 교육 캘린더 초대가 철회됩니다. 작업 항목 자체는 유지됩니다.",
+        "confirm": "모두 삭제",
+        "loading": "삭제 중"
+      },
+      "save_failed": {
+        "generic": "모든 세션을 확인하고 각 세션의 트레이너가 워크숍의 활성 담당자인지 확인하십시오.",
+        "same_trainer_twice": "{first} 및 {second} 세션에서 같은 트레이너가 동시에 두 곳에 배정되어 있습니다.",
+        "double_booked": "{session} 세션이 {trainer} 님에게 이미 예약된 일정과 겹칩니다.",
+        "not_workshop": "워크숍 작업 항목만 일정을 잡을 수 있습니다.",
+        "no_trainer": "먼저 이 워크숍에 트레이너를 한 명 이상 배정하십시오.",
+        "inactive_assignee": "이 워크숍의 모든 담당자는 활성 트레이너여야 합니다.",
+        "session_count": "워크숍에는 1~50개의 세션이 필요합니다.",
+        "invalid_range": "{session} 세션의 시작 시간은 종료 시간보다 앞서야 합니다.",
+        "too_long": "{session} 세션은 7일을 초과할 수 없습니다.",
+        "invalid_buffer": "{session} 세션: 준비 시간과 이동 시간은 0~1440 사이의 정수(분)여야 합니다.",
+        "session_no_trainer": "{session} 세션에는 트레이너가 한 명 이상 필요합니다.",
+        "trainer_not_assignee": "{session} 세션의 모든 트레이너는 워크숍의 활성 담당자여야 합니다.",
+        "stale": "이 일정이 다른 곳에서 변경되었습니다. 작업 항목을 다시 불러온 후 다시 시도하십시오."
+      },
+      "retry_failed": {
+        "generic": "잠시 후 다시 시도하십시오.",
+        "writeback_disabled": "이 인스턴스에서는 캘린더 반영 기능이 꺼져 있습니다."
+      }
+    },
+    "plans": {
+      "delete": {
+        "title": "\"{title}\"을(를) 삭제하시겠습니까?",
+        "content": "플랜이 삭제되고, 이 플랜이 트레이너에게 확보해 둔 시간은 해제되어 다른 사람이 예약할 수 있게 됩니다. 이 플랜에서 이미 일정이 잡힌 세션은 해당 작업 항목에 그대로 유지됩니다.",
+        "confirm": "플랜 삭제",
+        "loading": "삭제 중"
+      },
+      "load_failed": "저장된 플랜을 불러올 수 없습니다.",
+      "load_more": "더 보기",
+      "options_count": "{count, plural, one{옵션 #개} other{옵션 #개}}"
+    },
+    "picker": {
+      "search_failed": "워크숍 작업 항목을 불러올 수 없습니다."
+    },
+    "create": {
+      "types_failed": "워크숍 유형을 불러올 수 없습니다.",
+      "checklist": "체크리스트",
+      "checklist_none": "체크리스트 없음",
+      "checklist_default": "{name}(기본값)",
+      "needs_trainer": "먼저 트레이너가 가능한 시간을 선택하십시오. 새 워크숍은 이를 진행하는 트레이너에게 배정됩니다."
+    },
+    "templates": {
+      "name_required": "템플릿 이름을 입력하십시오."
+    },
+    "workshops_card": {
+      "admin_only": "프로젝트 관리자만 워크숍을 켜거나 끌 수 있습니다."
+    },
+    "open_work_item": "{identifier} 열기",
+    "retry": "다시 시도"
   }
 }

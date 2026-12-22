@@ -3,14 +3,17 @@
 
 import { useViewerTimezone } from "../shared/viewer-timezone";
 import { useState } from "react";
+import { Link } from "react-router";
 import { Button } from "@makeplane/propel/components/button";
 import { Icon } from "@makeplane/propel/components/icon";
 import { Input, InputGroup } from "@makeplane/propel/components/input";
 import { SearchOutline } from "@makeplane/propel/icons";
+import { useTranslation } from "@plane/i18n";
 import type { TWorkshopPlanDraft } from "@/services/capacity.service";
-import { dateTimeLabel } from "./workshop-planner.utils";
+import { dateTimeLabel, workItemPath } from "./workshop-planner.utils";
 
 export function PlanToolbar({
+  workspaceSlug,
   drafts,
   currentId,
   dirty,
@@ -19,7 +22,13 @@ export function PlanToolbar({
   onSave,
   onSelect,
   onDelete,
+  loadError = false,
+  hasMore = false,
+  loadingMore = false,
+  onRetry,
+  onLoadMore,
 }: {
+  workspaceSlug: string;
   drafts: TWorkshopPlanDraft[];
   currentId: string | null;
   dirty: boolean;
@@ -28,7 +37,14 @@ export function PlanToolbar({
   onSave: () => void;
   onSelect: (draft: TWorkshopPlanDraft | null) => void;
   onDelete: () => void;
+  /** The saved plans could not be fetched, which is not the same as having none. */
+  loadError?: boolean;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onRetry?: () => void;
+  onLoadMore?: () => void;
 }) {
+  const { t } = useTranslation();
   const timeZone = useViewerTimezone();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -81,7 +97,7 @@ export function PlanToolbar({
                 `${draft.title} ${draft.issue?.name ?? ""}`.toLowerCase().includes(query.toLowerCase())
               )
               .map((draft) => (
-                <li key={draft.id}>
+                <li key={draft.id} className="flex items-start gap-2">
                   <button
                     type="button"
                     disabled={busy}
@@ -90,7 +106,7 @@ export function PlanToolbar({
                       onSelect(draft);
                       setOpen(false);
                     }}
-                    className="w-full rounded px-3 py-2 text-left hover:bg-surface-2"
+                    className="min-w-0 flex-1 rounded px-3 py-2 text-left hover:bg-surface-2"
                   >
                     <span className="block text-body-sm-medium">
                       {draft.title}
@@ -112,10 +128,45 @@ export function PlanToolbar({
                       </span>
                     )}
                   </button>
+                  {draft.issue ? (
+                    <Link
+                      to={workItemPath(workspaceSlug, draft.issue)}
+                      className="shrink-0 rounded px-2 py-2 text-11 text-accent-primary hover:underline"
+                    >
+                      {t("workshop_planner.open_work_item", {
+                        identifier: `${draft.issue.project_identifier}-${draft.issue.sequence_id}`,
+                      })}
+                    </Link>
+                  ) : null}
                 </li>
               ))}
           </ul>
-          {!drafts.length && <p className="text-body-xs-regular text-secondary">No saved plans yet.</p>}
+          {loadError ? (
+            <div role="alert" className="flex flex-wrap items-center gap-2">
+              <p className="text-body-xs-regular text-danger-primary">{t("workshop_planner.plans.load_failed")}</p>
+              <Button
+                variant="secondary"
+                size="sm"
+                stretch="auto"
+                label={t("workshop_planner.retry")}
+                onClick={onRetry}
+              />
+            </div>
+          ) : !drafts.length ? (
+            <p className="text-body-xs-regular text-secondary">No saved plans yet.</p>
+          ) : hasMore ? (
+            <div className="mt-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                stretch="auto"
+                label={t("workshop_planner.plans.load_more")}
+                loading={loadingMore}
+                disabled={loadingMore}
+                onClick={onLoadMore}
+              />
+            </div>
+          ) : null}
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">

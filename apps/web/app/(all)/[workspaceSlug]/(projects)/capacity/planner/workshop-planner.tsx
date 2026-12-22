@@ -7,7 +7,8 @@ import { TZDate } from "@date-fns/tz";
 import { useViewerTimezone } from "../shared/viewer-timezone";
 import { v4 as uuidv4 } from "uuid";
 import { useEffect, useMemo, useRef, useState } from "react";
-import useSWR, { mutate } from "swr";
+import { mutate } from "swr";
+import useSWRInfinite from "swr/infinite";
 import { PlanToolbar } from "./plan-toolbar";
 import { CreateWorkshop } from "./create-workshop";
 import { Button } from "@makeplane/propel/components/button";
@@ -24,7 +25,10 @@ import {
 } from "@makeplane/propel/components/dialog";
 import { Icon } from "@makeplane/propel/components/icon";
 import { CalendarOutline, ClockOutline, MembersOutline, SearchOutline, ShieldOutline } from "@makeplane/propel/icons";
+import { ConfirmDialog } from "@plane/blocks/dialog";
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
+import { Link } from "react-router";
 import { availabilityCopy, errorMessage, formatMinutes, startOfWeek } from "../shared/capacity-format.utils";
 import {
   CapacityService,
@@ -46,7 +50,10 @@ import {
   MAX_SLOTS_PER_TRAINER_PER_DAY,
   noWorkshopFitReason,
   nextBookingMinute,
+  planDraftPageKey,
+  workItemPath,
   workshopAvailability,
+  workshopIdentifier,
   sameLocalDay,
   timeLabel,
   type TFirstAvailable,
@@ -122,9 +129,22 @@ export function WorkshopPlanner({
   capacityError?: string;
   onRetry?: () => void;
 }) {
-  const { data: draftPage, mutate: mutateDrafts } = useSWR(["workshop-plan-drafts", workspaceSlug], () =>
-    capacityService.listWorkshopPlanDrafts(workspaceSlug)
+  const { t } = useTranslation();
+  // Saved plans a page at a time; "Load more" asks for the next one.
+  const {
+    data: draftPages,
+    error: draftsError,
+    isValidating: draftsValidating,
+    size: draftPageCount,
+    setSize: setDraftPageCount,
+    mutate: mutateDrafts,
+  } = useSWRInfinite(planDraftPageKey(workspaceSlug), ([, slug, offset]) =>
+    capacityService.listWorkshopPlanDrafts(slug, offset)
   );
+  const drafts = useMemo(() => draftPages?.flatMap((page) => page.results) ?? [], [draftPages]);
+  const moreDrafts = Boolean(draftPages?.length && draftPages[draftPages.length - 1].next_offset !== null);
+  const loadingMoreDrafts = draftsValidating && draftPageCount > (draftPages?.length ?? 0);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [switchTarget, setSwitchTarget] = useState<{ draft: TWorkshopPlanDraft | null } | null>(null);
   const [scheduleTarget, setScheduleTarget] = useState<{ candidate: TWorkshopCandidate | null } | null>(null);
   const operation = useRef<{ signature: string; key: string } | null>(null);
@@ -394,6 +414,7 @@ export function WorkshopPlanner({
     setSaving(true);
     try {
       await capacityService.deleteWorkshopPlanDraft(workspaceSlug, draftId);
+      setConfirmDelete(false);
       reset();
       await refreshPlanningData();
     } catch (error: unknown) {
@@ -479,6 +500,12 @@ export function WorkshopPlanner({
         type: "success",
         title: "Workshop scheduled",
         message: `${hold?.trainer_name ?? "The trainer"} is booked on ${workshopLabel(result.issue)}. Choose another time to add a session, or start a new plan.`,
+        actionItems: [
+          {
+            label: t("workshop_planner.open_work_item", { identifier: workshopIdentifier(result.issue) }),
+            href: workItemPath(workspaceSlug, result.issue),
+          },
+        ],
       });
     } catch (error: unknown) {
       setToast({
@@ -505,6 +532,10 @@ export function WorkshopPlanner({
       setSaving(false);
     }
   };
+
+  // The trainer the session being scheduled is for: the chosen slot's, else the held one's.
+  const scheduleTrainerId = scheduleTarget?.candidate?.trainerId ?? hold?.trainer_id;
+  const scheduleTrainerIds = scheduleTrainerId ? [scheduleTrainerId] : [];
 
   const dirty =
     savedSignature !== null
@@ -534,14 +565,36 @@ export function WorkshopPlanner({
   return (
     <section className="overflow-hidden rounded-xl border border-subtle bg-surface-1">
       <PlanToolbar
-        drafts={draftPage?.results ?? []}
+        workspaceSlug={workspaceSlug}
+        drafts={drafts}
         currentId={draftId}
         dirty={dirty}
         busy={busy}
         canSave={validPlan && trainerIds.length > 0}
         onSave={saveDraft}
         onSelect={selectPlan}
-        onDelete={deleteDraft}
+        onDelete={() => setConfirmDelete(true)}
+        loadError={Boolean(draftsError)}
+        hasMore={moreDrafts}
+        loadingMore={loadingMoreDrafts}
+        onRetry={() => void mutateDrafts()}
+        onLoadMore={() => void setDraftPageCount(draftPageCount + 1)}
+      />
+      <ConfirmDialog
+        isOpen={confirmDelete}
+        handleClose={() => {
+          if (!busy) setConfirmDelete(false);
+        }}
+        handleSubmit={deleteDraft}
+        isSubmitting={saving}
+        title={t("workshop_planner.plans.delete.title", {
+          title: drafts.find((draft) => draft.id === draftId)?.title ?? title,
+        })}
+        content={t("workshop_planner.plans.delete.content")}
+        primaryButtonText={{
+          default: t("workshop_planner.plans.delete.confirm"),
+          loading: t("workshop_planner.plans.delete.loading"),
+        }}
       />
       <Dialog
         open={switchTarget !== null}
@@ -580,6 +633,7 @@ export function WorkshopPlanner({
               size="md"
               stretch="auto"
               label="Save and switch"
+              loading={saving}
               disabled={busy || !validPlan}
               onClick={async () => {
                 setSaving(true);
@@ -620,7 +674,13 @@ export function WorkshopPlanner({
             <DialogBody>
               <div className="space-y-4">
                 <WorkshopPicker workspaceSlug={workspaceSlug} value={issue} onChange={setIssue} disabled={busy} />
-                <CreateWorkshop workspaceSlug={workspaceSlug} title={title} disabled={busy} onCreated={setIssue} />
+                <CreateWorkshop
+                  workspaceSlug={workspaceSlug}
+                  title={title}
+                  trainerIds={scheduleTrainerIds}
+                  disabled={busy}
+                  onCreated={setIssue}
+                />
               </div>
             </DialogBody>
           </DialogMain>
@@ -821,6 +881,14 @@ export function WorkshopPlanner({
                       ? `Schedule this session on ${workshopLabel(issue)}, or release this time to change the plan. You can add another session after scheduling.`
                       : "Choose or create a workshop to confirm this session. Your reservation stays active while you do this."}
                   </p>
+                  {issue ? (
+                    <Link
+                      to={workItemPath(workspaceSlug, issue)}
+                      className="mt-1 inline-block text-11 text-accent-primary hover:underline"
+                    >
+                      {t("workshop_planner.open_work_item", { identifier: workshopIdentifier(issue) })}
+                    </Link>
+                  ) : null}
                 </div>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
@@ -879,7 +947,7 @@ export function WorkshopPlanner({
                     onClick={() => void findNext(null)}
                   />
                   <span className="rounded-full bg-surface-2 px-2.5 py-1 text-11 text-secondary">
-                    {candidates.length} options
+                    {t("workshop_planner.plans.options_count", { count: candidates.length })}
                   </span>
                 </div>
               </div>

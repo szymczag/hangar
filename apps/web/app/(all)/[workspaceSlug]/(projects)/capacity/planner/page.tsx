@@ -4,12 +4,15 @@
  * See the LICENSE file for details.
  */
 
+import { observer } from "mobx-react";
 import { Button } from "@makeplane/propel/components/button";
 import { Spinner } from "@plane/blocks/spinner";
+import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
 import { errorMessage } from "../shared/capacity-format.utils";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { PageHead } from "@/components/core/page-title";
 import { useInstance } from "@/hooks/store/use-instance";
+import { useUserPermissions } from "@/hooks/store/user";
 import type { Route } from "./+types/page";
 import { useCapacityData } from "../shared/use-capacity-data";
 import { WeekStepper } from "../shared/week-stepper";
@@ -28,9 +31,17 @@ import { WorkshopPlanner } from "./workshop-planner";
  * load it on -- you could not plan a workshop a fortnight out except by letting
  * the "find the first opening" search walk there on its own.
  */
-export default function WorkshopPlannerPage({ params }: Route.ComponentProps) {
+function WorkshopPlannerPage({ params }: Route.ComponentProps) {
   const workspaceSlug = params.workspaceSlug;
   const { config } = useInstance();
+  const { allowPermissions } = useUserPermissions();
+  // Plans belong to workspace members: the plans and workshop endpoints refuse
+  // a guest, so a guest is told so instead of meeting a page of failed requests.
+  const canPlan = allowPermissions(
+    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
+    EUserPermissionsLevel.WORKSPACE,
+    workspaceSlug
+  );
   const featureEnabled = config?.is_google_calendar_capacity_enabled === true;
   const {
     capacity,
@@ -43,7 +54,7 @@ export default function WorkshopPlannerPage({ params }: Route.ComponentProps) {
     weekStart,
     weekEnd,
     setWeekStart,
-  } = useCapacityData(workspaceSlug, featureEnabled);
+  } = useCapacityData(workspaceSlug, featureEnabled && canPlan);
 
   const dataError = capacityError || trainersError;
   const currentRange =
@@ -55,7 +66,7 @@ export default function WorkshopPlannerPage({ params }: Route.ComponentProps) {
     void Promise.allSettled([mutateTrainers(), refreshCapacity()]);
   };
 
-  if (config && !featureEnabled) return <NotAuthorizedView section="settings" className="h-auto" />;
+  if ((config && !featureEnabled) || !canPlan) return <NotAuthorizedView section="general" className="h-auto" />;
 
   return (
     <div className="h-full overflow-y-auto bg-surface-2">
@@ -99,3 +110,5 @@ export default function WorkshopPlannerPage({ params }: Route.ComponentProps) {
     </div>
   );
 }
+
+export default observer(WorkshopPlannerPage);

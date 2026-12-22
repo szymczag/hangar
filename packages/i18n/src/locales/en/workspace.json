@@ -389,5 +389,66 @@
       "title": "No workspaces yet",
       "description": "Workspaces created on this instance show up here."
     }
+  },
+  "workshop_planner": {
+    "sessions": {
+      "unsaved": "Unsaved changes",
+      "empty_read_only": "No sessions scheduled.",
+      "open_planner": "Open the Workshop planner",
+      "remove_all": {
+        "title": "Remove every session?",
+        "content": "Every session comes off the trainers’ capacity, and the training calendar invitations sent for them are withdrawn. The work item itself stays.",
+        "confirm": "Remove all",
+        "loading": "Removing"
+      },
+      "save_failed": {
+        "generic": "Check every session and make sure its trainers are active Workshop assignees.",
+        "same_trainer_twice": "Sessions {first} and {second} put the same trainer in two places at once.",
+        "double_booked": "Session {session} collides with something already booked for {trainer}.",
+        "not_workshop": "Only Workshop work items can be scheduled.",
+        "no_trainer": "Assign at least one trainer to this Workshop first.",
+        "inactive_assignee": "Every assignee of this Workshop must be an active trainer.",
+        "session_count": "A Workshop needs between 1 and 50 sessions.",
+        "invalid_range": "Session {session} needs a start before its end.",
+        "too_long": "Session {session} can’t be longer than seven days.",
+        "invalid_buffer": "Session {session}: preparation and travel must be whole minutes from 0 to 1440.",
+        "session_no_trainer": "Session {session} needs at least one trainer.",
+        "trainer_not_assignee": "Every trainer in session {session} must be an active Workshop assignee.",
+        "stale": "This schedule changed somewhere else. Reload the work item and try again."
+      },
+      "retry_failed": {
+        "generic": "Try again in a moment.",
+        "writeback_disabled": "Calendar write-back is turned off on this instance."
+      }
+    },
+    "plans": {
+      "delete": {
+        "title": "Delete “{title}”?",
+        "content": "The plan is deleted, and any time it holds for a trainer is released for others to book. Sessions already scheduled from it stay on their work items.",
+        "confirm": "Delete plan",
+        "loading": "Deleting"
+      },
+      "load_failed": "Saved plans could not be loaded.",
+      "load_more": "Load more",
+      "options_count": "{count, plural, one{# option} other{# options}}"
+    },
+    "picker": {
+      "search_failed": "Workshop work items could not be loaded."
+    },
+    "create": {
+      "types_failed": "Workshop types could not be loaded.",
+      "checklist": "Checklist",
+      "checklist_none": "No checklist",
+      "checklist_default": "{name} (default)",
+      "needs_trainer": "Choose a time with a trainer first. A new Workshop is assigned to the trainer who delivers it."
+    },
+    "templates": {
+      "name_required": "Give the template a name."
+    },
+    "workshops_card": {
+      "admin_only": "Only project administrators can turn Workshops on or off."
+    },
+    "open_work_item": "Open {identifier}",
+    "retry": "Retry"
   }
 }

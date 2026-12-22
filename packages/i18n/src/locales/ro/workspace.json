@@ -389,5 +389,66 @@
       "title": "Încă nu există spații de lucru",
       "description": "Spațiile de lucru create pe această instanță apar aici."
     }
+  },
+  "workshop_planner": {
+    "sessions": {
+      "unsaved": "Modificări nesalvate",
+      "empty_read_only": "Nu există sesiuni programate.",
+      "open_planner": "Deschideți planificatorul de workshopuri",
+      "remove_all": {
+        "title": "Eliminați toate sesiunile?",
+        "content": "Toate sesiunile sunt scoase din capacitatea formatorilor, iar invitațiile din calendarul de instruire trimise pentru ele sunt retrase. Activitatea în sine rămâne.",
+        "confirm": "Elimină tot",
+        "loading": "Se elimină"
+      },
+      "save_failed": {
+        "generic": "Verificați fiecare sesiune și asigurați-vă că formatorii ei sunt responsabili activi ai workshopului.",
+        "same_trainer_twice": "Sesiunile {first} și {second} pun același formator în două locuri în același timp.",
+        "double_booked": "Sesiunea {session} se suprapune cu o rezervare existentă pentru {trainer}.",
+        "not_workshop": "Doar activitățile de tip workshop pot fi programate.",
+        "no_trainer": "Mai întâi atribuiți cel puțin un formator acestui workshop.",
+        "inactive_assignee": "Toți responsabilii acestui workshop trebuie să fie formatori activi.",
+        "session_count": "Un workshop trebuie să aibă între 1 și 50 de sesiuni.",
+        "invalid_range": "Sesiunea {session} trebuie să înceapă înainte de a se termina.",
+        "too_long": "Sesiunea {session} nu poate dura mai mult de șapte zile.",
+        "invalid_buffer": "Sesiunea {session}: pregătirea și deplasarea trebuie să fie minute întregi, între 0 și 1440.",
+        "session_no_trainer": "Sesiunea {session} are nevoie de cel puțin un formator.",
+        "trainer_not_assignee": "Toți formatorii din sesiunea {session} trebuie să fie responsabili activi ai workshopului.",
+        "stale": "Acest program a fost modificat în altă parte. Reîncărcați activitatea și încercați din nou."
+      },
+      "retry_failed": {
+        "generic": "Încercați din nou peste câteva momente.",
+        "writeback_disabled": "Scrierea în calendar este dezactivată pe această instanță."
+      }
+    },
+    "plans": {
+      "delete": {
+        "title": "Ștergeți „{title}”?",
+        "content": "Planul este șters, iar timpul rezervat în el pentru formatori este eliberat pentru a putea fi rezervat de alții. Sesiunile deja programate din acest plan rămân la activitățile lor.",
+        "confirm": "Șterge planul",
+        "loading": "Se șterge"
+      },
+      "load_failed": "Planurile salvate nu au putut fi încărcate.",
+      "load_more": "Încarcă mai mult",
+      "options_count": "{count, plural, one{# opțiune} few{# opțiuni} other{# de opțiuni}}"
+    },
+    "picker": {
+      "search_failed": "Activitățile de tip workshop nu au putut fi încărcate."
+    },
+    "create": {
+      "types_failed": "Tipurile de workshop nu au putut fi încărcate.",
+      "checklist": "Listă de verificare",
+      "checklist_none": "Fără listă de verificare",
+      "checklist_default": "{name} (implicit)",
+      "needs_trainer": "Mai întâi alegeți un interval cu un formator. Un workshop nou este atribuit formatorului care îl susține."
+    },
+    "templates": {
+      "name_required": "Dați un nume șablonului."
+    },
+    "workshops_card": {
+      "admin_only": "Doar administratorii proiectului pot activa sau dezactiva workshopurile."
+    },
+    "open_work_item": "Deschide {identifier}",
+    "retry": "Reîncearcă"
   }
 }

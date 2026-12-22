@@ -4,7 +4,8 @@
  */
 
 import { TZDate } from "@date-fns/tz";
-import type { TTrainerCapacity } from "@/services/capacity.service";
+import { generateWorkItemLink } from "@plane/utils";
+import type { TPlanIssue, TTrainerCapacity, TWorkshopPlanDraftPage } from "@/services/capacity.service";
 import { availableRanges } from "../shared/capacity-timeline.utils";
 
 export type TWorkshopCandidate = {
@@ -384,4 +385,33 @@ export const planSignature = (plan: import("@/services/capacity.service").TWorks
     // ES2022 is the web app's current target; the copied array keeps sort() mutation local.
     // oxlint-disable-next-line unicorn/no-array-sort
     trainer_ids: [...plan.trainer_ids].sort(),
+  });
+
+/**
+ * The SWR key of one page of saved plans: the first page at offset 0, each
+ * later page where the previous one said to continue, and none after a page
+ * that said it was the last.
+ */
+export const planDraftPageKey =
+  (workspaceSlug: string) =>
+  (
+    index: number,
+    previous: TWorkshopPlanDraftPage | null
+  ): readonly ["workshop-plan-drafts", string, number] | null => {
+    if (index === 0) return ["workshop-plan-drafts", workspaceSlug, 0];
+    if (!previous || previous.next_offset === null) return null;
+    return ["workshop-plan-drafts", workspaceSlug, previous.next_offset];
+  };
+
+/** `TRN-14`, the identifier a work item is linked and searched by. */
+export const workshopIdentifier = (issue: TPlanIssue) => `${issue.project_identifier}-${issue.sequence_id}`;
+
+/** Where the work item a plan is for opens. */
+export const workItemPath = (workspaceSlug: string, issue: TPlanIssue) =>
+  generateWorkItemLink({
+    workspaceSlug,
+    projectId: issue.project_id,
+    issueId: issue.id,
+    projectIdentifier: issue.project_identifier,
+    sequenceId: issue.sequence_id,
   });

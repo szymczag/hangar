@@ -389,5 +389,66 @@
       "title": "Chưa có không gian làm việc nào",
       "description": "Các không gian làm việc được tạo trên phiên bản này sẽ hiển thị tại đây."
     }
+  },
+  "workshop_planner": {
+    "sessions": {
+      "unsaved": "Thay đổi chưa được lưu",
+      "empty_read_only": "Chưa có buổi nào được lên lịch.",
+      "open_planner": "Mở trình lập kế hoạch workshop",
+      "remove_all": {
+        "title": "Xóa tất cả các buổi?",
+        "content": "Tất cả các buổi sẽ được gỡ khỏi quỹ thời gian của giảng viên, và các lời mời trong lịch đào tạo đã gửi cho các buổi đó sẽ bị thu hồi. Bản thân mục công việc vẫn được giữ lại.",
+        "confirm": "Xóa tất cả",
+        "loading": "Đang xóa"
+      },
+      "save_failed": {
+        "generic": "Hãy kiểm tra từng buổi và đảm bảo giảng viên của buổi đó là người phụ trách đang hoạt động của workshop.",
+        "same_trainer_twice": "Buổi {first} và {second} xếp cùng một giảng viên vào hai nơi cùng lúc.",
+        "double_booked": "Buổi {session} trùng với lịch đã được đặt cho {trainer}.",
+        "not_workshop": "Chỉ có thể lên lịch cho mục công việc workshop.",
+        "no_trainer": "Hãy giao ít nhất một giảng viên cho workshop này trước.",
+        "inactive_assignee": "Mọi người phụ trách của workshop này phải là giảng viên đang hoạt động.",
+        "session_count": "Một workshop cần có từ 1 đến 50 buổi.",
+        "invalid_range": "Buổi {session} phải có thời gian bắt đầu trước thời gian kết thúc.",
+        "too_long": "Buổi {session} không được dài quá bảy ngày.",
+        "invalid_buffer": "Buổi {session}: thời gian chuẩn bị và di chuyển phải là số phút nguyên từ 0 đến 1440.",
+        "session_no_trainer": "Buổi {session} cần ít nhất một giảng viên.",
+        "trainer_not_assignee": "Mọi giảng viên trong buổi {session} phải là người phụ trách đang hoạt động của workshop.",
+        "stale": "Lịch này đã được thay đổi ở nơi khác. Hãy tải lại mục công việc và thử lại."
+      },
+      "retry_failed": {
+        "generic": "Hãy thử lại sau giây lát.",
+        "writeback_disabled": "Tính năng ghi vào lịch đang tắt trên phiên bản này."
+      }
+    },
+    "plans": {
+      "delete": {
+        "title": "Xóa \"{title}\"?",
+        "content": "Kế hoạch sẽ bị xóa, và mọi khoảng thời gian kế hoạch đang giữ cho giảng viên sẽ được giải phóng để người khác đặt. Các buổi đã được lên lịch từ kế hoạch này vẫn nằm trong mục công việc của chúng.",
+        "confirm": "Xóa kế hoạch",
+        "loading": "Đang xóa"
+      },
+      "load_failed": "Không thể tải các kế hoạch đã lưu.",
+      "load_more": "Tải thêm",
+      "options_count": "{count, plural, one{# lựa chọn} other{# lựa chọn}}"
+    },
+    "picker": {
+      "search_failed": "Không thể tải các mục công việc workshop."
+    },
+    "create": {
+      "types_failed": "Không thể tải các loại workshop.",
+      "checklist": "Danh sách kiểm tra",
+      "checklist_none": "Không có danh sách kiểm tra",
+      "checklist_default": "{name} (mặc định)",
+      "needs_trainer": "Trước tiên, hãy chọn một khung giờ có giảng viên. Workshop mới sẽ được giao cho giảng viên phụ trách giảng dạy."
+    },
+    "templates": {
+      "name_required": "Hãy đặt tên cho mẫu."
+    },
+    "workshops_card": {
+      "admin_only": "Chỉ quản trị viên dự án mới có thể bật hoặc tắt workshop."
+    },
+    "open_work_item": "Mở {identifier}",
+    "retry": "Thử lại"
   }
 }

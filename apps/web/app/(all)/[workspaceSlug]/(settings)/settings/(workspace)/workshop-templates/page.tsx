@@ -19,6 +19,7 @@ import { AddOutline, DeleteOutline } from "@makeplane/propel/icons";
 import { ConfirmDialog } from "@plane/blocks/dialog";
 import { Loader } from "@plane/blocks/skeleton";
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import { PageHead } from "@/components/core/page-title";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
@@ -98,6 +99,7 @@ type TPendingDeletion =
  * anybody editing a template.
  */
 const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSettingsPage() {
+  const { t } = useTranslation();
   const { workspaceSlug } = useParams();
   const slug = workspaceSlug?.toString();
   const { config } = useInstance();
@@ -148,6 +150,13 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
     setItems(selected.items.map(({ id: _id, ...rest }) => withUid(rest)));
   }, [selected]);
 
+  const closeEditor = () => {
+    setSelectedId(null);
+    setName("");
+    setIsDefault(false);
+    setItems([]);
+  };
+
   const startNew = () => {
     setSelectedId(null);
     setName("");
@@ -158,12 +167,14 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
   const patchItem = (index: number, patch: Partial<TWorkshopChecklistItem>) =>
     setItems((current) => current.map((item, position) => (position === index ? { ...item, ...patch } : item)));
 
+  const nameMissing = !name.trim();
+
   const save = async () => {
-    if (!slug) return;
+    if (!slug || nameMissing) return;
     setSaving(true);
     try {
       const payload = {
-        name,
+        name: name.trim(),
         is_default: isDefault,
         items: items.map(({ uid: _uid, ...item }, position) => ({ ...item, position })),
       };
@@ -188,7 +199,9 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
     if (!slug) return;
     try {
       await service.deleteChecklistTemplate(slug, template.id);
-      if (selectedId === template.id) setSelectedId(null);
+      // The editor would otherwise keep showing a template that no longer
+      // exists, and saving it would recreate it as a new one.
+      if (selectedId === template.id) closeEditor();
       await mutate();
     } catch (error: unknown) {
       setToast({ type: "error", title: "Template not deleted", message: errorMessage(error, "Try again.") });
@@ -381,6 +394,8 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                     label="Template name"
                     value={name}
                     maxLength={120}
+                    required
+                    error={nameMissing ? t("workshop_planner.templates.name_required") : undefined}
                     onChange={(event) => setName(event.target.value)}
                   />
                 </div>
@@ -497,6 +512,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                   stretch="auto"
                   label="Save template"
                   loading={saving}
+                  disabled={nameMissing}
                   onClick={() => void save()}
                 />
               </div>

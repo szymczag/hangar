@@ -389,5 +389,66 @@
       "title": "Aún no hay espacios de trabajo",
       "description": "Los espacios de trabajo creados en esta instancia aparecen aquí."
     }
+  },
+  "workshop_planner": {
+    "sessions": {
+      "unsaved": "Cambios sin guardar",
+      "empty_read_only": "No hay sesiones programadas.",
+      "open_planner": "Abrir el planificador de talleres",
+      "remove_all": {
+        "title": "¿Eliminar todas las sesiones?",
+        "content": "Todas las sesiones se descuentan de la capacidad de los formadores y se retiran las invitaciones del calendario de formación enviadas para ellas. El elemento de trabajo se conserva.",
+        "confirm": "Eliminar todas",
+        "loading": "Eliminando"
+      },
+      "save_failed": {
+        "generic": "Revise cada sesión y asegúrese de que sus formadores sean responsables activos del taller.",
+        "same_trainer_twice": "Las sesiones {first} y {second} sitúan al mismo formador en dos lugares a la vez.",
+        "double_booked": "La sesión {session} coincide con algo ya reservado para {trainer}.",
+        "not_workshop": "Solo se pueden programar elementos de trabajo de tipo Taller.",
+        "no_trainer": "Asigne primero al menos un formador a este taller.",
+        "inactive_assignee": "Todos los responsables de este taller deben ser formadores activos.",
+        "session_count": "Un taller necesita entre 1 y 50 sesiones.",
+        "invalid_range": "La sesión {session} debe empezar antes de terminar.",
+        "too_long": "La sesión {session} no puede durar más de siete días.",
+        "invalid_buffer": "Sesión {session}: la preparación y el desplazamiento deben ser minutos enteros entre 0 y 1440.",
+        "session_no_trainer": "La sesión {session} necesita al menos un formador.",
+        "trainer_not_assignee": "Todos los formadores de la sesión {session} deben ser responsables activos del taller.",
+        "stale": "Esta programación se modificó en otro lugar. Vuelva a cargar el elemento de trabajo e inténtelo de nuevo."
+      },
+      "retry_failed": {
+        "generic": "Inténtelo de nuevo en un momento.",
+        "writeback_disabled": "La escritura en el calendario está desactivada en esta instancia."
+      }
+    },
+    "plans": {
+      "delete": {
+        "title": "¿Eliminar «{title}»?",
+        "content": "El plan se elimina y el tiempo que reserva para un formador queda libre para que otros lo reserven. Las sesiones ya programadas a partir de él permanecen en sus elementos de trabajo.",
+        "confirm": "Eliminar plan",
+        "loading": "Eliminando"
+      },
+      "load_failed": "No se pudieron cargar los planes guardados.",
+      "load_more": "Cargar más",
+      "options_count": "{count, plural, one{# opción} other{# opciones}}"
+    },
+    "picker": {
+      "search_failed": "No se pudieron cargar los elementos de trabajo de taller."
+    },
+    "create": {
+      "types_failed": "No se pudieron cargar los tipos de taller.",
+      "checklist": "Lista de comprobación",
+      "checklist_none": "Sin lista de comprobación",
+      "checklist_default": "{name} (predeterminada)",
+      "needs_trainer": "Elija primero un horario con un formador. Un nuevo taller se asigna al formador que lo imparte."
+    },
+    "templates": {
+      "name_required": "Asigne un nombre a la plantilla."
+    },
+    "workshops_card": {
+      "admin_only": "Solo los administradores del proyecto pueden activar o desactivar los talleres."
+    },
+    "open_work_item": "Abrir {identifier}",
+    "retry": "Reintentar"
   }
 }
