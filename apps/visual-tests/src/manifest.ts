@@ -15,6 +15,8 @@ export type VisualFixtures = {
   workshop: { id: string; name: string; sessions: number };
   /** Display names of the seeded trainers, in ledger order. */
   trainers: string[];
+  /** The admin's saved Workshop plans, newest first; the first is attached to the seeded Workshop. */
+  plans: { id: string; title: string }[];
   copyTarget: { id: string };
   /** The published board (space): its anchor, its work items in order, and the one the peek opens. */
   publishedBoard: { anchor: string; workItems: string[]; peekId: string };
