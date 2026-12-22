@@ -436,5 +436,12 @@
       "label": "Título do Épico",
       "required": "O título do épico é obrigatório."
     }
+  },
+  "workshop_planner": {
+    "activity": {
+      "scheduled": "agendou o workshop: {sessions}",
+      "rescheduled": "reagendou o workshop de {from} para {to}",
+      "unscheduled": "removeu o agendamento do workshop ({sessions})"
+    }
   }
 }

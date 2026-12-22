@@ -436,5 +436,12 @@
       "label": "Название эпика",
       "required": "Название эпика обязательно"
     }
+  },
+  "workshop_planner": {
+    "activity": {
+      "scheduled": "планирование воркшопа: {sessions}",
+      "rescheduled": "перенос воркшопа с {from} на {to}",
+      "unscheduled": "удаление расписания воркшопа ({sessions})"
+    }
   }
 }

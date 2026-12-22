@@ -436,5 +436,12 @@
       "label": "Titlu sarcină majoră",
       "required": "Titlul sarcinii majore este obligatoriu."
     }
+  },
+  "workshop_planner": {
+    "activity": {
+      "scheduled": "a programat workshopul: {sessions}",
+      "rescheduled": "a reprogramat workshopul de la {from} la {to}",
+      "unscheduled": "a eliminat programarea workshopului ({sessions})"
+    }
   }
 }

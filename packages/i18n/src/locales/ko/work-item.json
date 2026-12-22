@@ -436,5 +436,12 @@
       "label": "에픽 제목",
       "required": "에픽 제목이 필요합니다."
     }
+  },
+  "workshop_planner": {
+    "activity": {
+      "scheduled": "워크숍 일정을 잡았습니다: {sessions}",
+      "rescheduled": "워크숍 일정을 {from}에서 {to}(으)로 변경했습니다",
+      "unscheduled": "워크숍 일정을 삭제했습니다 ({sessions})"
+    }
   }
 }

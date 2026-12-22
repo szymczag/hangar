@@ -436,5 +436,12 @@
       "label": "エピックのタイトル",
       "required": "エピックのタイトルは必須です。"
     }
+  },
+  "workshop_planner": {
+    "activity": {
+      "scheduled": "ワークショップの日程を設定しました：{sessions}",
+      "rescheduled": "ワークショップの日程を {from} から {to} に変更しました",
+      "unscheduled": "ワークショップの日程を削除しました（{sessions}）"
+    }
   }
 }

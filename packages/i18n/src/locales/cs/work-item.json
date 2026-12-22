@@ -436,5 +436,12 @@
       "label": "Název epiku",
       "required": "Název epiku je povinný."
     }
+  },
+  "workshop_planner": {
+    "activity": {
+      "scheduled": "naplánování workshopu: {sessions}",
+      "rescheduled": "přeplánování workshopu z {from} na {to}",
+      "unscheduled": "odebrání plánu workshopu ({sessions})"
+    }
   }
 }
