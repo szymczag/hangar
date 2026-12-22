@@ -132,20 +132,42 @@ question, not a reason to refuse the whole checklist. Deleting a role releases e
 checklist item that named it back to unassigned; the items themselves are never deleted.
 
 Applying a template creates the subtasks under the Workshop work item, each as an ordinary
-child work item with its own history entry. Application is idempotent by subtask name:
-applying the same template twice adds nothing, and applying it again after the template
-gained an item adds only that item. Only Workshop work items accept a checklist.
+child work item with its own history entry. Application is idempotent: an item is skipped
+when the Workshop already has a subtask of that name or a subtask created from that item,
+even one renamed since, so applying the same template twice adds nothing and applying it
+again after the template gained an item adds only that item. Two applications to the same
+Workshop at once are serialized on the Workshop. Only Workshop work items accept a
+checklist.
 
-The day offset is counted from the workshop's first session, negative for before it. A
-Workshop exists before it has a date, so subtasks created at that point have no due date;
-scheduling the workshop fills them in, counting calendar days in the trainer's timezone so
-that offsets spanning a daylight-saving change land on the day people expect. A due date
-already set by hand is never overwritten. Editing or deleting a template leaves the
-subtasks it has already created untouched.
+**The default template applies itself.** Every route that makes a work item a Workshop
+applies the workspace's default template: creating it in the app or through the public API,
+importing it from the calendar, and changing an existing work item's type to Workshop. The
+planner's explicit call and **Apply checklist** (which may name any template) remain, and
+because application is idempotent they add only what is missing. Applying the default is
+best effort: with no default template, with the capacity feature off, or when applying fails,
+the Workshop is still created and the failure is logged.
 
-The planner applies the default template to a Workshop it creates. That call is best
-effort: a workspace with no default template, or an unavailable checklist endpoint, does
-not prevent the workshop from being created.
+**Due dates follow the workshop until somebody sets one.** The day offset is counted from the
+workshop's earliest session — the earliest by time, whatever order the sessions are listed
+in — negative for before it. Days are counted in the project's time zone, so that offsets
+spanning a daylight-saving change land on the day people expect; a project without a usable
+zone falls back to the zone of the workshop's active trainer with the lowest profile id
+(their Google calendar's zone when connected, else their profile's), then UTC. A Workshop
+exists before it has a date, so subtasks created at that point have no due date; scheduling
+the workshop fills them in, and rescheduling moves them. Each subtask records who set its
+due date (`due_date_source`): `system` while the checklist sets it, `manual` from the moment
+a person changes it — in the work item, through the public API, or by dragging it on the
+timeline; clearing the date counts as a change. Rescheduling moves only `system` dates; a
+`manual` date is never overwritten. Removing the schedule leaves the dates where they are.
+Every date the checklist moves is recorded in that subtask's history as a due date change by
+the person who moved the workshop. Editing or deleting a template leaves the subtasks it has
+already created untouched.
+
+Migration `ext.0040` adds `due_date_source`. A subtask created before it cannot say who set
+its date, so a subtask that has no due date yet is marked `system` (the checklist would have
+filled it in on scheduling, as before) and one that has a date is marked `manual`, which
+leaves every existing date where it is. A checklist date set before the upgrade therefore no
+longer follows its workshop when the workshop moves.
 
 Migrations `ext.0030` and `ext.0031` add the template, item, origin and role tables and
 their audit actions. Existing workshops are unaffected; a workspace with no templates
@@ -278,6 +300,34 @@ unaffected.
 Importing a training from the calendar deliberately does not perform this check:
 it records what the calendar already says is happening, so refusing an overlap
 there would refuse to reflect reality.
+
+Changing a Workshop's sessions is recorded in the work item's history under the
+field `workshop_schedule`: scheduling it, rescheduling it and removing the
+schedule each add one entry, by the person who did it, with the sessions before
+and after as text in the workshop's time zone (for example
+`2027-01-12 09:00–13:00 (Europe/Warsaw)`; the zone rule is the checklist's, see
+above). Saving the same sessions again adds nothing. Subscribers are notified as
+for any other change. The schedule editor and the public API go through the same
+service (`plane.ext.services.workshop_schedule`), so both validate, collide, sync
+to the calendar, move checklist dates and record history the same way.
+
+## Workshop rules
+
+Two rules hold for a Workshop on every route that creates or edits a work item —
+the app (intake and publishing a draft included) and the public API — with the
+same errors:
+
+- A Workshop has at least one assignee, and every assignee is an active trainer
+  of the workspace (`assignees`: "A Workshop requires at least one trainer." /
+  "Workshop assignees must be active trainers.").
+- A scheduled Workshop keeps its type (`type_id`: "Remove the workshop schedule
+  before changing its type.").
+
+The assignee rule is checked when a work item becomes a Workshop or its
+assignees change, not on every edit. A trainer who is suspended later leaves
+their Workshops non-compliant, and those can still be renamed, moved between
+states or commented on; the next change of assignees has to settle it. Scheduling
+still requires every assignee to be an active trainer.
 
 Reservations and saved plans are capped per person per workspace
 (`CAPACITY_MAX_ACTIVE_HOLDS_PER_USER`, default ten; `CAPACITY_MAX_PLAN_DRAFTS_PER_USER`,

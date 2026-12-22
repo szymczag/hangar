@@ -61,12 +61,15 @@ from plane.ext.models import (
 )
 from plane.ext.capacity.calendar_sync import (
     enqueue,
-    mark_sessions_absent,
     reconcile_session,
     writeback_enabled,
 )
-from plane.ext.services.workshop_properties import delivering_trainer_ids
 from plane.ext.services.workshop_checklist import backfill_target_dates
+from plane.ext.services.workshop_schedule import (
+    WorkshopScheduleError,
+    remove_workshop_schedule,
+    replace_workshop_schedule,
+)
 from plane.license.utils.instance_value import get_configuration_value
 from plane.utils.permissions import ROLE, allow_permission
 
@@ -1490,9 +1493,9 @@ class WorkshopPlanScheduleEndpoint(BaseAPIView):
                 )
             )
 
-        # The workshop now has a date, so any checklist subtask that was created
-        # before it had one can finally be dated. Only the undated ones move.
-        backfill_target_dates(issue)
+        # The workshop now has a date, so the checklist's subtasks can be dated
+        # from it. Only dates the checklist set move; hand-set ones stay.
+        backfill_target_dates(issue, actor=request.user, request=request)
 
         # Record what the shared calendar ought to say, inside the booking's own
         # transaction. A worker sends it afterwards, so a slow or unreachable
@@ -1561,148 +1564,16 @@ class WorkshopScheduleEndpoint(BaseAPIView):
         if response := _disabled():
             return response
         issue = self._issue(slug, project_id, issue_id)
-        if not issue.type_id or issue.type.system_key != IssueType.SystemKey.WORKSHOP:
-            return Response({"error": "Only Workshop work items may be scheduled."}, status=400)
-        assignees = set(issue.issue_assignee.values_list("assignee_id", flat=True))
-        if not assignees:
-            return Response({"error": "A Workshop requires at least one trainer."}, status=400)
-        # Whom a session gets when it does not name anybody: the work item's
-        # trainer property, which is where the coordinator says who delivers this
-        # training. A workshop from before the property falls back to its
-        # assignees, which is what the property will hold once anybody edits it.
-        default_trainer_ids = [value for value in delivering_trainer_ids(issue) if value in assignees] or list(
-            assignees
-        )
-        active_trainers = set(
-            TrainerProfile.objects.filter(
-                workspace=issue.workspace, user_id__in=assignees, status="active"
-            ).values_list("user_id", flat=True)
-        )
-        if assignees - active_trainers:
-            return Response({"error": "Every Workshop assignee must be an active trainer."}, status=400)
-
-        raw_sessions = request.data.get("sessions")
-        if raw_sessions is None:
-            raw_sessions = [request.data]
-        if not isinstance(raw_sessions, list) or not 1 <= len(raw_sessions) <= 50:
-            return Response({"error": "A Workshop requires between 1 and 50 sessions."}, status=400)
-
-        parsed_sessions = []
-        for position, item in enumerate(raw_sessions):
-            if not isinstance(item, dict):
-                return Response({"error": f"Session {position + 1} must be an object."}, status=400)
-            starts_at = parse_datetime(item.get("starts_at", ""))
-            ends_at = parse_datetime(item.get("ends_at", ""))
-            if (
-                not starts_at
-                or not ends_at
-                or timezone.is_naive(starts_at)
-                or timezone.is_naive(ends_at)
-                or starts_at >= ends_at
-            ):
-                return Response({"error": f"Session {position + 1} requires a valid timezone-aware range."}, status=400)
-            if ends_at - starts_at > timedelta(days=7):
-                return Response({"error": f"Session {position + 1} may not exceed seven days."}, status=400)
-            values = {}
-            for field in ("preparation_minutes", "travel_before_minutes", "travel_after_minutes"):
-                try:
-                    value = int(item.get(field, 0))
-                except (TypeError, ValueError):
-                    return Response({"error": f"Session {position + 1}: {field} must be an integer."}, status=400)
-                if not 0 <= value <= 1440:
-                    return Response(
-                        {"error": f"Session {position + 1}: {field} must be between 0 and 1440."}, status=400
-                    )
-                values[field] = value
-            raw_trainer_ids = item.get("trainer_ids", default_trainer_ids)
-            if not isinstance(raw_trainer_ids, list) or not raw_trainer_ids:
-                return Response({"error": f"Session {position + 1} requires at least one trainer."}, status=400)
-            try:
-                trainer_ids = {UUID(str(value)) for value in raw_trainer_ids}
-            except (TypeError, ValueError, AttributeError):
-                return Response({"error": f"Session {position + 1} contains an invalid trainer ID."}, status=400)
-            if not trainer_ids.issubset(active_trainers):
-                return Response(
-                    {"error": f"Every trainer in session {position + 1} must be an active Workshop assignee."},
-                    status=400,
-                )
-            try:
-                session_id = str(UUID(str(item["id"]))) if item.get("id") else None
-            except (ValueError, TypeError):
-                return Response({"error": "A session ID must be a UUID."}, status=400)
-            parsed_sessions.append(
-                {"id": session_id, "starts_at": starts_at, "ends_at": ends_at, "trainer_ids": trainer_ids, **values}
-            )
-
-        # Overlap is checked here too, not only in the planner.
-        #
-        # Three paths create sessions -- the planner, this editor and the
-        # calendar import -- and until now only the planner asked whether the
-        # trainer was already taken. A coordinator could place a session straight
-        # on top of another coordinator's hold or workshop, and the resulting row
-        # then blocked everybody else through the very check it had skipped.
-        #
-        # Deliberately the database-only question the planner already asks, not a
-        # Google read: this endpoint has never talked to Google, and making it do
-        # so would give editing a workshop a new way to fail that has nothing to
-        # do with the edit. Google availability stays the planner's concern, at
-        # the point where time is actually being taken.
-        conflict = _schedule_conflict(issue=issue, parsed_sessions=parsed_sessions, now=timezone.now())
-        if conflict:
-            return Response({"error": conflict}, status=409)
-
-        # Use the planner's lock order: trainer profiles, then the parent issue.
-        list(
-            TrainerProfile.objects.select_for_update()
-            .filter(workspace=issue.workspace, user_id__in=active_trainers)
-            .order_by("id")
-        )
-        Issue.objects.select_for_update().get(pk=issue.pk)
-        existing = {str(session.id): session for session in WorkshopSession.objects.filter(schedule__issue=issue)}
-        retained = [item["id"] for item in parsed_sessions if item["id"]]
-        if len(retained) != len(set(retained)) or any(session_id not in existing for session_id in retained):
-            return Response({"error": "Session IDs must be unique and belong to this Workshop."}, status=400)
-        first = parsed_sessions[0]
-        schedule, _ = WorkshopSchedule.objects.update_or_create(
-            issue=issue,
-            defaults={
-                "starts_at": first["starts_at"],
-                "ends_at": first["ends_at"],
-                "preparation_minutes": first["preparation_minutes"],
-                "travel_before_minutes": first["travel_before_minutes"],
-                "travel_after_minutes": first["travel_after_minutes"],
-            },
-        )
-        # Collect before deleting: afterwards there is nothing left to
-        # enumerate, and these are exactly the sessions whose invitations still
-        # have to be withdrawn from the calendar.
-        departing = list(schedule.sessions.exclude(id__in=retained).values_list("id", flat=True))
-        schedule.sessions.exclude(id__in=retained).delete(soft=False)
-        # Move retained positions aside before reordering under the unique constraint.
-        schedule.sessions.update(position=F("position") + 1000)
-        touched = []
-        for position, values in enumerate(parsed_sessions):
-            trainer_ids = values.pop("trainer_ids")
-            session_id = values.pop("id")
-            if session_id:
-                session = existing[session_id]
-                for field, value in values.items():
-                    setattr(session, field, value)
-                session.position = position
-                session.save(update_fields=[*values, "position", "updated_at"])
-            else:
-                session = WorkshopSession.objects.create(schedule=schedule, position=position, **values)
-            session.trainers.set(trainer_ids)
-            touched.extend(reconcile_session(session, actor=request.user))
-        backfill_target_dates(issue)
-        touched.extend(mark_sessions_absent(departing, actor=request.user))
-        enqueue(touched)
+        try:
+            schedule = replace_workshop_schedule(issue=issue, data=request.data, actor=request.user, request=request)
+        except WorkshopScheduleError as exc:
+            return Response({"error": exc.message}, status=exc.status_code)
         _audit(
             request,
             workspace_id=issue.workspace_id,
             issue_id=issue.id,
             action=CapacityAuditEvent.Action.WORKSHOP_UPDATED,
-            metadata={"session_count": len(parsed_sessions)},
+            metadata={"session_count": schedule.sessions.count()},
         )
         return Response(self._payload(schedule))
 
@@ -1711,15 +1582,8 @@ class WorkshopScheduleEndpoint(BaseAPIView):
     def delete(self, request, slug, project_id, issue_id):
         if response := _disabled():
             return response
-        # A schedule can be recreated later; hard deletion avoids the one-to-one
-        # uniqueness conflict that a soft-deleted row would otherwise retain.
         issue = self._issue(slug, project_id, issue_id)
-        # Same order as above: name the sessions while they still exist, because
-        # the invitations they sent outlive them and have to be withdrawn.
-        departing = list(WorkshopSession.objects.filter(schedule__issue=issue).values_list("id", flat=True))
-        touched = mark_sessions_absent(departing, actor=request.user)
-        WorkshopSchedule.objects.filter(issue=issue).delete(soft=False)
-        enqueue(touched)
+        remove_workshop_schedule(issue=issue, actor=request.user, request=request)
         _audit(
             request,
             workspace_id=issue.workspace_id,

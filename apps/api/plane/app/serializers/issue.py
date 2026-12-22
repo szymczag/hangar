@@ -52,7 +52,9 @@ from plane.ext.services import (
     configured_default_issue_type,
     project_default_issue_type,
     validate_work_item_assignment,
+    validate_workshop_rules,
 )
+from plane.ext.services.workshop_checklist import apply_default_checklist, mark_due_dates_manual
 from plane.ext.services.property_values import (
     PropertyValuesError,
     replace_property_values,
@@ -246,6 +248,17 @@ class IssueCreateSerializer(BaseSerializer):
         if "parent" in attrs:
             attrs["parent"] = scoped_parent
 
+        # Fork (see FORK.md): the Workshop rules, shared with the public API.
+        try:
+            validate_workshop_rules(
+                instance=self.instance,
+                issue_type=effective_type,
+                assignee_ids=attrs["assignee_ids"] if "assignee_ids" in attrs else None,
+                workspace_id=self.context.get("workspace_id"),
+            )
+        except WorkItemInvariantError as exc:
+            raise serializers.ValidationError({exc.field: exc.message}) from exc
+
         if (
             attrs.get("estimate_point")
             and not EstimatePoint.objects.filter(
@@ -402,6 +415,9 @@ class IssueCreateSerializer(BaseSerializer):
         if resolved_property_values is not None:
             replace_property_values(issue, resolved_property_values, actor=self.context.get("property_values_actor"))
 
+        # Fork (see FORK.md): a new Workshop starts with the default checklist.
+        apply_default_checklist(issue, actor=issue.created_by)
+
         return issue
 
     def update(self, instance, validated_data):
@@ -456,9 +472,18 @@ class IssueCreateSerializer(BaseSerializer):
             except IntegrityError:
                 pass
 
+        # Fork (see FORK.md): a hand-set due date stops following the workshop,
+        # and a work item that becomes a Workshop gets the default checklist.
+        if "target_date" in validated_data and validated_data["target_date"] != instance.target_date:
+            mark_due_dates_manual([instance.id])
+        became_workshop = "type" in validated_data and validated_data["type"].pk != instance.type_id
+
         # Time updation occues even when other related models are updated
         instance.updated_at = timezone.now()
-        return super().update(instance, validated_data)
+        instance = super().update(instance, validated_data)
+        if became_workshop:
+            apply_default_checklist(instance, actor=instance.updated_by)
+        return instance
 
 
 class IssueActivitySerializer(BaseSerializer):

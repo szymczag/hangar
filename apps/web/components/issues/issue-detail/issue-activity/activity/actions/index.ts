@@ -23,6 +23,8 @@ export * from "./attachment";
 export * from "./archived-at";
 export * from "./inbox";
 export * from "./label-activity-chip";
+// Hangar extension
+export * from "./workshop-schedule";
 
 // helpers
 export * from "./helpers/activity-block";

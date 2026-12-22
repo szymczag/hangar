@@ -4,7 +4,7 @@
 from django.db import connection
 from django.db.models import F, Func, UUIDField
 
-from plane.db.models import Issue
+from plane.db.models import Issue, IssueAssignee, IssueType
 from plane.db.models.issue_type import ProjectIssueType
 
 MAX_HIERARCHY_DEPTH = 100
@@ -196,3 +196,55 @@ def validate_work_item_assignment(*, project_id, workspace_id, issue_type, paren
     if issue_id is not None and issue_id in ancestry_ids:
         raise WorkItemInvariantError("parent_id", "Parent assignment would create a cycle")
     return scoped_parent
+
+
+def _is_workshop(issue_type):
+    return issue_type is not None and issue_type.system_key == IssueType.SystemKey.WORKSHOP
+
+
+def validate_workshop_rules(*, instance, issue_type, assignee_ids, workspace_id):
+    """The Workshop invariants, for every route that creates or edits a work item.
+
+    `instance` is the work item being edited, or None for a new one;
+    `issue_type` is the type it will have; `assignee_ids` the assignees it will
+    have, or None when the request leaves them alone.
+
+    - A scheduled work item keeps the Workshop type: its sessions would be left
+      describing something that is no longer a Workshop.
+    - A Workshop has at least one assignee, and every assignee is an active
+      trainer of the workspace.
+
+    The assignee rule is checked when the work item becomes a Workshop or its
+    assignees change, not on every edit. A trainer who is later deactivated
+    leaves the Workshop non-compliant, and renaming it or moving its state must
+    still work; the next change of assignees has to settle it.
+    """
+    from plane.ext.models import TrainerProfile, WorkshopSchedule
+
+    type_changes = instance is None or getattr(issue_type, "pk", None) != instance.type_id
+    if (
+        instance is not None
+        and type_changes
+        and not _is_workshop(issue_type)
+        and WorkshopSchedule.objects.filter(issue=instance).exists()
+    ):
+        raise WorkItemInvariantError("type_id", "Remove the workshop schedule before changing its type.")
+
+    if not _is_workshop(issue_type) or (not type_changes and assignee_ids is None):
+        return
+    if assignee_ids is None and instance is None:
+        assignee_ids = ()
+    elif assignee_ids is None:
+        assignee_ids = IssueAssignee.objects.filter(issue_id=instance.pk).values_list("assignee_id", flat=True)
+    assignee_ids = set(assignee_ids)
+    if not assignee_ids:
+        raise WorkItemInvariantError("assignees", "A Workshop requires at least one trainer.")
+    active_trainers = set(
+        TrainerProfile.objects.filter(
+            workspace_id=workspace_id,
+            user_id__in=assignee_ids,
+            status=TrainerProfile.Status.ACTIVE,
+        ).values_list("user_id", flat=True)
+    )
+    if assignee_ids - active_trainers:
+        raise WorkItemInvariantError("assignees", "Workshop assignees must be active trainers.")

@@ -66,6 +66,7 @@ from plane.db.models import (
     Project,
     UserRecentVisit,
 )
+from plane.ext.services.workshop_checklist import mark_due_dates_manual
 from plane.utils.filters import ComplexFilterBackend, IssueFilterSet
 from plane.utils.global_paginator import paginate
 from plane.utils.grouper import (
@@ -1171,6 +1172,10 @@ class IssueBulkUpdateDateEndpoint(BaseAPIView):
 
         # Bulk update issues
         Issue.objects.bulk_update(issues_to_update, ["start_date", "target_date"])
+        # Fork (see FORK.md): a due date moved by hand stops following its workshop.
+        mark_due_dates_manual(
+            [update["id"] for update in updates if update.get("target_date") and update["id"] in issues_dict]
+        )
 
         return Response({"message": "Issues updated successfully"}, status=status.HTTP_200_OK)
 

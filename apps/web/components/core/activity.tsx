@@ -38,6 +38,7 @@ import { useLabel } from "@/hooks/store/use-label";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // Hangar extension
 import { WorklogActivityMessage } from "@/plane-web/components/issues/worklog/activity/message";
+import { WorkshopScheduleActivityMessage } from "@/components/issues/issue-detail-widgets/workshop-sessions/activity-message";
 // types
 
 export function IssueLink({ activity }: { activity: IIssueActivity }) {
@@ -763,6 +764,26 @@ const activityDetails: {
       </>
     ),
     icon: <TimeTrackingOutline width={12} height={12} className="text-secondary" aria-hidden="true" />,
+  },
+  // Fork (see FORK.md): a Workshop's sessions changing reads as it does in the
+  // work item's own feed.
+  workshop_schedule: {
+    message: (activity, showIssue) => (
+      <>
+        <WorkshopScheduleActivityMessage
+          verb={activity.verb}
+          oldValue={activity.old_value}
+          newValue={activity.new_value}
+        />
+        {showIssue && (
+          <>
+            {" "}
+            on <IssueLink activity={activity} />
+          </>
+        )}
+      </>
+    ),
+    icon: <CalendarOutline width={12} height={12} className="text-secondary" aria-hidden="true" />,
   },
 };
 

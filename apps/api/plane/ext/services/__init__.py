@@ -11,6 +11,7 @@ from .work_items import (
     parent_ancestry_ids,
     project_default_issue_type,
     validate_work_item_assignment,
+    validate_workshop_rules,
 )
 
 __all__ = [
@@ -25,4 +26,5 @@ __all__ = [
     "ensure_project_workshop_type",
     "project_default_issue_type",
     "validate_work_item_assignment",
+    "validate_workshop_rules",
 ]

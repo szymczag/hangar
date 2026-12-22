@@ -503,7 +503,13 @@ def test_a_date_somebody_set_by_hand_survives_scheduling(settings, workspace, cr
         HTTP_X_CSRFTOKEN=csrf,
     )
     chosen = (timezone.now() + timedelta(days=3)).date()
-    Issue.objects.filter(parent=issue, name="Collect feedback").update(target_date=chosen)
+    feedback = Issue.objects.get(parent=issue, name="Collect feedback")
+    client.patch(
+        f"/api/workspaces/{workspace.slug}/projects/{project.id}/issues/{feedback.id}/",
+        {"target_date": chosen.isoformat()},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf,
+    )
     starts_at = (timezone.now() + timedelta(days=30)).replace(hour=9, minute=0, second=0, microsecond=0)
 
     client.put(

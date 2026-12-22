@@ -8,7 +8,8 @@ The transitional problem this exists for: the next few months of training are
 planned in the shared calendar, not in Hangar. The sweep makes Hangar *aware* of
 them -- they block time and they count in the report -- but they are not work
 items, so nothing can be attached to them. No checklist, no subtasks, no status,
-no place for the client contact. That is the whole point of having them here.
+no place for the client contact. That is the whole point of having them here,
+and why an imported Workshop gets the default checklist like any other.
 
 Importing is deliberately a reviewed action rather than something the sweep does
 on its own. A shared calendar carries plenty that is not a workshop, and undoing
@@ -38,6 +39,7 @@ from plane.ext.models import (
     WorkshopSession,
 )
 from plane.ext.services.issue_types import project_workshop_type
+from plane.ext.services.workshop_checklist import apply_default_checklist
 from plane.ext.services.workshop_properties import set_workshop_trainers, workshop_trainer_ids
 from plane.utils.host import base_host
 
@@ -262,6 +264,9 @@ def import_training(event_key, *, workspace_id, project, actor, request=None):
     TrainingEventOccurrence.objects.filter(pk__in=[row.pk for row in eligible]).update(
         imported_issue=issue, updated_at=timezone.now()
     )
+    # An imported Workshop is a Workshop like any other, so it starts with the
+    # default checklist -- already dated, since the training has a time.
+    apply_default_checklist(issue, actor=actor, request=request)
 
     epoch = int(timezone.now().timestamp())
     origin = base_host(request=request, is_app=True) if request is not None else None
