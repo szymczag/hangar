@@ -162,8 +162,11 @@ def apply_checklist_template(*, template, issue, actor, request=None):
 
     # Serialized per workshop: the automatic application on creation and a
     # coordinator's click can arrive together, and each would otherwise see the
-    # other's subtasks as missing.
-    Issue.objects.select_for_update().filter(pk=issue.pk).first()
+    # other's subtasks as missing. A no-key lock: a type change or an intake
+    # accept has already updated this row in the same transaction, which holds
+    # that lock, and asking for a full FOR UPDATE would upgrade it and deadlock
+    # with anybody already queued to update the row.
+    Issue.objects.select_for_update(no_key=True).filter(pk=issue.pk).first()
     existing_names = set(
         Issue.objects.filter(parent_id=issue.id, deleted_at__isnull=True).values_list("name", flat=True)
     )
