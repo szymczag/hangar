@@ -95,3 +95,41 @@ test("accepts Hangar and ordinary words that resemble the transliterations", () 
     assert.deepEqual(findViolationsInText("packages/i18n/src/locales/xx/example.json", `"key": "${copy}"`), [], copy);
   }
 });
+
+test("rejects a translated rendering of the Hangar AI brand", () => {
+  for (const copy of [
+    "AI Czat",
+    "AI Чат",
+    "ШІ Чат",
+    "Чат ИИ",
+    "AIチャット",
+    "AI 聊天",
+    "인공지능 챗",
+    "AI 채팅",
+    "Chat AI",
+    "Chat IA",
+    "AI Čet",
+    "AI Çet",
+    "Obrolan AI",
+  ]) {
+    assert.deepEqual(
+      findViolationsInText("packages/i18n/src/locales/xx/navigation.json", `"pi_chat": "${copy}"`).map(
+        ({ rule }) => rule
+      ),
+      ["ai-brand-translation"],
+      copy
+    );
+  }
+});
+
+test("accepts the Hangar AI brand followed by a translated noun", () => {
+  for (const copy of [
+    "Hangar AI",
+    "Hangar AIチャットを試す",
+    "试用Hangar AI聊天",
+    "Hangar AI 채팅 시도",
+    "AI-powered",
+  ]) {
+    assert.deepEqual(findViolationsInText("packages/i18n/src/locales/xx/tour.json", `"title": "${copy}"`), [], copy);
+  }
+});

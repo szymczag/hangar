@@ -24,6 +24,13 @@ const RULES = [
     pattern:
       /Пл[еэ]йн|Πλ[έε][ιί]ν|플레인(?! ?텍스트)|プレ[ーイ]ン(?!テキスト)|普[兰蘭藍蓝]|平面(?:专业|專業)版|\bPle[jy]n/gu,
   },
+  // Hangar AI is a brand and stays Latin in every locale: a translated
+  // "AI chat" never stands in for it.
+  {
+    name: "ai-brand-translation",
+    pattern:
+      /(?<!Hangar )\bAI ?(?:Czat|Чат|Čet|Çet|チャット|聊天|채팅)|ШІ ?Чат|Чат ?ИИ|인공지능 ?챗|\bChat (?:AI|IA)\b|\bObrolan AI\b/gu,
+  },
 ];
 
 const TEXT_FILE = /(?:^|\/)(?:[^/.]+|.*\.(?:cjs|css|env|html|js|json|jsx|md|mjs|py|sh|svg|ts|tsx|txt|yaml|yml))$/i;
