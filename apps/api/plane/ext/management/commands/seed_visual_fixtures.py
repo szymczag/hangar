@@ -100,6 +100,12 @@ TRAINER_PROFILE_IDS = {
 # editor lists its trainers from the work item's assignees, and `IssueAssignee`
 # rows are ordered by their own random id. Pinning the trainer profiles fixed the
 # ledger and the planner while leaving the checkboxes free to swap.
+# The admin's saved Workshop plans, pinned like the ids above so a fresh
+# database and a re-seed agree on them.
+PLAN_DRAFT_IDS = (
+    uuid.UUID("a0000000-0000-4000-8000-00000000009a"),
+    uuid.UUID("a0000000-0000-4000-8000-00000000009b"),
+)
 ASSIGNEE_IDS = {
     "light": uuid.UUID("a0000000-0000-4000-8000-000000000093"),
     "dark": uuid.UUID("a0000000-0000-4000-8000-000000000094"),
@@ -324,6 +330,7 @@ class Command(BaseCommand):
         self._invitations(workspace, users["admin"])
         trainers = self._trainers(workspace, project, users)
         workshop = self._workshop(workspace, project, users)
+        plans = self._plans(workspace, users, workshop)
         # After the workshop, which takes the next number on save; see `_intake`.
         self._intake(workspace, project, users["light"])
         self._maintenance_notice()
@@ -349,6 +356,8 @@ class Command(BaseCommand):
             # waits on a trainer should wait on the seeded one, not on a string
             # typed into the spec that drifts the moment the seed changes.
             "trainers": [profile.user.display_name for profile in trainers],
+            # The admin's saved plans, newest first, as the planner lists them.
+            "plans": [{"id": str(plan.id), "title": plan.title} for plan in plans],
             # Published so a spec can wait on real seeded content rather than on
             # a string typed into the spec, which drifts from the seed silently.
             "workItems": [name for name, _ in WORK_ITEMS],
@@ -1325,6 +1334,46 @@ class Command(BaseCommand):
             )
             session.trainers.add(*[trainer.id for trainer in trainers])
         return issue
+
+    def _plans(self, workspace, users, workshop) -> list:
+        """Two saved Workshop plans for the admin, newest first.
+
+        The planner lists only the requester's own plans, and the planner
+        stories run as the admin. One plan is attached to the seeded Workshop,
+        so the list shows its identifier and the hold banner has a work item to
+        name; the other is an exploratory plan with nothing attached. Neither
+        holds time: a hold is live only until its server-side expiry, which
+        runs on the real clock rather than `CLOCK`, so the hold story adds one
+        to the response instead.
+        """
+        from plane.ext.models import WorkshopPlanDraft
+
+        trainer_ids = [str(users["light"].id), str(users["dark"].id)]
+        specs = (
+            (PLAN_DRAFT_IDS[0], "Network security plan", workshop, 240, 30, 60, 45, timedelta(hours=2)),
+            (PLAN_DRAFT_IDS[1], "Onboarding refresher", None, 180, 0, 0, 0, timedelta(days=1)),
+        )
+        plans = []
+        for plan_id, title, issue, duration, preparation, before, after, age in specs:
+            plan = WorkshopPlanDraft.objects.create(
+                id=plan_id,
+                workspace=workspace,
+                owner=users["admin"],
+                issue=issue,
+                title=title,
+                duration_minutes=duration,
+                preparation_minutes=preparation,
+                travel_before_minutes=before,
+                travel_after_minutes=after,
+                trainer_ids=trainer_ids,
+                created_by=users["admin"],
+                updated_by=users["admin"],
+            )
+            # Printed in the list, so pinned to CLOCK rather than the insert time.
+            stamped = CLOCK - age
+            WorkshopPlanDraft.objects.filter(pk=plan.pk).update(created_at=stamped, updated_at=stamped)
+            plans.append(plan)
+        return plans
 
     def _maintenance_notice(self) -> None:
         """An active notice, deliberately with no scheduled window.
