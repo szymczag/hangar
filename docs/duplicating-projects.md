@@ -176,3 +176,9 @@ in the workspace. Exceeding either returns `429`.
   a page, which already handles their attachments.
 - **Cycles and modules arrive empty**, since there are no work items to put in
   them.
+- **Copied descriptions need the Live server.** When work items are copied,
+  the API sends each copied description to Live, which rebuilds the document
+  state the editor opens; duplicating a page does the same. The API finds Live
+  through `LIVE_BASE_URL`. The Helm chart and, from Hangar 0.9.10, the Compose
+  file and the all-in-one image set it. While it is unset the step is skipped
+  without an error and the copy reports `work_items:descriptions-not-reconverted`.
