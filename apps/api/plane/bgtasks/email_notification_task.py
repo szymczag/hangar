@@ -255,6 +255,8 @@ def send_email_notification(issue_id, notification_data, receiver_id, email_noti
     sorted_ids = sorted(email_notification_ids)
     ids_str = "_".join(str(id) for id in sorted_ids)
     lock_id = f"send_email_notif_{issue_id}_{receiver_id}_{ids_str}"
+    # The object being looked up, named in the log line if it no longer exists.
+    lookup = ("receiver", receiver_id)
 
     # acquire the lock for sending emails
     try:
@@ -270,12 +272,14 @@ def send_email_notification(issue_id, notification_data, receiver_id, email_noti
             data = create_payload(notification_data=notification_data)
 
             receiver = User.objects.get(pk=receiver_id)
+            lookup = ("work item", issue_id)
             issue = Issue.objects.get(pk=issue_id)
             template_data = []
             total_changes = 0
             comments = []
             actors_involved = []
             for actor_id, changes in data.items():
+                lookup = ("actor", actor_id)
                 actor = User.objects.get(pk=actor_id)
                 total_changes = total_changes + len(changes)
                 comment = changes.pop("comment", False)
@@ -396,15 +400,15 @@ def send_email_notification(issue_id, notification_data, receiver_id, email_noti
             logging.getLogger("plane.worker").info("Duplicate email received skipping")
             return
     except (Issue.DoesNotExist, User.DoesNotExist) as e:
-        # The work item or the recipient is gone. No later run can render this
+        # The work item, the recipient or an actor is gone. No later run can render this
         # notification, so retrying it every five minutes forever only keeps a
         # row alive that nothing will ever send. A work item deleted while its
         # emails were pending is routine, not an error: one info line, no
         # traceback. The row's last_error keeps the reason.
-        missing = "work item" if isinstance(e, Issue.DoesNotExist) else "user"
         logging.getLogger("plane.worker").info(
-            "Email notification abandoned: %s no longer exists (issue %s, receiver %s)",
-            missing,
+            "Email notification abandoned: %s %s no longer exists (issue %s, receiver %s)",
+            lookup[0],
+            lookup[1],
             issue_id,
             receiver_id,
         )

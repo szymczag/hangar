@@ -19,7 +19,7 @@ state instead of being retried in silence.
 """
 
 import logging
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
@@ -139,9 +139,68 @@ class TestMissingWorkItem:
         assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
         worker = [r for r in caplog.records if r.name == "plane.worker" and r.levelno == logging.INFO]
         assert len(worker) == 1
-        assert "work item" in worker[0].getMessage()
-        assert str(issue_id) in worker[0].getMessage()
+        assert f"work item {issue_id} no longer exists" in worker[0].getMessage()
         assert str(user.id) in worker[0].getMessage()
+
+    def test_a_deleted_actor_is_named_as_the_actor(self, caplog):
+        user = UserFactory()
+        row = _make_notification(user)
+        actor_id = str(uuid4())
+        notification_data = {
+            actor_id: [
+                {
+                    "issue_activity": {
+                        "field": "name",
+                        "old_value": "before",
+                        "new_value": "after",
+                        "activity_time": "2026-12-22T10:00:00Z",
+                    }
+                }
+            ]
+        }
+
+        with (
+            patch("plane.bgtasks.email_notification_task.acquire_lock", return_value=True),
+            patch("plane.bgtasks.email_notification_task.release_lock"),
+            patch("plane.bgtasks.email_notification_task.Issue.objects.get", return_value=MagicMock()),
+            override_settings(APP_BASE_URL="https://app.example.com"),
+            caplog.at_level(logging.INFO),
+        ):
+            send_email_notification(str(uuid4()), notification_data, str(user.id), [str(row.id)])
+
+        row.refresh_from_db()
+        assert row.processed_at is not None
+        assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+        worker = [r for r in caplog.records if r.name == "plane.worker" and r.levelno == logging.INFO]
+        assert len(worker) == 1
+        assert f"actor {actor_id} no longer exists" in worker[0].getMessage()
+
+    def test_any_other_failure_is_still_an_error_and_a_counted_attempt(self, caplog):
+        user = UserFactory()
+        row = _make_notification(user)
+        issue = MagicMock()
+        issue.name = "Replace the boiler"
+
+        with (
+            patch("plane.bgtasks.email_notification_task.acquire_lock", return_value=True),
+            patch("plane.bgtasks.email_notification_task.release_lock") as release_lock,
+            patch("plane.bgtasks.email_notification_task.Issue.objects.get", return_value=issue),
+            patch("plane.bgtasks.email_notification_task.render_to_string", return_value="<p>update</p>"),
+            patch(
+                "plane.bgtasks.email_notification_task.enqueue_rendered_email",
+                side_effect=RuntimeError("mail send failed"),
+            ),
+            override_settings(APP_BASE_URL="https://app.example.com"),
+            caplog.at_level(logging.INFO),
+        ):
+            send_email_notification(str(uuid4()), {}, str(user.id), [str(row.id)])
+
+        row.refresh_from_db()
+        assert row.attempts == 1
+        assert row.processed_at is None, "one failure must not end the retries"
+        assert "RuntimeError: mail send failed" in row.last_error
+        release_lock.assert_called_once()
+        assert [r for r in caplog.records if r.levelno >= logging.ERROR]
 
 
 @pytest.mark.unit
