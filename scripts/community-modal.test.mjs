@@ -124,6 +124,32 @@ test("a highlight that wraps across lines is still picked up", async () => {
   ]);
 });
 
+test("the dialog names the commit of the upstream release tag, not the merge base", async () => {
+  // A release absorbed by assessment leaves `revision` at the last upstream
+  // commit in Hangar's history (v1.4.0), so 0.9.8 and 0.9.9 showed
+  // "Built on Plane 1.5.2 (917b23a6)": 1.5.2 with the commit of 1.4.0.
+  const { upstreamBase } = await import("./generate-release-notes.mjs");
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+
+  const dir = mkdtempSync(join(tmpdir(), "upstream-base-"));
+  const base = {
+    repository: "https://github.com/makeplane/plane",
+    revision: "917b23a6c16d93fc00cef67900eff2755e8b13f7",
+    package_version: "1.5.2",
+    package_revision: "15b99aa010c9b4657be8e3472deeb8f40dbc592c",
+    synced_at: "2026-12-21",
+  };
+  writeFileSync(join(dir, "UPSTREAM_BASE.json"), JSON.stringify(base));
+  assert.deepEqual(upstreamBase(dir), { version: "1.5.2", revision: "15b99aa0" });
+
+  // Without the tag's commit the dialog names the release alone.
+  delete base.package_revision;
+  writeFileSync(join(dir, "UPSTREAM_BASE.json"), JSON.stringify(base));
+  assert.deepEqual(upstreamBase(dir), { version: "1.5.2", revision: "" });
+});
+
 test("a release ranks above its own release candidates", async () => {
   // The first stable release sorted below its last candidate, so the dialog
   // kept showing the candidate's notes.

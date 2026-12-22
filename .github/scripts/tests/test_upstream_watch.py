@@ -223,6 +223,18 @@ class PlanIssueTests(unittest.TestCase):
         items = upstream_watch.read_items(issue_for(1)["body"])
         self.assertEqual(items, {r.tag for r in releases} | {a.ghsa_id for a in advisories})
 
+    def test_issue_body_names_the_release_tag_commit_not_the_merge_base(self):
+        absorbed = UpstreamBase(
+            repository="https://github.com/makeplane/plane",
+            revision="917b23a6c16d93fc00cef67900eff2755e8b13f7",
+            package_version="1.5.2",
+            synced_at="2026-12-21",
+            package_revision="15b99aa010c9b4657be8e3472deeb8f40dbc592c",
+        )
+        body = upstream_watch.render_issue_body(baseline=absorbed, releases=[], advisories=[], run_url=RUN_URL)
+        self.assertIn("(`1.5.2` at `15b99aa010c9`, synced 2026-12-21)", body)
+        self.assertNotIn("917b23a6", body)
+
     def test_table_cells_are_escaped(self):
         advisory = dict(ADVISORIES[0], summary="a | b\nc", published_at="2026-11-16T00:00:00Z")
         body = upstream_watch.render_issue_body(

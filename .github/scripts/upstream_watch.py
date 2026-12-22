@@ -245,10 +245,13 @@ def render_issue_body(
     run_url: str,
 ) -> str:
     slug = repository_slug(baseline.repository)
+    # The release's own tag commit; `revision` is the merge base, which stays behind
+    # a release absorbed by assessment.
+    tag_commit = f" at `{baseline.package_revision[:12]}`" if baseline.package_revision else ""
     parts = [
         f"{_MARKER_PREFIX} fingerprint={fingerprint(releases, advisories)} -->",
         f"Upstream `{slug}` has published changes since the recorded baseline "
-        f"(`{baseline.package_version}` at `{baseline.revision[:12]}`, synced {baseline.synced_at}).",
+        f"(`{baseline.package_version}`{tag_commit}, synced {baseline.synced_at}).",
         "",
     ]
     if releases:

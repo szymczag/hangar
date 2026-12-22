@@ -106,11 +106,16 @@ export function latestReleaseNotes(directory = notesDirectory) {
   return { version, highlights };
 }
 
-/** Which upstream revision this fork is built on. Lives at the repo root, outside every app's Vite root. */
+/**
+ * Which upstream release this fork is built on: `package_version` and the commit its
+ * tag names (`package_revision`). `revision` is not shown: it is the last upstream
+ * commit in Hangar's history, which stays behind a release absorbed by assessment.
+ * Lives at the repo root, outside every app's Vite root.
+ */
 export function upstreamBase(root = repoRoot) {
   try {
     const base = JSON.parse(readFileSync(path.join(root, "UPSTREAM_BASE.json"), "utf8"));
-    return { version: String(base.package_version ?? ""), revision: String(base.revision ?? "").slice(0, 8) };
+    return { version: String(base.package_version ?? ""), revision: String(base.package_revision ?? "").slice(0, 8) };
   } catch {
     return { version: "", revision: "" };
   }

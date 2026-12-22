@@ -109,6 +109,7 @@ truth:
   "repository": "https://github.com/makeplane/plane",
   "revision": "0000000000000000000000000000000000000000",
   "package_version": "1.3.1",
+  "package_revision": "0000000000000000000000000000000000000000",
   "synced_at": "2026-07-13"
 }
 ```
@@ -120,6 +121,12 @@ commit, which `preview`'s signed-commit rule requires, is never an ancestor of a
 Hangar commit: `revision` then stays at the last upstream commit merged into
 Hangar's history, and `package_version` and `synced_at` record the squashed release
 (see "Upstream maintenance loop" in `FORK.md`).
+
+`package_revision` is the commit that upstream's `v<package_version>` tag names.
+The build identity dialog shows it beside `package_version`; it never shows
+`revision`. The `Release metadata tests` workflow fails when `package_revision`
+does not match the tag (`.github/scripts/upstream_base_check.py`). Baselines of
+releases tagged before 0.9.10 have no `package_revision` and still parse.
 
 The baseline file must be updated in the pull request that merges upstream. The
 release preflight must verify that:

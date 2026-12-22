@@ -56,9 +56,9 @@ remembering to look:
    sync. The move is allowed only when every security advisory the release fixes and
    every upstream `fix` commit in it has been assessed on the issue (already present,
    ported in a named pull request, or not applicable with the reason). The pull
-   request then sets `package_version` to that release and `synced_at` to the day of
-   the move, and leaves `revision` alone. Advisories fixed only in a later release
-   stay listed.
+   request then sets `package_version` to that release, `package_revision` to the
+   commit that release's tag names, and `synced_at` to the day of the move, and
+   leaves `revision` alone. Advisories fixed only in a later release stay listed.
 
 **Syncs are signed squash commits.** `preview` requires signed commits and upstream's
 commits are not signed, so an upstream release is absorbed as one signed squash
@@ -77,8 +77,15 @@ baseline records `package_version` 1.5.2 by assessment. Two things follow:
 - `revision` stays the last upstream commit that is actually in Hangar's history
   (`917b23a6c16d`, v1.4.0). Release metadata and release notes check that it is an
   ancestor of the release commit (`release_metadata.py`, `release_notes.py`), which a
-  squashed release never is. `package_version` and `synced_at` record what was
-  absorbed; `revision` records the merge base Git can prove.
+  squashed release never is. `package_version`, `package_revision` and `synced_at`
+  record what was absorbed; `revision` records the merge base Git can prove.
+- The build identity dialog and the Upstream watch issue show `package_version` with
+  `package_revision`, never with `revision`. `package_revision` must be the commit
+  the `v<package_version>` tag names: `.github/scripts/upstream_base_check.py`
+  checks it against upstream in the `Release metadata tests` workflow, and
+  `test_upstream_base_check.py` against a pinned list of tag commits, which a
+  baseline move extends. 0.9.8 and 0.9.9 paired 1.5.2 with `revision` and showed
+  "Built on Plane 1.5.2 (917b23a6)", the v1.4.0 commit.
 - Git's merge base with upstream never advances past that commit, so a plain trial
   merge of a newer release diffs upstream from v1.4.0 and replays the changes already
   squashed in. Pass the absorbed release as the base explicitly, so only what upstream
