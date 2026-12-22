@@ -163,6 +163,35 @@ def test_a_session_a_day_earlier_with_long_travel_after_still_collides(capacity,
     assert not _conflicts(workspace, profile, STARTS + timedelta(hours=3), STARTS + timedelta(hours=4))
 
 
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_the_schedule_editor_applies_the_same_window_and_lifecycle_rules(capacity, workspace, create_user):
+    """Schedule edits go through the shared schedule service, which asks the same question."""
+    TrainerProfile.objects.create(workspace=workspace, user=create_user)
+    project = _project(workspace, create_user)
+    ahead = timezone.now().replace(hour=9, minute=0, second=0, microsecond=0) + timedelta(days=20)
+    later = _workshop(project, create_user, trainer=create_user, name="Later")
+    _session(
+        later, create_user, starts=ahead + timedelta(hours=40), preparation_minutes=1440, travel_before_minutes=1440
+    )
+    issue = _workshop(project, create_user, trainer=create_user)
+    client, csrf = _client(create_user)
+
+    def put():
+        return client.put(
+            f"/api/workspaces/{workspace.slug}/projects/{project.id}/work-items/{issue.id}/workshop-schedule/",
+            {"sessions": [{"starts_at": ahead.isoformat(), "ends_at": (ahead + timedelta(hours=4)).isoformat()}]},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+
+    assert put().status_code == status.HTTP_409_CONFLICT
+
+    _archive(later)
+
+    assert put().status_code == status.HTTP_200_OK
+
+
 # --- 2. Deleted and archived Workshops --------------------------------------
 #
 # Deleting removes a Workshop. Archiving puts completed work away: what already
