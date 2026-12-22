@@ -398,8 +398,16 @@ def send_email_notification(issue_id, notification_data, receiver_id, email_noti
     except (Issue.DoesNotExist, User.DoesNotExist) as e:
         # The work item or the recipient is gone. No later run can render this
         # notification, so retrying it every five minutes forever only keeps a
-        # row alive that nothing will ever send.
-        log_exception(e)
+        # row alive that nothing will ever send. A work item deleted while its
+        # emails were pending is routine, not an error: one info line, no
+        # traceback. The row's last_error keeps the reason.
+        missing = "work item" if isinstance(e, Issue.DoesNotExist) else "user"
+        logging.getLogger("plane.worker").info(
+            "Email notification abandoned: %s no longer exists (issue %s, receiver %s)",
+            missing,
+            issue_id,
+            receiver_id,
+        )
         abandon_notifications(email_notification_ids, e)
         release_lock(lock_id=lock_id)
         return

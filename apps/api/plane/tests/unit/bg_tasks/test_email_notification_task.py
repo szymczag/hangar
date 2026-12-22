@@ -18,7 +18,9 @@ depend on a cache, and a notification that cannot be rendered reaches a terminal
 state instead of being retried in silence.
 """
 
+import logging
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 from django.core.exceptions import ImproperlyConfigured
@@ -29,6 +31,7 @@ from plane.bgtasks.email_notification_task import (
     MAX_NOTIFICATION_ATTEMPTS,
     abandon_notifications,
     record_failed_attempt,
+    send_email_notification,
 )
 from plane.db.models import EmailNotificationLog
 from plane.tests.factories import UserFactory
@@ -110,6 +113,35 @@ class TestFailureBookkeeping:
         row.refresh_from_db()
         assert row.processed_at == sent_at
         assert row.last_error == ""
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+class TestMissingWorkItem:
+    def test_a_deleted_work_item_is_abandoned_with_an_info_line_not_an_error(self, caplog):
+        """A work item deleted while its emails were pending is routine."""
+        user = UserFactory()
+        row = _make_notification(user)
+        issue_id = uuid4()
+
+        with (
+            patch("plane.bgtasks.email_notification_task.acquire_lock", return_value=True),
+            patch("plane.bgtasks.email_notification_task.release_lock") as release_lock,
+            override_settings(APP_BASE_URL="https://app.example.com"),
+            caplog.at_level(logging.INFO),
+        ):
+            send_email_notification(str(issue_id), {}, str(user.id), [str(row.id)])
+
+        row.refresh_from_db()
+        assert row.processed_at is not None
+        assert "DoesNotExist" in row.last_error
+        release_lock.assert_called_once()
+        assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+        worker = [r for r in caplog.records if r.name == "plane.worker" and r.levelno == logging.INFO]
+        assert len(worker) == 1
+        assert "work item" in worker[0].getMessage()
+        assert str(issue_id) in worker[0].getMessage()
+        assert str(user.id) in worker[0].getMessage()
 
 
 @pytest.mark.unit
