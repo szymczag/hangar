@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   applyChecklist: vi.fn(),
   toast: vi.fn(),
   modalSubmit: null as null | ((issue: { id: string; name: string; sequence_id: number }) => Promise<void>),
+  modalData: null as null | Record<string, unknown>,
 }));
 vi.mock("swr", () => ({
   default: (key: unknown[] | null) =>
@@ -43,8 +44,15 @@ vi.mock("@plane/i18n", () => ({
   }),
 }));
 vi.mock("@/components/issues/issue-modal/modal", () => ({
-  CreateUpdateIssueModal: ({ onSubmit }: { onSubmit: typeof state.modalSubmit }) => {
+  CreateUpdateIssueModal: ({
+    onSubmit,
+    data,
+  }: {
+    onSubmit: typeof state.modalSubmit;
+    data: Record<string, unknown>;
+  }) => {
     state.modalSubmit = onSubmit;
+    state.modalData = data;
     return <p>modal</p>;
   },
 }));
@@ -63,6 +71,7 @@ beforeEach(() => {
   state.applyChecklist.mockReset().mockResolvedValue({ created: [], skipped_assignees: [] });
   state.toast.mockReset();
   state.modalSubmit = null;
+  state.modalData = null;
 });
 afterEach(cleanup);
 
@@ -97,7 +106,15 @@ describe("applyChosenChecklist", () => {
 describe("create workshop", () => {
   it("preselects the default template and applies the one chosen", async () => {
     const onCreated = vi.fn();
-    render(<CreateWorkshop workspaceSlug="acme" title="NetSec" disabled={false} onCreated={onCreated} />);
+    render(
+      <CreateWorkshop
+        workspaceSlug="acme"
+        title="NetSec"
+        trainerIds={["trainer-1"]}
+        disabled={false}
+        onCreated={onCreated}
+      />
+    );
     const select = screen.getByLabelText("workshop_planner.create.checklist") as HTMLSelectElement;
     expect(select.value).toBe(DEFAULT_CHECKLIST);
     expect([...select.options].map((option) => option.textContent)).toEqual([
@@ -117,7 +134,9 @@ describe("create workshop", () => {
 
   it("offers no checklist when the workspace has templates but no default", async () => {
     state.templates = { results: [templates[1]] };
-    render(<CreateWorkshop workspaceSlug="acme" title="" disabled={false} onCreated={vi.fn()} />);
+    render(
+      <CreateWorkshop workspaceSlug="acme" title="" trainerIds={["trainer-1"]} disabled={false} onCreated={vi.fn()} />
+    );
     const select = screen.getByLabelText("workshop_planner.create.checklist") as HTMLSelectElement;
     expect(select.value).toBe(NO_CHECKLIST);
 
@@ -131,13 +150,17 @@ describe("create workshop", () => {
 
   it("offers no checklist choice when the workspace has no templates", () => {
     state.templates = { results: [] };
-    render(<CreateWorkshop workspaceSlug="acme" title="" disabled={false} onCreated={vi.fn()} />);
+    render(
+      <CreateWorkshop workspaceSlug="acme" title="" trainerIds={["trainer-1"]} disabled={false} onCreated={vi.fn()} />
+    );
     expect(screen.queryByLabelText("workshop_planner.create.checklist")).toBeNull();
   });
 
   it("retries loading the project's types from a button", () => {
     state.types = { error: new Error("boom") };
-    render(<CreateWorkshop workspaceSlug="acme" title="" disabled={false} onCreated={vi.fn()} />);
+    render(
+      <CreateWorkshop workspaceSlug="acme" title="" trainerIds={["trainer-1"]} disabled={false} onCreated={vi.fn()} />
+    );
     chooseProject();
     expect(screen.getByRole("alert").textContent).toContain("workshop_planner.create.types_failed");
     expect(screen.queryByText(/Choose the project again/)).toBeNull();
@@ -145,9 +168,39 @@ describe("create workshop", () => {
     expect(state.mutateTypes).toHaveBeenCalled();
   });
 
+  it("assigns the new Workshop to the trainer of the chosen time", () => {
+    render(
+      <CreateWorkshop
+        workspaceSlug="acme"
+        title="NetSec"
+        trainerIds={["trainer-1"]}
+        disabled={false}
+        onCreated={vi.fn()}
+      />
+    );
+    chooseProject();
+    fireEvent.click(screen.getByRole("button", { name: "Create workshop" }));
+    expect(state.modalData).toMatchObject({
+      name: "NetSec",
+      project_id: "p1",
+      type_id: "type",
+      assignee_ids: ["trainer-1"],
+    });
+  });
+
+  it("says a trainer is needed instead of opening a form the server would refuse", () => {
+    render(<CreateWorkshop workspaceSlug="acme" title="NetSec" trainerIds={[]} disabled={false} onCreated={vi.fn()} />);
+    chooseProject();
+    expect((screen.getByRole("button", { name: "Create workshop" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("workshop_planner.create.needs_trainer")).toBeTruthy();
+    expect(state.modalData).toBeNull();
+  });
+
   it("explains a project without Workshops", () => {
     state.types = { data: [{ id: "task", system_key: "task" }] };
-    render(<CreateWorkshop workspaceSlug="acme" title="" disabled={false} onCreated={vi.fn()} />);
+    render(
+      <CreateWorkshop workspaceSlug="acme" title="" trainerIds={["trainer-1"]} disabled={false} onCreated={vi.fn()} />
+    );
     chooseProject();
     expect(screen.getByText(/This project does not offer Workshops/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Create workshop" }) as HTMLButtonElement).disabled).toBe(true);

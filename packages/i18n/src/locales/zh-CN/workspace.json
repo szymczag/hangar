@@ -389,5 +389,66 @@
       "title": "暂无工作区",
       "description": "在此实例上创建的工作区将显示在这里。"
     }
+  },
+  "workshop_planner": {
+    "sessions": {
+      "unsaved": "有未保存的更改",
+      "empty_read_only": "暂无已安排的场次。",
+      "open_planner": "打开工作坊规划器",
+      "remove_all": {
+        "title": "要移除所有场次吗？",
+        "content": "所有场次都将从培训师的可用时间中移除，为这些场次发送的培训日历邀请也将被撤回。工作项本身会保留。",
+        "confirm": "全部移除",
+        "loading": "正在移除"
+      },
+      "save_failed": {
+        "generic": "请检查每个场次，确保其培训师均为该工作坊的有效负责人。",
+        "same_trainer_twice": "场次 {first} 和 {second} 将同一位培训师同时安排在两个地方。",
+        "double_booked": "场次 {session} 与 {trainer} 已预订的安排冲突。",
+        "not_workshop": "只能为工作坊工作项安排日程。",
+        "no_trainer": "请先为此工作坊分配至少一位培训师。",
+        "inactive_assignee": "此工作坊的所有负责人都必须是有效的培训师。",
+        "session_count": "工作坊需要 1 到 50 个场次。",
+        "invalid_range": "场次 {session} 的开始时间必须早于结束时间。",
+        "too_long": "场次 {session} 的时长不能超过七天。",
+        "invalid_buffer": "场次 {session}：准备和路程时间必须是 0 到 1440 之间的整数分钟。",
+        "session_no_trainer": "场次 {session} 至少需要一位培训师。",
+        "trainer_not_assignee": "场次 {session} 中的每位培训师都必须是该工作坊的有效负责人。",
+        "stale": "此日程已在其他地方被更改。请重新加载工作项后重试。"
+      },
+      "retry_failed": {
+        "generic": "请稍后重试。",
+        "writeback_disabled": "此实例已关闭日历回写。"
+      }
+    },
+    "plans": {
+      "delete": {
+        "title": "要删除“{title}”吗？",
+        "content": "该方案将被删除，其为培训师预留的时间都会被释放，供他人预订。已根据该方案安排的场次仍保留在各自的工作项中。",
+        "confirm": "删除方案",
+        "loading": "正在删除"
+      },
+      "load_failed": "无法加载已保存的方案。",
+      "load_more": "加载更多",
+      "options_count": "{count, plural, one{# 个选项} other{# 个选项}}"
+    },
+    "picker": {
+      "search_failed": "无法加载工作坊工作项。"
+    },
+    "create": {
+      "types_failed": "无法加载工作坊类型。",
+      "checklist": "检查清单",
+      "checklist_none": "无检查清单",
+      "checklist_default": "{name}（默认）",
+      "needs_trainer": "请先选择一个有培训师可用的时间段。新工作坊将分配给负责授课的培训师。"
+    },
+    "templates": {
+      "name_required": "请为模板命名。"
+    },
+    "workshops_card": {
+      "admin_only": "只有项目管理员可以开启或关闭工作坊。"
+    },
+    "open_work_item": "打开 {identifier}",
+    "retry": "重试"
   }
 }

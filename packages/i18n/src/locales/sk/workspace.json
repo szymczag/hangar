@@ -389,5 +389,66 @@
       "title": "Zatiaľ žiadne pracovné priestory",
       "description": "Tu sa zobrazia pracovné priestory vytvorené v tejto inštancii."
     }
+  },
+  "workshop_planner": {
+    "sessions": {
+      "unsaved": "Neuložené zmeny",
+      "empty_read_only": "Nie sú naplánované žiadne termíny.",
+      "open_planner": "Otvoriť plánovač workshopov",
+      "remove_all": {
+        "title": "Odstrániť všetky termíny?",
+        "content": "Všetky termíny sa odoberú z kapacity lektorov a pozvánky do školiaceho kalendára, ktoré k nim boli odoslané, budú stiahnuté. Samotná pracovná položka zostane zachovaná.",
+        "confirm": "Odstrániť všetko",
+        "loading": "Odstraňuje sa"
+      },
+      "save_failed": {
+        "generic": "Skontrolujte všetky termíny a overte, že ich lektori sú aktívnymi priradenými osobami workshopu.",
+        "same_trainer_twice": "Termíny {first} a {second} umiestňujú toho istého lektora na dve miesta súčasne.",
+        "double_booked": "Termín {session} koliduje s niečím, čo je už pre lektora {trainer} rezervované.",
+        "not_workshop": "Naplánovať možno iba pracovné položky typu workshop.",
+        "no_trainer": "Najprv k tomuto workshopu priraďte aspoň jedného lektora.",
+        "inactive_assignee": "Všetky priradené osoby tohto workshopu musia byť aktívni lektori.",
+        "session_count": "Workshop musí mať 1 až 50 termínov.",
+        "invalid_range": "Termín {session} musí začínať pred svojím koncom.",
+        "too_long": "Termín {session} nemôže byť dlhší ako sedem dní.",
+        "invalid_buffer": "Termín {session}: príprava a cesta musia byť celé minúty v rozsahu 0 až 1440.",
+        "session_no_trainer": "Termín {session} potrebuje aspoň jedného lektora.",
+        "trainer_not_assignee": "Všetci lektori v termíne {session} musia byť aktívnymi priradenými osobami workshopu.",
+        "stale": "Tento rozvrh sa zmenil inde. Znova načítajte pracovnú položku a skúste to znova."
+      },
+      "retry_failed": {
+        "generic": "Skúste to znova o chvíľu.",
+        "writeback_disabled": "Zápis do kalendára je v tejto inštancii vypnutý."
+      }
+    },
+    "plans": {
+      "delete": {
+        "title": "Odstrániť „{title}“?",
+        "content": "Plán sa odstráni a všetok čas, ktorý v ňom bol pre lektorov rezervovaný, sa uvoľní na rezerváciu pre ostatných. Termíny, ktoré z neho už boli naplánované, zostanú pri svojich pracovných položkách.",
+        "confirm": "Odstrániť plán",
+        "loading": "Odstraňuje sa"
+      },
+      "load_failed": "Uložené plány sa nepodarilo načítať.",
+      "load_more": "Načítať viac",
+      "options_count": "{count, plural, one{# možnosť} few{# možnosti} many{# možnosti} other{# možností}}"
+    },
+    "picker": {
+      "search_failed": "Pracovné položky workshopov sa nepodarilo načítať."
+    },
+    "create": {
+      "types_failed": "Typy workshopov sa nepodarilo načítať.",
+      "checklist": "Kontrolný zoznam",
+      "checklist_none": "Bez kontrolného zoznamu",
+      "checklist_default": "{name} (predvolený)",
+      "needs_trainer": "Najprv vyberte čas s lektorom. Nový workshop sa priradí lektorovi, ktorý ho povedie."
+    },
+    "templates": {
+      "name_required": "Zadajte názov šablóny."
+    },
+    "workshops_card": {
+      "admin_only": "Workshopy môžu zapnúť alebo vypnúť iba správcovia projektu."
+    },
+    "open_work_item": "Otvoriť {identifier}",
+    "retry": "Skúsiť znova"
   }
 }

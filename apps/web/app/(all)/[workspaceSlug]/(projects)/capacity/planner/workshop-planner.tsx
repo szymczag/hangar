@@ -533,6 +533,10 @@ export function WorkshopPlanner({
     }
   };
 
+  // The trainer the session being scheduled is for: the chosen slot's, else the held one's.
+  const scheduleTrainerId = scheduleTarget?.candidate?.trainerId ?? hold?.trainer_id;
+  const scheduleTrainerIds = scheduleTrainerId ? [scheduleTrainerId] : [];
+
   const dirty =
     savedSignature !== null
       ? planNeedsSaving
@@ -670,7 +674,13 @@ export function WorkshopPlanner({
             <DialogBody>
               <div className="space-y-4">
                 <WorkshopPicker workspaceSlug={workspaceSlug} value={issue} onChange={setIssue} disabled={busy} />
-                <CreateWorkshop workspaceSlug={workspaceSlug} title={title} disabled={busy} onCreated={setIssue} />
+                <CreateWorkshop
+                  workspaceSlug={workspaceSlug}
+                  title={title}
+                  trainerIds={scheduleTrainerIds}
+                  disabled={busy}
+                  onCreated={setIssue}
+                />
               </div>
             </DialogBody>
           </DialogMain>

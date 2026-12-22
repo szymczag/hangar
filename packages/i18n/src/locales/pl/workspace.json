@@ -389,5 +389,66 @@
       "title": "Brak przestrzeni roboczych",
       "description": "Tutaj pojawią się przestrzenie robocze utworzone w tej instancji."
     }
+  },
+  "workshop_planner": {
+    "sessions": {
+      "unsaved": "Niezapisane zmiany",
+      "empty_read_only": "Brak zaplanowanych sesji.",
+      "open_planner": "Otwórz planer warsztatów",
+      "remove_all": {
+        "title": "Usunąć wszystkie sesje?",
+        "content": "Wszystkie sesje zostaną odjęte od dostępności trenerów, a wysłane dla nich zaproszenia w kalendarzu szkoleń zostaną wycofane. Sam element pracy pozostanie.",
+        "confirm": "Usuń wszystkie",
+        "loading": "Usuwanie"
+      },
+      "save_failed": {
+        "generic": "Należy sprawdzić każdą sesję i upewnić się, że jej trenerzy są aktywnymi osobami przypisanymi do warsztatu.",
+        "same_trainer_twice": "Sesje {first} i {second} umieszczają tego samego trenera w dwóch miejscach jednocześnie.",
+        "double_booked": "Sesja {session} koliduje z istniejącą rezerwacją trenera {trainer}.",
+        "not_workshop": "Planować można tylko elementy pracy typu Warsztat.",
+        "no_trainer": "Najpierw należy przypisać do tego warsztatu co najmniej jednego trenera.",
+        "inactive_assignee": "Wszystkie osoby przypisane do tego warsztatu muszą być aktywnymi trenerami.",
+        "session_count": "Warsztat musi mieć od 1 do 50 sesji.",
+        "invalid_range": "Sesja {session} musi zaczynać się przed swoim końcem.",
+        "too_long": "Sesja {session} nie może trwać dłużej niż siedem dni.",
+        "invalid_buffer": "Sesja {session}: czas przygotowania i dojazdu musi być pełną liczbą minut od 0 do 1440.",
+        "session_no_trainer": "Sesja {session} wymaga co najmniej jednego trenera.",
+        "trainer_not_assignee": "Każdy trener w sesji {session} musi być aktywną osobą przypisaną do warsztatu.",
+        "stale": "Ten harmonogram został zmieniony w innym miejscu. Należy ponownie wczytać element pracy i spróbować jeszcze raz."
+      },
+      "retry_failed": {
+        "generic": "Należy spróbować ponownie za chwilę.",
+        "writeback_disabled": "Zapisywanie w kalendarzu jest wyłączone w tej instancji."
+      }
+    },
+    "plans": {
+      "delete": {
+        "title": "Usunąć „{title}”?",
+        "content": "Plan zostanie usunięty, a czas, który rezerwuje dla trenera, zostanie zwolniony do rezerwacji przez innych. Sesje już zaplanowane na jego podstawie pozostaną w swoich elementach pracy.",
+        "confirm": "Usuń plan",
+        "loading": "Usuwanie"
+      },
+      "load_failed": "Nie udało się wczytać zapisanych planów.",
+      "load_more": "Wczytaj więcej",
+      "options_count": "{count, plural, one{# opcja} few{# opcje} many{# opcji} other{# opcji}}"
+    },
+    "picker": {
+      "search_failed": "Nie udało się wczytać elementów pracy typu Warsztat."
+    },
+    "create": {
+      "types_failed": "Nie udało się wczytać typów warsztatów.",
+      "checklist": "Lista kontrolna",
+      "checklist_none": "Brak listy kontrolnej",
+      "checklist_default": "{name} (domyślna)",
+      "needs_trainer": "Najpierw należy wybrać termin z trenerem. Nowy warsztat jest przypisywany trenerowi, który go prowadzi."
+    },
+    "templates": {
+      "name_required": "Należy nadać szablonowi nazwę."
+    },
+    "workshops_card": {
+      "admin_only": "Tylko administratorzy projektu mogą włączać i wyłączać warsztaty."
+    },
+    "open_work_item": "Otwórz {identifier}",
+    "retry": "Ponów"
   }
 }

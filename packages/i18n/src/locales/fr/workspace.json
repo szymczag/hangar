@@ -389,5 +389,66 @@
       "title": "Aucun espace de travail pour le moment",
       "description": "Les espaces de travail créés sur cette instance s’affichent ici."
     }
+  },
+  "workshop_planner": {
+    "sessions": {
+      "unsaved": "Modifications non enregistrées",
+      "empty_read_only": "Aucune session planifiée.",
+      "open_planner": "Ouvrir le planificateur d’ateliers",
+      "remove_all": {
+        "title": "Supprimer toutes les sessions ?",
+        "content": "Toutes les sessions sont retirées de la capacité des formateurs, et les invitations du calendrier de formation envoyées pour elles sont retirées. L’élément de travail lui-même est conservé.",
+        "confirm": "Tout supprimer",
+        "loading": "Suppression en cours"
+      },
+      "save_failed": {
+        "generic": "Vérifiez chaque session et assurez-vous que ses formateurs sont des responsables actifs de l’atelier.",
+        "same_trainer_twice": "Les sessions {first} et {second} placent le même formateur à deux endroits en même temps.",
+        "double_booked": "La session {session} entre en conflit avec une réservation existante de {trainer}.",
+        "not_workshop": "Seuls les éléments de travail de type Atelier peuvent être planifiés.",
+        "no_trainer": "Affectez d’abord au moins un formateur à cet atelier.",
+        "inactive_assignee": "Tous les responsables de cet atelier doivent être des formateurs actifs.",
+        "session_count": "Un atelier doit comporter entre 1 et 50 sessions.",
+        "invalid_range": "La session {session} doit commencer avant de se terminer.",
+        "too_long": "La session {session} ne peut pas durer plus de sept jours.",
+        "invalid_buffer": "Session {session} : la préparation et le trajet doivent être des minutes entières comprises entre 0 et 1440.",
+        "session_no_trainer": "La session {session} nécessite au moins un formateur.",
+        "trainer_not_assignee": "Chaque formateur de la session {session} doit être un responsable actif de l’atelier.",
+        "stale": "Ce planning a été modifié ailleurs. Rechargez l’élément de travail et réessayez."
+      },
+      "retry_failed": {
+        "generic": "Réessayez dans un instant.",
+        "writeback_disabled": "La réécriture dans le calendrier est désactivée sur cette instance."
+      }
+    },
+    "plans": {
+      "delete": {
+        "title": "Supprimer « {title} » ?",
+        "content": "Le plan est supprimé, et le temps qu’il réserve pour un formateur est libéré pour d’autres réservations. Les sessions déjà planifiées à partir de ce plan restent sur leurs éléments de travail.",
+        "confirm": "Supprimer le plan",
+        "loading": "Suppression en cours"
+      },
+      "load_failed": "Impossible de charger les plans enregistrés.",
+      "load_more": "Charger plus",
+      "options_count": "{count, plural, one{# option} many{# options} other{# options}}"
+    },
+    "picker": {
+      "search_failed": "Impossible de charger les éléments de travail d’atelier."
+    },
+    "create": {
+      "types_failed": "Impossible de charger les types d’atelier.",
+      "checklist": "Liste de contrôle",
+      "checklist_none": "Aucune liste de contrôle",
+      "checklist_default": "{name} (par défaut)",
+      "needs_trainer": "Choisissez d’abord un créneau avec un formateur. Un nouvel atelier est affecté au formateur qui l’anime."
+    },
+    "templates": {
+      "name_required": "Donnez un nom au modèle."
+    },
+    "workshops_card": {
+      "admin_only": "Seuls les administrateurs du projet peuvent activer ou désactiver les ateliers."
+    },
+    "open_work_item": "Ouvrir {identifier}",
+    "retry": "Réessayer"
   }
 }

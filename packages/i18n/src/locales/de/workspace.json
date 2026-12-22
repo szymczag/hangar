@@ -389,5 +389,66 @@
       "title": "Noch keine Arbeitsbereiche",
       "description": "Auf dieser Instanz erstellte Arbeitsbereiche werden hier angezeigt."
     }
+  },
+  "workshop_planner": {
+    "sessions": {
+      "unsaved": "Nicht gespeicherte Änderungen",
+      "empty_read_only": "Keine Termine geplant.",
+      "open_planner": "Workshop-Planer öffnen",
+      "remove_all": {
+        "title": "Alle Termine entfernen?",
+        "content": "Alle Termine werden aus der Kapazität der Trainer entfernt, und die dafür versendeten Einladungen im Schulungskalender werden zurückgezogen. Das Arbeitselement selbst bleibt erhalten.",
+        "confirm": "Alle entfernen",
+        "loading": "Wird entfernt"
+      },
+      "save_failed": {
+        "generic": "Prüfen Sie alle Termine und stellen Sie sicher, dass deren Trainer aktive Zuständige des Workshops sind.",
+        "same_trainer_twice": "Die Termine {first} und {second} setzen denselben Trainer gleichzeitig an zwei Orten ein.",
+        "double_booked": "Termin {session} überschneidet sich mit einer bestehenden Buchung für {trainer}.",
+        "not_workshop": "Nur Arbeitselemente vom Typ Workshop können eingeplant werden.",
+        "no_trainer": "Weisen Sie diesem Workshop zuerst mindestens einen Trainer zu.",
+        "inactive_assignee": "Alle Zuständigen dieses Workshops müssen aktive Trainer sein.",
+        "session_count": "Ein Workshop benötigt zwischen 1 und 50 Termine.",
+        "invalid_range": "Bei Termin {session} muss der Beginn vor dem Ende liegen.",
+        "too_long": "Termin {session} darf nicht länger als sieben Tage dauern.",
+        "invalid_buffer": "Termin {session}: Vorbereitungs- und Reisezeit müssen ganze Minuten zwischen 0 und 1440 sein.",
+        "session_no_trainer": "Termin {session} benötigt mindestens einen Trainer.",
+        "trainer_not_assignee": "Alle Trainer in Termin {session} müssen aktive Zuständige des Workshops sein.",
+        "stale": "Dieser Zeitplan wurde an anderer Stelle geändert. Laden Sie das Arbeitselement neu und versuchen Sie es erneut."
+      },
+      "retry_failed": {
+        "generic": "Versuchen Sie es in Kürze erneut.",
+        "writeback_disabled": "Das Zurückschreiben in den Kalender ist auf dieser Instanz deaktiviert."
+      }
+    },
+    "plans": {
+      "delete": {
+        "title": "„{title}“ löschen?",
+        "content": "Der Plan wird gelöscht, und alle Zeiten, die er für einen Trainer reserviert, werden für andere Buchungen freigegeben. Bereits daraus eingeplante Termine bleiben an ihren Arbeitselementen.",
+        "confirm": "Plan löschen",
+        "loading": "Wird gelöscht"
+      },
+      "load_failed": "Gespeicherte Pläne konnten nicht geladen werden.",
+      "load_more": "Mehr laden",
+      "options_count": "{count, plural, one{# Option} other{# Optionen}}"
+    },
+    "picker": {
+      "search_failed": "Workshop-Arbeitselemente konnten nicht geladen werden."
+    },
+    "create": {
+      "types_failed": "Workshop-Typen konnten nicht geladen werden.",
+      "checklist": "Checkliste",
+      "checklist_none": "Keine Checkliste",
+      "checklist_default": "{name} (Standard)",
+      "needs_trainer": "Wählen Sie zuerst eine Zeit mit einem Trainer. Ein neuer Workshop wird dem Trainer zugewiesen, der ihn durchführt."
+    },
+    "templates": {
+      "name_required": "Geben Sie der Vorlage einen Namen."
+    },
+    "workshops_card": {
+      "admin_only": "Nur Projektadministratoren können Workshops aktivieren oder deaktivieren."
+    },
+    "open_work_item": "{identifier} öffnen",
+    "retry": "Erneut versuchen"
   }
 }

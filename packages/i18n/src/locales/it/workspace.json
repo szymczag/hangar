@@ -389,5 +389,66 @@
       "title": "Ancora nessuno spazio di lavoro",
       "description": "Gli spazi di lavoro creati su questa istanza vengono mostrati qui."
     }
+  },
+  "workshop_planner": {
+    "sessions": {
+      "unsaved": "Modifiche non salvate",
+      "empty_read_only": "Nessuna sessione pianificata.",
+      "open_planner": "Apri il pianificatore dei workshop",
+      "remove_all": {
+        "title": "Rimuovere tutte le sessioni?",
+        "content": "Tutte le sessioni vengono tolte dalla capacità dei formatori e gli inviti del calendario della formazione inviati per esse vengono ritirati. L'elemento di lavoro rimane.",
+        "confirm": "Rimuovi tutte",
+        "loading": "Rimozione in corso"
+      },
+      "save_failed": {
+        "generic": "Controlli ogni sessione e verifichi che i suoi formatori siano assegnatari attivi del workshop.",
+        "same_trainer_twice": "Le sessioni {first} e {second} collocano lo stesso formatore in due luoghi contemporaneamente.",
+        "double_booked": "La sessione {session} si sovrappone a una prenotazione esistente di {trainer}.",
+        "not_workshop": "Solo gli elementi di lavoro di tipo Workshop possono essere pianificati.",
+        "no_trainer": "Assegni prima almeno un formatore a questo workshop.",
+        "inactive_assignee": "Tutti gli assegnatari di questo workshop devono essere formatori attivi.",
+        "session_count": "Un workshop richiede da 1 a 50 sessioni.",
+        "invalid_range": "La sessione {session} deve iniziare prima di terminare.",
+        "too_long": "La sessione {session} non può durare più di sette giorni.",
+        "invalid_buffer": "Sessione {session}: preparazione e spostamento devono essere minuti interi da 0 a 1440.",
+        "session_no_trainer": "La sessione {session} richiede almeno un formatore.",
+        "trainer_not_assignee": "Ogni formatore della sessione {session} deve essere un assegnatario attivo del workshop.",
+        "stale": "Questa pianificazione è stata modificata altrove. Ricarichi l'elemento di lavoro e riprovi."
+      },
+      "retry_failed": {
+        "generic": "Riprovi tra un momento.",
+        "writeback_disabled": "La scrittura nel calendario è disattivata su questa istanza."
+      }
+    },
+    "plans": {
+      "delete": {
+        "title": "Eliminare «{title}»?",
+        "content": "Il piano viene eliminato e il tempo che riserva per un formatore torna disponibile per altre prenotazioni. Le sessioni già pianificate a partire da esso restano sui rispettivi elementi di lavoro.",
+        "confirm": "Elimina piano",
+        "loading": "Eliminazione in corso"
+      },
+      "load_failed": "Impossibile caricare i piani salvati.",
+      "load_more": "Carica altro",
+      "options_count": "{count, plural, one{# opzione} many{# opzioni} other{# opzioni}}"
+    },
+    "picker": {
+      "search_failed": "Impossibile caricare gli elementi di lavoro dei workshop."
+    },
+    "create": {
+      "types_failed": "Impossibile caricare i tipi di workshop.",
+      "checklist": "Lista di controllo",
+      "checklist_none": "Nessuna lista di controllo",
+      "checklist_default": "{name} (predefinita)",
+      "needs_trainer": "Scelga prima un orario con un formatore. Un nuovo workshop viene assegnato al formatore che lo tiene."
+    },
+    "templates": {
+      "name_required": "Assegni un nome al modello."
+    },
+    "workshops_card": {
+      "admin_only": "Solo gli amministratori del progetto possono attivare o disattivare i workshop."
+    },
+    "open_work_item": "Apri {identifier}",
+    "retry": "Riprova"
   }
 }

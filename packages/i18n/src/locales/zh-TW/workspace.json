@@ -389,5 +389,66 @@
       "title": "尚無工作區",
       "description": "在此執行個體上建立的工作區會顯示在這裡。"
     }
+  },
+  "workshop_planner": {
+    "sessions": {
+      "unsaved": "有未儲存的變更",
+      "empty_read_only": "尚未安排任何場次。",
+      "open_planner": "開啟工作坊規劃工具",
+      "remove_all": {
+        "title": "要移除所有場次嗎？",
+        "content": "所有場次都會從講師的可用時間中移除，為這些場次寄出的培訓日曆邀請也會撤回。工作事項本身會保留。",
+        "confirm": "全部移除",
+        "loading": "正在移除"
+      },
+      "save_failed": {
+        "generic": "請檢查每個場次，並確認其講師皆為此工作坊啟用中的指派對象。",
+        "same_trainer_twice": "場次 {first} 與 {second} 讓同一位講師同時出現在兩個地方。",
+        "double_booked": "場次 {session} 與 {trainer} 已預訂的行程衝突。",
+        "not_workshop": "只有工作坊工作事項可以排程。",
+        "no_trainer": "請先為此工作坊指派至少一位講師。",
+        "inactive_assignee": "此工作坊的所有指派對象都必須是啟用中的講師。",
+        "session_count": "工作坊需要 1 到 50 個場次。",
+        "invalid_range": "場次 {session} 的開始時間必須早於結束時間。",
+        "too_long": "場次 {session} 的長度不能超過七天。",
+        "invalid_buffer": "場次 {session}：準備與交通時間必須是 0 到 1440 之間的整數分鐘。",
+        "session_no_trainer": "場次 {session} 至少需要一位講師。",
+        "trainer_not_assignee": "場次 {session} 中的每位講師都必須是此工作坊啟用中的指派對象。",
+        "stale": "此排程已在其他地方變更。請重新載入工作事項後再試一次。"
+      },
+      "retry_failed": {
+        "generic": "請稍後再試一次。",
+        "writeback_disabled": "此執行個體已關閉日曆回寫功能。"
+      }
+    },
+    "plans": {
+      "delete": {
+        "title": "要刪除「{title}」嗎？",
+        "content": "此方案將被刪除，其為講師保留的時間都會釋出，供其他人預約。已依此方案排定的場次仍會保留在各自的工作事項中。",
+        "confirm": "刪除方案",
+        "loading": "正在刪除"
+      },
+      "load_failed": "無法載入已儲存的方案。",
+      "load_more": "載入更多",
+      "options_count": "{count, plural, one{# 個選項} other{# 個選項}}"
+    },
+    "picker": {
+      "search_failed": "無法載入工作坊工作事項。"
+    },
+    "create": {
+      "types_failed": "無法載入工作坊類型。",
+      "checklist": "檢查清單",
+      "checklist_none": "無檢查清單",
+      "checklist_default": "{name}（預設）",
+      "needs_trainer": "請先選擇有講師可授課的時段。新的工作坊會指派給負責授課的講師。"
+    },
+    "templates": {
+      "name_required": "請為範本命名。"
+    },
+    "workshops_card": {
+      "admin_only": "只有專案管理員可以開啟或關閉工作坊。"
+    },
+    "open_work_item": "開啟 {identifier}",
+    "retry": "重試"
   }
 }

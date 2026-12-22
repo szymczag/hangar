@@ -439,7 +439,8 @@
       "types_failed": "Workshop types could not be loaded.",
       "checklist": "Checklist",
       "checklist_none": "No checklist",
-      "checklist_default": "{name} (default)"
+      "checklist_default": "{name} (default)",
+      "needs_trainer": "Choose a time with a trainer first. A new Workshop is assigned to the trainer who delivers it."
     },
     "templates": {
       "name_required": "Give the template a name."

@@ -389,5 +389,66 @@
       "title": "Belum ada ruang kerja",
       "description": "Ruang kerja yang dibuat di instans ini akan muncul di sini."
     }
+  },
+  "workshop_planner": {
+    "sessions": {
+      "unsaved": "Perubahan belum disimpan",
+      "empty_read_only": "Tidak ada sesi yang dijadwalkan.",
+      "open_planner": "Buka perencana workshop",
+      "remove_all": {
+        "title": "Hapus semua sesi?",
+        "content": "Semua sesi dilepas dari kapasitas pelatih, dan undangan kalender pelatihan yang dikirim untuk sesi tersebut ditarik. Item kerja itu sendiri tetap ada.",
+        "confirm": "Hapus semua",
+        "loading": "Menghapus"
+      },
+      "save_failed": {
+        "generic": "Periksa setiap sesi dan pastikan pelatihnya adalah penerima tugas aktif workshop ini.",
+        "same_trainer_twice": "Sesi {first} dan {second} menempatkan pelatih yang sama di dua tempat sekaligus.",
+        "double_booked": "Sesi {session} bertabrakan dengan jadwal yang sudah dipesan untuk {trainer}.",
+        "not_workshop": "Hanya item kerja workshop yang dapat dijadwalkan.",
+        "no_trainer": "Tugaskan setidaknya satu pelatih ke workshop ini terlebih dahulu.",
+        "inactive_assignee": "Setiap penerima tugas workshop ini harus merupakan pelatih aktif.",
+        "session_count": "Workshop memerlukan 1 hingga 50 sesi.",
+        "invalid_range": "Waktu mulai sesi {session} harus sebelum waktu selesainya.",
+        "too_long": "Sesi {session} tidak boleh lebih dari tujuh hari.",
+        "invalid_buffer": "Sesi {session}: persiapan dan perjalanan harus berupa menit bulat dari 0 hingga 1440.",
+        "session_no_trainer": "Sesi {session} memerlukan setidaknya satu pelatih.",
+        "trainer_not_assignee": "Setiap pelatih di sesi {session} harus merupakan penerima tugas aktif workshop ini.",
+        "stale": "Jadwal ini telah diubah di tempat lain. Muat ulang item kerja dan coba lagi."
+      },
+      "retry_failed": {
+        "generic": "Coba lagi sebentar lagi.",
+        "writeback_disabled": "Penulisan ke kalender dinonaktifkan di instans ini."
+      }
+    },
+    "plans": {
+      "delete": {
+        "title": "Hapus \"{title}\"?",
+        "content": "Rencana akan dihapus, dan waktu yang ditahannya untuk pelatih akan dilepas agar dapat dipesan oleh orang lain. Sesi yang sudah dijadwalkan dari rencana ini tetap berada di item kerjanya.",
+        "confirm": "Hapus rencana",
+        "loading": "Menghapus"
+      },
+      "load_failed": "Rencana tersimpan tidak dapat dimuat.",
+      "load_more": "Muat lebih banyak",
+      "options_count": "{count, plural, one{# opsi} other{# opsi}}"
+    },
+    "picker": {
+      "search_failed": "Item kerja workshop tidak dapat dimuat."
+    },
+    "create": {
+      "types_failed": "Jenis workshop tidak dapat dimuat.",
+      "checklist": "Daftar periksa",
+      "checklist_none": "Tanpa daftar periksa",
+      "checklist_default": "{name} (bawaan)",
+      "needs_trainer": "Pilih waktu dengan pelatih terlebih dahulu. Workshop baru ditugaskan kepada pelatih yang membawakannya."
+    },
+    "templates": {
+      "name_required": "Beri nama templat."
+    },
+    "workshops_card": {
+      "admin_only": "Hanya administrator proyek yang dapat mengaktifkan atau menonaktifkan workshop."
+    },
+    "open_work_item": "Buka {identifier}",
+    "retry": "Coba lagi"
   }
 }

@@ -389,5 +389,66 @@
       "title": "Ainda não há espaços de trabalho",
       "description": "Os espaços de trabalho criados nesta instância aparecem aqui."
     }
+  },
+  "workshop_planner": {
+    "sessions": {
+      "unsaved": "Alterações não salvas",
+      "empty_read_only": "Nenhuma sessão agendada.",
+      "open_planner": "Abrir o planejador de workshops",
+      "remove_all": {
+        "title": "Remover todas as sessões?",
+        "content": "Todas as sessões saem da capacidade dos instrutores, e os convites do calendário de treinamentos enviados para elas são retirados. O item de trabalho em si permanece.",
+        "confirm": "Remover todas",
+        "loading": "Removendo"
+      },
+      "save_failed": {
+        "generic": "Verifique cada sessão e confirme que seus instrutores são responsáveis ativos do workshop.",
+        "same_trainer_twice": "As sessões {first} e {second} colocam o mesmo instrutor em dois lugares ao mesmo tempo.",
+        "double_booked": "A sessão {session} conflita com algo já reservado para {trainer}.",
+        "not_workshop": "Somente itens de trabalho do tipo Workshop podem ser agendados.",
+        "no_trainer": "Atribua primeiro pelo menos um instrutor a este workshop.",
+        "inactive_assignee": "Todos os responsáveis deste workshop devem ser instrutores ativos.",
+        "session_count": "Um workshop precisa ter entre 1 e 50 sessões.",
+        "invalid_range": "A sessão {session} precisa começar antes de terminar.",
+        "too_long": "A sessão {session} não pode durar mais de sete dias.",
+        "invalid_buffer": "Sessão {session}: preparação e deslocamento devem ser minutos inteiros de 0 a 1440.",
+        "session_no_trainer": "A sessão {session} precisa de pelo menos um instrutor.",
+        "trainer_not_assignee": "Todos os instrutores da sessão {session} devem ser responsáveis ativos do workshop.",
+        "stale": "Este cronograma foi alterado em outro lugar. Recarregue o item de trabalho e tente novamente."
+      },
+      "retry_failed": {
+        "generic": "Tente novamente em instantes.",
+        "writeback_disabled": "A gravação no calendário está desativada nesta instância."
+      }
+    },
+    "plans": {
+      "delete": {
+        "title": "Excluir \"{title}\"?",
+        "content": "O plano é excluído, e todo o tempo que ele reserva para um instrutor fica livre para outras reservas. As sessões já agendadas a partir dele permanecem em seus itens de trabalho.",
+        "confirm": "Excluir plano",
+        "loading": "Excluindo"
+      },
+      "load_failed": "Não foi possível carregar os planos salvos.",
+      "load_more": "Carregar mais",
+      "options_count": "{count, plural, one{# opção} many{# opções} other{# opções}}"
+    },
+    "picker": {
+      "search_failed": "Não foi possível carregar os itens de trabalho de workshop."
+    },
+    "create": {
+      "types_failed": "Não foi possível carregar os tipos de workshop.",
+      "checklist": "Lista de verificação",
+      "checklist_none": "Nenhuma lista de verificação",
+      "checklist_default": "{name} (padrão)",
+      "needs_trainer": "Escolha primeiro um horário com um instrutor. Um novo workshop é atribuído ao instrutor que o ministra."
+    },
+    "templates": {
+      "name_required": "Dê um nome ao modelo."
+    },
+    "workshops_card": {
+      "admin_only": "Somente administradores do projeto podem ativar ou desativar workshops."
+    },
+    "open_work_item": "Abrir {identifier}",
+    "retry": "Tentar novamente"
   }
 }

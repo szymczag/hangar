@@ -96,11 +96,17 @@ function ChecklistChoice({
 export const CreateWorkshop = observer(function CreateWorkshop({
   workspaceSlug,
   title,
+  trainerIds,
   disabled,
   onCreated,
 }: {
   workspaceSlug: string;
   title: string;
+  /**
+   * Who delivers the session being scheduled. A Workshop is refused without an
+   * active trainer among its assignees, so they are its first assignees.
+   */
+  trainerIds: string[];
   disabled: boolean;
   onCreated: (issue: TPlanIssue) => void;
 }) {
@@ -160,9 +166,12 @@ export const CreateWorkshop = observer(function CreateWorkshop({
         size="sm"
         stretch="auto"
         label="Create workshop"
-        disabled={disabled || !workshop}
+        disabled={disabled || !workshop || trainerIds.length === 0}
         onClick={() => setOpen(true)}
       />
+      {trainerIds.length === 0 && (
+        <p className="text-body-xs-regular text-secondary">{t("workshop_planner.create.needs_trainer")}</p>
+      )}
       {error && (
         <div role="alert" className="flex flex-wrap items-center gap-2">
           <p className="text-body-xs-regular text-danger-primary">{t("workshop_planner.create.types_failed")}</p>
@@ -190,7 +199,7 @@ export const CreateWorkshop = observer(function CreateWorkshop({
           isProjectSelectionDisabled
           allowedProjectIds={[projectId]}
           modalTitle="Create workshop"
-          data={{ name: title, project_id: projectId, type_id: workshop.id }}
+          data={{ name: title, project_id: projectId, type_id: workshop.id, assignee_ids: trainerIds }}
           onSubmit={async (issue) => {
             await applyChosenChecklist(workspaceSlug, projectId, issue.id, chosenTemplate);
             onCreated({
