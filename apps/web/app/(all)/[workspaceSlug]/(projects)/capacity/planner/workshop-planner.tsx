@@ -1029,7 +1029,7 @@ export function WorkshopPlanner({
                           date: dateTimeLabel(search.result.searchedUntil.toISOString(), undefined, timeZone),
                         })}
                       </p>
-                      <p className="mt-1">{noWorkshopFitReason(search.result.availability, spec, formatMinutes)}</p>
+                      <p className="mt-1">{noWorkshopFitReason(search.result.availability, spec, formatMinutes, t)}</p>
                     </div>
                   )}
                 </div>
@@ -1146,7 +1146,7 @@ export function WorkshopPlanner({
                       {t("workshop_planner.plan.no_match_title")}
                     </h3>
                     <p className="mt-1 text-body-xs-regular text-secondary">
-                      {noWorkshopFitReason(availability, spec, formatMinutes)}
+                      {noWorkshopFitReason(availability, spec, formatMinutes, t)}
                     </p>
                   </div>
                 </div>

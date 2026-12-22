@@ -1031,6 +1031,15 @@
       "schedule": "Atölyeyi planla",
       "card_hint": "Bu zamanı geçici olarak ayırın veya bir Atölye oturumunu onaylayın.",
       "no_match_title": "Bu hafta eşleşen zaman yok"
+    },
+    "no_fit": {
+      "no_trainers": "Uygun zamanları görmek için en az bir eğitmen seçin.",
+      "short_duration": "En az 15 dakikalık bir atölye süresi girin.",
+      "no_calendar": "Seçilen eğitmenlerin hiçbirinin Hangar'ın okuyabileceği bir takvimi yok, bu nedenle sunulabilecek bir uygunluk yok. Onlardan kendi kapasite sayfalarında Google'ı bağlamalarını isteyin veya bunu zaten yapmış birini seçin.",
+      "unavailable": "Seçilen eğitmenler artık uygun değil. Etkin bir eğitmen seçin.",
+      "no_hours": "Bu aralıkta boş rezervasyon saati kalmadı. Eğitmenlerin rezervasyon saatlerini ve takvim engellerini kontrol edin veya daha ileri tarihlere bakın.",
+      "too_short": "Bu plan, hazırlık ve yolculuk dahil kesintisiz {required} gerektirir. En uzun boşluk: {longest}. Süreyi veya ek süreleri ayarlayın ya da daha ileri tarihlere bakın.",
+      "window": "Günün o yarısına sığan bir atölye başlangıcı yok. \"Herhangi bir zaman\" seçeneğini deneyin veya daha ileri tarihlere bakın."
     }
   }
 }

@@ -1031,6 +1031,15 @@
       "schedule": "Naplánovat workshop",
       "card_hint": "Rezervujte tento čas dočasně, nebo potvrďte termín workshopu.",
       "no_match_title": "Tento týden žádný vyhovující čas"
+    },
+    "no_fit": {
+      "no_trainers": "Vyberte alespoň jednoho lektora, abyste viděli dostupné časy.",
+      "short_duration": "Zadejte délku workshopu alespoň 15 minut.",
+      "no_calendar": "Žádný z vybraných lektorů nemá kalendář, který by Hangar mohl číst, takže nelze nabídnout žádnou dostupnost. Požádejte je, aby si na své stránce kapacity připojili Google, nebo vyberte někoho, kdo to již udělal.",
+      "unavailable": "Vybraní lektoři již nejsou k dispozici. Vyberte aktivního lektora.",
+      "no_hours": "V tomto rozsahu nezbývají žádné volné hodiny pro rezervaci. Zkontrolujte hodiny, kdy lze lektory rezervovat, a blokace v jejich kalendářích, nebo hledejte dál v budoucnu.",
+      "too_short": "Tento plán potřebuje {required} bez přerušení, včetně přípravy a cesty. Nejdelší volný úsek trvá {longest}. Upravte délku nebo časové rezervy, nebo hledejte dál v budoucnu.",
+      "window": "Do této poloviny dne se nevejde žádný začátek workshopu. Zkuste „Kdykoli“ nebo hledejte dál v budoucnu."
     }
   }
 }

@@ -1031,6 +1031,15 @@
       "schedule": "Jadwalkan workshop",
       "card_hint": "Pesan waktu ini untuk sementara, atau konfirmasi sesi workshop.",
       "no_match_title": "Tidak ada waktu yang cocok minggu ini"
+    },
+    "no_fit": {
+      "no_trainers": "Pilih setidaknya satu pelatih untuk melihat waktu yang tersedia.",
+      "short_duration": "Masukkan durasi workshop minimal 15 menit.",
+      "no_calendar": "Tidak ada pelatih terpilih yang memiliki kalender yang dapat dibaca Hangar, sehingga tidak ada ketersediaan yang dapat ditawarkan. Minta mereka menghubungkan Google di halaman kapasitas mereka sendiri, atau pilih orang yang sudah melakukannya.",
+      "unavailable": "Pelatih yang dipilih tidak lagi tersedia. Pilih pelatih yang aktif.",
+      "no_hours": "Tidak ada jam pemesanan kosong yang tersisa dalam rentang ini. Periksa jam pemesanan dan blokir kalender para pelatih, atau cari lebih jauh ke depan.",
+      "too_short": "Rencana ini memerlukan {required} tanpa terputus, termasuk persiapan dan perjalanan. Slot kosong terpanjang adalah {longest}. Sesuaikan durasi atau jeda, atau cari lebih jauh ke depan.",
+      "window": "Tidak ada waktu mulai workshop yang cocok di paruh hari tersebut. Coba \"Kapan saja\" atau cari lebih jauh ke depan."
     }
   }
 }

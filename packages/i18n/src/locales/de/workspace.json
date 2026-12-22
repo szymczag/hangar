@@ -1031,6 +1031,15 @@
       "schedule": "Workshop planen",
       "card_hint": "Diese Zeit vorläufig reservieren oder einen Workshop-Termin bestätigen.",
       "no_match_title": "Keine passende Zeit in dieser Woche"
+    },
+    "no_fit": {
+      "no_trainers": "Wählen Sie mindestens einen Trainer aus, um verfügbare Zeiten zu sehen.",
+      "short_duration": "Geben Sie eine Workshop-Dauer von mindestens 15 Minuten ein.",
+      "no_calendar": "Keiner der ausgewählten Trainer hat einen Kalender, den Hangar lesen kann, daher kann keine Verfügbarkeit angeboten werden. Bitten Sie sie, Google auf ihrer eigenen Kapazitätsseite zu verbinden, oder wählen Sie jemanden aus, der das bereits getan hat.",
+      "unavailable": "Die ausgewählten Trainer sind nicht mehr verfügbar. Wählen Sie einen aktiven Trainer aus.",
+      "no_hours": "In diesem Zeitraum sind keine freien buchbaren Stunden mehr vorhanden. Prüfen Sie die buchbaren Stunden und Kalenderblockierungen der Trainer, oder suchen Sie weiter in der Zukunft.",
+      "too_short": "Dieser Plan benötigt {required} ohne Unterbrechung, einschließlich Vorbereitung und Reise. Der längste freie Zeitraum beträgt {longest}. Passen Sie die Dauer oder die Puffer an, oder suchen Sie weiter in der Zukunft.",
+      "window": "In diese Tageshälfte passt kein Workshop-Beginn. Versuchen Sie „Beliebige Zeit“, oder suchen Sie weiter in der Zukunft."
     }
   }
 }

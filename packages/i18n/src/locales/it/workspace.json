@@ -1031,6 +1031,15 @@
       "schedule": "Pianifica il workshop",
       "card_hint": "Riservi temporaneamente questo orario o confermi una sessione del workshop.",
       "no_match_title": "Nessun orario corrispondente questa settimana"
+    },
+    "no_fit": {
+      "no_trainers": "Selezioni almeno un formatore per vedere gli orari disponibili.",
+      "short_duration": "Inserisca una durata del workshop di almeno 15 minuti.",
+      "no_calendar": "Nessuno dei formatori selezionati ha un calendario leggibile da Hangar, quindi non c’è disponibilità da offrire. Chieda loro di collegare Google dalla propria pagina della capacità, oppure selezioni qualcuno che l’ha già fatto.",
+      "unavailable": "I formatori selezionati non sono più disponibili. Scelga un formatore attivo.",
+      "no_hours": "In questo intervallo non restano ore prenotabili libere. Controlli le ore prenotabili dei formatori e i blocchi nei loro calendari, oppure cerchi più avanti.",
+      "too_short": "Questo piano richiede {required} senza interruzioni, preparazione e viaggio inclusi. La fascia libera più lunga è di {longest}. Modifichi la durata o i margini, oppure cerchi più avanti.",
+      "window": "Nessun inizio di workshop rientra in quella metà della giornata. Provi «Qualsiasi ora» oppure cerchi più avanti."
     }
   }
 }

@@ -1031,6 +1031,15 @@
       "schedule": "Programați workshopul",
       "card_hint": "Rezervați temporar acest interval sau confirmați o sesiune de workshop.",
       "no_match_title": "Niciun interval potrivit în această săptămână"
+    },
+    "no_fit": {
+      "no_trainers": "Selectați cel puțin un formator pentru a vedea intervalele disponibile.",
+      "short_duration": "Introduceți o durată a workshopului de cel puțin 15 minute.",
+      "no_calendar": "Niciunul dintre formatorii selectați nu are un calendar pe care Hangar îl poate citi, deci nu există disponibilitate de oferit. Rugați-i să conecteze Google din propria pagină de capacitate sau selectați pe cineva care a făcut deja acest lucru.",
+      "unavailable": "Formatorii selectați nu mai sunt disponibili. Alegeți un formator activ.",
+      "no_hours": "Nu mai există ore de rezervare libere în acest interval. Verificați orele de rezervare ale formatorilor și blocările din calendarele lor sau căutați mai departe în timp.",
+      "too_short": "Acest plan necesită {required} fără întrerupere, inclusiv pregătirea și deplasarea. Cel mai lung interval liber este de {longest}. Ajustați durata sau intervalele suplimentare ori căutați mai departe în timp.",
+      "window": "Niciun început de workshop nu se încadrează în acea jumătate a zilei. Încercați „Oricând” sau căutați mai departe în timp."
     }
   }
 }

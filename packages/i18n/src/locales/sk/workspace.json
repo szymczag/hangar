@@ -1031,6 +1031,15 @@
       "schedule": "Naplánovať workshop",
       "card_hint": "Dočasne rezervujte tento čas alebo potvrďte termín Workshopu.",
       "no_match_title": "Tento týždeň nie je žiadny vyhovujúci čas"
+    },
+    "no_fit": {
+      "no_trainers": "Vyberte aspoň jedného lektora, aby ste videli dostupné časy.",
+      "short_duration": "Zadajte trvanie workshopu aspoň 15 minút.",
+      "no_calendar": "Žiadny z vybraných lektorov nemá kalendár, ktorý by Hangar mohol čítať, preto nie je možné ponúknuť žiadnu dostupnosť. Požiadajte ich, aby si na stránke svojej kapacity pripojili Google, alebo vyberte niekoho, kto to už urobil.",
+      "unavailable": "Vybraní lektori už nie sú k dispozícii. Vyberte aktívneho lektora.",
+      "no_hours": "V tomto rozsahu nezostali žiadne voľné rezervačné hodiny. Skontrolujte rezervačné hodiny lektorov a blokovania v ich kalendároch alebo hľadajte ďalej v budúcnosti.",
+      "too_short": "Tento plán potrebuje {required} bez prerušenia vrátane prípravy a cesty. Najdlhšie voľné okno trvá {longest}. Upravte trvanie alebo časové rezervy, alebo hľadajte ďalej v budúcnosti.",
+      "window": "Do tejto polovice dňa sa nezmestí žiadny začiatok workshopu. Skúste „Kedykoľvek“ alebo hľadajte ďalej v budúcnosti."
     }
   }
 }

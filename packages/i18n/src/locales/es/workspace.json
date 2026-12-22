@@ -1031,6 +1031,15 @@
       "schedule": "Programar taller",
       "card_hint": "Reserve este horario temporalmente o confirme una sesión de taller.",
       "no_match_title": "No hay horarios coincidentes esta semana"
+    },
+    "no_fit": {
+      "no_trainers": "Seleccione al menos un formador para ver los horarios disponibles.",
+      "short_duration": "Introduzca una duración del taller de al menos 15 minutos.",
+      "no_calendar": "Ninguno de los formadores seleccionados tiene un calendario que Hangar pueda leer, por lo que no hay disponibilidad que ofrecer. Pídales que conecten Google en su propia página de capacidad o seleccione a alguien que ya lo haya hecho.",
+      "unavailable": "Los formadores seleccionados ya no están disponibles. Elija un formador activo.",
+      "no_hours": "No quedan horas reservables libres en este intervalo. Revise el horario reservable de los formadores y los bloqueos de sus calendarios, o busque más adelante.",
+      "too_short": "Este plan necesita {required} sin interrupción, incluidos la preparación y el desplazamiento. El hueco libre más largo es de {longest}. Ajuste la duración o los márgenes, o busque más adelante.",
+      "window": "Ningún inicio de taller cabe en esa mitad del día. Pruebe «Cualquier hora» o busque más adelante."
     }
   }
 }

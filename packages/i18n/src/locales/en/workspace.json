@@ -1031,6 +1031,15 @@
       "schedule": "Schedule workshop",
       "card_hint": "Reserve this time temporarily, or confirm a Workshop session.",
       "no_match_title": "No matching time this week"
+    },
+    "no_fit": {
+      "no_trainers": "Select at least one trainer to see available times.",
+      "short_duration": "Enter a workshop duration of at least 15 minutes.",
+      "no_calendar": "No selected trainer has a calendar Hangar can read, so there is no availability to offer. Ask them to connect Google on their own capacity page, or select someone who already has.",
+      "unavailable": "The selected trainers are no longer available. Choose an active trainer.",
+      "no_hours": "No free booking hours remain in this range. Check the trainers’ booking hours and calendar blocks, or look further ahead.",
+      "too_short": "This plan needs {required} without a break, including preparation and travel. The longest free opening is {longest}. Adjust the duration or buffers, or look further ahead.",
+      "window": "No workshop starts fit that half of the day. Try Any time or look further ahead."
     }
   }
 }

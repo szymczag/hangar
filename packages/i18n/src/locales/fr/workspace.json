@@ -1031,6 +1031,15 @@
       "schedule": "Planifier l’atelier",
       "card_hint": "Réservez temporairement ce créneau, ou confirmez une session d’atelier.",
       "no_match_title": "Aucun créneau correspondant cette semaine"
+    },
+    "no_fit": {
+      "no_trainers": "Sélectionnez au moins un formateur pour voir les créneaux disponibles.",
+      "short_duration": "Saisissez une durée d’atelier d’au moins 15 minutes.",
+      "no_calendar": "Aucun des formateurs sélectionnés n’a de calendrier lisible par Hangar ; il n’y a donc aucune disponibilité à proposer. Demandez-leur de connecter Google sur leur propre page de capacité, ou sélectionnez quelqu’un qui l’a déjà fait.",
+      "unavailable": "Les formateurs sélectionnés ne sont plus disponibles. Choisissez un formateur actif.",
+      "no_hours": "Il ne reste aucune heure réservable libre sur cette période. Vérifiez les heures réservables des formateurs et les blocages de leurs calendriers, ou cherchez plus loin dans le temps.",
+      "too_short": "Ce plan nécessite {required} sans interruption, préparation et trajet compris. Le plus long créneau libre est de {longest}. Ajustez la durée ou les marges, ou cherchez plus loin dans le temps.",
+      "window": "Aucun début d’atelier ne tient dans cette moitié de la journée. Essayez « N’importe quand » ou cherchez plus loin dans le temps."
     }
   }
 }

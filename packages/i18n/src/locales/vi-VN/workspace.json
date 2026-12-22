@@ -1031,6 +1031,15 @@
       "schedule": "Lên lịch workshop",
       "card_hint": "Giữ chỗ tạm thời thời gian này, hoặc xác nhận một buổi Workshop.",
       "no_match_title": "Không có thời gian phù hợp trong tuần này"
+    },
+    "no_fit": {
+      "no_trainers": "Hãy chọn ít nhất một giảng viên để xem các thời gian còn trống.",
+      "short_duration": "Hãy nhập thời lượng workshop tối thiểu 15 phút.",
+      "no_calendar": "Không giảng viên nào được chọn có lịch mà Hangar có thể đọc, nên không có thời gian rảnh nào để đề xuất. Hãy nhờ họ kết nối Google trên trang quỹ thời gian của chính họ, hoặc chọn người đã kết nối.",
+      "unavailable": "Các giảng viên được chọn không còn khả dụng. Hãy chọn một giảng viên đang hoạt động.",
+      "no_hours": "Không còn giờ nhận đặt lịch trống nào trong khoảng này. Hãy kiểm tra giờ nhận đặt lịch và các khoảng bị chặn trên lịch của giảng viên, hoặc tìm xa hơn về sau.",
+      "too_short": "Kế hoạch này cần {required} liên tục, bao gồm cả chuẩn bị và di chuyển. Khoảng trống dài nhất là {longest}. Hãy điều chỉnh thời lượng hoặc khoảng đệm, hoặc tìm xa hơn về sau.",
+      "window": "Không có thời điểm bắt đầu workshop nào phù hợp trong nửa ngày đó. Hãy thử \"Bất kỳ lúc nào\" hoặc tìm xa hơn về sau."
     }
   }
 }

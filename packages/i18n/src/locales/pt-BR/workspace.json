@@ -1031,6 +1031,15 @@
       "schedule": "Agendar workshop",
       "card_hint": "Reserve este horário temporariamente ou confirme uma sessão de Workshop.",
       "no_match_title": "Nenhum horário correspondente nesta semana"
+    },
+    "no_fit": {
+      "no_trainers": "Selecione pelo menos um instrutor para ver os horários disponíveis.",
+      "short_duration": "Informe uma duração de workshop de pelo menos 15 minutos.",
+      "no_calendar": "Nenhum instrutor selecionado tem um calendário que o Hangar possa ler, então não há disponibilidade para oferecer. Peça que conectem o Google na própria página de capacidade ou selecione alguém que já tenha feito isso.",
+      "unavailable": "Os instrutores selecionados não estão mais disponíveis. Escolha um instrutor ativo.",
+      "no_hours": "Não restam horas livres no horário de reservas neste intervalo. Verifique o horário de reservas e os bloqueios de calendário dos instrutores ou procure mais adiante.",
+      "too_short": "Este plano precisa de {required} sem interrupção, incluindo preparação e deslocamento. A janela livre mais longa é de {longest}. Ajuste a duração ou os intervalos, ou procure mais adiante.",
+      "window": "Nenhum início de workshop cabe nessa metade do dia. Experimente \"Qualquer horário\" ou procure mais adiante."
     }
   }
 }

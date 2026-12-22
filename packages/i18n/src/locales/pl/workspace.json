@@ -1031,6 +1031,15 @@
       "schedule": "Zaplanuj warsztat",
       "card_hint": "Można tymczasowo zarezerwować ten termin lub potwierdzić sesję warsztatu.",
       "no_match_title": "Brak pasujących terminów w tym tygodniu"
+    },
+    "no_fit": {
+      "no_trainers": "Należy wybrać co najmniej jednego trenera, aby zobaczyć dostępne terminy.",
+      "short_duration": "Należy podać czas trwania warsztatu wynoszący co najmniej 15 minut.",
+      "no_calendar": "Żaden z wybranych trenerów nie ma kalendarza, który Hangar może odczytać, więc nie ma dostępności do zaproponowania. Należy poprosić ich o podłączenie Google na własnej stronie dostępności lub wybrać kogoś, kto już to zrobił.",
+      "unavailable": "Wybrani trenerzy nie są już dostępni. Należy wybrać aktywnego trenera.",
+      "no_hours": "W tym zakresie nie pozostały żadne wolne godziny rezerwacji. Należy sprawdzić godziny rezerwacji trenerów i blokady w ich kalendarzach lub poszukać w dalszym terminie.",
+      "too_short": "Ten plan wymaga {required} bez przerwy, łącznie z przygotowaniem i dojazdem. Najdłuższe wolne okno trwa {longest}. Należy dostosować czas trwania lub bufory albo poszukać w dalszym terminie.",
+      "window": "Żaden początek warsztatu nie mieści się w tej połowie dnia. Należy wybrać „Dowolna pora” lub poszukać w dalszym terminie."
     }
   }
 }
