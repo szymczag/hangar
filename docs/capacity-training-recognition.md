@@ -324,13 +324,30 @@ and removing the schedule. The last two collect the departing sessions _before_
 deleting them, because afterwards there is nothing left to enumerate and the
 invitations they sent outlive them.
 
-Those three are not the guarantee, though. Deleting the work item cascades into
-the schedule and its sessions without passing through any of them, and so does
-anything else that reaches the tables directly. A reconciler runs every ten
-minutes, compares every row that still intends to be present against what the
-database now says, and withdraws what no longer has a session or a trainer.
-**That task is the authority; the helpers in the views only make the ordinary
-case prompt.**
+Those three are not the guarantee, though. Deleting or archiving the work item
+reaches the schedule and its sessions without passing through any of them, and
+so does anything else that reaches the tables directly. A reconciler runs every
+ten minutes and compares every row against what the database now says, in both
+directions:
+
+- It withdraws an invitation whose session is gone, whose trainer no longer
+  delivers it, or whose Workshop is deleted, or archived before the session
+  started. A training in progress when its Workshop is archived keeps its
+  event.
+- It sends an invitation again when its Workshop is restored from the archive:
+  the session still exists and still names that trainer, which no other path
+  leaves withdrawn. The event keeps its identifier, so the send updates the
+  event Google already knows and marks it confirmed again rather than creating a
+  second one. The send happens under the work item's lock, which a schedule
+  edit also takes, and is checked again there, so an edit removing that trainer
+  always wins. A locked Workshop is left for the next pass.
+
+Both directions apply only to invitations whose session has not ended. The
+event of a delivered session is the calendar's record of that training, and
+archiving completed work, which projects do routinely, must not erase it.
+
+Each direction is one query, whatever the number of rows. **That task is the
+authority; the helpers in the views only make the ordinary case prompt.**
 
 States a row can rest in:
 

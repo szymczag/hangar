@@ -376,7 +376,7 @@ def test_workshop_plan_drafts_are_private_and_revision_protected(settings, works
     outsider_client = APIClient(enforce_csrf_checks=True)
     outsider_client.force_login(outsider)
     outsider_csrf = outsider_client.get("/auth/get-csrf-token/").data["csrf_token"]
-    assert outsider_client.get(collection_url).data == {"results": []}
+    assert outsider_client.get(collection_url).data["results"] == []
     assert (
         outsider_client.put(
             detail_url, {**payload, "revision": 1}, format="json", HTTP_X_CSRFTOKEN=outsider_csrf

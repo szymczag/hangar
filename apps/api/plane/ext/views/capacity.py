@@ -9,6 +9,7 @@ import binascii
 import json
 import hashlib
 import logging
+import re
 import secrets
 from datetime import timedelta
 from urllib.parse import urlencode
@@ -19,7 +20,7 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, OuterRef, Prefetch, Q, Subquery
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -44,6 +45,7 @@ from plane.ext.capacity import (
 from plane.ext.capacity.training_events import EVENTS_SCOPE
 from plane.ext.capacity.booking import booking_preflight, snapshot_error
 from plane.ext.capacity.timezones import trainer_timezone
+from plane.ext.capacity.liveness import MAX_BUFFER_AFTER_MINUTES, MAX_BUFFER_BEFORE_MINUTES, occupying_session_q
 from plane.ext.capacity.cache import clear_credential_cache, clear_selection_cache
 from plane.ext.capacity.throttles import CalendarCapacityUserThrottle, CalendarCapacityWorkspaceThrottle
 from plane.ext.models import (
@@ -64,6 +66,7 @@ from plane.ext.capacity.calendar_sync import (
     reconcile_session,
     writeback_enabled,
 )
+from plane.ext.services.workshop_properties import ASSIGNABLE_ROLE
 from plane.ext.services.workshop_checklist import backfill_target_dates
 from plane.ext.services.workshop_schedule import (
     WorkshopScheduleError,
@@ -71,6 +74,7 @@ from plane.ext.services.workshop_schedule import (
     replace_workshop_schedule,
 )
 from plane.license.utils.instance_value import get_configuration_value
+from plane.app.permissions import issue_hidden_from_guest
 from plane.utils.permissions import ROLE, allow_permission
 
 OAUTH_SESSION_KEY = "google_calendar_oauth"
@@ -96,6 +100,14 @@ CALENDAR_WRITE_SCOPE = "https://www.googleapis.com/auth/calendar.events"
 WRITER_SCOPES = {"openid", "email", CALENDAR_WRITE_SCOPE}
 
 logger = logging.getLogger(__name__)
+
+PLAN_PAGE_DEFAULT = 50
+PLAN_PAGE_MAX = 100
+# `NET-12`, `#12` or `12`: how people quote a work item. Both parts are bounded
+# by their columns -- a project identifier holds twelve characters, and nine
+# digits always fit the sequence -- which also keeps matching linear.
+WORK_ITEM_REFERENCE = re.compile(r"(?:(?P<identifier>[A-Za-z0-9]{1,12})-|#)?(?P<sequence>[0-9]{1,9})")
+WORK_ITEM_REFERENCE_MAX_LENGTH = 22
 
 
 def _parse_granted_scopes(scope: object) -> set[str]:
@@ -773,18 +785,51 @@ def _issue_payload(issue):
     }
 
 
+def _plan_queryset(now):
+    """Plans with everything `_draft_payload` reads, in a fixed number of queries.
+
+    The newest session and the live reservation are loaded with the plans
+    rather than asked for per plan, so listing fifty plans costs the same as
+    listing one.
+    """
+    newest = WorkshopSession.objects.filter(source_plan=OuterRef("pk")).order_by("-created_at")
+    return (
+        WorkshopPlanDraft.objects.select_related("issue__project")
+        .annotate(
+            last_session_pk=Subquery(newest.values("id")[:1]),
+            last_session_starts_at=Subquery(newest.values("starts_at")[:1]),
+            last_session_ends_at=Subquery(newest.values("ends_at")[:1]),
+        )
+        .prefetch_related(
+            Prefetch(
+                "holds",
+                queryset=WorkshopPlanHold.objects.filter(
+                    status=WorkshopPlanHold.Status.ACTIVE, expires_at__gt=now
+                ).select_related("trainer"),
+                to_attr="active_holds",
+            )
+        )
+    )
+
+
+def _plan_response(draft):
+    """The payload of one plan, read back through `_plan_queryset`."""
+    return _draft_payload(_plan_queryset(timezone.now()).get(pk=draft.pk))
+
+
 def _last_plan_session(draft):
-    session = draft.scheduled_sessions.order_by("-created_at").first()
-    if not session:
+    if draft.last_session_pk is None:
         return None
-    return {"id": str(session.id), "starts_at": session.starts_at.isoformat(), "ends_at": session.ends_at.isoformat()}
+    return {
+        "id": str(draft.last_session_pk),
+        "starts_at": draft.last_session_starts_at.isoformat(),
+        "ends_at": draft.last_session_ends_at.isoformat(),
+    }
 
 
 def _draft_payload(draft):
-    now = timezone.now()
-    hold = (
-        draft.holds.filter(status=WorkshopPlanHold.Status.ACTIVE, expires_at__gt=now).select_related("trainer").first()
-    )
+    """One plan, as loaded by `_plan_queryset`."""
+    hold = draft.active_holds[0] if draft.active_holds else None
     return {
         "id": str(draft.id),
         "title": draft.title,
@@ -884,10 +929,27 @@ class WorkshopPlanDraftListEndpoint(BaseAPIView):
     def get(self, request, slug):
         if response := _disabled():
             return response
-        drafts = WorkshopPlanDraft.objects.filter(workspace__slug=slug, owner=request.user).select_related(
-            "issue__project"
-        )[:50]
-        return Response({"results": [_draft_payload(draft) for draft in drafts]})
+        try:
+            limit = int(request.GET.get("limit", PLAN_PAGE_DEFAULT))
+            offset = int(request.GET.get("offset", 0))
+        except ValueError:
+            return Response({"error": "limit and offset must be integers."}, status=400)
+        if limit < 1 or offset < 0:
+            return Response({"error": "limit must be positive and offset may not be negative."}, status=400)
+        limit = min(limit, PLAN_PAGE_MAX)
+        count = WorkshopPlanDraft.objects.filter(workspace__slug=slug, owner=request.user).count()
+        drafts = (
+            _plan_queryset(timezone.now())
+            .filter(workspace__slug=slug, owner=request.user)
+            .order_by("-updated_at", "-created_at", "id")[offset : offset + limit]
+        )
+        return Response(
+            {
+                "results": [_draft_payload(draft) for draft in drafts],
+                "count": count,
+                "next_offset": offset + limit if offset + limit < count else None,
+            }
+        )
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER], level="WORKSPACE")
     @transaction.atomic
@@ -918,7 +980,7 @@ class WorkshopPlanDraftListEndpoint(BaseAPIView):
             action=CapacityAuditEvent.Action.PLAN_DRAFT_CREATED,
             metadata={"draft_id": str(draft.id)},
         )
-        return Response(_draft_payload(draft), status=status.HTTP_201_CREATED)
+        return Response(_plan_response(draft), status=status.HTTP_201_CREATED)
 
 
 class WorkshopPlanDraftDetailEndpoint(BaseAPIView):
@@ -961,14 +1023,16 @@ class WorkshopPlanDraftDetailEndpoint(BaseAPIView):
             action=CapacityAuditEvent.Action.PLAN_DRAFT_UPDATED,
             metadata={"draft_id": str(draft.id), "revision": draft.revision},
         )
-        return Response(_draft_payload(draft))
+        return Response(_plan_response(draft))
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER], level="WORKSPACE")
     @transaction.atomic
     def patch(self, request, slug, draft_id):
         if response := _disabled():
             return response
-        draft = self._draft(request, slug, draft_id)
+        draft = get_object_or_404(
+            WorkshopPlanDraft.objects.select_for_update(), workspace__slug=slug, owner=request.user, pk=draft_id
+        )
         if set(request.data) - {"title", "issue_id", "revision"}:
             return Response({"error": "Only title and issue_id may change while reserved."}, status=400)
         try:
@@ -1005,7 +1069,7 @@ class WorkshopPlanDraftDetailEndpoint(BaseAPIView):
             action=CapacityAuditEvent.Action.PLAN_DRAFT_UPDATED,
             metadata={"draft_id": str(draft.id), "revision": draft.revision},
         )
-        return Response(_draft_payload(draft))
+        return Response(_plan_response(draft))
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER], level="WORKSPACE")
     @transaction.atomic
@@ -1063,16 +1127,19 @@ def _blocks_conflict(
     if holds.exists():
         return True
 
-    # Bounded by time as well as by trainer. The buffers are per session and can
-    # reach a day on each side, so the window is widened rather than dropped --
-    # but without any bound this walked every session the trainer has ever had,
-    # and it does so while the trainer row is locked, which makes scan time into
-    # lock-hold time.
+    # Bounded by time as well as by trainer. A session's own block starts up to
+    # MAX_BUFFER_BEFORE_MINUTES before it and ends up to MAX_BUFFER_AFTER_MINUTES
+    # after it, so the window is widened by exactly those amounts on the matching
+    # side -- but without any bound this walked every session the trainer has
+    # ever had, and it does so while the trainer row is locked, which makes scan
+    # time into lock-hold time. Deleted Workshops take nobody's time, and neither
+    # do the sessions of archived ones that have not happened yet.
     sessions = WorkshopSession.objects.filter(
+        occupying_session_q(now),
         schedule__workspace=workspace,
         trainers=trainer.user,
-        starts_at__lt=blocked_end + timedelta(minutes=1440),
-        ends_at__gt=blocked_start - timedelta(minutes=2880),
+        starts_at__lt=blocked_end + timedelta(minutes=MAX_BUFFER_BEFORE_MINUTES),
+        ends_at__gt=blocked_start - timedelta(minutes=MAX_BUFFER_AFTER_MINUTES),
     ).distinct()
     if excluding_schedule is not None:
         sessions = sessions.exclude(schedule=excluding_schedule)
@@ -1314,16 +1381,26 @@ class WorkshopSearchEndpoint(BaseAPIView):
         if response := _disabled():
             return response
         query = (request.GET.get("query") or "").strip()
-        visible_projects = ProjectMember.objects.filter(member=request.user, is_active=True).values_list(
-            "project_id", flat=True
-        )
-        issues = Issue.objects.filter(
+        # Member or above, because scheduling refuses anything less: a guest
+        # project's Workshops would only be offered to be refused.
+        schedulable_projects = ProjectMember.objects.filter(
+            workspace__slug=slug, member=request.user, is_active=True, role__gte=ROLE.MEMBER.value
+        ).values("project_id")
+        issues = Issue.issue_objects.filter(
             workspace__slug=slug,
-            project_id__in=visible_projects,
+            project_id__in=schedulable_projects,
             type__system_key=IssueType.SystemKey.WORKSHOP,
         ).select_related("project")
         if query:
-            issues = issues.filter(name__icontains=query)
+            matches = Q(name__icontains=query)
+            reference = len(query) <= WORK_ITEM_REFERENCE_MAX_LENGTH and WORK_ITEM_REFERENCE.fullmatch(query)
+            if reference:
+                identifier, sequence = reference.group("identifier"), int(reference.group("sequence"))
+                if identifier:
+                    matches |= Q(project__identifier__iexact=identifier, sequence_id=sequence)
+                else:
+                    matches |= Q(sequence_id=sequence)
+            issues = issues.filter(matches)
         return Response({"results": [_issue_payload(issue) for issue in issues.order_by("-created_at")[:20]]})
 
 
@@ -1374,7 +1451,10 @@ class WorkshopPlanScheduleEndpoint(BaseAPIView):
                 if operation.request_fingerprint != fingerprint:
                     return Response({"error": "This operation key belongs to another request."}, status=409)
                 if not ProjectMember.objects.filter(
-                    project_id=operation.result["issue"]["project_id"], member=request.user, is_active=True
+                    project_id=operation.result["issue"]["project_id"],
+                    member=request.user,
+                    role__gte=ROLE.MEMBER.value,
+                    is_active=True,
                 ).exists():
                     return Response({"error": "No such Workshop work item in this workspace."}, status=404)
                 return Response(operation.result, status=200)
@@ -1433,6 +1513,26 @@ class WorkshopPlanScheduleEndpoint(BaseAPIView):
 
         if response := snapshot_error(request, draft, trainer):
             return response
+        # Scheduling assigns the trainer below, and only somebody who can hold
+        # work in the project can be assigned. Refused before anything is
+        # written, naming the trainer, so the hold survives for a person to
+        # decide: add them to the project, or pick somebody else.
+        if (
+            not issue.issue_assignee.filter(assignee_id=trainer.user_id).exists()
+            and not ProjectMember.objects.filter(
+                project_id=issue.project_id, member_id=trainer.user_id, role__gte=ASSIGNABLE_ROLE, is_active=True
+            ).exists()
+        ):
+            return Response(
+                {
+                    "error": (
+                        f"{trainer.user.display_name} cannot hold work in this Workshop's project. "
+                        "Add them to the project as a member, or pick another trainer."
+                    ),
+                    "unassignable_trainer_ids": [str(trainer.user_id)],
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
         if _blocks_conflict(
             workspace=draft.workspace,
             trainer=trainer,
@@ -1574,7 +1674,12 @@ class WorkshopScheduleEndpoint(BaseAPIView):
     def get(self, request, slug, project_id, issue_id):
         if response := _disabled():
             return response
-        schedule = get_object_or_404(WorkshopSchedule, issue=self._issue(slug, project_id, issue_id))
+        issue = self._issue(slug, project_id, issue_id)
+        # The work item's own visibility rule: a guest of a project that does
+        # not show guests everything sees only the Workshops they created.
+        if issue_hidden_from_guest(request, slug, project_id, issue_id):
+            return Response({"error": "You are not allowed to view this issue"}, status=status.HTTP_403_FORBIDDEN)
+        schedule = get_object_or_404(WorkshopSchedule, issue=issue)
         return Response(self._payload(schedule))
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
