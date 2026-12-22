@@ -9,6 +9,11 @@ import type { TTrainerProfile } from "@/services/capacity.service";
 
 export const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** Translation keys for DAY_LABELS, same order. */
+export const DAY_LABEL_KEYS = DAY_KEYS.map((day) => `workshop_planner.format.days.${day}`);
+
+/** The `t` from `useTranslation`, for helpers that render copy. */
+export type TTranslate = (key: string, params?: Record<string, unknown>) => string;
 
 export function errorMessage(error: unknown, fallback: string) {
   if (error instanceof Error && error.message) return error.message;
@@ -157,6 +162,30 @@ export function connectionCopy(status: string) {
   return `Availability unknown (${status})`;
 }
 
+const CONNECTION_STATUSES = new Set([
+  "connected",
+  "not_connected",
+  "no_calendars_selected",
+  "reauthorization_required",
+  "revoked",
+  "not_configured",
+  "consent_required",
+]);
+const AVAILABILITY_STATUSES = new Set([
+  "fresh",
+  "stale",
+  "reauthentication_required",
+  "rate_limited",
+  "provider_unavailable",
+]);
+
+/** `availabilityCopy`, translated. */
+export function availabilityLabel(status: string, t: TTranslate) {
+  if (AVAILABILITY_STATUSES.has(status)) return t(`workshop_planner.format.availability.${status}`);
+  if (CONNECTION_STATUSES.has(status)) return t(`workshop_planner.format.connection.${status}`);
+  return t("workshop_planner.format.connection.unknown", { status });
+}
+
 export function availabilityCopy(status: string) {
   if (status === "fresh") return "Live availability";
   if (status === "stale") return "Last known availability";
@@ -166,7 +195,8 @@ export function availabilityCopy(status: string) {
   return connectionCopy(status);
 }
 
-export function bookingHoursSummary(profile: TTrainerProfile) {
+export function bookingHoursSummary(profile: TTrainerProfile, t: TTranslate) {
+  const dayLabel = (index: number) => t(DAY_LABEL_KEYS[index]);
   const grouped = new Map<string, number[]>();
   DAY_KEYS.forEach((day, index) => {
     const intervals = profile.weekly_schedule[day] ?? [];
@@ -178,9 +208,9 @@ export function bookingHoursSummary(profile: TTrainerProfile) {
     const consecutive = dayIndexes.every((dayIndex, index) => index === 0 || dayIndex === dayIndexes[index - 1] + 1);
     const days =
       consecutive && dayIndexes.length > 1
-        ? `${DAY_LABELS[dayIndexes[0]]}–${DAY_LABELS[dayIndexes.at(-1) ?? 0]}`
-        : dayIndexes.map((dayIndex) => DAY_LABELS[dayIndex]).join(", ");
+        ? `${dayLabel(dayIndexes[0])}–${dayLabel(dayIndexes.at(-1) ?? 0)}`
+        : dayIndexes.map((dayIndex) => dayLabel(dayIndex)).join(", ");
     return `${days} ${hours}`;
   });
-  return groups.length ? groups.join(" · ") : "No booking hours";
+  return groups.length ? groups.join(" · ") : t("workshop_planner.format.no_booking_hours");
 }

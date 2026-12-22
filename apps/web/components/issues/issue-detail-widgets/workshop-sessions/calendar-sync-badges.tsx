@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { useTranslation } from "@plane/i18n";
 import type { TCalendarSyncState } from "@/services/capacity.service";
 
 /**
@@ -17,23 +18,16 @@ import type { TCalendarSyncState } from "@/services/capacity.service";
  * an empty state here would be a promise the feature is not making.
  */
 
-const COPY: Record<TCalendarSyncState["state"], { label: string; tone: string }> = {
-  synced: { label: "In the training calendar", tone: "text-secondary" },
-  pending: { label: "Adding to the training calendar…", tone: "text-secondary" },
-  failed: { label: "Not added — will keep trying", tone: "text-danger-primary" },
-  blocked_no_writer: {
-    label: "Not added — no account is connected to write to the training calendar",
-    tone: "text-danger-primary",
-  },
-  blocked: { label: "Not added", tone: "text-danger-primary" },
+const TONE: Record<TCalendarSyncState["state"], string> = {
+  synced: "text-secondary",
+  pending: "text-secondary",
+  failed: "text-danger-primary",
+  blocked_no_writer: "text-danger-primary",
+  blocked: "text-danger-primary",
 };
 
 // Why a blocked row is blocked, in terms of what somebody can do about it.
-const REASONS: Record<string, string> = {
-  trainer_not_connected: "this trainer has not connected Google",
-  writer_changed: "the writing account changed after this was planned; save the schedule again",
-  rule_removed: "the training calendar rule was removed",
-};
+const REASONS = new Set(["trainer_not_connected", "writer_changed", "rule_removed"]);
 
 export function CalendarSyncBadges({
   states,
@@ -42,16 +36,24 @@ export function CalendarSyncBadges({
   states: TCalendarSyncState[] | undefined;
   nameFor: (trainerId: string) => string;
 }) {
+  const { t } = useTranslation();
   if (!states?.length) return null;
   return (
     <ul className="mt-1 flex flex-col gap-0.5">
       {states.map((state) => {
-        const copy = COPY[state.state] ?? COPY.blocked;
-        const reason = state.state === "blocked" ? REASONS[state.last_error_code] : undefined;
+        const known = state.state in TONE ? state.state : "blocked";
+        const status = t(`workshop_planner.sessions.sync.state.${known}`);
+        const name = nameFor(state.trainer_id);
+        const reasonCode = state.state === "blocked" ? state.last_error_code : undefined;
         return (
-          <li key={state.trainer_id} className={`text-11 ${copy.tone}`}>
-            {nameFor(state.trainer_id)}: {copy.label}
-            {reason ? ` — ${reason}` : ""}
+          <li key={state.trainer_id} className={`text-11 ${TONE[known]}`}>
+            {reasonCode && REASONS.has(reasonCode)
+              ? t("workshop_planner.sessions.sync.line_with_reason", {
+                  name,
+                  status,
+                  reason: t(`workshop_planner.sessions.sync.reason.${reasonCode}`),
+                })
+              : t("workshop_planner.sessions.sync.line", { name, status })}
           </li>
         );
       })}

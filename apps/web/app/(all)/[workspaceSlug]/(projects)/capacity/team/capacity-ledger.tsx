@@ -11,6 +11,7 @@ import { Button } from "@makeplane/propel/components/button";
 import { TextButton } from "@makeplane/propel/components/text-button";
 import { AlertCircleOutline, CalendarOutline } from "@makeplane/propel/icons";
 import { Spinner } from "@plane/blocks/spinner";
+import { useTranslation } from "@plane/i18n";
 import type { TCapacityInterval, TTrainerCapacity, TTrainerProfile } from "@/services/capacity.service";
 import {
   availableRanges,
@@ -20,7 +21,7 @@ import {
   formatRange,
   rangeMinutes,
 } from "../shared/capacity-timeline.utils";
-import { availabilityCopy, errorMessage, formatMinutes } from "../shared/capacity-format.utils";
+import { availabilityLabel, errorMessage, formatMinutes } from "../shared/capacity-format.utils";
 import type { useCapacityData } from "../shared/use-capacity-data";
 import { WeekStepper } from "../shared/week-stepper";
 import { DayTabs } from "./day-tabs";
@@ -98,6 +99,7 @@ export function CapacityLedger({
     refreshCapacity,
     weekEnd,
   } = data;
+  const { t } = useTranslation();
   const timeZone = useViewerTimezone();
   const [selectedDayIndex, setSelectedDayIndex] = useState(() => {
     const day = new TZDate(Date.now(), timeZone).getDay();
@@ -117,11 +119,11 @@ export function CapacityLedger({
       <div className="flex flex-col justify-between gap-4 border-b border-subtle px-5 py-5 md:flex-row md:items-end">
         <div>
           <div className="mb-2 flex items-center gap-2 text-11 font-semibold tracking-[0.16em] text-placeholder uppercase">
-            <CalendarOutline className="size-3.5" /> Capacity ledger
+            <CalendarOutline className="size-3.5" /> {t("workshop_planner.team.ledger.eyebrow")}
           </div>
-          <h1 className="text-xl font-semibold text-primary">Find a trainer and time.</h1>
+          <h1 className="text-xl font-semibold text-primary">{t("workshop_planner.team.ledger.title")}</h1>
           <p className="mt-1 max-w-2xl text-body-sm-regular text-secondary">
-            Working hours, anonymous Google busy time, and scheduled workshops in one planning rail.
+            {t("workshop_planner.team.ledger.description")}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -132,7 +134,11 @@ export function CapacityLedger({
               stretch="auto"
               loading={becomeTrainer.busy}
               onClick={becomeTrainer.onClick}
-              label={ownProfile ? "Reactivate trainer" : "Become a trainer"}
+              label={
+                ownProfile
+                  ? t("workshop_planner.team.ledger.reactivate_trainer")
+                  : t("workshop_planner.team.ledger.become_trainer")
+              }
             />
           ) : null}
           <WeekStepper weekStart={weekStart} weekEnd={weekEnd} onChange={setWeekStart} />
@@ -145,9 +151,17 @@ export function CapacityLedger({
       ) : capacityError && !capacity ? (
         <div role="alert" className="flex min-h-56 flex-col items-center justify-center gap-2 px-5 text-center">
           <AlertCircleOutline className="size-6 text-danger-primary" />
-          <h2 className="text-body-sm-medium">Capacity could not be loaded</h2>
-          <p className="text-body-xs-regular text-secondary">{errorMessage(capacityError, "Try again shortly.")}</p>
-          <Button variant="secondary" size="md" stretch="auto" onClick={() => refreshCapacity()} label="Retry" />
+          <h2 className="text-body-sm-medium">{t("workshop_planner.team.ledger.load_failed")}</h2>
+          <p className="text-body-xs-regular text-secondary">
+            {errorMessage(capacityError, t("workshop_planner.team.ledger.load_failed_hint"))}
+          </p>
+          <Button
+            variant="secondary"
+            size="md"
+            stretch="auto"
+            onClick={() => refreshCapacity()}
+            label={t("workshop_planner.retry")}
+          />
         </div>
       ) : capacity?.trainers.length ? (
         <div>
@@ -168,32 +182,50 @@ export function CapacityLedger({
                     <div>
                       <h2 className="text-body-sm-medium text-primary">{trainer.display_name}</h2>
                       <p className="mt-1 text-11 text-secondary">
-                        {availabilityCopy(trainer.availability_status)} · {trainer.timezone}
+                        {availabilityLabel(trainer.availability_status, t)} · {trainer.timezone}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
                       <div className="text-body-sm-medium text-primary tabular-nums">
-                        {formatMinutes(metrics.freeMinutes)} free
+                        {t("workshop_planner.team.ledger.free", { duration: formatMinutes(metrics.freeMinutes) })}
                       </div>
-                      <div className="text-11 text-placeholder">of {formatMinutes(metrics.workingMinutes)}</div>
+                      <div className="text-11 text-placeholder">
+                        {t("workshop_planner.team.ledger.of_total", {
+                          duration: formatMinutes(metrics.workingMinutes),
+                        })}
+                      </div>
                     </div>
                   </div>
                   <div className="rounded-md border border-subtle bg-surface-2 px-3 py-2 text-body-xs-regular whitespace-normal">
-                    <span className="font-medium text-primary">Available:</span>{" "}
+                    <span className="font-medium text-primary">
+                      {t("workshop_planner.team.ledger.available_label")}
+                    </span>{" "}
                     <span className="text-secondary">
                       {metrics.free.length
                         ? metrics.free.map((range) => formatRange(range, timeZone)).join(", ")
-                        : "No free time in booking hours"}
+                        : t("workshop_planner.team.ledger.no_free_time")}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-11 text-secondary">
-                    <span>Google busy {formatMinutes(metrics.googleBusyMinutes)}</span>
-                    <span>Workshops {formatMinutes(metrics.workshopMinutes)}</span>
-                    {metrics.holdMinutes ? <span>Holds {formatMinutes(metrics.holdMinutes)}</span> : null}
+                    <span>
+                      {t("workshop_planner.team.ledger.google_busy", {
+                        duration: formatMinutes(metrics.googleBusyMinutes),
+                      })}
+                    </span>
+                    <span>
+                      {t("workshop_planner.team.ledger.workshops", {
+                        duration: formatMinutes(metrics.workshopMinutes),
+                      })}
+                    </span>
+                    {metrics.holdMinutes ? (
+                      <span>
+                        {t("workshop_planner.team.ledger.holds", { duration: formatMinutes(metrics.holdMinutes) })}
+                      </span>
+                    ) : null}
                     {metrics.conflicts.length ? (
                       <span className="inline-flex items-center gap-1 text-danger-primary">
-                        <AlertCircleOutline className="size-3" /> {metrics.conflicts.length} conflict
-                        {metrics.conflicts.length === 1 ? "" : "s"}
+                        <AlertCircleOutline className="size-3" />{" "}
+                        {t("workshop_planner.team.ledger.conflicts", { count: metrics.conflicts.length })}
                       </span>
                     ) : null}
                     {isAdmin || trainer.trainer_id === ownProfile?.user_id ? (
@@ -202,7 +234,7 @@ export function CapacityLedger({
                           variant="primary"
                           size="md"
                           onClick={() => onManageSchedule(trainer.trainer_id)}
-                          label="Manage schedule"
+                          label={t("workshop_planner.team.ledger.manage_schedule")}
                         />
                       </span>
                     ) : null}
@@ -218,11 +250,13 @@ export function CapacityLedger({
                   role="status"
                   className="border-b border-subtle bg-warning-secondary px-5 py-2 text-11 text-secondary"
                 >
-                  Availability is being refreshed. The last request was rate limited or temporarily unavailable.
+                  {t("workshop_planner.team.ledger.refreshing")}
                 </div>
               ) : null}
               <div className="grid grid-cols-[210px_1fr_150px] items-end gap-5 border-b border-subtle bg-surface-2 px-5 py-3">
-                <div className="text-11 font-semibold tracking-wide text-placeholder uppercase">Trainer</div>
+                <div className="text-11 font-semibold tracking-wide text-placeholder uppercase">
+                  {t("workshop_planner.team.ledger.column_trainer")}
+                </div>
                 <div className="text-11 font-semibold tracking-wide text-placeholder uppercase">
                   {selectedDay.start.toLocaleDateString(undefined, {
                     weekday: "long",
@@ -231,7 +265,7 @@ export function CapacityLedger({
                   })}
                 </div>
                 <div className="text-right text-11 font-semibold tracking-wide text-placeholder uppercase">
-                  Day capacity
+                  {t("workshop_planner.team.ledger.column_day_capacity")}
                 </div>
               </div>
               <div className="divide-y divide-subtle">
@@ -245,7 +279,7 @@ export function CapacityLedger({
                       <div>
                         <h2 className="text-body-sm-medium text-primary">{trainer.display_name}</h2>
                         <p className="mt-1 text-11 text-secondary">
-                          {availabilityCopy(trainer.availability_status)} · {trainer.timezone}
+                          {availabilityLabel(trainer.availability_status, t)} · {trainer.timezone}
                         </p>
                       </div>
                       <div>
@@ -256,20 +290,38 @@ export function CapacityLedger({
                           layers={layers}
                         />
                         <div className="mt-2 flex gap-4 text-11 text-secondary">
-                          <span>Google {formatMinutes(metrics.googleBusyMinutes)}</span>
-                          <span>Workshops {formatMinutes(metrics.workshopMinutes)}</span>
-                          {metrics.holdMinutes ? <span>Holds {formatMinutes(metrics.holdMinutes)}</span> : null}
+                          <span>
+                            {t("workshop_planner.team.ledger.google", {
+                              duration: formatMinutes(metrics.googleBusyMinutes),
+                            })}
+                          </span>
+                          <span>
+                            {t("workshop_planner.team.ledger.workshops", {
+                              duration: formatMinutes(metrics.workshopMinutes),
+                            })}
+                          </span>
+                          {metrics.holdMinutes ? (
+                            <span>
+                              {t("workshop_planner.team.ledger.holds", {
+                                duration: formatMinutes(metrics.holdMinutes),
+                              })}
+                            </span>
+                          ) : null}
                         </div>
                       </div>
                       <div className="text-right">
                         <div className="text-lg font-semibold text-primary tabular-nums">
                           {formatMinutes(metrics.freeMinutes)}
                         </div>
-                        <div className="text-11 text-placeholder">of {formatMinutes(metrics.workingMinutes)} free</div>
+                        <div className="text-11 text-placeholder">
+                          {t("workshop_planner.team.ledger.of_total_free", {
+                            duration: formatMinutes(metrics.workingMinutes),
+                          })}
+                        </div>
                         {metrics.conflicts.length ? (
                           <div className="mt-1 inline-flex items-center gap-1 text-11 text-danger-primary">
-                            <AlertCircleOutline className="size-3" /> {metrics.conflicts.length} conflict
-                            {metrics.conflicts.length === 1 ? "" : "s"}
+                            <AlertCircleOutline className="size-3" />{" "}
+                            {t("workshop_planner.team.ledger.conflicts", { count: metrics.conflicts.length })}
                           </div>
                         ) : null}
                         {isAdmin || trainer.trainer_id === ownProfile?.user_id ? (
@@ -278,7 +330,7 @@ export function CapacityLedger({
                               variant="primary"
                               size="md"
                               onClick={() => onManageSchedule(trainer.trainer_id)}
-                              label="Manage schedule"
+                              label={t("workshop_planner.team.ledger.manage_schedule")}
                             />
                           </div>
                         ) : null}
@@ -289,25 +341,25 @@ export function CapacityLedger({
               </div>
               <div
                 className="flex flex-wrap items-center gap-4 border-t border-subtle bg-surface-2 px-5 py-3 text-11 text-secondary"
-                aria-label="Timeline legend"
+                aria-label={t("workshop_planner.team.ledger.legend_aria")}
               >
                 <span className="inline-flex items-center gap-1.5">
                   <span className="bg-success-secondary ring-success-primary/30 size-2.5 rounded-sm ring-1" />
-                  Available
+                  {t("workshop_planner.team.ledger.legend_available")}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="bg-neutral-500/55 size-2.5 rounded-sm" />
-                  Google busy
+                  {t("workshop_planner.team.ledger.legend_google_busy")}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="size-2.5 rounded-sm bg-accent-primary/70" />
-                  Workshop
+                  {t("workshop_planner.team.ledger.legend_workshop")}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="border-danger-primary bg-danger-secondary size-2.5 rounded-sm border" />
-                  Conflict
+                  {t("workshop_planner.team.ledger.legend_conflict")}
                 </span>
-                <span className="ml-auto">Times shown in {timeZone}</span>
+                <span className="ml-auto">{t("workshop_planner.team.ledger.times_in", { timezone: timeZone })}</span>
               </div>
             </div>
           </div>
@@ -316,8 +368,8 @@ export function CapacityLedger({
         <div className="flex min-h-56 flex-col items-center justify-center gap-3 px-5 text-center">
           <CalendarOutline className="size-8 text-placeholder" />
           <div>
-            <h2 className="text-body-sm-medium">No trainers yet</h2>
-            <p className="mt-1 text-body-xs-regular text-secondary">Opt in to start the workspace capacity ledger.</p>
+            <h2 className="text-body-sm-medium">{t("workshop_planner.team.ledger.empty_title")}</h2>
+            <p className="mt-1 text-body-xs-regular text-secondary">{t("workshop_planner.team.ledger.empty_hint")}</p>
           </div>
           {becomeTrainer && !hasActiveProfile ? (
             <Button
@@ -326,7 +378,11 @@ export function CapacityLedger({
               stretch="auto"
               loading={becomeTrainer.busy}
               onClick={becomeTrainer.onClick}
-              label={ownProfile ? "Reactivate trainer" : "Become a trainer"}
+              label={
+                ownProfile
+                  ? t("workshop_planner.team.ledger.reactivate_trainer")
+                  : t("workshop_planner.team.ledger.become_trainer")
+              }
             />
           ) : null}
         </div>
@@ -342,7 +398,7 @@ export function CapacityLedger({
               setTrainerCursor(cursorHistory[cursorHistory.length - 1]);
               setCursorHistory((current) => current.slice(0, -1));
             }}
-            label="Previous trainers"
+            label={t("workshop_planner.team.ledger.previous_trainers")}
           />
           <Button
             variant="secondary"
@@ -353,7 +409,7 @@ export function CapacityLedger({
               setCursorHistory((current) => [...current, trainerCursor]);
               setTrainerCursor(trainerPage?.next_cursor ?? undefined);
             }}
-            label="Next trainers"
+            label={t("workshop_planner.team.ledger.next_trainers")}
           />
         </div>
       )}

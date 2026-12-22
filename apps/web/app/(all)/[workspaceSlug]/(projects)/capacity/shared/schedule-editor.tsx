@@ -15,8 +15,9 @@ import { SelectField } from "@makeplane/propel/components/select-field";
 import { TextButton } from "@makeplane/propel/components/text-button";
 import { DeleteOutline } from "@makeplane/propel/icons";
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import { CapacityService, type TTrainerProfile } from "@/services/capacity.service";
-import { DAY_KEYS, DAY_LABELS, errorMessage } from "./capacity-format.utils";
+import { DAY_KEYS, DAY_LABEL_KEYS, errorMessage } from "./capacity-format.utils";
 import {
   copyBookingDay,
   editableInterval,
@@ -27,8 +28,6 @@ import {
 
 const capacityService = new CapacityService();
 
-const COPY_SOURCE_OPTIONS = DAY_KEYS.map((day, index) => ({ value: day, label: DAY_LABELS[index] }));
-
 export function ScheduleEditor({
   profile,
   workspaceSlug,
@@ -38,6 +37,9 @@ export function ScheduleEditor({
   workspaceSlug: string;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
+  const dayLabels = DAY_LABEL_KEYS.map((key) => t(key));
+  const copySourceOptions = DAY_KEYS.map((day, index) => ({ value: day, label: dayLabels[index] }));
   const [schedule, setSchedule] = useState(() => editWeek(profile.weekly_schedule));
   const [saving, setSaving] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -63,15 +65,15 @@ export function ScheduleEditor({
       });
       setToast({
         type: "success",
-        title: "Booking hours saved",
-        message: "Capacity now uses this weekly schedule.",
+        title: t("workshop_planner.editor.saved.title"),
+        message: t("workshop_planner.editor.saved.message"),
       });
       onSaved();
     } catch (error: unknown) {
       setToast({
         type: "error",
-        title: "Booking hours not saved",
-        message: errorMessage(error, "Check the time ranges and try again."),
+        title: t("workshop_planner.editor.not_saved.title"),
+        message: errorMessage(error, t("workshop_planner.editor.not_saved.message")),
       });
     } finally {
       setSaving(false);
@@ -82,24 +84,30 @@ export function ScheduleEditor({
     <section className="rounded-lg border border-subtle bg-surface-1 p-4">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-body-sm-medium">Booking hours · {profile.display_name}</h2>
-          <p className="mt-1 text-body-xs-regular text-secondary">
-            Set the hours when this trainer can be booked. Changes apply after saving.
-          </p>
+          <h2 className="text-body-sm-medium">{t("workshop_planner.editor.title", { name: profile.display_name })}</h2>
+          <p className="mt-1 text-body-xs-regular text-secondary">{t("workshop_planner.editor.hint")}</p>
         </div>
-        <Button variant="primary" size="md" stretch="auto" loading={saving} onClick={save} label="Save hours" />
+        <Button
+          variant="primary"
+          size="md"
+          stretch="auto"
+          loading={saving}
+          onClick={save}
+          label={t("workshop_planner.editor.save")}
+        />
       </div>
       <fieldset disabled={saving} className="min-w-0">
         <p className="mb-4 text-body-xs-regular text-secondary">
-          Times in {profile.timezone} · From{" "}
-          {profile.timezone_source === "google_calendar" ? "your primary Google calendar" : "your Hangar profile"}.
+          {profile.timezone_source === "google_calendar"
+            ? t("workshop_planner.editor.times_in_google", { timezone: profile.timezone })
+            : t("workshop_planner.editor.times_in_profile", { timezone: profile.timezone })}
         </p>
         <div className="mb-4 flex flex-wrap items-end gap-3 rounded-md bg-surface-2 p-3">
           <SelectField<string>
-            label="Copy hours from"
+            label={t("workshop_planner.editor.copy_from")}
             size="md"
             width="fit"
-            options={COPY_SOURCE_OPTIONS}
+            options={copySourceOptions}
             value={copySource}
             disabled={saving}
             onValueChange={(day) => {
@@ -107,7 +115,7 @@ export function ScheduleEditor({
             }}
           />
           <CheckboxField
-            label="Include days off"
+            label={t("workshop_planner.editor.include_days_off")}
             size="md"
             checked={copyAll}
             disabled={saving}
@@ -117,7 +125,7 @@ export function ScheduleEditor({
             variant="secondary"
             size="md"
             stretch="auto"
-            label={copyAll ? "Set the same for all days" : "Copy to active days"}
+            label={copyAll ? t("workshop_planner.editor.copy_all") : t("workshop_planner.editor.copy_active")}
             disabled={
               saving ||
               !schedule[copySource]?.length ||
@@ -126,9 +134,7 @@ export function ScheduleEditor({
             onClick={() => {
               setSchedule((current) => copyBookingDay(current, copySource, copyAll));
               setCopyNotice(
-                copyAll
-                  ? "Hours copied to all seven days. Save hours to apply."
-                  : "Hours copied to the other active days. Save hours to apply."
+                copyAll ? t("workshop_planner.editor.copied_all") : t("workshop_planner.editor.copied_active")
               );
             }}
           />
@@ -141,7 +147,7 @@ export function ScheduleEditor({
             <div key={day} className="grid gap-3 py-3 sm:grid-cols-[7rem_1fr]">
               <div className="flex h-9 items-center">
                 <Checkbox
-                  label={DAY_LABELS[index]}
+                  label={dayLabels[index]}
                   checked={schedule[day].length > 0}
                   disabled={saving}
                   onCheckedChange={() =>
@@ -160,12 +166,15 @@ export function ScheduleEditor({
                       const error = submitted || touched[key] ? validation.errors[key] : undefined;
                       return (
                         <label key={field} className="block w-28 text-body-xs-regular text-secondary">
-                          {field === "start" ? "From" : "Until"}
+                          {field === "start" ? t("workshop_planner.editor.from") : t("workshop_planner.editor.until")}
                           <span className="mt-1 block">
                             <InputGroup size="lg">
                               <Input
                                 size="lg"
-                                aria-label={`${DAY_LABELS[index]} interval ${intervalIndex + 1} ${field}`}
+                                aria-label={t(`workshop_planner.editor.interval_${field}`, {
+                                  day: dayLabels[index],
+                                  number: intervalIndex + 1,
+                                })}
                                 type="text"
                                 inputMode="numeric"
                                 placeholder="HH:mm"
@@ -184,7 +193,7 @@ export function ScheduleEditor({
                           </span>
                           {error && (
                             <span id={key} className="mt-1 block text-danger-primary">
-                              {error}
+                              {t(error)}
                             </span>
                           )}
                         </label>
@@ -195,7 +204,10 @@ export function ScheduleEditor({
                         variant="ghost"
                         size="lg"
                         icon={<Icon icon={DeleteOutline} />}
-                        aria-label={`Remove ${DAY_LABELS[index]} interval ${intervalIndex + 1}`}
+                        aria-label={t("workshop_planner.editor.remove_interval", {
+                          day: dayLabels[index],
+                          number: intervalIndex + 1,
+                        })}
                         disabled={saving}
                         onClick={() =>
                           setSchedule((current) => ({
@@ -211,7 +223,7 @@ export function ScheduleEditor({
                   <TextButton
                     variant="primary"
                     size="md"
-                    label="Add interval"
+                    label={t("workshop_planner.editor.add_interval")}
                     disabled={saving || schedule[day].length >= 8}
                     onClick={() =>
                       setSchedule((current) => ({
@@ -221,7 +233,7 @@ export function ScheduleEditor({
                     }
                   />
                 ) : (
-                  <p className="py-2 text-body-xs-regular text-placeholder">Day off</p>
+                  <p className="py-2 text-body-xs-regular text-placeholder">{t("workshop_planner.editor.day_off")}</p>
                 )}
               </div>
             </div>

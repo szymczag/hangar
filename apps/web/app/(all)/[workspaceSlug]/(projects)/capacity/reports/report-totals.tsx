@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { useTranslation } from "@plane/i18n";
 import type { TTrainingReportRow } from "@/services/capacity.service";
 import { formatDateTime, formatHours } from "../shared/capacity-format.utils";
 import { rowTotal } from "./report-totals.utils";
@@ -18,20 +19,30 @@ import { rowTotal } from "./report-totals.utils";
  */
 
 export function ReportTotals({ rows, dataAsOf }: { rows: TTrainingReportRow[]; dataAsOf: string | null | undefined }) {
+  const { t } = useTranslation();
   const excluded = rows.filter((row) => !row.counts_towards_totals).length;
   const counted = rows.length - excluded;
 
   return (
     <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-      <h2 className="text-body-sm-medium">
-        {counted} trainer{counted === 1 ? "" : "s"} counted
-      </h2>
+      <h2 className="text-body-sm-medium">{t("workshop_planner.reports.totals.counted", { count: counted })}</h2>
       <span className="text-body-xs-regular text-secondary">
-        {rowTotal(rows, "workshop_count")} workshops · {formatHours(rowTotal(rows, "delivery_minutes"))} delivered ·{" "}
-        {formatHours(rowTotal(rows, "external_confirmed_minutes"))} external
+        {t("workshop_planner.reports.totals.summary", {
+          workshops: rowTotal(rows, "workshop_count"),
+          delivered: formatHours(rowTotal(rows, "delivery_minutes")),
+          external: formatHours(rowTotal(rows, "external_confirmed_minutes")),
+        })}
       </span>
-      {dataAsOf && <span className="text-body-xs-regular text-secondary">Data as of {formatDateTime(dataAsOf)}</span>}
-      {excluded > 0 && <span className="text-body-xs-regular text-warning-primary">{excluded} not counted</span>}
+      {dataAsOf && (
+        <span className="text-body-xs-regular text-secondary">
+          {t("workshop_planner.reports.totals.data_as_of", { date: formatDateTime(dataAsOf) })}
+        </span>
+      )}
+      {excluded > 0 && (
+        <span className="text-body-xs-regular text-warning-primary">
+          {t("workshop_planner.reports.totals.not_counted", { count: excluded })}
+        </span>
+      )}
     </div>
   );
 }

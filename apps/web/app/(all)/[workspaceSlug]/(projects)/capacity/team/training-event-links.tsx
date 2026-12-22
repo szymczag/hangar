@@ -6,6 +6,7 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { Button } from "@makeplane/propel/components/button";
+import { useTranslation } from "@plane/i18n";
 import { CapacityService } from "@/services/capacity.service";
 import type { TPlanIssue, TTrainerCapacity } from "@/services/capacity.service";
 import { WorkshopPicker } from "../planner/workshop-picker";
@@ -23,6 +24,7 @@ export function TrainingEventLinks({
   trainer?: TTrainerCapacity;
   onChanged: () => Promise<unknown>;
 }) {
+  const { t } = useTranslation();
   const [eventKey, setEventKey] = useState<string | null>(null);
   const [issue, setIssue] = useState<TPlanIssue | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,7 +46,7 @@ export function TrainingEventLinks({
       setIssue(null);
       await onChanged();
     } catch (cause) {
-      setError(errorMessage(cause, "Could not update the invitation link."));
+      setError(errorMessage(cause, t("workshop_planner.team.event_links.link_failed")));
     } finally {
       setBusy(false);
     }
@@ -52,11 +54,8 @@ export function TrainingEventLinks({
   if (!events.length) return null;
   return (
     <details className="rounded-xl border border-subtle bg-surface-1 p-5">
-      <summary className="cursor-pointer text-body-sm-medium">Your recognized training invitations</summary>
-      <p className="my-3 text-body-xs-regular text-secondary">
-        Link an invitation to your existing Workshop session when they represent the same training. Linked invitations
-        still block time, but their duration is counted only under Workshop sessions.
-      </p>
+      <summary className="cursor-pointer text-body-sm-medium">{t("workshop_planner.team.event_links.title")}</summary>
+      <p className="my-3 text-body-xs-regular text-secondary">{t("workshop_planner.team.event_links.description")}</p>
       {error && (
         <p role="alert" className="text-danger-primary">
           {error}
@@ -69,8 +68,11 @@ export function TrainingEventLinks({
             className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle py-2 text-body-xs-regular"
           >
             <span>
-              {dateTimeLabel(event.start, undefined, timeZone)} · {event.status}
-              {event.linked ? " · Linked to Workshop" : ""}
+              {dateTimeLabel(event.start, undefined, timeZone)} ·{" "}
+              {event.status === "confirmed" || event.status === "pending"
+                ? t(`workshop_planner.team.event_links.status.${event.status}`)
+                : event.status}
+              {event.linked ? ` · ${t("workshop_planner.team.event_links.linked")}` : ""}
             </span>
             <Button
               size="sm"
@@ -78,7 +80,11 @@ export function TrainingEventLinks({
               variant="secondary"
               disabled={busy || trainer?.training_status !== "fresh"}
               onClick={() => (event.linked ? void save(event.key) : setEventKey(event.key))}
-              label={event.linked ? "Unlink" : "Link to Workshop session"}
+              label={
+                event.linked
+                  ? t("workshop_planner.team.event_links.unlink")
+                  : t("workshop_planner.team.event_links.link")
+              }
             />
           </li>
         ))}
@@ -86,7 +92,7 @@ export function TrainingEventLinks({
       {activeEvent && (
         <div className="mt-4 space-y-3">
           <WorkshopPicker workspaceSlug={workspaceSlug} value={issue} onChange={setIssue} />
-          {scheduleError && <p role="alert">Could not load Workshop sessions.</p>}
+          {scheduleError && <p role="alert">{t("workshop_planner.team.event_links.sessions_failed")}</p>}
           {schedule?.sessions
             .filter(
               (session) =>
@@ -106,7 +112,7 @@ export function TrainingEventLinks({
               />
             ))}
           {issue && schedule === null && (
-            <p className="text-body-xs-regular">This Workshop has no scheduled sessions yet.</p>
+            <p className="text-body-xs-regular">{t("workshop_planner.team.event_links.no_sessions")}</p>
           )}
           <Button
             variant="secondary"
@@ -116,7 +122,7 @@ export function TrainingEventLinks({
               setEventKey(null);
               setIssue(null);
             }}
-            label="Cancel"
+            label={t("workshop_planner.team.event_links.cancel")}
           />
         </div>
       )}

@@ -10,6 +10,7 @@ import { Icon } from "@makeplane/propel/components/icon";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { InputField } from "@makeplane/propel/components/input-field";
 import { ClockOutline, DeleteOutline, HourglassOutline, PinOutline } from "@makeplane/propel/icons";
+import { useTranslation } from "@plane/i18n";
 import { useMember } from "@/hooks/store/use-member";
 import { CalendarSyncBadges } from "./calendar-sync-badges";
 import { blockedSpan, type TEditableSession } from "./helper";
@@ -29,6 +30,7 @@ function Minutes({
   onChange: (value: number) => void;
   ariaLabel: string;
 }) {
+  const { t } = useTranslation();
   return (
     <InputField
       size="md"
@@ -42,7 +44,7 @@ function Minutes({
       disabled={disabled}
       onChange={(event) => onChange(Number(event.target.value))}
       startIcon={<Icon icon={icon} />}
-      endIcon={<span className="text-11 text-placeholder">min</span>}
+      endIcon={<span className="text-11 text-placeholder">{t("workshop_planner.sessions.row.minutes_unit")}</span>}
     />
   );
 }
@@ -78,22 +80,24 @@ export function WorkshopSessionRow({
   onChange,
   onRemove,
 }: Props) {
+  const { t } = useTranslation();
   const { getUserDetails } = useMember();
   const span = blockedSpan(session, timezone);
-  const trainerName = (trainerId: string) => getUserDetails(trainerId)?.display_name ?? "Trainer";
+  const trainerName = (trainerId: string) =>
+    getUserDetails(trainerId)?.display_name ?? t("workshop_planner.sessions.row.trainer_fallback");
 
   return (
     <div className="@container rounded-lg border border-subtle bg-layer-1 p-3">
       <div className="mb-3 flex items-center justify-between gap-2">
         <span className="text-body-xs-medium text-primary">
-          Session {index + 1} of {total}
+          {t("workshop_planner.sessions.row.position", { index: index + 1, total })}
         </span>
         {!disabled && total > 1 ? (
           <IconButton
             variant="ghost"
             size="sm"
             icon={<Icon icon={DeleteOutline} />}
-            aria-label={`Remove session ${index + 1}`}
+            aria-label={t("workshop_planner.sessions.row.remove", { index: index + 1 })}
             onClick={onRemove}
           />
         ) : null}
@@ -105,8 +109,8 @@ export function WorkshopSessionRow({
         <InputField
           size="md"
           orientation="vertical"
-          label="Starts"
-          aria-label={`Session ${index + 1} starts in ${timezone}`}
+          label={t("workshop_planner.sessions.row.starts")}
+          aria-label={t("workshop_planner.sessions.row.starts_aria", { index: index + 1, timezone })}
           type="datetime-local"
           value={session.starts_at}
           disabled={disabled}
@@ -115,8 +119,8 @@ export function WorkshopSessionRow({
         <InputField
           size="md"
           orientation="vertical"
-          label="Ends"
-          aria-label={`Session ${index + 1} ends in ${timezone}`}
+          label={t("workshop_planner.sessions.row.ends")}
+          aria-label={t("workshop_planner.sessions.row.ends_aria", { index: index + 1, timezone })}
           type="datetime-local"
           value={session.ends_at}
           disabled={disabled}
@@ -132,34 +136,34 @@ export function WorkshopSessionRow({
           actually gets. */}
       <div className="mt-3 grid grid-cols-1 gap-3 @sm:grid-cols-3">
         <Minutes
-          label="Preparation"
+          label={t("workshop_planner.sessions.row.preparation")}
           icon={HourglassOutline}
           value={session.preparation_minutes}
           disabled={disabled}
-          ariaLabel={`Session ${index + 1} preparation in minutes`}
+          ariaLabel={t("workshop_planner.sessions.row.preparation_aria", { index: index + 1 })}
           onChange={(value) => onChange({ preparation_minutes: value })}
         />
         <Minutes
-          label="Travel before"
+          label={t("workshop_planner.sessions.row.travel_before")}
           icon={PinOutline}
           value={session.travel_before_minutes}
           disabled={disabled}
-          ariaLabel={`Session ${index + 1} travel before in minutes`}
+          ariaLabel={t("workshop_planner.sessions.row.travel_before_aria", { index: index + 1 })}
           onChange={(value) => onChange({ travel_before_minutes: value })}
         />
         <Minutes
-          label="Travel after"
+          label={t("workshop_planner.sessions.row.travel_after")}
           icon={PinOutline}
           value={session.travel_after_minutes}
           disabled={disabled}
-          ariaLabel={`Session ${index + 1} travel after in minutes`}
+          ariaLabel={t("workshop_planner.sessions.row.travel_after_aria", { index: index + 1 })}
           onChange={(value) => onChange({ travel_after_minutes: value })}
         />
       </div>
 
       <div className="mt-3 flex flex-col gap-2 @2xl:flex-row @2xl:items-start @2xl:justify-between">
         <div className="min-w-0">
-          <span className="text-11 text-tertiary">Trainers</span>
+          <span className="text-11 text-tertiary">{t("workshop_planner.sessions.row.trainers")}</span>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
             {assigneeIds.map((trainerId) => {
               const trainer = getUserDetails(trainerId);
@@ -167,7 +171,7 @@ export function WorkshopSessionRow({
               return (
                 <Checkbox
                   key={trainerId}
-                  label={trainer?.display_name ?? trainer?.email ?? "Trainer"}
+                  label={trainer?.display_name ?? trainer?.email ?? t("workshop_planner.sessions.row.trainer_fallback")}
                   checked={checked}
                   // The last trainer cannot be unchecked: a session with nobody
                   // on it is refused by the endpoint, and the refusal reads as a
@@ -184,7 +188,7 @@ export function WorkshopSessionRow({
               );
             })}
             {!assigneeIds.length ? (
-              <span className="text-11 text-danger-primary">Assign a trainer to this work item first</span>
+              <span className="text-11 text-danger-primary">{t("workshop_planner.sessions.row.needs_trainer")}</span>
             ) : null}
           </div>
         </div>
@@ -193,12 +197,21 @@ export function WorkshopSessionRow({
           <ClockOutline className="size-3.5 shrink-0" />
           {span ? (
             <span>
-              Blocks{" "}
-              {span.from.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: timezone })} –{" "}
-              {span.until.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: timezone })}
+              {t("workshop_planner.sessions.row.blocks", {
+                from: span.from.toLocaleString(undefined, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                  timeZone: timezone,
+                }),
+                until: span.until.toLocaleString(undefined, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                  timeZone: timezone,
+                }),
+              })}
             </span>
           ) : (
-            <span>Set a start and end to see the blocked span</span>
+            <span>{t("workshop_planner.sessions.row.blocks_hint")}</span>
           )}
         </div>
       </div>

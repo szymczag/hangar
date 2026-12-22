@@ -5,6 +5,7 @@
  */
 
 import { WarningTriangleOutline } from "@makeplane/propel/icons";
+import { useTranslation } from "@plane/i18n";
 import type { TTrainingReport } from "@/services/capacity.service";
 import { errorMessage, formatDate } from "../shared/capacity-format.utils";
 
@@ -32,33 +33,30 @@ function Notice({ children }: { children: React.ReactNode }) {
 }
 
 export function ReportNotices({ report, error }: { report: TTrainingReport | undefined; error: unknown }) {
+  const { t } = useTranslation();
   const coverage = report?.coverage;
   const staleCalendars = coverage?.calendars.filter((calendar) => calendar.status !== "ok") ?? [];
-  const range =
-    coverage?.window_starts_at && coverage.window_ends_at
-      ? ` (${formatDate(coverage.window_starts_at)} – ${formatDate(coverage.window_ends_at)})`
-      : "";
 
   return (
     <>
       {report && !coverage?.requested_range_covered && (
         <Notice>
-          This month falls outside the range currently collected{range}, so externally organized training is not shown
-          for it.
+          {coverage?.window_starts_at && coverage.window_ends_at
+            ? t("workshop_planner.reports.notices.outside_range_dates", {
+                from: formatDate(coverage.window_starts_at),
+                to: formatDate(coverage.window_ends_at),
+              })
+            : t("workshop_planner.reports.notices.outside_range")}
         </Notice>
       )}
 
       {staleCalendars.length > 0 && (
-        <Notice>
-          {staleCalendars.length === 1
-            ? "One training calendar has not been read recently, so these figures may be out of date."
-            : `${staleCalendars.length} training calendars have not been read recently, so these figures may be out of date.`}
-        </Notice>
+        <Notice>{t("workshop_planner.reports.notices.stale_calendars", { count: staleCalendars.length })}</Notice>
       )}
 
       {error ? (
         <p role="alert" className="text-body-xs-regular text-danger-primary">
-          {errorMessage(error, "The report could not be loaded.")}
+          {errorMessage(error, t("workshop_planner.reports.notices.load_failed"))}
         </p>
       ) : null}
     </>

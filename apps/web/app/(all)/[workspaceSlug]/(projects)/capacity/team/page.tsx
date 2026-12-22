@@ -9,6 +9,7 @@ import { useSearchParams } from "react-router";
 import useSWR from "swr";
 import { Button } from "@makeplane/propel/components/button";
 import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
+import { useTranslation } from "@plane/i18n";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { PageHead } from "@/components/core/page-title";
 import { useInstance } from "@/hooks/store/use-instance";
@@ -41,6 +42,7 @@ const capacityService = new CapacityService();
  */
 export default function TeamCapacityPage({ params }: Route.ComponentProps) {
   const workspaceSlug = params.workspaceSlug;
+  const { t } = useTranslation();
   const { config } = useInstance();
   const featureEnabled = config?.is_google_calendar_capacity_enabled === true;
   const { allowPermissions } = useUserPermissions();
@@ -93,7 +95,7 @@ export default function TeamCapacityPage({ params }: Route.ComponentProps) {
 
   return (
     <div className="h-full overflow-y-auto bg-surface-2">
-      <PageHead title="Team capacity" />
+      <PageHead title={t("workshop_planner.team.page_title")} />
       <div className="mx-auto flex max-w-[1440px] flex-col gap-5 p-4 md:p-6">
         <LayerFilter layers={layers} onChange={setLayers} />
 
@@ -118,17 +120,19 @@ export default function TeamCapacityPage({ params }: Route.ComponentProps) {
 
         {isAdmin && editingProfile ? (
           <section
-            aria-label={`Manage ${editingProfile.display_name}`}
+            aria-label={t("workshop_planner.team.manage_aria", { name: editingProfile.display_name })}
             className="flex flex-col gap-4 rounded-xl border border-subtle bg-surface-1 p-5"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-body-sm-medium">Managing {editingProfile.display_name}</h2>
+              <h2 className="text-body-sm-medium">
+                {t("workshop_planner.team.managing", { name: editingProfile.display_name })}
+              </h2>
               <Button
                 variant="secondary"
                 size="md"
                 stretch="auto"
                 onClick={() => setEditingTrainerId(null)}
-                label="Close"
+                label={t("workshop_planner.team.close")}
               />
             </div>
             <ScheduleEditor

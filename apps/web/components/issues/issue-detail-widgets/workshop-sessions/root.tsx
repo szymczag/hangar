@@ -163,13 +163,13 @@ export function WorkshopSessionsCollapsible({
       await mutate();
       setToast({
         type: "success",
-        title: "Trying again",
-        message: "The training calendar will be updated shortly.",
+        title: t("workshop_planner.sessions.retrying.title"),
+        message: t("workshop_planner.sessions.retrying.message"),
       });
     } catch (cause: unknown) {
       setToast({
         type: "error",
-        title: "Could not retry",
+        title: t("workshop_planner.sessions.retry_failed.title"),
         message: errorText(describeCalendarRetryError(cause)),
       });
     } finally {
@@ -193,13 +193,13 @@ export function WorkshopSessionsCollapsible({
       await mutate();
       setToast({
         type: "success",
-        title: "Workshop scheduled",
-        message: `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"} added to trainer capacity.`,
+        title: t("workshop_planner.sessions.saved.title"),
+        message: t("workshop_planner.sessions.saved.message", { count: sessions.length }),
       });
     } catch (cause: unknown) {
       setToast({
         type: "error",
-        title: "Workshop not scheduled",
+        title: t("workshop_planner.sessions.save_failed.title"),
         message: errorText(describeScheduleSaveError(cause)),
       });
     } finally {
@@ -217,14 +217,14 @@ export function WorkshopSessionsCollapsible({
       await mutate(null, { revalidate: false });
       setToast({
         type: "success",
-        title: "Workshop schedule removed",
-        message: "Trainer capacity has been updated.",
+        title: t("workshop_planner.sessions.removed.title"),
+        message: t("workshop_planner.sessions.removed.message"),
       });
     } catch {
       setToast({
         type: "error",
-        title: "Workshop schedule not removed",
-        message: "Try again. The existing schedule is still active.",
+        title: t("workshop_planner.sessions.remove_failed.title"),
+        message: t("workshop_planner.sessions.remove_failed.message"),
       });
     } finally {
       setSaving(false);
@@ -244,9 +244,9 @@ export function WorkshopSessionsCollapsible({
             className={`size-4 shrink-0 text-tertiary transition-transform ${isOpen ? "rotate-90" : ""}`}
           />
           <CalendarOutline className="size-4 shrink-0 text-tertiary" />
-          <span className="text-body-sm-medium text-primary">Workshop sessions</span>
+          <span className="text-body-sm-medium text-primary">{t("workshop_planner.sessions.title")}</span>
           <span className="text-body-xs-regular text-tertiary">
-            {sessions.length ? `${sessions.length}` : "none scheduled"}
+            {sessions.length ? `${sessions.length}` : t("workshop_planner.sessions.none_scheduled")}
           </span>
         </button>
         <span role="status" className="shrink-0 text-11 text-warning-primary">
@@ -259,7 +259,7 @@ export function WorkshopSessionsCollapsible({
           {error ? (
             <p role="alert" className="flex items-center gap-2 text-body-xs-regular text-danger-primary">
               <AlertCircleOutline className="size-4 shrink-0" />
-              The schedule could not be loaded. Try again.
+              {t("workshop_planner.sessions.load_failed")}
             </p>
           ) : null}
 
@@ -279,14 +279,12 @@ export function WorkshopSessionsCollapsible({
 
           {!sessions.length && !isLoading ? (
             <p className="text-body-xs-regular text-tertiary">
-              {disabled
-                ? t("workshop_planner.sessions.empty_read_only")
-                : "No sessions yet. Add one to put this workshop on its trainers' capacity."}
+              {disabled ? t("workshop_planner.sessions.empty_read_only") : t("workshop_planner.sessions.empty")}
             </p>
           ) : null}
 
           {disabled ? (
-            <span className="text-11 text-placeholder">Times shown in {timezone}</span>
+            <span className="text-11 text-placeholder">{t("workshop_planner.sessions.times_in", { timezone })}</span>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -294,14 +292,14 @@ export function WorkshopSessionsCollapsible({
                 size="sm"
                 stretch="auto"
                 icon={<Icon icon={AddOutline} />}
-                label="Add session"
+                label={t("workshop_planner.sessions.add")}
                 onClick={() => setSessions((current) => [...current, newSession(orderedAssigneeIds)])}
               />
               <Button
                 variant="primary"
                 size="sm"
                 stretch="auto"
-                label="Save schedule"
+                label={t("workshop_planner.sessions.save")}
                 loading={saving || isLoading}
                 disabled={!isSchedulable(sessions) || Boolean(error)}
                 onClick={save}
@@ -311,7 +309,7 @@ export function WorkshopSessionsCollapsible({
                   variant="secondary"
                   size="sm"
                   stretch="auto"
-                  label="Remove all"
+                  label={t("workshop_planner.sessions.remove_all.button")}
                   disabled={saving}
                   onClick={() => setConfirmRemove(true)}
                 />
@@ -321,7 +319,7 @@ export function WorkshopSessionsCollapsible({
                   variant="secondary"
                   size="sm"
                   stretch="auto"
-                  label="Retry calendar"
+                  label={t("workshop_planner.sessions.retry_calendar")}
                   loading={retrying}
                   onClick={retryCalendar}
                 />
@@ -329,7 +327,9 @@ export function WorkshopSessionsCollapsible({
               <Link to={`/${workspaceSlug}/capacity/planner/`} className="text-11 text-accent-primary hover:underline">
                 {t("workshop_planner.sessions.open_planner")}
               </Link>
-              <span className="ml-auto text-11 text-placeholder">Times shown in {timezone}</span>
+              <span className="ml-auto text-11 text-placeholder">
+                {t("workshop_planner.sessions.times_in", { timezone })}
+              </span>
             </div>
           )}
         </div>
