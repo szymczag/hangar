@@ -15,7 +15,7 @@ ORIGIN_SETTINGS = {
     "APP_BASE_URL": None,
     "ADMIN_BASE_URL": "https://admin.example.com/god-mode/",
     "SPACE_BASE_URL": None,
-    "LIVE_BASE_URL": None,
+    "LIVE_BASE_URL": "http://localhost:3005",
     "CORS_ALLOWED_ORIGINS": ["http://localhost:3000"],
     "CSRF_TRUSTED_ORIGINS": ["https://trusted.example.com"],
 }
@@ -62,6 +62,12 @@ class TestSessionOriginCheck:
     def test_other_origins_are_refused_on_writes(self, method, origin):
         with pytest.raises(PermissionDenied):
             enforce(method=method, origin=origin)
+
+    def test_the_live_server_address_is_not_a_browser_origin(self):
+        """Live calls the API without an Origin header; its address must not admit a local page."""
+        assert "http://localhost:3005" not in allowed_origins()
+        with pytest.raises(PermissionDenied):
+            enforce(origin="http://localhost:3005")
 
     @pytest.mark.parametrize("method", ["POST", "PATCH", "DELETE"])
     def test_missing_origin_is_allowed(self, method):

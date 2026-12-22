@@ -481,9 +481,8 @@ the rebuilt document state, and copied work items were reported as
 `./setup.sh upgrade`; no edit to `plane.env` is needed. Docker Swarm deploys the
 same file and reads the same value.
 
-The API also accepts `LIVE_BASE_URL`'s origin as a browser origin for
-cookie-authenticated writes, as it does for the other base URLs. The internal
-`http://live:3000` is not an address browsers use for Hangar.
+`LIVE_BASE_URL` is not a browser origin: the API does not accept it as the
+`Origin` of a cookie-authenticated write, and does not allow it for CORS.
 
 #### Embedding published boards
 
