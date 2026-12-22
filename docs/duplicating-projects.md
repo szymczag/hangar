@@ -14,21 +14,22 @@ configure.
 
 ## What a copy contains
 
-| Always copied                                                                                                          | Copied unless you opt out         | Copied only if you opt in                  | Never copied                                                                     |
-| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| Project settings, feature toggles (cycles, modules, pages, intake, time tracking, work item types) and the cover image | Labels, including their hierarchy | Members and their roles                    | Work items and everything on them — comments, attachments, activity, subscribers |
-| States, including the triage state                                                                                     | Estimates and their points        | Cycles, as empty shells                    | Pages                                                                            |
-| Work item types                                                                                                        | Intake configuration              | Modules, as empty shells, with their links | Webhooks                                                                         |
-|                                                                                                                        |                                   | Views, subject to the privacy rules below  | Published boards, favourites, drafts, notifications, import history              |
+| Always copied                                                                                                          | Copied unless you opt out         | Copied only if you opt in                                                            | Never copied                                                             |
+| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| Project settings, feature toggles (cycles, modules, pages, intake, time tracking, work item types) and the cover image | Labels, including their hierarchy | Members and their roles                                                              | Comments, attachments, activity, work logs and subscribers of work items |
+| States, including the triage state                                                                                     | Estimates and their points        | Cycles                                                                               | Pages                                                                    |
+| Work item types                                                                                                        | Intake configuration              | Modules, with their links                                                            | Webhooks                                                                 |
+|                                                                                                                        |                                   | Views, subject to the privacy rules below                                            | Published boards, favourites, drafts, notifications, import history      |
+|                                                                                                                        |                                   | Work items, copied in the background (see [Copying work items](#copying-work-items)) |                                                                          |
 
 The copy always gets a **new name and identifier**, and the person who made it
 becomes its project lead and an admin.
 
 ### Why some things are not copied
 
-**Work items.** A template is a shape, not a backlog. Copying work items needs
-identifier reallocation and a remap of every relation between them; that is a
-separate, larger piece of work.
+**Work items, by default.** A template is a shape, not a backlog, so work items
+are copied only when you ask for them, and then without their comments,
+attachments, activity history and work logs.
 
 **Webhooks.** A copied webhook would start posting a new project's events to an
 endpoint whose owner never asked for them. Re-attach webhooks deliberately.
@@ -96,6 +97,7 @@ Every field is optional.
     "cycles": false, // default false
     "modules": false, // default false
     "views": false, // default false
+    "work_items": false, // default false
   },
 }
 ```
@@ -117,15 +119,52 @@ creation returns, plus:
 
 ### Errors
 
-| Status | `error`                                   | Meaning                                                            |
-| ------ | ----------------------------------------- | ------------------------------------------------------------------ |
-| 400    | `PROJECT_NAME_ALREADY_EXIST`              | The name you supplied is taken in this workspace                   |
-| 400    | `PROJECT_IDENTIFIER_ALREADY_EXIST`        | The identifier you supplied is taken                               |
-| 400    | `PROJECT_ARCHIVED`                        | The source project is archived; restore it first                   |
-| 400    | `PROJECT_TOO_LARGE_TO_COPY_SYNCHRONOUSLY` | See below                                                          |
-| 429    | —                                         | Rate limited; see below                                            |
-| 403    | —                                         | You are not a member of the source, or cannot create projects here |
-| 404    | —                                         | No such project in this workspace                                  |
+| Status | `error`                                   | Meaning                                                                             |
+| ------ | ----------------------------------------- | ----------------------------------------------------------------------------------- |
+| 400    | `PROJECT_NAME_ALREADY_EXIST`              | The name you supplied is taken in this workspace                                    |
+| 400    | `PROJECT_IDENTIFIER_ALREADY_EXIST`        | The identifier you supplied is taken                                                |
+| 400    | `PROJECT_ARCHIVED`                        | The source project is archived; restore it first                                    |
+| 400    | `PROJECT_TOO_LARGE_TO_COPY_SYNCHRONOUSLY` | See below                                                                           |
+| 400    | `PROJECT_TOO_LARGE_TO_COPY`               | More than 20,000 work items to copy; `detail.limit` is `work_items`                 |
+| 409    | `PROJECT_COPY_ALREADY_RUNNING`            | Work items asked for while another work item copy in this workspace is still active |
+| 429    | —                                         | Rate limited; see below                                                             |
+| 403    | —                                         | You are not a member of the source, or cannot create projects here                  |
+| 404    | —                                         | No such project in this workspace                                                   |
+
+## Copying work items
+
+With `"work_items": true` the request copies the configuration as usual and
+then queues a background job that copies the work items. The response's
+`copy_summary.work_items` holds the job's id, its status (`queued`) and the
+number of work items to copy.
+
+- Each copy keeps its source's number. The numbers are reserved before the
+  request returns, so a work item someone creates in the copy meanwhile gets the
+  next free number.
+- Parents, relations between copied work items, labels, assignees who are
+  members of the copy, links, custom property values and the description,
+  including its images, are copied. Cycle and module membership is copied only
+  when cycles or modules are copied too. Anything left out is reported, for
+  example `work_items:relations-outside-copy` or
+  `work_items:assignees-not-in-copy`.
+- Comments, attachments, activity history and work logs are not copied, and the
+  job reports each of them as `work_items:<kind>-not-copied`.
+- One work item copy runs per workspace at a time, and at most 20,000 work items
+  are copied.
+
+Follow the job with:
+
+```
+GET /api/workspaces/<slug>/projects/<copy_project_id>/copy-status/
+```
+
+which any member of the copy may read. It returns `{"job": null}` for a project
+that was not copied with work items, or the job's `status` (`queued`,
+`processing`, `completed`, `completed_with_errors`, `failed`, `cancelled`),
+`stage`, `total`, `copied`, `counts`, `skipped` and `errors`. A project admin can
+resume a failed job with `POST .../copy-status/retry/`; it adds only what is
+still missing. A job whose worker stopped is picked up again by a periodic
+sweep.
 
 ## Size limits
 
@@ -142,7 +181,8 @@ counts:
 These are deliberately conservative: past them the transaction holds a lock long
 enough to delay other people creating projects in the same workspace. If you are
 hitting them, that is the signal to move this work to a background job rather
-than to raise the numbers.
+than to raise the numbers. Work items do not count towards them: they are copied
+by the background job, outside that transaction.
 
 ## The cover image
 
@@ -174,8 +214,7 @@ in the workspace. Exceeding either returns `429`.
 
 - **Pages are not copied.** Copy them individually with the duplicate action on
   a page, which already handles their attachments.
-- **Cycles and modules arrive empty**, since there are no work items to put in
-  them.
+- **Cycles and modules arrive empty** unless work items are copied as well.
 - **Copied descriptions need the Live server.** When work items are copied,
   the API sends each copied description to Live, which rebuilds the document
   state the editor opens; duplicating a page does the same. The API finds Live
