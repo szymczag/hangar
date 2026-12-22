@@ -41,7 +41,7 @@ export function CalendarSyncBadges({
   return (
     <ul className="mt-1 flex flex-col gap-0.5">
       {states.map((state) => {
-        const known = state.state in TONE ? state.state : "blocked";
+        const known = Object.hasOwn(TONE, state.state) ? state.state : "blocked";
         const status = t(`workshop_planner.sessions.sync.state.${known}`);
         const name = nameFor(state.trainer_id);
         const reasonCode = state.state === "blocked" ? state.last_error_code : undefined;
