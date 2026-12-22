@@ -1072,7 +1072,8 @@ by it; do not install it, and upgrade an installation on it to `0.9.10` with
 `helm upgrade` and `--version 0.9.10`. The upgrade needs no change to the
 values, runs no migration and needs no worker stop; only the images and the
 version change. `0.9.10` is built from the `0.9.10-rc.1` source plus the
-in-app release notes.
+checklist row lock fix the 0.9.10 paragraph below describes and the in-app
+release notes.
 
 Release 0.9.10 adds two migrations compared with 0.9.9,
 `ext.0040_checklist_due_date_source` and
@@ -1082,8 +1083,10 @@ Secrets are those of 0.9.9, so upgrade from 0.9.9 with `helm upgrade` and
 `--version 0.9.10` without stopping the workers and without changing the
 values. Every release rebuilds all its images, so every image digest changes.
 Compared with 0.9.9, the images carry what the 0.9.10-rc.1 paragraph below
-describes; compared with 0.9.10-rc.1, the chart and the application code are
-unchanged. Read the upgrade notes in the
+describes; compared with 0.9.10-rc.1, the chart is unchanged and the `api`
+image applies the default checklist on a type change or intake acceptance
+with a no-key row lock on the work item, so it no longer deadlocks with the
+work item's activity task. Read the upgrade notes in the
 [release notes](../releases/hangar-v0.9.10.md) before you upgrade: the app API
 refuses a Workshop without an active-trainer assignee; the first reconciler
 run withdraws the calendar invitations of archived Workshops' sessions that

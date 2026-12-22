@@ -63,8 +63,8 @@ Job applies, and no background task; its templates, schema, values and Secrets
 are those of `0.9.9`, so upgrade to it from `0.9.9` or `0.9.10-rc.1` with
 `helm upgrade` and `--version 0.9.10` without stopping the workers and without
 changing the values; only the images and the version change. Compared with
-`0.9.10-rc.1`, the chart and the application code are unchanged, and the
-upgrade from it runs no migration. The
+`0.9.10-rc.1`, the chart is unchanged, the `api` code only adds the checklist
+row lock fix, and the upgrade from it runs no migration. The
 API now requires an active-trainer assignee on every Workshop, archived and
 deleted Workshops free trainer time and withdraw their future calendar
 invitations, restricted guests lose access to other people's Workshop

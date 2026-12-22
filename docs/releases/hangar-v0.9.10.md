@@ -9,8 +9,9 @@ refused, a Workshop Planner that is translated, accessible and reachable from
 the command palette, an upstream commit in the build identity dialog that
 matches the release, calendar selections that survive a `SECRET_KEY` rotation,
 and the Live address on Compose and the all-in-one image. Its release
-candidate, `0.9.10-rc.1`, had the same code; only the in-app release notes and
-the test summaries under known limitations are new.
+candidate, `0.9.10-rc.1`, had the same code except for the checklist row lock
+fix (#684); that fix, the in-app release notes and the test summaries under
+known limitations are new.
 
 **Workshop rules hold on every route.** A Workshop needs at least one
 assignee, every assignee an active trainer, and a scheduled Workshop keeps its
