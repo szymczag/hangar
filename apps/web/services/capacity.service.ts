@@ -141,6 +141,14 @@ export type TWorkshopPlanDraft = TWorkshopPlanDraftInput & {
   hold: TWorkshopPlanHold | null;
   issue: TPlanIssue | null;
 };
+/** How many saved plans one request asks for. */
+export const WORKSHOP_PLAN_PAGE_SIZE = 50;
+export type TWorkshopPlanDraftPage = {
+  results: TWorkshopPlanDraft[];
+  /** Every saved plan, when the server says. */
+  count: number | null;
+  next_offset: number | null;
+};
 export type TScheduledPlan = {
   revision: number;
   issue: TPlanIssue;
@@ -535,8 +543,19 @@ export class CapacityService extends APIService {
     );
   }
 
-  listWorkshopPlanDrafts(workspaceSlug: string) {
-    return this.data<{ results: TWorkshopPlanDraft[] }>(this.get(`/api/workspaces/${workspaceSlug}/capacity/plans/`));
+  /**
+   * One page of the requester's saved plans.
+   *
+   * `next_offset` is null on the last page. A server that does not page yet
+   * answers with the bare list, which reads as a single last page.
+   */
+  async listWorkshopPlanDrafts(workspaceSlug: string, offset = 0): Promise<TWorkshopPlanDraftPage> {
+    const page = await this.data<{ results: TWorkshopPlanDraft[]; count?: number; next_offset?: number | null }>(
+      this.get(`/api/workspaces/${workspaceSlug}/capacity/plans/`, {
+        params: { limit: WORKSHOP_PLAN_PAGE_SIZE, offset },
+      })
+    );
+    return { results: page.results, count: page.count ?? null, next_offset: page.next_offset ?? null };
   }
 
   async updatePlanMetadata(

@@ -43,6 +43,7 @@ export const WorkspaceSettingsSidebarItemCategories = observer(function Workspac
         const accessibleItems = categoryItems.filter(
           (item) =>
             (item.key !== "imports" || config?.is_todoist_imports_enabled === true) &&
+            (item.key !== "workshop-templates" || config?.is_google_calendar_capacity_enabled === true) &&
             allowPermissions(item.access, EUserPermissionsLevel.WORKSPACE, workspaceSlug)
         );
 

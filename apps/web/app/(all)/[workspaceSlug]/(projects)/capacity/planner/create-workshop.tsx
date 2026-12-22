@@ -6,6 +6,7 @@ import { observer } from "mobx-react";
 import useSWR from "swr";
 import { Button } from "@makeplane/propel/components/button";
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
 import { useProject } from "@/hooks/store/use-project";
 import { issueTypeService } from "@/plane-web/services/issue-type.service";
@@ -14,18 +15,29 @@ import type { TPlanIssue } from "@/services/capacity.service";
 
 const capacityService = new CapacityService();
 
+/** The checklist choice that applies no template; offered only without a workspace default. */
+export const NO_CHECKLIST = "none";
+/** The workspace default, which the server picks when no template is named. */
+export const DEFAULT_CHECKLIST = "";
+
 /**
- * Give a brand-new workshop the subtasks its workspace always wants.
+ * Give a brand-new workshop the subtasks the coordinator chose for it.
  *
- * Best effort on purpose. A workspace with no default template answers 404, and
+ * Best effort on purpose. A template deleted in the meantime answers 404, and
  * a workshop without a checklist is a perfectly good workshop -- neither is a
  * reason to fail the creation the person actually asked for. Only a partial
  * result is worth interrupting them about, because an assignee the template
  * names but the project cannot hold is something only they can fix.
  */
-async function applyDefaultChecklist(workspaceSlug: string, projectId: string, issueId: string) {
+export async function applyChosenChecklist(
+  workspaceSlug: string,
+  projectId: string,
+  issueId: string,
+  templateId: string
+) {
+  if (templateId === NO_CHECKLIST) return;
   try {
-    const result = await capacityService.applyChecklist(workspaceSlug, projectId, issueId);
+    const result = await capacityService.applyChecklist(workspaceSlug, projectId, issueId, templateId || undefined);
     if (result.skipped_assignees.length > 0) {
       setToast({
         type: "warning",
@@ -34,7 +46,7 @@ async function applyDefaultChecklist(workspaceSlug: string, projectId: string, i
       });
     }
   } catch {
-    // No default template, or the feature is off. Nothing to say.
+    // The template is gone, or the feature is off. Nothing to say.
   }
 }
 
@@ -49,12 +61,29 @@ export const CreateWorkshop = observer(function CreateWorkshop({
   disabled: boolean;
   onCreated: (issue: TPlanIssue) => void;
 }) {
+  const { t } = useTranslation();
   const { joinedProjectIds, getProjectById } = useProject();
   const [projectId, setProjectId] = useState("");
   const [open, setOpen] = useState(false);
-  const { data: types, error } = useSWR(projectId ? ["planner-workshop-types", workspaceSlug, projectId] : null, () =>
+  const [templateChoice, setTemplateChoice] = useState<string | null>(null);
+  const {
+    data: types,
+    error,
+    isValidating,
+    mutate,
+  } = useSWR(projectId ? ["planner-workshop-types", workspaceSlug, projectId] : null, () =>
     issueTypeService.getIssueTypes(workspaceSlug, projectId)
   );
+  // Which checklist the new workshop starts with. The workspace default is
+  // preselected and named, because a new Workshop always receives it; "none"
+  // is offered only when there is no default to receive. When the templates
+  // cannot be listed the server applies its default as it always did.
+  const { data: templatePage } = useSWR(["planner-checklist-templates", workspaceSlug], () =>
+    capacityService.listChecklistTemplates(workspaceSlug)
+  );
+  const templates = templatePage?.results ?? [];
+  const defaultTemplate = templates.find((template) => template.is_default);
+  const chosenTemplate = templateChoice ?? (templatePage && !defaultTemplate ? NO_CHECKLIST : DEFAULT_CHECKLIST);
   const workshop = types?.find((type) => type.system_key === "workshop");
   return (
     <div className="space-y-2">
@@ -75,6 +104,33 @@ export const CreateWorkshop = observer(function CreateWorkshop({
           ))}
         </select>
       </label>
+      {templates.length > 0 && (
+        <label className="block text-body-xs-medium">
+          {t("workshop_planner.create.checklist")}
+          <select
+            aria-label={t("workshop_planner.create.checklist")}
+            disabled={disabled}
+            value={chosenTemplate}
+            onChange={(event) => setTemplateChoice(event.target.value)}
+            className="mt-1 h-9 w-full rounded border border-subtle bg-surface-1 px-2"
+          >
+            {defaultTemplate ? (
+              <option value={DEFAULT_CHECKLIST}>
+                {t("workshop_planner.create.checklist_default", { name: defaultTemplate.name })}
+              </option>
+            ) : (
+              <option value={NO_CHECKLIST}>{t("workshop_planner.create.checklist_none")}</option>
+            )}
+            {templates
+              .filter((template) => !template.is_default)
+              .map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.name}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
       <Button
         variant="secondary"
         size="sm"
@@ -84,9 +140,18 @@ export const CreateWorkshop = observer(function CreateWorkshop({
         onClick={() => setOpen(true)}
       />
       {error && (
-        <p role="alert" className="text-body-xs-regular text-danger-primary">
-          Workshop types could not be loaded. Choose the project again to retry.
-        </p>
+        <div role="alert" className="flex flex-wrap items-center gap-2">
+          <p className="text-body-xs-regular text-danger-primary">{t("workshop_planner.create.types_failed")}</p>
+          <Button
+            variant="secondary"
+            size="sm"
+            stretch="auto"
+            label={t("workshop_planner.retry")}
+            loading={isValidating}
+            disabled={disabled || isValidating}
+            onClick={() => void mutate()}
+          />
+        </div>
       )}
       {projectId && types && !workshop && (
         <p className="text-body-xs-regular text-secondary">
@@ -103,7 +168,7 @@ export const CreateWorkshop = observer(function CreateWorkshop({
           modalTitle="Create workshop"
           data={{ name: title, project_id: projectId, type_id: workshop.id }}
           onSubmit={async (issue) => {
-            await applyDefaultChecklist(workspaceSlug, projectId, issue.id);
+            await applyChosenChecklist(workspaceSlug, projectId, issue.id, chosenTemplate);
             onCreated({
               id: issue.id,
               name: issue.name,

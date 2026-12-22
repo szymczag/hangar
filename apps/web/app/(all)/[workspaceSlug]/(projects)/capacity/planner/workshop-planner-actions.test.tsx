@@ -1,0 +1,179 @@
+// @vitest-environment jsdom
+/**
+ * Copyright (c) 2026-present Maciej Szymczak and contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * See the LICENSE file for details.
+ */
+
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TWorkshopPlanDraft } from "@/services/capacity.service";
+import { WorkshopPlanner } from "./workshop-planner";
+
+const state = vi.hoisted(() => ({
+  deleteDraft: vi.fn(),
+  setSize: vi.fn(),
+  mutateDrafts: vi.fn(),
+  pages: [] as unknown[],
+  error: undefined as unknown,
+  toolbar: null as null | Record<string, unknown>,
+}));
+
+vi.mock("swr", () => ({ mutate: async () => {} }));
+vi.mock("swr/infinite", () => ({
+  default: () => ({
+    data: state.pages,
+    error: state.error,
+    isValidating: false,
+    size: state.pages.length,
+    setSize: state.setSize,
+    mutate: state.mutateDrafts,
+  }),
+}));
+vi.mock("@/services/capacity.service", () => ({
+  CapacityService: class {
+    deleteWorkshopPlanDraft = state.deleteDraft;
+  },
+}));
+vi.mock("../shared/viewer-timezone", () => ({ useViewerTimezone: () => "UTC" }));
+vi.mock("@plane/blocks/toast", () => ({ setToast: vi.fn() }));
+vi.mock("@plane/i18n", () => ({
+  useTranslation: () => ({
+    t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key),
+  }),
+}));
+vi.mock("react-router", () => ({
+  Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
+}));
+vi.mock("./create-workshop", () => ({ CreateWorkshop: () => null }));
+vi.mock("./workshop-picker", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./workshop-picker")>()),
+  WorkshopPicker: () => null,
+}));
+vi.mock("./plan-toolbar", () => ({
+  PlanToolbar: (props: Record<string, unknown> & { drafts: TWorkshopPlanDraft[] }) => {
+    state.toolbar = props;
+    return (
+      <div>
+        <button type="button" onClick={() => (props.onSelect as (d: TWorkshopPlanDraft) => void)(props.drafts[0])}>
+          select
+        </button>
+        <button type="button" onClick={props.onDelete as () => void}>
+          delete
+        </button>
+      </div>
+    );
+  },
+}));
+vi.mock("@plane/blocks/dialog", () => ({
+  ConfirmDialog: ({
+    isOpen,
+    title,
+    content,
+    handleSubmit,
+  }: {
+    isOpen: boolean;
+    title: string;
+    content: string;
+    handleSubmit: () => void;
+  }) =>
+    isOpen ? (
+      <div role="alertdialog" aria-label={title}>
+        <p>{content}</p>
+        <button type="button" onClick={handleSubmit}>
+          confirm
+        </button>
+      </div>
+    ) : null,
+}));
+
+const future = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+const draft: TWorkshopPlanDraft = {
+  id: "d1",
+  revision: 2,
+  title: "NetSec",
+  duration_minutes: 240,
+  preparation_minutes: 0,
+  travel_before_minutes: 0,
+  travel_after_minutes: 0,
+  trainer_ids: ["t1"],
+  issue_id: "i1",
+  updated_at: "2026-03-10T09:00:00Z",
+  issue: { id: "i1", name: "NetSec", sequence_id: 14, project_id: "p1", project_identifier: "TRN" },
+  hold: {
+    id: "h1",
+    trainer_id: "t1",
+    trainer_name: "Ada",
+    workshop_starts_at: future(48),
+    workshop_ends_at: future(52),
+    blocked_starts_at: future(48),
+    blocked_ends_at: future(52),
+    expires_at: future(72),
+    status: "active",
+  },
+};
+
+const planner = () =>
+  render(
+    <WorkshopPlanner
+      workspaceSlug="acme"
+      trainers={[
+        {
+          trainer_id: "t1",
+          display_name: "Ada",
+          timezone: "UTC",
+          availability_status: "fresh",
+          intervals: [],
+        } as never,
+      ]}
+      weekStart={new Date("2099-09-07T00:00:00Z")}
+      weekEnd={new Date("2099-09-14T00:00:00Z")}
+      onViewWeek={vi.fn()}
+    />
+  );
+
+beforeEach(() => {
+  state.pages = [{ results: [draft], count: 1, next_offset: null }];
+  state.error = undefined;
+  state.deleteDraft.mockReset().mockResolvedValue(undefined);
+  state.setSize.mockReset();
+  state.mutateDrafts.mockReset().mockResolvedValue(undefined);
+});
+afterEach(cleanup);
+
+describe("workshop planner actions", () => {
+  it("asks before deleting a plan, naming it and what its hold means", async () => {
+    planner();
+    fireEvent.click(screen.getByText("select"));
+    fireEvent.click(screen.getByText("delete"));
+
+    expect(state.deleteDraft).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("alertdialog", { name: 'workshop_planner.plans.delete.title {"title":"NetSec"}' });
+    expect(dialog.textContent).toContain("workshop_planner.plans.delete.content");
+
+    await act(async () => {
+      fireEvent.click(screen.getByText("confirm"));
+    });
+    expect(state.deleteDraft).toHaveBeenCalledWith("acme", "d1");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("links the held plan's work item from the hold banner", () => {
+    planner();
+    fireEvent.click(screen.getByText("select"));
+    const link = screen.getByText('workshop_planner.open_work_item {"identifier":"TRN-14"}');
+    expect(link.getAttribute("href")).toBe("/acme/browse/TRN-14/");
+  });
+
+  it("passes the saved plans' paging and load failure to the toolbar", () => {
+    state.pages = [{ results: [draft], count: 60, next_offset: 50 }];
+    state.error = new Error("boom");
+    planner();
+    expect(state.toolbar).toMatchObject({ hasMore: true, loadError: true });
+    const toolbar = state.toolbar as { onLoadMore: () => void; onRetry: () => void };
+    toolbar.onLoadMore();
+    expect(state.setSize).toHaveBeenCalledWith(2);
+    toolbar.onRetry();
+    expect(state.mutateDrafts).toHaveBeenCalled();
+  });
+});

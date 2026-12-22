@@ -194,6 +194,31 @@ describe("CapacityService CSRF requests", () => {
     });
   });
 
+  it("asks for saved plans a page at a time", async () => {
+    const get = vi
+      .spyOn(service, "get")
+      .mockResolvedValue({ data: { results: [{ id: "d1" }], count: 60, next_offset: 50 } } as never);
+
+    await expect(service.listWorkshopPlanDrafts("workspace", 50)).resolves.toEqual({
+      results: [{ id: "d1" }],
+      count: 60,
+      next_offset: 50,
+    });
+    expect(get).toHaveBeenCalledWith("/api/workspaces/workspace/capacity/plans/", {
+      params: { limit: 50, offset: 50 },
+    });
+  });
+
+  it("reads an unpaged list of saved plans as the last page", async () => {
+    vi.spyOn(service, "get").mockResolvedValue({ data: { results: [{ id: "d1" }] } } as never);
+
+    await expect(service.listWorkshopPlanDrafts("workspace")).resolves.toEqual({
+      results: [{ id: "d1" }],
+      count: null,
+      next_offset: null,
+    });
+  });
+
   it("creates and releases a workshop hold with CSRF", async () => {
     const post = vi.spyOn(service, "post").mockResolvedValue({ data: { hold: {}, revision: 2 } } as never);
     const deleteRequest = vi.spyOn(service, "delete").mockResolvedValue({ data: { revision: 3 } } as never);

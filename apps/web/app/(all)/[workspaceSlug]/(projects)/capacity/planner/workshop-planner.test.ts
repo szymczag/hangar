@@ -17,7 +17,7 @@ import {
   timeLabel,
 } from "./workshop-planner.utils";
 import { formatMinutes } from "../shared/capacity-format.utils";
-import { planSignature } from "./workshop-planner.utils";
+import { planDraftPageKey, planSignature } from "./workshop-planner.utils";
 
 const trainer = {
   trainer_id: "trainer-1",
@@ -523,4 +523,24 @@ it("filters morning using the viewer's profile timezone", () => {
   expect(
     findWorkshopCandidates([freeBetween([from, to])], from, to, { ...spec, timeZone: "America/New_York" }).length
   ).toBeGreaterThan(0);
+});
+
+const draftPage = (next_offset: number | null) => ({ results: [], count: null, next_offset });
+
+describe("planDraftPageKey", () => {
+  const key = planDraftPageKey("acme");
+  const page = draftPage;
+
+  it("starts at the first plan", () => {
+    expect(key(0, null)).toEqual(["workshop-plan-drafts", "acme", 0]);
+  });
+
+  it("continues where the previous page said to", () => {
+    expect(key(1, page(50))).toEqual(["workshop-plan-drafts", "acme", 50]);
+    expect(key(2, page(100))).toEqual(["workshop-plan-drafts", "acme", 100]);
+  });
+
+  it("stops after the last page", () => {
+    expect(key(1, page(null))).toBeNull();
+  });
 });

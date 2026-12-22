@@ -8,6 +8,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import { Button } from "@makeplane/propel/components/button";
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import { useInstance } from "@/hooks/store/use-instance";
 import { CapacityService } from "@/services/capacity.service";
 
@@ -36,6 +37,7 @@ export function WorkshopsCard({
   isAdmin: boolean;
   onChanged: () => void;
 }) {
+  const { t } = useTranslation();
   const { config } = useInstance();
   const capacityEnabled = config?.is_google_calendar_capacity_enabled === true;
   const [busy, setBusy] = useState(false);
@@ -81,6 +83,9 @@ export function WorkshopsCard({
               : "This project offers the Workshop type, for training planned and imported here."
             : "Turn them on if this project holds training. Only projects that do offer the Workshop type."}
         </p>
+        {!isAdmin ? (
+          <p className="mt-1 text-13 text-tertiary">{t("workshop_planner.workshops_card.admin_only")}</p>
+        ) : null}
       </div>
       {isAdmin &&
         (data.enabled ? (

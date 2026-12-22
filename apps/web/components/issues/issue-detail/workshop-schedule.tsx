@@ -7,9 +7,11 @@
 import useSWR from "swr";
 import { CalendarOutline } from "@makeplane/propel/icons";
 import { SidebarPropertyListItem } from "@/components/common/layout/sidebar/property-list-item";
+import { useViewerTimezone } from "@/app/(all)/[workspaceSlug]/(projects)/capacity/shared/viewer-timezone";
 import { useIssueTypes } from "@/plane-web/hooks/use-issue-types";
 import { CapacityService, type TWorkshopSchedule } from "@/services/capacity.service";
 import {
+  instantFromLocalValue,
   toEditableSessions,
   WORKSHOP_SESSIONS_ANCHOR,
   workshopScheduleKey,
@@ -41,6 +43,7 @@ type Props = {
 export function WorkshopScheduleProperty({ workspaceSlug, projectId, issueId, issueTypeId, assigneeIds }: Props) {
   const { getTypeById } = useIssueTypes(workspaceSlug, projectId);
   const isWorkshop = getTypeById(issueTypeId)?.system_key === "workshop";
+  const timeZone = useViewerTimezone();
 
   const { data } = useSWR<TWorkshopSchedule | null>(
     isWorkshop ? workshopScheduleKey(workspaceSlug, projectId, issueId) : null,
@@ -49,16 +52,20 @@ export function WorkshopScheduleProperty({ workspaceSlug, projectId, issueId, is
 
   if (!isWorkshop) return null;
 
-  const sessions = toEditableSessions(data, assigneeIds).filter((session) => session.starts_at && session.ends_at);
-  const starts = sessions.map((session) => new Date(session.starts_at).getTime());
-  const ends = sessions.map((session) => new Date(session.ends_at).getTime());
+  const sessions = toEditableSessions(data, assigneeIds, timeZone).filter(
+    (session) => session.starts_at && session.ends_at
+  );
+  const instant = (value: string) => instantFromLocalValue(value, timeZone)?.getTime() ?? Number.NaN;
+  const starts = sessions.map((session) => instant(session.starts_at));
+  const ends = sessions.map((session) => instant(session.ends_at));
 
   const span =
     starts.length > 0
       ? `${new Date(Math.min(...starts)).toLocaleDateString(undefined, {
           day: "numeric",
           month: "short",
-        })} – ${new Date(Math.max(...ends)).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`
+          timeZone,
+        })} – ${new Date(Math.max(...ends)).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone })}`
       : null;
 
   const label = sessions.length

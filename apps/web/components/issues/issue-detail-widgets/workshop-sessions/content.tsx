@@ -79,7 +79,7 @@ export function WorkshopSessionRow({
   onRemove,
 }: Props) {
   const { getUserDetails } = useMember();
-  const span = blockedSpan(session);
+  const span = blockedSpan(session, timezone);
   const trainerName = (trainerId: string) => getUserDetails(trainerId)?.display_name ?? "Trainer";
 
   return (
@@ -193,8 +193,9 @@ export function WorkshopSessionRow({
           <ClockOutline className="size-3.5 shrink-0" />
           {span ? (
             <span>
-              Blocks {span.from.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} –{" "}
-              {span.until.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+              Blocks{" "}
+              {span.from.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: timezone })} –{" "}
+              {span.until.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: timezone })}
             </span>
           ) : (
             <span>Set a start and end to see the blocked span</span>

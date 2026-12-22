@@ -8,11 +8,29 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Page from "./page";
 
-const state = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
+const state = vi.hoisted(() => ({ data: {} as Record<string, unknown>, canPlan: true, featureEnabled: true }));
 vi.mock("swr", () => ({ default: () => ({ data: { results: [] }, mutate: async () => {} }), mutate: async () => {} }));
-vi.mock("@/hooks/store/use-instance", () => ({
-  useInstance: () => ({ config: { is_google_calendar_capacity_enabled: true } }),
+vi.mock("swr/infinite", () => ({
+  default: () => ({
+    data: [{ results: [], count: 0, next_offset: null }],
+    size: 1,
+    setSize: async () => [],
+    mutate: async () => [],
+  }),
 }));
+vi.mock("@/hooks/store/use-instance", () => ({
+  useInstance: () => ({ config: { is_google_calendar_capacity_enabled: state.featureEnabled } }),
+}));
+vi.mock("@/hooks/store/user", () => ({
+  useUser: () => ({ data: { user_timezone: "Europe/Warsaw" } }),
+  useUserPermissions: () => ({ allowPermissions: () => state.canPlan }),
+}));
+vi.mock("@plane/i18n", () => ({
+  useTranslation: () => ({
+    t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key),
+  }),
+}));
+vi.mock("@plane/blocks/dialog", () => ({ ConfirmDialog: () => null }));
 vi.mock("../shared/use-capacity-data", () => ({ useCapacityData: () => state.data }));
 vi.mock("../shared/week-stepper", () => ({ WeekStepper: () => null }));
 vi.mock("@plane/blocks/spinner", () => ({ Spinner: () => <p>Loading</p> }));
@@ -29,7 +47,9 @@ vi.mock("@makeplane/propel/components/dialog", () => ({
 }));
 vi.mock("./create-workshop", () => ({ CreateWorkshop: () => null }));
 vi.mock("@/components/core/page-title", () => ({ PageHead: () => null }));
-vi.mock("@/components/auth-screens/not-authorized-view", () => ({ NotAuthorizedView: () => null }));
+vi.mock("@/components/auth-screens/not-authorized-view", () => ({
+  NotAuthorizedView: ({ section }: { section: string }) => <p>Not authorized: {section}</p>,
+}));
 vi.mock("@makeplane/propel/components/button", () => ({
   Button: ({ label, disabled }: { label: string; disabled?: boolean }) => <button disabled={disabled}>{label}</button>,
 }));
@@ -55,6 +75,8 @@ const render = () =>
   renderToStaticMarkup(<Page {...({ params: { workspaceSlug: "workspace" } } as Parameters<typeof Page>[0])} />);
 
 beforeEach(() => {
+  state.canPlan = true;
+  state.featureEnabled = true;
   state.data = {
     capacity,
     capacityLoading: false,
@@ -73,6 +95,22 @@ describe("planner availability states", () => {
     expect(html).toContain("4h");
     expect(html).toContain("longest free opening is 3h");
     expect(html).toContain("New plan");
+    // Pluralised, not "1 options".
+    expect(html).toContain("workshop_planner.plans.options_count {&quot;count&quot;:");
+  });
+
+  it("tells a guest the planner is not theirs instead of loading it", () => {
+    state.canPlan = false;
+    const html = render();
+    expect(html).toContain("Not authorized: general");
+    expect(html).not.toContain("New plan");
+  });
+
+  it("is not offered while the capacity feature is off", () => {
+    state.featureEnabled = false;
+    const html = render();
+    expect(html).toContain("Not authorized: general");
+    expect(html).not.toContain("New plan");
   });
 
   it("names an unreadable calendar instead of offering its booking hours", () => {

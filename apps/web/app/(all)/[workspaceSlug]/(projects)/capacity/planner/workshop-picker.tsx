@@ -5,13 +5,29 @@
 
 import { useState } from "react";
 import useSWR from "swr";
+import { Button } from "@makeplane/propel/components/button";
 import { ChevronDownOutline, CloseOutline, TickOutline, WorkItemsOutline } from "@makeplane/propel/icons";
+import { useTranslation } from "@plane/i18n";
+import { generateWorkItemLink } from "@plane/utils";
 import { CapacityService, type TPlanIssue } from "@/services/capacity.service";
 
 const capacityService = new CapacityService();
 
 /** `TRN-14 · NetSec workshop`, the way a work item is named out loud. */
 export const workshopLabel = (issue: TPlanIssue) => `${issue.project_identifier}-${issue.sequence_id} · ${issue.name}`;
+
+/** `TRN-14`, the identifier a work item is linked and searched by. */
+export const workshopIdentifier = (issue: TPlanIssue) => `${issue.project_identifier}-${issue.sequence_id}`;
+
+/** Where the work item a plan is for opens. */
+export const workItemPath = (workspaceSlug: string, issue: TPlanIssue) =>
+  generateWorkItemLink({
+    workspaceSlug,
+    projectId: issue.project_id,
+    issueId: issue.id,
+    projectIdentifier: issue.project_identifier,
+    sequenceId: issue.sequence_id,
+  });
 
 /**
  * Which Workshop work item this plan is for.
@@ -36,11 +52,12 @@ export function WorkshopPicker({
   onChange: (issue: TPlanIssue | null) => void;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   // Keyed by the query, so SWR caches each search rather than refetching the
   // empty one every time the list is reopened.
-  const { data, isLoading } = useSWR(open ? ["capacity-workshops", workspaceSlug, query] : null, () =>
+  const { data, error, isLoading, mutate } = useSWR(open ? ["capacity-workshops", workspaceSlug, query] : null, () =>
     capacityService.searchWorkshops(workspaceSlug, query)
   );
 
@@ -93,6 +110,17 @@ export function WorkshopPicker({
           <div className="max-h-56 overflow-y-auto">
             {isLoading ? (
               <p className="px-2 py-3 text-11 text-placeholder">Searching…</p>
+            ) : error ? (
+              <div role="alert" className="flex flex-wrap items-center gap-2 px-2 py-3">
+                <p className="text-11 text-danger-primary">{t("workshop_planner.picker.search_failed")}</p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  stretch="auto"
+                  label={t("workshop_planner.retry")}
+                  onClick={() => void mutate()}
+                />
+              </div>
             ) : data?.results.length ? (
               data.results.map((issue) => (
                 <button

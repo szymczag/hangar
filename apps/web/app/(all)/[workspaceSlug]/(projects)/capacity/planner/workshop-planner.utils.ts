@@ -4,7 +4,7 @@
  */
 
 import { TZDate } from "@date-fns/tz";
-import type { TTrainerCapacity } from "@/services/capacity.service";
+import type { TTrainerCapacity, TWorkshopPlanDraftPage } from "@/services/capacity.service";
 import { availableRanges } from "../shared/capacity-timeline.utils";
 
 export type TWorkshopCandidate = {
@@ -385,3 +385,19 @@ export const planSignature = (plan: import("@/services/capacity.service").TWorks
     // oxlint-disable-next-line unicorn/no-array-sort
     trainer_ids: [...plan.trainer_ids].sort(),
   });
+
+/**
+ * The SWR key of one page of saved plans: the first page at offset 0, each
+ * later page where the previous one said to continue, and none after a page
+ * that said it was the last.
+ */
+export const planDraftPageKey =
+  (workspaceSlug: string) =>
+  (
+    index: number,
+    previous: TWorkshopPlanDraftPage | null
+  ): readonly ["workshop-plan-drafts", string, number] | null => {
+    if (index === 0) return ["workshop-plan-drafts", workspaceSlug, 0];
+    if (!previous || previous.next_offset === null) return null;
+    return ["workshop-plan-drafts", workspaceSlug, previous.next_offset];
+  };

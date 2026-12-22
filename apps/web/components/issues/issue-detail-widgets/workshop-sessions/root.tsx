@@ -4,22 +4,31 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { Link } from "react-router";
 import useSWR from "swr";
 import { Button } from "@makeplane/propel/components/button";
 import { Icon } from "@makeplane/propel/components/icon";
 import { AddOutline, AlertCircleOutline, CalendarOutline, ChevronRightOutline } from "@makeplane/propel/icons";
+import { ConfirmDialog } from "@plane/blocks/dialog";
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
+import { useViewerTimezone } from "@/app/(all)/[workspaceSlug]/(projects)/capacity/shared/viewer-timezone";
 import { useMember } from "@/hooks/store/use-member";
 import { useIssueTypes } from "@/plane-web/hooks/use-issue-types";
 import { CapacityService, type TWorkshopSchedule } from "@/services/capacity.service";
 import { WorkshopSessionRow } from "./content";
 import {
+  describeCalendarRetryError,
+  describeScheduleSaveError,
   isSchedulable,
   newSession,
+  sessionsSignature,
   toEditableSessions,
+  toScheduleInput,
   WORKSHOP_SESSIONS_ANCHOR,
   type TEditableSession,
+  type TScheduleError,
 } from "./helper";
 
 const capacityService = new CapacityService();
@@ -64,6 +73,7 @@ export function WorkshopSessionsCollapsible({
   assigneeIds,
   disabled = false,
 }: Props) {
+  const { t } = useTranslation();
   const { getTypeById } = useIssueTypes(workspaceSlug, projectId);
   const { getUserDetails } = useMember();
   const isWorkshop = getTypeById(issueTypeId)?.system_key === "workshop";
@@ -98,18 +108,43 @@ export function WorkshopSessionsCollapsible({
     () => capacityService.getWorkshopSchedule(workspaceSlug, projectId, issueId)
   );
 
-  const [sessions, setSessions] = useState<TEditableSession[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [retrying, setRetrying] = useState(false);
-  const [isOpen, setIsOpen] = useState(true);
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
+  const timezone = useViewerTimezone();
   // The ordered list here too: a schedule saved before multi-session support has
   // its trainers synthesised from the assignees, and that list is written back on
   // the next save.
-  useEffect(() => setSessions(toEditableSessions(data, orderedAssigneeIds)), [orderedAssigneeIds, data]);
+  const serverSessions = useMemo(
+    () => toEditableSessions(data, orderedAssigneeIds, timezone),
+    [data, orderedAssigneeIds, timezone]
+  );
+  const [sessions, setSessions] = useState<TEditableSession[]>(serverSessions);
+  // What the buffer was last loaded from. While the buffer still matches it the
+  // editor follows the server; once someone has typed, a background refresh
+  // (focus, another tab, the sidebar summary) must not throw their edits away.
+  const [baseline, setBaseline] = useState<TEditableSession[]>(serverSessions);
+  // Compared by content: the list is rebuilt whenever the assignees or member
+  // details change identity, which is not a new server copy.
+  const serverKey = JSON.stringify(serverSessions.map(({ localId: _localId, ...session }) => session));
+  const [loadedFrom, setLoadedFrom] = useState(serverKey);
+  const [saving, setSaving] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [isOpen, setIsOpen] = useState(true);
+  const dirty = !disabled && sessionsSignature(sessions) !== sessionsSignature(baseline);
+
+  // Adopt a new server copy while rendering, not in an effect, so the stale
+  // buffer is never painted. A dirty buffer keeps the edits.
+  if (loadedFrom !== serverKey) {
+    setLoadedFrom(serverKey);
+    if (!dirty) {
+      setSessions(serverSessions);
+      setBaseline(serverSessions);
+    }
+  }
 
   if (!isWorkshop) return null;
+
+  const errorText = (described: TScheduleError) =>
+    "key" in described ? t(described.key, described.params) : described.text;
 
   const updateSession = (localId: string, patch: Partial<TEditableSession>) =>
     setSessions((current) =>
@@ -131,11 +166,11 @@ export function WorkshopSessionsCollapsible({
         title: "Trying again",
         message: "The training calendar will be updated shortly.",
       });
-    } catch {
+    } catch (cause: unknown) {
       setToast({
         type: "error",
         title: "Could not retry",
-        message: "Try again in a moment.",
+        message: errorText(describeCalendarRetryError(cause)),
       });
     } finally {
       setRetrying(false);
@@ -146,24 +181,26 @@ export function WorkshopSessionsCollapsible({
     if (!isSchedulable(sessions)) return;
     setSaving(true);
     try {
-      await capacityService.saveWorkshopSchedule(workspaceSlug, projectId, issueId, {
-        sessions: sessions.map(({ localId: _localId, ...session }) => ({
-          ...session,
-          starts_at: new Date(session.starts_at).toISOString(),
-          ends_at: new Date(session.ends_at).toISOString(),
-        })),
-      });
+      await capacityService.saveWorkshopSchedule(
+        workspaceSlug,
+        projectId,
+        issueId,
+        toScheduleInput(sessions, timezone)
+      );
+      // Saved, so the buffer is clean again and takes the server's copy (with
+      // its new session ids) on the refresh below.
+      setBaseline(sessions);
       await mutate();
       setToast({
         type: "success",
         title: "Workshop scheduled",
         message: `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"} added to trainer capacity.`,
       });
-    } catch {
+    } catch (cause: unknown) {
       setToast({
         type: "error",
         title: "Workshop not scheduled",
-        message: "Check every session and make sure its trainers are active Workshop assignees.",
+        message: errorText(describeScheduleSaveError(cause)),
       });
     } finally {
       setSaving(false);
@@ -175,6 +212,8 @@ export function WorkshopSessionsCollapsible({
     try {
       await capacityService.deleteWorkshopSchedule(workspaceSlug, projectId, issueId);
       setSessions([]);
+      setBaseline([]);
+      setConfirmRemove(false);
       await mutate(null, { revalidate: false });
       setToast({
         type: "success",
@@ -194,21 +233,26 @@ export function WorkshopSessionsCollapsible({
 
   return (
     <section id={WORKSHOP_SESSIONS_ANCHOR} className="py-2">
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen((open) => !open)}
-        className="flex w-full items-center gap-2 rounded-sm py-1 text-left hover:bg-surface-2"
-      >
-        <ChevronRightOutline
-          className={`size-4 shrink-0 text-tertiary transition-transform ${isOpen ? "rotate-90" : ""}`}
-        />
-        <CalendarOutline className="size-4 shrink-0 text-tertiary" />
-        <span className="text-body-sm-medium text-primary">Workshop sessions</span>
-        <span className="text-body-xs-regular text-tertiary">
-          {sessions.length ? `${sessions.length}` : "none scheduled"}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen((open) => !open)}
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm py-1 text-left hover:bg-surface-2"
+        >
+          <ChevronRightOutline
+            className={`size-4 shrink-0 text-tertiary transition-transform ${isOpen ? "rotate-90" : ""}`}
+          />
+          <CalendarOutline className="size-4 shrink-0 text-tertiary" />
+          <span className="text-body-sm-medium text-primary">Workshop sessions</span>
+          <span className="text-body-xs-regular text-tertiary">
+            {sessions.length ? `${sessions.length}` : "none scheduled"}
+          </span>
+        </button>
+        <span role="status" className="shrink-0 text-11 text-warning-primary">
+          {dirty ? t("workshop_planner.sessions.unsaved") : null}
         </span>
-      </button>
+      </div>
 
       {isOpen ? (
         <div className="mt-2 flex flex-col gap-3">
@@ -235,7 +279,9 @@ export function WorkshopSessionsCollapsible({
 
           {!sessions.length && !isLoading ? (
             <p className="text-body-xs-regular text-tertiary">
-              No sessions yet. Add one to put this workshop on its trainers&apos; capacity.
+              {disabled
+                ? t("workshop_planner.sessions.empty_read_only")
+                : "No sessions yet. Add one to put this workshop on its trainers' capacity."}
             </p>
           ) : null}
 
@@ -267,7 +313,7 @@ export function WorkshopSessionsCollapsible({
                   stretch="auto"
                   label="Remove all"
                   disabled={saving}
-                  onClick={remove}
+                  onClick={() => setConfirmRemove(true)}
                 />
               ) : null}
               {needsRetry ? (
@@ -280,11 +326,28 @@ export function WorkshopSessionsCollapsible({
                   onClick={retryCalendar}
                 />
               ) : null}
+              <Link to={`/${workspaceSlug}/capacity/planner/`} className="text-11 text-accent-primary hover:underline">
+                {t("workshop_planner.sessions.open_planner")}
+              </Link>
               <span className="ml-auto text-11 text-placeholder">Times shown in {timezone}</span>
             </div>
           )}
         </div>
       ) : null}
+      <ConfirmDialog
+        isOpen={confirmRemove}
+        handleClose={() => {
+          if (!saving) setConfirmRemove(false);
+        }}
+        handleSubmit={remove}
+        isSubmitting={saving}
+        title={t("workshop_planner.sessions.remove_all.title")}
+        content={t("workshop_planner.sessions.remove_all.content")}
+        primaryButtonText={{
+          default: t("workshop_planner.sessions.remove_all.confirm"),
+          loading: t("workshop_planner.sessions.remove_all.loading"),
+        }}
+      />
     </section>
   );
 }
