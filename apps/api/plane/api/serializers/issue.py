@@ -34,15 +34,17 @@ from plane.db.models import (
     State,
     User,
     EstimatePoint,
+    StateGroup,
 )
 from plane.ext.services import (
     WorkItemInvariantError,
     configured_default_issue_type,
     project_default_issue_type,
     validate_work_item_assignment,
+    validate_workshop_rules,
 )
 from plane.ext.services.markdown import resolve_markdown_input
-from plane.ext.models import TrainerProfile, WorkshopSchedule
+from plane.ext.services.workshop_checklist import apply_default_checklist, mark_due_dates_manual
 from plane.utils.content_validator import (
     validate_html_content,
     validate_binary_data,
@@ -104,6 +106,11 @@ def normalize_issue_field_aliases(data):
     if errors:
         raise serializers.ValidationError(errors)
     return normalized
+
+
+def _in_triage(state):
+    # Fork (see FORK.md): an intake item awaiting triage.
+    return state is not None and state.group == StateGroup.TRIAGE.value
 
 
 class IssueSerializer(BaseSerializer):
@@ -275,31 +282,16 @@ class IssueSerializer(BaseSerializer):
         if "parent" in data:
             data["parent"] = scoped_parent
 
-        if (
-            self.instance
-            and WorkshopSchedule.objects.filter(issue=self.instance).exists()
-            and (effective_type is None or effective_type.system_key != IssueType.SystemKey.WORKSHOP)
-        ):
-            raise serializers.ValidationError({"type_id": "Remove the workshop schedule before changing its type."})
-        if effective_type and effective_type.system_key == IssueType.SystemKey.WORKSHOP:
-            assignee_ids = (
-                set(data["assignees"])
-                if "assignees" in data
-                else set(self.instance.assignees.values_list("id", flat=True))
-                if self.instance
-                else set()
+        try:
+            validate_workshop_rules(
+                instance=self.instance,
+                issue_type=effective_type,
+                assignee_ids=data["assignees"] if "assignees" in data else None,
+                workspace_id=self.context.get("workspace_id"),
+                in_triage=_in_triage(data.get("state", getattr(self.instance, "state", None))),
             )
-            active_trainers = set(
-                TrainerProfile.objects.filter(
-                    workspace_id=self.context.get("workspace_id"),
-                    user_id__in=assignee_ids,
-                    status=TrainerProfile.Status.ACTIVE,
-                ).values_list("user_id", flat=True)
-            )
-            if not assignee_ids:
-                raise serializers.ValidationError({"assignees": "A Workshop requires at least one trainer."})
-            if assignee_ids - active_trainers:
-                raise serializers.ValidationError({"assignees": "Workshop assignees must be active trainers."})
+        except WorkItemInvariantError as exc:
+            raise serializers.ValidationError({exc.field: exc.message}) from exc
 
         if (
             data.get("estimate_point")
@@ -393,6 +385,9 @@ class IssueSerializer(BaseSerializer):
             except IntegrityError:
                 pass
 
+        # Fork (see FORK.md): a new Workshop starts with the default checklist.
+        apply_default_checklist(issue, actor=issue.created_by)
+
         return issue
 
     def update(self, instance, validated_data):
@@ -447,9 +442,18 @@ class IssueSerializer(BaseSerializer):
             except IntegrityError:
                 pass
 
+        # Fork (see FORK.md): a hand-set due date stops following the workshop,
+        # and a work item that becomes a Workshop gets the default checklist.
+        if "target_date" in validated_data and validated_data["target_date"] != instance.target_date:
+            mark_due_dates_manual([instance.id])
+        became_workshop = "type" in validated_data and validated_data["type"].pk != instance.type_id
+
         # Time updation occues even when other related models are updated
         instance.updated_at = timezone.now()
-        return super().update(instance, validated_data)
+        instance = super().update(instance, validated_data)
+        if became_workshop:
+            apply_default_checklist(instance, actor=instance.updated_by)
+        return instance
 
     def to_representation(self, instance):
         data = super().to_representation(instance)

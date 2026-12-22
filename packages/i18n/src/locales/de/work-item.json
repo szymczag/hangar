@@ -436,5 +436,12 @@
       "label": "Epic-Titel",
       "required": "Ein Titel für das Epic ist erforderlich."
     }
+  },
+  "workshop_planner": {
+    "activity": {
+      "scheduled": "hat den Workshop geplant: {sessions}",
+      "rescheduled": "hat den Workshop von {from} auf {to} verschoben",
+      "unscheduled": "hat den Workshop-Termin entfernt ({sessions})"
+    }
   }
 }

@@ -436,5 +436,12 @@
       "label": "Epic 標題",
       "required": "Epic 標題為必填。"
     }
+  },
+  "workshop_planner": {
+    "activity": {
+      "scheduled": "安排了工作坊：{sessions}",
+      "rescheduled": "將工作坊從 {from} 改期至 {to}",
+      "unscheduled": "移除了工作坊安排（{sessions}）"
+    }
   }
 }

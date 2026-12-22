@@ -6,6 +6,6 @@
 
 db: 0136_intakeissue_intake_issue_snoozed_till_idx
 
-ext: 0039_default_working_hours
+ext: 0040_checklist_due_date_source
 
 license: 0025_allow_members_to_invite

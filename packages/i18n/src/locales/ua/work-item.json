@@ -436,5 +436,12 @@
       "label": "Назва епіку",
       "required": "Назва епіку є обов'язковою."
     }
+  },
+  "workshop_planner": {
+    "activity": {
+      "scheduled": "планування воркшопу: {sessions}",
+      "rescheduled": "перенесення воркшопу з {from} на {to}",
+      "unscheduled": "видалення розкладу воркшопу ({sessions})"
+    }
   }
 }

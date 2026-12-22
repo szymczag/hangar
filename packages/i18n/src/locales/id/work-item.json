@@ -436,5 +436,12 @@
       "label": "Judul Epik",
       "required": "Judul epik wajib diisi."
     }
+  },
+  "workshop_planner": {
+    "activity": {
+      "scheduled": "menjadwalkan workshop: {sessions}",
+      "rescheduled": "menjadwalkan ulang workshop dari {from} ke {to}",
+      "unscheduled": "menghapus jadwal workshop ({sessions})"
+    }
   }
 }

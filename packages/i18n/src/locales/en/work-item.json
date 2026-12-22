@@ -436,5 +436,12 @@
       "label": "Epic Title",
       "required": "Epic title is required."
     }
+  },
+  "workshop_planner": {
+    "activity": {
+      "scheduled": "scheduled the workshop: {sessions}",
+      "rescheduled": "rescheduled the workshop from {from} to {to}",
+      "unscheduled": "removed the workshop schedule ({sessions})"
+    }
   }
 }

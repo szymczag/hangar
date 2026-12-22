@@ -1099,6 +1099,47 @@ def delete_worklog_activity(
     )
 
 
+# Fork (see FORK.md): a Workshop's sessions changing. The values are the
+# sessions as text, already in the workshop's time zone
+# (`plane.ext.services.workshop_schedule.describe_sessions`).
+def update_workshop_schedule_activity(
+    requested_data,
+    current_instance,
+    issue_id,
+    project_id,
+    actor_id,
+    workspace_id,
+    issue_activities,
+    epoch,
+):
+    requested_data = json.loads(requested_data) if requested_data is not None else {}
+    current_instance = json.loads(current_instance) if current_instance is not None else {}
+    old_value = current_instance.get("sessions") or ""
+    new_value = requested_data.get("sessions") or ""
+    if old_value == new_value:
+        return
+    if not old_value:
+        verb, comment = "created", "scheduled the workshop"
+    elif not new_value:
+        verb, comment = "deleted", "removed the workshop schedule"
+    else:
+        verb, comment = "updated", "rescheduled the workshop"
+    issue_activities.append(
+        IssueActivity(
+            issue_id=issue_id,
+            project_id=project_id,
+            workspace_id=workspace_id,
+            comment=comment,
+            verb=verb,
+            actor_id=actor_id,
+            field="workshop_schedule",
+            old_value=old_value,
+            new_value=new_value,
+            epoch=epoch,
+        )
+    )
+
+
 def create_link_activity(
     requested_data,
     current_instance,
@@ -1772,6 +1813,7 @@ def issue_activity(
             "worklog.activity.created": create_worklog_activity,
             "worklog.activity.updated": update_worklog_activity,
             "worklog.activity.deleted": delete_worklog_activity,
+            "workshop_schedule.activity.updated": update_workshop_schedule_activity,
             "link.activity.created": create_link_activity,
             "link.activity.updated": update_link_activity,
             "link.activity.deleted": delete_link_activity,

@@ -206,6 +206,16 @@ class WorkshopChecklistOrigin(BaseModel):
         validators=[MinValueValidator(-MAX_OFFSET_DAYS), MaxValueValidator(MAX_OFFSET_DAYS)]
     )
 
+    class DueDateSource(models.TextChoices):
+        # Counted from the workshop's date; rescheduling moves it.
+        SYSTEM = "system", "Set by the checklist"
+        # Set by a person; rescheduling leaves it alone.
+        MANUAL = "manual", "Set by hand"
+
+    # Manual unless the checklist itself set the date: a row whose origin is
+    # unknown keeps its date, which is the mistake that costs nothing.
+    due_date_source = models.CharField(max_length=10, choices=DueDateSource.choices, default=DueDateSource.MANUAL)
+
     class Meta:
         db_table = "ext_workshop_checklist_origins"
         verbose_name = "Workshop checklist origin"

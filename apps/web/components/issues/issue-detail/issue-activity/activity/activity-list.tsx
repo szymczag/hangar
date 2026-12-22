@@ -30,6 +30,7 @@ import {
   IssueAttachmentActivity,
   IssueArchivedAtActivity,
   IssueInboxActivity,
+  IssueWorkshopScheduleActivity,
 } from "./actions";
 
 type TIssueActivityItem = {
@@ -91,6 +92,9 @@ export const IssueActivityItem = observer(function IssueActivityItem(props: TIss
     case "intake":
     case "inbox":
       return <IssueInboxActivity {...componentDefaultProps} />;
+    // Fork (see FORK.md): a Workshop's sessions changing.
+    case "workshop_schedule":
+      return <IssueWorkshopScheduleActivity {...componentDefaultProps} />;
     default:
       return null;
   }

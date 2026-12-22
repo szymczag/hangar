@@ -436,5 +436,12 @@
       "label": "Tiêu đề sử thi",
       "required": "Tiêu đề sử thi là bắt buộc"
     }
+  },
+  "workshop_planner": {
+    "activity": {
+      "scheduled": "đã lên lịch workshop: {sessions}",
+      "rescheduled": "đã đổi lịch workshop từ {from} sang {to}",
+      "unscheduled": "đã xóa lịch workshop ({sessions})"
+    }
   }
 }

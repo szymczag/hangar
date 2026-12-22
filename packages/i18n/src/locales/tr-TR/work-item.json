@@ -436,5 +436,12 @@
       "label": "Epik Başlığı",
       "required": "Epik başlığı gereklidir."
     }
+  },
+  "workshop_planner": {
+    "activity": {
+      "scheduled": "atölyeyi planladı: {sessions}",
+      "rescheduled": "atölyeyi {from} tarihinden {to} tarihine taşıdı",
+      "unscheduled": "atölye planını kaldırdı ({sessions})"
+    }
   }
 }

@@ -436,5 +436,12 @@
       "label": "Titre de l’Epic",
       "required": "Le titre de l’Epic est requis."
     }
+  },
+  "workshop_planner": {
+    "activity": {
+      "scheduled": "a planifié l’atelier : {sessions}",
+      "rescheduled": "a replanifié l’atelier de {from} à {to}",
+      "unscheduled": "a supprimé la planification de l’atelier ({sessions})"
+    }
   }
 }

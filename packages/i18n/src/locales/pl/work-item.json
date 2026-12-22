@@ -436,5 +436,12 @@
       "label": "Tytuł epiku",
       "required": "Tytuł epiku jest wymagany."
     }
+  },
+  "workshop_planner": {
+    "activity": {
+      "scheduled": "zaplanowanie warsztatu: {sessions}",
+      "rescheduled": "zmiana terminu warsztatu z {from} na {to}",
+      "unscheduled": "usunięcie terminu warsztatu ({sessions})"
+    }
   }
 }

@@ -12,6 +12,8 @@ from .project import ProjectLiteSerializer
 from .state import StateLiteSerializer
 from .user import UserLiteSerializer
 from plane.db.models import Intake, IntakeIssue, Issue, StateGroup, State
+from plane.ext.services import WorkItemInvariantError, validate_workshop_acceptance
+from plane.ext.services.workshop_checklist import apply_default_checklist
 from plane.utils.timezone_converter import snooze_day_start
 
 
@@ -76,6 +78,12 @@ class IntakeIssueSerializer(BaseSerializer):
                         {"status": "Cannot accept intake issue: No default state found for the project"}
                     )
 
+                # Fork (see FORK.md): a Workshop leaves triage only with a trainer.
+                try:
+                    validate_workshop_acceptance(issue)
+                except WorkItemInvariantError as exc:
+                    raise serializers.ValidationError({exc.field: exc.message}) from exc
+
         return attrs
 
     def update(self, instance, validated_data):
@@ -93,6 +101,9 @@ class IntakeIssueSerializer(BaseSerializer):
                 if default_state:
                     issue.state = default_state
                     issue.save()
+                    # Fork (see FORK.md): an accepted Workshop gets the default
+                    # checklist, as the person who accepted it.
+                    apply_default_checklist(issue, actor=issue.updated_by)
 
         return instance
 
