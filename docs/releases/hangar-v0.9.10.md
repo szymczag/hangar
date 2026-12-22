@@ -407,16 +407,19 @@ code, passed the stack test and the upgrade rehearsals:
   rules, the schedule history, checklist dates, the default checklist on every
   route, the v1 schedule endpoints, the Workshop search by identifier and the
   plan list paging. The UI checks passed: the confirmations, the Polish
-  planner, the phone layout and the command palette entry. The scenarios of
-  earlier releases gave the same results as on `0.9.9`, with no API 5xx and
-  no tracebacks;
-  amcheck passed on every btree index.
+  planner, the phone layout and the command palette entry. Only some of the
+  earlier releases' scenarios were run in this pass. The API answered no 5xx,
+  and amcheck passed on every btree index. The beat-worker logged three
+  `OperationalError` tracebacks while the test harness restarted the database;
+  they came from that restart, not from a test. Not tested in this pass: real
+  Google Calendar writeback, Swarm, Helm (covered only by the preflight Helm
+  end-to-end test) and the all-in-one image.
 - A rehearsal on a copy of a `0.1.0` installation with Google Calendar
   capacity on and the template `SECRET_KEY`: the upgrade stopped with the
   template key error and changed nothing, then ran with
   `HANGAR_ROTATE_SECRET_KEY=1` straight from `0.1.0` to `0.9.10-rc.1`. The
   migrator applied only `db.0136`, `ext.0040`, `ext.0041` and
-  `license.0025`. Every table's data was unchanged, the Workshop checks
+  `license.0025`. The 21 checked tables were unchanged, the Workshop checks
   passed, the calendar picker kept trainers' selections without any rebuild
   step, the build dialog named Plane 1.5.2 (15b99aa0), there were no database
   errors and amcheck passed. Restoring the backup brought the installation
@@ -467,9 +470,9 @@ column has the database default `manual`, so the `0.9.9` code, which does not
 know the column, keeps adding checklist subtasks. On Compose run
 `HANGAR_RELEASE=v0.9.9 ./setup.sh upgrade` and then `./setup.sh start`; on Swarm
 run `HANGAR_RELEASE=v0.9.9 ./swarm.sh upgrade`; name the `v0.9.9` all-in-one
-image, because the `stable` tag now points to `0.9.10`; on Kubernetes run
-`helm upgrade` with `--version 0.9.9`. The release check in this release's script never refuses
-an older release, so it does not stand in the way of a rollback.
+image, because the `stable` tag now points to `0.9.10`; on Kubernetes run `helm
+upgrade` with `--version 0.9.9`. The release check in this release's script
+never refuses an older release, so it does not stand in the way of a rollback.
 
 A rollback changes no other data. Schedule history entries stay stored; the
 `0.9.9` web app does not show them, and they show again after a later

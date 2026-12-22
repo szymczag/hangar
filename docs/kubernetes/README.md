@@ -922,15 +922,17 @@ images exist in the registry, but that candidate has no GitHub Release because a
 workflow bug skipped the release job. `0.2.0` is built from the `0.2.0-rc.3`
 source, so an installation on any of the candidates upgrades to `0.9.10` with
 `helm upgrade` and `--version 0.9.10`, after stopping the workers as the 0.9.0
-paragraph below describes; read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0, 0.8.0, 0.7.0, 0.6.0,
-0.5.0 and 0.4.0 notes below first.
+paragraph below describes; read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6, 0.9.5,
+0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0, 0.8.0, 0.7.0, 0.6.0, 0.5.0 and 0.4.0 notes
+below first.
 
 Charts `0.3.0-rc.1` and `0.3.0-rc.2` were release candidates for `0.3.0` and are
 superseded by it; do not install them. `0.3.0` is built from the `0.3.0-rc.2`
 source, so an installation on either candidate upgrades to `0.9.10` with
 `helm upgrade` and `--version 0.9.10`, after stopping the workers as the 0.9.0
-paragraph below describes; read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0, 0.8.0, 0.7.0, 0.6.0,
-0.5.0 and 0.4.0 notes below first.
+paragraph below describes; read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6, 0.9.5,
+0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0, 0.8.0, 0.7.0, 0.6.0, 0.5.0 and 0.4.0 notes
+below first.
 
 Charts `0.4.0-rc.1`, `0.4.0-rc.2`, `0.4.0-rc.3` and `0.4.0-rc.4` were release
 candidates for `0.4.0` and are superseded by it; do not install them, and
@@ -939,133 +941,146 @@ upgrade an installation on any of them to `0.9.10` with `helm upgrade` and
 describes. The upgrade needs no change to the values unless
 `contentSecurityPolicy.spaceFrameAncestors` fails the check the 0.8.0-rc.1
 paragraph below describes. `0.4.0` is built from the `0.4.0-rc.4` source, so
-from `0.4.0-rc.4` the upgrade brings only what the 0.9.6, 0.9.6-rc.2, 0.9.6-rc.1, 0.9.5, 0.9.5-rc.1, 0.9.4, 0.9.4-rc.2, 0.9.4-rc.1, 0.9.3, 0.9.3-rc.1, 0.9.2,
-0.9.2-rc.1, 0.9.1, 0.9.1-rc.1, 0.9.0, 0.9.0-rc.2, 0.9.0-rc.1, 0.8.0, 0.8.0-rc.1, 0.7.0, 0.6.0 and
-0.5.0 paragraphs below describe. From `0.4.0-rc.1` or `0.4.0-rc.2`, read the
-0.4.0-rc.3 invitation note below before you run it; from `0.4.0-rc.3`, the
-invitation switch keeps its value.
+from `0.4.0-rc.4` the upgrade brings only what the 0.9.6, 0.9.6-rc.2,
+0.9.6-rc.1, 0.9.5, 0.9.5-rc.1, 0.9.4, 0.9.4-rc.2, 0.9.4-rc.1, 0.9.3, 0.9.3-rc.1,
+0.9.2, 0.9.2-rc.1, 0.9.1, 0.9.1-rc.1, 0.9.0, 0.9.0-rc.2, 0.9.0-rc.1, 0.8.0,
+0.8.0-rc.1, 0.7.0, 0.6.0 and 0.5.0 paragraphs below describe. From `0.4.0-rc.1`
+or `0.4.0-rc.2`, read the 0.4.0-rc.3 invitation note below before you run it;
+from `0.4.0-rc.3`, the invitation switch keeps its value.
 
 Chart `0.5.0-rc.1` was the release candidate for `0.5.0` and is superseded by
 it; do not install it, and upgrade an installation on it to `0.9.10` with
 `helm upgrade` and `--version 0.9.10`, after stopping the workers as the 0.9.0
-paragraph below describes. The upgrade runs only the `ext.0040` and `ext.0041` migrations and needs no change to
-the values unless `contentSecurityPolicy.spaceFrameAncestors` fails the check
-the 0.8.0-rc.1 paragraph below describes; only the images change. `0.5.0` is
-built from the `0.5.0-rc.1` source plus the worklog and intake fixes of the
-0.5.0 paragraph below and the in-app release notes; read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4, 0.9.3, 0.9.2, 0.9.1,
-0.9.0, 0.8.0, 0.7.0, 0.6.0 and 0.5.0 paragraphs below first.
+paragraph below describes. The upgrade runs only the `ext.0040` and `ext.0041`
+migrations and needs no change to the values unless
+`contentSecurityPolicy.spaceFrameAncestors` fails the check the 0.8.0-rc.1
+paragraph below describes; only the images change. `0.5.0` is built from the
+`0.5.0-rc.1` source plus the worklog and intake fixes of the 0.5.0 paragraph
+below and the in-app release notes; read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6,
+0.9.5, 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0, 0.8.0, 0.7.0, 0.6.0 and 0.5.0
+paragraphs below first.
 
 Chart `0.6.0-rc.2` was the release candidate for `0.6.0` and is superseded by
 it; do not install it, and upgrade an installation on it to `0.9.10` with
 `helm upgrade` and `--version 0.9.10`, after stopping the workers as the 0.9.0
-paragraph below describes. The upgrade runs only the `ext.0040` and `ext.0041` migrations and needs no change to
-the values unless `contentSecurityPolicy.spaceFrameAncestors` fails the check
-the 0.8.0-rc.1 paragraph below describes; only the images change. `0.6.0` is
-built from the `0.6.0-rc.2` source plus the in-app release notes; no application
-code changes. There is no chart `0.6.0-rc.1`. Read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0,
-0.8.0 and 0.7.0 paragraphs below first.
+paragraph below describes. The upgrade runs only the `ext.0040` and `ext.0041`
+migrations and needs no change to the values unless
+`contentSecurityPolicy.spaceFrameAncestors` fails the check the 0.8.0-rc.1
+paragraph below describes; only the images change. `0.6.0` is built from the
+`0.6.0-rc.2` source plus the in-app release notes; no application code changes.
+There is no chart `0.6.0-rc.1`. Read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6,
+0.9.5, 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0, 0.8.0 and 0.7.0 paragraphs below
+first.
 
 Charts `0.7.0-rc.1` and `0.7.0-rc.2` were the release candidates for `0.7.0` and
 are superseded by it; do not install them, and upgrade an installation on either
-of them to `0.9.10` with `helm upgrade` and `--version 0.9.10`, after stopping the
-workers as the 0.9.0 paragraph below describes. The upgrade runs only the `ext.0040` and `ext.0041` migrations
-and needs no change to the values unless
+of them to `0.9.10` with `helm upgrade` and `--version 0.9.10`, after stopping
+the workers as the 0.9.0 paragraph below describes. The upgrade runs only the
+`ext.0040` and `ext.0041` migrations and needs no change to the values unless
 `contentSecurityPolicy.spaceFrameAncestors` fails the check the 0.8.0-rc.1
-paragraph below describes; only the images change. Read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0
-and 0.8.0 paragraphs below first. `0.7.0` is built from the `0.7.0-rc.2` source
-plus the editor focus fix the 0.7.0 paragraph below describes and the in-app
-release notes. From `0.7.0-rc.1`, read the live log note in the 0.7.0-rc.2
-paragraph below before or right after you run it.
+paragraph below describes; only the images change. Read the 0.9.10, 0.9.9,
+0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0 and 0.8.0
+paragraphs below first. `0.7.0` is built from the `0.7.0-rc.2` source plus the
+editor focus fix the 0.7.0 paragraph below describes and the in-app release
+notes. From `0.7.0-rc.1`, read the live log note in the 0.7.0-rc.2 paragraph
+below before or right after you run it.
 
-Chart `0.8.0-rc.1` was the release candidate for `0.8.0` and is superseded
-by it; do not install it, and upgrade an installation on it to `0.9.10` with
+Chart `0.8.0-rc.1` was the release candidate for `0.8.0` and is superseded by
+it; do not install it, and upgrade an installation on it to `0.9.10` with
 `helm upgrade` and `--version 0.9.10`, after stopping the workers as the 0.9.0
-paragraph below describes. The upgrade needs no change to the values and runs only
-the `ext.0040` and `ext.0041` migrations; only the images change. `0.8.0` is built from the
-`0.8.0-rc.1` source plus the Compose and Swarm embedding setting and the draft
-move fix the 0.8.0 paragraph below describes and the in-app release notes.
-Read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4, 0.9.3, 0.9.2, 0.9.1, 0.9.0 and 0.8.0 paragraphs below first.
+paragraph below describes. The upgrade needs no change to the values and runs
+only the `ext.0040` and `ext.0041` migrations; only the images change. `0.8.0`
+is built from the `0.8.0-rc.1` source plus the Compose and Swarm embedding
+setting and the draft move fix the 0.8.0 paragraph below describes and the
+in-app release notes. Read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4,
+0.9.3, 0.9.2, 0.9.1, 0.9.0 and 0.8.0 paragraphs below first.
 
-Charts `0.9.0-rc.1` and `0.9.0-rc.2` were the release candidates for `0.9.0`
-and are superseded by it; do not install them, and upgrade an installation on
-either of them to `0.9.10` with `helm upgrade` and `--version 0.9.10`. The
-upgrade needs no change to the values and runs only the `ext.0040` and `ext.0041` migrations, and the workers
-need not be stopped first: the candidates' workers already run
-`send_password_reset_email`. Only the images change. `0.9.0` is built from the
-`0.9.0-rc.2` source plus the in-app release notes; no application code
-changes. Read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4, 0.9.3, 0.9.2 and 0.9.1 paragraphs below first.
+Charts `0.9.0-rc.1` and `0.9.0-rc.2` were the release candidates for `0.9.0` and
+are superseded by it; do not install them, and upgrade an installation on either
+of them to `0.9.10` with `helm upgrade` and `--version 0.9.10`. The upgrade
+needs no change to the values and runs only the `ext.0040` and `ext.0041`
+migrations, and the workers need not be stopped first: the candidates' workers
+already run `send_password_reset_email`. Only the images change. `0.9.0` is
+built from the `0.9.0-rc.2` source plus the in-app release notes; no application
+code changes. Read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4, 0.9.3,
+0.9.2 and 0.9.1 paragraphs below first.
 
 Chart `0.9.1-rc.1` was the release candidate for `0.9.1` and is superseded by
 it; do not install it, and upgrade an installation on it to `0.9.10` with
 `helm upgrade` and `--version 0.9.10`. The upgrade needs no change to the
-values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker stop; only the images change.
-`0.9.1` is built from the `0.9.1-rc.1` source plus the sign-in fix the 0.9.1
-paragraph below describes and the in-app release notes. Read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4, 0.9.3 and 0.9.2
-paragraphs below first.
+values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker
+stop; only the images change. `0.9.1` is built from the `0.9.1-rc.1` source plus
+the sign-in fix the 0.9.1 paragraph below describes and the in-app release
+notes. Read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4, 0.9.3 and
+0.9.2 paragraphs below first.
 
 Chart `0.9.2-rc.1` was the release candidate for `0.9.2` and is superseded by
 it; do not install it, and upgrade an installation on it to `0.9.10` with
 `helm upgrade` and `--version 0.9.10`. The upgrade needs no change to the
-values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker stop; only the images change.
-`0.9.2` is built from the `0.9.2-rc.1` source plus the in-app release notes;
-no application code changes. Read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4 and 0.9.3 paragraphs below first.
+values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker
+stop; only the images change. `0.9.2` is built from the `0.9.2-rc.1` source plus
+the in-app release notes; no application code changes. Read the 0.9.10, 0.9.9,
+0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4 and 0.9.3 paragraphs below first.
 
 Chart `0.9.3-rc.1` was the release candidate for `0.9.3` and is superseded by
 it; do not install it, and upgrade an installation on it to `0.9.10` with
 `helm upgrade` and `--version 0.9.10`. The upgrade needs no change to the
-values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker stop; only the images change.
-`0.9.3` is built from the `0.9.3-rc.1` source plus the in-app release notes;
-no application code changes. Read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4 and 0.9.3 paragraphs below first.
+values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker
+stop; only the images change. `0.9.3` is built from the `0.9.3-rc.1` source plus
+the in-app release notes; no application code changes. Read the 0.9.10, 0.9.9,
+0.9.8, 0.9.7, 0.9.6, 0.9.5, 0.9.4 and 0.9.3 paragraphs below first.
 
-Charts `0.9.4-rc.1` and `0.9.4-rc.2` were the release candidates for `0.9.4`
-and are superseded by it; do not install them, and upgrade an installation on
-either of them to `0.9.10` with `helm upgrade` and `--version 0.9.10`. The
-upgrade needs no change to the values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker
-stop; only the images and the version change.
-`0.9.4` is built from the `0.9.4-rc.2` source plus the in-app release notes;
-no application code changes. From `0.9.4-rc.1`, the upgrade also brings the
-`web` save loop fix the 0.9.4-rc.2 paragraph below describes. Read the 0.9.10, 0.9.9, 0.9.8, 0.9.7, 0.9.6
-and 0.9.5 paragraphs below first.
+Charts `0.9.4-rc.1` and `0.9.4-rc.2` were the release candidates for `0.9.4` and
+are superseded by it; do not install them, and upgrade an installation on either
+of them to `0.9.10` with `helm upgrade` and `--version 0.9.10`. The upgrade
+needs no change to the values, runs only the `ext.0040` and `ext.0041`
+migrations and needs no worker stop; only the images and the version change.
+`0.9.4` is built from the `0.9.4-rc.2` source plus the in-app release notes; no
+application code changes. From `0.9.4-rc.1`, the upgrade also brings the `web`
+save loop fix the 0.9.4-rc.2 paragraph below describes. Read the 0.9.10, 0.9.9,
+0.9.8, 0.9.7, 0.9.6 and 0.9.5 paragraphs below first.
 
 Chart `0.9.5-rc.1` was the release candidate for `0.9.5` and is superseded by
 it; do not install it, and upgrade an installation on it to `0.9.10` with
 `helm upgrade` and `--version 0.9.10`. The upgrade needs no change to the
-values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker stop; only the images and the
-version change. `0.9.5` is built from the `0.9.5-rc.1` source plus the in-app
-release notes; no application code changes. Read the 0.9.10, 0.9.9, 0.9.8, 0.9.7 and 0.9.6 paragraphs below
-first.
+values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker
+stop; only the images and the version change. `0.9.5` is built from the
+`0.9.5-rc.1` source plus the in-app release notes; no application code changes.
+Read the 0.9.10, 0.9.9, 0.9.8, 0.9.7 and 0.9.6 paragraphs below first.
 
-Charts `0.9.6-rc.1` and `0.9.6-rc.2` were the release candidates for `0.9.6`
-and are superseded by it; do not install them, and upgrade an installation on
-either of them to `0.9.10` with `helm upgrade` and `--version 0.9.10`. The
-upgrade needs no change to the values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker
-stop; only the images and the version change. `0.9.6` is built from the
-`0.9.6-rc.2` source plus the in-app release notes; no application code
-changes. From `0.9.6-rc.1`, the upgrade also brings the `api` and `web`
-changes the 0.9.6-rc.2 paragraph below describes; read the upgrade notes in
-the [release notes](../releases/hangar-v0.9.6.md) first. Read the 0.9.10, 0.9.9,
-0.9.8 and 0.9.7 paragraphs below first as well.
+Charts `0.9.6-rc.1` and `0.9.6-rc.2` were the release candidates for `0.9.6` and
+are superseded by it; do not install them, and upgrade an installation on either
+of them to `0.9.10` with `helm upgrade` and `--version 0.9.10`. The upgrade
+needs no change to the values, runs only the `ext.0040` and `ext.0041`
+migrations and needs no worker stop; only the images and the version change.
+`0.9.6` is built from the `0.9.6-rc.2` source plus the in-app release notes; no
+application code changes. From `0.9.6-rc.1`, the upgrade also brings the `api`
+and `web` changes the 0.9.6-rc.2 paragraph below describes; read the upgrade
+notes in the [release notes](../releases/hangar-v0.9.6.md) first. Read the
+0.9.10, 0.9.9, 0.9.8 and 0.9.7 paragraphs below first as well.
 
 Chart `0.9.7-rc.1` was the release candidate for `0.9.7` and is superseded by
 it; do not install it, and upgrade an installation on it to `0.9.10` with
 `helm upgrade` and `--version 0.9.10`. The upgrade needs no change to the
-values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker stop; only the images and the
-version change. `0.9.7` is built from the `0.9.7-rc.1` source plus the in-app
-release notes. Read the 0.9.10, 0.9.9 and 0.9.8 paragraphs below first.
+values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker
+stop; only the images and the version change. `0.9.7` is built from the
+`0.9.7-rc.1` source plus the in-app release notes. Read the 0.9.10, 0.9.9 and
+0.9.8 paragraphs below first.
 
 Chart `0.9.8-rc.1` was the release candidate for `0.9.8` and is superseded by
 it; do not install it, and upgrade an installation on it to `0.9.10` with
 `helm upgrade` and `--version 0.9.10`. The upgrade needs no change to the
-values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker stop; only the images and the
-version change. `0.9.8` is built from the `0.9.8-rc.1` source plus the in-app
-release notes. Read the 0.9.10 and 0.9.9 paragraphs below first.
+values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker
+stop; only the images and the version change. `0.9.8` is built from the
+`0.9.8-rc.1` source plus the in-app release notes. Read the 0.9.10 and 0.9.9
+paragraphs below first.
 
 Chart `0.9.9-rc.1` was the release candidate for `0.9.9` and is superseded by
 it; do not install it, and upgrade an installation on it to `0.9.10` with
 `helm upgrade` and `--version 0.9.10`. The upgrade needs no change to the
-values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker stop; only the images and the
-version change. `0.9.9` is built from the `0.9.9-rc.1` source plus the in-app
-release notes.
+values, runs only the `ext.0040` and `ext.0041` migrations and needs no worker
+stop; only the images and the version change. `0.9.9` is built from the
+`0.9.9-rc.1` source plus the in-app release notes.
 
 Chart `0.9.10-rc.1` was the release candidate for `0.9.10` and is superseded
 by it; do not install it, and upgrade an installation on it to `0.9.10` with
@@ -1077,7 +1092,7 @@ release notes.
 
 Release 0.9.10 adds two migrations compared with 0.9.9,
 `ext.0040_checklist_due_date_source` and
-`ext.0041_checklist_due_date_source_db_default`, and no database or license
+`ext.0041_checklist_due_date_source_db_default`, no `db` or `license`
 migration and no background task. Its chart's templates, schema, values and
 Secrets are those of 0.9.9, so upgrade from 0.9.9 with `helm upgrade` and
 `--version 0.9.10` without stopping the workers and without changing the
