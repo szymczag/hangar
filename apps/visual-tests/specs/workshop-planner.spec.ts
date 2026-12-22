@@ -198,6 +198,12 @@ test("removing every session of a workshop", async ({ asUser }) => {
   const title = "Remove every session?";
   const dialog = page.getByRole("alertdialog", { name: title });
   await settled(dialog);
+  // The page shows through the backdrop at the dialog's rounded corners, and
+  // where the work item's sections had landed when the button was clicked
+  // varied: one run in a few recorded 46 different pixels there. With the
+  // session editor at the top of the screen, the corners lie over it, and it
+  // holds still (its own story is stable).
+  await sessions.evaluate((element) => element.scrollIntoView({ block: "start" }));
   await page.mouse.move(0, 0);
 
   await capture(page, "workshop-sessions-remove-all", {
