@@ -331,7 +331,9 @@ ten minutes and compares every row against what the database now says, in both
 directions:
 
 - It withdraws an invitation whose session is gone, whose trainer no longer
-  delivers it, or whose Workshop is deleted or archived.
+  delivers it, or whose Workshop is deleted, or archived before the session
+  started. A training in progress when its Workshop is archived keeps its
+  event.
 - It sends an invitation again when its Workshop is restored from the archive:
   the session still exists and still names that trainer, which no other path
   leaves withdrawn. The event keeps its identifier, so the send updates the

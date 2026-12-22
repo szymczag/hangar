@@ -27,7 +27,7 @@ from plane.db.models import Issue, Project, ProjectMember, State, WorkspaceMembe
 from plane.ext.capacity import calculation
 from plane.ext.capacity.calendar_sync import event_payload, reconcile_orphans, reconcile_session
 from plane.ext.capacity.crypto import encrypt_value
-from plane.ext.capacity.training_workload import linked_sessions
+from plane.ext.capacity.training_workload import external_counts, linked_sessions
 from plane.ext.capacity.workload import session_workload
 from plane.ext.models import (
     GoogleCalendarCredential,
@@ -352,6 +352,54 @@ def test_an_unarchived_workshop_has_only_its_invitations_still_ahead_sent_again(
     assert future.state == WorkshopSessionCalendarEvent.State.PENDING
     # Settled: the next pass finds nothing in either direction.
     assert reconcile_orphans() == []
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_archiving_leaves_a_training_in_progress_where_it_is(writeback, workspace, create_user):
+    """Archiving on the last day of a training must not erase today's event."""
+    profile = _connected_trainer(workspace, create_user)
+    project = _project(workspace, create_user)
+    issue = _workshop(project, create_user, trainer=create_user)
+    now = timezone.now()
+    running = _session(issue, create_user, starts=now - timedelta(hours=1), hours=4)
+    row = _synced(running)
+
+    _archive(issue)
+
+    assert reconcile_orphans() == []
+    row.refresh_from_db()
+    assert row.intent == WorkshopSessionCalendarEvent.Intent.PRESENT
+    # Still the trainer's time, in the conflict check and the ledger alike.
+    assert _conflicts(workspace, profile, now, now + timedelta(hours=1))
+    assert calculation._workshops(workspace.id, [create_user.id], now - timedelta(hours=2), now + timedelta(hours=4))[
+        create_user.id
+    ]
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_a_deleted_workshops_linked_invitation_counts_as_external_training(capacity, workspace, create_user):
+    """Not twice: the deleted session is not delivery, so its invitation is."""
+    project = _project(workspace, create_user)
+    issue = _workshop(project, create_user, trainer=create_user)
+    past, _ = _past_and_future(issue, create_user)
+    GoogleTrainingEventLink.objects.create(workspace=workspace, trainer=create_user, event_key="past", session=past)
+    window = (past.starts_at - timedelta(days=1), past.ends_at + timedelta(days=1))
+    occurrences = [("past", past.starts_at, past.ends_at, "confirmed")]
+
+    def counts():
+        linked = linked_sessions(workspace.id, create_user.id, ["past"], *window)
+        delivered = session_workload(workspace.id, [create_user.id], *window)[create_user.id]["session_count"]
+        return delivered, external_counts(occurrences, linked=linked, start=window[0], end=window[1])
+
+    delivered, external = counts()
+    assert (delivered, external["confirmed_sessions"]) == (1, 0)
+
+    _soft_delete(issue)
+
+    delivered, external = counts()
+    assert (delivered, external["confirmed_sessions"], external["confirmed_minutes"]) == (0, 1, 240)
 
 
 @pytest.mark.contract

@@ -493,7 +493,9 @@ def reconcile_orphans(now=None):
     for invitations that have not ended yet, in both directions:
 
     - It withdraws an invitation whose session is gone, whose trainer no longer
-      delivers it, or whose Workshop is deleted or archived.
+      delivers it, or whose Workshop is deleted, or archived before the session
+      started. A training in progress when its Workshop is archived keeps its
+      event.
     - It sends an invitation again when its Workshop is restored from the
       archive: the session still exists and still names that trainer, which no
       other path leaves withdrawn.
@@ -510,18 +512,24 @@ def reconcile_orphans(now=None):
 
     now = now or timezone.now()
     touched = []
-    current = Exists(
-        WorkshopSession.trainers.through.objects.filter(
-            invited_session_q("workshopsession__"),
-            workshopsession_id=OuterRef("session_id"),
-            user_id=OuterRef("trainer_id"),
+
+    def delivering(**rule):
+        return Exists(
+            WorkshopSession.trainers.through.objects.filter(
+                invited_session_q("workshopsession__", **rule),
+                workshopsession_id=OuterRef("session_id"),
+                user_id=OuterRef("trainer_id"),
+            )
         )
-    )
+
+    # Withdrawn: a session archived once it has started keeps its invitation.
+    # Re-sent: only once the Workshop is no longer archived at all.
+    current = delivering()
     departed = (
         WorkshopSessionCalendarEvent.objects.filter(
             intent=WorkshopSessionCalendarEvent.Intent.PRESENT, desired_ends_at__gt=now
         )
-        .exclude(current)
+        .exclude(delivering(now=now))
         .only(
             "id",
             "intent",

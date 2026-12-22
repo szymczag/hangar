@@ -33,18 +33,21 @@ reach.
 Archiving and deleting a Workshop mean different things.
 
 - **Archiving** puts completed work away, by hand or by the project's
-  automation, and does not rewrite what happened. Sessions that have ended stay
-  in the ledger, the workload and the training report, and their calendar events
-  stay. Sessions that have not ended yet stop taking the trainer's time and
-  their invitations are withdrawn. Restoring the Workshop from the archive gives
-  those sessions their time and their invitations back; ended sessions are left
-  as they are.
+  automation, and does not rewrite what happened. Sessions that have started,
+  including one still in progress, stay in the ledger, the workload and the
+  training report, and their calendar events stay. Sessions that have not
+  started stop taking the trainer's time and their invitations are withdrawn.
+  Restoring the Workshop from the archive gives those sessions their time and
+  their invitations back; ended sessions are left as they are.
 - **Deleting** removes the Workshop. None of its sessions takes anybody's time
-  or counts in the ledger, the workload or the training report, past ones
-  included: a deleted work item is purged after the retention period, and a
-  report must not count training whose record is about to disappear.
-  Invitations for sessions that have not ended are withdrawn; the calendar
-  events of sessions already delivered stay.
+  or counts as Hangar delivery in the ledger, the workload or the training
+  report, past ones included: a deleted work item is purged after the retention
+  period, and a report must not count training whose record is about to
+  disappear. Invitations for sessions that have not ended are withdrawn; the
+  calendar events of sessions already delivered stay. A recognized training
+  invitation that was linked to one of its delivered sessions is no longer
+  absorbed by that link, so from the deletion on it counts as external training,
+  like any recognized invitation with no Workshop behind it.
 
 The calendar reconciler never changes an invitation whose session has ended.
 
@@ -561,8 +564,9 @@ exists.
 Per trainer it reports distinct Workshops, sessions, delivery minutes and
 preparation/travel minutes, and separately confirmed and pending external
 training. An invitation linked to a session counts as delivery only, exactly as
-in the weekly ledger. Sessions of archived Workshops count; sessions of deleted
-Workshops do not. `export=csv` returns the same figures as a download.
+in the weekly ledger. Sessions of archived Workshops count as delivery; sessions
+of deleted Workshops do not, and a recognized invitation linked to one counts as
+external training instead. `export=csv` returns the same figures as a download.
 
 Because the figures come from a record rather than a live read, the response
 says how fresh it is: when each calendar was last swept successfully and last

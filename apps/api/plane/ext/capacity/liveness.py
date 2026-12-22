@@ -11,11 +11,11 @@ Two lifecycle changes, with different meanings:
   not ended are withdrawn; events of sessions already delivered stay in the
   calendar as the record of that training.
 - **Archiving** is how completed work is put away, by hand or by the project's
-  automation. It changes nothing about what already happened: an archived
-  Workshop's past sessions stay in every ledger, workload and report, and their
-  calendar events stay. Only its sessions that have not ended yet stop taking a
-  trainer's time and have their invitations withdrawn -- and come back when the
-  Workshop is restored.
+  automation. It changes nothing about what already happened or is happening:
+  an archived Workshop's sessions that have started stay in every ledger,
+  workload and report, and their calendar events stay. Only its sessions that
+  have not started yet stop taking a trainer's time and have their invitations
+  withdrawn -- and come back when the Workshop is restored.
 """
 
 from django.db.models import Q
@@ -43,21 +43,26 @@ def undeleted_session_q(prefix=""):
 
 def occupying_schedule_q(now, prefix=""):
     """Legacy schedules that take a trainer's time: not deleted, and not archived
-    unless already over."""
+    unless already started."""
     return undeleted_schedule_q(prefix) & (
-        Q(**{f"{prefix}issue__archived_at__isnull": True}) | Q(**{f"{prefix}ends_at__lte": now})
+        Q(**{f"{prefix}issue__archived_at__isnull": True}) | Q(**{f"{prefix}starts_at__lte": now})
     )
 
 
 def occupying_session_q(now, prefix=""):
     """Sessions that take a trainer's time: not deleted, and not archived unless
-    already over. What conflict checks and the ledger use."""
+    already started. What conflict checks and the ledger use."""
     return undeleted_session_q(prefix) & (
-        Q(**{f"{prefix}schedule__issue__archived_at__isnull": True}) | Q(**{f"{prefix}ends_at__lte": now})
+        Q(**{f"{prefix}schedule__issue__archived_at__isnull": True}) | Q(**{f"{prefix}starts_at__lte": now})
     )
 
 
-def invited_session_q(prefix=""):
-    """Sessions whose invitations belong in the calendar while they lie ahead:
-    not deleted and not archived. Callers limit it to sessions not yet ended."""
-    return undeleted_session_q(prefix) & Q(**{f"{prefix}schedule__issue__archived_at__isnull": True})
+def invited_session_q(prefix="", *, now=None):
+    """Sessions whose invitations belong in the calendar: not deleted, and not
+    archived -- or, given ``now``, archived after they started, which leaves a
+    training in progress where it is. Callers limit it to sessions not yet
+    ended."""
+    archived_rule = Q(**{f"{prefix}schedule__issue__archived_at__isnull": True})
+    if now is not None:
+        archived_rule |= Q(**{f"{prefix}starts_at__lte": now})
+    return undeleted_session_q(prefix) & archived_rule
