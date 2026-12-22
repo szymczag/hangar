@@ -9,6 +9,7 @@ import { ViewerTimezoneProvider } from "./shared/viewer-timezone";
 import { CalendarOutline } from "@makeplane/propel/icons";
 import { Breadcrumbs } from "@plane/blocks/breadcrumb";
 import { Header } from "@plane/blocks/layout";
+import { useTranslation } from "@plane/i18n";
 import { BreadcrumbLink } from "@/components/common/breadcrumb-link";
 import { AppHeader } from "@/components/core/app-header";
 import { ContentWrapper } from "@/components/core/content-wrapper";
@@ -20,11 +21,12 @@ import { ContentWrapper } from "@/components/core/content-wrapper";
  */
 function useCapacityCrumb() {
   const { pathname } = useLocation();
-  if (pathname.includes("/capacity/team")) return "Team capacity";
-  if (pathname.includes("/capacity/planner")) return "Workshop planner";
-  if (pathname.includes("/capacity/reports")) return "Training report";
-  if (pathname.includes("/capacity/imports")) return "Import from calendar";
-  return "My capacity";
+  const { t } = useTranslation();
+  if (pathname.includes("/capacity/team")) return t("workshop_planner.sidebar.team_capacity");
+  if (pathname.includes("/capacity/planner")) return t("workshop_planner.sidebar.planner");
+  if (pathname.includes("/capacity/reports")) return t("workshop_planner.sidebar.reports");
+  if (pathname.includes("/capacity/imports")) return t("workshop_planner.sidebar.imports");
+  return t("workshop_planner.sidebar.my_capacity");
 }
 
 function CapacityHeader() {

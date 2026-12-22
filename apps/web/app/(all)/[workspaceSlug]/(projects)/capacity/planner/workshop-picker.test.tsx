@@ -22,7 +22,11 @@ vi.mock("swr", () => ({
     return { ...state.swr, mutate: state.mutate };
   },
 }));
-vi.mock("@plane/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+// English strings, so the assertions read as the page does.
+vi.mock("@plane/i18n", async () => {
+  const { englishT } = await import("../shared/english.testing");
+  return { useTranslation: () => ({ t: englishT }) };
+});
 
 const issue: TPlanIssue = {
   id: "i1",
@@ -112,9 +116,9 @@ describe("workshop picker", () => {
     state.swr = { error: new Error("boom") };
     picker();
     await open();
-    expect(screen.getByRole("alert").textContent).toContain("workshop_planner.picker.search_failed");
+    expect(screen.getByRole("alert").textContent).toContain("Workshop work items could not be loaded.");
     expect(screen.queryByText(/No Workshop work item/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "workshop_planner.retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(state.mutate).toHaveBeenCalled();
   });
 

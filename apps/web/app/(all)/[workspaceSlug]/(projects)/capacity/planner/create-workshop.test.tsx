@@ -38,11 +38,11 @@ vi.mock("@/hooks/store/use-project", () => ({
   }),
 }));
 vi.mock("@plane/blocks/toast", () => ({ setToast: state.toast }));
-vi.mock("@plane/i18n", () => ({
-  useTranslation: () => ({
-    t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key),
-  }),
-}));
+// English strings, so the assertions read as the page does.
+vi.mock("@plane/i18n", async () => {
+  const { englishT } = await import("../shared/english.testing");
+  return { useTranslation: () => ({ t: englishT }) };
+});
 vi.mock("@/components/issues/issue-modal/modal", () => ({
   CreateUpdateIssueModal: ({
     onSubmit,
@@ -93,28 +93,28 @@ afterEach(cleanup);
 
 describe("applyChosenChecklist", () => {
   it("applies the chosen template", async () => {
-    await applyChosenChecklist("acme", "p1", "i1", "t-other");
+    await applyChosenChecklist("acme", "p1", "i1", "t-other", (key: string) => key);
     expect(state.applyChecklist).toHaveBeenCalledWith("acme", "p1", "i1", "t-other");
   });
 
   it("applies nothing when the coordinator chose no checklist", async () => {
-    await applyChosenChecklist("acme", "p1", "i1", NO_CHECKLIST);
+    await applyChosenChecklist("acme", "p1", "i1", NO_CHECKLIST, (key: string) => key);
     expect(state.applyChecklist).not.toHaveBeenCalled();
   });
 
   it("leaves the choice to the server when the templates could not be listed", async () => {
-    await applyChosenChecklist("acme", "p1", "i1", DEFAULT_CHECKLIST);
+    await applyChosenChecklist("acme", "p1", "i1", DEFAULT_CHECKLIST, (key: string) => key);
     expect(state.applyChecklist).toHaveBeenCalledWith("acme", "p1", "i1", undefined);
   });
 
   it("does not fail the creation when the template is gone", async () => {
     state.applyChecklist.mockRejectedValue({ error: "Not found." });
-    await expect(applyChosenChecklist("acme", "p1", "i1", "t-other")).resolves.toBeUndefined();
+    await expect(applyChosenChecklist("acme", "p1", "i1", "t-other", (key: string) => key)).resolves.toBeUndefined();
   });
 
   it("warns when the template named people the project cannot hold", async () => {
     state.applyChecklist.mockResolvedValue({ created: [], skipped_assignees: ["u1"] });
-    await applyChosenChecklist("acme", "p1", "i1", "t-other");
+    await applyChosenChecklist("acme", "p1", "i1", "t-other", (key: string) => key);
     expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ type: "warning" }));
   });
 });
@@ -131,11 +131,11 @@ describe("create workshop", () => {
         onCreated={onCreated}
       />
     );
-    const checklist = "workshop_planner.create.checklist";
-    expect(field(checklist).textContent).toContain('workshop_planner.create.checklist_default {"name":"Standard"}');
+    const checklist = "Checklist";
+    expect(field(checklist).textContent).toContain("Standard (default)");
     fireEvent.click(field(checklist));
     expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
-      'workshop_planner.create.checklist_default {"name":"Standard"}',
+      "Standard (default)",
       "Short",
     ]);
     press(screen.getByRole("option", { name: "Short" }));
@@ -155,7 +155,7 @@ describe("create workshop", () => {
     render(
       <CreateWorkshop workspaceSlug="acme" title="" trainerIds={["trainer-1"]} disabled={false} onCreated={vi.fn()} />
     );
-    expect(field("workshop_planner.create.checklist").textContent).toContain("workshop_planner.create.checklist_none");
+    expect(field("Checklist").textContent).toContain("No checklist");
 
     await chooseProject();
     fireEvent.click(screen.getByRole("button", { name: "Create workshop" }));
@@ -170,7 +170,7 @@ describe("create workshop", () => {
     render(
       <CreateWorkshop workspaceSlug="acme" title="" trainerIds={["trainer-1"]} disabled={false} onCreated={vi.fn()} />
     );
-    expect(screen.queryByRole("combobox", { name: "workshop_planner.create.checklist" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Checklist" })).toBeNull();
   });
 
   it("retries loading the project's types from a button", async () => {
@@ -179,9 +179,9 @@ describe("create workshop", () => {
       <CreateWorkshop workspaceSlug="acme" title="" trainerIds={["trainer-1"]} disabled={false} onCreated={vi.fn()} />
     );
     await chooseProject();
-    expect(screen.getByRole("alert").textContent).toContain("workshop_planner.create.types_failed");
+    expect(screen.getByRole("alert").textContent).toContain("Workshop types could not be loaded.");
     expect(screen.queryByText(/Choose the project again/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "workshop_planner.retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(state.mutateTypes).toHaveBeenCalled();
   });
 
@@ -209,7 +209,9 @@ describe("create workshop", () => {
     render(<CreateWorkshop workspaceSlug="acme" title="NetSec" trainerIds={[]} disabled={false} onCreated={vi.fn()} />);
     await chooseProject();
     expect((screen.getByRole("button", { name: "Create workshop" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("workshop_planner.create.needs_trainer")).toBeTruthy();
+    expect(
+      screen.getByText("Choose a time with a trainer first. A new Workshop is assigned to the trainer who delivers it.")
+    ).toBeTruthy();
     expect(state.modalData).toBeNull();
   });
 

@@ -34,7 +34,8 @@ export async function applyChosenChecklist(
   workspaceSlug: string,
   projectId: string,
   issueId: string,
-  templateId: string
+  templateId: string,
+  t: (key: string) => string
 ) {
   if (templateId === NO_CHECKLIST) return;
   try {
@@ -42,8 +43,8 @@ export async function applyChosenChecklist(
     if (result.skipped_assignees.length > 0) {
       setToast({
         type: "warning",
-        title: "Checklist added, some assignees skipped",
-        message: "Some people named by the template cannot be assigned work in this project.",
+        title: t("workshop_planner.create.checklist_skipped_title"),
+        message: t("workshop_planner.create.checklist_skipped_message"),
       });
     }
   } catch {
@@ -124,13 +125,7 @@ function WorkshopTypeNotices({
         />
       </div>
     );
-  if (missing)
-    return (
-      <p className="text-body-xs-regular text-secondary">
-        This project does not offer Workshops. A project administrator can turn them on in the project&apos;s work item
-        type settings.
-      </p>
-    );
+  if (missing) return <p className="text-body-xs-regular text-secondary">{t("workshop_planner.create.not_offered")}</p>;
   return null;
 }
 
@@ -182,9 +177,9 @@ export const CreateWorkshop = observer(function CreateWorkshop({
   return (
     <div className="space-y-2">
       <SelectField<string>
-        label="Create a new workshop in"
+        label={t("workshop_planner.create.project_label")}
         size="md"
-        placeholder="Choose a project"
+        placeholder={t("workshop_planner.create.project_placeholder")}
         options={projectOptions}
         value={projectId || null}
         disabled={disabled}
@@ -202,7 +197,7 @@ export const CreateWorkshop = observer(function CreateWorkshop({
         variant="secondary"
         size="sm"
         stretch="auto"
-        label="Create workshop"
+        label={t("workshop_planner.create.button")}
         disabled={disabled || !workshop || trainerIds.length === 0}
         onClick={() => setOpen(true)}
       />
@@ -222,10 +217,10 @@ export const CreateWorkshop = observer(function CreateWorkshop({
           onClose={() => setOpen(false)}
           isProjectSelectionDisabled
           allowedProjectIds={[projectId]}
-          modalTitle="Create workshop"
+          modalTitle={t("workshop_planner.create.button")}
           data={{ name: title, project_id: projectId, type_id: workshop.id, assignee_ids: trainerIds }}
           onSubmit={async (issue) => {
-            await applyChosenChecklist(workspaceSlug, projectId, issue.id, chosenTemplate);
+            await applyChosenChecklist(workspaceSlug, projectId, issue.id, chosenTemplate, t);
             onCreated({
               id: issue.id,
               name: issue.name,

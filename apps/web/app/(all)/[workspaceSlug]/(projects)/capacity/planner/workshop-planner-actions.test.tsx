@@ -37,11 +37,11 @@ vi.mock("@/services/capacity.service", () => ({
 }));
 vi.mock("../shared/viewer-timezone", () => ({ useViewerTimezone: () => "UTC" }));
 vi.mock("@plane/blocks/toast", () => ({ setToast: vi.fn() }));
-vi.mock("@plane/i18n", () => ({
-  useTranslation: () => ({
-    t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key),
-  }),
-}));
+// English strings, so the assertions read as the page does.
+vi.mock("@plane/i18n", async () => {
+  const { englishT } = await import("../shared/english.testing");
+  return { useTranslation: () => ({ t: englishT }) };
+});
 vi.mock("react-router", () => ({
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
 }));
@@ -148,8 +148,10 @@ describe("workshop planner actions", () => {
     fireEvent.click(screen.getByText("delete"));
 
     expect(state.deleteDraft).not.toHaveBeenCalled();
-    const dialog = screen.getByRole("alertdialog", { name: 'workshop_planner.plans.delete.title {"title":"NetSec"}' });
-    expect(dialog.textContent).toContain("workshop_planner.plans.delete.content");
+    const dialog = screen.getByRole("alertdialog", { name: "Delete “NetSec”?" });
+    expect(dialog.textContent).toContain(
+      "The plan is deleted, and any time it holds for a trainer is released for others to book. Sessions already scheduled from it stay on their work items."
+    );
 
     await act(async () => {
       fireEvent.click(screen.getByText("confirm"));
@@ -161,7 +163,7 @@ describe("workshop planner actions", () => {
   it("links the held plan's work item from the hold banner", () => {
     planner();
     fireEvent.click(screen.getByText("select"));
-    const link = screen.getByText('workshop_planner.open_work_item {"identifier":"TRN-14"}');
+    const link = screen.getByText("Open TRN-14");
     expect(link.getAttribute("href")).toBe("/acme/browse/TRN-14/");
   });
 

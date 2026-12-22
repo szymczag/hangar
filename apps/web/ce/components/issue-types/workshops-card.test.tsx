@@ -27,7 +27,11 @@ vi.mock("@/services/capacity.service", () => ({
   },
 }));
 vi.mock("@plane/blocks/toast", () => ({ setToast: state.toast }));
-vi.mock("@plane/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+// English strings, so the assertions read as the page does.
+vi.mock("@plane/i18n", async () => {
+  const { englishT } = await import("@/app/(all)/[workspaceSlug]/(projects)/capacity/shared/english.testing");
+  return { useTranslation: () => ({ t: englishT }) };
+});
 
 const card = (isAdmin: boolean, onChanged = vi.fn()) =>
   render(<WorkshopsCard workspaceSlug="acme" projectId="p1" isAdmin={isAdmin} onChanged={onChanged} />);
@@ -51,14 +55,14 @@ describe("workshops card", () => {
   it("tells a member why there is no button", () => {
     card(false);
     expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.getByText("workshop_planner.workshops_card.admin_only")).toBeTruthy();
+    expect(screen.getByText("Only project administrators can turn Workshops on or off.")).toBeTruthy();
   });
 
   it("lets an administrator enable Workshops", async () => {
     const onChanged = vi.fn();
     state.setProjectWorkshops.mockResolvedValue({ enabled: true, workshop_count: 0 });
     card(true, onChanged);
-    expect(screen.queryByText("workshop_planner.workshops_card.admin_only")).toBeNull();
+    expect(screen.queryByText("Only project administrators can turn Workshops on or off.")).toBeNull();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Enable Workshops" }));
     });

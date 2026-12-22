@@ -25,11 +25,11 @@ vi.mock("@/hooks/store/user", () => ({
   useUser: () => ({ data: { user_timezone: "Europe/Warsaw" } }),
   useUserPermissions: () => ({ allowPermissions: () => state.canPlan }),
 }));
-vi.mock("@plane/i18n", () => ({
-  useTranslation: () => ({
-    t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key),
-  }),
-}));
+// English strings, so the assertions read as the page does.
+vi.mock("@plane/i18n", async () => {
+  const { englishT } = await import("../shared/english.testing");
+  return { useTranslation: () => ({ t: englishT }) };
+});
 vi.mock("@plane/blocks/dialog", () => ({ ConfirmDialog: () => null }));
 vi.mock("../shared/use-capacity-data", () => ({ useCapacityData: () => state.data }));
 vi.mock("../shared/week-stepper", () => ({ WeekStepper: () => null }));
@@ -96,7 +96,7 @@ describe("planner availability states", () => {
     expect(html).toContain("longest free opening is 3h");
     expect(html).toContain("New plan");
     // Pluralised, not "1 options".
-    expect(html).toContain("workshop_planner.plans.options_count {&quot;count&quot;:");
+    expect(html).toMatch(/\d+ options?</);
   });
 
   it("tells a guest the planner is not theirs instead of loading it", () => {

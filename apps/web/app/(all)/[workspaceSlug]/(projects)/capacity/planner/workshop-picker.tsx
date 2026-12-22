@@ -56,23 +56,23 @@ export function WorkshopPicker({
   const items = value && !results.some((issue) => issue.id === value.id) ? [value, ...results] : results;
   // A failed search is said in the footer, with its retry, not as "no matches".
   const empty = isLoading
-    ? "Searching…"
+    ? t("workshop_planner.picker.searching")
     : error
       ? null
       : query
-        ? "No Workshop work item matches."
-        : "No Workshop work items you can see. Raise one in a project you are a member of.";
+        ? t("workshop_planner.picker.no_match")
+        : t("workshop_planner.picker.none_visible");
 
   return (
     <div className="flex items-end gap-1">
       <div className="min-w-0 flex-1">
         <ComboboxField<string, TPlanIssue>
-          label="Workshop (optional while searching)"
+          label={t("workshop_planner.picker.label")}
           size="md"
           virtualized={false}
           icon={<Icon icon={WorkItemsOutline} />}
-          placeholder="Choose a Workshop work item"
-          searchLabel="Search Workshop work items"
+          placeholder={t("workshop_planner.picker.placeholder")}
+          searchLabel={t("workshop_planner.picker.search")}
           disabled={disabled}
           open={open && !disabled}
           onOpenChange={setOpen}
@@ -106,7 +106,7 @@ export function WorkshopPicker({
                 }}
                 className="w-full rounded px-2 py-1.5 text-left text-11 text-secondary hover:bg-surface-2"
               >
-                Plan without a work item — explore only, cannot be scheduled
+                {t("workshop_planner.picker.without")}
               </button>
             </div>
           }
@@ -119,7 +119,7 @@ export function WorkshopPicker({
           variant="ghost"
           size="md"
           icon={<Icon icon={CloseOutline} />}
-          aria-label="Detach the work item"
+          aria-label={t("workshop_planner.picker.detach")}
           onClick={() => onChange(null)}
         />
       ) : null}

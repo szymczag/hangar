@@ -30,11 +30,11 @@ vi.mock("@/services/capacity.service", () => ({
 vi.mock("../shared/viewer-timezone", () => ({ useViewerTimezone: () => "UTC" }));
 vi.mock("@plane/blocks/toast", () => ({ setToast: vi.fn() }));
 vi.mock("@plane/blocks/dialog", () => ({ ConfirmDialog: () => null }));
-vi.mock("@plane/i18n", () => ({
-  useTranslation: () => ({
-    t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key),
-  }),
-}));
+// English strings, so the assertions read as the page does.
+vi.mock("@plane/i18n", async () => {
+  const { englishT } = await import("../shared/english.testing");
+  return { useTranslation: () => ({ t: englishT }) };
+});
 vi.mock("react-router", () => ({ Link: () => null }));
 vi.mock("./plan-toolbar", () => ({ PlanToolbar: () => null }));
 vi.mock("./workshop-picker", async (importOriginal) => ({
@@ -97,10 +97,10 @@ afterEach(cleanup);
 describe("workshop planner accessibility", () => {
   it("names each trainer's When? button after the trainer, outside the checkbox label", () => {
     planner();
-    const when = screen.getByRole("button", { name: 'workshop_planner.trainers.when {"name":"Ada"}' });
+    const when = screen.getByRole("button", { name: "When? Find the first time Ada could do this" });
     expect(when.textContent).toBe("When?");
     expect(when.closest("label")).toBeNull();
-    expect(screen.getByRole("button", { name: 'workshop_planner.trainers.when {"name":"Grace"}' })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "When? Find the first time Grace could do this" })).toBeTruthy();
 
     // Pressing it searches; it no longer toggles a checkbox it used to sit inside.
     const ada = screen.getByRole("checkbox", { name: "Ada" });
@@ -111,23 +111,21 @@ describe("workshop planner accessibility", () => {
 
   it("gives each slot card's buttons the slot's trainer, date and time", () => {
     planner();
-    const reserve = screen.getAllByRole("button", { name: /^workshop_planner\.slots\.reserve / });
-    const schedule = screen.getAllByRole("button", { name: /^workshop_planner\.slots\.schedule / });
+    const reserve = screen.getAllByRole("button", { name: /^Reserve for 72 hours: / });
+    const schedule = screen.getAllByRole("button", { name: /^Schedule workshop: / });
     expect(reserve.length).toBeGreaterThan(1);
     expect(schedule).toHaveLength(reserve.length);
     // Every card's buttons are told apart by name, not only by position.
     const names = reserve.map((button) => button.getAttribute("aria-label"));
     expect(new Set(names).size).toBe(names.length);
-    const first = JSON.parse(names[0]!.replace("workshop_planner.slots.reserve ", "")) as Record<string, string>;
-    expect(first).toMatchObject({ trainer: expect.any(String), day: expect.any(String) });
-    expect(first.start).toMatch(/\d/);
-    expect(first.end).toMatch(/\d/);
+    // "Reserve for 72 hours: Ada, <day>, <start> – <end>"
+    expect(names[0]).toMatch(/^Reserve for 72 hours: (Ada|Grace), .+, .*\d.* – .*\d/);
     expect(reserve[0].textContent).toContain("Reserve for 72 hours");
   });
 
   it("keeps the schedule dialog open under the nested create dialog and returns focus to its opener", async () => {
     planner();
-    fireEvent.click(screen.getAllByRole("button", { name: /^workshop_planner\.slots\.schedule / })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Schedule workshop: / })[0]);
     await wait();
     const scheduleDialog = screen.getByRole("dialog", { name: "Schedule workshop" });
     const opener = within(scheduleDialog).getByRole("button", { name: "Create workshop" });

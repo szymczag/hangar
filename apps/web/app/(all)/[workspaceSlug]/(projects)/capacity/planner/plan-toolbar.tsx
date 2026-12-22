@@ -53,15 +53,15 @@ export function PlanToolbar({
     <header className="space-y-4 border-b border-subtle p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-h5-semibold text-primary">Workshop planner</h2>
-          <p className="mt-1 text-body-xs-regular text-secondary">Find a trainer and reserve or schedule a workshop.</p>
+          <h2 className="text-h5-semibold text-primary">{t("workshop_planner.sidebar.planner")}</h2>
+          <p className="mt-1 text-body-xs-regular text-secondary">{t("workshop_planner.toolbar.subtitle")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
             variant="secondary"
             size="sm"
             stretch="auto"
-            label="Saved plans"
+            label={t("workshop_planner.toolbar.saved_plans")}
             disabled={busy}
             onClick={() => setOpen(!open)}
             aria-expanded={open}
@@ -70,7 +70,7 @@ export function PlanToolbar({
             variant="secondary"
             size="sm"
             stretch="auto"
-            label="New plan"
+            label={t("workshop_planner.toolbar.new_plan")}
             disabled={busy}
             onClick={() => onSelect(null)}
           />
@@ -84,14 +84,14 @@ export function PlanToolbar({
               <Input
                 size="lg"
                 type="text"
-                aria-label="Search saved plans"
-                placeholder="Search saved plans"
+                aria-label={t("workshop_planner.toolbar.search_plans")}
+                placeholder={t("workshop_planner.toolbar.search_plans")}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
             </InputGroup>
           </div>
-          <ul aria-label="Saved plans" className="max-h-64 space-y-1 overflow-y-auto">
+          <ul aria-label={t("workshop_planner.toolbar.saved_plans")} className="max-h-64 space-y-1 overflow-y-auto">
             {drafts
               .filter((draft) =>
                 `${draft.title} ${draft.issue?.name ?? ""}`.toLowerCase().includes(query.toLowerCase())
@@ -113,18 +113,26 @@ export function PlanToolbar({
                       {draft.issue ? ` · ${draft.issue.project_identifier}-${draft.issue.sequence_id}` : ""}
                     </span>
                     <span className="block text-body-xs-regular text-secondary">
-                      {draft.created_at ? `Created ${dateTimeLabel(draft.created_at, undefined, timeZone)} · ` : ""}
-                      Updated {dateTimeLabel(draft.updated_at, undefined, timeZone)}
+                      {draft.created_at
+                        ? `${t("workshop_planner.toolbar.created", { date: dateTimeLabel(draft.created_at, undefined, timeZone) })} · `
+                        : ""}
+                      {t("workshop_planner.toolbar.updated", {
+                        date: dateTimeLabel(draft.updated_at, undefined, timeZone),
+                      })}
                     </span>
                     {draft.hold && (
                       <span className="block text-body-xs-regular text-accent-primary">
-                        Session {dateTimeLabel(draft.hold.workshop_starts_at, undefined, timeZone)} · Reserved until{" "}
-                        {dateTimeLabel(draft.hold.expires_at, undefined, timeZone)}
+                        {t("workshop_planner.toolbar.held_session", {
+                          start: dateTimeLabel(draft.hold.workshop_starts_at, undefined, timeZone),
+                          expires: dateTimeLabel(draft.hold.expires_at, undefined, timeZone),
+                        })}
                       </span>
                     )}
                     {!draft.hold && draft.last_session && (
                       <span className="block text-body-xs-regular text-secondary">
-                        Scheduled {dateTimeLabel(draft.last_session.starts_at, undefined, timeZone)}
+                        {t("workshop_planner.toolbar.scheduled", {
+                          date: dateTimeLabel(draft.last_session.starts_at, undefined, timeZone),
+                        })}
                       </span>
                     )}
                   </button>
@@ -153,7 +161,7 @@ export function PlanToolbar({
               />
             </div>
           ) : !drafts.length ? (
-            <p className="text-body-xs-regular text-secondary">No saved plans yet.</p>
+            <p className="text-body-xs-regular text-secondary">{t("workshop_planner.toolbar.no_plans")}</p>
           ) : hasMore ? (
             <div className="mt-2">
               <Button
@@ -171,9 +179,13 @@ export function PlanToolbar({
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-body-sm-medium">{current?.title ?? "New plan"}</p>
+          <p className="text-body-sm-medium">{current?.title ?? t("workshop_planner.toolbar.new_plan")}</p>
           <p role="status" className="text-body-xs-regular text-secondary">
-            {dirty ? "Unsaved changes" : current ? "All changes saved" : "Not saved yet"}
+            {dirty
+              ? t("workshop_planner.toolbar.unsaved")
+              : current
+                ? t("workshop_planner.toolbar.saved")
+                : t("workshop_planner.toolbar.not_saved")}
           </p>
         </div>
         <div className="flex gap-2">
@@ -181,7 +193,7 @@ export function PlanToolbar({
             variant="primary"
             size="sm"
             stretch="auto"
-            label="Save changes"
+            label={t("workshop_planner.toolbar.save")}
             disabled={!canSave || busy || !dirty}
             onClick={onSave}
           />
@@ -190,7 +202,7 @@ export function PlanToolbar({
               variant="secondary"
               size="sm"
               stretch="auto"
-              label="Delete plan"
+              label={t("workshop_planner.toolbar.delete")}
               disabled={busy}
               onClick={onDelete}
             />

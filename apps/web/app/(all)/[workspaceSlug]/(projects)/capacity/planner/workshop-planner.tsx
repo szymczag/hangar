@@ -90,6 +90,7 @@ function NumberField({
   min?: number;
   max?: number;
 }) {
+  const { t } = useTranslation();
   return (
     <InputField
       size="md"
@@ -102,7 +103,7 @@ function NumberField({
       value={value}
       disabled={disabled}
       onChange={(event) => onChange(Math.max(0, Number(event.target.value)))}
-      endIcon={<span className="text-11 text-placeholder">min</span>}
+      endIcon={<span className="text-11 text-placeholder">{t("workshop_planner.form.minutes_unit")}</span>}
     />
   );
 }
@@ -284,8 +285,8 @@ export function WorkshopPlanner({
       setSearch({ state: "idle" });
       setToast({
         type: "error",
-        title: "Search could not finish",
-        message: errorMessage(error, "Try again shortly. The full date range has not been checked."),
+        title: t("workshop_planner.toasts.search_failed_title"),
+        message: errorMessage(error, t("workshop_planner.toasts.search_failed_message")),
       });
     }
   };
@@ -378,7 +379,7 @@ export function WorkshopPlanner({
   };
 
   const persistDraft = async (fallbackTitle?: string) => {
-    const input = { ...payload(), title: title.trim() || fallbackTitle || "Workshop plan" };
+    const input = { ...payload(), title: title.trim() || fallbackTitle || t("workshop_planner.plan.default_title") };
     const saved =
       draftId && revision.current !== null
         ? hold
@@ -398,9 +399,17 @@ export function WorkshopPlanner({
     try {
       await persistDraft();
       await mutateDrafts();
-      setToast({ type: "success", title: "Plan saved", message: "Choose a time to hold it for 72 hours." });
+      setToast({
+        type: "success",
+        title: t("workshop_planner.toasts.saved_title"),
+        message: t("workshop_planner.toasts.saved_message"),
+      });
     } catch (error: unknown) {
-      setToast({ type: "error", title: "Plan not saved", message: errorMessage(error, "Try again.") });
+      setToast({
+        type: "error",
+        title: t("workshop_planner.toasts.not_saved_title"),
+        message: errorMessage(error, t("workshop_planner.try_again")),
+      });
     } finally {
       setSaving(false);
     }
@@ -415,7 +424,11 @@ export function WorkshopPlanner({
       reset();
       await refreshPlanningData();
     } catch (error: unknown) {
-      setToast({ type: "error", title: "Plan not deleted", message: errorMessage(error, "Try again.") });
+      setToast({
+        type: "error",
+        title: t("workshop_planner.toasts.not_deleted_title"),
+        message: errorMessage(error, t("workshop_planner.try_again")),
+      });
     } finally {
       setSaving(false);
     }
@@ -427,8 +440,8 @@ export function WorkshopPlanner({
       setNow(new Date());
       setToast({
         type: "error",
-        title: "Choose a later time",
-        message: "Preparation or travel for this slot has already started.",
+        title: t("workshop_planner.toasts.later_title"),
+        message: t("workshop_planner.toasts.later_message"),
       });
       return;
     }
@@ -437,7 +450,11 @@ export function WorkshopPlanner({
       // Hold against the revision returned by this save.
       const saved =
         planNeedsSaving || !draftId || revision.current === null
-          ? await persistDraft(`Workshop · ${dateTimeLabel(candidate.workshopStartsAt, undefined, timeZone)}`)
+          ? await persistDraft(
+              t("workshop_planner.plan.held_default_title", {
+                start: dateTimeLabel(candidate.workshopStartsAt, undefined, timeZone),
+              })
+            )
           : { id: draftId, revision: revision.current };
       const result = await capacityService.holdWorkshopPlan(
         workspaceSlug,
@@ -453,15 +470,15 @@ export function WorkshopPlanner({
       await refreshPlanningData();
       setToast({
         type: "success",
-        title: "Time held for 72 hours",
-        message: "Your plan is saved. Schedule this workshop, or start another plan while this time stays held.",
+        title: t("workshop_planner.toasts.held_title"),
+        message: t("workshop_planner.toasts.held_message"),
       });
     } catch (error: unknown) {
       await refreshPlanningData();
       setToast({
         type: "error",
-        title: "Time could not be held",
-        message: errorMessage(error, "Refresh availability and choose another time."),
+        title: t("workshop_planner.toasts.hold_failed_title"),
+        message: errorMessage(error, t("workshop_planner.toasts.hold_failed_message")),
       });
     } finally {
       setSaving(false);
@@ -495,8 +512,11 @@ export function WorkshopPlanner({
       await refreshPlanningData();
       setToast({
         type: "success",
-        title: "Workshop scheduled",
-        message: `${hold?.trainer_name ?? "The trainer"} is booked on ${workshopLabel(result.issue)}. Choose another time to add a session, or start a new plan.`,
+        title: t("workshop_planner.toasts.scheduled_title"),
+        message: t("workshop_planner.toasts.scheduled_message", {
+          trainer: hold?.trainer_name ?? t("workshop_planner.toasts.the_trainer"),
+          workshop: workshopLabel(result.issue),
+        }),
         actionItems: [
           {
             label: t("workshop_planner.open_work_item", { identifier: workshopIdentifier(result.issue) }),
@@ -507,8 +527,8 @@ export function WorkshopPlanner({
     } catch (error: unknown) {
       setToast({
         type: "error",
-        title: "Not scheduled",
-        message: errorMessage(error, "The hold is untouched. Refresh capacity and try again."),
+        title: t("workshop_planner.toasts.not_scheduled_title"),
+        message: errorMessage(error, t("workshop_planner.toasts.not_scheduled_message")),
       });
     } finally {
       setScheduling(false);
@@ -524,7 +544,11 @@ export function WorkshopPlanner({
       revision.current = result.revision;
       await refreshPlanningData();
     } catch (error: unknown) {
-      setToast({ type: "error", title: "Hold not released", message: errorMessage(error, "Try again.") });
+      setToast({
+        type: "error",
+        title: t("workshop_planner.toasts.not_released_title"),
+        message: errorMessage(error, t("workshop_planner.try_again")),
+      });
     } finally {
       setSaving(false);
     }
@@ -611,8 +635,8 @@ export function WorkshopPlanner({
           <DialogMain>
             <DialogHeader>
               <DialogHeading>
-                <DialogTitle>Save changes before switching plans?</DialogTitle>
-                <DialogDescription>Existing reservations stay active when you switch plans.</DialogDescription>
+                <DialogTitle>{t("workshop_planner.plan.switch_title")}</DialogTitle>
+                <DialogDescription>{t("workshop_planner.plan.switch_description")}</DialogDescription>
               </DialogHeading>
             </DialogHeader>
           </DialogMain>
@@ -621,7 +645,7 @@ export function WorkshopPlanner({
               variant="secondary"
               size="md"
               stretch="auto"
-              label="Cancel"
+              label={t("workshop_planner.cancel")}
               disabled={busy}
               onClick={() => setSwitchTarget(null)}
             />
@@ -629,7 +653,7 @@ export function WorkshopPlanner({
               variant="secondary"
               size="md"
               stretch="auto"
-              label="Discard changes"
+              label={t("workshop_planner.plan.discard")}
               disabled={busy}
               onClick={finishSwitch}
             />
@@ -637,7 +661,7 @@ export function WorkshopPlanner({
               variant="primary"
               size="md"
               stretch="auto"
-              label="Save and switch"
+              label={t("workshop_planner.plan.save_and_switch")}
               loading={saving}
               disabled={busy || !validPlan}
               onClick={async () => {
@@ -649,8 +673,8 @@ export function WorkshopPlanner({
                 } catch (error) {
                   setToast({
                     type: "error",
-                    title: "Plan not saved",
-                    message: errorMessage(error, "Try again."),
+                    title: t("workshop_planner.toasts.not_saved_title"),
+                    message: errorMessage(error, t("workshop_planner.try_again")),
                   });
                 } finally {
                   setSaving(false);
@@ -670,10 +694,8 @@ export function WorkshopPlanner({
           <DialogMain>
             <DialogHeader>
               <DialogHeading>
-                <DialogTitle>Schedule workshop</DialogTitle>
-                <DialogDescription>
-                  Choose or create the workshop that will receive this session. Any reservation stays in place.
-                </DialogDescription>
+                <DialogTitle>{t("workshop_planner.plan.schedule_title")}</DialogTitle>
+                <DialogDescription>{t("workshop_planner.plan.schedule_description")}</DialogDescription>
               </DialogHeading>
             </DialogHeader>
             <DialogBody>
@@ -694,7 +716,7 @@ export function WorkshopPlanner({
               variant="secondary"
               size="md"
               stretch="auto"
-              label="Cancel"
+              label={t("workshop_planner.cancel")}
               disabled={busy}
               onClick={() => setScheduleTarget(null)}
             />
@@ -702,7 +724,7 @@ export function WorkshopPlanner({
               variant="primary"
               size="md"
               stretch="auto"
-              label="Confirm session"
+              label={t("workshop_planner.plan.confirm")}
               disabled={!issue || busy}
               loading={scheduling}
               onClick={scheduleHold}
@@ -727,16 +749,16 @@ export function WorkshopPlanner({
           <InputField
             size="md"
             orientation="vertical"
-            label="Plan name (optional)"
+            label={t("workshop_planner.form.plan_name")}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="e.g. NetSec workshop"
+            placeholder={t("workshop_planner.form.plan_name_placeholder")}
             maxLength={255}
             disabled={busy}
           />
           <div className="grid grid-cols-2 gap-3">
             <NumberField
-              label="Workshop duration"
+              label={t("workshop_planner.form.duration")}
               value={durationMinutes}
               onChange={setDurationMinutes}
               disabled={formLocked}
@@ -744,19 +766,19 @@ export function WorkshopPlanner({
               max={10080}
             />
             <NumberField
-              label="Preparation"
+              label={t("workshop_planner.form.preparation")}
               value={preparationMinutes}
               onChange={setPreparationMinutes}
               disabled={formLocked}
             />
             <NumberField
-              label="Travel before"
+              label={t("workshop_planner.form.travel_before")}
               value={travelBeforeMinutes}
               onChange={setTravelBeforeMinutes}
               disabled={formLocked}
             />
             <NumberField
-              label="Travel back"
+              label={t("workshop_planner.form.travel_after")}
               value={travelAfterMinutes}
               onChange={setTravelAfterMinutes}
               disabled={formLocked}
@@ -764,36 +786,38 @@ export function WorkshopPlanner({
           </div>
           <div
             className="rounded-lg border border-accent-subtle bg-layer-2 p-3"
-            aria-label="Time needed for this plan"
+            aria-label={t("workshop_planner.form.time_needed")}
             aria-live="polite"
           >
-            <p className="text-body-xs-medium text-secondary">One continuous booking</p>
+            <p className="text-body-xs-medium text-secondary">{t("workshop_planner.form.booking_title")}</p>
             <p className="mt-1 text-h4-semibold text-primary tabular-nums">
               {formatMinutes(availability.requiredMinutes)}
             </p>
             <p className="mt-1 text-body-xs-regular text-secondary">
-              {formatMinutes(durationMinutes)} workshop + {formatMinutes(availability.bufferMinutes)} preparation and
-              travel. All of it must fit inside the trainer’s booking hours.
+              {t("workshop_planner.form.booking_detail", {
+                workshop: formatMinutes(durationMinutes),
+                buffers: formatMinutes(availability.bufferMinutes),
+              })}
             </p>
             {!validDuration ? (
               <p role="alert" className="mt-2 text-11 text-danger-primary">
-                Workshop duration must be a whole number from 15 to 10080 minutes.
+                {t("workshop_planner.form.invalid_duration")}
               </p>
             ) : null}
             {!validBuffers ? (
               <p role="alert" className="mt-2 text-11 text-danger-primary">
-                Each buffer must be a whole number from 0 to 1440 minutes.
+                {t("workshop_planner.form.invalid_buffers")}
               </p>
             ) : null}
           </div>
           <fieldset>
-            <legend className="text-body-xs-medium text-secondary">Start</legend>
+            <legend className="text-body-xs-medium text-secondary">{t("workshop_planner.form.start")}</legend>
             <div className="mt-1 flex rounded-md border border-subtle bg-surface-2 p-0.5">
               {(
                 [
-                  ["any", "Any time"],
-                  ["morning", "Morning"],
-                  ["afternoon", "Afternoon"],
+                  ["any", t("workshop_planner.form.any_time")],
+                  ["morning", t("workshop_planner.form.morning")],
+                  ["afternoon", t("workshop_planner.form.afternoon")],
                 ] as Array<[TStartWindow, string]>
               ).map(([value, label]) => (
                 <button
@@ -813,7 +837,7 @@ export function WorkshopPlanner({
           </fieldset>
           <fieldset>
             <legend className="flex items-center gap-2 text-body-xs-medium text-secondary">
-              <MembersOutline className="size-3.5" /> Eligible trainers
+              <MembersOutline className="size-3.5" /> {t("workshop_planner.form.eligible_trainers")}
             </legend>
             <div className="mt-2 space-y-1.5">
               {trainers.map((trainer) => (
@@ -850,14 +874,14 @@ export function WorkshopPlanner({
                     aria-label={t("workshop_planner.trainers.when", { name: trainer.display_name })}
                     title={
                       canOfferTrainer(trainer)
-                        ? `Find the first time ${trainer.display_name} could do this`
-                        : `${trainer.display_name} has no calendar Hangar can read, so there is no time to find`
+                        ? t("workshop_planner.form.when_title", { name: trainer.display_name })
+                        : t("workshop_planner.form.when_no_calendar", { name: trainer.display_name })
                     }
                     disabled={busy || isHeld || !validPlan || search.state === "running" || !canOfferTrainer(trainer)}
                     onClick={() => void findNext(trainer.trainer_id)}
                     className="shrink-0 rounded px-1.5 py-0.5 text-11 text-accent-primary hover:bg-surface-2 disabled:opacity-50"
                   >
-                    When?
+                    {t("workshop_planner.form.when")}
                   </button>
                 </div>
               ))}
@@ -871,17 +895,23 @@ export function WorkshopPlanner({
               <div className="flex gap-3">
                 <ShieldOutline className="mt-0.5 size-5 shrink-0 text-accent-primary" />
                 <div>
-                  <h3 className="text-body-sm-medium text-primary">Time held for {hold.trainer_name}</h3>
+                  <h3 className="text-body-sm-medium text-primary">
+                    {t("workshop_planner.plan.held_for", { trainer: hold.trainer_name })}
+                  </h3>
                   <p className="mt-1 text-body-xs-regular text-secondary">
-                    {dateTimeLabel(hold.workshop_starts_at, undefined, timeZone)} –{" "}
-                    {new Date(hold.workshop_ends_at).toLocaleTimeString(undefined, { timeStyle: "short", timeZone })}.
-                    Expires {dateTimeLabel(hold.expires_at, undefined, timeZone)}. This is a temporary reservation, not
-                    a scheduled workshop.
+                    {t("workshop_planner.plan.hold_window", {
+                      start: dateTimeLabel(hold.workshop_starts_at, undefined, timeZone),
+                      end: new Date(hold.workshop_ends_at).toLocaleTimeString(undefined, {
+                        timeStyle: "short",
+                        timeZone,
+                      }),
+                      expires: dateTimeLabel(hold.expires_at, undefined, timeZone),
+                    })}
                   </p>
                   <p className="mt-1 text-11 text-placeholder">
                     {issue
-                      ? `Schedule this session on ${workshopLabel(issue)}, or release this time to change the plan. You can add another session after scheduling.`
-                      : "Choose or create a workshop to confirm this session. Your reservation stays active while you do this."}
+                      ? t("workshop_planner.plan.hold_next_attached", { workshop: workshopLabel(issue) })
+                      : t("workshop_planner.plan.hold_next_unattached")}
                   </p>
                   {issue ? (
                     <Link
@@ -898,7 +928,7 @@ export function WorkshopPlanner({
                   variant="secondary"
                   size="sm"
                   stretch="auto"
-                  label="Release reservation"
+                  label={t("workshop_planner.plan.release")}
                   disabled={saving || scheduling}
                   onClick={releaseHold}
                 />
@@ -906,35 +936,32 @@ export function WorkshopPlanner({
                   variant="primary"
                   size="sm"
                   stretch="auto"
-                  label="Schedule workshop"
+                  label={t("workshop_planner.plan.schedule")}
                   icon={<Icon icon={CalendarOutline} />}
                   loading={scheduling}
                   disabled={saving || scheduling}
                   onClick={() => setScheduleTarget({ candidate: null })}
                 />
               </div>
-              <p className="text-11 text-secondary sm:basis-full">
-                One plan reserves one time. Use “New plan” to plan another workshop and return here through Saved plans.
-              </p>
+              <p className="text-11 text-secondary sm:basis-full">{t("workshop_planner.plan.one_plan")}</p>
             </div>
           ) : null}
           {!isHeld ? (
             <>
               {unofferedTrainers.length > 0 && (
                 <p role="alert" className="mb-3 rounded border border-subtle p-3 text-body-xs-regular text-secondary">
-                  No times offered for{" "}
-                  {unofferedTrainers
-                    .map((trainer) => `${trainer.display_name} (${availabilityCopy(trainer.availability_status)})`)
-                    .join(", ")}
-                  . The planner only offers time it can check against a calendar, and a trainer connects their own —
-                  nobody can do it for them.
+                  {t("workshop_planner.plan.unoffered", {
+                    trainers: unofferedTrainers
+                      .map((trainer) => `${trainer.display_name} (${availabilityCopy(trainer.availability_status)})`)
+                      .join(", "),
+                  })}
                 </p>
               )}
               <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <h3 className="text-body-sm-medium text-primary">Matching slots</h3>
+                  <h3 className="text-body-sm-medium text-primary">{t("workshop_planner.plan.matching_slots")}</h3>
                   <p className="mt-1 text-11 text-secondary">
-                    Up to {MAX_SLOTS_PER_TRAINER_PER_DAY} starts per trainer per day. Times shown in {timeZone}.
+                    {t("workshop_planner.plan.slots_hint", { count: MAX_SLOTS_PER_TRAINER_PER_DAY, timeZone })}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -942,7 +969,7 @@ export function WorkshopPlanner({
                     variant="secondary"
                     size="sm"
                     stretch="auto"
-                    label="Find first available"
+                    label={t("workshop_planner.plan.find_first")}
                     icon={<Icon icon={SearchOutline} />}
                     loading={search.state === "running"}
                     disabled={busy || !trainerIds.length || !validPlan || search.state === "running"}
@@ -956,8 +983,10 @@ export function WorkshopPlanner({
 
               {search.state === "running" ? (
                 <p className="mb-4 rounded-lg border border-subtle bg-layer-2 px-4 py-3 text-11 text-secondary">
-                  Looking for a complete {formatMinutes(availability.requiredMinutes)} opening — checking from{" "}
-                  {dateTimeLabel(search.from.toISOString(), undefined, timeZone)}.
+                  {t("workshop_planner.plan.searching", {
+                    duration: formatMinutes(availability.requiredMinutes),
+                    from: dateTimeLabel(search.from.toISOString(), undefined, timeZone),
+                  })}
                 </p>
               ) : null}
 
@@ -966,16 +995,18 @@ export function WorkshopPlanner({
                   {search.result.found ? (
                     <>
                       <p className="text-primary">
-                        <span className="font-medium">{search.result.candidate.trainerName}</span> is the first who can:{" "}
-                        {dateTimeLabel(search.result.candidate.workshopStartsAt, undefined, timeZone)} –{" "}
-                        {dateTimeLabel(search.result.candidate.workshopEndsAt, undefined, timeZone)}.
+                        {t("workshop_planner.plan.first_found", {
+                          trainer: search.result.candidate.trainerName,
+                          start: dateTimeLabel(search.result.candidate.workshopStartsAt, undefined, timeZone),
+                          end: dateTimeLabel(search.result.candidate.workshopEndsAt, undefined, timeZone),
+                        })}
                       </p>
                       <div className="mt-2">
                         <Button
                           variant="secondary"
                           size="sm"
                           stretch="auto"
-                          label="Show this week"
+                          label={t("workshop_planner.plan.show_week")}
                           onClick={() => {
                             if (search.result.found) {
                               const candidate = search.result.candidate;
@@ -987,13 +1018,16 @@ export function WorkshopPlanner({
                           }}
                         />
                       </div>
-                      {search.forTrainer ? <p className="mt-1 text-secondary">Searched that trainer only.</p> : null}
+                      {search.forTrainer ? (
+                        <p className="mt-1 text-secondary">{t("workshop_planner.plan.trainer_only")}</p>
+                      ) : null}
                     </>
                   ) : (
                     <div className="text-secondary">
                       <p>
-                        No matching time found up to{" "}
-                        {dateTimeLabel(search.result.searchedUntil.toISOString(), undefined, timeZone)}.
+                        {t("workshop_planner.plan.none_found", {
+                          date: dateTimeLabel(search.result.searchedUntil.toISOString(), undefined, timeZone),
+                        })}
                       </p>
                       <p className="mt-1">{noWorkshopFitReason(search.result.availability, spec, formatMinutes)}</p>
                     </div>
@@ -1002,15 +1036,21 @@ export function WorkshopPlanner({
               ) : null}
               {capacityState === "error" ? (
                 <div role="alert" className="rounded-lg border border-subtle p-4">
-                  <p className="text-body-sm-medium">Availability could not be loaded</p>
+                  <p className="text-body-sm-medium">{t("workshop_planner.page.load_failed")}</p>
                   <p className="mt-1 text-body-xs-regular text-secondary">{capacityError}</p>
                   <div className="mt-3">
-                    <Button variant="secondary" size="sm" stretch="auto" label="Retry" onClick={onRetry} />
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      stretch="auto"
+                      label={t("workshop_planner.retry")}
+                      onClick={onRetry}
+                    />
                   </div>
                 </div>
               ) : capacityState === "loading" ? (
                 <p role="status" className="rounded-lg border border-subtle p-4 text-body-xs-regular text-secondary">
-                  Loading availability for this week…
+                  {t("workshop_planner.plan.loading_week")}
                 </p>
               ) : candidateDays.length ? (
                 <div className="space-y-6">
@@ -1036,7 +1076,9 @@ export function WorkshopPlanner({
                               <div className="flex items-start gap-2">
                                 <CalendarOutline className="mt-0.5 size-3.5 shrink-0 text-accent-primary" />
                                 <div>
-                                  <span className="block text-11 text-placeholder">Workshop</span>
+                                  <span className="block text-11 text-placeholder">
+                                    {t("workshop_planner.plan.card_workshop")}
+                                  </span>
                                   <span className="text-primary">
                                     {timeLabel(candidate.workshopStartsAt, undefined, timeZone)} –{" "}
                                     {timeLabel(candidate.workshopEndsAt, undefined, timeZone)}
@@ -1046,7 +1088,9 @@ export function WorkshopPlanner({
                               <div className="flex items-start gap-2">
                                 <ClockOutline className="mt-0.5 size-3.5 shrink-0 text-secondary" />
                                 <div>
-                                  <span className="block text-11 text-placeholder">Trainer blocked</span>
+                                  <span className="block text-11 text-placeholder">
+                                    {t("workshop_planner.plan.card_blocked")}
+                                  </span>
                                   <span className="text-secondary">
                                     {/* Spelled out in full when travel pushes the block onto
                               another day, which the heading above would otherwise
@@ -1067,7 +1111,7 @@ export function WorkshopPlanner({
                                 variant="secondary"
                                 size="sm"
                                 stretch="full"
-                                label="Reserve for 72 hours"
+                                label={t("workshop_planner.plan.reserve")}
                                 aria-label={t("workshop_planner.slots.reserve", slotNames(candidate))}
                                 icon={<Icon icon={ShieldOutline} />}
                                 disabled={!validPlan || busy}
@@ -1077,7 +1121,7 @@ export function WorkshopPlanner({
                                 variant="primary"
                                 size="sm"
                                 stretch="full"
-                                label="Schedule workshop"
+                                label={t("workshop_planner.plan.schedule")}
                                 aria-label={t("workshop_planner.slots.schedule", slotNames(candidate))}
                                 disabled={!validPlan || busy}
                                 onClick={() => setScheduleTarget({ candidate })}
@@ -1085,7 +1129,7 @@ export function WorkshopPlanner({
                             </div>
                             {planNeedsSaving ? (
                               <p className="mt-2 text-center text-11 text-placeholder">
-                                Reserve this time temporarily, or confirm a Workshop session.
+                                {t("workshop_planner.plan.card_hint")}
                               </p>
                             ) : null}
                           </article>
@@ -1098,7 +1142,9 @@ export function WorkshopPlanner({
                 <div className="grid min-h-48 place-items-center rounded-lg border border-dashed border-subtle bg-surface-2 px-5 text-center">
                   <div>
                     <SearchOutline className="mx-auto size-7 text-placeholder" />
-                    <h3 className="mt-2 text-body-sm-medium text-primary">No matching time this week</h3>
+                    <h3 className="mt-2 text-body-sm-medium text-primary">
+                      {t("workshop_planner.plan.no_match_title")}
+                    </h3>
                     <p className="mt-1 text-body-xs-regular text-secondary">
                       {noWorkshopFitReason(availability, spec, formatMinutes)}
                     </p>
