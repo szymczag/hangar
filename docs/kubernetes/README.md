@@ -1077,8 +1077,9 @@ because every release rebuilds all its images. Read the upgrade notes in the
 refuses a Workshop without an active-trainer assignee and the planner a
 trainer who cannot hold work in the project; archived and deleted Workshops
 free trainer time, and the first reconciler run withdraws the calendar
-invitations of their sessions still ahead (the notes give a read-only query
-to count them first), while past events stay; restricted guests get 403 or
+invitations of sessions not yet started (archived) or not yet ended (deleted);
+the notes give a read-only query to count them first, and sessions in progress
+and past events keep theirs; restricted guests get 403 or
 404 for other people's Workshop schedules and cannot open the planner; the
 default checklist is applied on every creation route, intake acceptance
 included; and the v1 API gains GET, PUT and DELETE on a Workshop's schedule,

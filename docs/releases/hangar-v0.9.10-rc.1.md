@@ -3,13 +3,13 @@
 `0.9.10` is a Workshop Planner release. These notes cover everything it brings
 compared with `0.9.9`: Workshop rules that hold on every route, archived and
 deleted Workshops that free trainer time and withdraw their invitations, a
-schedule history with checklist dates that follow it, a Workshop schedule in
-the public API, a planner that asks before it deletes and explains why a save
-was refused, a Workshop Planner that is translated, accessible and reachable
-from the command palette, an upstream commit in the build identity dialog that matches the
-release, calendar selections that survive a `SECRET_KEY` rotation, and the
-Live address on Compose and the all-in-one image. This is its first release
-candidate.
+schedule history with checklist dates that follow it, a Workshop schedule in the
+public API, a planner that asks before it deletes and explains why a save was
+refused, a Workshop Planner that is translated, accessible and reachable from
+the command palette, an upstream commit in the build identity dialog that
+matches the release, calendar selections that survive a `SECRET_KEY` rotation,
+and the Live address on Compose and the all-in-one image. This is its first
+release candidate.
 
 **Workshop rules hold on every route.** A Workshop needs at least one
 assignee, every assignee an active trainer, and a scheduled Workshop keeps its
@@ -31,9 +31,10 @@ counts nowhere, past sessions included: not in conflicts, the team ledger,
 workload, the training report or invitation links. An archived Workshop keeps
 every session that has started, including one in progress; only its sessions
 that have not started stop taking time. The calendar follows: the reconciler
-withdraws the invitations of sessions still ahead when a Workshop is archived
-or deleted and sends them again when it is restored, while invitations for
-sessions that have ended stay in trainers' calendars. A re-sent invitation is
+withdraws the invitations of sessions not yet started when a Workshop is
+archived, and of sessions not yet ended when it is deleted, and sends them
+again when it is restored, while invitations for sessions that have ended stay
+in trainers' calendars. A re-sent invitation is
 confirmed. A conflict check now reaches as far as a session's buffers do:
 preparation and travel up to two days before it and travel up to one day after
 it.
@@ -182,16 +183,20 @@ No other security or privacy behaviour changes.
    in the Workshop's project; add that trainer to the project with role Member
    or above.
 2. **Archived and deleted Workshops withdraw their future invitations.** On
-   the first reconciler run after the upgrade, invitations for sessions not yet
-   ended of archived or deleted Workshops are withdrawn from trainers' Google
-   calendars; past events stay. Before upgrading, this read-only query counts
-   the invitations of archived Workshops that the run will withdraw (`ahead`)
-   and those it leaves alone (`ended`):
+   the first reconciler run after the upgrade, invitations are withdrawn from
+   trainers' Google calendars for sessions not yet started (archived
+   Workshops) or not yet ended (deleted Workshops). A session of an archived
+   Workshop that is already in progress keeps its invitation, and past events
+   stay. Before upgrading, this read-only query counts the invitations of
+   archived Workshops that the run will withdraw (`ahead`) and those it leaves
+   alone (`in_progress` and `ended`):
 
    ```sql
    SELECT
      count(*) FILTER (WHERE e.desired_ends_at <= now()) AS ended,
-     count(*) FILTER (WHERE e.desired_ends_at >  now()) AS ahead
+     count(*) FILTER (WHERE s.starts_at <= now()
+                        AND e.desired_ends_at > now()) AS in_progress,
+     count(*) FILTER (WHERE s.starts_at > now()) AS ahead
    FROM ext_workshop_session_calendar_events e
    JOIN ext_workshop_sessions s   ON s.id = e.session_id
    JOIN ext_workshop_schedules sc ON sc.id = s.schedule_id
@@ -285,7 +290,7 @@ moves. `ext.0041_checklist_due_date_source_db_default` gives the column the
 database default `manual` and rewrites no row, so code that leaves the column
 out of its inserts, as `0.9.9` does, keeps working. Both run in seconds and
 need no downtime beyond the upgrade itself. The migrations lockfile records
-them. There is no database or license migration.
+them. There is no `db` or `license` migration.
 
 No background task is added, and no task's arguments change. The work item
 activity task takes one new activity type, the schedule history entry; a
@@ -309,10 +314,11 @@ Each release builds all seven Hangar images (`web`, `admin`, `space`, `live`,
 and refreshed Alpine packages, so every image digest changes. Of the
 application code, compared with `0.9.9`:
 
-- `api` carries the Workshop rules, lifecycle, history, checklist, refusal
-  code, project copy and public API changes, the two migrations, the calendar picker fix, the write-origin check,
-  the email task log line and the migrations lockfile (the Celery workers, the
-  scheduler and the migrator run the `api` image);
+- `api` carries the Workshop rules, lifecycle, history, checklist, refusal code,
+  project copy and public API changes, the two migrations, the calendar picker
+  fix, the write-origin check, the email task log line and the migrations
+  lockfile (the Celery workers, the scheduler and the migrator run the `api`
+  image);
 - `web` carries the Workshop Planner and sessions widget changes, the
   planner's controls, accessible names and command palette entry, the build
   identity dialog and the translations. The in-app release notes name this
@@ -425,14 +431,14 @@ apply:
 
 **Rolling back to `0.9.9`** needs no schema change, no queue drain, no worker
 stop and no change to `plane.env` or the Helm values: only the images and the
-version change. `ext.0040` and `ext.0041` stay applied: the
-`due_date_source` column has the database default `manual`, so the `0.9.9`
-code, which does not know the column, keeps adding checklist subtasks. On Compose run `HANGAR_RELEASE=v0.9.9 ./setup.sh upgrade` and
-then `./setup.sh start`; on Swarm run `HANGAR_RELEASE=v0.9.9 ./swarm.sh
-upgrade`; use the `v0.9.9` all-in-one image, which the `stable` tag still
-points to; on Kubernetes run `helm upgrade` with `--version 0.9.9`. The
-release check in this release's script never refuses an older release, so it
-does not stand in the way of a rollback.
+version change. `ext.0040` and `ext.0041` stay applied: the `due_date_source`
+column has the database default `manual`, so the `0.9.9` code, which does not
+know the column, keeps adding checklist subtasks. On Compose run
+`HANGAR_RELEASE=v0.9.9 ./setup.sh upgrade` and then `./setup.sh start`; on Swarm
+run `HANGAR_RELEASE=v0.9.9 ./swarm.sh upgrade`; use the `v0.9.9` all-in-one
+image, which the `stable` tag still points to; on Kubernetes run `helm upgrade`
+with `--version 0.9.9`. The release check in this release's script never refuses
+an older release, so it does not stand in the way of a rollback.
 
 A rollback changes no other data. Schedule history entries stay stored; the
 `0.9.9` web app does not show them, and they show again after a later

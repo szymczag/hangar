@@ -73,8 +73,8 @@ creation route, and a Workshop's schedule can be read, replaced and removed
 through the v1 API, with stable refusal codes. The
 [release notes](../../docs/releases/hangar-v0.9.10-rc.1.md) list every change
 and its upgrade notes. Rolling back from `0.9.10-rc.1` to `0.9.9` needs no
-schema change, because `ext.0041` gives the new column a database default, no queue drain and no change to the values: run `helm upgrade`
-with `--version 0.9.9`.
+schema change (`ext.0041` gives the new column a database default), no queue
+drain and no change to the values: run `helm upgrade` with `--version 0.9.9`.
 
 `0.9.9` compared with `0.9.8` adds no migration and no background
 task, and its templates, schema, values and Secrets are those of `0.9.8`, so
