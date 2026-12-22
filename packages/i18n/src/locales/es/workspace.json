@@ -391,6 +391,326 @@
     }
   },
   "workshop_planner": {
+    "team": {
+      "page_title": "Capacidad del equipo",
+      "manage_aria": "Gestionar a {name}",
+      "managing": "Gestionando a {name}",
+      "close": "Cerrar",
+      "day_tabs": {
+        "aria": "Elegir día de planificación",
+        "available": "{count} disponibles",
+        "conflicts": "{count, plural, one{# conflicto} other{# conflictos}}",
+        "show_weekends": "Mostrar fines de semana",
+        "hide_weekends": "Ocultar fines de semana"
+      },
+      "only_training": "Solo formación",
+      "ledger": {
+        "eyebrow": "Registro de capacidad",
+        "title": "Encuentre un formador y un horario.",
+        "description": "Horario laboral, tiempo ocupado anónimo de Google y talleres programados en una sola línea de planificación.",
+        "become_trainer": "Hacerse formador",
+        "reactivate_trainer": "Reactivar formador",
+        "load_failed": "No se pudo cargar la capacidad",
+        "load_failed_hint": "Inténtelo de nuevo en breve.",
+        "free": "{duration} libres",
+        "of_total": "de {duration}",
+        "of_total_free": "de {duration} libres",
+        "available_label": "Disponible:",
+        "no_free_time": "No hay tiempo libre en el horario de reservas",
+        "google_busy": "Ocupado en Google {duration}",
+        "google": "Google {duration}",
+        "workshops": "Talleres {duration}",
+        "holds": "Reservas {duration}",
+        "conflicts": "{count, plural, one{# conflicto} other{# conflictos}}",
+        "manage_schedule": "Gestionar horario",
+        "refreshing": "La disponibilidad se está actualizando. La última solicitud se limitó por frecuencia o no estuvo disponible temporalmente.",
+        "column_trainer": "Formador",
+        "column_day_capacity": "Capacidad del día",
+        "legend_aria": "Leyenda de la línea de tiempo",
+        "legend_available": "Disponible",
+        "legend_google_busy": "Ocupado en Google",
+        "legend_workshop": "Taller",
+        "legend_conflict": "Conflicto",
+        "times_in": "Horas mostradas en {timezone}",
+        "empty_title": "Todavía no hay formadores",
+        "empty_hint": "Inscríbase para iniciar el registro de capacidad del espacio de trabajo.",
+        "previous_trainers": "Formadores anteriores",
+        "next_trainers": "Formadores siguientes"
+      },
+      "timeline": {
+        "available": "Disponible {range}",
+        "conflict": "Conflicto: {kind}",
+        "conflict_kinds": {
+          "google_overlap": "solapamiento con Google",
+          "outside_working_hours": "fuera del horario laboral",
+          "workshop_overlap": "solapamiento con un taller"
+        }
+      },
+      "workload": {
+        "title": "Carga de trabajo de los formadores",
+        "description": "Semana seleccionada · Sesiones de taller programadas, incluido el trabajo fuera del horario de reservas. Las reservas son provisionales.",
+        "columns": {
+          "trainer": "Formador",
+          "workshops": "Talleres",
+          "sessions": "Sesiones",
+          "delivery": "Impartición",
+          "buffer": "Preparación y desplazamiento",
+          "reservations": "Reservas",
+          "google_training": "Formación en Google",
+          "pending_invitations": "Invitaciones pendientes"
+        },
+        "consent_required": "No ha permitido el reconocimiento de formaciones; pídale que lo active en Mi capacidad",
+        "unverified": "Datos de calendario no verificados"
+      },
+      "event_links": {
+        "title": "Sus invitaciones de formación reconocidas",
+        "description": "Vincule una invitación a su sesión de taller existente cuando representen la misma formación. Las invitaciones vinculadas siguen bloqueando tiempo, pero su duración solo se cuenta en las sesiones de taller.",
+        "link_failed": "No se pudo actualizar el vínculo de la invitación.",
+        "status": {
+          "confirmed": "confirmada",
+          "pending": "pendiente"
+        },
+        "linked": "Vinculada al taller",
+        "unlink": "Desvincular",
+        "link": "Vincular a una sesión de taller",
+        "sessions_failed": "No se pudieron cargar las sesiones del taller.",
+        "no_sessions": "Este taller todavía no tiene sesiones programadas.",
+        "cancel": "Cancelar"
+      },
+      "rules": {
+        "summary": "Reglas del calendario de formación · Administradores del espacio de trabajo",
+        "description": "Todo lo que hay en este calendario cuenta como formación. A quién corresponde cada formación se determina a partir de la copia de la invitación de cada formador, por lo que un formador que no ha concedido acceso a los eventos aparece aquí sin ninguna. Las reglas se aplican a este espacio de trabajo y el identificador del calendario se almacena cifrado.",
+        "writes_as": "Escribe como {email}",
+        "writes_as_unknown": "Escribe como una cuenta conectada",
+        "scope_missing": "La cuenta conectada no ha concedido permiso para crear eventos",
+        "reauthorization_required": "La cuenta conectada debe volver a conectarse",
+        "not_connected": "No hay ninguna cuenta conectada: los talleres planificados en Hangar no se escriben en este calendario",
+        "connect_failed": "No se pudo iniciar la conexión con Google.",
+        "save_failed": "No se pudo guardar la regla de formación.",
+        "load_failed": "No se pudieron cargar las reglas de formación.",
+        "change_writer": "Cambiar la cuenta de escritura",
+        "connect_writer": "Conectar una cuenta de escritura",
+        "remove": "Eliminar regla",
+        "rule_name": "Nombre de la regla",
+        "calendar_id": "ID del calendario",
+        "add": "Añadir regla"
+      }
+    },
+    "reports": {
+      "title": "Informe de formación",
+      "description": "Talleres impartidos y formación organizada externamente, por formador.",
+      "export_csv": "Exportar CSV",
+      "section_aria": "Formación por formador",
+      "notices": {
+        "outside_range": "Este mes queda fuera del intervalo que se recopila actualmente, por lo que no se muestra la formación organizada externamente.",
+        "outside_range_dates": "Este mes queda fuera del intervalo que se recopila actualmente ({from} – {to}), por lo que no se muestra la formación organizada externamente.",
+        "stale_calendars": "{count, plural, one{Un calendario de formación no se ha leído recientemente, por lo que estas cifras pueden estar desactualizadas.} other{# calendarios de formación no se han leído recientemente, por lo que estas cifras pueden estar desactualizadas.}}",
+        "load_failed": "No se pudo cargar el informe."
+      },
+      "table": {
+        "columns": {
+          "trainer": "Formador",
+          "workshops": "Talleres",
+          "sessions": "Sesiones",
+          "delivered": "Impartido",
+          "buffer": "Preparación y desplazamiento",
+          "external_confirmed": "Externa confirmada",
+          "external_pending": "Externa pendiente"
+        },
+        "sync": {
+          "stale": "Los datos del calendario están desactualizados",
+          "never_synced": "El calendario nunca se ha leído",
+          "consent_missing": "No se ha concedido acceso al calendario",
+          "reauth_required": "Hay que renovar la conexión con Google",
+          "not_connected": "No hay ningún calendario de Google conectado",
+          "access_lost": "Se perdió el acceso al calendario de formación"
+        },
+        "not_counted": "No contabilizado",
+        "empty": "Todavía no hay formadores en este espacio de trabajo."
+      },
+      "totals": {
+        "counted": "{count, plural, one{# formador contabilizado} other{# formadores contabilizados}}",
+        "summary": "{workshops, plural, one{# taller} other{# talleres}} · {delivered} impartido · {external} externo",
+        "data_as_of": "Datos a {date}",
+        "not_counted": "{count} sin contabilizar"
+      }
+    },
+    "schedule_property": {
+      "label": "Taller",
+      "not_scheduled": "Sin programar",
+      "sessions": "{count, plural, one{# sesión} other{# sesiones}}"
+    },
+    "my_capacity": {
+      "page_title": "Mi capacidad",
+      "not_active_trainer": "No es un formador activo.",
+      "not_trainer_yet": "Todavía no es formador.",
+      "opt_in_hint": "Inscríbase para incluir su horario de reservas en el registro de capacidad del espacio de trabajo. Usted elige el horario y qué calendarios bloquean su tiempo.",
+      "reactivate": "Reactivar formador",
+      "become_trainer": "Hacerse formador",
+      "manage_schedule_region": "Gestionar su horario",
+      "your_booking_hours": "Su horario de reservas",
+      "close": "Cerrar",
+      "booking_hours_note": "{timezone} · El tiempo ocupado de Google y los talleres programados se restan dentro de este horario.",
+      "manage_schedule": "Gestionar horario",
+      "google_calendar": "Google Calendar",
+      "connect_hint": "Conecte el acceso de solo lectura a la disponibilidad. Esta conexión lee los periodos ocupados sin los nombres de los eventos.",
+      "connect": "Conectar Google Calendar",
+      "disconnect": "Desconectar Google Calendar",
+      "disconnecting": "Desconectando…",
+      "connect_failed": "Google Calendar no conectado",
+      "disconnect_confirm": "¿Desconectar Google Calendar y eliminar de Hangar su disponibilidad almacenada en caché?",
+      "disconnected": {
+        "title": "Google Calendar desconectado",
+        "message": "Se eliminó la disponibilidad de Google almacenada en caché."
+      },
+      "force_disconnect_confirm": "Google no pudo revocar el token. ¿Eliminar la conexión de Hangar de todos modos? Es posible que también deba revocar el acceso de Hangar en su cuenta de Google.",
+      "still_connected": "Google Calendar sigue conectado",
+      "try_again": "Inténtelo de nuevo.",
+      "try_again_later": "Inténtelo de nuevo más tarde.",
+      "calendars": {
+        "title": "Calendarios que bloquean su tiempo",
+        "hint": "Hangar lee los intervalos de disponibilidad, nunca los detalles de los eventos.",
+        "save": "Guardar calendarios",
+        "saved": {
+          "title": "Calendarios guardados",
+          "message": "Solo se usarán intervalos ocupados anónimos."
+        },
+        "not_saved": "No se guardaron los calendarios",
+        "training_calendar_note": "Calendario de formación compartido. Contiene la formación de todos, por lo que no puede bloquear su tiempo; sus propias formaciones se reconocen a partir de sus invitaciones.",
+        "primary": "Principal",
+        "show_fewer": "Mostrar menos calendarios",
+        "show_more": "{count, plural, one{Mostrar # calendario más} other{Mostrar # calendarios más}}",
+        "select_one": "Seleccione al menos un calendario que bloquee su tiempo. El principal puede sustituirse por otro calendario."
+      },
+      "recognition": {
+        "title": "Reconocimiento de invitaciones de formación",
+        "on": "Activado. Hangar lee los calendarios que configuró el administrador de su espacio de trabajo para saber qué formaciones existen y cómo se llaman, y lee su propio calendario para saber cuáles son suyas y cómo respondió. Su propio calendario se lee solo para la identificación: no se solicitan títulos ni descripciones de sus propios eventos. Este permiso solo lee; nunca escribe en su calendario. Por separado, su espacio de trabajo puede crear talleres en el calendario de formación compartido e invitarle, lo que le llega como una invitación normal de Google que puede aceptar.",
+        "off_title": "Sus formaciones no se están contabilizando.",
+        "off_body": "Hangar puede ver que está ocupado, pero no que ese tiempo ocupado es formación, por lo que aparece en el registro del equipo y en el informe mensual sin ninguna formación impartida. Nadie más puede activar esto por usted.",
+        "off_grant": "Concederlo permite que Hangar lea su calendario para relacionar sus invitaciones con los calendarios de formación que configuró el administrador de su espacio de trabajo. Lee la identificación y su respuesta, nunca los títulos ni las descripciones de sus propios eventos, y nunca escribe en su calendario.",
+        "renew": "Renovar el acceso al calendario de formación",
+        "allow": "Permitir el acceso al calendario de formación"
+      }
+    },
+    "imports": {
+      "title": "Importar desde el calendario",
+      "description": "Formaciones reconocidas que todavía no son un elemento de trabajo. Al importar se crea un taller con su sesión y se vincula la invitación, para que las horas nunca se cuenten dos veces.",
+      "load_failed": "No se pudo cargar la lista.",
+      "region": "Formaciones reconocidas",
+      "project": "Crear talleres en",
+      "project_placeholder": "Elija un proyecto",
+      "import": "Importar",
+      "import_count": "Importar {count}",
+      "select_all": "Seleccionar todo",
+      "clear_selection": "Borrar selección",
+      "columns": {
+        "select": "Seleccionar",
+        "training": "Formación",
+        "trainer": "Formador",
+        "when": "Cuándo",
+        "length": "Duración",
+        "response": "Respuesta"
+      },
+      "select_row": "Seleccionar {training} con {trainer}",
+      "training_fallback": "formación",
+      "trainer_not_answered": "· sin respuesta",
+      "accepted": "Aceptada",
+      "not_answered_yet": "Todavía sin respuesta",
+      "empty": "No hay nada que importar este mes. Las formaciones reconocidas que ya tienen un elemento de trabajo no aparecen.",
+      "created": "{count, plural, one{# taller creado} other{# talleres creados}}",
+      "skipped": "{count} omitidos: {reasons}.",
+      "failed": "No se importó nada",
+      "skip_reasons": {
+        "already_imported": "ya importado",
+        "already_linked": "ya vinculado a una sesión",
+        "no_longer_active": "ya no está en el calendario",
+        "trainer_not_in_project": "al formador no se le puede asignar trabajo en ese proyecto",
+        "workshops_not_enabled": "ese proyecto ya no ofrece talleres"
+      }
+    },
+    "editor": {
+      "title": "Horario de reservas · {name}",
+      "hint": "Defina las horas en las que se puede reservar a este formador. Los cambios se aplican al guardar.",
+      "save": "Guardar horario",
+      "saved": {
+        "title": "Horario de reservas guardado",
+        "message": "La capacidad usa ahora este horario semanal."
+      },
+      "not_saved": {
+        "title": "No se guardó el horario de reservas",
+        "message": "Revise los intervalos de tiempo e inténtelo de nuevo."
+      },
+      "times_in_google": "Horas en {timezone} · Según su calendario principal de Google.",
+      "times_in_profile": "Horas en {timezone} · Según su perfil de Hangar.",
+      "copy_from": "Copiar horario de",
+      "include_days_off": "Incluir días libres",
+      "copy_all": "Aplicar lo mismo a todos los días",
+      "copy_active": "Copiar a los días activos",
+      "copied_all": "Horario copiado a los siete días. Guarde el horario para aplicarlo.",
+      "copied_active": "Horario copiado a los demás días activos. Guarde el horario para aplicarlo.",
+      "from": "Desde",
+      "until": "Hasta",
+      "interval_start": "Inicio del intervalo {number} del {day}",
+      "interval_end": "Fin del intervalo {number} del {day}",
+      "remove_interval": "Eliminar el intervalo {number} del {day}",
+      "add_interval": "Añadir intervalo",
+      "day_off": "Día libre",
+      "errors": {
+        "too_many": "Use como máximo ocho intervalos por día.",
+        "invalid_time": "Introduzca una hora entre 00:00 y 23:59.",
+        "end_before_start": "El fin debe ser posterior al inicio.",
+        "overlap": "Los intervalos no deben solaparse."
+      }
+    },
+    "format": {
+      "days": {
+        "mon": "Lun",
+        "tue": "Mar",
+        "wed": "Mié",
+        "thu": "Jue",
+        "fri": "Vie",
+        "sat": "Sáb",
+        "sun": "Dom"
+      },
+      "no_booking_hours": "Sin horario de reservas",
+      "previous_week": "Semana anterior",
+      "next_week": "Semana siguiente",
+      "previous_month": "Mes anterior",
+      "next_month": "Mes siguiente",
+      "connection": {
+        "connected": "Google conectado",
+        "not_connected": "Calendario no conectado",
+        "no_calendars_selected": "Elija calendarios",
+        "reauthorization_required": "Vuelva a conectar Google",
+        "revoked": "Acceso a Google revocado",
+        "not_configured": "Google no configurado",
+        "consent_required": "Acceso a formaciones no concedido",
+        "unknown": "Disponibilidad desconocida ({status})"
+      },
+      "availability": {
+        "fresh": "Disponibilidad en tiempo real",
+        "stale": "Última disponibilidad conocida",
+        "reauthentication_required": "Vuelva a conectar Google",
+        "rate_limited": "Límite de frecuencia de Google alcanzado",
+        "provider_unavailable": "Google no disponible"
+      },
+      "interval": {
+        "working": "Horario laboral",
+        "training": "Formación: {summary}",
+        "training_invitation": "Invitación de formación",
+        "google_busy": "Ocupado — Google Calendar",
+        "workshop_hold": "Reserva de planificación del taller",
+        "workshop": "Taller: {name}",
+        "workshop_restricted": "Taller (detalles restringidos)"
+      },
+      "layers": {
+        "working": "Horario laboral",
+        "google_busy": "Ocupado en Google",
+        "google_training": "Formación",
+        "workshop_hold": "Reservas",
+        "workshop": "Talleres"
+      }
+    },
     "sessions": {
       "unsaved": "Cambios sin guardar",
       "empty_read_only": "No hay sesiones programadas.",
@@ -399,7 +719,8 @@
         "title": "¿Eliminar todas las sesiones?",
         "content": "Todas las sesiones se descuentan de la capacidad de los formadores y se retiran las invitaciones del calendario de formación enviadas para ellas. El elemento de trabajo se conserva.",
         "confirm": "Eliminar todas",
-        "loading": "Eliminando"
+        "loading": "Eliminando",
+        "button": "Eliminar todas"
       },
       "save_failed": {
         "generic": "Revise cada sesión y asegúrese de que sus formadores sean responsables activos del taller.",
@@ -414,11 +735,73 @@
         "invalid_buffer": "Sesión {session}: la preparación y el desplazamiento deben ser minutos enteros entre 0 y 1440.",
         "session_no_trainer": "La sesión {session} necesita al menos un formador.",
         "trainer_not_assignee": "Todos los formadores de la sesión {session} deben ser responsables activos del taller.",
-        "stale": "Esta programación se modificó en otro lugar. Vuelva a cargar el elemento de trabajo e inténtelo de nuevo."
+        "stale": "Esta programación se modificó en otro lugar. Vuelva a cargar el elemento de trabajo e inténtelo de nuevo.",
+        "title": "Taller no programado"
       },
       "retry_failed": {
         "generic": "Inténtelo de nuevo en un momento.",
-        "writeback_disabled": "La escritura en el calendario está desactivada en esta instancia."
+        "writeback_disabled": "La escritura en el calendario está desactivada en esta instancia.",
+        "title": "No se pudo reintentar"
+      },
+      "title": "Sesiones del taller",
+      "none_scheduled": "ninguna programada",
+      "load_failed": "No se pudo cargar la programación. Inténtelo de nuevo.",
+      "empty": "Todavía no hay sesiones. Añada una para incluir este taller en la capacidad de sus formadores.",
+      "times_in": "Horas mostradas en {timezone}",
+      "add": "Añadir sesión",
+      "save": "Guardar programación",
+      "retry_calendar": "Reintentar calendario",
+      "retrying": {
+        "title": "Reintentando",
+        "message": "El calendario de formación se actualizará en breve."
+      },
+      "saved": {
+        "title": "Taller programado",
+        "message": "{count, plural, one{# sesión añadida a la capacidad de los formadores.} other{# sesiones añadidas a la capacidad de los formadores.}}"
+      },
+      "removed": {
+        "title": "Programación del taller eliminada",
+        "message": "Se ha actualizado la capacidad de los formadores."
+      },
+      "remove_failed": {
+        "title": "No se eliminó la programación del taller",
+        "message": "Inténtelo de nuevo. La programación actual sigue activa."
+      },
+      "row": {
+        "position": "Sesión {index} de {total}",
+        "remove": "Eliminar la sesión {index}",
+        "starts": "Inicio",
+        "ends": "Fin",
+        "starts_aria": "Inicio de la sesión {index} en {timezone}",
+        "ends_aria": "Fin de la sesión {index} en {timezone}",
+        "preparation": "Preparación",
+        "travel_before": "Desplazamiento previo",
+        "travel_after": "Desplazamiento posterior",
+        "preparation_aria": "Preparación de la sesión {index} en minutos",
+        "travel_before_aria": "Desplazamiento previo de la sesión {index} en minutos",
+        "travel_after_aria": "Desplazamiento posterior de la sesión {index} en minutos",
+        "minutes_unit": "min",
+        "trainers": "Formadores",
+        "trainer_fallback": "Formador",
+        "needs_trainer": "Asigne primero un formador a este elemento de trabajo",
+        "blocks": "Bloquea {from} – {until}",
+        "blocks_hint": "Indique un inicio y un fin para ver el intervalo bloqueado"
+      },
+      "sync": {
+        "line": "{name}: {status}",
+        "line_with_reason": "{name}: {status} — {reason}",
+        "state": {
+          "synced": "En el calendario de formación",
+          "pending": "Añadiendo al calendario de formación…",
+          "failed": "No añadido; se seguirá intentando",
+          "blocked_no_writer": "No añadido: no hay ninguna cuenta conectada para escribir en el calendario de formación",
+          "blocked": "No añadido"
+        },
+        "reason": {
+          "trainer_not_connected": "este formador no ha conectado Google",
+          "writer_changed": "la cuenta de escritura cambió después de planificarlo; vuelva a guardar la programación",
+          "rule_removed": "se eliminó la regla del calendario de formación"
+        }
       }
     },
     "plans": {
@@ -443,7 +826,63 @@
       "needs_trainer": "Elija primero un horario con un formador. Un nuevo taller se asigna al formador que lo imparte."
     },
     "templates": {
-      "name_required": "Asigne un nombre a la plantilla."
+      "name_required": "Asigne un nombre a la plantilla.",
+      "description": "Las subtareas con las que empieza un taller. Las fechas de vencimiento se cuentan desde la primera sesión del taller, por lo que una plantilla sigue siendo correcta aunque la fecha cambie.",
+      "roles": {
+        "aria": "Roles del taller",
+        "title": "Roles",
+        "description": "Una tarea fija y quien la realiza actualmente. Las plantillas apuntan al rol, así que, cuando cambia el turno, lo edita aquí una sola vez en lugar de editar cada plantilla.",
+        "nobody": "nadie todavía",
+        "delete": "Eliminar el rol {name}",
+        "new": "Nuevo rol",
+        "new_placeholder": "Streaming",
+        "add": "Añadir rol"
+      },
+      "list_aria": "Plantillas de listas de comprobación",
+      "list_title": "Plantillas",
+      "default_label": "{name} · predeterminada",
+      "delete": "Eliminar {name}",
+      "new": "Nueva plantilla",
+      "name": "Nombre de la plantilla",
+      "is_default": "Aplicar automáticamente a los talleres nuevos",
+      "subtask": "Subtarea",
+      "assigned_to": "Asignada a",
+      "person": "Persona",
+      "choose_person": "Elija una persona",
+      "role": "Rol",
+      "choose_role": "Elija un rol",
+      "offset": "Días desde el taller",
+      "offset_same_day": "el mismo día",
+      "offset_before": "{count, plural, =1{el día anterior} one{# día antes} other{# días antes}}",
+      "offset_after": "{count, plural, =1{el día siguiente} one{# día después} other{# días después}}",
+      "remove_subtask": "Eliminar la subtarea {index}",
+      "add_subtask": "Añadir subtarea",
+      "save": "Guardar plantilla",
+      "unknown_person": "Persona desconocida",
+      "assignee_mode": {
+        "unassigned": "Nadie todavía",
+        "workshop_trainer": "El formador del taller",
+        "role": "Quien tenga un rol",
+        "fixed": "Una persona concreta"
+      },
+      "toast": {
+        "saved": "Plantilla guardada",
+        "not_saved": "No se guardó la plantilla",
+        "not_saved_hint": "Revise los elementos de la lista de comprobación e inténtelo de nuevo.",
+        "not_deleted": "No se eliminó la plantilla",
+        "role_not_created": "No se creó el rol",
+        "role_not_saved": "No se guardó el rol",
+        "role_not_deleted": "No se eliminó el rol",
+        "try_again": "Inténtelo de nuevo."
+      },
+      "confirm_delete": {
+        "confirm": "Eliminar",
+        "loading": "Eliminando",
+        "role_title": "¿Eliminar el rol «{name}»?",
+        "template_title": "¿Eliminar «{name}»?",
+        "role_content": "Los elementos de la lista de comprobación que lo usan quedan sin asignar.",
+        "template_content": "Las subtareas que ya creó se conservan."
+      }
     },
     "workshops_card": {
       "admin_only": "Solo los administradores del proyecto pueden activar o desactivar los talleres."

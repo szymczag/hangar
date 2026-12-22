@@ -391,6 +391,326 @@
     }
   },
   "workshop_planner": {
+    "team": {
+      "page_title": "Capacitatea echipei",
+      "manage_aria": "Gestionați {name}",
+      "managing": "Gestionare: {name}",
+      "close": "Închide",
+      "day_tabs": {
+        "aria": "Alegeți ziua de planificare",
+        "available": "{count} disponibili",
+        "conflicts": "{count, plural, one{# conflict} few{# conflicte} other{# de conflicte}}",
+        "show_weekends": "Afișează weekendurile",
+        "hide_weekends": "Ascunde weekendurile"
+      },
+      "only_training": "Doar instruiri",
+      "ledger": {
+        "eyebrow": "Registrul de capacitate",
+        "title": "Găsiți un formator și un interval.",
+        "description": "Orele de lucru, timpul ocupat anonim din Google și workshopurile programate într-o singură bară de planificare.",
+        "become_trainer": "Deveniți formator",
+        "reactivate_trainer": "Reactivați formatorul",
+        "load_failed": "Capacitatea nu a putut fi încărcată",
+        "load_failed_hint": "Încercați din nou în curând.",
+        "free": "{duration} liber",
+        "of_total": "din {duration}",
+        "of_total_free": "din {duration} liber",
+        "available_label": "Disponibil:",
+        "no_free_time": "Niciun timp liber în orele de rezervare",
+        "google_busy": "Ocupat în Google {duration}",
+        "google": "Google {duration}",
+        "workshops": "Workshopuri {duration}",
+        "holds": "Rezervări temporare {duration}",
+        "conflicts": "{count, plural, one{# conflict} few{# conflicte} other{# de conflicte}}",
+        "manage_schedule": "Gestionați programul",
+        "refreshing": "Disponibilitatea se reîmprospătează. Ultima solicitare a fost limitată ca frecvență sau a fost temporar indisponibilă.",
+        "column_trainer": "Formator",
+        "column_day_capacity": "Capacitatea zilei",
+        "legend_aria": "Legenda cronologiei",
+        "legend_available": "Disponibil",
+        "legend_google_busy": "Ocupat în Google",
+        "legend_workshop": "Workshop",
+        "legend_conflict": "Conflict",
+        "times_in": "Orele sunt afișate în {timezone}",
+        "empty_title": "Încă nu există formatori",
+        "empty_hint": "Înscrieți-vă pentru a porni registrul de capacitate al spațiului de lucru.",
+        "previous_trainers": "Formatorii anteriori",
+        "next_trainers": "Formatorii următori"
+      },
+      "timeline": {
+        "available": "Disponibil {range}",
+        "conflict": "Conflict: {kind}",
+        "conflict_kinds": {
+          "google_overlap": "suprapunere cu Google",
+          "outside_working_hours": "în afara orelor de lucru",
+          "workshop_overlap": "suprapunere de workshopuri"
+        }
+      },
+      "workload": {
+        "title": "Volumul de muncă al formatorilor",
+        "description": "Săptămâna selectată · Sesiuni de workshop programate, inclusiv munca din afara orelor de rezervare. Rezervările sunt provizorii.",
+        "columns": {
+          "trainer": "Formator",
+          "workshops": "Workshopuri",
+          "sessions": "Sesiuni",
+          "delivery": "Susținere",
+          "buffer": "Pregătire și deplasare",
+          "reservations": "Rezervări",
+          "google_training": "Instruiri Google",
+          "pending_invitations": "Invitații în așteptare"
+        },
+        "consent_required": "Nu a permis recunoașterea instruirilor — rugați-l să o activeze în Capacitatea mea",
+        "unverified": "Date de calendar neverificate"
+      },
+      "event_links": {
+        "title": "Invitațiile dvs. la instruiri recunoscute",
+        "description": "Legați o invitație de sesiunea de workshop existentă atunci când reprezintă aceeași instruire. Invitațiile legate ocupă în continuare timp, dar durata lor este contabilizată doar la sesiunile de workshop.",
+        "link_failed": "Legătura invitației nu a putut fi actualizată.",
+        "status": {
+          "confirmed": "confirmată",
+          "pending": "în așteptare"
+        },
+        "linked": "Legată de workshop",
+        "unlink": "Anulează legătura",
+        "link": "Leagă de o sesiune de workshop",
+        "sessions_failed": "Sesiunile workshopului nu au putut fi încărcate.",
+        "no_sessions": "Acest workshop nu are încă sesiuni programate.",
+        "cancel": "Anulează"
+      },
+      "rules": {
+        "summary": "Reguli pentru calendarul de instruire · Administratorii spațiului de lucru",
+        "description": "Tot ce se află în acest calendar contează ca instruire. Cui îi aparține instruirea se stabilește din copia proprie a invitației fiecărui formator, așa că un formator care nu a acordat acces la evenimente apare aici fără nicio instruire. Regulile se aplică acestui spațiu de lucru, iar identificatorul calendarului este stocat criptat.",
+        "writes_as": "Scrie ca {email}",
+        "writes_as_unknown": "Scrie ca un cont conectat",
+        "scope_missing": "Contul conectat nu a acordat permisiunea de a crea evenimente",
+        "reauthorization_required": "Contul conectat trebuie reconectat",
+        "not_connected": "Niciun cont conectat — workshopurile planificate în Hangar nu sunt scrise în acest calendar",
+        "connect_failed": "Conectarea la Google nu a putut fi pornită.",
+        "save_failed": "Regula de instruire nu a putut fi salvată.",
+        "load_failed": "Regulile de instruire nu au putut fi încărcate.",
+        "change_writer": "Schimbă contul care scrie",
+        "connect_writer": "Conectează contul care scrie",
+        "remove": "Elimină regula",
+        "rule_name": "Numele regulii",
+        "calendar_id": "ID calendar",
+        "add": "Adaugă regulă"
+      }
+    },
+    "reports": {
+      "title": "Raport de instruire",
+      "description": "Workshopurile susținute și instruirile organizate extern, pe formator.",
+      "export_csv": "Exportă CSV",
+      "section_aria": "Instruiri pe formator",
+      "notices": {
+        "outside_range": "Această lună se află în afara intervalului colectat în prezent, așa că instruirile organizate extern nu sunt afișate pentru ea.",
+        "outside_range_dates": "Această lună se află în afara intervalului colectat în prezent ({from} – {to}), așa că instruirile organizate extern nu sunt afișate pentru ea.",
+        "stale_calendars": "{count, plural, one{Un calendar de instruire nu a fost citit recent, așa că aceste cifre pot fi depășite.} few{# calendare de instruire nu au fost citite recent, așa că aceste cifre pot fi depășite.} other{# de calendare de instruire nu au fost citite recent, așa că aceste cifre pot fi depășite.}}",
+        "load_failed": "Raportul nu a putut fi încărcat."
+      },
+      "table": {
+        "columns": {
+          "trainer": "Formator",
+          "workshops": "Workshopuri",
+          "sessions": "Sesiuni",
+          "delivered": "Susținute",
+          "buffer": "Pregătire și deplasare",
+          "external_confirmed": "Externe confirmate",
+          "external_pending": "Externe în așteptare"
+        },
+        "sync": {
+          "stale": "Datele calendarului sunt depășite",
+          "never_synced": "Calendarul nu a fost citit niciodată",
+          "consent_missing": "Accesul la calendar nu a fost acordat",
+          "reauth_required": "Conexiunea Google trebuie reînnoită",
+          "not_connected": "Niciun calendar Google conectat",
+          "access_lost": "Accesul la calendarul de instruire a fost pierdut"
+        },
+        "not_counted": "Necontabilizat",
+        "empty": "Încă nu există formatori în acest spațiu de lucru."
+      },
+      "totals": {
+        "counted": "{count, plural, one{# formator contabilizat} few{# formatori contabilizați} other{# de formatori contabilizați}}",
+        "summary": "{workshops, plural, one{# workshop} few{# workshopuri} other{# de workshopuri}} · {delivered} susținute · {external} externe",
+        "data_as_of": "Date valabile la {date}",
+        "not_counted": "{count} necontabilizați"
+      }
+    },
+    "schedule_property": {
+      "label": "Workshop",
+      "not_scheduled": "Neprogramat",
+      "sessions": "{count, plural, one{# sesiune} few{# sesiuni} other{# de sesiuni}}"
+    },
+    "my_capacity": {
+      "page_title": "Capacitatea mea",
+      "not_active_trainer": "Nu sunteți formator activ.",
+      "not_trainer_yet": "Nu sunteți încă formator.",
+      "opt_in_hint": "Înscrieți-vă pentru a adăuga orele dvs. de rezervare în registrul de capacitate al spațiului de lucru. Dvs. alegeți orele și calendarele care vă ocupă timpul.",
+      "reactivate": "Reactivați formatorul",
+      "become_trainer": "Deveniți formator",
+      "manage_schedule_region": "Gestionați-vă programul",
+      "your_booking_hours": "Orele dvs. de rezervare",
+      "close": "Închide",
+      "booking_hours_note": "{timezone} · Timpul ocupat din Google și workshopurile programate se scad din aceste ore.",
+      "manage_schedule": "Gestionați programul",
+      "google_calendar": "Google Calendar",
+      "connect_hint": "Conectați accesul doar în citire la informațiile liber/ocupat. Această conexiune citește intervalele ocupate fără numele evenimentelor.",
+      "connect": "Conectați Google Calendar",
+      "disconnect": "Deconectați Google Calendar",
+      "disconnecting": "Se deconectează…",
+      "connect_failed": "Google Calendar nu a fost conectat",
+      "disconnect_confirm": "Deconectați Google Calendar și eliminați din Hangar disponibilitatea memorată?",
+      "disconnected": {
+        "title": "Google Calendar a fost deconectat",
+        "message": "Disponibilitatea Google memorată a fost eliminată."
+      },
+      "force_disconnect_confirm": "Google nu a putut revoca tokenul. Eliminați totuși conexiunea din Hangar? Este posibil să trebuiască să revocați și accesul Hangar în contul dvs. Google.",
+      "still_connected": "Google Calendar rămâne conectat",
+      "try_again": "Încercați din nou.",
+      "try_again_later": "Încercați din nou mai târziu.",
+      "calendars": {
+        "title": "Calendare care vă ocupă timpul",
+        "hint": "Hangar citește intervalele liber/ocupat, niciodată detaliile evenimentelor.",
+        "save": "Salvează calendarele",
+        "saved": {
+          "title": "Calendare salvate",
+          "message": "Vor fi folosite doar intervale ocupate anonime."
+        },
+        "not_saved": "Calendarele nu au fost salvate",
+        "training_calendar_note": "Calendar de instruire partajat. Conține instruirile tuturor, așa că nu vă poate ocupa timpul — propriile instruiri sunt recunoscute din invitațiile dvs.",
+        "primary": "Principal",
+        "show_fewer": "Afișează mai puține calendare",
+        "show_more": "{count, plural, one{Afișează încă # calendar} few{Afișează încă # calendare} other{Afișează încă # de calendare}}",
+        "select_one": "Selectați cel puțin un calendar care ocupă timp. Calendarul principal poate fi înlocuit cu altul."
+      },
+      "recognition": {
+        "title": "Recunoașterea invitațiilor la instruiri",
+        "on": "Activat. Hangar citește calendarele configurate de administratorul spațiului de lucru pentru a afla ce instruiri există și cum se numesc, și citește calendarul dvs. pentru a afla care dintre ele sunt ale dvs. și cum ați răspuns. Calendarul dvs. este citit doar pentru identificare — nu se solicită titluri sau descrieri ale propriilor evenimente. Această permisiune citește; nu scrie niciodată în calendarul dvs. Spațiul de lucru poate crea separat workshopuri în calendarul de instruire partajat și vă poate invita, iar acest lucru sosește ca o invitație Google obișnuită pe care o puteți accepta.",
+        "off_title": "Instruirile dvs. nu sunt contabilizate.",
+        "off_body": "Hangar vede că sunteți ocupat, dar nu și că timpul ocupat este o instruire, așa că în registrul echipei și în raportul lunar apăreți fără nicio instruire susținută. Nimeni altcineva nu poate activa acest lucru în locul dvs.",
+        "off_grant": "Acordarea accesului îi permite lui Hangar să vă citească calendarul pentru a potrivi invitațiile dvs. cu calendarele de instruire configurate de administratorul spațiului de lucru. Citește identitatea și răspunsul dvs., niciodată titlurile sau descrierile propriilor evenimente, și nu scrie niciodată în calendarul dvs.",
+        "renew": "Reînnoiți accesul la calendarul de instruire",
+        "allow": "Permiteți accesul la calendarul de instruire"
+      }
+    },
+    "imports": {
+      "title": "Import din calendar",
+      "description": "Instruiri recunoscute care nu sunt încă activități. Importul creează un workshop cu sesiunea sa și leagă invitația, astfel încât orele nu sunt niciodată contabilizate de două ori.",
+      "load_failed": "Lista nu a putut fi încărcată.",
+      "region": "Instruiri recunoscute",
+      "project": "Creați workshopuri în",
+      "project_placeholder": "Alegeți un proiect",
+      "import": "Importă",
+      "import_count": "Importă {count}",
+      "select_all": "Selectează tot",
+      "clear_selection": "Golește selecția",
+      "columns": {
+        "select": "Selectare",
+        "training": "Instruire",
+        "trainer": "Formator",
+        "when": "Când",
+        "length": "Durată",
+        "response": "Răspuns"
+      },
+      "select_row": "Selectați {training} cu {trainer}",
+      "training_fallback": "instruire",
+      "trainer_not_answered": "· fără răspuns",
+      "accepted": "Acceptată",
+      "not_answered_yet": "Încă fără răspuns",
+      "empty": "Nimic de importat luna aceasta. Instruirile recunoscute care au deja o activitate nu sunt afișate.",
+      "created": "{count, plural, one{# workshop creat} few{# workshopuri create} other{# de workshopuri create}}",
+      "skipped": "{count} omise: {reasons}.",
+      "failed": "Nu s-a importat nimic",
+      "skip_reasons": {
+        "already_imported": "deja importat",
+        "already_linked": "deja legat de o sesiune",
+        "no_longer_active": "nu mai este în calendar",
+        "trainer_not_in_project": "formatorului nu i se poate atribui muncă în acel proiect",
+        "workshops_not_enabled": "acel proiect nu mai oferă workshopuri"
+      }
+    },
+    "editor": {
+      "title": "Ore de rezervare · {name}",
+      "hint": "Setați orele în care acest formator poate fi rezervat. Modificările se aplică după salvare.",
+      "save": "Salvează orele",
+      "saved": {
+        "title": "Orele de rezervare au fost salvate",
+        "message": "Capacitatea folosește acum acest program săptămânal."
+      },
+      "not_saved": {
+        "title": "Orele de rezervare nu au fost salvate",
+        "message": "Verificați intervalele orare și încercați din nou."
+      },
+      "times_in_google": "Ore în {timezone} · Din calendarul Google principal.",
+      "times_in_profile": "Ore în {timezone} · Din profilul dvs. Hangar.",
+      "copy_from": "Copiază orele din",
+      "include_days_off": "Includeți zilele libere",
+      "copy_all": "Setează la fel pentru toate zilele",
+      "copy_active": "Copiază în zilele active",
+      "copied_all": "Orele au fost copiate în toate cele șapte zile. Salvați orele pentru a le aplica.",
+      "copied_active": "Orele au fost copiate în celelalte zile active. Salvați orele pentru a le aplica.",
+      "from": "De la",
+      "until": "Până la",
+      "interval_start": "{day}, începutul intervalului {number}",
+      "interval_end": "{day}, sfârșitul intervalului {number}",
+      "remove_interval": "Elimină intervalul {number} din {day}",
+      "add_interval": "Adaugă interval",
+      "day_off": "Zi liberă",
+      "errors": {
+        "too_many": "Folosiți cel mult opt intervale pe zi.",
+        "invalid_time": "Introduceți o oră între 00:00 și 23:59.",
+        "end_before_start": "Sfârșitul trebuie să fie după început.",
+        "overlap": "Intervalele nu trebuie să se suprapună."
+      }
+    },
+    "format": {
+      "days": {
+        "mon": "Lun",
+        "tue": "Mar",
+        "wed": "Mie",
+        "thu": "Joi",
+        "fri": "Vin",
+        "sat": "Sâm",
+        "sun": "Dum"
+      },
+      "no_booking_hours": "Nicio oră de rezervare",
+      "previous_week": "Săptămâna anterioară",
+      "next_week": "Săptămâna următoare",
+      "previous_month": "Luna anterioară",
+      "next_month": "Luna următoare",
+      "connection": {
+        "connected": "Google conectat",
+        "not_connected": "Calendar neconectat",
+        "no_calendars_selected": "Alegeți calendarele",
+        "reauthorization_required": "Reconectați Google",
+        "revoked": "Accesul Google a fost revocat",
+        "not_configured": "Google nu este configurat",
+        "consent_required": "Accesul la instruiri nu a fost acordat",
+        "unknown": "Disponibilitate necunoscută ({status})"
+      },
+      "availability": {
+        "fresh": "Disponibilitate în timp real",
+        "stale": "Ultima disponibilitate cunoscută",
+        "reauthentication_required": "Reconectați Google",
+        "rate_limited": "Google a limitat solicitările",
+        "provider_unavailable": "Google indisponibil"
+      },
+      "interval": {
+        "working": "Ore de lucru",
+        "training": "Instruire: {summary}",
+        "training_invitation": "Invitație la instruire",
+        "google_busy": "Ocupat — Google Calendar",
+        "workshop_hold": "Rezervare temporară pentru planificarea workshopului",
+        "workshop": "Workshop: {name}",
+        "workshop_restricted": "Workshop (detalii restricționate)"
+      },
+      "layers": {
+        "working": "Ore de lucru",
+        "google_busy": "Ocupat în Google",
+        "google_training": "Instruiri",
+        "workshop_hold": "Rezervări",
+        "workshop": "Workshopuri"
+      }
+    },
     "sessions": {
       "unsaved": "Modificări nesalvate",
       "empty_read_only": "Nu există sesiuni programate.",
@@ -399,7 +719,8 @@
         "title": "Eliminați toate sesiunile?",
         "content": "Toate sesiunile sunt scoase din capacitatea formatorilor, iar invitațiile din calendarul de instruire trimise pentru ele sunt retrase. Activitatea în sine rămâne.",
         "confirm": "Elimină tot",
-        "loading": "Se elimină"
+        "loading": "Se elimină",
+        "button": "Elimină tot"
       },
       "save_failed": {
         "generic": "Verificați fiecare sesiune și asigurați-vă că formatorii ei sunt responsabili activi ai workshopului.",
@@ -414,11 +735,73 @@
         "invalid_buffer": "Sesiunea {session}: pregătirea și deplasarea trebuie să fie minute întregi, între 0 și 1440.",
         "session_no_trainer": "Sesiunea {session} are nevoie de cel puțin un formator.",
         "trainer_not_assignee": "Toți formatorii din sesiunea {session} trebuie să fie responsabili activi ai workshopului.",
-        "stale": "Acest program a fost modificat în altă parte. Reîncărcați activitatea și încercați din nou."
+        "stale": "Acest program a fost modificat în altă parte. Reîncărcați activitatea și încercați din nou.",
+        "title": "Workshopul nu a fost programat"
       },
       "retry_failed": {
         "generic": "Încercați din nou peste câteva momente.",
-        "writeback_disabled": "Scrierea în calendar este dezactivată pe această instanță."
+        "writeback_disabled": "Scrierea în calendar este dezactivată pe această instanță.",
+        "title": "Reîncercarea nu a reușit"
+      },
+      "title": "Sesiunile workshopului",
+      "none_scheduled": "nicio sesiune programată",
+      "load_failed": "Programul nu a putut fi încărcat. Încercați din nou.",
+      "empty": "Nu există încă sesiuni. Adăugați una pentru a include acest workshop în capacitatea formatorilor săi.",
+      "times_in": "Orele sunt afișate în {timezone}",
+      "add": "Adaugă sesiune",
+      "save": "Salvează programul",
+      "retry_calendar": "Reîncearcă calendarul",
+      "retrying": {
+        "title": "Se reîncearcă",
+        "message": "Calendarul de instruire va fi actualizat în curând."
+      },
+      "saved": {
+        "title": "Workshop programat",
+        "message": "{count, plural, one{# sesiune a fost adăugată la capacitatea formatorilor.} few{# sesiuni au fost adăugate la capacitatea formatorilor.} other{# de sesiuni au fost adăugate la capacitatea formatorilor.}}"
+      },
+      "removed": {
+        "title": "Programul workshopului a fost eliminat",
+        "message": "Capacitatea formatorilor a fost actualizată."
+      },
+      "remove_failed": {
+        "title": "Programul workshopului nu a fost eliminat",
+        "message": "Încercați din nou. Programul existent este încă activ."
+      },
+      "row": {
+        "position": "Sesiunea {index} din {total}",
+        "remove": "Elimină sesiunea {index}",
+        "starts": "Începe",
+        "ends": "Se termină",
+        "starts_aria": "Sesiunea {index} începe în {timezone}",
+        "ends_aria": "Sesiunea {index} se termină în {timezone}",
+        "preparation": "Pregătire",
+        "travel_before": "Deplasare înainte",
+        "travel_after": "Deplasare după",
+        "preparation_aria": "Pregătirea pentru sesiunea {index}, în minute",
+        "travel_before_aria": "Deplasarea înainte de sesiunea {index}, în minute",
+        "travel_after_aria": "Deplasarea după sesiunea {index}, în minute",
+        "minutes_unit": "min",
+        "trainers": "Formatori",
+        "trainer_fallback": "Formator",
+        "needs_trainer": "Mai întâi atribuiți un formator acestei activități",
+        "blocks": "Ocupă {from} – {until}",
+        "blocks_hint": "Setați un început și un sfârșit pentru a vedea intervalul ocupat"
+      },
+      "sync": {
+        "line": "{name}: {status}",
+        "line_with_reason": "{name}: {status} — {reason}",
+        "state": {
+          "synced": "În calendarul de instruire",
+          "pending": "Se adaugă în calendarul de instruire…",
+          "failed": "Neadăugat — se reîncearcă în continuare",
+          "blocked_no_writer": "Neadăugat — niciun cont nu este conectat pentru a scrie în calendarul de instruire",
+          "blocked": "Neadăugat"
+        },
+        "reason": {
+          "trainer_not_connected": "acest formator nu și-a conectat contul Google",
+          "writer_changed": "contul care scrie s-a schimbat după planificare; salvați din nou programul",
+          "rule_removed": "regula calendarului de instruire a fost eliminată"
+        }
       }
     },
     "plans": {
@@ -443,7 +826,63 @@
       "needs_trainer": "Mai întâi alegeți un interval cu un formator. Un workshop nou este atribuit formatorului care îl susține."
     },
     "templates": {
-      "name_required": "Dați un nume șablonului."
+      "name_required": "Dați un nume șablonului.",
+      "description": "Subactivitățile cu care începe un workshop. Termenele se calculează de la prima sesiune a workshopului, așa că un șablon rămâne corect oricât de des se mută data.",
+      "roles": {
+        "aria": "Roluri pentru workshopuri",
+        "title": "Roluri",
+        "description": "O sarcină permanentă și persoana care o îndeplinește în prezent. Șabloanele indică rolul, așa că atunci când se schimbă rotația îl editați aici o singură dată, în loc să editați fiecare șablon.",
+        "nobody": "încă nimeni",
+        "delete": "Șterge rolul {name}",
+        "new": "Rol nou",
+        "new_placeholder": "Streaming",
+        "add": "Adaugă rol"
+      },
+      "list_aria": "Șabloane de liste de verificare",
+      "list_title": "Șabloane",
+      "default_label": "{name} · implicit",
+      "delete": "Șterge {name}",
+      "new": "Șablon nou",
+      "name": "Numele șablonului",
+      "is_default": "Aplică automat la workshopurile noi",
+      "subtask": "Subactivitate",
+      "assigned_to": "Atribuit către",
+      "person": "Persoană",
+      "choose_person": "Alegeți o persoană",
+      "role": "Rol",
+      "choose_role": "Alegeți un rol",
+      "offset": "Zile față de workshop",
+      "offset_same_day": "în ziua workshopului",
+      "offset_before": "{count, plural, =1{cu o zi înainte} one{cu # zi înainte} few{cu # zile înainte} other{cu # de zile înainte}}",
+      "offset_after": "{count, plural, =1{a doua zi} one{la # zi după} few{la # zile după} other{la # de zile după}}",
+      "remove_subtask": "Elimină subactivitatea {index}",
+      "add_subtask": "Adaugă subactivitate",
+      "save": "Salvează șablonul",
+      "unknown_person": "Persoană necunoscută",
+      "assignee_mode": {
+        "unassigned": "Încă nimeni",
+        "workshop_trainer": "Formatorul workshopului",
+        "role": "Cine deține un rol",
+        "fixed": "O anumită persoană"
+      },
+      "toast": {
+        "saved": "Șablon salvat",
+        "not_saved": "Șablonul nu a fost salvat",
+        "not_saved_hint": "Verificați elementele listei de verificare și încercați din nou.",
+        "not_deleted": "Șablonul nu a fost șters",
+        "role_not_created": "Rolul nu a fost creat",
+        "role_not_saved": "Rolul nu a fost salvat",
+        "role_not_deleted": "Rolul nu a fost șters",
+        "try_again": "Încercați din nou."
+      },
+      "confirm_delete": {
+        "confirm": "Șterge",
+        "loading": "Se șterge",
+        "role_title": "Ștergeți rolul „{name}”?",
+        "template_title": "Ștergeți „{name}”?",
+        "role_content": "Elementele listei de verificare care îl folosesc rămân neatribuite.",
+        "template_content": "Subactivitățile create deja de el se păstrează."
+      }
     },
     "workshops_card": {
       "admin_only": "Doar administratorii proiectului pot activa sau dezactiva workshopurile."

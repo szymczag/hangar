@@ -391,6 +391,326 @@
     }
   },
   "workshop_planner": {
+    "team": {
+      "page_title": "Quỹ thời gian của nhóm",
+      "manage_aria": "Quản lý {name}",
+      "managing": "Đang quản lý {name}",
+      "close": "Đóng",
+      "day_tabs": {
+        "aria": "Chọn ngày lập kế hoạch",
+        "available": "{count} người rảnh",
+        "conflicts": "{count, plural, one{# xung đột} other{# xung đột}}",
+        "show_weekends": "Hiện cuối tuần",
+        "hide_weekends": "Ẩn cuối tuần"
+      },
+      "only_training": "Chỉ đào tạo",
+      "ledger": {
+        "eyebrow": "Sổ quỹ thời gian",
+        "title": "Tìm giảng viên và thời gian.",
+        "description": "Giờ làm việc, thời gian bận ẩn danh từ Google và các workshop đã lên lịch trên cùng một dòng kế hoạch.",
+        "become_trainer": "Trở thành giảng viên",
+        "reactivate_trainer": "Kích hoạt lại giảng viên",
+        "load_failed": "Không thể tải quỹ thời gian",
+        "load_failed_hint": "Hãy thử lại sau ít phút.",
+        "free": "Rảnh {duration}",
+        "of_total": "trên {duration}",
+        "of_total_free": "trên {duration} rảnh",
+        "available_label": "Rảnh:",
+        "no_free_time": "Không có thời gian rảnh trong giờ đặt lịch",
+        "google_busy": "Bận trên Google {duration}",
+        "google": "Google {duration}",
+        "workshops": "Workshop {duration}",
+        "holds": "Giữ chỗ {duration}",
+        "conflicts": "{count, plural, one{# xung đột} other{# xung đột}}",
+        "manage_schedule": "Quản lý lịch",
+        "refreshing": "Đang làm mới thời gian rảnh. Yêu cầu gần nhất bị giới hạn tần suất hoặc tạm thời không khả dụng.",
+        "column_trainer": "Giảng viên",
+        "column_day_capacity": "Quỹ thời gian trong ngày",
+        "legend_aria": "Chú giải dòng thời gian",
+        "legend_available": "Rảnh",
+        "legend_google_busy": "Bận trên Google",
+        "legend_workshop": "Workshop",
+        "legend_conflict": "Xung đột",
+        "times_in": "Thời gian hiển thị theo {timezone}",
+        "empty_title": "Chưa có giảng viên",
+        "empty_hint": "Hãy tham gia để bắt đầu sổ quỹ thời gian của không gian làm việc.",
+        "previous_trainers": "Các giảng viên trước",
+        "next_trainers": "Các giảng viên tiếp theo"
+      },
+      "timeline": {
+        "available": "Rảnh {range}",
+        "conflict": "Xung đột: {kind}",
+        "conflict_kinds": {
+          "google_overlap": "trùng với lịch Google",
+          "outside_working_hours": "ngoài giờ làm việc",
+          "workshop_overlap": "trùng với workshop"
+        }
+      },
+      "workload": {
+        "title": "Khối lượng công việc của giảng viên",
+        "description": "Tuần đã chọn · Các buổi workshop đã lên lịch, bao gồm cả công việc ngoài giờ đặt lịch. Các lượt giữ chỗ chỉ là tạm thời.",
+        "columns": {
+          "trainer": "Giảng viên",
+          "workshops": "Workshop",
+          "sessions": "Buổi",
+          "delivery": "Giảng dạy",
+          "buffer": "Chuẩn bị và di chuyển",
+          "reservations": "Giữ chỗ",
+          "google_training": "Đào tạo trên Google",
+          "pending_invitations": "Lời mời chờ phản hồi"
+        },
+        "consent_required": "Chưa cho phép nhận diện buổi đào tạo — hãy đề nghị họ bật tính năng này trong Quỹ thời gian của tôi",
+        "unverified": "Dữ liệu lịch chưa được xác minh"
+      },
+      "event_links": {
+        "title": "Các lời mời đào tạo đã được nhận diện của bạn",
+        "description": "Liên kết một lời mời với buổi workshop hiện có của bạn khi cả hai là cùng một buổi đào tạo. Lời mời đã liên kết vẫn chiếm thời gian, nhưng thời lượng chỉ được tính vào các buổi workshop.",
+        "link_failed": "Không thể cập nhật liên kết lời mời.",
+        "status": {
+          "confirmed": "đã xác nhận",
+          "pending": "chờ phản hồi"
+        },
+        "linked": "Đã liên kết với workshop",
+        "unlink": "Hủy liên kết",
+        "link": "Liên kết với buổi workshop",
+        "sessions_failed": "Không thể tải các buổi workshop.",
+        "no_sessions": "Workshop này chưa có buổi nào được lên lịch.",
+        "cancel": "Hủy"
+      },
+      "rules": {
+        "summary": "Quy tắc lịch đào tạo · Quản trị viên không gian làm việc",
+        "description": "Mọi sự kiện trên lịch này đều được tính là đào tạo. Buổi đào tạo thuộc về ai được xác định từ bản sao lời mời của từng giảng viên, nên giảng viên chưa cấp quyền truy cập sự kiện sẽ hiển thị ở đây là không có buổi nào. Quy tắc áp dụng cho không gian làm việc này, và mã định danh lịch được mã hóa khi lưu trữ.",
+        "writes_as": "Ghi với tư cách {email}",
+        "writes_as_unknown": "Ghi với tư cách một tài khoản đã kết nối",
+        "scope_missing": "Tài khoản đã kết nối chưa cấp quyền tạo sự kiện",
+        "reauthorization_required": "Cần kết nối lại tài khoản đã kết nối",
+        "not_connected": "Chưa kết nối tài khoản nào — các workshop lên kế hoạch trong Hangar không được ghi vào lịch này",
+        "connect_failed": "Không thể bắt đầu kết nối Google.",
+        "save_failed": "Không thể lưu quy tắc đào tạo.",
+        "load_failed": "Không thể tải các quy tắc đào tạo.",
+        "change_writer": "Đổi tài khoản ghi",
+        "connect_writer": "Kết nối tài khoản ghi",
+        "remove": "Xóa quy tắc",
+        "rule_name": "Tên quy tắc",
+        "calendar_id": "ID lịch",
+        "add": "Thêm quy tắc"
+      }
+    },
+    "reports": {
+      "title": "Báo cáo đào tạo",
+      "description": "Các workshop đã giảng dạy và các buổi đào tạo do bên ngoài tổ chức, theo từng giảng viên.",
+      "export_csv": "Xuất CSV",
+      "section_aria": "Đào tạo theo giảng viên",
+      "notices": {
+        "outside_range": "Tháng này nằm ngoài khoảng thời gian đang được thu thập, nên các buổi đào tạo do bên ngoài tổ chức không được hiển thị.",
+        "outside_range_dates": "Tháng này nằm ngoài khoảng thời gian đang được thu thập ({from} – {to}), nên các buổi đào tạo do bên ngoài tổ chức không được hiển thị.",
+        "stale_calendars": "{count, plural, one{# lịch đào tạo chưa được đọc gần đây, nên các số liệu này có thể đã cũ.} other{# lịch đào tạo chưa được đọc gần đây, nên các số liệu này có thể đã cũ.}}",
+        "load_failed": "Không thể tải báo cáo."
+      },
+      "table": {
+        "columns": {
+          "trainer": "Giảng viên",
+          "workshops": "Workshop",
+          "sessions": "Buổi",
+          "delivered": "Đã giảng dạy",
+          "buffer": "Chuẩn bị và di chuyển",
+          "external_confirmed": "Bên ngoài đã xác nhận",
+          "external_pending": "Bên ngoài chờ phản hồi"
+        },
+        "sync": {
+          "stale": "Dữ liệu lịch đã cũ",
+          "never_synced": "Lịch chưa từng được đọc",
+          "consent_missing": "Chưa cấp quyền truy cập lịch",
+          "reauth_required": "Cần gia hạn kết nối Google",
+          "not_connected": "Chưa kết nối lịch Google",
+          "access_lost": "Đã mất quyền truy cập lịch đào tạo"
+        },
+        "not_counted": "Không được tính",
+        "empty": "Không gian làm việc này chưa có giảng viên nào."
+      },
+      "totals": {
+        "counted": "{count, plural, one{Đã tính # giảng viên} other{Đã tính # giảng viên}}",
+        "summary": "{workshops, plural, one{# workshop} other{# workshop}} · {delivered} đã giảng dạy · {external} bên ngoài",
+        "data_as_of": "Dữ liệu tính đến {date}",
+        "not_counted": "{count} không được tính"
+      }
+    },
+    "schedule_property": {
+      "label": "Workshop",
+      "not_scheduled": "Chưa lên lịch",
+      "sessions": "{count, plural, one{# buổi} other{# buổi}}"
+    },
+    "my_capacity": {
+      "page_title": "Quỹ thời gian của tôi",
+      "not_active_trainer": "Bạn không phải là giảng viên đang hoạt động.",
+      "not_trainer_yet": "Bạn chưa là giảng viên.",
+      "opt_in_hint": "Tham gia để đưa giờ đặt lịch của bạn vào sổ quỹ thời gian của không gian làm việc. Bạn tự chọn giờ và các lịch sẽ chiếm thời gian của bạn.",
+      "reactivate": "Kích hoạt lại giảng viên",
+      "become_trainer": "Trở thành giảng viên",
+      "manage_schedule_region": "Quản lý lịch của bạn",
+      "your_booking_hours": "Giờ đặt lịch của bạn",
+      "close": "Đóng",
+      "booking_hours_note": "{timezone} · Thời gian bận trên Google và các workshop đã lên lịch được trừ trong các giờ này.",
+      "manage_schedule": "Quản lý lịch",
+      "google_calendar": "Google Calendar",
+      "connect_hint": "Kết nối quyền chỉ đọc thông tin rảnh/bận. Kết nối này đọc thời gian bận mà không đọc tên sự kiện.",
+      "connect": "Kết nối Google Calendar",
+      "disconnect": "Ngắt kết nối Google Calendar",
+      "disconnecting": "Đang ngắt kết nối…",
+      "connect_failed": "Chưa kết nối Google Calendar",
+      "disconnect_confirm": "Ngắt kết nối Google Calendar và xóa dữ liệu thời gian rảnh đã lưu đệm khỏi Hangar?",
+      "disconnected": {
+        "title": "Đã ngắt kết nối Google Calendar",
+        "message": "Dữ liệu thời gian rảnh từ Google đã lưu đệm đã được xóa."
+      },
+      "force_disconnect_confirm": "Google không thể thu hồi token. Vẫn xóa kết nối khỏi Hangar? Bạn cũng có thể cần thu hồi quyền của Hangar trong Tài khoản Google của mình.",
+      "still_connected": "Google Calendar vẫn được kết nối",
+      "try_again": "Hãy thử lại.",
+      "try_again_later": "Hãy thử lại sau.",
+      "calendars": {
+        "title": "Các lịch chiếm thời gian của bạn",
+        "hint": "Hangar chỉ đọc các khoảng rảnh/bận, không bao giờ đọc chi tiết sự kiện.",
+        "save": "Lưu lịch",
+        "saved": {
+          "title": "Đã lưu lịch",
+          "message": "Chỉ các khoảng bận ẩn danh sẽ được sử dụng."
+        },
+        "not_saved": "Chưa lưu lịch",
+        "training_calendar_note": "Lịch đào tạo dùng chung. Lịch này chứa các buổi đào tạo của mọi người nên không thể chiếm thời gian của bạn — các buổi đào tạo của riêng bạn được nhận diện từ lời mời bạn nhận được.",
+        "primary": "Chính",
+        "show_fewer": "Hiện ít lịch hơn",
+        "show_more": "{count, plural, one{Hiện thêm # lịch} other{Hiện thêm # lịch}}",
+        "select_one": "Hãy chọn ít nhất một lịch chiếm thời gian. Lịch chính có thể được thay bằng lịch khác."
+      },
+      "recognition": {
+        "title": "Nhận diện lời mời đào tạo",
+        "on": "Đang bật. Hangar đọc các lịch do quản trị viên không gian làm việc cấu hình để biết có những buổi đào tạo nào và tên của chúng, đồng thời đọc lịch của bạn để biết buổi nào là của bạn và bạn đã phản hồi ra sao. Lịch của bạn chỉ được đọc để xác định danh tính — không yêu cầu tiêu đề hay mô tả của các sự kiện riêng của bạn. Quyền này chỉ đọc, không bao giờ ghi vào lịch của bạn. Không gian làm việc của bạn có thể tạo workshop riêng trong lịch đào tạo dùng chung và mời bạn; lời mời đó đến như một lời mời Google thông thường để bạn chấp nhận.",
+        "off_title": "Các buổi đào tạo của bạn chưa được tính.",
+        "off_body": "Hangar có thể thấy bạn đang bận nhưng không biết thời gian bận đó là đào tạo, nên trong sổ của nhóm và báo cáo hằng tháng, bạn được hiển thị là chưa giảng dạy buổi nào. Không ai khác có thể bật tính năng này thay bạn.",
+        "off_grant": "Khi cấp quyền này, Hangar có thể đọc lịch của bạn để đối chiếu lời mời của bạn với các lịch đào tạo do quản trị viên không gian làm việc cấu hình. Hangar chỉ đọc danh tính và phản hồi của bạn, không bao giờ đọc tiêu đề hay mô tả sự kiện riêng của bạn và không bao giờ ghi vào lịch của bạn.",
+        "renew": "Gia hạn quyền truy cập lịch đào tạo",
+        "allow": "Cho phép truy cập lịch đào tạo"
+      }
+    },
+    "imports": {
+      "title": "Nhập từ lịch",
+      "description": "Các buổi đào tạo đã nhận diện nhưng chưa là mục công việc. Khi nhập, một workshop sẽ được tạo cùng buổi của nó và lời mời được liên kết, nên số giờ không bao giờ bị tính hai lần.",
+      "load_failed": "Không thể tải danh sách.",
+      "region": "Đào tạo đã nhận diện",
+      "project": "Tạo workshop trong",
+      "project_placeholder": "Chọn một dự án",
+      "import": "Nhập",
+      "import_count": "Nhập {count}",
+      "select_all": "Chọn tất cả",
+      "clear_selection": "Bỏ chọn",
+      "columns": {
+        "select": "Chọn",
+        "training": "Đào tạo",
+        "trainer": "Giảng viên",
+        "when": "Thời gian",
+        "length": "Thời lượng",
+        "response": "Phản hồi"
+      },
+      "select_row": "Chọn {training} với {trainer}",
+      "training_fallback": "buổi đào tạo",
+      "trainer_not_answered": "· chưa phản hồi",
+      "accepted": "Đã chấp nhận",
+      "not_answered_yet": "Chưa phản hồi",
+      "empty": "Tháng này không có gì để nhập. Các buổi đào tạo đã nhận diện và đã có mục công việc sẽ không được liệt kê.",
+      "created": "{count, plural, one{Đã tạo # workshop} other{Đã tạo # workshop}}",
+      "skipped": "Đã bỏ qua {count}: {reasons}.",
+      "failed": "Không có gì được nhập",
+      "skip_reasons": {
+        "already_imported": "đã được nhập",
+        "already_linked": "đã được liên kết với một buổi",
+        "no_longer_active": "không còn trong lịch",
+        "trainer_not_in_project": "không thể giao việc cho giảng viên trong dự án đó",
+        "workshops_not_enabled": "dự án đó không còn cung cấp workshop"
+      }
+    },
+    "editor": {
+      "title": "Giờ đặt lịch · {name}",
+      "hint": "Đặt các giờ mà giảng viên này có thể được đặt lịch. Thay đổi có hiệu lực sau khi lưu.",
+      "save": "Lưu giờ",
+      "saved": {
+        "title": "Đã lưu giờ đặt lịch",
+        "message": "Quỹ thời gian hiện dùng lịch hằng tuần này."
+      },
+      "not_saved": {
+        "title": "Chưa lưu giờ đặt lịch",
+        "message": "Hãy kiểm tra các khoảng thời gian và thử lại."
+      },
+      "times_in_google": "Thời gian theo {timezone} · Lấy từ lịch Google chính của bạn.",
+      "times_in_profile": "Thời gian theo {timezone} · Lấy từ hồ sơ Hangar của bạn.",
+      "copy_from": "Sao chép giờ từ",
+      "include_days_off": "Bao gồm ngày nghỉ",
+      "copy_all": "Đặt giống nhau cho tất cả các ngày",
+      "copy_active": "Sao chép sang các ngày làm việc",
+      "copied_all": "Đã sao chép giờ sang cả bảy ngày. Hãy lưu giờ để áp dụng.",
+      "copied_active": "Đã sao chép giờ sang các ngày làm việc khác. Hãy lưu giờ để áp dụng.",
+      "from": "Từ",
+      "until": "Đến",
+      "interval_start": "Bắt đầu khoảng {number} của {day}",
+      "interval_end": "Kết thúc khoảng {number} của {day}",
+      "remove_interval": "Xóa khoảng {number} của {day}",
+      "add_interval": "Thêm khoảng",
+      "day_off": "Ngày nghỉ",
+      "errors": {
+        "too_many": "Mỗi ngày chỉ dùng tối đa tám khoảng.",
+        "invalid_time": "Hãy nhập thời gian từ 00:00 đến 23:59.",
+        "end_before_start": "Thời gian kết thúc phải sau thời gian bắt đầu.",
+        "overlap": "Các khoảng không được chồng lấn nhau."
+      }
+    },
+    "format": {
+      "days": {
+        "mon": "T2",
+        "tue": "T3",
+        "wed": "T4",
+        "thu": "T5",
+        "fri": "T6",
+        "sat": "T7",
+        "sun": "CN"
+      },
+      "no_booking_hours": "Không có giờ đặt lịch",
+      "previous_week": "Tuần trước",
+      "next_week": "Tuần sau",
+      "previous_month": "Tháng trước",
+      "next_month": "Tháng sau",
+      "connection": {
+        "connected": "Đã kết nối Google",
+        "not_connected": "Chưa kết nối lịch",
+        "no_calendars_selected": "Chọn lịch",
+        "reauthorization_required": "Kết nối lại Google",
+        "revoked": "Quyền truy cập Google đã bị thu hồi",
+        "not_configured": "Chưa cấu hình Google",
+        "consent_required": "Chưa cấp quyền truy cập đào tạo",
+        "unknown": "Không rõ thời gian rảnh ({status})"
+      },
+      "availability": {
+        "fresh": "Thời gian rảnh trực tiếp",
+        "stale": "Thời gian rảnh được biết gần nhất",
+        "reauthentication_required": "Kết nối lại Google",
+        "rate_limited": "Google giới hạn tần suất",
+        "provider_unavailable": "Google không khả dụng"
+      },
+      "interval": {
+        "working": "Giờ làm việc",
+        "training": "Đào tạo: {summary}",
+        "training_invitation": "Lời mời đào tạo",
+        "google_busy": "Bận — Google Calendar",
+        "workshop_hold": "Giữ chỗ lập kế hoạch workshop",
+        "workshop": "Workshop: {name}",
+        "workshop_restricted": "Workshop (chi tiết bị hạn chế)"
+      },
+      "layers": {
+        "working": "Giờ làm việc",
+        "google_busy": "Bận trên Google",
+        "google_training": "Đào tạo",
+        "workshop_hold": "Giữ chỗ",
+        "workshop": "Workshop"
+      }
+    },
     "sessions": {
       "unsaved": "Thay đổi chưa được lưu",
       "empty_read_only": "Chưa có buổi nào được lên lịch.",
@@ -399,7 +719,8 @@
         "title": "Xóa tất cả các buổi?",
         "content": "Tất cả các buổi sẽ được gỡ khỏi quỹ thời gian của giảng viên, và các lời mời trong lịch đào tạo đã gửi cho các buổi đó sẽ bị thu hồi. Bản thân mục công việc vẫn được giữ lại.",
         "confirm": "Xóa tất cả",
-        "loading": "Đang xóa"
+        "loading": "Đang xóa",
+        "button": "Xóa tất cả"
       },
       "save_failed": {
         "generic": "Hãy kiểm tra từng buổi và đảm bảo giảng viên của buổi đó là người phụ trách đang hoạt động của workshop.",
@@ -414,11 +735,73 @@
         "invalid_buffer": "Buổi {session}: thời gian chuẩn bị và di chuyển phải là số phút nguyên từ 0 đến 1440.",
         "session_no_trainer": "Buổi {session} cần ít nhất một giảng viên.",
         "trainer_not_assignee": "Mọi giảng viên trong buổi {session} phải là người phụ trách đang hoạt động của workshop.",
-        "stale": "Lịch này đã được thay đổi ở nơi khác. Hãy tải lại mục công việc và thử lại."
+        "stale": "Lịch này đã được thay đổi ở nơi khác. Hãy tải lại mục công việc và thử lại.",
+        "title": "Chưa lên lịch workshop"
       },
       "retry_failed": {
         "generic": "Hãy thử lại sau giây lát.",
-        "writeback_disabled": "Tính năng ghi vào lịch đang tắt trên phiên bản này."
+        "writeback_disabled": "Tính năng ghi vào lịch đang tắt trên phiên bản này.",
+        "title": "Không thể thử lại"
+      },
+      "title": "Các buổi workshop",
+      "none_scheduled": "chưa lên lịch",
+      "load_failed": "Không thể tải lịch. Hãy thử lại.",
+      "empty": "Chưa có buổi nào. Hãy thêm một buổi để đưa workshop này vào quỹ thời gian của giảng viên.",
+      "times_in": "Thời gian hiển thị theo {timezone}",
+      "add": "Thêm buổi",
+      "save": "Lưu lịch",
+      "retry_calendar": "Thử lại lịch",
+      "retrying": {
+        "title": "Đang thử lại",
+        "message": "Lịch đào tạo sẽ sớm được cập nhật."
+      },
+      "saved": {
+        "title": "Đã lên lịch workshop",
+        "message": "{count, plural, one{Đã thêm # buổi vào quỹ thời gian của giảng viên.} other{Đã thêm # buổi vào quỹ thời gian của giảng viên.}}"
+      },
+      "removed": {
+        "title": "Đã xóa lịch workshop",
+        "message": "Quỹ thời gian của giảng viên đã được cập nhật."
+      },
+      "remove_failed": {
+        "title": "Chưa xóa lịch workshop",
+        "message": "Hãy thử lại. Lịch hiện tại vẫn đang có hiệu lực."
+      },
+      "row": {
+        "position": "Buổi {index} / {total}",
+        "remove": "Xóa buổi {index}",
+        "starts": "Bắt đầu",
+        "ends": "Kết thúc",
+        "starts_aria": "Thời gian bắt đầu buổi {index} theo {timezone}",
+        "ends_aria": "Thời gian kết thúc buổi {index} theo {timezone}",
+        "preparation": "Chuẩn bị",
+        "travel_before": "Di chuyển trước",
+        "travel_after": "Di chuyển sau",
+        "preparation_aria": "Thời gian chuẩn bị của buổi {index}, tính bằng phút",
+        "travel_before_aria": "Thời gian di chuyển trước buổi {index}, tính bằng phút",
+        "travel_after_aria": "Thời gian di chuyển sau buổi {index}, tính bằng phút",
+        "minutes_unit": "phút",
+        "trainers": "Giảng viên",
+        "trainer_fallback": "Giảng viên",
+        "needs_trainer": "Hãy giao một giảng viên cho mục công việc này trước",
+        "blocks": "Chiếm {from} – {until}",
+        "blocks_hint": "Đặt thời gian bắt đầu và kết thúc để xem khoảng thời gian bị chiếm"
+      },
+      "sync": {
+        "line": "{name}: {status}",
+        "line_with_reason": "{name}: {status} — {reason}",
+        "state": {
+          "synced": "Đã có trong lịch đào tạo",
+          "pending": "Đang thêm vào lịch đào tạo…",
+          "failed": "Chưa thêm — sẽ tiếp tục thử",
+          "blocked_no_writer": "Chưa thêm — không có tài khoản nào được kết nối để ghi vào lịch đào tạo",
+          "blocked": "Chưa thêm"
+        },
+        "reason": {
+          "trainer_not_connected": "giảng viên này chưa kết nối Google",
+          "writer_changed": "tài khoản ghi đã thay đổi sau khi lập kế hoạch; hãy lưu lại lịch",
+          "rule_removed": "quy tắc lịch đào tạo đã bị xóa"
+        }
       }
     },
     "plans": {
@@ -443,7 +826,63 @@
       "needs_trainer": "Trước tiên, hãy chọn một khung giờ có giảng viên. Workshop mới sẽ được giao cho giảng viên phụ trách giảng dạy."
     },
     "templates": {
-      "name_required": "Hãy đặt tên cho mẫu."
+      "name_required": "Hãy đặt tên cho mẫu.",
+      "description": "Các công việc con mà một workshop có khi bắt đầu. Ngày đến hạn được tính từ buổi đầu tiên của workshop, nên mẫu luôn đúng dù ngày có thay đổi bao nhiêu lần.",
+      "roles": {
+        "aria": "Vai trò trong workshop",
+        "title": "Vai trò",
+        "description": "Một nhiệm vụ cố định và người hiện đang đảm nhận. Mẫu trỏ đến vai trò, nên khi phân công thay đổi, bạn chỉ cần sửa một lần tại đây thay vì sửa từng mẫu.",
+        "nobody": "chưa có ai",
+        "delete": "Xóa vai trò {name}",
+        "new": "Vai trò mới",
+        "new_placeholder": "Phát trực tiếp",
+        "add": "Thêm vai trò"
+      },
+      "list_aria": "Mẫu danh sách kiểm tra",
+      "list_title": "Mẫu",
+      "default_label": "{name} · mặc định",
+      "delete": "Xóa {name}",
+      "new": "Mẫu mới",
+      "name": "Tên mẫu",
+      "is_default": "Tự động áp dụng cho workshop mới",
+      "subtask": "Công việc con",
+      "assigned_to": "Giao cho",
+      "person": "Người",
+      "choose_person": "Chọn một người",
+      "role": "Vai trò",
+      "choose_role": "Chọn một vai trò",
+      "offset": "Số ngày tính từ workshop",
+      "offset_same_day": "vào ngày diễn ra",
+      "offset_before": "{count, plural, =1{một ngày trước} one{# ngày trước} other{# ngày trước}}",
+      "offset_after": "{count, plural, =1{một ngày sau} one{# ngày sau} other{# ngày sau}}",
+      "remove_subtask": "Xóa công việc con {index}",
+      "add_subtask": "Thêm công việc con",
+      "save": "Lưu mẫu",
+      "unknown_person": "Người không xác định",
+      "assignee_mode": {
+        "unassigned": "Chưa có ai",
+        "workshop_trainer": "Giảng viên của workshop",
+        "role": "Người đảm nhận một vai trò",
+        "fixed": "Một người cụ thể"
+      },
+      "toast": {
+        "saved": "Đã lưu mẫu",
+        "not_saved": "Chưa lưu mẫu",
+        "not_saved_hint": "Hãy kiểm tra các mục trong danh sách kiểm tra và thử lại.",
+        "not_deleted": "Chưa xóa mẫu",
+        "role_not_created": "Chưa tạo vai trò",
+        "role_not_saved": "Chưa lưu vai trò",
+        "role_not_deleted": "Chưa xóa vai trò",
+        "try_again": "Hãy thử lại."
+      },
+      "confirm_delete": {
+        "confirm": "Xóa",
+        "loading": "Đang xóa",
+        "role_title": "Xóa vai trò \"{name}\"?",
+        "template_title": "Xóa \"{name}\"?",
+        "role_content": "Các mục danh sách kiểm tra dùng vai trò này sẽ không còn người phụ trách.",
+        "template_content": "Các công việc con mà mẫu đã tạo vẫn được giữ lại."
+      }
     },
     "workshops_card": {
       "admin_only": "Chỉ quản trị viên dự án mới có thể bật hoặc tắt workshop."

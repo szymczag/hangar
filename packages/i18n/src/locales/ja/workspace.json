@@ -391,6 +391,326 @@
     }
   },
   "workshop_planner": {
+    "team": {
+      "page_title": "チームの対応可能時間",
+      "manage_aria": "{name} を管理",
+      "managing": "{name} を管理しています",
+      "close": "閉じる",
+      "day_tabs": {
+        "aria": "計画する日を選択",
+        "available": "{count} 人対応可能",
+        "conflicts": "{count, plural, one{# 件の競合} other{# 件の競合}}",
+        "show_weekends": "週末を表示",
+        "hide_weekends": "週末を非表示"
+      },
+      "only_training": "トレーニングのみ",
+      "ledger": {
+        "eyebrow": "対応可能時間の台帳",
+        "title": "トレーナーと時間を探します。",
+        "description": "勤務時間、匿名化された Google の予定あり時間、予定済みのワークショップを 1 本の計画レールにまとめて表示します。",
+        "become_trainer": "トレーナーになる",
+        "reactivate_trainer": "トレーナーを再有効化",
+        "load_failed": "対応可能時間を読み込めませんでした",
+        "load_failed_hint": "しばらくしてから、もう一度お試しください。",
+        "free": "空き {duration}",
+        "of_total": "/ {duration}",
+        "of_total_free": "/ 空き {duration}",
+        "available_label": "対応可能：",
+        "no_free_time": "予約可能時間内に空きがありません",
+        "google_busy": "Google 予定あり {duration}",
+        "google": "Google {duration}",
+        "workshops": "ワークショップ {duration}",
+        "holds": "仮押さえ {duration}",
+        "conflicts": "{count, plural, one{# 件の競合} other{# 件の競合}}",
+        "manage_schedule": "スケジュールを管理",
+        "refreshing": "対応可能時間を更新しています。前回のリクエストはレート制限を受けたか、一時的に利用できませんでした。",
+        "column_trainer": "トレーナー",
+        "column_day_capacity": "1 日の対応可能時間",
+        "legend_aria": "タイムラインの凡例",
+        "legend_available": "対応可能",
+        "legend_google_busy": "Google 予定あり",
+        "legend_workshop": "ワークショップ",
+        "legend_conflict": "競合",
+        "times_in": "時刻は {timezone} で表示されています",
+        "empty_title": "トレーナーはまだいません",
+        "empty_hint": "参加すると、ワークスペースの対応可能時間の台帳が始まります。",
+        "previous_trainers": "前のトレーナー",
+        "next_trainers": "次のトレーナー"
+      },
+      "timeline": {
+        "available": "対応可能 {range}",
+        "conflict": "競合：{kind}",
+        "conflict_kinds": {
+          "google_overlap": "Google の予定と重複",
+          "outside_working_hours": "勤務時間外",
+          "workshop_overlap": "ワークショップと重複"
+        }
+      },
+      "workload": {
+        "title": "トレーナーの負荷",
+        "description": "選択した週 · 予定済みのワークショップセッション（予約可能時間外の作業を含む）。仮押さえは暫定です。",
+        "columns": {
+          "trainer": "トレーナー",
+          "workshops": "ワークショップ",
+          "sessions": "セッション",
+          "delivery": "実施",
+          "buffer": "準備と移動",
+          "reservations": "仮押さえ",
+          "google_training": "Google のトレーニング",
+          "pending_invitations": "未回答の招待"
+        },
+        "consent_required": "トレーニングの認識を許可していません。自分の対応可能時間で有効にするよう依頼してください",
+        "unverified": "未検証のカレンダーデータ"
+      },
+      "event_links": {
+        "title": "認識されたトレーニング招待",
+        "description": "招待が既存のワークショップセッションと同じトレーニングを表す場合は、それらをリンクしてください。リンクされた招待は引き続き時間をブロックしますが、その時間はワークショップセッションとしてのみ集計されます。",
+        "link_failed": "招待のリンクを更新できませんでした。",
+        "status": {
+          "confirmed": "承諾済み",
+          "pending": "未回答"
+        },
+        "linked": "ワークショップにリンク済み",
+        "unlink": "リンクを解除",
+        "link": "ワークショップセッションにリンク",
+        "sessions_failed": "ワークショップセッションを読み込めませんでした。",
+        "no_sessions": "このワークショップには、予定されたセッションがまだありません。",
+        "cancel": "キャンセル"
+      },
+      "rules": {
+        "summary": "トレーニングカレンダーのルール · ワークスペース管理者",
+        "description": "このカレンダーのすべての予定はトレーニングとして扱われます。誰のトレーニングかは各トレーナー自身の招待のコピーから判断されるため、予定へのアクセスを許可していないトレーナーはここでは予定なしとして表示されます。ルールはこのワークスペースに適用され、カレンダー ID は暗号化して保存されます。",
+        "writes_as": "{email} として書き込みます",
+        "writes_as_unknown": "接続済みのアカウントとして書き込みます",
+        "scope_missing": "接続済みのアカウントに予定を作成する権限が付与されていません",
+        "reauthorization_required": "接続済みのアカウントを再接続する必要があります",
+        "not_connected": "アカウントが接続されていません。Hangar で計画したワークショップはこのカレンダーに書き込まれません",
+        "connect_failed": "Google との接続を開始できませんでした。",
+        "save_failed": "トレーニングのルールを保存できませんでした。",
+        "load_failed": "トレーニングのルールを読み込めませんでした。",
+        "change_writer": "書き込み用アカウントを変更",
+        "connect_writer": "書き込み用アカウントを接続",
+        "remove": "ルールを削除",
+        "rule_name": "ルール名",
+        "calendar_id": "カレンダー ID",
+        "add": "ルールを追加"
+      }
+    },
+    "reports": {
+      "title": "トレーニングレポート",
+      "description": "トレーナーごとの実施済みワークショップと外部主催のトレーニング。",
+      "export_csv": "CSV をエクスポート",
+      "section_aria": "トレーナーごとのトレーニング",
+      "notices": {
+        "outside_range": "この月は現在収集している範囲外のため、外部主催のトレーニングは表示されません。",
+        "outside_range_dates": "この月は現在収集している範囲（{from}–{to}）外のため、外部主催のトレーニングは表示されません。",
+        "stale_calendars": "{count, plural, one{# 件のトレーニングカレンダーが最近読み込まれていないため、これらの数値は古い可能性があります。} other{# 件のトレーニングカレンダーが最近読み込まれていないため、これらの数値は古い可能性があります。}}",
+        "load_failed": "レポートを読み込めませんでした。"
+      },
+      "table": {
+        "columns": {
+          "trainer": "トレーナー",
+          "workshops": "ワークショップ",
+          "sessions": "セッション",
+          "delivered": "実施済み",
+          "buffer": "準備と移動",
+          "external_confirmed": "外部（承諾済み）",
+          "external_pending": "外部（未回答）"
+        },
+        "sync": {
+          "stale": "カレンダーのデータが古くなっています",
+          "never_synced": "カレンダーが一度も読み込まれていません",
+          "consent_missing": "カレンダーへのアクセスが許可されていません",
+          "reauth_required": "Google との接続を更新する必要があります",
+          "not_connected": "Google カレンダーが接続されていません",
+          "access_lost": "トレーニングカレンダーへのアクセスが失われました"
+        },
+        "not_counted": "集計対象外",
+        "empty": "このワークスペースにはまだトレーナーがいません。"
+      },
+      "totals": {
+        "counted": "{count, plural, one{# 人のトレーナーを集計} other{# 人のトレーナーを集計}}",
+        "summary": "{workshops, plural, one{# 件のワークショップ} other{# 件のワークショップ}} · 実施済み {delivered} · 外部 {external}",
+        "data_as_of": "{date} 時点のデータ",
+        "not_counted": "{count} 人は集計対象外"
+      }
+    },
+    "schedule_property": {
+      "label": "ワークショップ",
+      "not_scheduled": "未設定",
+      "sessions": "{count, plural, one{# 件のセッション} other{# 件のセッション}}"
+    },
+    "my_capacity": {
+      "page_title": "自分の対応可能時間",
+      "not_active_trainer": "現在、有効なトレーナーではありません。",
+      "not_trainer_yet": "まだトレーナーではありません。",
+      "opt_in_hint": "参加すると、予約可能時間がワークスペースの対応可能時間の台帳に追加されます。時間帯と、時間をブロックするカレンダーはご自身で選択できます。",
+      "reactivate": "トレーナーを再有効化",
+      "become_trainer": "トレーナーになる",
+      "manage_schedule_region": "スケジュールを管理",
+      "your_booking_hours": "予約可能時間",
+      "close": "閉じる",
+      "booking_hours_note": "{timezone} · Google の予定あり時間と予定済みのワークショップは、この時間内から差し引かれます。",
+      "manage_schedule": "スケジュールを管理",
+      "google_calendar": "Google Calendar",
+      "connect_hint": "読み取り専用の空き時間情報へのアクセスを接続します。この接続では、予定の名前を読み取らずに予定あり時間のみを読み取ります。",
+      "connect": "Google Calendar を接続",
+      "disconnect": "Google Calendar の接続を解除",
+      "disconnecting": "接続を解除しています…",
+      "connect_failed": "Google Calendar を接続できませんでした",
+      "disconnect_confirm": "Google Calendar の接続を解除し、キャッシュされた対応可能時間を Hangar から削除しますか？",
+      "disconnected": {
+        "title": "Google Calendar の接続を解除しました",
+        "message": "キャッシュされた Google の対応可能時間を削除しました。"
+      },
+      "force_disconnect_confirm": "Google でトークンを取り消せませんでした。それでも Hangar から接続を削除しますか？Google アカウントで Hangar のアクセスを取り消す必要がある場合もあります。",
+      "still_connected": "Google Calendar は接続されたままです",
+      "try_again": "もう一度お試しください。",
+      "try_again_later": "後でもう一度お試しください。",
+      "calendars": {
+        "title": "時間をブロックするカレンダー",
+        "hint": "Hangar は空き時間の範囲のみを読み取り、予定の詳細は読み取りません。",
+        "save": "カレンダーを保存",
+        "saved": {
+          "title": "カレンダーを保存しました",
+          "message": "匿名の予定あり時間の範囲のみが使用されます。"
+        },
+        "not_saved": "カレンダーを保存できませんでした",
+        "training_calendar_note": "共有のトレーニングカレンダーです。全員のトレーニングが含まれるため、時間をブロックすることはできません。ご自身のトレーニングは招待から認識されます。",
+        "primary": "メイン",
+        "show_fewer": "表示するカレンダーを減らす",
+        "show_more": "{count, plural, one{さらに # 件のカレンダーを表示} other{さらに # 件のカレンダーを表示}}",
+        "select_one": "時間をブロックするカレンダーを 1 つ以上選択してください。メインのカレンダーは別のカレンダーに置き換えることができます。"
+      },
+      "recognition": {
+        "title": "トレーニング招待の認識",
+        "on": "オンです。Hangar は、ワークスペース管理者が設定したカレンダーを読み取ってどのトレーニングがあり、それぞれ何という名前かを把握し、ご自身のカレンダーを読み取ってどれがご自身のトレーニングで、どう回答したかを把握します。ご自身のカレンダーは本人確認のためだけに読み取られ、ご自身の予定のタイトルや説明は要求されません。この権限は読み取り専用で、カレンダーに書き込むことはありません。ワークスペースが共有のトレーニングカレンダーにワークショップを別途作成して招待を送る場合があり、その場合は通常の Google の招待として届くので、承諾してください。",
+        "off_title": "トレーニングが集計されていません。",
+        "off_body": "Hangar では予定ありであることはわかりますが、その時間がトレーニングであることはわからないため、チームの台帳と月次レポートではトレーニングを 1 件も実施していないものとして表示されます。この設定はご本人以外がオンにすることはできません。",
+        "off_grant": "許可すると、Hangar がご自身のカレンダーを読み取り、招待をワークスペース管理者が設定したトレーニングカレンダーと照合します。読み取るのは本人確認情報と回答のみで、ご自身の予定のタイトルや説明は読み取らず、カレンダーに書き込むこともありません。",
+        "renew": "トレーニングカレンダーへのアクセスを更新",
+        "allow": "トレーニングカレンダーへのアクセスを許可"
+      }
+    },
+    "imports": {
+      "title": "カレンダーからインポート",
+      "description": "まだ作業項目になっていない、認識済みのトレーニングです。インポートするとセッション付きのワークショップが作成されて招待がリンクされるため、時間が二重に集計されることはありません。",
+      "load_failed": "一覧を読み込めませんでした。",
+      "region": "認識済みのトレーニング",
+      "project": "ワークショップの作成先",
+      "project_placeholder": "プロジェクトを選択",
+      "import": "インポート",
+      "import_count": "{count} 件をインポート",
+      "select_all": "すべて選択",
+      "clear_selection": "選択を解除",
+      "columns": {
+        "select": "選択",
+        "training": "トレーニング",
+        "trainer": "トレーナー",
+        "when": "日時",
+        "length": "長さ",
+        "response": "回答"
+      },
+      "select_row": "{trainer} の {training} を選択",
+      "training_fallback": "トレーニング",
+      "trainer_not_answered": "· 未回答",
+      "accepted": "承諾済み",
+      "not_answered_yet": "まだ回答がありません",
+      "empty": "今月インポートするものはありません。すでに作業項目がある認識済みのトレーニングは表示されません。",
+      "created": "{count, plural, one{# 件のワークショップを作成しました} other{# 件のワークショップを作成しました}}",
+      "skipped": "{count} 件をスキップしました：{reasons}。",
+      "failed": "何もインポートされませんでした",
+      "skip_reasons": {
+        "already_imported": "インポート済み",
+        "already_linked": "すでにセッションにリンク済み",
+        "no_longer_active": "カレンダーにもう存在しません",
+        "trainer_not_in_project": "トレーナーにそのプロジェクトの作業を割り当てられません",
+        "workshops_not_enabled": "そのプロジェクトではワークショップが提供されなくなりました"
+      }
+    },
+    "editor": {
+      "title": "予約可能時間 · {name}",
+      "hint": "このトレーナーを予約できる時間を設定します。変更は保存後に適用されます。",
+      "save": "時間を保存",
+      "saved": {
+        "title": "予約可能時間を保存しました",
+        "message": "対応可能時間にこの週間スケジュールが使用されるようになりました。"
+      },
+      "not_saved": {
+        "title": "予約可能時間を保存できませんでした",
+        "message": "時間の範囲を確認して、もう一度お試しください。"
+      },
+      "times_in_google": "時刻は {timezone} · Google のメインカレンダーに基づきます。",
+      "times_in_profile": "時刻は {timezone} · Hangar のプロフィールに基づきます。",
+      "copy_from": "時間のコピー元",
+      "include_days_off": "休日を含める",
+      "copy_all": "すべての曜日に同じ時間を設定",
+      "copy_active": "稼働日にコピー",
+      "copied_all": "7 日間すべてに時間をコピーしました。適用するには時間を保存してください。",
+      "copied_active": "他の稼働日に時間をコピーしました。適用するには時間を保存してください。",
+      "from": "開始",
+      "until": "終了",
+      "interval_start": "{day} の時間帯 {number} の開始",
+      "interval_end": "{day} の時間帯 {number} の終了",
+      "remove_interval": "{day} の時間帯 {number} を削除",
+      "add_interval": "時間帯を追加",
+      "day_off": "休日",
+      "errors": {
+        "too_many": "時間帯は 1 日あたり最大 8 つまでです。",
+        "invalid_time": "00:00～23:59 の時刻を入力してください。",
+        "end_before_start": "終了は開始より後にする必要があります。",
+        "overlap": "時間帯は重複できません。"
+      }
+    },
+    "format": {
+      "days": {
+        "mon": "月",
+        "tue": "火",
+        "wed": "水",
+        "thu": "木",
+        "fri": "金",
+        "sat": "土",
+        "sun": "日"
+      },
+      "no_booking_hours": "予約可能時間なし",
+      "previous_week": "前の週",
+      "next_week": "次の週",
+      "previous_month": "前の月",
+      "next_month": "次の月",
+      "connection": {
+        "connected": "Google 接続済み",
+        "not_connected": "カレンダー未接続",
+        "no_calendars_selected": "カレンダーを選択",
+        "reauthorization_required": "Google を再接続",
+        "revoked": "Google のアクセスが取り消されました",
+        "not_configured": "Google が設定されていません",
+        "consent_required": "トレーニングへのアクセスが許可されていません",
+        "unknown": "対応可能時間が不明です（{status}）"
+      },
+      "availability": {
+        "fresh": "最新の対応可能時間",
+        "stale": "最後に確認された対応可能時間",
+        "reauthentication_required": "Google を再接続",
+        "rate_limited": "Google のレート制限中",
+        "provider_unavailable": "Google を利用できません"
+      },
+      "interval": {
+        "working": "勤務時間",
+        "training": "トレーニング：{summary}",
+        "training_invitation": "トレーニングの招待",
+        "google_busy": "予定あり — Google Calendar",
+        "workshop_hold": "ワークショップ計画の仮押さえ",
+        "workshop": "ワークショップ：{name}",
+        "workshop_restricted": "ワークショップ（詳細は非公開）"
+      },
+      "layers": {
+        "working": "勤務時間",
+        "google_busy": "Google 予定あり",
+        "google_training": "トレーニング",
+        "workshop_hold": "仮押さえ",
+        "workshop": "ワークショップ"
+      }
+    },
     "sessions": {
       "unsaved": "未保存の変更があります",
       "empty_read_only": "予定されているセッションはありません。",
@@ -399,7 +719,8 @@
         "title": "すべてのセッションを削除しますか？",
         "content": "すべてのセッションがトレーナーの対応可能時間から外れ、それらのセッションについて送信されたトレーニングカレンダーの招待は取り消されます。作業項目自体は残ります。",
         "confirm": "すべて削除",
-        "loading": "削除しています"
+        "loading": "削除しています",
+        "button": "すべて削除"
       },
       "save_failed": {
         "generic": "すべてのセッションを確認し、各セッションのトレーナーがワークショップの有効な担当者であることを確認してください。",
@@ -414,11 +735,73 @@
         "invalid_buffer": "セッション {session}：準備時間と移動時間は 0～1440 の整数（分）で指定してください。",
         "session_no_trainer": "セッション {session} にはトレーナーが 1 人以上必要です。",
         "trainer_not_assignee": "セッション {session} のトレーナーは全員、ワークショップの有効な担当者である必要があります。",
-        "stale": "このスケジュールは別の場所で変更されました。作業項目を再読み込みして、もう一度お試しください。"
+        "stale": "このスケジュールは別の場所で変更されました。作業項目を再読み込みして、もう一度お試しください。",
+        "title": "ワークショップの日程を設定できませんでした"
       },
       "retry_failed": {
         "generic": "しばらくしてから、もう一度お試しください。",
-        "writeback_disabled": "このインスタンスではカレンダーへの書き戻しが無効になっています。"
+        "writeback_disabled": "このインスタンスではカレンダーへの書き戻しが無効になっています。",
+        "title": "再試行できませんでした"
+      },
+      "title": "ワークショップのセッション",
+      "none_scheduled": "予定なし",
+      "load_failed": "スケジュールを読み込めませんでした。もう一度お試しください。",
+      "empty": "セッションはまだありません。セッションを追加すると、このワークショップがトレーナーの対応可能時間に反映されます。",
+      "times_in": "時刻は {timezone} で表示されています",
+      "add": "セッションを追加",
+      "save": "スケジュールを保存",
+      "retry_calendar": "カレンダーを再試行",
+      "retrying": {
+        "title": "再試行しています",
+        "message": "トレーニングカレンダーはまもなく更新されます。"
+      },
+      "saved": {
+        "title": "ワークショップの日程を設定しました",
+        "message": "{count, plural, one{# 件のセッションをトレーナーの対応可能時間に追加しました。} other{# 件のセッションをトレーナーの対応可能時間に追加しました。}}"
+      },
+      "removed": {
+        "title": "ワークショップのスケジュールを削除しました",
+        "message": "トレーナーの対応可能時間を更新しました。"
+      },
+      "remove_failed": {
+        "title": "ワークショップのスケジュールを削除できませんでした",
+        "message": "もう一度お試しください。既存のスケジュールは引き続き有効です。"
+      },
+      "row": {
+        "position": "セッション {index}/{total}",
+        "remove": "セッション {index} を削除",
+        "starts": "開始",
+        "ends": "終了",
+        "starts_aria": "セッション {index} の開始（{timezone}）",
+        "ends_aria": "セッション {index} の終了（{timezone}）",
+        "preparation": "準備",
+        "travel_before": "事前の移動",
+        "travel_after": "事後の移動",
+        "preparation_aria": "セッション {index} の準備時間（分）",
+        "travel_before_aria": "セッション {index} の事前の移動時間（分）",
+        "travel_after_aria": "セッション {index} の事後の移動時間（分）",
+        "minutes_unit": "分",
+        "trainers": "トレーナー",
+        "trainer_fallback": "トレーナー",
+        "needs_trainer": "先にこの作業項目にトレーナーを割り当ててください",
+        "blocks": "ブロックされる時間：{from}–{until}",
+        "blocks_hint": "開始と終了を設定すると、ブロックされる時間が表示されます"
+      },
+      "sync": {
+        "line": "{name}：{status}",
+        "line_with_reason": "{name}：{status} — {reason}",
+        "state": {
+          "synced": "トレーニングカレンダーに登録済み",
+          "pending": "トレーニングカレンダーに追加しています…",
+          "failed": "追加されていません（再試行を続けます）",
+          "blocked_no_writer": "追加されていません — トレーニングカレンダーに書き込むアカウントが接続されていません",
+          "blocked": "追加されていません"
+        },
+        "reason": {
+          "trainer_not_connected": "このトレーナーは Google を接続していません",
+          "writer_changed": "計画後に書き込み用アカウントが変更されました。スケジュールをもう一度保存してください",
+          "rule_removed": "トレーニングカレンダーのルールが削除されました"
+        }
       }
     },
     "plans": {
@@ -443,7 +826,63 @@
       "needs_trainer": "先にトレーナーが対応できる時間を選択してください。新しいワークショップは、それを実施するトレーナーに割り当てられます。"
     },
     "templates": {
-      "name_required": "テンプレートに名前を付けてください。"
+      "name_required": "テンプレートに名前を付けてください。",
+      "description": "ワークショップの開始時に作成されるサブタスクです。期日はワークショップの最初のセッションから数えるため、日付が何度変わってもテンプレートは正しいままです。",
+      "roles": {
+        "aria": "ワークショップのロール",
+        "title": "ロール",
+        "description": "継続的な担当業務と、現在それを担当している人です。テンプレートはロールを参照するため、担当の割り振りが変わったときは、すべてのテンプレートを編集する代わりにここで一度編集するだけで済みます。",
+        "nobody": "まだ担当者なし",
+        "delete": "ロール {name} を削除",
+        "new": "新しいロール",
+        "new_placeholder": "配信",
+        "add": "ロールを追加"
+      },
+      "list_aria": "チェックリストのテンプレート",
+      "list_title": "テンプレート",
+      "default_label": "{name} · デフォルト",
+      "delete": "{name} を削除",
+      "new": "新しいテンプレート",
+      "name": "テンプレート名",
+      "is_default": "新しいワークショップに自動的に適用",
+      "subtask": "サブタスク",
+      "assigned_to": "担当",
+      "person": "ユーザー",
+      "choose_person": "ユーザーを選択",
+      "role": "ロール",
+      "choose_role": "ロールを選択",
+      "offset": "ワークショップからの日数",
+      "offset_same_day": "当日",
+      "offset_before": "{count, plural, =1{前日} one{# 日前} other{# 日前}}",
+      "offset_after": "{count, plural, =1{翌日} one{# 日後} other{# 日後}}",
+      "remove_subtask": "サブタスク {index} を削除",
+      "add_subtask": "サブタスクを追加",
+      "save": "テンプレートを保存",
+      "unknown_person": "不明なユーザー",
+      "assignee_mode": {
+        "unassigned": "まだ担当者なし",
+        "workshop_trainer": "ワークショップのトレーナー",
+        "role": "ロールの担当者",
+        "fixed": "特定のユーザー"
+      },
+      "toast": {
+        "saved": "テンプレートを保存しました",
+        "not_saved": "テンプレートを保存できませんでした",
+        "not_saved_hint": "チェックリストの項目を確認して、もう一度お試しください。",
+        "not_deleted": "テンプレートを削除できませんでした",
+        "role_not_created": "ロールを作成できませんでした",
+        "role_not_saved": "ロールを保存できませんでした",
+        "role_not_deleted": "ロールを削除できませんでした",
+        "try_again": "もう一度お試しください。"
+      },
+      "confirm_delete": {
+        "confirm": "削除",
+        "loading": "削除しています",
+        "role_title": "ロール「{name}」を削除しますか？",
+        "template_title": "「{name}」を削除しますか？",
+        "role_content": "このロールを使用しているチェックリスト項目は未割り当てになります。",
+        "template_content": "このテンプレートですでに作成されたサブタスクは残ります。"
+      }
     },
     "workshops_card": {
       "admin_only": "ワークショップのオン・オフを切り替えられるのはプロジェクト管理者のみです。"

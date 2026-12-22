@@ -391,6 +391,326 @@
     }
   },
   "workshop_planner": {
+    "team": {
+      "page_title": "Capacité de l’équipe",
+      "manage_aria": "Gérer {name}",
+      "managing": "Gestion de {name}",
+      "close": "Fermer",
+      "day_tabs": {
+        "aria": "Choisir le jour de planification",
+        "available": "{count} disponibles",
+        "conflicts": "{count, plural, one{# conflit} many{# conflits} other{# conflits}}",
+        "show_weekends": "Afficher les week-ends",
+        "hide_weekends": "Masquer les week-ends"
+      },
+      "only_training": "Formations uniquement",
+      "ledger": {
+        "eyebrow": "Registre de capacité",
+        "title": "Trouver un formateur et un créneau.",
+        "description": "Heures de travail, temps occupé Google anonymisé et ateliers planifiés sur une seule ligne de planification.",
+        "become_trainer": "Devenir formateur",
+        "reactivate_trainer": "Réactiver le formateur",
+        "load_failed": "Impossible de charger la capacité",
+        "load_failed_hint": "Réessayez dans un instant.",
+        "free": "{duration} libre",
+        "of_total": "sur {duration}",
+        "of_total_free": "sur {duration} libre",
+        "available_label": "Disponible :",
+        "no_free_time": "Aucun temps libre pendant les heures de réservation",
+        "google_busy": "Google occupé {duration}",
+        "google": "Google {duration}",
+        "workshops": "Ateliers {duration}",
+        "holds": "Réservations {duration}",
+        "conflicts": "{count, plural, one{# conflit} many{# conflits} other{# conflits}}",
+        "manage_schedule": "Gérer le planning",
+        "refreshing": "La disponibilité est en cours d’actualisation. La dernière requête a été limitée en débit ou était temporairement indisponible.",
+        "column_trainer": "Formateur",
+        "column_day_capacity": "Capacité du jour",
+        "legend_aria": "Légende de la chronologie",
+        "legend_available": "Disponible",
+        "legend_google_busy": "Google occupé",
+        "legend_workshop": "Atelier",
+        "legend_conflict": "Conflit",
+        "times_in": "Heures affichées en {timezone}",
+        "empty_title": "Aucun formateur pour l’instant",
+        "empty_hint": "Inscrivez-vous pour lancer le registre de capacité de l’espace de travail.",
+        "previous_trainers": "Formateurs précédents",
+        "next_trainers": "Formateurs suivants"
+      },
+      "timeline": {
+        "available": "Disponible {range}",
+        "conflict": "Conflit : {kind}",
+        "conflict_kinds": {
+          "google_overlap": "chevauchement avec Google",
+          "outside_working_hours": "en dehors des heures de travail",
+          "workshop_overlap": "chevauchement avec un atelier"
+        }
+      },
+      "workload": {
+        "title": "Charge de travail des formateurs",
+        "description": "Semaine sélectionnée · Sessions d’atelier planifiées, y compris le travail en dehors des heures de réservation. Les réservations sont provisoires.",
+        "columns": {
+          "trainer": "Formateur",
+          "workshops": "Ateliers",
+          "sessions": "Sessions",
+          "delivery": "Animation",
+          "buffer": "Préparation et trajet",
+          "reservations": "Réservations",
+          "google_training": "Formations Google",
+          "pending_invitations": "Invitations en attente"
+        },
+        "consent_required": "N’a pas autorisé la reconnaissance des formations – demandez-lui de l’activer dans Ma capacité",
+        "unverified": "Données de calendrier non vérifiées"
+      },
+      "event_links": {
+        "title": "Vos invitations de formation reconnues",
+        "description": "Liez une invitation à votre session d’atelier existante lorsqu’elles représentent la même formation. Les invitations liées bloquent toujours du temps, mais leur durée n’est comptée que dans les sessions d’atelier.",
+        "link_failed": "Impossible de mettre à jour le lien de l’invitation.",
+        "status": {
+          "confirmed": "confirmée",
+          "pending": "en attente"
+        },
+        "linked": "Liée à l’atelier",
+        "unlink": "Délier",
+        "link": "Lier à une session d’atelier",
+        "sessions_failed": "Impossible de charger les sessions de l’atelier.",
+        "no_sessions": "Cet atelier n’a encore aucune session planifiée.",
+        "cancel": "Annuler"
+      },
+      "rules": {
+        "summary": "Règles du calendrier de formation · Administrateurs de l’espace de travail",
+        "description": "Tout ce qui figure dans ce calendrier compte comme formation. Le formateur concerné est déterminé à partir de sa propre copie de l’invitation ; un formateur qui n’a pas accordé l’accès aux événements apparaît donc ici sans aucune formation. Les règles s’appliquent à cet espace de travail, et l’identifiant du calendrier est chiffré lors du stockage.",
+        "writes_as": "Écrit en tant que {email}",
+        "writes_as_unknown": "Écrit en tant que compte connecté",
+        "scope_missing": "Le compte connecté n’a pas accordé l’autorisation de créer des événements",
+        "reauthorization_required": "Le compte connecté doit être reconnecté",
+        "not_connected": "Aucun compte connecté – les ateliers planifiés dans Hangar ne sont pas écrits dans ce calendrier",
+        "connect_failed": "Impossible de lancer la connexion à Google.",
+        "save_failed": "Impossible d’enregistrer la règle de formation.",
+        "load_failed": "Impossible de charger les règles de formation.",
+        "change_writer": "Changer le compte d’écriture",
+        "connect_writer": "Connecter un compte d’écriture",
+        "remove": "Supprimer la règle",
+        "rule_name": "Nom de la règle",
+        "calendar_id": "ID du calendrier",
+        "add": "Ajouter une règle"
+      }
+    },
+    "reports": {
+      "title": "Rapport de formation",
+      "description": "Ateliers animés et formations organisées en externe, par formateur.",
+      "export_csv": "Exporter en CSV",
+      "section_aria": "Formation par formateur",
+      "notices": {
+        "outside_range": "Ce mois se situe en dehors de la période actuellement collectée ; les formations organisées en externe ne sont donc pas affichées.",
+        "outside_range_dates": "Ce mois se situe en dehors de la période actuellement collectée ({from} – {to}) ; les formations organisées en externe ne sont donc pas affichées.",
+        "stale_calendars": "{count, plural, one{Un calendrier de formation n’a pas été lu récemment ; ces chiffres peuvent donc être obsolètes.} many{# calendriers de formation n’ont pas été lus récemment ; ces chiffres peuvent donc être obsolètes.} other{# calendriers de formation n’ont pas été lus récemment ; ces chiffres peuvent donc être obsolètes.}}",
+        "load_failed": "Impossible de charger le rapport."
+      },
+      "table": {
+        "columns": {
+          "trainer": "Formateur",
+          "workshops": "Ateliers",
+          "sessions": "Sessions",
+          "delivered": "Animé",
+          "buffer": "Préparation et trajet",
+          "external_confirmed": "Externe confirmé",
+          "external_pending": "Externe en attente"
+        },
+        "sync": {
+          "stale": "Les données du calendrier sont obsolètes",
+          "never_synced": "Le calendrier n’a jamais été lu",
+          "consent_missing": "Accès au calendrier non accordé",
+          "reauth_required": "La connexion Google doit être renouvelée",
+          "not_connected": "Aucun calendrier Google connecté",
+          "access_lost": "Accès au calendrier de formation perdu"
+        },
+        "not_counted": "Non comptabilisé",
+        "empty": "Aucun formateur dans cet espace de travail pour l’instant."
+      },
+      "totals": {
+        "counted": "{count, plural, one{# formateur comptabilisé} many{# formateurs comptabilisés} other{# formateurs comptabilisés}}",
+        "summary": "{workshops, plural, one{# atelier} many{# ateliers} other{# ateliers}} · {delivered} d’animation · {external} en externe",
+        "data_as_of": "Données au {date}",
+        "not_counted": "{count} non comptabilisés"
+      }
+    },
+    "schedule_property": {
+      "label": "Atelier",
+      "not_scheduled": "Non planifié",
+      "sessions": "{count, plural, one{# session} many{# sessions} other{# sessions}}"
+    },
+    "my_capacity": {
+      "page_title": "Ma capacité",
+      "not_active_trainer": "Vous n’êtes pas un formateur actif.",
+      "not_trainer_yet": "Vous n’êtes pas encore formateur.",
+      "opt_in_hint": "Inscrivez-vous pour ajouter vos heures de réservation au registre de capacité de l’espace de travail. Vous choisissez les heures et les calendriers qui bloquent votre temps.",
+      "reactivate": "Réactiver le formateur",
+      "become_trainer": "Devenir formateur",
+      "manage_schedule_region": "Gérer votre planning",
+      "your_booking_hours": "Vos heures de réservation",
+      "close": "Fermer",
+      "booking_hours_note": "{timezone} · Le temps occupé Google et les ateliers planifiés sont déduits de ces heures.",
+      "manage_schedule": "Gérer le planning",
+      "google_calendar": "Google Calendar",
+      "connect_hint": "Connectez un accès en lecture seule aux disponibilités. Cette connexion lit les plages occupées sans le nom des événements.",
+      "connect": "Connecter Google Calendar",
+      "disconnect": "Déconnecter Google Calendar",
+      "disconnecting": "Déconnexion…",
+      "connect_failed": "Google Calendar non connecté",
+      "disconnect_confirm": "Déconnecter Google Calendar et supprimer de Hangar les disponibilités mises en cache ?",
+      "disconnected": {
+        "title": "Google Calendar déconnecté",
+        "message": "Les disponibilités Google mises en cache ont été supprimées."
+      },
+      "force_disconnect_confirm": "Google n’a pas pu révoquer le jeton. Supprimer quand même la connexion de Hangar ? Vous devrez peut-être aussi révoquer l’accès de Hangar dans votre compte Google.",
+      "still_connected": "Google Calendar reste connecté",
+      "try_again": "Réessayez.",
+      "try_again_later": "Réessayez plus tard.",
+      "calendars": {
+        "title": "Calendriers qui bloquent votre temps",
+        "hint": "Hangar lit les plages libres et occupées, jamais le détail des événements.",
+        "save": "Enregistrer les calendriers",
+        "saved": {
+          "title": "Calendriers enregistrés",
+          "message": "Seules des plages occupées anonymes seront utilisées."
+        },
+        "not_saved": "Calendriers non enregistrés",
+        "training_calendar_note": "Calendrier de formation partagé. Il contient les formations de tout le monde et ne peut donc pas bloquer votre temps – vos propres formations sont reconnues à partir de vos invitations.",
+        "primary": "Principal",
+        "show_fewer": "Afficher moins de calendriers",
+        "show_more": "{count, plural, one{Afficher # calendrier de plus} many{Afficher # calendriers de plus} other{Afficher # calendriers de plus}}",
+        "select_one": "Sélectionnez au moins un calendrier bloquant. Le calendrier principal peut être remplacé par un autre calendrier."
+      },
+      "recognition": {
+        "title": "Reconnaissance des invitations de formation",
+        "on": "Activée. Hangar lit les calendriers configurés par l’administrateur de votre espace de travail pour savoir quelles formations existent et comment elles s’appellent, et lit votre propre calendrier pour savoir lesquelles vous concernent et comment vous avez répondu. Votre propre calendrier n’est lu que pour l’identification – aucun titre ni aucune description de vos propres événements n’y est demandé. Cette autorisation permet uniquement la lecture ; elle n’écrit jamais dans votre calendrier. Votre espace de travail peut par ailleurs créer des ateliers dans le calendrier de formation partagé et vous inviter : vous recevez alors une invitation Google ordinaire à accepter.",
+        "off_title": "Vos formations ne sont pas comptabilisées.",
+        "off_body": "Hangar voit que vous êtes occupé, mais pas qu’il s’agit de formation : vous apparaissez donc dans le registre de l’équipe et le rapport mensuel sans aucune formation animée. Personne d’autre ne peut activer cette option pour vous.",
+        "off_grant": "En l’accordant, vous permettez à Hangar de lire votre calendrier pour rapprocher vos invitations des calendriers de formation configurés par l’administrateur de votre espace de travail. Hangar lit l’identification et votre réponse, jamais les titres ni les descriptions de vos propres événements, et n’écrit jamais dans votre calendrier.",
+        "renew": "Renouveler l’accès au calendrier de formation",
+        "allow": "Autoriser l’accès au calendrier de formation"
+      }
+    },
+    "imports": {
+      "title": "Importer depuis le calendrier",
+      "description": "Formations reconnues qui ne sont pas encore des éléments de travail. L’import crée un atelier avec sa session et lie l’invitation, afin que les heures ne soient jamais comptées deux fois.",
+      "load_failed": "Impossible de charger la liste.",
+      "region": "Formations reconnues",
+      "project": "Créer les ateliers dans",
+      "project_placeholder": "Choisir un projet",
+      "import": "Importer",
+      "import_count": "Importer {count}",
+      "select_all": "Tout sélectionner",
+      "clear_selection": "Effacer la sélection",
+      "columns": {
+        "select": "Sélectionner",
+        "training": "Formation",
+        "trainer": "Formateur",
+        "when": "Quand",
+        "length": "Durée",
+        "response": "Réponse"
+      },
+      "select_row": "Sélectionner {training} avec {trainer}",
+      "training_fallback": "formation",
+      "trainer_not_answered": "· sans réponse",
+      "accepted": "Acceptée",
+      "not_answered_yet": "Pas encore de réponse",
+      "empty": "Rien à importer ce mois-ci. Les formations reconnues qui ont déjà un élément de travail ne sont pas listées.",
+      "created": "{count, plural, one{# atelier créé} many{# ateliers créés} other{# ateliers créés}}",
+      "skipped": "{count} ignorés : {reasons}.",
+      "failed": "Rien n’a été importé",
+      "skip_reasons": {
+        "already_imported": "déjà importé",
+        "already_linked": "déjà lié à une session",
+        "no_longer_active": "ne figure plus dans le calendrier",
+        "trainer_not_in_project": "le formateur ne peut pas recevoir de travail dans ce projet",
+        "workshops_not_enabled": "ce projet ne propose plus d’ateliers"
+      }
+    },
+    "editor": {
+      "title": "Heures de réservation · {name}",
+      "hint": "Définissez les heures pendant lesquelles ce formateur peut être réservé. Les modifications s’appliquent après l’enregistrement.",
+      "save": "Enregistrer les heures",
+      "saved": {
+        "title": "Heures de réservation enregistrées",
+        "message": "La capacité utilise désormais ce planning hebdomadaire."
+      },
+      "not_saved": {
+        "title": "Heures de réservation non enregistrées",
+        "message": "Vérifiez les plages horaires et réessayez."
+      },
+      "times_in_google": "Heures en {timezone} · D’après votre calendrier Google principal.",
+      "times_in_profile": "Heures en {timezone} · D’après votre profil Hangar.",
+      "copy_from": "Copier les heures de",
+      "include_days_off": "Inclure les jours de repos",
+      "copy_all": "Appliquer à tous les jours",
+      "copy_active": "Copier vers les jours actifs",
+      "copied_all": "Heures copiées sur les sept jours. Enregistrez les heures pour les appliquer.",
+      "copied_active": "Heures copiées sur les autres jours actifs. Enregistrez les heures pour les appliquer.",
+      "from": "De",
+      "until": "À",
+      "interval_start": "{day} plage {number} début",
+      "interval_end": "{day} plage {number} fin",
+      "remove_interval": "Supprimer {day} plage {number}",
+      "add_interval": "Ajouter une plage",
+      "day_off": "Jour de repos",
+      "errors": {
+        "too_many": "Utilisez au maximum huit plages par jour.",
+        "invalid_time": "Saisissez une heure entre 00:00 et 23:59.",
+        "end_before_start": "La fin doit être postérieure au début.",
+        "overlap": "Les plages ne doivent pas se chevaucher."
+      }
+    },
+    "format": {
+      "days": {
+        "mon": "lun.",
+        "tue": "mar.",
+        "wed": "mer.",
+        "thu": "jeu.",
+        "fri": "ven.",
+        "sat": "sam.",
+        "sun": "dim."
+      },
+      "no_booking_hours": "Aucune heure de réservation",
+      "previous_week": "Semaine précédente",
+      "next_week": "Semaine suivante",
+      "previous_month": "Mois précédent",
+      "next_month": "Mois suivant",
+      "connection": {
+        "connected": "Google connecté",
+        "not_connected": "Calendrier non connecté",
+        "no_calendars_selected": "Choisir des calendriers",
+        "reauthorization_required": "Reconnecter Google",
+        "revoked": "Accès Google révoqué",
+        "not_configured": "Google non configuré",
+        "consent_required": "Accès aux formations non accordé",
+        "unknown": "Disponibilité inconnue ({status})"
+      },
+      "availability": {
+        "fresh": "Disponibilité en direct",
+        "stale": "Dernière disponibilité connue",
+        "reauthentication_required": "Reconnecter Google",
+        "rate_limited": "Limite de débit Google atteinte",
+        "provider_unavailable": "Google indisponible"
+      },
+      "interval": {
+        "working": "Heures de travail",
+        "training": "Formation : {summary}",
+        "training_invitation": "Invitation de formation",
+        "google_busy": "Occupé – Google Calendar",
+        "workshop_hold": "Réservation de planification d’atelier",
+        "workshop": "Atelier : {name}",
+        "workshop_restricted": "Atelier (détails restreints)"
+      },
+      "layers": {
+        "working": "Heures de travail",
+        "google_busy": "Google occupé",
+        "google_training": "Formation",
+        "workshop_hold": "Réservations",
+        "workshop": "Ateliers"
+      }
+    },
     "sessions": {
       "unsaved": "Modifications non enregistrées",
       "empty_read_only": "Aucune session planifiée.",
@@ -399,7 +719,8 @@
         "title": "Supprimer toutes les sessions ?",
         "content": "Toutes les sessions sont retirées de la capacité des formateurs, et les invitations du calendrier de formation envoyées pour elles sont retirées. L’élément de travail lui-même est conservé.",
         "confirm": "Tout supprimer",
-        "loading": "Suppression en cours"
+        "loading": "Suppression en cours",
+        "button": "Tout supprimer"
       },
       "save_failed": {
         "generic": "Vérifiez chaque session et assurez-vous que ses formateurs sont des responsables actifs de l’atelier.",
@@ -414,11 +735,73 @@
         "invalid_buffer": "Session {session} : la préparation et le trajet doivent être des minutes entières comprises entre 0 et 1440.",
         "session_no_trainer": "La session {session} nécessite au moins un formateur.",
         "trainer_not_assignee": "Chaque formateur de la session {session} doit être un responsable actif de l’atelier.",
-        "stale": "Ce planning a été modifié ailleurs. Rechargez l’élément de travail et réessayez."
+        "stale": "Ce planning a été modifié ailleurs. Rechargez l’élément de travail et réessayez.",
+        "title": "Atelier non planifié"
       },
       "retry_failed": {
         "generic": "Réessayez dans un instant.",
-        "writeback_disabled": "La réécriture dans le calendrier est désactivée sur cette instance."
+        "writeback_disabled": "La réécriture dans le calendrier est désactivée sur cette instance.",
+        "title": "Impossible de réessayer"
+      },
+      "title": "Sessions de l’atelier",
+      "none_scheduled": "aucune planifiée",
+      "load_failed": "Impossible de charger le planning. Réessayez.",
+      "empty": "Aucune session pour l’instant. Ajoutez-en une pour intégrer cet atelier à la capacité de ses formateurs.",
+      "times_in": "Heures affichées en {timezone}",
+      "add": "Ajouter une session",
+      "save": "Enregistrer le planning",
+      "retry_calendar": "Réessayer le calendrier",
+      "retrying": {
+        "title": "Nouvelle tentative",
+        "message": "Le calendrier de formation sera mis à jour sous peu."
+      },
+      "saved": {
+        "title": "Atelier planifié",
+        "message": "{count, plural, one{# session ajoutée à la capacité des formateurs.} many{# sessions ajoutées à la capacité des formateurs.} other{# sessions ajoutées à la capacité des formateurs.}}"
+      },
+      "removed": {
+        "title": "Planning de l’atelier supprimé",
+        "message": "La capacité des formateurs a été mise à jour."
+      },
+      "remove_failed": {
+        "title": "Planning de l’atelier non supprimé",
+        "message": "Réessayez. Le planning existant reste actif."
+      },
+      "row": {
+        "position": "Session {index} sur {total}",
+        "remove": "Supprimer la session {index}",
+        "starts": "Début",
+        "ends": "Fin",
+        "starts_aria": "Début de la session {index} en {timezone}",
+        "ends_aria": "Fin de la session {index} en {timezone}",
+        "preparation": "Préparation",
+        "travel_before": "Trajet aller",
+        "travel_after": "Trajet retour",
+        "preparation_aria": "Préparation de la session {index} en minutes",
+        "travel_before_aria": "Trajet aller de la session {index} en minutes",
+        "travel_after_aria": "Trajet retour de la session {index} en minutes",
+        "minutes_unit": "min",
+        "trainers": "Formateurs",
+        "trainer_fallback": "Formateur",
+        "needs_trainer": "Affectez d’abord un formateur à cet élément de travail",
+        "blocks": "Bloque {from} – {until}",
+        "blocks_hint": "Définissez un début et une fin pour voir la plage bloquée"
+      },
+      "sync": {
+        "line": "{name} : {status}",
+        "line_with_reason": "{name} : {status} – {reason}",
+        "state": {
+          "synced": "Dans le calendrier de formation",
+          "pending": "Ajout au calendrier de formation…",
+          "failed": "Non ajouté – nouvelles tentatives en cours",
+          "blocked_no_writer": "Non ajouté – aucun compte n’est connecté pour écrire dans le calendrier de formation",
+          "blocked": "Non ajouté"
+        },
+        "reason": {
+          "trainer_not_connected": "ce formateur n’a pas connecté Google",
+          "writer_changed": "le compte d’écriture a changé après la planification ; enregistrez à nouveau le planning",
+          "rule_removed": "la règle du calendrier de formation a été supprimée"
+        }
       }
     },
     "plans": {
@@ -443,7 +826,63 @@
       "needs_trainer": "Choisissez d’abord un créneau avec un formateur. Un nouvel atelier est affecté au formateur qui l’anime."
     },
     "templates": {
-      "name_required": "Donnez un nom au modèle."
+      "name_required": "Donnez un nom au modèle.",
+      "description": "Les sous-tâches avec lesquelles un atelier commence. Les échéances sont calculées à partir de la première session de l’atelier, de sorte qu’un modèle reste correct quel que soit le nombre de changements de date.",
+      "roles": {
+        "aria": "Rôles de l’atelier",
+        "title": "Rôles",
+        "description": "Une tâche permanente et la personne qui s’en charge actuellement. Les modèles pointent vers le rôle : lorsque la rotation change, vous le modifiez ici une seule fois au lieu de modifier chaque modèle.",
+        "nobody": "personne pour l’instant",
+        "delete": "Supprimer le rôle {name}",
+        "new": "Nouveau rôle",
+        "new_placeholder": "Streaming",
+        "add": "Ajouter un rôle"
+      },
+      "list_aria": "Modèles de liste de contrôle",
+      "list_title": "Modèles",
+      "default_label": "{name} · par défaut",
+      "delete": "Supprimer {name}",
+      "new": "Nouveau modèle",
+      "name": "Nom du modèle",
+      "is_default": "Appliquer automatiquement aux nouveaux ateliers",
+      "subtask": "Sous-tâche",
+      "assigned_to": "Affecté à",
+      "person": "Personne",
+      "choose_person": "Choisir une personne",
+      "role": "Rôle",
+      "choose_role": "Choisir un rôle",
+      "offset": "Jours par rapport à l’atelier",
+      "offset_same_day": "le jour même",
+      "offset_before": "{count, plural, =1{la veille} one{# jour avant} many{# jours avant} other{# jours avant}}",
+      "offset_after": "{count, plural, =1{le lendemain} one{# jour après} many{# jours après} other{# jours après}}",
+      "remove_subtask": "Supprimer la sous-tâche {index}",
+      "add_subtask": "Ajouter une sous-tâche",
+      "save": "Enregistrer le modèle",
+      "unknown_person": "Personne inconnue",
+      "assignee_mode": {
+        "unassigned": "Personne pour l’instant",
+        "workshop_trainer": "Le formateur de l’atelier",
+        "role": "La personne qui occupe un rôle",
+        "fixed": "Une personne précise"
+      },
+      "toast": {
+        "saved": "Modèle enregistré",
+        "not_saved": "Modèle non enregistré",
+        "not_saved_hint": "Vérifiez les éléments de la liste de contrôle et réessayez.",
+        "not_deleted": "Modèle non supprimé",
+        "role_not_created": "Rôle non créé",
+        "role_not_saved": "Rôle non enregistré",
+        "role_not_deleted": "Rôle non supprimé",
+        "try_again": "Réessayez."
+      },
+      "confirm_delete": {
+        "confirm": "Supprimer",
+        "loading": "Suppression en cours",
+        "role_title": "Supprimer le rôle « {name} » ?",
+        "template_title": "Supprimer « {name} » ?",
+        "role_content": "Les éléments de liste de contrôle qui l’utilisent ne sont plus affectés.",
+        "template_content": "Les sous-tâches déjà créées à partir de ce modèle sont conservées."
+      }
     },
     "workshops_card": {
       "admin_only": "Seuls les administrateurs du projet peuvent activer ou désactiver les ateliers."

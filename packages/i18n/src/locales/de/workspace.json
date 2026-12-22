@@ -391,6 +391,326 @@
     }
   },
   "workshop_planner": {
+    "team": {
+      "page_title": "Teamkapazität",
+      "manage_aria": "{name} verwalten",
+      "managing": "{name} wird verwaltet",
+      "close": "Schließen",
+      "day_tabs": {
+        "aria": "Planungstag auswählen",
+        "available": "{count} verfügbar",
+        "conflicts": "{count, plural, one{# Konflikt} other{# Konflikte}}",
+        "show_weekends": "Wochenenden anzeigen",
+        "hide_weekends": "Wochenenden ausblenden"
+      },
+      "only_training": "Nur Schulungen",
+      "ledger": {
+        "eyebrow": "Kapazitätsübersicht",
+        "title": "Trainer und Zeit finden.",
+        "description": "Arbeitszeiten, anonyme Google-Belegtzeiten und geplante Workshops in einer Planungsleiste.",
+        "become_trainer": "Trainer werden",
+        "reactivate_trainer": "Trainer reaktivieren",
+        "load_failed": "Kapazität konnte nicht geladen werden",
+        "load_failed_hint": "Versuchen Sie es in Kürze erneut.",
+        "free": "{duration} frei",
+        "of_total": "von {duration}",
+        "of_total_free": "von {duration} frei",
+        "available_label": "Verfügbar:",
+        "no_free_time": "Keine freie Zeit in den Buchungszeiten",
+        "google_busy": "Google belegt {duration}",
+        "google": "Google {duration}",
+        "workshops": "Workshops {duration}",
+        "holds": "Reservierungen {duration}",
+        "conflicts": "{count, plural, one{# Konflikt} other{# Konflikte}}",
+        "manage_schedule": "Zeitplan verwalten",
+        "refreshing": "Die Verfügbarkeit wird aktualisiert. Die letzte Anfrage wurde durch ein Ratenlimit begrenzt oder war vorübergehend nicht verfügbar.",
+        "column_trainer": "Trainer",
+        "column_day_capacity": "Tageskapazität",
+        "legend_aria": "Legende der Zeitleiste",
+        "legend_available": "Verfügbar",
+        "legend_google_busy": "Google belegt",
+        "legend_workshop": "Workshop",
+        "legend_conflict": "Konflikt",
+        "times_in": "Zeiten in {timezone}",
+        "empty_title": "Noch keine Trainer",
+        "empty_hint": "Melden Sie sich an, um die Kapazitätsübersicht des Arbeitsbereichs zu starten.",
+        "previous_trainers": "Vorherige Trainer",
+        "next_trainers": "Nächste Trainer"
+      },
+      "timeline": {
+        "available": "Verfügbar {range}",
+        "conflict": "Konflikt: {kind}",
+        "conflict_kinds": {
+          "google_overlap": "Überschneidung mit Google",
+          "outside_working_hours": "außerhalb der Arbeitszeit",
+          "workshop_overlap": "Überschneidung mit Workshop"
+        }
+      },
+      "workload": {
+        "title": "Auslastung der Trainer",
+        "description": "Ausgewählte Woche · Geplante Workshop-Termine, einschließlich Arbeit außerhalb der Buchungszeiten. Reservierungen sind vorläufig.",
+        "columns": {
+          "trainer": "Trainer",
+          "workshops": "Workshops",
+          "sessions": "Termine",
+          "delivery": "Durchführung",
+          "buffer": "Vorbereitung & Reise",
+          "reservations": "Reservierungen",
+          "google_training": "Google-Schulungen",
+          "pending_invitations": "Offene Einladungen"
+        },
+        "consent_required": "Hat die Erkennung von Schulungen nicht erlaubt – bitten Sie die Person, sie unter „Meine Kapazität“ zu aktivieren",
+        "unverified": "Nicht verifizierte Kalenderdaten"
+      },
+      "event_links": {
+        "title": "Ihre erkannten Schulungseinladungen",
+        "description": "Verknüpfen Sie eine Einladung mit Ihrem bestehenden Workshop-Termin, wenn beide dieselbe Schulung darstellen. Verknüpfte Einladungen blockieren weiterhin Zeit, ihre Dauer wird aber nur bei den Workshop-Terminen gezählt.",
+        "link_failed": "Die Verknüpfung der Einladung konnte nicht aktualisiert werden.",
+        "status": {
+          "confirmed": "bestätigt",
+          "pending": "ausstehend"
+        },
+        "linked": "Mit Workshop verknüpft",
+        "unlink": "Verknüpfung aufheben",
+        "link": "Mit Workshop-Termin verknüpfen",
+        "sessions_failed": "Workshop-Termine konnten nicht geladen werden.",
+        "no_sessions": "Dieser Workshop hat noch keine geplanten Termine.",
+        "cancel": "Abbrechen"
+      },
+      "rules": {
+        "summary": "Regeln für Schulungskalender · Administratoren des Arbeitsbereichs",
+        "description": "Alles in diesem Kalender zählt als Schulung. Wessen Schulung es ist, ergibt sich aus der eigenen Kopie der Einladung jedes Trainers; ein Trainer, der keinen Zugriff auf Termine gewährt hat, erscheint hier daher ohne Schulungen. Die Regeln gelten für diesen Arbeitsbereich, und die Kalenderkennung wird verschlüsselt gespeichert.",
+        "writes_as": "Schreibt als {email}",
+        "writes_as_unknown": "Schreibt als verbundenes Konto",
+        "scope_missing": "Das verbundene Konto hat keine Berechtigung zum Erstellen von Terminen erteilt",
+        "reauthorization_required": "Das verbundene Konto muss neu verbunden werden",
+        "not_connected": "Kein Konto verbunden – in Hangar geplante Workshops werden nicht in diesen Kalender geschrieben",
+        "connect_failed": "Die Verbindung mit Google konnte nicht gestartet werden.",
+        "save_failed": "Die Schulungsregel konnte nicht gespeichert werden.",
+        "load_failed": "Schulungsregeln konnten nicht geladen werden.",
+        "change_writer": "Schreibendes Konto ändern",
+        "connect_writer": "Schreibendes Konto verbinden",
+        "remove": "Regel entfernen",
+        "rule_name": "Name der Regel",
+        "calendar_id": "Kalender-ID",
+        "add": "Regel hinzufügen"
+      }
+    },
+    "reports": {
+      "title": "Schulungsbericht",
+      "description": "Durchgeführte Workshops und extern organisierte Schulungen pro Trainer.",
+      "export_csv": "CSV exportieren",
+      "section_aria": "Schulungen pro Trainer",
+      "notices": {
+        "outside_range": "Dieser Monat liegt außerhalb des aktuell erfassten Zeitraums, daher werden extern organisierte Schulungen dafür nicht angezeigt.",
+        "outside_range_dates": "Dieser Monat liegt außerhalb des aktuell erfassten Zeitraums ({from} – {to}), daher werden extern organisierte Schulungen dafür nicht angezeigt.",
+        "stale_calendars": "{count, plural, one{Ein Schulungskalender wurde in letzter Zeit nicht gelesen, daher sind diese Zahlen möglicherweise veraltet.} other{# Schulungskalender wurden in letzter Zeit nicht gelesen, daher sind diese Zahlen möglicherweise veraltet.}}",
+        "load_failed": "Der Bericht konnte nicht geladen werden."
+      },
+      "table": {
+        "columns": {
+          "trainer": "Trainer",
+          "workshops": "Workshops",
+          "sessions": "Termine",
+          "delivered": "Durchgeführt",
+          "buffer": "Vorbereitung & Reise",
+          "external_confirmed": "Extern bestätigt",
+          "external_pending": "Extern ausstehend"
+        },
+        "sync": {
+          "stale": "Kalenderdaten sind veraltet",
+          "never_synced": "Kalender wurde noch nie gelesen",
+          "consent_missing": "Kalenderzugriff nicht gewährt",
+          "reauth_required": "Google-Verbindung muss erneuert werden",
+          "not_connected": "Kein Google-Kalender verbunden",
+          "access_lost": "Zugriff auf den Schulungskalender verloren"
+        },
+        "not_counted": "Nicht gezählt",
+        "empty": "Noch keine Trainer in diesem Arbeitsbereich."
+      },
+      "totals": {
+        "counted": "{count, plural, one{# Trainer gezählt} other{# Trainer gezählt}}",
+        "summary": "{workshops, plural, one{# Workshop} other{# Workshops}} · {delivered} durchgeführt · {external} extern",
+        "data_as_of": "Datenstand {date}",
+        "not_counted": "{count} nicht gezählt"
+      }
+    },
+    "schedule_property": {
+      "label": "Workshop",
+      "not_scheduled": "Nicht eingeplant",
+      "sessions": "{count, plural, one{# Termin} other{# Termine}}"
+    },
+    "my_capacity": {
+      "page_title": "Meine Kapazität",
+      "not_active_trainer": "Sie sind kein aktiver Trainer.",
+      "not_trainer_yet": "Sie sind noch kein Trainer.",
+      "opt_in_hint": "Melden Sie sich an, um Ihre Buchungszeiten in die Kapazitätsübersicht des Arbeitsbereichs aufzunehmen. Sie wählen die Zeiten und welche Kalender Ihre Zeit blockieren.",
+      "reactivate": "Trainer reaktivieren",
+      "become_trainer": "Trainer werden",
+      "manage_schedule_region": "Ihren Zeitplan verwalten",
+      "your_booking_hours": "Ihre Buchungszeiten",
+      "close": "Schließen",
+      "booking_hours_note": "{timezone} · Google-Belegtzeiten und geplante Workshops werden innerhalb dieser Zeiten abgezogen.",
+      "manage_schedule": "Zeitplan verwalten",
+      "google_calendar": "Google Calendar",
+      "connect_hint": "Verbinden Sie einen schreibgeschützten Frei/Belegt-Zugriff. Diese Verbindung liest Belegtzeiten ohne Terminnamen.",
+      "connect": "Google Calendar verbinden",
+      "disconnect": "Google Calendar trennen",
+      "disconnecting": "Wird getrennt …",
+      "connect_failed": "Google Calendar nicht verbunden",
+      "disconnect_confirm": "Google Calendar trennen und die zwischengespeicherte Verfügbarkeit aus Hangar entfernen?",
+      "disconnected": {
+        "title": "Google Calendar getrennt",
+        "message": "Die zwischengespeicherte Google-Verfügbarkeit wurde entfernt."
+      },
+      "force_disconnect_confirm": "Google konnte das Token nicht widerrufen. Die Verbindung trotzdem aus Hangar entfernen? Eventuell müssen Sie Hangar auch in Ihrem Google-Konto den Zugriff entziehen.",
+      "still_connected": "Google Calendar bleibt verbunden",
+      "try_again": "Versuchen Sie es erneut.",
+      "try_again_later": "Versuchen Sie es später erneut.",
+      "calendars": {
+        "title": "Kalender, die Ihre Zeit blockieren",
+        "hint": "Hangar liest Frei/Belegt-Zeiträume, niemals Termindetails.",
+        "save": "Kalender speichern",
+        "saved": {
+          "title": "Kalender gespeichert",
+          "message": "Es werden nur anonyme Belegtzeiträume verwendet."
+        },
+        "not_saved": "Kalender nicht gespeichert",
+        "training_calendar_note": "Gemeinsamer Schulungskalender. Er enthält die Schulungen aller Personen und kann daher Ihre Zeit nicht blockieren – Ihre eigenen Schulungen werden anhand Ihrer Einladungen erkannt.",
+        "primary": "Hauptkalender",
+        "show_fewer": "Weniger Kalender anzeigen",
+        "show_more": "{count, plural, one{# weiteren Kalender anzeigen} other{# weitere Kalender anzeigen}}",
+        "select_one": "Wählen Sie mindestens einen blockierenden Kalender aus. Der Hauptkalender kann durch einen anderen Kalender ersetzt werden."
+      },
+      "recognition": {
+        "title": "Erkennung von Schulungseinladungen",
+        "on": "Aktiv. Hangar liest die von Ihrem Arbeitsbereichsadministrator konfigurierten Kalender, um zu erfahren, welche Schulungen es gibt und wie sie heißen, und liest Ihren eigenen Kalender, um zu erfahren, welche davon Ihre sind und wie Sie geantwortet haben. Ihr eigener Kalender wird nur zur Zuordnung gelesen – Titel oder Beschreibungen Ihrer eigenen Termine werden nicht abgefragt. Diese Berechtigung liest nur; sie schreibt nie in Ihren Kalender. Ihr Arbeitsbereich kann unabhängig davon Workshops im gemeinsamen Schulungskalender anlegen und Sie einladen; das kommt als gewöhnliche Google-Einladung an, die Sie annehmen können.",
+        "off_title": "Ihre Schulungen werden nicht gezählt.",
+        "off_body": "Hangar sieht, dass Sie belegt sind, aber nicht, dass es sich um Schulungen handelt. Daher erscheinen Sie in der Teamübersicht und im Monatsbericht ohne durchgeführte Schulungen. Niemand sonst kann dies für Sie aktivieren.",
+        "off_grant": "Wenn Sie dies erlauben, liest Hangar Ihren Kalender, um Ihre Einladungen mit den vom Arbeitsbereichsadministrator konfigurierten Schulungskalendern abzugleichen. Gelesen werden nur die Zuordnung und Ihre Antwort, niemals Titel oder Beschreibungen Ihrer eigenen Termine, und es wird nie in Ihren Kalender geschrieben.",
+        "renew": "Zugriff auf Schulungskalender erneuern",
+        "allow": "Zugriff auf Schulungskalender erlauben"
+      }
+    },
+    "imports": {
+      "title": "Aus Kalender importieren",
+      "description": "Erkannte Schulungen, die noch kein Arbeitselement sind. Beim Import wird ein Workshop mit seinem Termin erstellt und die Einladung verknüpft, sodass die Stunden nie doppelt gezählt werden.",
+      "load_failed": "Die Liste konnte nicht geladen werden.",
+      "region": "Erkannte Schulungen",
+      "project": "Workshops erstellen in",
+      "project_placeholder": "Projekt auswählen",
+      "import": "Importieren",
+      "import_count": "{count} importieren",
+      "select_all": "Alle auswählen",
+      "clear_selection": "Auswahl aufheben",
+      "columns": {
+        "select": "Auswählen",
+        "training": "Schulung",
+        "trainer": "Trainer",
+        "when": "Wann",
+        "length": "Dauer",
+        "response": "Antwort"
+      },
+      "select_row": "{training} mit {trainer} auswählen",
+      "training_fallback": "Schulung",
+      "trainer_not_answered": "· nicht beantwortet",
+      "accepted": "Angenommen",
+      "not_answered_yet": "Noch nicht beantwortet",
+      "empty": "In diesem Monat gibt es nichts zu importieren. Erkannte Schulungen, die bereits ein Arbeitselement haben, werden nicht aufgeführt.",
+      "created": "{count, plural, one{# Workshop erstellt} other{# Workshops erstellt}}",
+      "skipped": "{count} übersprungen: {reasons}.",
+      "failed": "Es wurde nichts importiert",
+      "skip_reasons": {
+        "already_imported": "bereits importiert",
+        "already_linked": "bereits mit einem Termin verknüpft",
+        "no_longer_active": "nicht mehr im Kalender",
+        "trainer_not_in_project": "dem Trainer kann in diesem Projekt keine Arbeit zugewiesen werden",
+        "workshops_not_enabled": "dieses Projekt bietet keine Workshops mehr an"
+      }
+    },
+    "editor": {
+      "title": "Buchungszeiten · {name}",
+      "hint": "Legen Sie fest, wann dieser Trainer gebucht werden kann. Änderungen gelten nach dem Speichern.",
+      "save": "Zeiten speichern",
+      "saved": {
+        "title": "Buchungszeiten gespeichert",
+        "message": "Die Kapazität verwendet jetzt diesen Wochenplan."
+      },
+      "not_saved": {
+        "title": "Buchungszeiten nicht gespeichert",
+        "message": "Prüfen Sie die Zeiträume und versuchen Sie es erneut."
+      },
+      "times_in_google": "Zeiten in {timezone} · Aus Ihrem Google-Hauptkalender.",
+      "times_in_profile": "Zeiten in {timezone} · Aus Ihrem Hangar-Profil.",
+      "copy_from": "Zeiten kopieren von",
+      "include_days_off": "Freie Tage einbeziehen",
+      "copy_all": "Für alle Tage übernehmen",
+      "copy_active": "Auf aktive Tage kopieren",
+      "copied_all": "Zeiten auf alle sieben Tage kopiert. Speichern Sie die Zeiten, um sie anzuwenden.",
+      "copied_active": "Zeiten auf die anderen aktiven Tage kopiert. Speichern Sie die Zeiten, um sie anzuwenden.",
+      "from": "Von",
+      "until": "Bis",
+      "interval_start": "{day} Zeitraum {number} Beginn",
+      "interval_end": "{day} Zeitraum {number} Ende",
+      "remove_interval": "{day} Zeitraum {number} entfernen",
+      "add_interval": "Zeitraum hinzufügen",
+      "day_off": "Freier Tag",
+      "errors": {
+        "too_many": "Verwenden Sie höchstens acht Zeiträume pro Tag.",
+        "invalid_time": "Geben Sie eine Uhrzeit zwischen 00:00 und 23:59 ein.",
+        "end_before_start": "Das Ende muss nach dem Beginn liegen.",
+        "overlap": "Zeiträume dürfen sich nicht überschneiden."
+      }
+    },
+    "format": {
+      "days": {
+        "mon": "Mo",
+        "tue": "Di",
+        "wed": "Mi",
+        "thu": "Do",
+        "fri": "Fr",
+        "sat": "Sa",
+        "sun": "So"
+      },
+      "no_booking_hours": "Keine Buchungszeiten",
+      "previous_week": "Vorherige Woche",
+      "next_week": "Nächste Woche",
+      "previous_month": "Vorheriger Monat",
+      "next_month": "Nächster Monat",
+      "connection": {
+        "connected": "Google verbunden",
+        "not_connected": "Kalender nicht verbunden",
+        "no_calendars_selected": "Kalender auswählen",
+        "reauthorization_required": "Google neu verbinden",
+        "revoked": "Google-Zugriff widerrufen",
+        "not_configured": "Google nicht konfiguriert",
+        "consent_required": "Schulungszugriff nicht gewährt",
+        "unknown": "Verfügbarkeit unbekannt ({status})"
+      },
+      "availability": {
+        "fresh": "Aktuelle Verfügbarkeit",
+        "stale": "Zuletzt bekannte Verfügbarkeit",
+        "reauthentication_required": "Google neu verbinden",
+        "rate_limited": "Google-Ratenlimit erreicht",
+        "provider_unavailable": "Google nicht verfügbar"
+      },
+      "interval": {
+        "working": "Arbeitszeit",
+        "training": "Schulung: {summary}",
+        "training_invitation": "Schulungseinladung",
+        "google_busy": "Belegt – Google Calendar",
+        "workshop_hold": "Reservierung für Workshop-Planung",
+        "workshop": "Workshop: {name}",
+        "workshop_restricted": "Workshop (Details eingeschränkt)"
+      },
+      "layers": {
+        "working": "Arbeitszeit",
+        "google_busy": "Google belegt",
+        "google_training": "Schulungen",
+        "workshop_hold": "Reservierungen",
+        "workshop": "Workshops"
+      }
+    },
     "sessions": {
       "unsaved": "Nicht gespeicherte Änderungen",
       "empty_read_only": "Keine Termine geplant.",
@@ -399,7 +719,8 @@
         "title": "Alle Termine entfernen?",
         "content": "Alle Termine werden aus der Kapazität der Trainer entfernt, und die dafür versendeten Einladungen im Schulungskalender werden zurückgezogen. Das Arbeitselement selbst bleibt erhalten.",
         "confirm": "Alle entfernen",
-        "loading": "Wird entfernt"
+        "loading": "Wird entfernt",
+        "button": "Alle entfernen"
       },
       "save_failed": {
         "generic": "Prüfen Sie alle Termine und stellen Sie sicher, dass deren Trainer aktive Zuständige des Workshops sind.",
@@ -414,11 +735,73 @@
         "invalid_buffer": "Termin {session}: Vorbereitungs- und Reisezeit müssen ganze Minuten zwischen 0 und 1440 sein.",
         "session_no_trainer": "Termin {session} benötigt mindestens einen Trainer.",
         "trainer_not_assignee": "Alle Trainer in Termin {session} müssen aktive Zuständige des Workshops sein.",
-        "stale": "Dieser Zeitplan wurde an anderer Stelle geändert. Laden Sie das Arbeitselement neu und versuchen Sie es erneut."
+        "stale": "Dieser Zeitplan wurde an anderer Stelle geändert. Laden Sie das Arbeitselement neu und versuchen Sie es erneut.",
+        "title": "Workshop nicht eingeplant"
       },
       "retry_failed": {
         "generic": "Versuchen Sie es in Kürze erneut.",
-        "writeback_disabled": "Das Zurückschreiben in den Kalender ist auf dieser Instanz deaktiviert."
+        "writeback_disabled": "Das Zurückschreiben in den Kalender ist auf dieser Instanz deaktiviert.",
+        "title": "Erneuter Versuch nicht möglich"
+      },
+      "title": "Workshop-Termine",
+      "none_scheduled": "keine geplant",
+      "load_failed": "Der Zeitplan konnte nicht geladen werden. Versuchen Sie es erneut.",
+      "empty": "Noch keine Termine. Fügen Sie einen hinzu, um diesen Workshop in die Kapazität seiner Trainer aufzunehmen.",
+      "times_in": "Zeiten in {timezone}",
+      "add": "Termin hinzufügen",
+      "save": "Zeitplan speichern",
+      "retry_calendar": "Kalender erneut versuchen",
+      "retrying": {
+        "title": "Neuer Versuch",
+        "message": "Der Schulungskalender wird in Kürze aktualisiert."
+      },
+      "saved": {
+        "title": "Workshop eingeplant",
+        "message": "{count, plural, one{# Termin zur Trainerkapazität hinzugefügt.} other{# Termine zur Trainerkapazität hinzugefügt.}}"
+      },
+      "removed": {
+        "title": "Workshop-Zeitplan entfernt",
+        "message": "Die Trainerkapazität wurde aktualisiert."
+      },
+      "remove_failed": {
+        "title": "Workshop-Zeitplan nicht entfernt",
+        "message": "Versuchen Sie es erneut. Der bestehende Zeitplan ist weiterhin aktiv."
+      },
+      "row": {
+        "position": "Termin {index} von {total}",
+        "remove": "Termin {index} entfernen",
+        "starts": "Beginn",
+        "ends": "Ende",
+        "starts_aria": "Beginn von Termin {index} in {timezone}",
+        "ends_aria": "Ende von Termin {index} in {timezone}",
+        "preparation": "Vorbereitung",
+        "travel_before": "Anreise",
+        "travel_after": "Abreise",
+        "preparation_aria": "Vorbereitung für Termin {index} in Minuten",
+        "travel_before_aria": "Anreise für Termin {index} in Minuten",
+        "travel_after_aria": "Abreise für Termin {index} in Minuten",
+        "minutes_unit": "Min.",
+        "trainers": "Trainer",
+        "trainer_fallback": "Trainer",
+        "needs_trainer": "Weisen Sie diesem Arbeitselement zuerst einen Trainer zu",
+        "blocks": "Blockiert {from} – {until}",
+        "blocks_hint": "Legen Sie Beginn und Ende fest, um den blockierten Zeitraum zu sehen"
+      },
+      "sync": {
+        "line": "{name}: {status}",
+        "line_with_reason": "{name}: {status} – {reason}",
+        "state": {
+          "synced": "Im Schulungskalender",
+          "pending": "Wird zum Schulungskalender hinzugefügt …",
+          "failed": "Nicht hinzugefügt – neuer Versuch folgt",
+          "blocked_no_writer": "Nicht hinzugefügt – kein Konto zum Schreiben in den Schulungskalender verbunden",
+          "blocked": "Nicht hinzugefügt"
+        },
+        "reason": {
+          "trainer_not_connected": "dieser Trainer hat Google nicht verbunden",
+          "writer_changed": "das schreibende Konto wurde nach der Planung geändert; speichern Sie den Zeitplan erneut",
+          "rule_removed": "die Regel für den Schulungskalender wurde entfernt"
+        }
       }
     },
     "plans": {
@@ -443,7 +826,63 @@
       "needs_trainer": "Wählen Sie zuerst eine Zeit mit einem Trainer. Ein neuer Workshop wird dem Trainer zugewiesen, der ihn durchführt."
     },
     "templates": {
-      "name_required": "Geben Sie der Vorlage einen Namen."
+      "name_required": "Geben Sie der Vorlage einen Namen.",
+      "description": "Die Unteraufgaben, mit denen ein Workshop beginnt. Fälligkeitsdaten werden ab dem ersten Termin des Workshops berechnet, sodass eine Vorlage stimmt, egal wie oft sich das Datum verschiebt.",
+      "roles": {
+        "aria": "Workshop-Rollen",
+        "title": "Rollen",
+        "description": "Eine feste Aufgabe und die Person, die sie aktuell übernimmt. Vorlagen verweisen auf die Rolle: Wenn sich die Einteilung ändert, bearbeiten Sie sie hier einmal statt in jeder Vorlage.",
+        "nobody": "noch niemand",
+        "delete": "Rolle {name} löschen",
+        "new": "Neue Rolle",
+        "new_placeholder": "Streaming",
+        "add": "Rolle hinzufügen"
+      },
+      "list_aria": "Checklisten-Vorlagen",
+      "list_title": "Vorlagen",
+      "default_label": "{name} · Standard",
+      "delete": "{name} löschen",
+      "new": "Neue Vorlage",
+      "name": "Name der Vorlage",
+      "is_default": "Automatisch auf neue Workshops anwenden",
+      "subtask": "Unteraufgabe",
+      "assigned_to": "Zugewiesen an",
+      "person": "Person",
+      "choose_person": "Person auswählen",
+      "role": "Rolle",
+      "choose_role": "Rolle auswählen",
+      "offset": "Tage ab dem Workshop",
+      "offset_same_day": "am selben Tag",
+      "offset_before": "{count, plural, =1{am Vortag} one{# Tag vorher} other{# Tage vorher}}",
+      "offset_after": "{count, plural, =1{am Folgetag} one{# Tag danach} other{# Tage danach}}",
+      "remove_subtask": "Unteraufgabe {index} entfernen",
+      "add_subtask": "Unteraufgabe hinzufügen",
+      "save": "Vorlage speichern",
+      "unknown_person": "Unbekannte Person",
+      "assignee_mode": {
+        "unassigned": "Noch niemand",
+        "workshop_trainer": "Der Trainer des Workshops",
+        "role": "Inhaber einer Rolle",
+        "fixed": "Eine bestimmte Person"
+      },
+      "toast": {
+        "saved": "Vorlage gespeichert",
+        "not_saved": "Vorlage nicht gespeichert",
+        "not_saved_hint": "Prüfen Sie die Checklistenpunkte und versuchen Sie es erneut.",
+        "not_deleted": "Vorlage nicht gelöscht",
+        "role_not_created": "Rolle nicht erstellt",
+        "role_not_saved": "Rolle nicht gespeichert",
+        "role_not_deleted": "Rolle nicht gelöscht",
+        "try_again": "Versuchen Sie es erneut."
+      },
+      "confirm_delete": {
+        "confirm": "Löschen",
+        "loading": "Wird gelöscht",
+        "role_title": "Rolle „{name}“ löschen?",
+        "template_title": "„{name}“ löschen?",
+        "role_content": "Checklistenpunkte, die sie verwenden, werden niemandem mehr zugewiesen.",
+        "template_content": "Bereits damit erstellte Unteraufgaben bleiben erhalten."
+      }
     },
     "workshops_card": {
       "admin_only": "Nur Projektadministratoren können Workshops aktivieren oder deaktivieren."
