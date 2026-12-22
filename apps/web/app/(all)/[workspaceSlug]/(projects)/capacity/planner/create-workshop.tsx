@@ -93,6 +93,46 @@ function ChecklistChoice({
   );
 }
 
+/** Why the chosen project cannot take a new Workshop yet: its types failed to load, or it offers none. */
+function WorkshopTypeNotices({
+  failed,
+  retrying,
+  disabled,
+  onRetry,
+  missing,
+}: {
+  failed: boolean;
+  retrying: boolean;
+  disabled: boolean;
+  onRetry: () => void;
+  missing: boolean;
+}) {
+  const { t } = useTranslation();
+  if (failed)
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-2">
+        <p className="text-body-xs-regular text-danger-primary">{t("workshop_planner.create.types_failed")}</p>
+        <Button
+          variant="secondary"
+          size="sm"
+          stretch="auto"
+          label={t("workshop_planner.retry")}
+          loading={retrying}
+          disabled={disabled || retrying}
+          onClick={onRetry}
+        />
+      </div>
+    );
+  if (missing)
+    return (
+      <p className="text-body-xs-regular text-secondary">
+        This project does not offer Workshops. A project administrator can turn them on in the project&apos;s work item
+        type settings.
+      </p>
+    );
+  return null;
+}
+
 export const CreateWorkshop = observer(function CreateWorkshop({
   workspaceSlug,
   title,
@@ -172,26 +212,13 @@ export const CreateWorkshop = observer(function CreateWorkshop({
       {trainerIds.length === 0 && (
         <p className="text-body-xs-regular text-secondary">{t("workshop_planner.create.needs_trainer")}</p>
       )}
-      {error && (
-        <div role="alert" className="flex flex-wrap items-center gap-2">
-          <p className="text-body-xs-regular text-danger-primary">{t("workshop_planner.create.types_failed")}</p>
-          <Button
-            variant="secondary"
-            size="sm"
-            stretch="auto"
-            label={t("workshop_planner.retry")}
-            loading={isValidating}
-            disabled={disabled || isValidating}
-            onClick={() => void mutate()}
-          />
-        </div>
-      )}
-      {projectId && types && !workshop && (
-        <p className="text-body-xs-regular text-secondary">
-          This project does not offer Workshops. A project administrator can turn them on in the project&apos;s work
-          item type settings.
-        </p>
-      )}
+      <WorkshopTypeNotices
+        failed={Boolean(error)}
+        retrying={isValidating}
+        disabled={disabled}
+        onRetry={() => void mutate()}
+        missing={Boolean(projectId && types && !workshop)}
+      />
       {open && workshop && (
         <CreateUpdateIssueModal
           isOpen
