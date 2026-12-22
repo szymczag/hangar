@@ -91,6 +91,21 @@ def _current_sessions(issue):
     return sessions or [schedule]
 
 
+def _parse_instant(value):
+    """A datetime from a JSON value, or None for anything that is not one.
+
+    `parse_datetime` raises on a value that is not a string and on a well-formed
+    one naming a date that does not exist (the 32nd of January), both of which a
+    JSON body can send as easily as a malformed string.
+    """
+    if not isinstance(value, str):
+        return None
+    try:
+        return parse_datetime(value)
+    except ValueError:
+        return None
+
+
 def _parse_sessions(data, *, default_trainer_ids, active_trainers):
     raw_sessions = data.get("sessions") if isinstance(data, dict) else None
     if raw_sessions is None:
@@ -102,8 +117,8 @@ def _parse_sessions(data, *, default_trainer_ids, active_trainers):
     for position, item in enumerate(raw_sessions):
         if not isinstance(item, dict):
             raise WorkshopScheduleError(f"Session {position + 1} must be an object.")
-        starts_at = parse_datetime(item.get("starts_at", ""))
-        ends_at = parse_datetime(item.get("ends_at", ""))
+        starts_at = _parse_instant(item.get("starts_at"))
+        ends_at = _parse_instant(item.get("ends_at"))
         if (
             not starts_at
             or not ends_at

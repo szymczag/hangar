@@ -357,6 +357,52 @@ capacity ledger, and shares its budget on purpose: both read Google before
 deciding anything, so a caller who only ever receives conflicts still spends the
 quota the ledger's throttle exists to protect.
 
+## Scheduling through the public API
+
+A Workshop's sessions can be read, replaced and removed with an API token
+(`X-API-Key`):
+
+```
+GET    /api/v1/workspaces/<slug>/projects/<project_id>/work-items/<issue_id>/workshop-schedule/
+PUT    /api/v1/workspaces/<slug>/projects/<project_id>/work-items/<issue_id>/workshop-schedule/
+DELETE /api/v1/workspaces/<slug>/projects/<project_id>/work-items/<issue_id>/workshop-schedule/
+```
+
+The deprecated `.../issues/<issue_id>/workshop-schedule/` prefix answers the same
+way. The endpoint goes through the schedule editor's service, so it takes the same
+body, gives the same answer and has the same effects: the body is
+`{"sessions": [...]}` (or one session object), each session with a timezone-aware
+`starts_at` and `ends_at`, optional `preparation_minutes`,
+`travel_before_minutes` and `travel_after_minutes` (0–1440) and optional
+`trainer_ids` (active Workshop assignees; without them a session gets the
+Workshop's trainers). A session with an `id` updates that session, one without is
+new, and sessions not named are removed. The response is the schedule as the app
+reads it, sessions with their `calendar_sync` included.
+
+- **Who may.** GET: project admins, members and guests. A guest of a project that
+  does not show guests every work item reads only the Workshops they created;
+  any other answers 404, as the work item itself does. PUT and DELETE: project
+  admins and members; a guest gets 403, as does anybody outside the project.
+- **404.** Capacity planning off (`ENABLE_GOOGLE_CALENDAR_CAPACITY`), the project
+  not offering Workshops, a work item that is not a Workshop, one from another
+  project or workspace, and GET of a Workshop with no schedule all answer
+  `404 {"error": "The requested resource does not exist."}`. A request for
+  another workspace's project is refused by project membership (403) before the
+  work item is looked up, so neither answer says whether it exists.
+- **400 and 409.** An invalid schedule answers 400 and a collision 409, both as
+  `{"error": "<message>"}` with the editor's messages (see "Workshop rules" and
+  the overlap rules above). Nothing is written when either is returned.
+- **Effects.** A successful PUT or DELETE syncs the calendar, moves the
+  checklist's dates, adds the `workshop_schedule` history entry (which notifies
+  subscribers) and writes the capacity audit entry, exactly as the editor does.
+  Neither sends a work item webhook of its own; the app's editor does not either.
+  Sending the same sessions again is answered 200 and adds no history.
+- **Limits.** Requests count against the API token's rate limit
+  (`API_KEY_RATE_LIMIT`), like every other public API call.
+
+The published OpenAPI schema leaves out `PUT` operations on every path, this one
+included; GET and DELETE are listed under "Work Items".
+
 ## Materializing recognized training
 
 The ledger reads Google on every request, which is right for a week and
