@@ -103,9 +103,11 @@ logger = logging.getLogger(__name__)
 
 PLAN_PAGE_DEFAULT = 50
 PLAN_PAGE_MAX = 100
-# `NET-12`, `#12` or `12`: how people quote a work item. Nine digits at most, so
-# the number always fits the sequence column.
-WORK_ITEM_REFERENCE = re.compile(r"(?:(?P<identifier>[A-Za-z0-9]+)-|#)?(?P<sequence>[0-9]{1,9})")
+# `NET-12`, `#12` or `12`: how people quote a work item. Both parts are bounded
+# by their columns -- a project identifier holds twelve characters, and nine
+# digits always fit the sequence -- which also keeps matching linear.
+WORK_ITEM_REFERENCE = re.compile(r"(?:(?P<identifier>[A-Za-z0-9]{1,12})-|#)?(?P<sequence>[0-9]{1,9})")
+WORK_ITEM_REFERENCE_MAX_LENGTH = 22
 
 
 def _parse_granted_scopes(scope: object) -> set[str]:
@@ -1390,7 +1392,7 @@ class WorkshopSearchEndpoint(BaseAPIView):
         ).select_related("project")
         if query:
             matches = Q(name__icontains=query)
-            reference = WORK_ITEM_REFERENCE.fullmatch(query)
+            reference = len(query) <= WORK_ITEM_REFERENCE_MAX_LENGTH and WORK_ITEM_REFERENCE.fullmatch(query)
             if reference:
                 identifier, sequence = reference.group("identifier"), int(reference.group("sequence"))
                 if identifier:

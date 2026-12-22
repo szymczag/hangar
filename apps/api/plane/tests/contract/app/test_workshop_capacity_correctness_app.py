@@ -606,6 +606,8 @@ def test_the_picker_finds_a_workshop_by_its_reference(capacity, workspace, creat
     ):
         assert [row["id"] for row in client.get(url, {"query": query}).data["results"]] == [str(issue.id)], query
     assert client.get(url, {"query": f"OTHER-{issue.sequence_id}"}).data["results"] == []
+    # Longer than any reference: searched by name only.
+    assert client.get(url, {"query": "0" * 2000}).data["results"] == []
 
 
 @pytest.mark.contract
