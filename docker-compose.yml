@@ -152,6 +152,8 @@ services:
       - plane-db
       - plane-redis
 
+  # The API reaches this service at LIVE_BASE_URL="http://live:3000" (set in
+  # apps/api/.env; its example value is for `pnpm dev`).
   live:
     container_name: plane-live
     security_opt:

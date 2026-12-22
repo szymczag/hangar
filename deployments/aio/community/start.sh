@@ -31,6 +31,7 @@ print_header(){
     echo "    SITE_ADDRESS (default: ':80')"
     echo "    FILE_SIZE_LIMIT (default: 5242880)"
     echo "    APP_PROTOCOL (http or https)"
+    echo "    LIVE_BASE_URL (default: 'http://localhost:3005', the Live server in this container)"
     echo "    SECRET_KEY (generated on first boot if not set, kept in /app/data)"
     echo "    LIVE_SERVER_SECRET_KEY (generated on first boot if not set, kept in /app/data)"
     echo ""
@@ -269,6 +270,9 @@ update_env_file(){
     fi
     update_env_value "WEB_URL" "$app_protocol://$DOMAIN_NAME"
     update_env_value "CORS_ALLOWED_ORIGINS" "http://$DOMAIN_NAME,https://$DOMAIN_NAME"
+    # Where the API reaches Live to convert descriptions of duplicated pages
+    # and copied work items; supervisor.conf runs Live on 3005.
+    update_env_value "LIVE_BASE_URL" "${LIVE_BASE_URL:-http://localhost:3005}"
 
     # update database url
     update_env_value "DATABASE_URL" "$DATABASE_URL"

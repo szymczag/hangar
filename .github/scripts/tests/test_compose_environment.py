@@ -134,6 +134,24 @@ class ComposeEnvironmentTests(unittest.TestCase):
                 self.assertIsNotNone(forwarded, f"docker-compose.yml does not forward {name}")
                 self.assertEqual(forwarded.group(1), f"${{{name}:-{variables[name]}}}")
 
+    def test_the_api_is_told_where_live_is(self):
+        """Without LIVE_BASE_URL the API skips converting copied descriptions, silently.
+
+        It must be in x-app-env, the environment every API container receives,
+        and default to the stack's own Live service, which listens on 3000.
+        """
+        app_env = re.search(r"^x-app-env: &app-env\n((?:  .*\n|\s*\n)+)", self.compose, re.MULTILINE)
+        self.assertIsNotNone(app_env)
+        self.assertIn("  LIVE_BASE_URL: ${LIVE_BASE_URL:-http://live:3000}\n", app_env.group(1))
+        caddyfile = (REPOSITORY_ROOT / "apps" / "proxy" / "Caddyfile.ce").read_text(encoding="utf-8")
+        self.assertIn("reverse_proxy /live/* live:3000", caddyfile)
+        for service in ("api", "worker", "import-worker", "mail-worker", "beat-worker", "migrator"):
+            with self.subTest(service=service):
+                block = re.search(rf"^  {re.escape(service)}:\n((?:    .*\n|\s*\n)+)", self.compose, re.MULTILINE)
+                self.assertIsNotNone(block)
+                self.assertRegex(block.group(1), r"<<: \[\*app-env[,\]]")
+        self.assertIn("LIVE_BASE_URL", self.settings)
+
     def test_the_authentication_rate_limit_is_the_one_the_api_reads(self):
         api = REPOSITORY_ROOT / "apps" / "api" / "plane"
         settings = (api / "settings" / "common.py").read_text(encoding="utf-8")

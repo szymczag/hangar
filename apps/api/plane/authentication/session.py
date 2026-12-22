@@ -25,11 +25,14 @@ def normalize_origin(url):
 
 @lru_cache(maxsize=None)
 def allowed_origins():
-    """Origins of Hangar's own apps: the configured base URLs, CORS origins and CSRF trusted origins."""
-    urls = [
-        getattr(settings, name, None)
-        for name in ("WEB_URL", "APP_BASE_URL", "ADMIN_BASE_URL", "SPACE_BASE_URL", "LIVE_BASE_URL")
-    ]
+    """Origins of Hangar's own apps: the configured base URLs, CORS origins and CSRF trusted origins.
+
+    LIVE_BASE_URL is not one of them. Live serves no pages; it calls the API
+    from the server, without an Origin header, and on Compose and all-in-one it
+    is an internal address (http://localhost:3005 on all-in-one) that a page on
+    the user's own machine could claim.
+    """
+    urls = [getattr(settings, name, None) for name in ("WEB_URL", "APP_BASE_URL", "ADMIN_BASE_URL", "SPACE_BASE_URL")]
     urls += getattr(settings, "CORS_ALLOWED_ORIGINS", [])
     urls += getattr(settings, "CSRF_TRUSTED_ORIGINS", [])
     return frozenset(filter(None, (normalize_origin(url) for url in urls if url)))

@@ -102,6 +102,7 @@ docker run --name myaio --rm -it \
 
 - `SITE_ADDRESS`: Server bind address (default: `:80`). Set it to your domain (e.g. `hangar.example.com`) to have Caddy serve HTTPS on 443 with an automatic certificate.
 - `APP_PROTOCOL`: `http` or `https` (default: `http`). Used to build `WEB_URL` from `DOMAIN_NAME`.
+- `LIVE_BASE_URL`: Where the API reaches the Live server, which rebuilds the document state of duplicated pages and copied work items (default: `http://localhost:3005`, the Live server inside the container; the path `/live/` is added). Change it only if Live runs elsewhere. Before Hangar 0.9.10 it was unset here and the API skipped that step without an error.
 
 #### Security & Secrets
 

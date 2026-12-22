@@ -122,6 +122,10 @@ x-app-env: &app-env
   NUM_PROXIES: ${NUM_PROXIES:-}
   MINIO_ENDPOINT_SSL: ${MINIO_ENDPOINT_SSL:-0}
   LIVE_SERVER_SECRET_KEY: ${LIVE_SERVER_SECRET_KEY}
+  # Where the API reaches Live to convert page and work item descriptions when
+  # a page or project is duplicated; without it that step is skipped silently.
+  # Live listens on 3000 under /live/ inside the stack.
+  LIVE_BASE_URL: ${LIVE_BASE_URL:-http://live:3000}
   WEBHOOK_ALLOWED_IPS: ${WEBHOOK_ALLOWED_IPS:-}
   WEBHOOK_ALLOWED_HOSTS: ${WEBHOOK_ALLOWED_HOSTS:-}
   HANGAR_DOCUMENTATION_URL: ${HANGAR_DOCUMENTATION_URL:-https://github.com/szymczag/hangar#readme}

@@ -360,6 +360,42 @@ class DomainNameTests(unittest.TestCase):
                 self.assertIn("not a valid FQDN or IP address", result.stdout)
 
 
+class LiveAddressTests(unittest.TestCase):
+    """The API converts copied descriptions through Live and skips it silently without LIVE_BASE_URL."""
+
+    def boot(self, **environment) -> dict:
+        functions = re.sub(r'^main "\$@"\s*$', "", START.read_text(), flags=re.MULTILINE)
+        layer = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, layer, True)
+        (layer / "plane.env").write_text(TEMPLATE)
+        result = subprocess.run(
+            ["bash", "-e", "-c", functions + "\nupdate_env_file\n"],
+            cwd=layer,
+            env={
+                "PATH": os.environ["PATH"],
+                "HANGAR_SECRETS_FILE": str(layer / "secrets.env"),
+                **REQUIRED,
+                **environment,
+            },
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return _env(layer / "plane.env")
+
+    def test_the_api_is_pointed_at_the_live_server_in_the_container(self):
+        self.assertEqual(self.boot()["LIVE_BASE_URL"], "http://localhost:3005")
+        self.assertEqual(_env(AIO / "variables.env")["LIVE_BASE_URL"], "http://localhost:3005")
+        supervisor = (AIO / "supervisor.conf").read_text()
+        live = supervisor[supervisor.index("[program:live]") :].split("\n[", 1)[0]
+        self.assertIn("PORT=3005", live)
+
+    def test_an_explicit_live_address_wins(self):
+        env = self.boot(LIVE_BASE_URL="http://live.internal:3000")
+        self.assertEqual(env["LIVE_BASE_URL"], "http://live.internal:3000")
+
+
 class EnvFileQuotingTests(unittest.TestCase):
     """Values reach plane.env and the services verbatim (sed and xargs altered them)."""
 

@@ -465,6 +465,25 @@ fixed it at `1` and `AUTHENTICATION_RATE_LIMIT` was not passed to the API, so
 changing either in `plane.env` had no effect; both now apply after a restart.
 Docker Swarm deploys the same file and reads the same values.
 
+#### Live server address for the API
+
+When a page is duplicated, or work items are copied with a project, the API
+sends the copied description to the Live server, which rebuilds the stored
+document state the editor opens. `LIVE_BASE_URL` tells the API where Live is;
+the path `/live/` is added to it. The Compose file defaults it to
+`http://live:3000`, the `live` service of the same stack, so it needs no entry in
+`plane.env`. Set it there only when Live runs somewhere else, and restart.
+
+Before Hangar 0.9.10 the Compose file did not pass `LIVE_BASE_URL` to the API, so
+the API skipped this step without an error: a duplicated page was stored without
+the rebuilt document state, and copied work items were reported as
+`work_items:descriptions-not-reconverted`. The default applies after
+`./setup.sh upgrade`; no edit to `plane.env` is needed. Docker Swarm deploys the
+same file and reads the same value.
+
+`LIVE_BASE_URL` is not a browser origin: the API does not accept it as the
+`Origin` of a cookie-authenticated write, and does not allow it for CORS.
+
 #### Embedding published boards
 
 `HANGAR_SPACE_FRAME_ANCESTORS` decides which sites may show a published board
