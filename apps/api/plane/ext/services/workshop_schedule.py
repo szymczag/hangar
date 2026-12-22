@@ -33,10 +33,23 @@ MAX_SESSIONS = 50
 
 
 class WorkshopScheduleError(Exception):
-    def __init__(self, message, status_code=400):
+    """A refusal, with a stable machine `code` and the values its message names.
+
+    `message` is the English sentence callers have always shown; `code` and
+    `params` let a client word it itself. Both routes answer with
+    `as_response_body()`. The codes are part of the API: see
+    docs/capacity-planner.md.
+    """
+
+    def __init__(self, message, status_code=400, *, code, params=None):
         super().__init__(message)
         self.message = message
         self.status_code = status_code
+        self.code = code
+        self.params = params or {}
+
+    def as_response_body(self):
+        return {"error": self.message, "code": self.code, "params": self.params}
 
 
 def describe_sessions(issue, sessions):
@@ -62,6 +75,7 @@ def describe_sessions(issue, sessions):
 
 
 def _record_activity(issue, *, old_value, new_value, actor, request):
+    """One `workshop_schedule` history entry, unless nothing changed."""
     if old_value == new_value:
         return
     # Imported here, not at module scope: `plane.app.serializers` imports
@@ -82,13 +96,28 @@ def _record_activity(issue, *, old_value, new_value, actor, request):
     transaction.on_commit(lambda: issue_activity.delay(**kwargs))
 
 
-def _current_sessions(issue):
+def current_sessions(issue):
     schedule = WorkshopSchedule.objects.filter(issue=issue).first()
     if schedule is None:
         return []
     sessions = list(schedule.sessions.all())
     # A schedule from before sessions existed is one session in its own columns.
     return sessions or [schedule]
+
+
+def record_schedule_change(issue, *, before, actor, request=None):
+    """Record the Workshop's sessions now against `before` (a `describe_sessions` text).
+
+    For paths that write sessions themselves, such as the planner, so their
+    changes reach the history the same way the editor's do.
+    """
+    _record_activity(
+        issue,
+        old_value=before,
+        new_value=describe_sessions(issue, current_sessions(issue)),
+        actor=actor,
+        request=request,
+    )
 
 
 def _parse_instant(value):
@@ -111,12 +140,19 @@ def _parse_sessions(data, *, default_trainer_ids, active_trainers):
     if raw_sessions is None:
         raw_sessions = [data]
     if not isinstance(raw_sessions, list) or not 1 <= len(raw_sessions) <= MAX_SESSIONS:
-        raise WorkshopScheduleError(f"A Workshop requires between 1 and {MAX_SESSIONS} sessions.")
+        raise WorkshopScheduleError(
+            f"A Workshop requires between 1 and {MAX_SESSIONS} sessions.",
+            code="session_count",
+            params={"max": MAX_SESSIONS},
+        )
 
     parsed_sessions = []
     for position, item in enumerate(raw_sessions):
+        number = {"session": position + 1}
         if not isinstance(item, dict):
-            raise WorkshopScheduleError(f"Session {position + 1} must be an object.")
+            raise WorkshopScheduleError(
+                f"Session {position + 1} must be an object.", code="invalid_session", params=number
+            )
         starts_at = _parse_instant(item.get("starts_at"))
         ends_at = _parse_instant(item.get("ends_at"))
         if (
@@ -126,31 +162,53 @@ def _parse_sessions(data, *, default_trainer_ids, active_trainers):
             or timezone.is_naive(ends_at)
             or starts_at >= ends_at
         ):
-            raise WorkshopScheduleError(f"Session {position + 1} requires a valid timezone-aware range.")
+            raise WorkshopScheduleError(
+                f"Session {position + 1} requires a valid timezone-aware range.", code="invalid_range", params=number
+            )
         if ends_at - starts_at > timedelta(days=7):
-            raise WorkshopScheduleError(f"Session {position + 1} may not exceed seven days.")
+            raise WorkshopScheduleError(
+                f"Session {position + 1} may not exceed seven days.", code="too_long", params=number
+            )
         values = {}
         for field in ("preparation_minutes", "travel_before_minutes", "travel_after_minutes"):
             try:
                 value = int(item.get(field, 0))
             except (TypeError, ValueError):
-                raise WorkshopScheduleError(f"Session {position + 1}: {field} must be an integer.") from None
+                raise WorkshopScheduleError(
+                    f"Session {position + 1}: {field} must be an integer.",
+                    code="invalid_buffer",
+                    params={**number, "field": field},
+                ) from None
             if not 0 <= value <= 1440:
-                raise WorkshopScheduleError(f"Session {position + 1}: {field} must be between 0 and 1440.")
+                raise WorkshopScheduleError(
+                    f"Session {position + 1}: {field} must be between 0 and 1440.",
+                    code="invalid_buffer",
+                    params={**number, "field": field},
+                )
             values[field] = value
         raw_trainer_ids = item.get("trainer_ids", default_trainer_ids)
         if not isinstance(raw_trainer_ids, list) or not raw_trainer_ids:
-            raise WorkshopScheduleError(f"Session {position + 1} requires at least one trainer.")
+            raise WorkshopScheduleError(
+                f"Session {position + 1} requires at least one trainer.", code="session_no_trainer", params=number
+            )
         try:
             trainer_ids = {UUID(str(value)) for value in raw_trainer_ids}
         except (TypeError, ValueError, AttributeError):
-            raise WorkshopScheduleError(f"Session {position + 1} contains an invalid trainer ID.") from None
+            raise WorkshopScheduleError(
+                f"Session {position + 1} contains an invalid trainer ID.", code="invalid_trainer_id", params=number
+            ) from None
         if not trainer_ids.issubset(active_trainers):
-            raise WorkshopScheduleError(f"Every trainer in session {position + 1} must be an active Workshop assignee.")
+            raise WorkshopScheduleError(
+                f"Every trainer in session {position + 1} must be an active Workshop assignee.",
+                code="trainer_not_assignee",
+                params=number,
+            )
         try:
             session_id = str(UUID(str(item["id"]))) if item.get("id") else None
         except (ValueError, TypeError):
-            raise WorkshopScheduleError("A session ID must be a UUID.") from None
+            raise WorkshopScheduleError(
+                "A session ID must be a UUID.", code="invalid_session_id", params=number
+            ) from None
         parsed_sessions.append(
             {"id": session_id, "starts_at": starts_at, "ends_at": ends_at, "trainer_ids": trainer_ids, **values}
         )
@@ -166,10 +224,10 @@ def replace_workshop_schedule(*, issue, data, actor, request=None):
     withdrawn. A session without `trainer_ids` gets the Workshop's trainers.
     """
     if not issue.type_id or issue.type.system_key != IssueType.SystemKey.WORKSHOP:
-        raise WorkshopScheduleError("Only Workshop work items may be scheduled.")
+        raise WorkshopScheduleError("Only Workshop work items may be scheduled.", code="not_workshop")
     assignees = set(issue.issue_assignee.values_list("assignee_id", flat=True))
     if not assignees:
-        raise WorkshopScheduleError("A Workshop requires at least one trainer.")
+        raise WorkshopScheduleError("A Workshop requires at least one trainer.", code="no_trainer")
     # Whom a session gets when it does not name anybody: the work item's
     # trainer property, which is where the coordinator says who delivers this
     # training. A workshop from before the property falls back to its
@@ -181,7 +239,7 @@ def replace_workshop_schedule(*, issue, data, actor, request=None):
         ).values_list("user_id", flat=True)
     )
     if assignees - active_trainers:
-        raise WorkshopScheduleError("Every Workshop assignee must be an active trainer.")
+        raise WorkshopScheduleError("Every Workshop assignee must be an active trainer.", code="inactive_assignee")
 
     parsed_sessions = _parse_sessions(data, default_trainer_ids=default_trainer_ids, active_trainers=active_trainers)
 
@@ -205,7 +263,7 @@ def replace_workshop_schedule(*, issue, data, actor, request=None):
 
     conflict = _schedule_conflict(issue=issue, parsed_sessions=parsed_sessions, now=timezone.now())
     if conflict:
-        raise WorkshopScheduleError(conflict, status_code=409)
+        raise conflict
 
     # Use the planner's lock order: trainer profiles, then the parent issue.
     list(
@@ -217,8 +275,8 @@ def replace_workshop_schedule(*, issue, data, actor, request=None):
     existing = {str(session.id): session for session in WorkshopSession.objects.filter(schedule__issue=issue)}
     retained = [item["id"] for item in parsed_sessions if item["id"]]
     if len(retained) != len(set(retained)) or any(session_id not in existing for session_id in retained):
-        raise WorkshopScheduleError("Session IDs must be unique and belong to this Workshop.")
-    before = describe_sessions(issue, _current_sessions(issue))
+        raise WorkshopScheduleError("Session IDs must be unique and belong to this Workshop.", code="unknown_session")
+    before = describe_sessions(issue, current_sessions(issue))
 
     first = parsed_sessions[0]
     schedule, _ = WorkshopSchedule.objects.update_or_create(
@@ -273,7 +331,7 @@ def remove_workshop_schedule(*, issue, actor, request=None):
     are -- with no date to count from there is nothing to move them to.
     Returns False when there was no schedule.
     """
-    before = describe_sessions(issue, _current_sessions(issue))
+    before = describe_sessions(issue, current_sessions(issue))
     # Name the sessions while they still exist, because the invitations they
     # sent outlive them and have to be withdrawn.
     departing = list(WorkshopSession.objects.filter(schedule__issue=issue).values_list("id", flat=True))

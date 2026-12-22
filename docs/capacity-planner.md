@@ -213,7 +213,9 @@ Migration `ext.0040` adds `due_date_source`. A subtask created before it cannot 
 its date, so a subtask that has no due date yet is marked `system` (the checklist would have
 filled it in on scheduling, as before) and one that has a date is marked `manual`, which
 leaves every existing date where it is. A checklist date set before the upgrade therefore no
-longer follows its workshop when the workshop moves.
+longer follows its workshop when the workshop moves. The column has a database default
+(`manual`), so the previous release, which does not know it, can still create checklist
+subtasks after a rollback by images alone.
 
 Migrations `ext.0030` and `ext.0031` add the template, item, origin and role tables and
 their audit actions. Existing workshops are unaffected; a workspace with no templates
@@ -366,7 +368,43 @@ and after as text in the workshop's time zone (for example
 above). Saving the same sessions again adds nothing. Subscribers are notified as
 for any other change. The schedule editor and the public API go through the same
 service (`plane.ext.services.workshop_schedule`), so both validate, collide, sync
-to the calendar, move checklist dates and record history the same way.
+to the calendar, move checklist dates and record history the same way. A session
+booked in the planner adds the same entry, with every session before and after
+the booking; replaying a booking adds nothing.
+
+### Schedule refusals
+
+Both schedule routes, the app's and the public API's, answer a refused schedule
+with the same body:
+
+```json
+{ "error": "Session 2 may not exceed seven days.", "code": "too_long", "params": { "session": 2 } }
+```
+
+`error` is the English sentence, unchanged from earlier releases. `code` is stable
+and is what a client should branch on; `params` holds the values the sentence
+names. Session numbers count from 1 in the order the sessions were sent.
+
+| Status | `code`                 | `params`             | `error`                                                              |
+| ------ | ---------------------- | -------------------- | -------------------------------------------------------------------- |
+| 400    | `not_workshop`         | —                    | Only Workshop work items may be scheduled.                           |
+| 400    | `no_trainer`           | —                    | A Workshop requires at least one trainer.                            |
+| 400    | `inactive_assignee`    | —                    | Every Workshop assignee must be an active trainer.                   |
+| 400    | `session_count`        | `max`                | A Workshop requires between 1 and 50 sessions.                       |
+| 400    | `invalid_session`      | `session`            | Session N must be an object.                                         |
+| 400    | `invalid_range`        | `session`            | Session N requires a valid timezone-aware range.                     |
+| 400    | `too_long`             | `session`            | Session N may not exceed seven days.                                 |
+| 400    | `invalid_buffer`       | `session`, `field`   | Session N: FIELD must be an integer. / … must be between 0 and 1440. |
+| 400    | `session_no_trainer`   | `session`            | Session N requires at least one trainer.                             |
+| 400    | `invalid_trainer_id`   | `session`            | Session N contains an invalid trainer ID.                            |
+| 400    | `trainer_not_assignee` | `session`            | Every trainer in session N must be an active Workshop assignee.      |
+| 400    | `invalid_session_id`   | `session`            | A session ID must be a UUID.                                         |
+| 400    | `unknown_session`      | —                    | Session IDs must be unique and belong to this Workshop.              |
+| 409    | `same_trainer_twice`   | `first`, `second`    | Sessions N and M put the same trainer in two places at once.         |
+| 409    | `double_booked`        | `session`, `trainer` | Session N collides with something already booked for NAME.           |
+
+The web schedule editor words these itself from `code`, and falls back to
+matching `error` for a server that sends no code.
 
 ## Workshop rules
 
@@ -385,6 +423,12 @@ assignees change, not on every edit. A trainer who is suspended later leaves
 their Workshops non-compliant, and those can still be renamed, moved between
 states or commented on; the next change of assignees has to settle it. Scheduling
 still requires every assignee to be an active trainer.
+
+Copying a project keeps a Workshop's assignees only where they are members of
+the copy. A copied Workshop left without an active trainer among them would break
+the assignee rule, so it is copied as a Task instead, without the Workshop's own
+property values; its subtasks, dates and remaining assignees stay. The copy job
+counts these as `workshops_retyped`.
 
 An intake submission is the exception until it is accepted. Whoever submits it —
 often a guest — cannot be expected to pick a trainer, so a Workshop in intake
@@ -438,8 +482,9 @@ reads it, sessions with their `calendar_sync` included.
   another workspace's project is refused by project membership (403) before the
   work item is looked up, so neither answer says whether it exists.
 - **400 and 409.** An invalid schedule answers 400 and a collision 409, both as
-  `{"error": "<message>"}` with the editor's messages (see "Workshop rules" and
-  the overlap rules above). Nothing is written when either is returned.
+  `{"error": "<message>", "code": "<code>", "params": {...}}` with the editor's
+  messages and codes (see "Schedule refusals"). Nothing is written when either
+  is returned.
 - **Effects.** A successful PUT or DELETE syncs the calendar, moves the
   checklist's dates, adds the `workshop_schedule` history entry (which notifies
   subscribers) and writes the capacity audit entry, exactly as the editor does.

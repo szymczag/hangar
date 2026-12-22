@@ -144,7 +144,7 @@ class WorkItemWorkshopScheduleAPIEndpoint(BaseAPIView):
         try:
             schedule = replace_workshop_schedule(issue=issue, data=request.data, actor=request.user, request=request)
         except WorkshopScheduleError as exc:
-            return Response({"error": exc.message}, status=exc.status_code)
+            return Response(exc.as_response_body(), status=exc.status_code)
         _audit(
             request,
             workspace_id=issue.workspace_id,
