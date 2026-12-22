@@ -391,12 +391,14 @@ This is the first release candidate for `0.9.10`. `0.9.9` stays the current
 stable release, and the installers and the all-in-one `stable` tag keep
 choosing it unless you name this release.
 
-TODO(stack test): summary of the release-candidate stack test (0.9.9 →
-0.9.10-rc.1 and 0.1.0 → 0.9.10-rc.1 on Compose, Workshop checks, migration
-heads, logs).
+The stack test runs on this published candidate, and its result goes into the
+`0.9.10` notes.
 
-TODO(VT): one line on the Workshop Planner visual coverage (#680), once it
-merges.
+Visual regression tests now cover the Workshop Planner's saved plans, a plan
+holding time, the unsaved-changes dialog when switching plans, the "Delete
+plan" and "Remove all" confirmations, the planner with no trainers and with
+availability failing, the Workshop row in a work item's properties, the
+project's Workshops card, and the planner and the sessions widget on a phone.
 
 Known behaviour of the Workshop Planner in this release:
 
