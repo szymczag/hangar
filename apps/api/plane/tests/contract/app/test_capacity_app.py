@@ -305,7 +305,7 @@ def test_workshop_session_rejects_a_trainer_who_is_not_an_assignee(settings, wor
     )
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert response.data == {"error": "Every trainer in session 1 must be an active Workshop assignee."}
+    assert response.data["error"] == "Every trainer in session 1 must be an active Workshop assignee."
     assert not WorkshopSchedule.objects.filter(issue=issue).exists()
 
 

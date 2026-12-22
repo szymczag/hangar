@@ -180,6 +180,30 @@ const SAVE_ERRORS: Array<[RegExp, string, (match: RegExpExecArray) => Record<str
   [/^(?:Session IDs must be unique and belong to this Workshop|A session ID must be a UUID)\.$/, "stale", () => ({})],
 ];
 
+/** Server codes whose copy is shared with another code; every other known code is its own key. */
+const CODE_KEYS: Record<string, string> = {
+  invalid_trainer_id: "trainer_not_assignee",
+  invalid_session_id: "stale",
+  unknown_session: "stale",
+};
+const KNOWN_KEYS = new Set(SAVE_ERRORS.map(([, key]) => key));
+
+/** The refusal's machine `code` and the values it names, when the server sent one this list knows. */
+const serverCode = (error: unknown): TScheduleError | null => {
+  if (!error || typeof error !== "object") return null;
+  const payload = error as { code?: unknown; params?: unknown };
+  if (typeof payload.code !== "string") return null;
+  const key = CODE_KEYS[payload.code] ?? payload.code;
+  if (!KNOWN_KEYS.has(key)) return null;
+  const params: Record<string, string | number> = {};
+  if (payload.params && typeof payload.params === "object") {
+    for (const [name, value] of Object.entries(payload.params)) {
+      if (typeof value === "string" || typeof value === "number") params[name] = value;
+    }
+  }
+  return { key: `workshop_planner.sessions.save_failed.${key}`, params };
+};
+
 const serverText = (error: unknown): string | null => {
   if (!error || typeof error !== "object") return null;
   const payload = error as { error?: unknown; detail?: unknown };
@@ -192,11 +216,14 @@ const serverText = (error: unknown): string | null => {
  * Why saving a schedule was refused, in words the person can act on.
  *
  * The endpoint answers a double booking with 409 and every other refusal with a
- * 400 naming the session at fault. Those are mapped to translated copy; a
- * message this list does not know is shown as the server wrote it, and no
- * message at all falls back to the generic advice.
+ * 400 naming the session at fault. Those are mapped to translated copy by their
+ * `code`, or by their text from a server that sends none; a message this list
+ * does not know is shown as the server wrote it, and no message at all falls
+ * back to the generic advice.
  */
 export function describeScheduleSaveError(error: unknown): TScheduleError {
+  const coded = serverCode(error);
+  if (coded) return coded;
   const text = serverText(error);
   if (!text) return { key: "workshop_planner.sessions.save_failed.generic" };
   for (const [pattern, key, params] of SAVE_ERRORS) {

@@ -6,6 +6,6 @@
 
 db: 0136_intakeissue_intake_issue_snoozed_till_idx
 
-ext: 0040_checklist_due_date_source
+ext: 0041_checklist_due_date_source_db_default
 
 license: 0025_allow_members_to_invite

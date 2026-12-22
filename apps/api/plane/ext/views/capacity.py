@@ -70,6 +70,9 @@ from plane.ext.services.workshop_properties import ASSIGNABLE_ROLE
 from plane.ext.services.workshop_checklist import backfill_target_dates
 from plane.ext.services.workshop_schedule import (
     WorkshopScheduleError,
+    current_sessions,
+    describe_sessions,
+    record_schedule_change,
     remove_workshop_schedule,
     replace_workshop_schedule,
 )
@@ -1151,7 +1154,7 @@ def _blocks_conflict(
 
 
 def _schedule_conflict(*, issue, parsed_sessions, now):
-    """The first collision in a proposed set of sessions, or None.
+    """The first collision in a proposed set of sessions as a `WorkshopScheduleError`, or None.
 
     Two questions, because they have different blast radii. Sessions in the
     submitted payload are checked against each other, which can only ever refuse
@@ -1173,7 +1176,12 @@ def _schedule_conflict(*, issue, parsed_sessions, now):
             )
             other_end = other["ends_at"] + timedelta(minutes=other["travel_after_minutes"])
             if other_start < end and other_end > start:
-                return f"Sessions {other_position + 1} and {position + 1} put the same trainer in two places at once."
+                return WorkshopScheduleError(
+                    f"Sessions {other_position + 1} and {position + 1} put the same trainer in two places at once.",
+                    status_code=409,
+                    code="same_trainer_twice",
+                    params={"first": other_position + 1, "second": position + 1},
+                )
 
     schedule = WorkshopSchedule.objects.filter(issue=issue).first()
     trainers = {
@@ -1200,7 +1208,12 @@ def _schedule_conflict(*, issue, parsed_sessions, now):
                 now=now,
                 excluding_schedule=schedule,
             ):
-                return f"Session {position + 1} collides with something already booked for {trainer.user.display_name}."
+                return WorkshopScheduleError(
+                    f"Session {position + 1} collides with something already booked for {trainer.user.display_name}.",
+                    status_code=409,
+                    code="double_booked",
+                    params={"session": position + 1, "trainer": trainer.user.display_name},
+                )
     return None
 
 
@@ -1548,6 +1561,7 @@ class WorkshopPlanScheduleEndpoint(BaseAPIView):
 
         # Serialize all appenders on the parent issue, including first-session creation.
         issue = Issue.objects.select_for_update().get(pk=issue.pk)
+        schedule_before = describe_sessions(issue, current_sessions(issue))
         schedule, created = WorkshopSchedule.objects.get_or_create(
             issue=issue,
             defaults={
@@ -1622,6 +1636,8 @@ class WorkshopPlanScheduleEndpoint(BaseAPIView):
         # takes the intent with it rather than leaving an invitation for a
         # session that never existed.
         enqueue(reconcile_session(session, actor=request.user))
+        # The session reaches the work item's history as the schedule editor's do.
+        record_schedule_change(issue, before=schedule_before, actor=request.user, request=request)
 
         hold.status = WorkshopPlanHold.Status.SCHEDULED
         hold.updated_by = request.user
@@ -1691,7 +1707,7 @@ class WorkshopScheduleEndpoint(BaseAPIView):
         try:
             schedule = replace_workshop_schedule(issue=issue, data=request.data, actor=request.user, request=request)
         except WorkshopScheduleError as exc:
-            return Response({"error": exc.message}, status=exc.status_code)
+            return Response(exc.as_response_body(), status=exc.status_code)
         _audit(
             request,
             workspace_id=issue.workspace_id,

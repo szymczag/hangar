@@ -9,6 +9,9 @@ from types import SimpleNamespace
 
 import pytest
 from django.db import connection
+from django.apps import apps as django_apps
+from django.db import models
+from django.db.migrations.state import ProjectState
 
 from plane.bgtasks.issue_activities_task import update_workshop_schedule_activity
 from plane.db.models import Issue, Project, State
@@ -141,6 +144,46 @@ def test_the_migration_marks_only_undated_subtasks_as_the_checklist_s(project):
 
     assert WorkshopChecklistOrigin.objects.get(issue=undated).due_date_source == "system"
     assert WorkshopChecklistOrigin.objects.get(issue=dated).due_date_source == "manual"
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+def test_a_row_written_by_the_previous_release_reads_as_manual(project):
+    """Rolling back to 0.9.9 swaps images only: its code inserts origins
+    without `due_date_source`, so the database must supply the default.
+
+    The column is put back as 0040 left it, with no default, and 0041 is then
+    applied to it, so this checks the migration and not only the model.
+    """
+    task_type, _ = ensure_project_system_types(project)
+    issue = _issue(project, task_type)
+    # The tests build their schema from the models, without migrations, so the
+    # state 0041 starts from is the model's with the field as 0040 declared it.
+    (operation,) = importlib.import_module(
+        "plane.ext.migrations.0041_checklist_due_date_source_db_default"
+    ).Migration.operations
+    before = ProjectState.from_apps(django_apps)
+    model_state = before.models["ext", "workshopchecklistorigin"]
+    model_state.fields["due_date_source"] = models.CharField(
+        max_length=10, choices=WorkshopChecklistOrigin.DueDateSource.choices, default="manual"
+    )
+    after = before.clone()
+    operation.state_forwards("ext", after)
+    with connection.cursor() as cursor:
+        cursor.execute("ALTER TABLE ext_workshop_checklist_origins ALTER COLUMN due_date_source DROP DEFAULT")
+
+    with connection.schema_editor() as editor:
+        operation.database_forwards("ext", editor, before, after)
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO ext_workshop_checklist_origins"
+            " (id, created_at, updated_at, issue_id, workspace_id, offset_days)"
+            " VALUES (gen_random_uuid(), now(), now(), %s, %s, -7)",
+            [issue.id, project.workspace_id],
+        )
+
+    assert WorkshopChecklistOrigin.objects.get(issue=issue).due_date_source == "manual"
 
 
 @pytest.mark.unit

@@ -32,6 +32,7 @@ from plane.db.models import (
     IssueLink,
     IssueRelation,
     IssueSequence,
+    IssueType,
     Label,
     Project,
     ProjectMember,
@@ -39,9 +40,10 @@ from plane.db.models import (
     User,
     WorkspaceMember,
 )
-from plane.ext.models import ProjectCopyJob
+from plane.ext.models import IssueProperty, IssuePropertyValue, ProjectCopyJob, TrainerProfile
 from plane.ext.services import work_item_copy
-from plane.ext.services.issue_types import ensure_project_system_types
+from plane.ext.services.issue_types import ensure_project_system_types, ensure_project_workshop_type
+from plane.ext.services.workshop_properties import workshop_property
 from plane.ext.tasks import MAX_COPY_ATTEMPTS, copy_project_work_items
 from plane.utils.file_asset_upload import UPLOAD_VALIDATION_VERSION
 
@@ -247,6 +249,68 @@ def test_an_assignee_who_is_not_in_the_copy_is_dropped_and_counted(session_clien
     assert assignees == {create_user.id}
     assert job.counts.get("assignees_dropped") == 1
     assert "work_items:assignees-not-in-copy" in job.skipped
+
+
+def _workshop_in(source, name, trainer):
+    workshop_type = ensure_project_workshop_type(source)
+    issue = Issue.objects.create(
+        name=name, project=source, workspace=source.workspace, state=source.default_state, type=workshop_type
+    )
+    IssueAssignee.objects.create(issue=issue, assignee=trainer, project=source, workspace=source.workspace)
+    sales = workshop_property(workshop_type, IssueProperty.SystemKey.SALES)
+    IssuePropertyValue.objects.create(
+        issue=issue, property=sales, project=source, workspace=source.workspace, value_member_id=trainer.id
+    )
+    return issue
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_a_workshop_keeps_its_type_when_its_trainer_is_in_the_copy(session_client, workspace, source, create_user):
+    TrainerProfile.objects.create(workspace=workspace, user=create_user)
+    _workshop_in(source, "Delivered by the copier", create_user)
+
+    copy_id = _duplicate(session_client, workspace, source).data["id"]
+    job = _run_job(copy_id)
+
+    copied = Issue.objects.get(project_id=copy_id, name="Delivered by the copier")
+    assert copied.type.system_key == IssueType.SystemKey.WORKSHOP
+    assert list(copied.issue_assignee.values_list("assignee_id", flat=True)) == [create_user.id]
+    assert IssuePropertyValue.objects.filter(issue=copied).count() == 1
+    assert "workshops_retyped" not in job.counts
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_a_workshop_whose_trainers_are_not_in_the_copy_arrives_as_a_task(
+    session_client, workspace, source, create_user
+):
+    """A Workshop needs an active trainer assigned; the copy never holds one without."""
+    outsider = User.objects.create(email="trainer@corp.example", username=uuid.uuid4().hex)
+    WorkspaceMember.objects.create(workspace=workspace, member=outsider, role=MEMBER)
+    ProjectMember.objects.create(project=source, member=outsider, workspace=workspace, role=MEMBER)
+    TrainerProfile.objects.create(workspace=workspace, user=outsider)
+    # The copier is in the copy, but is not an active trainer.
+    TrainerProfile.objects.create(workspace=workspace, user=create_user, status=TrainerProfile.Status.SUSPENDED)
+    away = _workshop_in(source, "Delivered by an outsider", outsider)
+    IssueAssignee.objects.create(issue=away, assignee=create_user, project=source, workspace=workspace)
+    _workshop_in(source, "Delivered by a suspended trainer", create_user)
+
+    copy_id = _duplicate(session_client, workspace, source).data["id"]
+    job = _run_job(copy_id)
+
+    task_type, _ = ensure_project_system_types(Project.objects.get(pk=copy_id))
+    for name in ("Delivered by an outsider", "Delivered by a suspended trainer"):
+        copied = Issue.objects.get(project_id=copy_id, name=name)
+        assert copied.type_id == task_type.id, name
+        # The Workshop's own properties no longer belong to the item's type.
+        assert not IssuePropertyValue.objects.filter(issue=copied).exists(), name
+        # Whoever is in the copy stays assigned.
+        assert list(copied.issue_assignee.values_list("assignee_id", flat=True)) == [create_user.id], name
+    assert job.counts["workshops_retyped"] == 2
+    assert "work_items:workshops-without-trainer-retyped" in job.skipped
+    # The source is untouched.
+    assert Issue.objects.filter(project=source, type__system_key=IssueType.SystemKey.WORKSHOP).count() == 2
 
 
 @pytest.mark.contract

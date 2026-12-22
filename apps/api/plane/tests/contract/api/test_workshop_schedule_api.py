@@ -366,7 +366,7 @@ class TestValidation:
         response = _token_client(create_user).put(_url(project, issue), body, format="json")
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert response.data == {"error": message}
+        assert response.data["error"] == message
         assert not WorkshopSchedule.objects.filter(issue=issue).exists()
 
     def test_a_trainer_who_is_not_an_assignee_is_refused(self, setup, workspace, create_user):
@@ -379,7 +379,7 @@ class TestValidation:
         )
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert response.data == {"error": "Every trainer in session 1 must be an active Workshop assignee."}
+        assert response.data["error"] == "Every trainer in session 1 must be an active Workshop assignee."
 
     def test_a_session_on_top_of_another_workshop_is_a_conflict(self, setup, create_user):
         project, issue = setup

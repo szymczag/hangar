@@ -48,6 +48,7 @@ from plane.db.models import (
     IssueLink,
     IssueRelation,
     IssueSequence,
+    IssueType,
     ModuleIssue,
     ProjectMember,
 )
@@ -439,6 +440,46 @@ def copy_property_values(*, source_project_id, target_project, ids, tally: CopyT
 
 
 @transaction.atomic
+def retype_workshops_without_trainer(*, target_project, ids, tally: CopyTally) -> None:
+    """A copied Workshop with no active trainer assigned becomes a Task.
+
+    A Workshop needs an assignee who is an active trainer
+    (`validate_workshop_rules`). Assignees are kept only where they are members
+    of the copy, so a Workshop whose trainers are not can arrive without one.
+    Rather than hold a Workshop nobody may deliver, the copy keeps the item as a
+    Task, and drops the values of the Workshop's own properties, which no
+    longer belong to its type. Its subtasks, dates and assignees stay.
+    """
+    from plane.ext.models import TrainerProfile
+    from plane.ext.services.issue_types import ensure_project_system_types
+
+    copied = list(ids.values())
+    workshops = list(
+        Issue.objects.filter(id__in=copied, type__system_key=IssueType.SystemKey.WORKSHOP).values_list("id", flat=True)
+    )
+    if not workshops:
+        return
+    trainers = set(
+        TrainerProfile.objects.filter(
+            workspace_id=target_project.workspace_id, status=TrainerProfile.Status.ACTIVE
+        ).values_list("user_id", flat=True)
+    )
+    staffed = set(
+        IssueAssignee.objects.filter(issue_id__in=workshops, assignee_id__in=trainers).values_list(
+            "issue_id", flat=True
+        )
+    )
+    unstaffed = [issue_id for issue_id in workshops if issue_id not in staffed]
+    if not unstaffed:
+        return
+    task_type, _ = ensure_project_system_types(target_project)
+    Issue.objects.filter(id__in=unstaffed).update(type=task_type, updated_at=timezone.now())
+    IssuePropertyValue.objects.filter(issue_id__in=unstaffed).exclude(property__issue_type=task_type).delete()
+    tally.add("workshops_retyped", len(unstaffed))
+    tally.note("work_items:workshops-without-trainer-retyped")
+
+
+@transaction.atomic
 def copy_relations(*, source_project_id, target_project, ids, tally: CopyTally) -> None:
     """Relations, but only where both ends were copied.
 
@@ -581,6 +622,7 @@ def copy_work_items(job) -> CopyTally:
     job.stage = ProjectCopyJob.Stage.PROPERTIES
     job.save(update_fields=["stage", "updated_at"])
     copy_property_values(source_project_id=job.source_project_id, target_project=target, ids=ids, tally=tally)
+    retype_workshops_without_trainer(target_project=target, ids=ids, tally=tally)
 
     job.stage = ProjectCopyJob.Stage.RELATIONS
     job.save(update_fields=["stage", "updated_at"])
