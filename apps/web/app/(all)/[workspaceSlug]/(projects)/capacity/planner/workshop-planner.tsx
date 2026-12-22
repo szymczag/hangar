@@ -12,6 +12,7 @@ import useSWRInfinite from "swr/infinite";
 import { PlanToolbar } from "./plan-toolbar";
 import { CreateWorkshop } from "./create-workshop";
 import { Button } from "@makeplane/propel/components/button";
+import { Checkbox } from "@makeplane/propel/components/checkbox";
 import {
   Dialog,
   DialogActions,
@@ -24,6 +25,7 @@ import {
   DialogTitle,
 } from "@makeplane/propel/components/dialog";
 import { Icon } from "@makeplane/propel/components/icon";
+import { InputField } from "@makeplane/propel/components/input-field";
 import { CalendarOutline, ClockOutline, MembersOutline, SearchOutline, ShieldOutline } from "@makeplane/propel/icons";
 import { ConfirmDialog } from "@plane/blocks/dialog";
 import { setToast } from "@plane/blocks/toast";
@@ -89,24 +91,19 @@ function NumberField({
   max?: number;
 }) {
   return (
-    <label className="text-body-xs-medium text-secondary">
-      {label}
-      <div className="relative mt-1">
-        <input
-          type="number"
-          min={min}
-          max={max}
-          step={15}
-          value={value}
-          disabled={disabled}
-          onChange={(event) => onChange(Math.max(0, Number(event.target.value)))}
-          className="h-9 w-full rounded-md border border-subtle bg-surface-1 px-3 pr-11 text-body-sm-regular text-primary disabled:cursor-not-allowed disabled:opacity-60"
-        />
-        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-11 text-placeholder">
-          min
-        </span>
-      </div>
-    </label>
+    <InputField
+      size="md"
+      orientation="vertical"
+      label={label}
+      type="number"
+      min={min}
+      max={max}
+      step={15}
+      value={value}
+      disabled={disabled}
+      onChange={(event) => onChange(Math.max(0, Number(event.target.value)))}
+      endIcon={<span className="text-11 text-placeholder">min</span>}
+    />
   );
 }
 
@@ -562,6 +559,14 @@ export function WorkshopPlanner({
     setSwitchTarget(null);
   };
 
+  // The same two buttons repeat on every slot card, so each is named for its slot.
+  const slotNames = (candidate: TWorkshopCandidate) => ({
+    trainer: candidate.trainerName,
+    day: dayLabel(candidate.workshopStartsAt, undefined, timeZone),
+    start: timeLabel(candidate.workshopStartsAt, undefined, timeZone),
+    end: timeLabel(candidate.workshopEndsAt, undefined, timeZone),
+  });
+
   return (
     <section className="overflow-hidden rounded-xl border border-subtle bg-surface-1">
       <PlanToolbar
@@ -719,17 +724,16 @@ export function WorkshopPlanner({
               if (next && (!title.trim() || title === issue?.name)) setTitle(next.name);
             }}
           />
-          <label className="block text-body-xs-medium text-secondary">
-            Plan name (optional)
-            <input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="e.g. NetSec workshop"
-              maxLength={255}
-              disabled={busy}
-              className="mt-1 h-9 w-full rounded-md border border-subtle bg-surface-1 px-3 text-body-sm-regular text-primary disabled:cursor-not-allowed disabled:opacity-60"
-            />
-          </label>
+          <InputField
+            size="md"
+            orientation="vertical"
+            label="Plan name (optional)"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="e.g. NetSec workshop"
+            maxLength={255}
+            disabled={busy}
+          />
           <div className="grid grid-cols-2 gap-3">
             <NumberField
               label="Workshop duration"
@@ -764,7 +768,7 @@ export function WorkshopPlanner({
             aria-live="polite"
           >
             <p className="text-body-xs-medium text-secondary">One continuous booking</p>
-            <p className="text-xl mt-1 font-semibold text-primary tabular-nums">
+            <p className="mt-1 text-h4-semibold text-primary tabular-nums">
               {formatMinutes(availability.requiredMinutes)}
             </p>
             <p className="mt-1 text-body-xs-regular text-secondary">
@@ -813,25 +817,27 @@ export function WorkshopPlanner({
             </legend>
             <div className="mt-2 space-y-1.5">
               {trainers.map((trainer) => (
-                <label
+                <div
                   key={trainer.trainer_id}
-                  className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-body-xs-regular ${
-                    isHeld ? "opacity-60" : "cursor-pointer hover:bg-surface-2"
+                  className={`flex items-center gap-2 rounded-md pr-2 text-body-xs-regular ${
+                    isHeld ? "opacity-60" : "hover:bg-surface-2"
                   }`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={selectedTrainerIds.has(trainer.trainer_id)}
-                    disabled={formLocked}
-                    onChange={() =>
-                      setTrainerIds((current) =>
-                        current.includes(trainer.trainer_id)
-                          ? current.filter((id) => id !== trainer.trainer_id)
-                          : [...current, trainer.trainer_id]
-                      )
-                    }
-                  />
-                  <span className="min-w-0 flex-1 truncate text-primary">{trainer.display_name}</span>
+                  <div className="min-w-0 flex-1 truncate">
+                    <Checkbox
+                      label={trainer.display_name}
+                      stretch="full"
+                      checked={selectedTrainerIds.has(trainer.trainer_id)}
+                      disabled={formLocked}
+                      onCheckedChange={() =>
+                        setTrainerIds((current) =>
+                          current.includes(trainer.trainer_id)
+                            ? current.filter((id) => id !== trainer.trainer_id)
+                            : [...current, trainer.trainer_id]
+                        )
+                      }
+                    />
+                  </div>
                   {canOfferTrainer(trainer) ? (
                     <span className="text-11 text-placeholder">{trainer.timezone}</span>
                   ) : (
@@ -841,23 +847,19 @@ export function WorkshopPlanner({
                   )}
                   <button
                     type="button"
+                    aria-label={t("workshop_planner.trainers.when", { name: trainer.display_name })}
                     title={
                       canOfferTrainer(trainer)
                         ? `Find the first time ${trainer.display_name} could do this`
                         : `${trainer.display_name} has no calendar Hangar can read, so there is no time to find`
                     }
                     disabled={busy || isHeld || !validPlan || search.state === "running" || !canOfferTrainer(trainer)}
-                    onClick={(event) => {
-                      // The row is a label, so a click here would otherwise toggle
-                      // the checkbox it wraps.
-                      event.preventDefault();
-                      void findNext(trainer.trainer_id);
-                    }}
+                    onClick={() => void findNext(trainer.trainer_id)}
                     className="shrink-0 rounded px-1.5 py-0.5 text-11 text-accent-primary hover:bg-surface-2 disabled:opacity-50"
                   >
                     When?
                   </button>
-                </label>
+                </div>
               ))}
             </div>
           </fieldset>
@@ -1066,6 +1068,7 @@ export function WorkshopPlanner({
                                 size="sm"
                                 stretch="full"
                                 label="Reserve for 72 hours"
+                                aria-label={t("workshop_planner.slots.reserve", slotNames(candidate))}
                                 icon={<Icon icon={ShieldOutline} />}
                                 disabled={!validPlan || busy}
                                 onClick={() => holdCandidate(candidate)}
@@ -1075,6 +1078,7 @@ export function WorkshopPlanner({
                                 size="sm"
                                 stretch="full"
                                 label="Schedule workshop"
+                                aria-label={t("workshop_planner.slots.schedule", slotNames(candidate))}
                                 disabled={!validPlan || busy}
                                 onClick={() => setScheduleTarget({ candidate })}
                               />

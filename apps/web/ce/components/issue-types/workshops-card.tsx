@@ -84,10 +84,10 @@ export function WorkshopsCard({
   return (
     <div className="flex items-center justify-between gap-4 rounded-lg border border-subtle p-4">
       <div>
-        <p className="text-14 font-medium">Workshops {data.enabled ? "are enabled" : "are not enabled"}</p>
-        <p className="text-13 text-tertiary">{workshopsDescription(data)}</p>
+        <p className="text-body-sm-medium">Workshops {data.enabled ? "are enabled" : "are not enabled"}</p>
+        <p className="text-body-xs-regular text-tertiary">{workshopsDescription(data)}</p>
         {!isAdmin ? (
-          <p className="mt-1 text-13 text-tertiary">{t("workshop_planner.workshops_card.admin_only")}</p>
+          <p className="mt-1 text-body-xs-regular text-tertiary">{t("workshop_planner.workshops_card.admin_only")}</p>
         ) : null}
       </div>
       {isAdmin &&

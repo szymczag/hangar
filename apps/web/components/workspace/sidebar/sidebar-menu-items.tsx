@@ -6,16 +6,8 @@
 
 import React, { useMemo } from "react";
 import { observer } from "mobx-react";
-import { useParams } from "next/navigation";
 import { Collapsible } from "@makeplane/propel/components/collapsible";
-import {
-  AnalyticsOutline,
-  CalendarLayoutOutline,
-  ClockOutline,
-  ImportsOutline,
-  MembersOutline,
-  MoreHorizontalOutline,
-} from "@makeplane/propel/icons";
+import { MoreHorizontalOutline } from "@makeplane/propel/icons";
 // plane imports
 import {
   WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS,
@@ -24,7 +16,6 @@ import {
   WORKSPACE_SIDEBAR_STATIC_PINNED_NAVIGATION_ITEMS_LINKS,
 } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
-import { EUserWorkspaceRoles } from "@plane/types";
 // components
 import { ListItem, ListItemLabel } from "@makeplane/propel/components/list";
 import { ListItemButton } from "@makeplane/propel/elements/list";
@@ -36,12 +27,11 @@ import {
   usePersonalNavigationPreferences,
   useWorkspaceNavigationPreferences,
 } from "@/hooks/use-navigation-preferences";
+import { CAPACITY_SIDEBAR_ITEMS, CAPACITY_SIDEBAR_KEYS } from "./capacity-navigation";
 import { SidebarItemBase } from "./sidebar-item";
-import { SidebarWorkspaceMenuItem } from "./workspace-menu-item";
 
 export const SidebarMenuItems = observer(function SidebarMenuItems() {
   // routers
-  const { workspaceSlug } = useParams();
   const { config } = useInstance();
   const { setValue: toggleWorkspaceMenu, storedValue: isWorkspaceMenuOpen } = useLocalStorage<boolean>(
     "is_workspace_menu_open",
@@ -106,51 +96,6 @@ export const SidebarMenuItems = observer(function SidebarMenuItems() {
     [workspacePreferences]
   );
 
-  const capacityNavigationItems = [
-    {
-      key: "capacity-personal",
-      label: "My capacity",
-      labelTranslationKey: "",
-      href: `/${workspaceSlug}/capacity/`,
-      access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER],
-      Icon: ClockOutline,
-    },
-    {
-      key: "capacity-team",
-      label: "Team capacity",
-      labelTranslationKey: "",
-      href: `/${workspaceSlug}/capacity/team/`,
-      access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER],
-      Icon: MembersOutline,
-    },
-    {
-      key: "capacity-planner",
-      label: "Workshop planner",
-      labelTranslationKey: "",
-      href: `/${workspaceSlug}/capacity/planner/`,
-      access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER],
-      Icon: CalendarLayoutOutline,
-    },
-    {
-      key: "capacity-reports",
-      label: "Training report",
-      labelTranslationKey: "",
-      href: `/${workspaceSlug}/capacity/reports/`,
-      access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER],
-      Icon: AnalyticsOutline,
-    },
-    {
-      // Administrator-only: the listing carries calendar titles, which the rest
-      // of the product deliberately does not show.
-      key: "capacity-imports",
-      label: "Import from calendar",
-      labelTranslationKey: "",
-      href: `/${workspaceSlug}/capacity/imports/`,
-      access: [EUserWorkspaceRoles.ADMIN],
-      Icon: ImportsOutline,
-    },
-  ];
-
   return (
     <>
       <div className="flex w-full flex-col gap-px">
@@ -175,7 +120,9 @@ export const SidebarMenuItems = observer(function SidebarMenuItems() {
             <SidebarItemBase key={`dynamic_${_index}`} item={item} />
           ))}
           {config?.is_google_calendar_capacity_enabled === true &&
-            capacityNavigationItems.map((item) => <SidebarWorkspaceMenuItem key={item.key} item={item} />)}
+            CAPACITY_SIDEBAR_ITEMS.map((item) => (
+              <SidebarItemBase key={item.key} item={item} additionalStaticItems={CAPACITY_SIDEBAR_KEYS} />
+            ))}
           <ListItem density="comfortable">
             <ListItemButton
               type="button"

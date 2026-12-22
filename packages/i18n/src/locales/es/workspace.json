@@ -888,6 +888,23 @@
       "admin_only": "Solo los administradores del proyecto pueden activar o desactivar los talleres."
     },
     "open_work_item": "Abrir {identifier}",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "sidebar": {
+      "my_capacity": "Mi capacidad",
+      "team_capacity": "Capacidad del equipo",
+      "planner": "Planificador de talleres",
+      "reports": "Informe de formación",
+      "imports": "Importar desde el calendario"
+    },
+    "command_palette": {
+      "open_planner": "Ir al planificador de talleres"
+    },
+    "trainers": {
+      "when": "¿Cuándo? Buscar el primer horario en que {name} podría impartirlo"
+    },
+    "slots": {
+      "reserve": "Reservar durante 72 horas: {trainer}, {day}, {start} – {end}",
+      "schedule": "Programar taller: {trainer}, {day}, {start} – {end}"
+    }
   }
 }

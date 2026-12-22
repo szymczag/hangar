@@ -53,7 +53,7 @@ export function PlanToolbar({
     <header className="space-y-4 border-b border-subtle p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-primary">Workshop planner</h2>
+          <h2 className="text-h5-semibold text-primary">Workshop planner</h2>
           <p className="mt-1 text-body-xs-regular text-secondary">Find a trainer and reserve or schedule a workshop.</p>
         </div>
         <div className="flex flex-wrap gap-2">

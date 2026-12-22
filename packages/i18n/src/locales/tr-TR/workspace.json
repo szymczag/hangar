@@ -888,6 +888,23 @@
       "admin_only": "Atölyeleri yalnızca proje yöneticileri açıp kapatabilir."
     },
     "open_work_item": "{identifier} öğesini aç",
-    "retry": "Tekrar dene"
+    "retry": "Tekrar dene",
+    "sidebar": {
+      "my_capacity": "Kapasitem",
+      "team_capacity": "Ekip kapasitesi",
+      "planner": "Atölye planlayıcısı",
+      "reports": "Eğitim raporu",
+      "imports": "Takvimden içe aktar"
+    },
+    "command_palette": {
+      "open_planner": "Atölye planlayıcısına git"
+    },
+    "trainers": {
+      "when": "Ne zaman? {name} adlı kişinin bunu yürütebileceği ilk zamanı bul"
+    },
+    "slots": {
+      "reserve": "72 saatliğine ayır: {trainer}, {day}, {start} – {end}",
+      "schedule": "Atölyeyi planla: {trainer}, {day}, {start} – {end}"
+    }
   }
 }

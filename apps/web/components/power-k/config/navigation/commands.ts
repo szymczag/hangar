@@ -8,6 +8,7 @@ import {
   ActivityOutline,
   ArchiveOutline,
   BarOutline,
+  CalendarLayoutOutline,
   CyclesOutline,
   DocumentationOutline,
   EditOutline,
@@ -27,6 +28,7 @@ import { EUserProjectRoles, EUserWorkspaceRoles } from "@plane/types";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
 import { handlePowerKNavigate } from "@/components/power-k/utils/navigation";
 // hooks
+import { useInstance } from "@/hooks/store/use-instance";
 import { useProject } from "@/hooks/store/use-project";
 import { useUser } from "@/hooks/store/user";
 
@@ -43,6 +45,7 @@ export type TPowerKNavigationCommandKeys =
   | "nav_created_workspace_work_items"
   | "nav_subscribed_workspace_work_items"
   | "nav_workspace_analytics"
+  | "nav_workshop_planner"
   | "nav_workspace_drafts"
   | "nav_workspace_archives"
   | "open_workspace_setting"
@@ -74,6 +77,7 @@ export const usePowerKNavigationCommandsRecord = (): Record<TPowerKNavigationCom
     permission: { allowPermissions },
   } = useUser();
   const { getPartialProjectById } = useProject();
+  const { config } = useInstance();
   // derived values
   const hasWorkspaceMemberLevelPermissions = (ctx: TPowerKContext) =>
     allowPermissions(
@@ -238,6 +242,24 @@ export const usePowerKNavigationCommandsRecord = (): Record<TPowerKNavigationCom
       action: (ctx) => handlePowerKNavigate(ctx, [ctx.params.workspaceSlug?.toString(), "analytics", "overview"]),
       isEnabled: (ctx) => baseWorkspaceConditions(ctx) && hasWorkspaceMemberLevelPermissions(ctx),
       isVisible: (ctx) => baseWorkspaceConditions(ctx) && hasWorkspaceMemberLevelPermissions(ctx),
+      closeOnSelect: true,
+    },
+    nav_workshop_planner: {
+      id: "nav_workshop_planner",
+      type: "action",
+      group: "navigation",
+      i18n_title: "workshop_planner.command_palette.open_planner",
+      icon: CalendarLayoutOutline,
+      action: (ctx) => handlePowerKNavigate(ctx, [ctx.params.workspaceSlug?.toString(), "capacity", "planner"]),
+      // The same gate as the sidebar link: capacity on, and a role that can plan.
+      isEnabled: (ctx) =>
+        baseWorkspaceConditions(ctx) &&
+        config?.is_google_calendar_capacity_enabled === true &&
+        hasWorkspaceMemberLevelPermissions(ctx),
+      isVisible: (ctx) =>
+        baseWorkspaceConditions(ctx) &&
+        config?.is_google_calendar_capacity_enabled === true &&
+        hasWorkspaceMemberLevelPermissions(ctx),
       closeOnSelect: true,
     },
     nav_workspace_drafts: {

@@ -888,6 +888,23 @@
       "admin_only": "Chỉ quản trị viên dự án mới có thể bật hoặc tắt workshop."
     },
     "open_work_item": "Mở {identifier}",
-    "retry": "Thử lại"
+    "retry": "Thử lại",
+    "sidebar": {
+      "my_capacity": "Quỹ thời gian của tôi",
+      "team_capacity": "Quỹ thời gian của nhóm",
+      "planner": "Trình lập kế hoạch workshop",
+      "reports": "Báo cáo đào tạo",
+      "imports": "Nhập từ lịch"
+    },
+    "command_palette": {
+      "open_planner": "Đi tới trình lập kế hoạch workshop"
+    },
+    "trainers": {
+      "when": "Khi nào? Tìm thời điểm sớm nhất {name} có thể đảm nhận"
+    },
+    "slots": {
+      "reserve": "Giữ chỗ trong 72 giờ: {trainer}, {day}, {start} – {end}",
+      "schedule": "Lên lịch workshop: {trainer}, {day}, {start} – {end}"
+    }
   }
 }

@@ -5,7 +5,7 @@
  * See the LICENSE file for details.
  */
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyChosenChecklist, CreateWorkshop, DEFAULT_CHECKLIST, NO_CHECKLIST } from "./create-workshop";
 
@@ -62,7 +62,23 @@ const templates = [
   { id: "t-other", name: "Short", is_default: false, items: [] },
 ];
 
-const chooseProject = () => fireEvent.change(screen.getByLabelText("Workshop project"), { target: { value: "p1" } });
+// While a list is open the page behind it is inert, so triggers are looked up hidden too.
+const field = (name: string) => screen.getByRole("combobox", { name, hidden: true });
+/** A whole pointer press: with a value already chosen, the list acts on the press, not on a bare click. */
+const press = (element: HTMLElement) => {
+  fireEvent.pointerMove(element);
+  fireEvent.pointerDown(element);
+  fireEvent.mouseDown(element);
+  fireEvent.pointerUp(element);
+  fireEvent.mouseUp(element);
+  fireEvent.click(element);
+};
+const choose = async (name: string, option: string) => {
+  fireEvent.click(field(name));
+  press(await screen.findByRole("option", { name: option }));
+  await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+};
+const chooseProject = () => choose("Create a new workshop in", "Training");
 
 beforeEach(() => {
   state.types = { data: [{ id: "type", system_key: "workshop" }] };
@@ -115,15 +131,17 @@ describe("create workshop", () => {
         onCreated={onCreated}
       />
     );
-    const select = screen.getByLabelText("workshop_planner.create.checklist") as HTMLSelectElement;
-    expect(select.value).toBe(DEFAULT_CHECKLIST);
-    expect([...select.options].map((option) => option.textContent)).toEqual([
+    const checklist = "workshop_planner.create.checklist";
+    expect(field(checklist).textContent).toContain('workshop_planner.create.checklist_default {"name":"Standard"}');
+    fireEvent.click(field(checklist));
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
       'workshop_planner.create.checklist_default {"name":"Standard"}',
       "Short",
     ]);
-    fireEvent.change(select, { target: { value: "t-other" } });
+    press(screen.getByRole("option", { name: "Short" }));
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
 
-    chooseProject();
+    await chooseProject();
     fireEvent.click(screen.getByRole("button", { name: "Create workshop" }));
     await act(async () => {
       await state.modalSubmit?.({ id: "i1", name: "NetSec", sequence_id: 14 });
@@ -137,10 +155,9 @@ describe("create workshop", () => {
     render(
       <CreateWorkshop workspaceSlug="acme" title="" trainerIds={["trainer-1"]} disabled={false} onCreated={vi.fn()} />
     );
-    const select = screen.getByLabelText("workshop_planner.create.checklist") as HTMLSelectElement;
-    expect(select.value).toBe(NO_CHECKLIST);
+    expect(field("workshop_planner.create.checklist").textContent).toContain("workshop_planner.create.checklist_none");
 
-    chooseProject();
+    await chooseProject();
     fireEvent.click(screen.getByRole("button", { name: "Create workshop" }));
     await act(async () => {
       await state.modalSubmit?.({ id: "i1", name: "NetSec", sequence_id: 14 });
@@ -153,22 +170,22 @@ describe("create workshop", () => {
     render(
       <CreateWorkshop workspaceSlug="acme" title="" trainerIds={["trainer-1"]} disabled={false} onCreated={vi.fn()} />
     );
-    expect(screen.queryByLabelText("workshop_planner.create.checklist")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "workshop_planner.create.checklist" })).toBeNull();
   });
 
-  it("retries loading the project's types from a button", () => {
+  it("retries loading the project's types from a button", async () => {
     state.types = { error: new Error("boom") };
     render(
       <CreateWorkshop workspaceSlug="acme" title="" trainerIds={["trainer-1"]} disabled={false} onCreated={vi.fn()} />
     );
-    chooseProject();
+    await chooseProject();
     expect(screen.getByRole("alert").textContent).toContain("workshop_planner.create.types_failed");
     expect(screen.queryByText(/Choose the project again/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "workshop_planner.retry" }));
     expect(state.mutateTypes).toHaveBeenCalled();
   });
 
-  it("assigns the new Workshop to the trainer of the chosen time", () => {
+  it("assigns the new Workshop to the trainer of the chosen time", async () => {
     render(
       <CreateWorkshop
         workspaceSlug="acme"
@@ -178,7 +195,7 @@ describe("create workshop", () => {
         onCreated={vi.fn()}
       />
     );
-    chooseProject();
+    await chooseProject();
     fireEvent.click(screen.getByRole("button", { name: "Create workshop" }));
     expect(state.modalData).toMatchObject({
       name: "NetSec",
@@ -188,20 +205,20 @@ describe("create workshop", () => {
     });
   });
 
-  it("says a trainer is needed instead of opening a form the server would refuse", () => {
+  it("says a trainer is needed instead of opening a form the server would refuse", async () => {
     render(<CreateWorkshop workspaceSlug="acme" title="NetSec" trainerIds={[]} disabled={false} onCreated={vi.fn()} />);
-    chooseProject();
+    await chooseProject();
     expect((screen.getByRole("button", { name: "Create workshop" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("workshop_planner.create.needs_trainer")).toBeTruthy();
     expect(state.modalData).toBeNull();
   });
 
-  it("explains a project without Workshops", () => {
+  it("explains a project without Workshops", async () => {
     state.types = { data: [{ id: "task", system_key: "task" }] };
     render(
       <CreateWorkshop workspaceSlug="acme" title="" trainerIds={["trainer-1"]} disabled={false} onCreated={vi.fn()} />
     );
-    chooseProject();
+    await chooseProject();
     expect(screen.getByText(/This project does not offer Workshops/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Create workshop" }) as HTMLButtonElement).disabled).toBe(true);
   });

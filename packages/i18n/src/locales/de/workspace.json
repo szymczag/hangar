@@ -888,6 +888,23 @@
       "admin_only": "Nur Projektadministratoren können Workshops aktivieren oder deaktivieren."
     },
     "open_work_item": "{identifier} öffnen",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "sidebar": {
+      "my_capacity": "Meine Kapazität",
+      "team_capacity": "Teamkapazität",
+      "planner": "Workshop-Planer",
+      "reports": "Schulungsbericht",
+      "imports": "Aus Kalender importieren"
+    },
+    "command_palette": {
+      "open_planner": "Zum Workshop-Planer wechseln"
+    },
+    "trainers": {
+      "when": "Wann? Den ersten Termin finden, an dem {name} dies übernehmen kann"
+    },
+    "slots": {
+      "reserve": "Für 72 Stunden reservieren: {trainer}, {day}, {start} – {end}",
+      "schedule": "Workshop planen: {trainer}, {day}, {start} – {end}"
+    }
   }
 }

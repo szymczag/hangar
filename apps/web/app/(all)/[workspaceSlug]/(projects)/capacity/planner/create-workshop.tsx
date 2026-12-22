@@ -1,10 +1,11 @@
 // Copyright (c) 2026-present Maciej Szymczak and contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { observer } from "mobx-react";
 import useSWR from "swr";
 import { Button } from "@makeplane/propel/components/button";
+import { SelectField } from "@makeplane/propel/components/select-field";
 import { setToast } from "@plane/blocks/toast";
 import { useTranslation } from "@plane/i18n";
 import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
@@ -64,32 +65,32 @@ function ChecklistChoice({
 }) {
   const { t } = useTranslation();
   const defaultTemplate = templates.find((template) => template.is_default);
+  // Memoized because the select keeps its options in an effect's dependencies.
+  const options = useMemo(
+    () => [
+      defaultTemplate
+        ? {
+            value: DEFAULT_CHECKLIST,
+            label: t("workshop_planner.create.checklist_default", { name: defaultTemplate.name }),
+          }
+        : { value: NO_CHECKLIST, label: t("workshop_planner.create.checklist_none") },
+      ...templates
+        .filter((template) => !template.is_default)
+        .map((template) => ({ value: template.id, label: template.name })),
+    ],
+    [defaultTemplate, templates, t]
+  );
   return (
-    <label className="block text-body-xs-medium">
-      {t("workshop_planner.create.checklist")}
-      <select
-        aria-label={t("workshop_planner.create.checklist")}
-        disabled={disabled}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="mt-1 h-9 w-full rounded border border-subtle bg-surface-1 px-2"
-      >
-        {defaultTemplate ? (
-          <option value={DEFAULT_CHECKLIST}>
-            {t("workshop_planner.create.checklist_default", { name: defaultTemplate.name })}
-          </option>
-        ) : (
-          <option value={NO_CHECKLIST}>{t("workshop_planner.create.checklist_none")}</option>
-        )}
-        {templates
-          .filter((template) => !template.is_default)
-          .map((template) => (
-            <option key={template.id} value={template.id}>
-              {template.name}
-            </option>
-          ))}
-      </select>
-    </label>
+    <SelectField<string>
+      label={t("workshop_planner.create.checklist")}
+      size="md"
+      options={options}
+      value={value}
+      disabled={disabled}
+      onValueChange={(next) => {
+        if (next !== null) onChange(next);
+      }}
+    />
   );
 }
 
@@ -174,25 +175,21 @@ export const CreateWorkshop = observer(function CreateWorkshop({
   const hasDefault = templates.some((template) => template.is_default);
   const chosenTemplate = templateChoice ?? (templatePage && !hasDefault ? NO_CHECKLIST : DEFAULT_CHECKLIST);
   const workshop = types?.find((type) => type.system_key === "workshop");
+  const projectOptions = useMemo(
+    () => joinedProjectIds.map((id) => ({ value: id, label: getProjectById(id)?.name ?? id })),
+    [joinedProjectIds, getProjectById]
+  );
   return (
     <div className="space-y-2">
-      <label className="block text-body-xs-medium">
-        Create a new workshop in
-        <select
-          aria-label="Workshop project"
-          disabled={disabled}
-          value={projectId}
-          onChange={(event) => setProjectId(event.target.value)}
-          className="mt-1 h-9 w-full rounded border border-subtle bg-surface-1 px-2"
-        >
-          <option value="">Choose a project</option>
-          {joinedProjectIds.map((id) => (
-            <option key={id} value={id}>
-              {getProjectById(id)?.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SelectField<string>
+        label="Create a new workshop in"
+        size="md"
+        placeholder="Choose a project"
+        options={projectOptions}
+        value={projectId || null}
+        disabled={disabled}
+        onValueChange={(next) => setProjectId(next ?? "")}
+      />
       {templates.length > 0 && (
         <ChecklistChoice
           templates={templates}

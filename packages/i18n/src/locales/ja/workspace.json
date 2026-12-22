@@ -888,6 +888,23 @@
       "admin_only": "ワークショップのオン・オフを切り替えられるのはプロジェクト管理者のみです。"
     },
     "open_work_item": "{identifier} を開く",
-    "retry": "再試行"
+    "retry": "再試行",
+    "sidebar": {
+      "my_capacity": "自分の対応可能時間",
+      "team_capacity": "チームの対応可能時間",
+      "planner": "ワークショッププランナー",
+      "reports": "トレーニングレポート",
+      "imports": "カレンダーからインポート"
+    },
+    "command_palette": {
+      "open_planner": "ワークショッププランナーに移動"
+    },
+    "trainers": {
+      "when": "いつ？{name} が担当できる最初の時間を探す"
+    },
+    "slots": {
+      "reserve": "72 時間仮押さえ：{trainer}、{day}、{start}–{end}",
+      "schedule": "ワークショップを予定：{trainer}、{day}、{start}–{end}"
+    }
   }
 }

@@ -888,6 +888,23 @@
       "admin_only": "프로젝트 관리자만 워크숍을 켜거나 끌 수 있습니다."
     },
     "open_work_item": "{identifier} 열기",
-    "retry": "다시 시도"
+    "retry": "다시 시도",
+    "sidebar": {
+      "my_capacity": "내 가용 시간",
+      "team_capacity": "팀 가용 시간",
+      "planner": "워크숍 플래너",
+      "reports": "교육 보고서",
+      "imports": "캘린더에서 가져오기"
+    },
+    "command_palette": {
+      "open_planner": "워크숍 플래너로 이동"
+    },
+    "trainers": {
+      "when": "언제? {name} 님이 진행할 수 있는 가장 빠른 시간 찾기"
+    },
+    "slots": {
+      "reserve": "72시간 동안 예약: {trainer}, {day}, {start} – {end}",
+      "schedule": "워크숍 일정 잡기: {trainer}, {day}, {start} – {end}"
+    }
   }
 }

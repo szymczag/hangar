@@ -888,6 +888,23 @@
       "admin_only": "Seuls les administrateurs du projet peuvent activer ou désactiver les ateliers."
     },
     "open_work_item": "Ouvrir {identifier}",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "sidebar": {
+      "my_capacity": "Ma capacité",
+      "team_capacity": "Capacité de l’équipe",
+      "planner": "Planificateur d’ateliers",
+      "reports": "Rapport de formation",
+      "imports": "Importer depuis le calendrier"
+    },
+    "command_palette": {
+      "open_planner": "Aller au planificateur d’ateliers"
+    },
+    "trainers": {
+      "when": "Quand ? Trouver le premier créneau où {name} pourrait l’animer"
+    },
+    "slots": {
+      "reserve": "Réserver pour 72 heures : {trainer}, {day}, {start} – {end}",
+      "schedule": "Planifier l’atelier : {trainer}, {day}, {start} – {end}"
+    }
   }
 }

@@ -888,6 +888,23 @@
       "admin_only": "Tylko administratorzy projektu mogą włączać i wyłączać warsztaty."
     },
     "open_work_item": "Otwórz {identifier}",
-    "retry": "Ponów"
+    "retry": "Ponów",
+    "sidebar": {
+      "my_capacity": "Moja dostępność",
+      "team_capacity": "Dostępność zespołu",
+      "planner": "Planer warsztatów",
+      "reports": "Raport szkoleń",
+      "imports": "Import z kalendarza"
+    },
+    "command_palette": {
+      "open_planner": "Przejdź do planera warsztatów"
+    },
+    "trainers": {
+      "when": "Kiedy? Znajdź najbliższy termin, w którym {name} może to poprowadzić"
+    },
+    "slots": {
+      "reserve": "Zarezerwuj na 72 godziny: {trainer}, {day}, {start} – {end}",
+      "schedule": "Zaplanuj warsztat: {trainer}, {day}, {start} – {end}"
+    }
   }
 }

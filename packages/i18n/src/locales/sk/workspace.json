@@ -888,6 +888,23 @@
       "admin_only": "Workshopy môžu zapnúť alebo vypnúť iba správcovia projektu."
     },
     "open_work_item": "Otvoriť {identifier}",
-    "retry": "Skúsiť znova"
+    "retry": "Skúsiť znova",
+    "sidebar": {
+      "my_capacity": "Moja kapacita",
+      "team_capacity": "Kapacita tímu",
+      "planner": "Plánovač workshopov",
+      "reports": "Prehľad školení",
+      "imports": "Import z kalendára"
+    },
+    "command_palette": {
+      "open_planner": "Prejsť na plánovač workshopov"
+    },
+    "trainers": {
+      "when": "Kedy? Nájsť prvý voľný termín pre {name}"
+    },
+    "slots": {
+      "reserve": "Rezervovať na 72 hodín: {trainer}, {day}, {start} – {end}",
+      "schedule": "Naplánovať workshop: {trainer}, {day}, {start} – {end}"
+    }
   }
 }

@@ -7,9 +7,13 @@
 import {
   AnalyticsOutline,
   ArchiveOutline,
+  CalendarLayoutOutline,
+  ClockOutline,
   DraftsOutline,
   HomeOutline,
+  ImportsOutline,
   InboxOutline,
+  MembersOutline,
   MultipleStickyOutline,
   ProjectsOutline,
   ViewsOutline,
@@ -37,5 +41,15 @@ export const getSidebarNavigationItemIcon = (key: string, className: string = ""
       return <ArchiveOutline className={cn("size-4 flex-shrink-0", className)} />;
     case "stickies":
       return <MultipleStickyOutline className={cn("size-4 flex-shrink-0", className)} />;
+    case "capacity-personal":
+      return <ClockOutline className={cn("size-4 flex-shrink-0", className)} />;
+    case "capacity-team":
+      return <MembersOutline className={cn("size-4 flex-shrink-0", className)} />;
+    case "capacity-planner":
+      return <CalendarLayoutOutline className={cn("size-4 flex-shrink-0", className)} />;
+    case "capacity-reports":
+      return <AnalyticsOutline className={cn("size-4 flex-shrink-0", className)} />;
+    case "capacity-imports":
+      return <ImportsOutline className={cn("size-4 flex-shrink-0", className)} />;
   }
 };

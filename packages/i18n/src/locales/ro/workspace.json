@@ -888,6 +888,23 @@
       "admin_only": "Doar administratorii proiectului pot activa sau dezactiva workshopurile."
     },
     "open_work_item": "Deschide {identifier}",
-    "retry": "Reîncearcă"
+    "retry": "Reîncearcă",
+    "sidebar": {
+      "my_capacity": "Capacitatea mea",
+      "team_capacity": "Capacitatea echipei",
+      "planner": "Planificator de workshopuri",
+      "reports": "Raport de instruire",
+      "imports": "Import din calendar"
+    },
+    "command_palette": {
+      "open_planner": "Mergeți la planificatorul de workshopuri"
+    },
+    "trainers": {
+      "when": "Când? Găsiți primul interval în care {name} l-ar putea susține"
+    },
+    "slots": {
+      "reserve": "Rezervați pentru 72 de ore: {trainer}, {day}, {start} – {end}",
+      "schedule": "Programați workshopul: {trainer}, {day}, {start} – {end}"
+    }
   }
 }

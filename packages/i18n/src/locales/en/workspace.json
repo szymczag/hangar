@@ -888,6 +888,23 @@
       "admin_only": "Only project administrators can turn Workshops on or off."
     },
     "open_work_item": "Open {identifier}",
-    "retry": "Retry"
+    "retry": "Retry",
+    "sidebar": {
+      "my_capacity": "My capacity",
+      "team_capacity": "Team capacity",
+      "planner": "Workshop planner",
+      "reports": "Training report",
+      "imports": "Import from calendar"
+    },
+    "command_palette": {
+      "open_planner": "Go to Workshop planner"
+    },
+    "trainers": {
+      "when": "When? Find the first time {name} could do this"
+    },
+    "slots": {
+      "reserve": "Reserve for 72 hours: {trainer}, {day}, {start} – {end}",
+      "schedule": "Schedule workshop: {trainer}, {day}, {start} – {end}"
+    }
   }
 }

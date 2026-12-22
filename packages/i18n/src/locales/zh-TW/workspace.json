@@ -888,6 +888,23 @@
       "admin_only": "只有專案管理員可以開啟或關閉工作坊。"
     },
     "open_work_item": "開啟 {identifier}",
-    "retry": "重試"
+    "retry": "重試",
+    "sidebar": {
+      "my_capacity": "我的可用時間",
+      "team_capacity": "團隊可用時間",
+      "planner": "工作坊規劃工具",
+      "reports": "培訓報告",
+      "imports": "從日曆匯入"
+    },
+    "command_palette": {
+      "open_planner": "前往工作坊規劃工具"
+    },
+    "trainers": {
+      "when": "何時？尋找 {name} 最早可以授課的時間"
+    },
+    "slots": {
+      "reserve": "保留 72 小時：{trainer}，{day}，{start}–{end}",
+      "schedule": "安排工作坊：{trainer}，{day}，{start}–{end}"
+    }
   }
 }
