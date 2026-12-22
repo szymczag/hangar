@@ -6,9 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.9`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
+The current release is `0.9.10-rc.1`. It is a release candidate for
+`0.9.10`; the current stable Hangar release for Docker Compose, Docker Swarm
+and the all-in-one image remains `0.9.9`. Helm installs a release candidate
+only when you name its version. On Kubernetes, both are qualified for
+evaluation on AMD64 clusters only and are not yet a supported production
 release.
 
 > [!IMPORTANT]
@@ -63,7 +65,7 @@ names the same versions and rollback targets. Each guide renders the chart with
 
 ## Compatibility
 
-The `0.9.9` qualification boundary is:
+The `0.9.10-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -439,6 +441,14 @@ no task's arguments, so the workers need not be stopped for an upgrade from
 no task's arguments, so the workers need not be stopped for an upgrade from
 `0.9.8`, and the queue need not be drained before a rollback to `0.9.8`.
 
+`0.9.10-rc.1` adds no background task and changes no task's arguments. Its
+API gives the existing work item activity task one new activity type, the
+Workshop schedule history entry, which a `0.9.9` worker accepts and records
+nothing for, and its daily prune task also marks expired planner holds as
+released. So the workers need not be stopped for an upgrade from `0.9.9`, and
+the queue need not be drained before a rollback to `0.9.9`; a history entry
+still queued at the rollback is not recorded.
+
 ## Live shutdown
 
 On SIGTERM, Live stops accepting connections. It closes every collaboration
@@ -468,12 +478,12 @@ after about 3 s. No values change is needed: the chart sets
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                          |
-| ------------------ | -------------------------------------- |
-| Product version    | `v0.9.9`                               |
-| Helm chart version | `0.9.9`                                |
-| Git tag            | `hangar-v0.9.9`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.9` |
+| Identifier         | Current value                                |
+| ------------------ | -------------------------------------------- |
+| Product version    | `v0.9.10-rc.1`                               |
+| Helm chart version | `0.9.10-rc.1`                                |
+| Git tag            | `hangar-v0.9.10-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.10-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -523,15 +533,33 @@ The `0.9.8` release candidate, `0.9.8-rc.1`, is superseded by `0.9.8` and is
 not a rollback target.
 The `0.9.9` release candidate, `0.9.9-rc.1`, is superseded by `0.9.9` and is
 not a rollback target.
-`0.9.8` is the previous stable release and the supported rollback target for
+`0.9.9` is the current stable release and the supported rollback target for
 this one; rolling back to it needs no schema change, no worker stop, no queue
-drain and no change to the values, because `0.9.9` adds and changes no
+drain and no change to the values, because `ext.0041` gives the column that
+`ext.0040_checklist_due_date_source` adds the database default `manual`, so
+the `0.9.9` code, which leaves the column out of its inserts, keeps working
+with both migrations applied; `0.9.10-rc.1` adds and changes no background
+task; and its chart's templates, schema and values are those of `0.9.9`. Run
+`helm upgrade` with `--version 0.9.9`; only the images and the version
+change. It changes no other data: Workshop schedule history entries
+stay stored, and the `0.9.9` web app does not show them, and calendar
+invitations that were withdrawn or sent again stay so. The rollback brings
+back the `0.9.9` API: Workshops created or retyped in the app without an
+active-trainer assignee, archived and deleted Workshops that keep taking
+trainer time and keep their invitations, the Workshop schedule endpoint
+without the guest rule, the default checklist on app creation only, no
+Workshop schedule in the v1 API, and the calendar picker without marks after a
+`SECRET_KEY` rotation. It also brings back the `0.9.9` web app, without
+confirmations for removing sessions and deleting plans and with the planner in
+UTC.
+Rolling back further, to `0.9.8`, needs no schema change, no worker stop, no
+queue drain and no change to the values, because `0.9.9` adds and changes no
 background task and its chart's templates, schema and values are those of
 `0.9.8`. Run `helm upgrade` with `--version 0.9.8`; only the images and the
 version change. An all-in-one installation that follows the `stable` tag has
-to name `v0.9.8` to roll back, because `stable` now points to `0.9.9`. A
-rollback changes no data: activity entries, notifications and subscriptions
-recorded on `0.9.9` stay in place. The rollback brings
+to name `v0.9.8` to roll back that far, because `stable` points to `0.9.9`.
+That rollback changes no data: activity entries, notifications and
+subscriptions recorded on `0.9.9` stay in place. The rollback brings
 back the `0.9.8` API: activity and webhook values built from the request body,
 no activity or notification for work items added to a module through the v1
 API, server errors for the requests that `0.9.9` refuses with 400, and
@@ -842,7 +870,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.9` notes](../releases/hangar-v0.9.9.md) — review
+- [Release `v0.9.10-rc.1` notes](../releases/hangar-v0.9.10-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -874,14 +902,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.9-rc.1`, tag `hangar-v0.9.9-rc.1`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.9-rc.1`, the release candidate for
-`0.9.9`, which `0.9.9` supersedes and which is not a rollback target. The
-previous stable release and the rollback target is `0.9.8`, tag
-`hangar-v0.9.8`, and chart `ghcr.io/szymczag/charts/hangar:0.9.8`. The stable
-release before it is `0.9.7`, tag `hangar-v0.9.7`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.7`. The `0.9.8` release candidate,
-`0.9.8-rc.1`, is superseded by `0.9.8` and is not a rollback target. Anybody
+The previous release is `0.9.9`, tag `hangar-v0.9.9`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.9`, which is also the current stable
+release and the rollback target. The stable release before it is `0.9.8`, tag
+`hangar-v0.9.8`, and chart `ghcr.io/szymczag/charts/hangar:0.9.8`. The `0.9.9`
+release candidate, `0.9.9-rc.1`, is superseded by `0.9.9` and is not a
+rollback target. Anybody
 still on rc.62 with calendar capacity enabled should leave it immediately:
 every Google request fails on that release.
 
@@ -1035,6 +1061,40 @@ it; do not install it, and upgrade an installation on it to `0.9.9` with
 values, runs no migration and needs no worker stop; only the images and the
 version change. `0.9.9` is built from the `0.9.9-rc.1` source plus the in-app
 release notes.
+
+Release 0.9.10-rc.1 adds two migrations compared with 0.9.9,
+`ext.0040_checklist_due_date_source` and
+`ext.0041_checklist_due_date_source_db_default`, which the release's
+migration Job applies in seconds, and no database or license migration and no background
+task. Its chart's templates, schema, values and Secrets are those of 0.9.9, so
+upgrade from 0.9.9 with `helm upgrade` and `--version 0.9.10-rc.1` without
+stopping the workers and without changing the values; Helm does not select a
+release candidate otherwise. The ConfigMaps stay the same; the chart already
+sets `LIVE_BASE_URL`, which Compose and the all-in-one image now default.
+Only the images and the version change, and every image digest changes
+because every release rebuilds all its images. Read the upgrade notes in the
+[release notes](../releases/hangar-v0.9.10-rc.1.md) first: the app API now
+refuses a Workshop without an active-trainer assignee and the planner a
+trainer who cannot hold work in the project; archived and deleted Workshops
+free trainer time, and the first reconciler run withdraws the calendar
+invitations of sessions not yet started (archived) or not yet ended (deleted);
+the notes give a read-only query to count them first, and sessions in progress
+and past events keep theirs; restricted guests get 403 or
+404 for other people's Workshop schedules and cannot open the planner; the
+default checklist is applied on every creation route, intake acceptance
+included; and the v1 API gains GET, PUT and DELETE on a Workshop's schedule,
+with PUT left out of the published schema; refused schedules carry a stable
+`code` and `params`; and a project copy turns a Workshop that would have no
+trainer into a Task. The `api` image also ships
+`migrations_lockfile.txt`, so `makemigrations --check` works in it, and the
+calendar picker shows trainers' selections again after a `SECRET_KEY`
+rotation. The `web` image carries the Workshop Planner changes, its translation into
+all 19 locales, the command palette entry and the build
+identity dialog with the commit of the v1.5.2 tag; `space` carries parse5
+8.1.1. The `proxy` code is unchanged. From a release older than 0.9.9,
+including 0.9.9-rc.1, read the 0.9.9 paragraph below first. Rolling back to
+0.9.9 needs no schema change, no queue drain and no change to the values;
+[Release identity](#release-identity) describes it.
 
 Release 0.9.9 adds no database or license migration compared with 0.9.8, and
 no background task. Its chart's templates, schema, values and Secrets are

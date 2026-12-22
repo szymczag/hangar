@@ -11,13 +11,13 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.9",
+  version: "0.9.10-rc.1",
   highlights: [
-    "Activity and webhook values for rich text are sanitized.",
-    "Work items added to a module through the v1 API are recorded.",
-    "The phone sidebar starts collapsed.",
-    "API fixes from the upstream 1.5.3 release candidate.",
-    "Hangar is named in every language.",
+    "Workshop rules hold on every route.",
+    "Archived and deleted Workshops free trainer time.",
+    "Guests see only the Workshop schedules they may open.",
+    "Schedules keep a history, and checklist dates follow them.",
+    "The default checklist is applied on every route.",
   ],
   upstream: {
     version: "1.5.2",
