@@ -11,7 +11,7 @@ import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
 import { useProject } from "@/hooks/store/use-project";
 import { issueTypeService } from "@/plane-web/services/issue-type.service";
 import { CapacityService } from "@/services/capacity.service";
-import type { TPlanIssue } from "@/services/capacity.service";
+import type { TPlanIssue, TWorkshopChecklistTemplate } from "@/services/capacity.service";
 
 const capacityService = new CapacityService();
 
@@ -50,6 +50,49 @@ export async function applyChosenChecklist(
   }
 }
 
+/** Which checklist a new Workshop starts with: the default (or none without one), or another template. */
+function ChecklistChoice({
+  templates,
+  value,
+  disabled,
+  onChange,
+}: {
+  templates: TWorkshopChecklistTemplate[];
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  const defaultTemplate = templates.find((template) => template.is_default);
+  return (
+    <label className="block text-body-xs-medium">
+      {t("workshop_planner.create.checklist")}
+      <select
+        aria-label={t("workshop_planner.create.checklist")}
+        disabled={disabled}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="mt-1 h-9 w-full rounded border border-subtle bg-surface-1 px-2"
+      >
+        {defaultTemplate ? (
+          <option value={DEFAULT_CHECKLIST}>
+            {t("workshop_planner.create.checklist_default", { name: defaultTemplate.name })}
+          </option>
+        ) : (
+          <option value={NO_CHECKLIST}>{t("workshop_planner.create.checklist_none")}</option>
+        )}
+        {templates
+          .filter((template) => !template.is_default)
+          .map((template) => (
+            <option key={template.id} value={template.id}>
+              {template.name}
+            </option>
+          ))}
+      </select>
+    </label>
+  );
+}
+
 export const CreateWorkshop = observer(function CreateWorkshop({
   workspaceSlug,
   title,
@@ -82,8 +125,8 @@ export const CreateWorkshop = observer(function CreateWorkshop({
     capacityService.listChecklistTemplates(workspaceSlug)
   );
   const templates = templatePage?.results ?? [];
-  const defaultTemplate = templates.find((template) => template.is_default);
-  const chosenTemplate = templateChoice ?? (templatePage && !defaultTemplate ? NO_CHECKLIST : DEFAULT_CHECKLIST);
+  const hasDefault = templates.some((template) => template.is_default);
+  const chosenTemplate = templateChoice ?? (templatePage && !hasDefault ? NO_CHECKLIST : DEFAULT_CHECKLIST);
   const workshop = types?.find((type) => type.system_key === "workshop");
   return (
     <div className="space-y-2">
@@ -105,31 +148,12 @@ export const CreateWorkshop = observer(function CreateWorkshop({
         </select>
       </label>
       {templates.length > 0 && (
-        <label className="block text-body-xs-medium">
-          {t("workshop_planner.create.checklist")}
-          <select
-            aria-label={t("workshop_planner.create.checklist")}
-            disabled={disabled}
-            value={chosenTemplate}
-            onChange={(event) => setTemplateChoice(event.target.value)}
-            className="mt-1 h-9 w-full rounded border border-subtle bg-surface-1 px-2"
-          >
-            {defaultTemplate ? (
-              <option value={DEFAULT_CHECKLIST}>
-                {t("workshop_planner.create.checklist_default", { name: defaultTemplate.name })}
-              </option>
-            ) : (
-              <option value={NO_CHECKLIST}>{t("workshop_planner.create.checklist_none")}</option>
-            )}
-            {templates
-              .filter((template) => !template.is_default)
-              .map((template) => (
-                <option key={template.id} value={template.id}>
-                  {template.name}
-                </option>
-              ))}
-          </select>
-        </label>
+        <ChecklistChoice
+          templates={templates}
+          value={chosenTemplate}
+          disabled={disabled}
+          onChange={setTemplateChoice}
+        />
       )}
       <Button
         variant="secondary"

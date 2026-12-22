@@ -14,6 +14,15 @@ import { CapacityService } from "@/services/capacity.service";
 
 const capacityService = new CapacityService();
 
+/** What the card says about the project's Workshops. */
+function workshopsDescription(data: { enabled: boolean; workshop_count: number }) {
+  if (!data.enabled)
+    return "Turn them on if this project holds training. Only projects that do offer the Workshop type.";
+  if (data.workshop_count > 0)
+    return `This project holds ${data.workshop_count} Workshop${data.workshop_count === 1 ? "" : "s"}, so the type cannot be turned off until they are moved or retyped.`;
+  return "This project offers the Workshop type, for training planned and imported here.";
+}
+
 /**
  * Whether this project holds training.
  *
@@ -76,13 +85,7 @@ export function WorkshopsCard({
     <div className="flex items-center justify-between gap-4 rounded-lg border border-subtle p-4">
       <div>
         <p className="text-14 font-medium">Workshops {data.enabled ? "are enabled" : "are not enabled"}</p>
-        <p className="text-13 text-tertiary">
-          {data.enabled
-            ? inUse
-              ? `This project holds ${data.workshop_count} Workshop${data.workshop_count === 1 ? "" : "s"}, so the type cannot be turned off until they are moved or retyped.`
-              : "This project offers the Workshop type, for training planned and imported here."
-            : "Turn them on if this project holds training. Only projects that do offer the Workshop type."}
-        </p>
+        <p className="text-13 text-tertiary">{workshopsDescription(data)}</p>
         {!isAdmin ? (
           <p className="mt-1 text-13 text-tertiary">{t("workshop_planner.workshops_card.admin_only")}</p>
         ) : null}

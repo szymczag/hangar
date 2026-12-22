@@ -38,7 +38,7 @@ import {
   type TWorkshopPlanDraftInput,
   type TWorkshopPlanHold,
 } from "@/services/capacity.service";
-import { WorkshopPicker, workItemPath, workshopIdentifier, workshopLabel } from "./workshop-picker";
+import { WorkshopPicker, workshopLabel } from "./workshop-picker";
 import {
   planSignature,
   canOfferTrainer,
@@ -51,7 +51,9 @@ import {
   noWorkshopFitReason,
   nextBookingMinute,
   planDraftPageKey,
+  workItemPath,
   workshopAvailability,
+  workshopIdentifier,
   sameLocalDay,
   timeLabel,
   type TFirstAvailable,

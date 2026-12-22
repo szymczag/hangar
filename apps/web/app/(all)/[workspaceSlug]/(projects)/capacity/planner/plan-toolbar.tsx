@@ -10,8 +10,7 @@ import { Input, InputGroup } from "@makeplane/propel/components/input";
 import { SearchOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@plane/i18n";
 import type { TWorkshopPlanDraft } from "@/services/capacity.service";
-import { dateTimeLabel } from "./workshop-planner.utils";
-import { workItemPath } from "./workshop-picker";
+import { dateTimeLabel, workItemPath } from "./workshop-planner.utils";
 
 export function PlanToolbar({
   workspaceSlug,

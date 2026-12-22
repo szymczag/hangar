@@ -4,7 +4,8 @@
  */
 
 import { TZDate } from "@date-fns/tz";
-import type { TTrainerCapacity, TWorkshopPlanDraftPage } from "@/services/capacity.service";
+import { generateWorkItemLink } from "@plane/utils";
+import type { TPlanIssue, TTrainerCapacity, TWorkshopPlanDraftPage } from "@/services/capacity.service";
 import { availableRanges } from "../shared/capacity-timeline.utils";
 
 export type TWorkshopCandidate = {
@@ -401,3 +402,16 @@ export const planDraftPageKey =
     if (!previous || previous.next_offset === null) return null;
     return ["workshop-plan-drafts", workspaceSlug, previous.next_offset];
   };
+
+/** `TRN-14`, the identifier a work item is linked and searched by. */
+export const workshopIdentifier = (issue: TPlanIssue) => `${issue.project_identifier}-${issue.sequence_id}`;
+
+/** Where the work item a plan is for opens. */
+export const workItemPath = (workspaceSlug: string, issue: TPlanIssue) =>
+  generateWorkItemLink({
+    workspaceSlug,
+    projectId: issue.project_id,
+    issueId: issue.id,
+    projectIdentifier: issue.project_identifier,
+    sequenceId: issue.sequence_id,
+  });

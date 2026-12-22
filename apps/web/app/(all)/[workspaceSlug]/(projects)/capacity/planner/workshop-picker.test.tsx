@@ -8,7 +8,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TPlanIssue } from "@/services/capacity.service";
-import { WorkshopPicker, workItemPath, workshopIdentifier, workshopLabel } from "./workshop-picker";
+import { WorkshopPicker, workshopLabel } from "./workshop-picker";
+import { workItemPath, workshopIdentifier } from "./workshop-planner.utils";
 
 const state = vi.hoisted(() => ({
   swr: {} as { data?: { results: unknown[] }; error?: unknown; isLoading?: boolean },

@@ -8,26 +8,12 @@ import useSWR from "swr";
 import { Button } from "@makeplane/propel/components/button";
 import { ChevronDownOutline, CloseOutline, TickOutline, WorkItemsOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@plane/i18n";
-import { generateWorkItemLink } from "@plane/utils";
 import { CapacityService, type TPlanIssue } from "@/services/capacity.service";
 
 const capacityService = new CapacityService();
 
 /** `TRN-14 · NetSec workshop`, the way a work item is named out loud. */
 export const workshopLabel = (issue: TPlanIssue) => `${issue.project_identifier}-${issue.sequence_id} · ${issue.name}`;
-
-/** `TRN-14`, the identifier a work item is linked and searched by. */
-export const workshopIdentifier = (issue: TPlanIssue) => `${issue.project_identifier}-${issue.sequence_id}`;
-
-/** Where the work item a plan is for opens. */
-export const workItemPath = (workspaceSlug: string, issue: TPlanIssue) =>
-  generateWorkItemLink({
-    workspaceSlug,
-    projectId: issue.project_id,
-    issueId: issue.id,
-    projectIdentifier: issue.project_identifier,
-    sequenceId: issue.sequence_id,
-  });
 
 /**
  * Which Workshop work item this plan is for.
