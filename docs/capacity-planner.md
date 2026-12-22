@@ -195,6 +195,13 @@ marked in the list, cannot be ticked, and is refused by the API with
 `training_calendar_not_blocking` -- the check belongs on the server because the
 list is only the polite half of it.
 
+The chosen calendars are stored encrypted with `CALENDAR_TOKEN_ENCRYPTION_KEYS`.
+The list marks a calendar chosen when its ID is one of those decrypted IDs, and
+availability asks Google about the same IDs, so the marks always show what
+availability uses. A change of `SECRET_KEY` (for example
+`HANGAR_ROTATE_SECRET_KEY=1` on upgrade) keeps the choice. A stored ID that no
+configured key can decrypt is not marked.
+
 The rest of the list starts folded. A Google account carries holidays, birthdays,
 subscribed calendars and whatever a colleague once shared; the ones that answer
 "when am I busy" are the primary calendar and whatever the trainer has already

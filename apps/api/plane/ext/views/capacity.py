@@ -500,6 +500,25 @@ class GoogleCalendarCallbackEndpoint(BaseAPIView):
         return HttpResponseRedirect(f"{landing}?google=connected")
 
 
+def _selected_calendar_ids(selection):
+    """The trainer's selected calendars, read from their encrypted copies.
+
+    The picker marks a calendar selected when its ID is one of these. It does not
+    compare `calendar_id_hashes`: those are keyed with SECRET_KEY, so they stop
+    matching when SECRET_KEY changes. The encrypted copies use
+    CALENDAR_TOKEN_ENCRYPTION_KEYS, and availability reads the same copies, so the
+    marks show what availability uses. A value no configured key can decrypt is
+    not marked.
+    """
+    ids = set()
+    for value in selection.encrypted_calendar_ids:
+        try:
+            ids.add(decrypt_value(value, selection.credential.encryption_key_id))
+        except ValueError:
+            continue
+    return ids
+
+
 def _training_calendar_ids(workspace_id):
     """The calendars this workspace's rules already read as training.
 
@@ -540,10 +559,10 @@ class GoogleCalendarsEndpoint(BaseAPIView):
             calendars = _google_client()[0].list_calendars(selection.credential)
         except GoogleCalendarError as exc:
             return Response({"error": exc.code}, status=503)
-        selected = set(selection.calendar_id_hashes)
+        selected = _selected_calendar_ids(selection)
         training = _training_calendar_ids(selection.trainer.workspace_id)
         for calendar in calendars:
-            calendar["selected"] = TrainerCalendarSelection.calendar_hash(calendar["id"]) in selected
+            calendar["selected"] = calendar["id"] in selected
             calendar["is_training_calendar"] = calendar["id"] in training
         return Response({"calendars": calendars, "selection_revision": selection.revision})
 
