@@ -200,6 +200,38 @@ describe("describeScheduleSaveError", () => {
     expect(describeScheduleSaveError({ error })).toEqual(expected);
   });
 
+  it.each([
+    ["same_trainer_twice", { first: 1, second: 3 }, "same_trainer_twice"],
+    ["double_booked", { session: 2, trainer: "Ada Lovelace" }, "double_booked"],
+    ["no_trainer", {}, "no_trainer"],
+    ["session_count", { max: 50 }, "session_count"],
+    ["invalid_buffer", { session: 2, field: "travel_after_minutes" }, "invalid_buffer"],
+    ["invalid_trainer_id", { session: 1 }, "trainer_not_assignee"],
+    ["invalid_session_id", { session: 1 }, "stale"],
+    ["unknown_session", {}, "stale"],
+  ])("maps the code %s without reading the text", (code, params, suffix) => {
+    expect(describeScheduleSaveError({ error: "Worded differently.", code, params })).toEqual({
+      key: key(suffix),
+      params,
+    });
+  });
+
+  it("falls back to the text for a code it does not know", () => {
+    expect(
+      describeScheduleSaveError({ error: "Session 1 may not exceed seven days.", code: "something_new", params: {} })
+    ).toEqual({ key: key("too_long"), params: { session: 1 } });
+    expect(describeScheduleSaveError({ error: "Session 1 must be an object.", code: "invalid_session" })).toEqual({
+      text: "Session 1 must be an object.",
+    });
+  });
+
+  it("keeps only plain values from the code's params", () => {
+    expect(describeScheduleSaveError({ code: "too_long", params: { session: 3, extra: { nested: true } } })).toEqual({
+      key: key("too_long"),
+      params: { session: 3 },
+    });
+  });
+
   it("shows a refusal it does not know in the server's words", () => {
     expect(describeScheduleSaveError({ error: "Something new." })).toEqual({ text: "Something new." });
     expect(describeScheduleSaveError({ detail: "Not found." })).toEqual({ text: "Not found." });
