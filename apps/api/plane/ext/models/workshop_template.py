@@ -213,8 +213,15 @@ class WorkshopChecklistOrigin(BaseModel):
         MANUAL = "manual", "Set by hand"
 
     # Manual unless the checklist itself set the date: a row whose origin is
-    # unknown keeps its date, which is the mistake that costs nothing.
-    due_date_source = models.CharField(max_length=10, choices=DueDateSource.choices, default=DueDateSource.MANUAL)
+    # unknown keeps its date, which is the mistake that costs nothing. The
+    # database default is for code that predates the column: after a rollback
+    # to 0.9.9, its inserts leave the column out.
+    due_date_source = models.CharField(
+        max_length=10,
+        choices=DueDateSource.choices,
+        default=DueDateSource.MANUAL,
+        db_default=DueDateSource.MANUAL,
+    )
 
     class Meta:
         db_table = "ext_workshop_checklist_origins"

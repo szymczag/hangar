@@ -145,6 +145,25 @@ def test_the_migration_marks_only_undated_subtasks_as_the_checklist_s(project):
 
 @pytest.mark.unit
 @pytest.mark.django_db
+def test_a_row_written_by_the_previous_release_reads_as_manual(project):
+    """Rolling back to 0.9.9 swaps images only: its code inserts origins
+    without `due_date_source`, so the database must supply the default."""
+    task_type, _ = ensure_project_system_types(project)
+    issue = _issue(project, task_type)
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO ext_workshop_checklist_origins"
+            " (id, created_at, updated_at, issue_id, workspace_id, offset_days)"
+            " VALUES (gen_random_uuid(), now(), now(), %s, %s, -7)",
+            [issue.id, project.workspace_id],
+        )
+
+    assert WorkshopChecklistOrigin.objects.get(issue=issue).due_date_source == "manual"
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
 def test_a_hand_set_date_is_marked_manual(project):
     task_type, _ = ensure_project_system_types(project)
     issue = _issue(project, task_type)
