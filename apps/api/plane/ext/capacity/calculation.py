@@ -15,6 +15,12 @@ from django.db import close_old_connections
 
 from plane.db.models import ProjectMember
 from plane.ext.capacity.crypto import decrypt_value
+from plane.ext.capacity.liveness import (
+    MAX_BUFFER_AFTER_MINUTES,
+    MAX_BUFFER_BEFORE_MINUTES,
+    live_schedule_q,
+    live_session_q,
+)
 from plane.ext.capacity.workload import session_workload
 from plane.ext.capacity.training_events import training_events, training_workload
 from plane.ext.capacity.timezones import trainer_timezone
@@ -216,10 +222,11 @@ def _load_training_events(trainer, start, end):
 def _workshops(workspace_id, trainer_ids, start, end):
     sessions = (
         WorkshopSession.objects.filter(
+            live_session_q(),
             schedule__workspace_id=workspace_id,
             trainers__id__in=trainer_ids,
-            starts_at__lt=end + timedelta(days=2),
-            ends_at__gt=start - timedelta(days=1),
+            starts_at__lt=end + timedelta(minutes=MAX_BUFFER_BEFORE_MINUTES),
+            ends_at__gt=start - timedelta(minutes=MAX_BUFFER_AFTER_MINUTES),
         )
         .select_related("schedule__issue", "schedule__project")
         .prefetch_related("trainers")
@@ -240,6 +247,7 @@ def _workshops(workspace_id, trainer_ids, start, end):
     # migration has backfilled an existing schedule.
     legacy_schedules = (
         WorkshopSchedule.objects.filter(
+            live_schedule_q(),
             workspace_id=workspace_id,
             issue__issue_assignee__assignee_id__in=trainer_ids,
             starts_at__lt=end + timedelta(days=2),

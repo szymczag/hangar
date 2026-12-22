@@ -37,10 +37,11 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import Exists, F, OuterRef, Q
 from django.utils import timezone
 
 from plane.ext.capacity.crypto import decrypt_value
+from plane.ext.capacity.liveness import live_session_q
 from plane.ext.capacity.google import GoogleCalendarError
 from plane.ext.models import GoogleTrainingRule, WorkshopSessionCalendarEvent
 
@@ -136,6 +137,10 @@ def event_payload(*, event_id, summary, description, starts_at, ends_at, attende
         "end": {"dateTime": ends_at.isoformat().replace("+00:00", "Z"), "timeZone": "UTC"},
         "attendees": [{"email": attendee_email}],
         "extendedProperties": {"private": {"hangarSession": str(session_id), "hangarWorkspace": str(workspace_id)}},
+        # Stated rather than left to the default: an event withdrawn earlier keeps
+        # its identifier at Google as a cancelled event, so sending the same
+        # session again updates that event and must bring it back.
+        "status": "confirmed",
         "reminders": {"useDefault": True},
         "guestsCanModify": False,
     }
@@ -479,22 +484,38 @@ def sync_row(client, row, *, now=None):
 
 
 def reconcile_orphans(now=None):
-    """Withdraw invitations whose session is gone, however it went.
+    """Make every invitation agree with whether its session still counts.
 
     The helpers in the scheduling views cover the ordinary paths, and they are
-    not the authority -- deleting the work item cascades into the schedule and
-    its sessions without passing through any of them, and so does anything else
-    that reaches the tables directly. This task is the authority: it compares
-    every live row against what the database now says and fixes the difference.
+    not the authority -- deleting or archiving the work item reaches the
+    schedule and its sessions without passing through any of them, and so does
+    anything else that reaches the tables directly. This task is the authority:
+    it compares every row against what the database now says and fixes the
+    difference in both directions.
 
-    Cheap when there is nothing to do, which is almost always: one indexed query
-    over rows that still intend to be present.
+    - An invitation is withdrawn when its session is gone, its trainer no longer
+      delivers it, or its Workshop is deleted or archived.
+    - An invitation that was withdrawn only because its Workshop was archived is
+      sent again once the work item is restored: the session still exists and
+      still names that trainer, which no other path leaves withdrawn.
+
+    Cheap when there is nothing to do, which is almost always: one query per
+    direction, whatever the number of rows.
     """
+    from plane.ext.models import WorkshopSession
+
     now = now or timezone.now()
     touched = []
-    rows = (
+    current = Exists(
+        WorkshopSession.trainers.through.objects.filter(
+            live_session_q("workshopsession__"),
+            workshopsession_id=OuterRef("session_id"),
+            user_id=OuterRef("trainer_id"),
+        )
+    )
+    departed = (
         WorkshopSessionCalendarEvent.objects.filter(intent=WorkshopSessionCalendarEvent.Intent.PRESENT)
-        .select_related("session")
+        .exclude(current)
         .only(
             "id",
             "intent",
@@ -504,17 +525,24 @@ def reconcile_orphans(now=None):
             "attempts",
             "available_at",
             "google_event_id",
-            "session",
-            "source_session_id",
-            "trainer_id",
             "synced_at",
         )
     )
-    for row in rows.iterator(chunk_size=200):
-        session = row.session
-        if session is None:
-            touched.extend(_mark_absent(row, now))
-            continue
-        if not session.trainers.filter(pk=row.trainer_id).exists():
-            touched.extend(_mark_absent(row, now))
+    for row in departed.iterator(chunk_size=200):
+        touched.extend(_mark_absent(row, now))
+
+    returning = set(
+        WorkshopSessionCalendarEvent.objects.filter(intent=WorkshopSessionCalendarEvent.Intent.ABSENT)
+        .filter(current)
+        .values_list("session_id", flat=True)
+        .distinct()
+    )
+    if returning:
+        sessions = (
+            WorkshopSession.objects.filter(id__in=returning)
+            .select_related("schedule__issue")
+            .prefetch_related("trainers")
+        )
+        for session in sessions:
+            touched.extend(reconcile_session(session))
     return touched

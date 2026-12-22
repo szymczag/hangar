@@ -4,6 +4,7 @@
 
 from datetime import timedelta
 
+from plane.ext.capacity.liveness import live_session_q
 from plane.ext.models import WorkshopSession
 
 
@@ -22,6 +23,7 @@ def session_workload(workspace_id, trainer_ids, start, end):
     issues = {trainer_id: set() for trainer_id in trainer_ids}
     sessions = (
         WorkshopSession.objects.filter(
+            live_session_q(),
             schedule__workspace_id=workspace_id,
             trainers__id__in=trainer_ids,
             starts_at__lt=end + timedelta(days=2),

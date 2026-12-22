@@ -531,13 +531,27 @@ def sync_workshop_calendar_events(self, row_ids: list[str], lease_token: str | N
     return synced
 
 
+def release_expired_holds(now) -> int:
+    """Mark every active reservation whose time ran out as released."""
+    from plane.ext.models import WorkshopPlanHold
+
+    return WorkshopPlanHold.objects.filter(status=WorkshopPlanHold.Status.ACTIVE, expires_at__lte=now).update(
+        status=WorkshopPlanHold.Status.RELEASED, updated_at=now
+    )
+
+
 @shared_task
 def prune_training_event_occurrences() -> int:
     """Drop occurrences the sweep retired, once they are old enough.
 
     Deliberately not a history cleanup: past training is the reporting product
     and is never pruned. This removes only rows already concluded to be gone.
+
+    The same daily pass releases planner reservations whose time ran out. An
+    expired reservation already blocks nobody, but left active it still reads as
+    held to anybody looking at the plan's history.
     """
+    release_expired_holds(timezone.now())
     if not training_materialization_enabled():
         return 0
 

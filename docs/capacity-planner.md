@@ -16,8 +16,36 @@ The saved-plan list distinguishes creation/update dates from session and expiry
 dates.
 
 Scheduling appends one session, assigns its trainer, and consumes the reservation
-atomically. Repeated requests with the same idempotency key return the same session.
-The key cannot be reused for a different request. No Google invitations are sent.
+atomically. A trainer who is not yet an assignee must be able to hold work in the
+Workshop's project — an active project member with at least the Member role.
+Otherwise scheduling is refused with `409`, names them in
+`unassignable_trainer_ids`, and leaves the reservation in place: adding somebody
+to a project is a decision for a person. Repeated requests with the same
+idempotency key return the same session, and only to somebody who may still
+schedule in that project (Member or above). The key cannot be reused for a
+different request. No Google invitations are sent.
+
+A trainer's block is the session plus its preparation and travel before, and
+travel after. Each buffer is at most a day, so a block can begin two days before
+its session and end a day after it; every conflict check covers that whole
+reach.
+
+Archived and deleted Workshops take nobody's time. Their sessions block no
+booking or session edit, count in no workload or report, and their calendar
+invitations are withdrawn. Restoring a Workshop from the archive brings all of
+that back, including the invitations.
+
+The Workshop picker searches by name, by reference (`NET-12`) and by number (`12`
+or `#12`). It offers only Workshops in projects where the requester is Member or
+above, because scheduling refuses anything less, and never archived or deleted
+ones.
+
+Saved plans are listed newest first in pages: `limit` (default 50, at most 100)
+and `offset`. The response carries `results`, the total `count`, and
+`next_offset` (`null` on the last page).
+
+Expired reservations block nobody from the moment they expire; a daily task also
+marks them released, so a plan's history shows them as let go.
 
 Booking checks fresh Google availability, working hours, existing workshops and
 holds. A connected calendar that cannot be verified prevents new bookings.
@@ -296,6 +324,10 @@ Editing a Workshop's sessions requires the same project role as editing the work
 item itself, and scheduling from the planner now requires it too: workspace
 membership alone was enough before, so a project guest could place sessions and
 assign a trainer through the planner while the work-item route refused them.
+
+Reading a Workshop's sessions follows the work item's own guest rule: a guest of
+a project that does not show guests every work item sees the sessions only of
+the Workshops they created.
 
 Session edits are refused when they collide. Submitted sessions are checked
 against each other and against other workshops and live reservations for the
