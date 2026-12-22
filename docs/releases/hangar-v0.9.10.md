@@ -166,7 +166,7 @@ had a native-speaker review.
 
 Applying the default checklist on a type change or intake acceptance takes a
 no-key row lock on the work item, so it no longer deadlocks with the work
-item's activity task. The release candidate's stack test saw one such
+item's activity task (#684). The release candidate's stack test saw one such
 deadlock; the activity task lost it, no data was lost and the request took
 about a second longer.
 
