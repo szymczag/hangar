@@ -902,25 +902,28 @@ By choosing this, it asks for confirmation, downloads the latest `docker-compose
 
 #### Replacing a template SECRET_KEY with Google Calendar capacity
 
-Google Calendar capacity derives two kinds of stored identifier from
-`SECRET_KEY`:
+Google Calendar capacity derives one kind of stored identifier from
+`SECRET_KEY`: the key that ties a training imported from Google (with
+`ENABLE_GOOGLE_TRAINING_MATERIALIZATION=1`) to its occurrence and to the session it
+was linked to. It comes from the Google event itself, so it cannot be recomputed
+without reading every event again.
 
-- the hashes of each trainer's selected calendars;
-- the key that ties a training imported from Google (with
-  `ENABLE_GOOGLE_TRAINING_MATERIALIZATION=1`) to its occurrence and to the session
-  it was linked to. It comes from the Google event itself, so it cannot be
-  recomputed without reading every event again.
+These are not affected:
 
-The invitations Hangar writes into trainers' calendars are not affected: each
-keeps the Google event ID stored when it was planned.
+- each trainer's calendar selection. The calendar picker and availability read the
+  selected calendars from their copies encrypted with
+  `CALENDAR_TOKEN_ENCRYPTION_KEYS`, which this upgrade does not change. Before
+  0.9.10 the picker compared hashes keyed with `SECRET_KEY` and showed nothing
+  selected after the rotation, although availability still used the selection;
+  0.9.10 shows the selection again without any action;
+- the invitations Hangar writes into trainers' calendars: each keeps the Google
+  event ID stored when it was planned.
 
 So when `SECRET_KEY` is a template value and `ENABLE_GOOGLE_CALENDAR_CAPACITY=1`,
 `setup.sh upgrade` and `swarm.sh` stop with an `ERROR` before they stop or
 change anything. To go ahead, run the upgrade with
 `HANGAR_ROTATE_SECRET_KEY=1 ./setup.sh upgrade`, and expect:
 
-- each trainer's calendar selection to show nothing selected until the trainer
-  selects the calendars again and saves;
 - trainings already imported from Google to be recognised as new occurrences on
   the next sweep, so their links to sessions have to be made again. The next full
   sweep marks the old occurrences as disappeared, and they are deleted after

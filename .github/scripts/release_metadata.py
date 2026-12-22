@@ -23,6 +23,10 @@ from typing import Any, Sequence
 EXPECTED_UPSTREAM_REPOSITORY = "https://github.com/makeplane/plane"
 MAX_OCI_TAG_LENGTH = 128
 UPSTREAM_BASE_KEYS = {"repository", "revision", "package_version", "synced_at"}
+# The commit upstream's `v<package_version>` tag names. Optional only so that the
+# baselines of releases tagged before it existed still parse; the current
+# baseline must carry it (upstream_base_check.py).
+OPTIONAL_UPSTREAM_BASE_KEYS = {"package_revision"}
 
 _COMMIT_SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 _PACKAGE_VERSION_PATTERN = re.compile(r"^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$")
@@ -45,6 +49,7 @@ class UpstreamBase:
     revision: str
     package_version: str
     synced_at: str
+    package_revision: str = ""
 
 
 @dataclass(frozen=True)
@@ -75,9 +80,9 @@ def parse_upstream_base(raw_data: Any) -> UpstreamBase:
         raise MetadataError("upstream baseline must be a JSON object")
 
     keys = set(raw_data)
-    if keys != UPSTREAM_BASE_KEYS:
+    if not UPSTREAM_BASE_KEYS <= keys <= UPSTREAM_BASE_KEYS | OPTIONAL_UPSTREAM_BASE_KEYS:
         missing = sorted(UPSTREAM_BASE_KEYS - keys)
-        unexpected = sorted(keys - UPSTREAM_BASE_KEYS)
+        unexpected = sorted(keys - UPSTREAM_BASE_KEYS - OPTIONAL_UPSTREAM_BASE_KEYS)
         details = []
         if missing:
             details.append(f"missing keys: {', '.join(missing)}")
@@ -85,7 +90,7 @@ def parse_upstream_base(raw_data: Any) -> UpstreamBase:
             details.append(f"unexpected keys: {', '.join(unexpected)}")
         raise MetadataError(f"invalid upstream baseline schema ({'; '.join(details)})")
 
-    if not all(isinstance(raw_data[key], str) for key in UPSTREAM_BASE_KEYS):
+    if not all(isinstance(raw_data[key], str) for key in keys):
         raise MetadataError("all upstream baseline values must be strings")
 
     repository = raw_data["repository"]
@@ -93,6 +98,9 @@ def parse_upstream_base(raw_data: Any) -> UpstreamBase:
         raise MetadataError("upstream baseline repository is not the approved Plane repository")
 
     revision = validate_commit_sha(raw_data["revision"], field_name="upstream revision")
+    package_revision = raw_data.get("package_revision", "")
+    if "package_revision" in raw_data:
+        validate_commit_sha(package_revision, field_name="upstream package revision")
 
     package_version = raw_data["package_version"]
     if not _PACKAGE_VERSION_PATTERN.fullmatch(package_version):
@@ -111,6 +119,7 @@ def parse_upstream_base(raw_data: Any) -> UpstreamBase:
         revision=revision,
         package_version=package_version,
         synced_at=synced_at,
+        package_revision=package_revision,
     )
 
 

@@ -8,6 +8,7 @@ on:
     paths:
       - "UPSTREAM_BASE.json"
       - ".github/scripts/release_metadata.py"
+      - ".github/scripts/upstream_base_check.py"
       - ".github/scripts/release_notes.py"
       - ".github/scripts/release_evidence.py"
       - ".github/scripts/compose-upgrade.sh"
@@ -53,6 +54,7 @@ on:
     paths:
       - "UPSTREAM_BASE.json"
       - ".github/scripts/release_metadata.py"
+      - ".github/scripts/upstream_base_check.py"
       - ".github/scripts/release_notes.py"
       - ".github/scripts/release_evidence.py"
       - ".github/scripts/compose-upgrade.sh"
@@ -125,3 +127,8 @@ jobs:
             --ref-name preview \
             --commit-sha "$COMMIT_SHA" \
             --format github-output
+
+      # package_revision is what the build identity dialog shows beside the
+      # upstream package version; it must be the commit of that release's tag.
+      - name: Check the baseline names the upstream release tag's commit
+        run: python3 .github/scripts/upstream_base_check.py

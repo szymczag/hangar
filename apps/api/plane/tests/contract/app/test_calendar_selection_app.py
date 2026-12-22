@@ -124,3 +124,51 @@ def test_the_trainers_own_calendar_is_still_accepted(capacity, workspace, create
     assert response.status_code == status.HTTP_200_OK
     selection.refresh_from_db()
     assert selection.calendar_id_hashes == [TrainerCalendarSelection.calendar_hash(OWN_CALENDAR)]
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_the_selection_stays_marked_after_secret_key_changes(capacity, workspace, create_user, monkeypatch):
+    """HANGAR_ROTATE_SECRET_KEY changes SECRET_KEY on upgrade; the trainer's choice must survive it.
+
+    The selected calendars are stored encrypted with CALENDAR_TOKEN_ENCRYPTION_KEYS, which
+    the rotation does not change, and availability already reads them from there.
+    """
+    selection = _connected(workspace, create_user)
+    _google(monkeypatch)
+    client, csrf = _client(create_user)
+    saved = client.put(
+        f"/api/workspaces/{workspace.slug}/capacity/google/calendars/",
+        {"calendar_ids": [OWN_CALENDAR], "selection_revision": selection.revision},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf,
+    )
+    assert saved.status_code == status.HTTP_200_OK
+
+    capacity.SECRET_KEY = "a-different-secret-key-after-rotation-" + "x" * 40
+    # Sessions are signed with SECRET_KEY too, so the trainer signs in again.
+    client, _ = _client(create_user)
+    response = client.get(f"/api/workspaces/{workspace.slug}/capacity/google/calendars/")
+
+    assert response.status_code == status.HTTP_200_OK
+    marked = {item["id"]: item["selected"] for item in response.data["calendars"]}
+    assert marked == {OWN_CALENDAR: True, TRAINING_CALENDAR: False}
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_a_calendar_no_key_can_decrypt_is_not_marked(capacity, workspace, create_user, monkeypatch):
+    selection = _connected(workspace, create_user)
+    selection.encrypted_calendar_ids = [
+        encrypt_value(OWN_CALENDAR)[0],
+        Fernet(Fernet.generate_key()).encrypt(TRAINING_CALENDAR.encode()).decode(),
+    ]
+    selection.save(update_fields=["encrypted_calendar_ids"])
+    _google(monkeypatch)
+    client, _ = _client(create_user)
+
+    response = client.get(f"/api/workspaces/{workspace.slug}/capacity/google/calendars/")
+
+    assert response.status_code == status.HTTP_200_OK
+    marked = {item["id"]: item["selected"] for item in response.data["calendars"]}
+    assert marked == {OWN_CALENDAR: True, TRAINING_CALENDAR: False}

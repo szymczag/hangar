@@ -21,6 +21,6 @@ export const RELEASE_NOTES: TBuildIdentity = {
   ],
   upstream: {
     version: "1.5.2",
-    revision: "917b23a6",
+    revision: "15b99aa0",
   },
 };

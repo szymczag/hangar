@@ -386,10 +386,11 @@ function generateServicePassword() {
 }
 
 # SECRET_KEY is also the HMAC key behind identifiers Google Calendar capacity
-# keeps: the hashes of each trainer's selected calendars and the keys that tie
-# trainings imported from Google to their occurrences and sessions. The keys
-# cannot be recomputed without Google's data, so replacing a template key on a
-# deployment that uses the feature is refused unless the operator says so.
+# keeps: the keys that tie trainings imported from Google to their occurrences
+# and sessions. The keys cannot be recomputed without Google's data, so
+# replacing a template key on a deployment that uses the feature is refused
+# unless the operator says so. Trainers' calendar selections are read from
+# their encrypted copies and keep working.
 # Runs on the plane.env in place, before anything is downloaded or stopped.
 function checkSecretKeyRotation() {
     local insecure_secret_keys="60gp0byfz2dvffa45cxl20p1scy9xbpf6d8c5y0geejgkyp1b5 change-this-key-on-deployment"
@@ -408,8 +409,8 @@ function checkSecretKeyRotation() {
     fi
     echo "ERROR: SECRET_KEY in plane.env is empty or a published template value, and ENABLE_GOOGLE_CALENDAR_CAPACITY=1." >&2
     echo "This upgrade replaces SECRET_KEY, and Google Calendar capacity derives stored identifiers from it:" >&2
-    echo "trainers' calendar selections stop matching until they are saved again, and trainings imported from" >&2
-    echo "Google are seen as new occurrences, so their links to sessions have to be made again." >&2
+    echo "trainings imported from Google are seen as new occurrences, so their links to sessions have to be" >&2
+    echo "made again. Trainers' calendar selections are kept." >&2
     echo "Read 'Replacing a template SECRET_KEY with Google Calendar capacity' in the README, then run the upgrade" >&2
     echo "again with HANGAR_ROTATE_SECRET_KEY=1. Nothing has been changed." >&2
     return 1

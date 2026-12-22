@@ -126,6 +126,18 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         self.assertIn("ARG APP_VERSION", live_dockerfile)
         self.assertIn("ENV APP_VERSION=${APP_VERSION}", live_dockerfile)
 
+    def test_the_api_image_ships_the_migrations_lockfile_beside_manage_py(self):
+        # makemigrations reads it from the parent of BASE_DIR (/code/plane), so
+        # `makemigrations --check` in the image failed without it.
+        api_dockerfile = API_DOCKERFILE_PATH.read_text(encoding="utf-8")
+        self.assertIn("WORKDIR /code\n", api_dockerfile)
+        self.assertIn("COPY migrations_lockfile.txt migrations_lockfile.txt\n", api_dockerfile)
+        self.assertTrue((API_DOCKERFILE_PATH.parent / "migrations_lockfile.txt").is_file())
+        command = (API_DOCKERFILE_PATH.parent / "plane/db/management/commands/makemigrations.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('LOCKFILE = Path(settings.BASE_DIR).parent / "migrations_lockfile.txt"', command)
+
     def test_stable_promotion_happens_after_release_creation(self):
         release_position = self.workflow.index("gh release create")
         promotion_position = self.workflow.index("docker buildx imagetools create")

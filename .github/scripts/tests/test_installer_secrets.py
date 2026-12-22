@@ -360,6 +360,9 @@ class CalendarCapacityGuardTests(unittest.TestCase):
                     self.assertIn("ENABLE_GOOGLE_CALENDAR_CAPACITY=1", result.stderr)
                     self.assertIn("HANGAR_ROTATE_SECRET_KEY=1", result.stderr)
                     self.assertIn("Nothing has been changed", result.stderr)
+                    # The picker reads selections from their encrypted copies since 0.9.10.
+                    self.assertIn("calendar selections are kept", result.stderr)
+                    self.assertNotIn("stop matching", result.stderr)
 
     def test_the_override_and_everything_else_pass(self):
         cases = (
