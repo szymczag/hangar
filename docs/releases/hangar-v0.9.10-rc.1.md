@@ -383,23 +383,21 @@ apply:
   production profile has still not completed qualification, so do not run the
   chart in production yet.
 
-**Rolling back to `0.9.9` needs migration `ext.0040` reversed first.** The
-`0.9.9` code does not write the new `due_date_source` column, which has no
-database default, so it cannot add checklist subtasks until the column is
-gone. While still on `0.9.10-rc.1`, run
-`python manage.py migrate ext 0039_default_working_hours` in an API container
-(on Compose:
-`docker compose -f plane-app/docker-compose.yaml --env-file plane-app/plane.env exec api python manage.py migrate ext 0039_default_working_hours`;
-on Kubernetes, in an API pod), then roll back at once: on Compose run
-`HANGAR_RELEASE=v0.9.9 ./setup.sh upgrade` and then `./setup.sh start`; on
-Swarm run `HANGAR_RELEASE=v0.9.9 ./swarm.sh upgrade`; use the `v0.9.9`
-all-in-one image, which the `stable` tag still points to; on Kubernetes run
-`helm upgrade` with `--version 0.9.9`. A `0.9.10-rc.1` API that restarts in
-between waits for the migration again, so keep that window short. The
-reversal drops only the `system`/`manual` marks; every due date stays. No
-queue drain, no worker stop and no change to `plane.env` or the Helm values is
-needed. The release check in this release's script never refuses an older
-release, so it does not stand in the way of a rollback.
+**Rolling back to `0.9.9`** needs no schema change, no queue drain, no worker
+stop and no change to `plane.env` or the Helm values: only the images and the
+version change. The `due_date_source` column that `ext.0040` adds has a
+database default, so the `0.9.9` code keeps adding checklist subtasks with the
+column in place. On Compose run `HANGAR_RELEASE=v0.9.9 ./setup.sh upgrade` and
+then `./setup.sh start`; on Swarm run `HANGAR_RELEASE=v0.9.9 ./swarm.sh
+upgrade`; use the `v0.9.9` all-in-one image, which the `stable` tag still
+points to; on Kubernetes run `helm upgrade` with `--version 0.9.9`. The
+release check in this release's script never refuses an older release, so it
+does not stand in the way of a rollback.
+
+TODO(WB2 follow-up): this paragraph depends on `fix/workshop-followups` giving
+`due_date_source` a database default in `ext.0040`. Confirm it on the merged
+migration (and in the stack test's rollback leg) before tagging; without it
+the rollback needs the migration reversed first.
 
 A rollback changes no other data. Schedule history entries stay stored; the
 `0.9.9` web app does not show them, and they show again after a later

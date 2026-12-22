@@ -534,18 +534,15 @@ not a rollback target.
 The `0.9.9` release candidate, `0.9.9-rc.1`, is superseded by `0.9.9` and is
 not a rollback target.
 `0.9.9` is the current stable release and the supported rollback target for
-this one. Rolling back to it needs migration `ext.0040_checklist_due_date_source`
-reversed first, because the `0.9.9` code cannot add Workshop checklist subtasks
-while its column exists: run
-`python manage.py migrate ext 0039_default_working_hours` in a `0.9.10-rc.1`
-API pod, then run `helm upgrade` with `--version 0.9.9` at once. A
-`0.9.10-rc.1` API pod that restarts in between waits for migrations, so keep
-that window short. The reversal drops only the marks that tell checklist due
-dates set by the checklist from dates set by hand; every due date stays. The
-rollback needs no worker stop, no queue drain and no change to the values,
-because `0.9.10-rc.1` adds and changes no background task and its chart's
-templates, schema and values are those of `0.9.9`; only the images and the
-version change. It changes no other data: Workshop schedule history entries
+this one; rolling back to it needs no schema change, no worker stop, no queue
+drain and no change to the values, because the column that
+`ext.0040_checklist_due_date_source` adds has a database default, which the
+`0.9.9` code leaves to the database, `0.9.10-rc.1` adds and changes no
+background task, and its chart's templates, schema and values are those of
+`0.9.9`. Run `helm upgrade` with `--version 0.9.9`; only the images and the
+version change.
+TODO(WB2 follow-up): confirm the database default in the merged `ext.0040`
+before tagging. It changes no other data: Workshop schedule history entries
 stay stored, and the `0.9.9` web app does not show them, and calendar
 invitations that were withdrawn or sent again stay so. The rollback brings
 back the `0.9.9` API: Workshops created or retyped in the app without an
@@ -1092,7 +1089,7 @@ rotation. The `web` image carries the Workshop Planner changes and the build
 identity dialog with the commit of the v1.5.2 tag; `space` carries parse5
 8.1.1. The `proxy` code is unchanged. From a release older than 0.9.9,
 including 0.9.9-rc.1, read the 0.9.9 paragraph below first. Rolling back to
-0.9.9 needs migration `ext.0040` reversed first;
+0.9.9 needs no schema change, no queue drain and no change to the values;
 [Release identity](#release-identity) describes it.
 
 Release 0.9.9 adds no database or license migration compared with 0.9.8, and

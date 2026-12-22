@@ -71,11 +71,9 @@ schedules and to the planner, the default checklist is applied on every
 creation route, and a Workshop's schedule can be read, replaced and removed
 through the v1 API. The
 [release notes](../../docs/releases/hangar-v0.9.10-rc.1.md) list every change
-and its upgrade notes. Rolling back from `0.9.10-rc.1` to `0.9.9` needs
-migration `ext.0040` reversed first: run
-`python manage.py migrate ext 0039_default_working_hours` in a `0.9.10-rc.1`
-API pod, then run `helm upgrade` with `--version 0.9.9` at once. It needs no
-queue drain and no change to the values.
+and its upgrade notes. Rolling back from `0.9.10-rc.1` to `0.9.9` needs no
+schema change, no queue drain and no change to the values: run `helm upgrade`
+with `--version 0.9.9`.
 
 `0.9.9` compared with `0.9.8` adds no migration and no background
 task, and its templates, schema, values and Secrets are those of `0.9.8`, so
