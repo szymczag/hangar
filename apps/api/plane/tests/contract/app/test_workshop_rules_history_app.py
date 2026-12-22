@@ -622,11 +622,17 @@ def _intake_project(workspace, owner):
     return project, guest
 
 
-def _submit_workshop_to_intake(project, guest):
+def _submit_workshop_to_intake(project, guest, **extra):
     client, csrf = _client(guest)
     response = client.post(
         f"/api/workspaces/{project.workspace.slug}/projects/{project.id}/intake-issues/",
-        {"issue": {"name": "Please run a workshop", "type_id": str(ensure_project_workshop_type(project).id)}},
+        {
+            "issue": {
+                "name": "Please run a workshop",
+                "type_id": str(ensure_project_workshop_type(project).id),
+                **extra,
+            }
+        },
         format="json",
         HTTP_X_CSRFTOKEN=csrf,
     )
@@ -666,6 +672,23 @@ class TestWorkshopsThroughIntake:
         assert refused.data == {"assignees": ["A Workshop requires at least one trainer."]}
         assert accepted.status_code == status.HTTP_200_OK, accepted.data
         assert again.status_code == status.HTTP_200_OK, again.data
+        children = Issue.objects.filter(parent=issue)
+        assert sorted(children.values_list("name", flat=True)) == ["Collect feedback", "Prepare materials"]
+        assert set(children.values_list("created_by_id", flat=True)) == {create_user.id}
+
+    def test_a_guest_naming_a_trainer_still_gets_no_checklist_until_accepted(self, enabled, workspace, create_user):
+        project, guest = _intake_project(workspace, create_user)
+        _default_template(workspace)
+        TrainerProfile.objects.create(workspace=workspace, user=create_user)
+
+        issue = _submit_workshop_to_intake(project, guest, assignee_ids=[str(create_user.id)])
+
+        assert list(issue.issue_assignee.values_list("assignee_id", flat=True)) == [create_user.id]
+        assert not Issue.objects.filter(parent=issue).exists()
+        client, csrf = _client(create_user)
+        for _ in range(2):
+            accepted = client.patch(_intake_url(project, issue), {"status": 1}, format="json", HTTP_X_CSRFTOKEN=csrf)
+            assert accepted.status_code == status.HTTP_200_OK, accepted.data
         children = Issue.objects.filter(parent=issue)
         assert sorted(children.values_list("name", flat=True)) == ["Collect feedback", "Prepare materials"]
         assert set(children.values_list("created_by_id", flat=True)) == {create_user.id}
