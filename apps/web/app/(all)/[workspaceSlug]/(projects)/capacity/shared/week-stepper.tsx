@@ -9,7 +9,7 @@ import { Icon } from "@makeplane/propel/components/icon";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { ChevronLeftOutline, ChevronRightOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@plane/i18n";
-import { shiftWeek } from "./capacity-format.utils";
+import { formatDayMonth, formatDayMonthYear, shiftWeek } from "./capacity-format.utils";
 
 type Props = {
   weekStart: Date;
@@ -40,14 +40,9 @@ export function WeekStepper({ weekStart, weekEnd, onChange }: Props) {
         onClick={() => onChange((current) => shiftWeek(current, -1))}
       />
       <div className="min-w-44 text-center text-body-xs-medium">
-        {weekStart.toLocaleDateString(undefined, { day: "numeric", month: "short" })} –{" "}
-        {new TZDate(weekEnd.getTime() - 1, weekEnd instanceof TZDate ? weekEnd.timeZone : undefined).toLocaleDateString(
-          undefined,
-          {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          }
+        {formatDayMonth(weekStart)} –{" "}
+        {formatDayMonthYear(
+          new TZDate(weekEnd.getTime() - 1, weekEnd instanceof TZDate ? weekEnd.timeZone : undefined)
         )}
       </div>
       <IconButton

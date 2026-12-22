@@ -142,6 +142,41 @@ export function formatDate(value: string | number | Date) {
   return DATE_FORMAT.format(new Date(value));
 }
 
+// Calendar labels for the steppers and day tabs, with the formatter built once
+// per time zone instead of on every render. A `TZDate` formats in its own zone
+// when asked through `toLocaleDateString`, and a shared `Intl.DateTimeFormat`
+// would not, so the zone is passed explicitly and the text stays the same.
+const DAY_MONTH: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
+const DAY_MONTH_YEAR: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
+const MONTH_YEAR: Intl.DateTimeFormatOptions = { month: "long", year: "numeric" };
+const zonedFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatInZone(date: Date, name: string, options: Intl.DateTimeFormatOptions) {
+  const timeZone = date instanceof TZDate ? date.timeZone : undefined;
+  const key = `${name}|${timeZone ?? ""}`;
+  let formatter = zonedFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(undefined, { ...options, timeZone });
+    zonedFormatters.set(key, formatter);
+  }
+  return formatter.format(date);
+}
+
+/** "22 Dec": the day and short month, in the date's own zone. */
+export function formatDayMonth(date: Date) {
+  return formatInZone(date, "day-month", DAY_MONTH);
+}
+
+/** "22 Dec 2026": the day, short month and year, in the date's own zone. */
+export function formatDayMonthYear(date: Date) {
+  return formatInZone(date, "day-month-year", DAY_MONTH_YEAR);
+}
+
+/** "December 2026": the month and year, in the date's own zone. */
+export function formatMonthYear(date: Date) {
+  return formatInZone(date, "month-year", MONTH_YEAR);
+}
+
 /** Hours to one decimal, for a report where minutes are noise. */
 export function formatHours(minutes: number) {
   return `${Math.round((minutes / 60) * 10) / 10}h`;
