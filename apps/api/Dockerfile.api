@@ -74,6 +74,9 @@ RUN rm -rf /usr/local/lib/python3.12/site-packages/pip \
 
 # Add in Django deps and generate Django's static files
 COPY manage.py manage.py
+# `makemigrations --check` compares the migration graph with this file
+# (plane/db/management/commands/makemigrations.py), in CI and in this image.
+COPY migrations_lockfile.txt migrations_lockfile.txt
 COPY plane plane/
 COPY templates templates/
 COPY package.json package.json
