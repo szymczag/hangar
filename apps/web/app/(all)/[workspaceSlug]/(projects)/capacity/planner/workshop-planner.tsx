@@ -31,7 +31,7 @@ import { ConfirmDialog } from "@plane/blocks/dialog";
 import { setToast } from "@plane/blocks/toast";
 import { useTranslation } from "@plane/i18n";
 import { Link } from "react-router";
-import { availabilityCopy, errorMessage, formatMinutes, startOfWeek } from "../shared/capacity-format.utils";
+import { availabilityLabel, errorMessage, formatMinutes, startOfWeek } from "../shared/capacity-format.utils";
 import {
   CapacityService,
   type TPlanIssue,
@@ -866,7 +866,7 @@ export function WorkshopPlanner({
                     <span className="text-11 text-placeholder">{trainer.timezone}</span>
                   ) : (
                     <span className="text-11 text-warning-primary">
-                      {availabilityCopy(trainer.availability_status)}
+                      {availabilityLabel(trainer.availability_status, t)}
                     </span>
                   )}
                   <button
@@ -952,7 +952,9 @@ export function WorkshopPlanner({
                 <p role="alert" className="mb-3 rounded border border-subtle p-3 text-body-xs-regular text-secondary">
                   {t("workshop_planner.plan.unoffered", {
                     trainers: unofferedTrainers
-                      .map((trainer) => `${trainer.display_name} (${availabilityCopy(trainer.availability_status)})`)
+                      .map(
+                        (trainer) => `${trainer.display_name} (${availabilityLabel(trainer.availability_status, t)})`
+                      )
                       .join(", "),
                   })}
                 </p>

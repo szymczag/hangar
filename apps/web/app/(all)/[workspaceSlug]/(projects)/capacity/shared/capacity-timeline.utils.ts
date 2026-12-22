@@ -46,8 +46,9 @@ export function intervalPosition(interval: { start: string; end: string }, daySt
 }
 
 /**
- * `intervalLabel`, translated. Kept beside the English one, which existing
- * callers still use.
+ * What an interval is, in words. A training's title comes from what the sweep
+ * recorded, and only for a viewer entitled to it; everybody else gets the
+ * generic label, as a restricted work item does.
  */
 export function translatedIntervalLabel(interval: TCapacityInterval, t: TTranslate) {
   if (interval.kind === "working") return t("workshop_planner.format.interval.working");
@@ -60,18 +61,6 @@ export function translatedIntervalLabel(interval: TCapacityInterval, t: TTransla
   return interval.work_item?.name
     ? t("workshop_planner.format.interval.workshop", { name: interval.work_item.name })
     : t("workshop_planner.format.interval.workshop_restricted");
-}
-
-export function intervalLabel(interval: TCapacityInterval) {
-  if (interval.kind === "working") return "Working hours";
-  // The title comes from what the sweep recorded, and only for a viewer
-  // entitled to it. Everybody else gets the generic label, exactly as a
-  // restricted work item does below.
-  if (interval.kind === "google_training")
-    return interval.summary ? `Training: ${interval.summary}` : "Training invitation";
-  if (interval.kind === "google_busy") return "Busy — Google Calendar";
-  if (interval.kind === "workshop_hold") return "Workshop planning hold";
-  return interval.work_item?.name ? `Workshop: ${interval.work_item.name}` : "Workshop (details restricted)";
 }
 
 function mergeRanges(ranges: TTimelineRange[]) {
@@ -159,15 +148,7 @@ export const CAPACITY_INTERVAL_LAYERS: TCapacityInterval["kind"][] = [
   "workshop",
 ];
 
-export const CAPACITY_LAYER_LABELS: Record<TCapacityInterval["kind"], string> = {
-  working: "Working hours",
-  google_busy: "Google busy",
-  google_training: "Training",
-  workshop_hold: "Reservations",
-  workshop: "Workshops",
-};
-
-/** Translation keys for CAPACITY_LAYER_LABELS. */
+/** Translation keys for each layer's name. */
 export const CAPACITY_LAYER_LABEL_KEYS: Record<TCapacityInterval["kind"], string> = {
   working: "workshop_planner.format.layers.working",
   google_busy: "workshop_planner.format.layers.google_busy",

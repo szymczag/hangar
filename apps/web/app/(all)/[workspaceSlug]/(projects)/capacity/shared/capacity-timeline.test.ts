@@ -5,14 +5,19 @@
  */
 
 import { describe, expect, it } from "vitest";
+import type { TCapacityInterval } from "@/services/capacity.service";
 import {
   CAPACITY_INTERVAL_LAYERS,
   availableRanges,
   dayBounds,
-  intervalLabel,
   intervalPosition,
   rangeMinutes,
+  translatedIntervalLabel,
 } from "./capacity-timeline.utils";
+import { englishT } from "./english.testing";
+
+/** The label as an English reader sees it. */
+const intervalLabel = (interval: TCapacityInterval) => translatedIntervalLabel(interval, englishT);
 
 describe("capacity timeline", () => {
   it("clips an interval to the visible day", () => {

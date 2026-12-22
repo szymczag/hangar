@@ -8,8 +8,7 @@ import { TZDate } from "@date-fns/tz";
 import type { TTrainerProfile } from "@/services/capacity.service";
 
 export const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
-export const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-/** Translation keys for DAY_LABELS, same order. */
+/** Translation keys for the day names, in DAY_KEYS order. */
 export const DAY_LABEL_KEYS = DAY_KEYS.map((day) => `workshop_planner.format.days.${day}`);
 
 /** The `t` from `useTranslation`, for helpers that render copy. */
@@ -182,21 +181,6 @@ export function formatHours(minutes: number) {
   return `${Math.round((minutes / 60) * 10) / 10}h`;
 }
 
-export function connectionCopy(status: string) {
-  if (status === "connected") return "Google connected";
-  if (status === "not_connected") return "Calendar not connected";
-  if (status === "no_calendars_selected") return "Choose calendars";
-  if (status === "reauthorization_required") return "Reconnect Google";
-  if (status === "revoked") return "Google access revoked";
-  if (status === "not_configured") return "Google not configured";
-  if (status === "consent_required") return "Training access not granted";
-  // Anything else is a provider error code we have no better words for. Say so,
-  // and say the code: a viewer who cannot act on "unknown" can at least quote
-  // this, and a blank label was how a workspace spent an evening believing it
-  // had no trainings rather than no consent.
-  return `Availability unknown (${status})`;
-}
-
 const CONNECTION_STATUSES = new Set([
   "connected",
   "not_connected",
@@ -214,20 +198,15 @@ const AVAILABILITY_STATUSES = new Set([
   "provider_unavailable",
 ]);
 
-/** `availabilityCopy`, translated. */
+/**
+ * A trainer's availability or calendar connection, in words. An unknown
+ * status is a provider error code with no better words: the label says so
+ * and quotes the code, so a viewer who cannot act on it can at least report it.
+ */
 export function availabilityLabel(status: string, t: TTranslate) {
   if (AVAILABILITY_STATUSES.has(status)) return t(`workshop_planner.format.availability.${status}`);
   if (CONNECTION_STATUSES.has(status)) return t(`workshop_planner.format.connection.${status}`);
   return t("workshop_planner.format.connection.unknown", { status });
-}
-
-export function availabilityCopy(status: string) {
-  if (status === "fresh") return "Live availability";
-  if (status === "stale") return "Last known availability";
-  if (status === "reauthentication_required") return "Reconnect Google";
-  if (status === "rate_limited") return "Google rate limited";
-  if (status === "provider_unavailable") return "Google unavailable";
-  return connectionCopy(status);
 }
 
 export function bookingHoursSummary(profile: TTrainerProfile, t: TTranslate) {
