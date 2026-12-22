@@ -118,7 +118,7 @@ catalog:
   "ioredis": "5.7.0"
   "isbot": "^5.1.31"
   "jscodeshift": "^17.3.0"
-  "jsdom": "23.2.0"
+  "jsdom": "29.1.1"
   "jsx-dom-cjs": "^8.0.3"
   "linkifyjs": "^4.3.3"
   "lint-staged": "16.2.7"
@@ -258,6 +258,10 @@ overrides:
   "postcss-selector-parser@7": 7.1.7
   axios: "catalog:"
   follow-redirects: 1.16.2
+  # parse5 DoS on malformed surrogate input (CVE-2026-133245), fixed 8.1.1. Runtime path:
+  # @plane/utils > rehype-parse > hast-util-from-html (2.1.0 declares ^8, ships in the
+  # space image); jsdom 29 in tests declares ^8 too. Keep every consumer on a ^8 range.
+  parse5: 8.1.1
   uuid: "catalog:"
   # EXACT pin: bump the number, never widen -- 4.x breaks ajv's ^3.0.1 (the only
   # consumer here). Floor is 3.1.8, not 3.1.7: it also fixes GHSA-hrr3-gc8f-f4qj,
