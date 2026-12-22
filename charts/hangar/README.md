@@ -7,15 +7,13 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.9.9` (`appVersion: v0.9.9`). Release candidate
-`0.9.10-rc.1` is also published; Helm installs it only when you name its
-version. The release candidate `0.9.9-rc.1` is superseded by `0.9.9`, and so
-are the
-release candidates `0.9.8-rc.1`, `0.9.7-rc.1`, `0.9.6-rc.1`, `0.9.6-rc.2`, `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
+The latest stable chart is `0.9.10` (`appVersion: v0.9.10`). The release
+candidate `0.9.10-rc.1` is superseded by it, and so are the
+release candidates `0.9.9-rc.1`, `0.9.8-rc.1`, `0.9.7-rc.1`, `0.9.6-rc.1`, `0.9.6-rc.2`, `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
 `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
 `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
 `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do
-not install those, and upgrade an installation on any of them to `0.9.9`.
+not install those, and upgrade an installation on any of them to `0.9.10`.
 There is no chart `0.6.0-rc.1`: that publication stopped before the chart was
 pushed because its `live` image does not start, so do not deploy its images. The chart's evaluation profile is live-qualified on AMD64. The
 chart is qualified for evaluation only and is not yet supported for production. Release packaging stages these versions and immutable
@@ -45,7 +43,7 @@ Inspect the published chart without registry credentials:
 
 ```bash
 helm show chart oci://ghcr.io/szymczag/charts/hangar \
-  --version 0.9.9
+  --version 0.9.10
 ```
 
 Do not use `0.1.0-rc.1`, `0.1.0-rc.2`, `0.1.0-rc.20`, `0.1.0-rc.24`,
@@ -58,23 +56,27 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.9`, or name `0.9.10-rc.1` to test the release candidate. The
-candidate adds two migrations, `ext.0040_checklist_due_date_source` and
+Use `0.9.10`. Compared with `0.9.9`, it adds two migrations,
+`ext.0040_checklist_due_date_source` and
 `ext.0041_checklist_due_date_source_db_default`, which the release's migration
-Job applies, and no background task; its templates,
-schema, values and Secrets are those of `0.9.9`, so upgrade to it from `0.9.9`
-with `helm upgrade` and `--version 0.9.10-rc.1` without stopping the workers
-and without changing the values; only the images and the version change. The
+Job applies, and no background task; its templates, schema, values and Secrets
+are those of `0.9.9`, so upgrade to it from `0.9.9` or `0.9.10-rc.1` with
+`helm upgrade` and `--version 0.9.10` without stopping the workers and without
+changing the values; only the images and the version change. Compared with
+`0.9.10-rc.1`, the chart and the application code are unchanged, and the
+upgrade from it runs no migration. The
 API now requires an active-trainer assignee on every Workshop, archived and
 deleted Workshops free trainer time and withdraw their future calendar
 invitations, restricted guests lose access to other people's Workshop
 schedules and to the planner, the default checklist is applied on every
 creation route, and a Workshop's schedule can be read, replaced and removed
 through the v1 API, with stable refusal codes. The
-[release notes](../../docs/releases/hangar-v0.9.10-rc.1.md) list every change
-and its upgrade notes. Rolling back from `0.9.10-rc.1` to `0.9.9` needs no
-schema change (`ext.0041` gives the new column a database default), no queue
-drain and no change to the values: run `helm upgrade` with `--version 0.9.9`.
+[release notes](../../docs/releases/hangar-v0.9.10.md) list every change
+and its upgrade notes. `0.9.9` is the previous stable release and the
+supported rollback target; rolling back from `0.9.10` to it needs no schema
+change (`ext.0041` gives the new column a database default), no queue drain
+and no change to the values: run `helm upgrade` with `--version 0.9.9`.
+`0.9.10-rc.1` is not a rollback target.
 
 `0.9.9` compared with `0.9.8` adds no migration and no background
 task, and its templates, schema, values and Secrets are those of `0.9.8`, so
@@ -89,7 +91,7 @@ records activity and notifies subscribers, more invalid API requests get 400,
 rich text in activity and webhook values is sanitized as stored text is, and
 the phone sidebar starts collapsed. The
 [release notes](../../docs/releases/hangar-v0.9.9.md) list every change
-and its upgrade notes. `0.9.8` is the previous stable release and the
+and its upgrade notes. `0.9.8` is the stable release before it and a
 supported rollback target; rolling back from `0.9.9` to it needs no schema
 change, no queue drain and no change to the values: run `helm upgrade` with
 `--version 0.9.8`. `0.9.9-rc.1` is not a rollback target.
