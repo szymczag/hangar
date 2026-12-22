@@ -23,7 +23,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from plane.db.models import Issue, IssueAssignee, IssueType, ProjectMember, State
+from plane.db.models import Issue, IssueAssignee, IssueType, ProjectMember, State, StateGroup
 from plane.ext.services.workshop_properties import delivering_trainer_ids
 from plane.ext.models import (
     TrainerProfile,
@@ -301,7 +301,9 @@ def apply_default_checklist(issue, *, actor, request=None):
     app or through the API, imported from the calendar, or switched to the
     Workshop type -- so the checklist does not depend on which screen was used.
     Applying is idempotent, so a route that also applies it explicitly does not
-    double it.
+    double it. Nothing is applied while the item is in intake triage (accepting
+    it applies the checklist) or when the actor is not at least a project
+    member.
 
     A checklist is a convenience: a workshop without one is still a workshop.
     A failure here is logged and rolled back to a savepoint, never allowed to
@@ -311,6 +313,15 @@ def apply_default_checklist(issue, *, actor, request=None):
     if actor is None or not settings.GOOGLE_CALENDAR_CAPACITY_ENABLED:
         return None
     if issue.type_id is None or issue.type.system_key != IssueType.SystemKey.WORKSHOP:
+        return None
+    # An intake item is not work yet: its checklist comes when it is accepted.
+    # And only someone who may create work in the project creates it, so a
+    # guest's submission never produces assigned subtasks.
+    if issue.state_id and issue.state.group == StateGroup.TRIAGE.value:
+        return None
+    if not ProjectMember.objects.filter(
+        project_id=issue.project_id, member_id=actor.id, role__gte=ASSIGNABLE_ROLE, is_active=True
+    ).exists():
         return None
     template = (
         WorkshopChecklistTemplate.objects.filter(workspace_id=issue.workspace_id, is_default=True)

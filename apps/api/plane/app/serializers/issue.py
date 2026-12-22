@@ -46,6 +46,7 @@ from plane.db.models import (
     ProjectMember,
     EstimatePoint,
     IssueType,
+    StateGroup,
 )
 from plane.ext.services import (
     WorkItemInvariantError,
@@ -68,6 +69,11 @@ from plane.utils.content_validator import (
     REACTION_ERROR,
     is_valid_reaction,
 )
+
+
+def _in_triage(state):
+    # Fork (see FORK.md): an intake item awaiting triage.
+    return state is not None and state.group == StateGroup.TRIAGE.value
 
 
 class IssueFlatSerializer(BaseSerializer):
@@ -255,6 +261,7 @@ class IssueCreateSerializer(BaseSerializer):
                 issue_type=effective_type,
                 assignee_ids=attrs["assignee_ids"] if "assignee_ids" in attrs else None,
                 workspace_id=self.context.get("workspace_id"),
+                in_triage=_in_triage(attrs.get("state", getattr(self.instance, "state", None))),
             )
         except WorkItemInvariantError as exc:
             raise serializers.ValidationError({exc.field: exc.message}) from exc

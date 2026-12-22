@@ -145,7 +145,9 @@ importing it from the calendar, and changing an existing work item's type to Wor
 planner's explicit call and **Apply checklist** (which may name any template) remain, and
 because application is idempotent they add only what is missing. Applying the default is
 best effort: with no default template, with the capacity feature off, or when applying fails,
-the Workshop is still created and the failure is logged.
+the Workshop is still created and the failure is logged. It is never applied to an item in
+intake triage, nor on behalf of anyone below a project member; an accepted intake Workshop
+gets it on acceptance.
 
 **Due dates follow the workshop until somebody sets one.** The day offset is counted from the
 workshop's earliest session — the earliest by time, whatever order the sessions are listed
@@ -328,6 +330,13 @@ assignees change, not on every edit. A trainer who is suspended later leaves
 their Workshops non-compliant, and those can still be renamed, moved between
 states or commented on; the next change of assignees has to settle it. Scheduling
 still requires every assignee to be an active trainer.
+
+An intake submission is the exception until it is accepted. Whoever submits it —
+often a guest — cannot be expected to pick a trainer, so a Workshop in intake
+triage is not held to the assignee rule and gets no checklist. Accepting it
+applies the rule (assign a trainer first, or acceptance is refused with the
+`assignees` error) and then the default checklist, created as the person who
+accepted it.
 
 Reservations and saved plans are capped per person per workspace
 (`CAPACITY_MAX_ACTIVE_HOLDS_PER_USER`, default ten; `CAPACITY_MAX_PLAN_DRAFTS_PER_USER`,

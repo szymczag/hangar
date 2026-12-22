@@ -604,3 +604,68 @@ class TestDefaultChecklistOnEveryRoute:
         assert again.status_code == status.HTTP_201_CREATED
         assert again.data["created"] == []
         assert Issue.objects.filter(parent_id=created.data["id"]).count() == 2
+
+
+# --- Intake ------------------------------------------------------------------
+
+
+def _intake_project(workspace, owner):
+    from plane.db.models import Intake, WorkspaceMember
+
+    project = _project(workspace, owner)
+    project.intake_view = True
+    project.save()
+    Intake.objects.create(name="Intake", project=project, workspace=workspace, is_default=True)
+    guest = UserFactory()
+    WorkspaceMember.objects.create(workspace=workspace, member=guest, role=5)
+    ProjectMember.objects.create(project=project, member=guest, workspace=workspace, role=5)
+    return project, guest
+
+
+def _submit_workshop_to_intake(project, guest):
+    client, csrf = _client(guest)
+    response = client.post(
+        f"/api/workspaces/{project.workspace.slug}/projects/{project.id}/intake-issues/",
+        {"issue": {"name": "Please run a workshop", "type_id": str(ensure_project_workshop_type(project).id)}},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf,
+    )
+    assert response.status_code == status.HTTP_200_OK, response.data
+    return Issue.objects.get(project=project, name="Please run a workshop")
+
+
+def _intake_url(project, issue):
+    return f"/api/workspaces/{project.workspace.slug}/projects/{project.id}/intake-issues/{issue.id}/"
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestWorkshopsThroughIntake:
+    def test_a_guest_submission_needs_no_trainer_and_gets_no_checklist(self, enabled, workspace, create_user):
+        project, guest = _intake_project(workspace, create_user)
+        _default_template(workspace)
+
+        issue = _submit_workshop_to_intake(project, guest)
+
+        assert issue.type.system_key == "workshop"
+        assert not Issue.objects.filter(parent=issue).exists()
+
+    def test_accepting_needs_a_trainer_then_applies_the_checklist_once(self, enabled, workspace, create_user):
+        project, guest = _intake_project(workspace, create_user)
+        _default_template(workspace)
+        TrainerProfile.objects.create(workspace=workspace, user=create_user)
+        issue = _submit_workshop_to_intake(project, guest)
+        client, csrf = _client(create_user)
+
+        refused = client.patch(_intake_url(project, issue), {"status": 1}, format="json", HTTP_X_CSRFTOKEN=csrf)
+        IssueAssignee.objects.create(issue=issue, assignee=create_user, project=project, workspace=workspace)
+        accepted = client.patch(_intake_url(project, issue), {"status": 1}, format="json", HTTP_X_CSRFTOKEN=csrf)
+        again = client.patch(_intake_url(project, issue), {"status": 1}, format="json", HTTP_X_CSRFTOKEN=csrf)
+
+        assert refused.status_code == status.HTTP_400_BAD_REQUEST
+        assert refused.data == {"assignees": ["A Workshop requires at least one trainer."]}
+        assert accepted.status_code == status.HTTP_200_OK, accepted.data
+        assert again.status_code == status.HTTP_200_OK, again.data
+        children = Issue.objects.filter(parent=issue)
+        assert sorted(children.values_list("name", flat=True)) == ["Collect feedback", "Prepare materials"]
+        assert set(children.values_list("created_by_id", flat=True)) == {create_user.id}

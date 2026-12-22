@@ -202,7 +202,7 @@ def _is_workshop(issue_type):
     return issue_type is not None and issue_type.system_key == IssueType.SystemKey.WORKSHOP
 
 
-def validate_workshop_rules(*, instance, issue_type, assignee_ids, workspace_id):
+def validate_workshop_rules(*, instance, issue_type, assignee_ids, workspace_id, in_triage=False):
     """The Workshop invariants, for every route that creates or edits a work item.
 
     `instance` is the work item being edited, or None for a new one;
@@ -218,6 +218,11 @@ def validate_workshop_rules(*, instance, issue_type, assignee_ids, workspace_id)
     assignees change, not on every edit. A trainer who is later deactivated
     leaves the Workshop non-compliant, and renaming it or moving its state must
     still work; the next change of assignees has to settle it.
+
+    An item still in intake triage (`in_triage`) is not held to the assignee
+    rule: whoever submits it, often a guest, cannot be expected to pick a
+    trainer. The rule applies when the item is accepted
+    (`validate_workshop_acceptance`).
     """
     from plane.ext.models import TrainerProfile, WorkshopSchedule
 
@@ -230,7 +235,7 @@ def validate_workshop_rules(*, instance, issue_type, assignee_ids, workspace_id)
     ):
         raise WorkItemInvariantError("type_id", "Remove the workshop schedule before changing its type.")
 
-    if not _is_workshop(issue_type) or (not type_changes and assignee_ids is None):
+    if in_triage or not _is_workshop(issue_type) or (not type_changes and assignee_ids is None):
         return
     if assignee_ids is None and instance is None:
         assignee_ids = ()
@@ -248,3 +253,15 @@ def validate_workshop_rules(*, instance, issue_type, assignee_ids, workspace_id)
     )
     if assignee_ids - active_trainers:
         raise WorkItemInvariantError("assignees", "Workshop assignees must be active trainers.")
+
+
+def validate_workshop_acceptance(issue):
+    """Accepting an intake item that is a Workshop: the assignee rule applies now."""
+    if not _is_workshop(issue.type):
+        return
+    validate_workshop_rules(
+        instance=issue,
+        issue_type=issue.type,
+        assignee_ids=list(IssueAssignee.objects.filter(issue_id=issue.pk).values_list("assignee_id", flat=True)),
+        workspace_id=issue.workspace_id,
+    )
