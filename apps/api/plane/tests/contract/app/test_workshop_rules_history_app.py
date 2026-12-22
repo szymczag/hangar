@@ -18,6 +18,8 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 from unittest import mock
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -89,6 +91,15 @@ def _schedule_url(project, issue):
 def _issue_url(project, issue=None):
     base = f"/api/workspaces/{project.workspace.slug}/projects/{project.id}/issues/"
     return f"{base}{issue.id}/" if issue else base
+
+
+def _issue_row_locks(queries):
+    """The row locks taken on work items: SELECT ... FROM "issues" ... FOR [NO KEY] UPDATE."""
+    return [
+        query["sql"]
+        for query in queries
+        if 'FROM "issues"' in query["sql"] and ("FOR UPDATE" in query["sql"] or "FOR NO KEY UPDATE" in query["sql"])
+    ]
 
 
 @pytest.fixture
@@ -556,6 +567,35 @@ class TestDefaultChecklistOnEveryRoute:
         assert response.status_code == status.HTTP_204_NO_CONTENT, response.data
         assert Issue.objects.filter(parent=task).count() == 2
 
+    def test_becoming_a_workshop_keeps_the_no_key_lock_the_update_already_holds(self, enabled, workspace, create_user):
+        """The type change has updated the row; applying the checklist must not upgrade that lock.
+
+        A FOR UPDATE there upgrades the transaction's own no-key lock and
+        deadlocks with an activity update already waiting on the row.
+        """
+        project = _project(workspace, create_user)
+        TrainerProfile.objects.create(workspace=workspace, user=create_user)
+        _default_template(workspace)
+        task_type, _ = ensure_project_system_types(project)
+        task = Issue.objects.create(
+            name="Will be a workshop", project=project, workspace=workspace, type=task_type, created_by=create_user
+        )
+        client, csrf = _client(create_user)
+
+        with CaptureQueriesContext(connection) as queries:
+            response = client.patch(
+                _issue_url(project, task),
+                {"type_id": str(ensure_project_workshop_type(project).id), "assignee_ids": [str(create_user.id)]},
+                format="json",
+                HTTP_X_CSRFTOKEN=csrf,
+            )
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT, response.data
+        assert Issue.objects.filter(parent=task).count() == 2
+        locks = _issue_row_locks(queries.captured_queries)
+        assert locks
+        assert all("FOR NO KEY UPDATE" in sql and "FOR UPDATE" not in sql for sql in locks), locks
+
     def test_an_imported_training_gets_the_default_checklist_already_dated(self, enabled, workspace, create_user):
         from plane.tests.contract.app.test_training_import_app import _occurrence, _rule
 
@@ -675,6 +715,22 @@ class TestWorkshopsThroughIntake:
         children = Issue.objects.filter(parent=issue)
         assert sorted(children.values_list("name", flat=True)) == ["Collect feedback", "Prepare materials"]
         assert set(children.values_list("created_by_id", flat=True)) == {create_user.id}
+
+    def test_accepting_keeps_the_no_key_lock_the_update_already_holds(self, enabled, workspace, create_user):
+        project, guest = _intake_project(workspace, create_user)
+        _default_template(workspace)
+        TrainerProfile.objects.create(workspace=workspace, user=create_user)
+        issue = _submit_workshop_to_intake(project, guest, assignee_ids=[str(create_user.id)])
+        client, csrf = _client(create_user)
+
+        with CaptureQueriesContext(connection) as queries:
+            accepted = client.patch(_intake_url(project, issue), {"status": 1}, format="json", HTTP_X_CSRFTOKEN=csrf)
+
+        assert accepted.status_code == status.HTTP_200_OK, accepted.data
+        assert Issue.objects.filter(parent=issue).count() == 2
+        locks = _issue_row_locks(queries.captured_queries)
+        assert locks
+        assert all("FOR NO KEY UPDATE" in sql and "FOR UPDATE" not in sql for sql in locks), locks
 
     def test_a_guest_naming_a_trainer_still_gets_no_checklist_until_accepted(self, enabled, workspace, create_user):
         project, guest = _intake_project(workspace, create_user)
