@@ -391,6 +391,326 @@
     }
   },
   "workshop_planner": {
+    "team": {
+      "page_title": "团队可用时间",
+      "manage_aria": "管理 {name}",
+      "managing": "正在管理 {name}",
+      "close": "关闭",
+      "day_tabs": {
+        "aria": "选择规划日期",
+        "available": "{count} 人可用",
+        "conflicts": "{count, plural, one{# 个冲突} other{# 个冲突}}",
+        "show_weekends": "显示周末",
+        "hide_weekends": "隐藏周末"
+      },
+      "only_training": "仅培训",
+      "ledger": {
+        "eyebrow": "可用时间台账",
+        "title": "查找培训师和时间。",
+        "description": "在同一条规划轨道上查看工作时间、匿名的 Google 忙碌时间和已安排的工作坊。",
+        "become_trainer": "成为培训师",
+        "reactivate_trainer": "重新启用培训师",
+        "load_failed": "无法加载可用时间",
+        "load_failed_hint": "请稍后重试。",
+        "free": "空闲 {duration}",
+        "of_total": "/ {duration}",
+        "of_total_free": "/ 空闲 {duration}",
+        "available_label": "可用：",
+        "no_free_time": "可预订时间内没有空闲时间",
+        "google_busy": "Google 忙碌 {duration}",
+        "google": "Google {duration}",
+        "workshops": "工作坊 {duration}",
+        "holds": "预留 {duration}",
+        "conflicts": "{count, plural, one{# 个冲突} other{# 个冲突}}",
+        "manage_schedule": "管理日程",
+        "refreshing": "正在刷新可用时间。上次请求受到速率限制或暂时不可用。",
+        "column_trainer": "培训师",
+        "column_day_capacity": "当日可用时间",
+        "legend_aria": "时间线图例",
+        "legend_available": "可用",
+        "legend_google_busy": "Google 忙碌",
+        "legend_workshop": "工作坊",
+        "legend_conflict": "冲突",
+        "times_in": "时间以 {timezone} 显示",
+        "empty_title": "暂无培训师",
+        "empty_hint": "选择加入即可启用工作区可用时间台账。",
+        "previous_trainers": "上一组培训师",
+        "next_trainers": "下一组培训师"
+      },
+      "timeline": {
+        "available": "可用 {range}",
+        "conflict": "冲突：{kind}",
+        "conflict_kinds": {
+          "google_overlap": "与 Google 日程重叠",
+          "outside_working_hours": "超出工作时间",
+          "workshop_overlap": "与工作坊重叠"
+        }
+      },
+      "workload": {
+        "title": "培训师工作量",
+        "description": "所选周 · 已安排的工作坊场次，包括可预订时间以外的工作。预留为暂定安排。",
+        "columns": {
+          "trainer": "培训师",
+          "workshops": "工作坊",
+          "sessions": "场次",
+          "delivery": "授课",
+          "buffer": "准备和路程",
+          "reservations": "预留",
+          "google_training": "Google 培训",
+          "pending_invitations": "待回复邀请"
+        },
+        "consent_required": "尚未允许识别培训——请让其在“我的可用时间”中启用",
+        "unverified": "未经验证的日历数据"
+      },
+      "event_links": {
+        "title": "您已识别的培训邀请",
+        "description": "当邀请与现有工作坊场次代表同一培训时，请将其关联。已关联的邀请仍会占用时间，但其时长只计入工作坊场次。",
+        "link_failed": "无法更新邀请关联。",
+        "status": {
+          "confirmed": "已确认",
+          "pending": "待回复"
+        },
+        "linked": "已关联到工作坊",
+        "unlink": "取消关联",
+        "link": "关联到工作坊场次",
+        "sessions_failed": "无法加载工作坊场次。",
+        "no_sessions": "此工作坊还没有已安排的场次。",
+        "cancel": "取消"
+      },
+      "rules": {
+        "summary": "培训日历规则 · 工作区管理员",
+        "description": "此日历上的所有内容都计为培训。培训归属由每位培训师自己的邀请副本确定，因此未授予日程访问权限的培训师在此处显示为没有培训。规则适用于此工作区，日历标识符以加密方式存储。",
+        "writes_as": "以 {email} 身份写入",
+        "writes_as_unknown": "以已连接的账户身份写入",
+        "scope_missing": "已连接的账户未授予创建日程的权限",
+        "reauthorization_required": "已连接的账户需要重新连接",
+        "not_connected": "未连接账户——在 Hangar 中安排的工作坊不会写入此日历",
+        "connect_failed": "无法发起 Google 连接。",
+        "save_failed": "无法保存培训规则。",
+        "load_failed": "无法加载培训规则。",
+        "change_writer": "更改写入账户",
+        "connect_writer": "连接写入账户",
+        "remove": "移除规则",
+        "rule_name": "规则名称",
+        "calendar_id": "日历 ID",
+        "add": "添加规则"
+      }
+    },
+    "reports": {
+      "title": "培训报告",
+      "description": "按培训师统计已授课的工作坊和外部组织的培训。",
+      "export_csv": "导出 CSV",
+      "section_aria": "按培训师统计的培训",
+      "notices": {
+        "outside_range": "此月份超出当前收集的范围，因此不显示外部组织的培训。",
+        "outside_range_dates": "此月份超出当前收集的范围（{from}–{to}），因此不显示外部组织的培训。",
+        "stale_calendars": "{count, plural, one{有 # 个培训日历最近未被读取，因此这些数据可能已过时。} other{有 # 个培训日历最近未被读取，因此这些数据可能已过时。}}",
+        "load_failed": "无法加载报告。"
+      },
+      "table": {
+        "columns": {
+          "trainer": "培训师",
+          "workshops": "工作坊",
+          "sessions": "场次",
+          "delivered": "已授课",
+          "buffer": "准备和路程",
+          "external_confirmed": "外部已确认",
+          "external_pending": "外部待回复"
+        },
+        "sync": {
+          "stale": "日历数据已过时",
+          "never_synced": "日历从未被读取",
+          "consent_missing": "未授予日历访问权限",
+          "reauth_required": "Google 连接需要续期",
+          "not_connected": "未连接 Google 日历",
+          "access_lost": "已失去对培训日历的访问权限"
+        },
+        "not_counted": "不计入",
+        "empty": "此工作区还没有培训师。"
+      },
+      "totals": {
+        "counted": "{count, plural, one{已统计 # 位培训师} other{已统计 # 位培训师}}",
+        "summary": "{workshops, plural, one{# 个工作坊} other{# 个工作坊}} · 已授课 {delivered} · 外部 {external}",
+        "data_as_of": "数据截至 {date}",
+        "not_counted": "{count} 位不计入"
+      }
+    },
+    "schedule_property": {
+      "label": "工作坊",
+      "not_scheduled": "未安排",
+      "sessions": "{count, plural, one{# 个场次} other{# 个场次}}"
+    },
+    "my_capacity": {
+      "page_title": "我的可用时间",
+      "not_active_trainer": "您目前不是有效的培训师。",
+      "not_trainer_yet": "您还不是培训师。",
+      "opt_in_hint": "选择加入后，您的可预订时间将显示在工作区可用时间台账中。时间段以及哪些日历会占用您的时间均由您决定。",
+      "reactivate": "重新启用培训师",
+      "become_trainer": "成为培训师",
+      "manage_schedule_region": "管理您的日程",
+      "your_booking_hours": "您的可预订时间",
+      "close": "关闭",
+      "booking_hours_note": "{timezone} · Google 忙碌时间和已安排的工作坊会从这些时间中扣除。",
+      "manage_schedule": "管理日程",
+      "google_calendar": "Google Calendar",
+      "connect_hint": "连接只读的忙闲信息访问权限。此连接只读取忙碌时间，不读取日程名称。",
+      "connect": "连接 Google Calendar",
+      "disconnect": "断开 Google Calendar",
+      "disconnecting": "正在断开…",
+      "connect_failed": "未能连接 Google Calendar",
+      "disconnect_confirm": "要断开 Google Calendar 并从 Hangar 中删除其缓存的可用时间吗？",
+      "disconnected": {
+        "title": "已断开 Google Calendar",
+        "message": "已删除缓存的 Google 可用时间。"
+      },
+      "force_disconnect_confirm": "Google 无法撤销令牌。仍要从 Hangar 中删除此连接吗？您可能还需要在 Google 账户中撤销 Hangar 的访问权限。",
+      "still_connected": "Google Calendar 仍处于连接状态",
+      "try_again": "请重试。",
+      "try_again_later": "请稍后重试。",
+      "calendars": {
+        "title": "占用您时间的日历",
+        "hint": "Hangar 只读取忙闲时间段，从不读取日程详情。",
+        "save": "保存日历",
+        "saved": {
+          "title": "日历已保存",
+          "message": "只会使用匿名的忙碌时间段。"
+        },
+        "not_saved": "日历未保存",
+        "training_calendar_note": "共享培训日历。它包含所有人的培训，因此不能占用您的时间——您自己的培训会通过您收到的邀请识别。",
+        "primary": "主日历",
+        "show_fewer": "显示更少日历",
+        "show_more": "{count, plural, one{再显示 # 个日历} other{再显示 # 个日历}}",
+        "select_one": "请至少选择一个占用时间的日历。主日历可以替换为其他日历。"
+      },
+      "recognition": {
+        "title": "培训邀请识别",
+        "on": "已开启。Hangar 会读取工作区管理员配置的日历，以了解有哪些培训及其名称；并读取您自己的日历，以了解其中哪些培训属于您以及您的回复。读取您自己的日历仅用于确认身份，不会请求您自己日程的标题或描述。此权限只读，绝不会写入您的日历。您的工作区可能会另外在共享培训日历中创建工作坊并邀请您，该邀请会以普通 Google 邀请的形式送达，供您接受。",
+        "off_title": "您的培训未被统计。",
+        "off_body": "Hangar 能看到您处于忙碌状态，但无法得知这段忙碌时间是培训，因此您在团队台账和月度报告中显示为没有进行任何培训。其他人无法替您开启此功能。",
+        "off_grant": "授权后，Hangar 可以读取您的日历，将您收到的邀请与工作区管理员配置的培训日历进行匹配。它只读取身份信息和您的回复，从不读取您自己日程的标题或描述，也绝不会写入您的日历。",
+        "renew": "续期培训日历访问权限",
+        "allow": "允许访问培训日历"
+      }
+    },
+    "imports": {
+      "title": "从日历导入",
+      "description": "已识别但尚未成为工作项的培训。导入会创建一个包含其场次的工作坊并关联邀请，因此时长绝不会被重复统计。",
+      "load_failed": "无法加载列表。",
+      "region": "已识别的培训",
+      "project": "在以下项目中创建工作坊",
+      "project_placeholder": "选择项目",
+      "import": "导入",
+      "import_count": "导入 {count} 项",
+      "select_all": "全选",
+      "clear_selection": "清除选择",
+      "columns": {
+        "select": "选择",
+        "training": "培训",
+        "trainer": "培训师",
+        "when": "时间",
+        "length": "时长",
+        "response": "回复"
+      },
+      "select_row": "选择 {trainer} 的 {training}",
+      "training_fallback": "培训",
+      "trainer_not_answered": "· 未回复",
+      "accepted": "已接受",
+      "not_answered_yet": "尚未回复",
+      "empty": "本月没有可导入的内容。已有工作项的已识别培训不会列出。",
+      "created": "{count, plural, one{已创建 # 个工作坊} other{已创建 # 个工作坊}}",
+      "skipped": "已跳过 {count} 项：{reasons}。",
+      "failed": "未导入任何内容",
+      "skip_reasons": {
+        "already_imported": "已导入",
+        "already_linked": "已关联到场次",
+        "no_longer_active": "已不在日历中",
+        "trainer_not_in_project": "无法在该项目中为该培训师分配工作",
+        "workshops_not_enabled": "该项目已不再提供工作坊"
+      }
+    },
+    "editor": {
+      "title": "可预订时间 · {name}",
+      "hint": "设置可以预订此培训师的时间。更改在保存后生效。",
+      "save": "保存时间",
+      "saved": {
+        "title": "可预订时间已保存",
+        "message": "可用时间现在使用此每周日程。"
+      },
+      "not_saved": {
+        "title": "可预订时间未保存",
+        "message": "请检查时间范围后重试。"
+      },
+      "times_in_google": "时间以 {timezone} 显示 · 来自您的 Google 主日历。",
+      "times_in_profile": "时间以 {timezone} 显示 · 来自您的 Hangar 个人资料。",
+      "copy_from": "复制时间自",
+      "include_days_off": "包括休息日",
+      "copy_all": "所有日期设置相同",
+      "copy_active": "复制到工作日",
+      "copied_all": "已将时间复制到全部七天。保存时间后生效。",
+      "copied_active": "已将时间复制到其他工作日。保存时间后生效。",
+      "from": "从",
+      "until": "至",
+      "interval_start": "{day} 时间段 {number} 开始",
+      "interval_end": "{day} 时间段 {number} 结束",
+      "remove_interval": "移除 {day} 时间段 {number}",
+      "add_interval": "添加时间段",
+      "day_off": "休息日",
+      "errors": {
+        "too_many": "每天最多使用八个时间段。",
+        "invalid_time": "请输入 00:00 到 23:59 之间的时间。",
+        "end_before_start": "结束时间必须晚于开始时间。",
+        "overlap": "时间段不能重叠。"
+      }
+    },
+    "format": {
+      "days": {
+        "mon": "周一",
+        "tue": "周二",
+        "wed": "周三",
+        "thu": "周四",
+        "fri": "周五",
+        "sat": "周六",
+        "sun": "周日"
+      },
+      "no_booking_hours": "无可预订时间",
+      "previous_week": "上一周",
+      "next_week": "下一周",
+      "previous_month": "上个月",
+      "next_month": "下个月",
+      "connection": {
+        "connected": "已连接 Google",
+        "not_connected": "未连接日历",
+        "no_calendars_selected": "选择日历",
+        "reauthorization_required": "重新连接 Google",
+        "revoked": "Google 访问权限已撤销",
+        "not_configured": "未配置 Google",
+        "consent_required": "未授予培训访问权限",
+        "unknown": "可用时间未知（{status}）"
+      },
+      "availability": {
+        "fresh": "实时可用时间",
+        "stale": "最近已知的可用时间",
+        "reauthentication_required": "重新连接 Google",
+        "rate_limited": "Google 速率受限",
+        "provider_unavailable": "Google 不可用"
+      },
+      "interval": {
+        "working": "工作时间",
+        "training": "培训：{summary}",
+        "training_invitation": "培训邀请",
+        "google_busy": "忙碌——Google Calendar",
+        "workshop_hold": "工作坊规划预留",
+        "workshop": "工作坊：{name}",
+        "workshop_restricted": "工作坊（详情受限）"
+      },
+      "layers": {
+        "working": "工作时间",
+        "google_busy": "Google 忙碌",
+        "google_training": "培训",
+        "workshop_hold": "预留",
+        "workshop": "工作坊"
+      }
+    },
     "sessions": {
       "unsaved": "有未保存的更改",
       "empty_read_only": "暂无已安排的场次。",
@@ -399,7 +719,8 @@
         "title": "要移除所有场次吗？",
         "content": "所有场次都将从培训师的可用时间中移除，为这些场次发送的培训日历邀请也将被撤回。工作项本身会保留。",
         "confirm": "全部移除",
-        "loading": "正在移除"
+        "loading": "正在移除",
+        "button": "全部移除"
       },
       "save_failed": {
         "generic": "请检查每个场次，确保其培训师均为该工作坊的有效负责人。",
@@ -414,11 +735,73 @@
         "invalid_buffer": "场次 {session}：准备和路程时间必须是 0 到 1440 之间的整数分钟。",
         "session_no_trainer": "场次 {session} 至少需要一位培训师。",
         "trainer_not_assignee": "场次 {session} 中的每位培训师都必须是该工作坊的有效负责人。",
-        "stale": "此日程已在其他地方被更改。请重新加载工作项后重试。"
+        "stale": "此日程已在其他地方被更改。请重新加载工作项后重试。",
+        "title": "工作坊未能安排"
       },
       "retry_failed": {
         "generic": "请稍后重试。",
-        "writeback_disabled": "此实例已关闭日历回写。"
+        "writeback_disabled": "此实例已关闭日历回写。",
+        "title": "无法重试"
+      },
+      "title": "工作坊场次",
+      "none_scheduled": "暂无安排",
+      "load_failed": "无法加载日程。请重试。",
+      "empty": "暂无场次。添加场次后，此工作坊将计入其培训师的可用时间。",
+      "times_in": "时间以 {timezone} 显示",
+      "add": "添加场次",
+      "save": "保存日程",
+      "retry_calendar": "重试日历",
+      "retrying": {
+        "title": "正在重试",
+        "message": "培训日历将很快更新。"
+      },
+      "saved": {
+        "title": "工作坊已安排",
+        "message": "{count, plural, one{已将 # 个场次添加到培训师的可用时间。} other{已将 # 个场次添加到培训师的可用时间。}}"
+      },
+      "removed": {
+        "title": "工作坊日程已移除",
+        "message": "培训师的可用时间已更新。"
+      },
+      "remove_failed": {
+        "title": "工作坊日程未移除",
+        "message": "请重试。现有日程仍然有效。"
+      },
+      "row": {
+        "position": "第 {index} 个场次，共 {total} 个",
+        "remove": "移除场次 {index}",
+        "starts": "开始",
+        "ends": "结束",
+        "starts_aria": "场次 {index} 的开始时间（{timezone}）",
+        "ends_aria": "场次 {index} 的结束时间（{timezone}）",
+        "preparation": "准备",
+        "travel_before": "前往路程",
+        "travel_after": "返回路程",
+        "preparation_aria": "场次 {index} 的准备时间（分钟）",
+        "travel_before_aria": "场次 {index} 的前往路程时间（分钟）",
+        "travel_after_aria": "场次 {index} 的返回路程时间（分钟）",
+        "minutes_unit": "分钟",
+        "trainers": "培训师",
+        "trainer_fallback": "培训师",
+        "needs_trainer": "请先为此工作项分配培训师",
+        "blocks": "占用 {from}–{until}",
+        "blocks_hint": "设置开始和结束时间后即可查看占用的时段"
+      },
+      "sync": {
+        "line": "{name}：{status}",
+        "line_with_reason": "{name}：{status}——{reason}",
+        "state": {
+          "synced": "已加入培训日历",
+          "pending": "正在添加到培训日历…",
+          "failed": "未添加——将继续重试",
+          "blocked_no_writer": "未添加——没有连接可写入培训日历的账户",
+          "blocked": "未添加"
+        },
+        "reason": {
+          "trainer_not_connected": "此培训师尚未连接 Google",
+          "writer_changed": "安排后写入账户已更改；请重新保存日程",
+          "rule_removed": "培训日历规则已被移除"
+        }
       }
     },
     "plans": {
@@ -443,7 +826,63 @@
       "needs_trainer": "请先选择一个有培训师可用的时间段。新工作坊将分配给负责授课的培训师。"
     },
     "templates": {
-      "name_required": "请为模板命名。"
+      "name_required": "请为模板命名。",
+      "description": "工作坊创建时附带的子任务。截止日期从工作坊的第一个场次开始计算，因此无论日期如何变动，模板都始终正确。",
+      "roles": {
+        "aria": "工作坊角色",
+        "title": "角色",
+        "description": "一项固定职责及其当前负责人。模板指向角色，因此轮值变化时只需在此处修改一次，无需逐一修改每个模板。",
+        "nobody": "暂无人员",
+        "delete": "删除角色 {name}",
+        "new": "新角色",
+        "new_placeholder": "直播",
+        "add": "添加角色"
+      },
+      "list_aria": "检查清单模板",
+      "list_title": "模板",
+      "default_label": "{name} · 默认",
+      "delete": "删除 {name}",
+      "new": "新模板",
+      "name": "模板名称",
+      "is_default": "自动应用于新工作坊",
+      "subtask": "子任务",
+      "assigned_to": "负责人",
+      "person": "人员",
+      "choose_person": "选择人员",
+      "role": "角色",
+      "choose_role": "选择角色",
+      "offset": "距工作坊的天数",
+      "offset_same_day": "当天",
+      "offset_before": "{count, plural, =1{前一天} one{提前 # 天} other{提前 # 天}}",
+      "offset_after": "{count, plural, =1{后一天} one{之后 # 天} other{之后 # 天}}",
+      "remove_subtask": "移除子任务 {index}",
+      "add_subtask": "添加子任务",
+      "save": "保存模板",
+      "unknown_person": "未知人员",
+      "assignee_mode": {
+        "unassigned": "暂无人员",
+        "workshop_trainer": "工作坊的培训师",
+        "role": "担任某角色的人员",
+        "fixed": "指定人员"
+      },
+      "toast": {
+        "saved": "模板已保存",
+        "not_saved": "模板未保存",
+        "not_saved_hint": "请检查检查清单项目后重试。",
+        "not_deleted": "模板未删除",
+        "role_not_created": "角色未创建",
+        "role_not_saved": "角色未保存",
+        "role_not_deleted": "角色未删除",
+        "try_again": "请重试。"
+      },
+      "confirm_delete": {
+        "confirm": "删除",
+        "loading": "正在删除",
+        "role_title": "要删除角色“{name}”吗？",
+        "template_title": "要删除“{name}”吗？",
+        "role_content": "使用该角色的检查清单项目将变为未分配。",
+        "template_content": "已由该模板创建的子任务会保留。"
+      }
     },
     "workshops_card": {
       "admin_only": "只有项目管理员可以开启或关闭工作坊。"

@@ -12,6 +12,7 @@ import { Icon } from "@makeplane/propel/components/icon";
 import { TextButton } from "@makeplane/propel/components/text-button";
 import { LinkOutline, UnlinkOutline } from "@makeplane/propel/icons";
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { PageHead } from "@/components/core/page-title";
 import { useInstance } from "@/hooks/store/use-instance";
@@ -23,16 +24,23 @@ import { ScheduleEditor } from "./shared/schedule-editor";
 const capacityService = new CapacityService();
 
 function BookingHoursSummary({ profile, onManage }: { profile: TTrainerProfile; onManage: () => void }) {
+  const { t } = useTranslation();
   return (
     <section className="flex flex-col justify-between gap-4 rounded-lg border border-subtle bg-surface-1 p-4 md:flex-row md:items-center">
       <div>
-        <h2 className="text-body-sm-medium">Booking hours · {profile.display_name}</h2>
-        <p className="mt-1 text-body-xs-regular text-secondary">{bookingHoursSummary(profile)}</p>
+        <h2 className="text-body-sm-medium">{t("workshop_planner.editor.title", { name: profile.display_name })}</h2>
+        <p className="mt-1 text-body-xs-regular text-secondary">{bookingHoursSummary(profile, t)}</p>
         <p className="mt-1 text-11 text-placeholder">
-          {profile.timezone} · Google busy time and scheduled workshops are subtracted inside these hours.
+          {t("workshop_planner.my_capacity.booking_hours_note", { timezone: profile.timezone })}
         </p>
       </div>
-      <Button variant="secondary" size="md" stretch="auto" onClick={onManage} label="Manage schedule" />
+      <Button
+        variant="secondary"
+        size="md"
+        stretch="auto"
+        onClick={onManage}
+        label={t("workshop_planner.my_capacity.manage_schedule")}
+      />
     </section>
   );
 }
@@ -48,6 +56,7 @@ function CalendarPicker({
   selectionRevision: number;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const [selected, setSelected] = useState(() => {
     const saved = calendars.filter((item) => item.selected).map((item) => item.id);
     const primary = calendars.find((item) => item.primary && !item.is_training_calendar)?.id;
@@ -77,12 +86,16 @@ function CalendarPicker({
       await capacityService.selectCalendars(workspaceSlug, [...selected], selectionRevision);
       setToast({
         type: "success",
-        title: "Calendars saved",
-        message: "Only anonymous busy ranges will be used.",
+        title: t("workshop_planner.my_capacity.calendars.saved.title"),
+        message: t("workshop_planner.my_capacity.calendars.saved.message"),
       });
       onSaved();
     } catch (error: unknown) {
-      setToast({ type: "error", title: "Calendars not saved", message: errorMessage(error, "Try again.") });
+      setToast({
+        type: "error",
+        title: t("workshop_planner.my_capacity.calendars.not_saved"),
+        message: errorMessage(error, t("workshop_planner.my_capacity.try_again")),
+      });
     } finally {
       setSaving(false);
     }
@@ -91,10 +104,8 @@ function CalendarPicker({
     <section className="rounded-lg border border-subtle bg-surface-1 p-4">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-body-sm-medium">Calendars that block your time</h2>
-          <p className="mt-1 text-body-xs-regular text-secondary">
-            Hangar reads free/busy ranges, never event details.
-          </p>
+          <h2 className="text-body-sm-medium">{t("workshop_planner.my_capacity.calendars.title")}</h2>
+          <p className="mt-1 text-body-xs-regular text-secondary">{t("workshop_planner.my_capacity.calendars.hint")}</p>
         </div>
         <Button
           size="md"
@@ -103,7 +114,7 @@ function CalendarPicker({
           loading={saving}
           disabled={selected.size === 0}
           onClick={save}
-          label="Save calendars"
+          label={t("workshop_planner.my_capacity.calendars.save")}
         />
       </div>
       <div className="grid gap-2 md:grid-cols-2">
@@ -137,11 +148,12 @@ function CalendarPicker({
                     )}
                     {calendar.is_training_calendar ? (
                       <span className="block">
-                        Shared training calendar. It carries everybody&apos;s training, so it cannot block your time —
-                        your own trainings are recognized from your invitations.
+                        {t("workshop_planner.my_capacity.calendars.training_calendar_note")}
                       </span>
                     ) : null}
-                    {calendar.primary ? <span className="block">Primary</span> : null}
+                    {calendar.primary ? (
+                      <span className="block">{t("workshop_planner.my_capacity.calendars.primary")}</span>
+                    ) : null}
                   </>
                 )
               }
@@ -157,14 +169,16 @@ function CalendarPicker({
             aria-expanded={showAll}
             onClick={() => setShowAll((value) => !value)}
             label={
-              showAll ? "Show fewer calendars" : `Show ${rest.length} more calendar${rest.length === 1 ? "" : "s"}`
+              showAll
+                ? t("workshop_planner.my_capacity.calendars.show_fewer")
+                : t("workshop_planner.my_capacity.calendars.show_more", { count: rest.length })
             }
           />
         </div>
       ) : null}
       {selected.size === 0 ? (
         <p role="alert" className="mt-2 text-11 text-danger-primary">
-          Select at least one blocking calendar. Primary may be replaced by another calendar.
+          {t("workshop_planner.my_capacity.calendars.select_one")}
         </p>
       ) : null}
     </section>
@@ -188,32 +202,24 @@ function TrainingRecognitionPanel({
   busy: boolean;
   onConnect: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <section
       className={`rounded-lg border p-4 ${
         enabled ? "border-subtle bg-surface-1" : "border-warning-border bg-warning-component-surface-light"
       }`}
     >
-      <h2 className="text-body-sm-medium">Training invitation recognition</h2>
+      <h2 className="text-body-sm-medium">{t("workshop_planner.my_capacity.recognition.title")}</h2>
       {enabled ? (
-        <p className="my-2 text-body-xs-regular text-secondary">
-          On. Hangar reads the calendars your workspace administrator configured to learn which trainings exist and what
-          they are called, and reads your own calendar to learn which of them are yours and how you answered. Your own
-          calendar is read for identity only — no titles or descriptions of your own events are requested from it. This
-          permission reads; it never writes to your calendar. Your workspace may separately create workshops in the
-          shared training calendar and invite you, which arrives as an ordinary Google invitation for you to accept.
-        </p>
+        <p className="my-2 text-body-xs-regular text-secondary">{t("workshop_planner.my_capacity.recognition.on")}</p>
       ) : (
         <>
           <p className="my-2 text-body-xs-regular text-secondary">
-            <strong className="text-body-xs-medium">Your trainings are not being counted.</strong> Hangar can see that
-            you are busy, but not that the busy time is training, so you appear in the team ledger and the monthly
-            report as having run none. Nobody else can turn this on for you.
+            <strong className="text-body-xs-medium">{t("workshop_planner.my_capacity.recognition.off_title")}</strong>{" "}
+            {t("workshop_planner.my_capacity.recognition.off_body")}
           </p>
           <p className="my-2 text-body-xs-regular text-secondary">
-            Granting it lets Hangar read your calendar to match your invitations against the training calendars your
-            workspace administrator configured. It reads identity and your answer, never the titles or descriptions of
-            your own events, and it never writes to your calendar.
+            {t("workshop_planner.my_capacity.recognition.off_grant")}
           </p>
         </>
       )}
@@ -223,7 +229,11 @@ function TrainingRecognitionPanel({
         stretch="auto"
         loading={busy}
         onClick={onConnect}
-        label={enabled ? "Renew training calendar access" : "Allow training calendar access"}
+        label={
+          enabled
+            ? t("workshop_planner.my_capacity.recognition.renew")
+            : t("workshop_planner.my_capacity.recognition.allow")
+        }
       />
     </section>
   );
@@ -231,6 +241,7 @@ function TrainingRecognitionPanel({
 
 export default function TrainerCapacityPage({ params }: Route.ComponentProps) {
   const workspaceSlug = params.workspaceSlug;
+  const { t } = useTranslation();
   const { config } = useInstance();
   const featureEnabled = config?.is_google_calendar_capacity_enabled === true;
   const [editingOwnSchedule, setEditingOwnSchedule] = useState(false);
@@ -276,22 +287,22 @@ export default function TrainerCapacityPage({ params }: Route.ComponentProps) {
     } catch (error: unknown) {
       setToast({
         type: "error",
-        title: "Google Calendar not connected",
-        message: errorMessage(error, "Try again."),
+        title: t("workshop_planner.my_capacity.connect_failed"),
+        message: errorMessage(error, t("workshop_planner.my_capacity.try_again")),
       });
       setConnecting(false);
     }
   };
   const disconnect = async () => {
-    if (!window.confirm("Disconnect Google Calendar and remove its cached availability from Hangar?")) return;
+    if (!window.confirm(t("workshop_planner.my_capacity.disconnect_confirm"))) return;
     setDisconnecting(true);
     try {
       await capacityService.disconnectGoogle(workspaceSlug);
       await refresh();
       setToast({
         type: "success",
-        title: "Google Calendar disconnected",
-        message: "Cached Google availability was removed.",
+        title: t("workshop_planner.my_capacity.disconnected.title"),
+        message: t("workshop_planner.my_capacity.disconnected.message"),
       });
     } catch (error: unknown) {
       const mayForce =
@@ -299,19 +310,14 @@ export default function TrainerCapacityPage({ params }: Route.ComponentProps) {
         error !== null &&
         "can_force_local_disconnect" in error &&
         error.can_force_local_disconnect === true;
-      if (
-        mayForce &&
-        window.confirm(
-          "Google could not revoke the token. Remove the connection from Hangar anyway? You may also need to revoke Hangar in your Google Account."
-        )
-      ) {
+      if (mayForce && window.confirm(t("workshop_planner.my_capacity.force_disconnect_confirm"))) {
         await capacityService.disconnectGoogle(workspaceSlug, true);
         await refresh();
       } else {
         setToast({
           type: "error",
-          title: "Google Calendar remains connected",
-          message: errorMessage(error, "Try again later."),
+          title: t("workshop_planner.my_capacity.still_connected"),
+          message: errorMessage(error, t("workshop_planner.my_capacity.try_again_later")),
         });
       }
     } finally {
@@ -324,7 +330,7 @@ export default function TrainerCapacityPage({ params }: Route.ComponentProps) {
 
   return (
     <div className="h-full overflow-y-auto bg-surface-2">
-      <PageHead title="My capacity" />
+      <PageHead title={t("workshop_planner.my_capacity.page_title")} />
       <div className="mx-auto flex max-w-[1440px] flex-col gap-5 p-4 md:p-6">
         {/* Opting in used to live in the team ledger's header, which this route
             no longer renders. Without it here a colleague who is not yet a
@@ -333,11 +339,12 @@ export default function TrainerCapacityPage({ params }: Route.ComponentProps) {
           <section className="flex flex-col justify-between gap-4 rounded-xl border border-subtle bg-surface-1 p-5 md:flex-row md:items-center">
             <div>
               <h1 className="text-body-sm-medium text-primary">
-                {ownProfile ? "You are not an active trainer." : "You are not a trainer yet."}
+                {ownProfile
+                  ? t("workshop_planner.my_capacity.not_active_trainer")
+                  : t("workshop_planner.my_capacity.not_trainer_yet")}
               </h1>
               <p className="mt-1 text-body-xs-regular text-secondary">
-                Opt in to put your booking hours on the workspace capacity ledger. You choose the hours, and which
-                calendars block your time.
+                {t("workshop_planner.my_capacity.opt_in_hint")}
               </p>
             </div>
             <Button
@@ -346,21 +353,28 @@ export default function TrainerCapacityPage({ params }: Route.ComponentProps) {
               stretch="auto"
               loading={optingIn}
               onClick={optIn}
-              label={ownProfile ? "Reactivate trainer" : "Become a trainer"}
+              label={
+                ownProfile
+                  ? t("workshop_planner.my_capacity.reactivate")
+                  : t("workshop_planner.my_capacity.become_trainer")
+              }
             />
           </section>
         ) : null}
 
         {ownProfile && editingOwnSchedule ? (
-          <section aria-label="Manage your schedule" className="flex flex-col gap-4">
+          <section
+            aria-label={t("workshop_planner.my_capacity.manage_schedule_region")}
+            className="flex flex-col gap-4"
+          >
             <div className="flex items-center justify-between">
-              <h2 className="text-body-sm-medium">Your booking hours</h2>
+              <h2 className="text-body-sm-medium">{t("workshop_planner.my_capacity.your_booking_hours")}</h2>
               <Button
                 variant="secondary"
                 size="md"
                 stretch="auto"
                 onClick={() => setEditingOwnSchedule(false)}
-                label="Close"
+                label={t("workshop_planner.my_capacity.close")}
               />
             </div>
             <ScheduleEditor
@@ -390,9 +404,9 @@ export default function TrainerCapacityPage({ params }: Route.ComponentProps) {
             ) : (
               <section className="flex flex-col justify-between gap-4 rounded-lg border border-subtle bg-surface-1 p-4 md:flex-row md:items-center">
                 <div>
-                  <h2 className="text-body-sm-medium">Google Calendar</h2>
+                  <h2 className="text-body-sm-medium">{t("workshop_planner.my_capacity.google_calendar")}</h2>
                   <p className="mt-1 text-body-xs-regular text-secondary">
-                    Connect read-only free/busy access. This connection reads busy times without event names.
+                    {t("workshop_planner.my_capacity.connect_hint")}
                   </p>
                 </div>
                 <Button
@@ -402,7 +416,7 @@ export default function TrainerCapacityPage({ params }: Route.ComponentProps) {
                   loading={connecting}
                   onClick={() => void connect()}
                   icon={<Icon icon={LinkOutline} />}
-                  label="Connect Google Calendar"
+                  label={t("workshop_planner.my_capacity.connect")}
                 />
               </section>
             )}
@@ -421,7 +435,11 @@ export default function TrainerCapacityPage({ params }: Route.ComponentProps) {
                   disabled={disconnecting}
                   onClick={disconnect}
                   icon={<Icon icon={UnlinkOutline} />}
-                  label={disconnecting ? "Disconnecting…" : "Disconnect Google Calendar"}
+                  label={
+                    disconnecting
+                      ? t("workshop_planner.my_capacity.disconnecting")
+                      : t("workshop_planner.my_capacity.disconnect")
+                  }
                 />
               </div>
             ) : null}

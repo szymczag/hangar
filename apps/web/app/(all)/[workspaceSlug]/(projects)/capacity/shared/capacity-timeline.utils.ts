@@ -6,6 +6,7 @@
 
 import { TZDate } from "@date-fns/tz";
 import type { TCapacityInterval } from "@/services/capacity.service";
+import type { TTranslate } from "./capacity-format.utils";
 
 export type TTimelineRange = { start: string; end: string };
 
@@ -42,6 +43,23 @@ export function intervalPosition(interval: { start: string; end: string }, daySt
     left: `${((start - dayStart.getTime()) / duration) * 100}%`,
     width: `${((end - start) / duration) * 100}%`,
   };
+}
+
+/**
+ * `intervalLabel`, translated. Kept beside the English one, which existing
+ * callers still use.
+ */
+export function translatedIntervalLabel(interval: TCapacityInterval, t: TTranslate) {
+  if (interval.kind === "working") return t("workshop_planner.format.interval.working");
+  if (interval.kind === "google_training")
+    return interval.summary
+      ? t("workshop_planner.format.interval.training", { summary: interval.summary })
+      : t("workshop_planner.format.interval.training_invitation");
+  if (interval.kind === "google_busy") return t("workshop_planner.format.interval.google_busy");
+  if (interval.kind === "workshop_hold") return t("workshop_planner.format.interval.workshop_hold");
+  return interval.work_item?.name
+    ? t("workshop_planner.format.interval.workshop", { name: interval.work_item.name })
+    : t("workshop_planner.format.interval.workshop_restricted");
 }
 
 export function intervalLabel(interval: TCapacityInterval) {
@@ -147,6 +165,15 @@ export const CAPACITY_LAYER_LABELS: Record<TCapacityInterval["kind"], string> = 
   google_training: "Training",
   workshop_hold: "Reservations",
   workshop: "Workshops",
+};
+
+/** Translation keys for CAPACITY_LAYER_LABELS. */
+export const CAPACITY_LAYER_LABEL_KEYS: Record<TCapacityInterval["kind"], string> = {
+  working: "workshop_planner.format.layers.working",
+  google_busy: "workshop_planner.format.layers.google_busy",
+  google_training: "workshop_planner.format.layers.google_training",
+  workshop_hold: "workshop_planner.format.layers.workshop_hold",
+  workshop: "workshop_planner.format.layers.workshop",
 };
 
 /** Layers shown when nothing narrows them: all of them. */

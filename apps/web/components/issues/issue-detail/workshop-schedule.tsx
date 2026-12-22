@@ -6,6 +6,7 @@
 
 import useSWR from "swr";
 import { CalendarOutline } from "@makeplane/propel/icons";
+import { useTranslation } from "@plane/i18n";
 import { SidebarPropertyListItem } from "@/components/common/layout/sidebar/property-list-item";
 import { useViewerTimezone } from "@/app/(all)/[workspaceSlug]/(projects)/capacity/shared/viewer-timezone";
 import { useIssueTypes } from "@/plane-web/hooks/use-issue-types";
@@ -41,6 +42,7 @@ type Props = {
  * updates the moment a save revalidates it.
  */
 export function WorkshopScheduleProperty({ workspaceSlug, projectId, issueId, issueTypeId, assigneeIds }: Props) {
+  const { t } = useTranslation();
   const { getTypeById } = useIssueTypes(workspaceSlug, projectId);
   const isWorkshop = getTypeById(issueTypeId)?.system_key === "workshop";
   const timeZone = useViewerTimezone();
@@ -69,11 +71,11 @@ export function WorkshopScheduleProperty({ workspaceSlug, projectId, issueId, is
       : null;
 
   const label = sessions.length
-    ? `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}${span ? ` · ${span}` : ""}`
-    : "Not scheduled";
+    ? `${t("workshop_planner.schedule_property.sessions", { count: sessions.length })}${span ? ` · ${span}` : ""}`
+    : t("workshop_planner.schedule_property.not_scheduled");
 
   return (
-    <SidebarPropertyListItem icon={CalendarOutline} label="Workshop">
+    <SidebarPropertyListItem icon={CalendarOutline} label={t("workshop_planner.schedule_property.label")}>
       <button
         type="button"
         title={label}

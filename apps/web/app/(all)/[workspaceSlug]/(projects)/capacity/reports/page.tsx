@@ -11,6 +11,7 @@ import { Button } from "@makeplane/propel/components/button";
 import { Icon } from "@makeplane/propel/components/icon";
 import { DownloadOutline } from "@makeplane/propel/icons";
 import { Loader } from "@plane/blocks/skeleton";
+import { useTranslation } from "@plane/i18n";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { PageHead } from "@/components/core/page-title";
 import { useInstance } from "@/hooks/store/use-instance";
@@ -42,6 +43,7 @@ const capacityService = new CapacityService();
  */
 export default function CapacityReportsPage({ params }: Route.ComponentProps) {
   const workspaceSlug = params.workspaceSlug;
+  const { t } = useTranslation();
   const { config } = useInstance();
   const featureEnabled = config?.is_google_calendar_capacity_enabled === true;
   const timeZone = useViewerTimezone();
@@ -79,14 +81,12 @@ export default function CapacityReportsPage({ params }: Route.ComponentProps) {
   return (
     <div className="h-full overflow-y-auto bg-surface-2">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-5 p-4 md:p-6">
-        <PageHead title="Training report" />
+        <PageHead title={t("workshop_planner.reports.title")} />
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="mr-auto">
-            <h1 className="text-body-lg-medium">Training report</h1>
-            <p className="mt-1 text-body-xs-regular text-secondary">
-              Delivered workshops and externally organized training, per trainer.
-            </p>
+            <h1 className="text-body-lg-medium">{t("workshop_planner.reports.title")}</h1>
+            <p className="mt-1 text-body-xs-regular text-secondary">{t("workshop_planner.reports.description")}</p>
           </div>
           <MonthStepper monthStart={monthStart} onChange={setMonth} />
           <Button
@@ -94,7 +94,7 @@ export default function CapacityReportsPage({ params }: Route.ComponentProps) {
             size="md"
             stretch="auto"
             icon={<Icon icon={DownloadOutline} />}
-            label="Export CSV"
+            label={t("workshop_planner.reports.export_csv")}
             onClick={() =>
               window.location.assign(
                 capacityService.trainingReportCsvUrl(workspaceSlug, monthStart.toISOString(), monthEnd.toISOString())
@@ -111,7 +111,10 @@ export default function CapacityReportsPage({ params }: Route.ComponentProps) {
             <Loader.Item height="200px" />
           </Loader>
         ) : (
-          <section aria-label="Training per trainer" className="rounded-xl border border-subtle bg-surface-1 p-5">
+          <section
+            aria-label={t("workshop_planner.reports.section_aria")}
+            className="rounded-xl border border-subtle bg-surface-1 p-5"
+          >
             <ReportTotals rows={rows} dataAsOf={data?.data_as_of} />
             <ReportTable rows={rows} />
           </section>

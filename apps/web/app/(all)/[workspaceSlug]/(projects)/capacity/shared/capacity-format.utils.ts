@@ -9,6 +9,11 @@ import type { TTrainerProfile } from "@/services/capacity.service";
 
 export const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** Translation keys for DAY_LABELS, same order. */
+export const DAY_LABEL_KEYS = DAY_KEYS.map((day) => `workshop_planner.format.days.${day}`);
+
+/** The `t` from `useTranslation`, for helpers that render copy. */
+export type TTranslate = (key: string, params?: Record<string, unknown>) => string;
 
 export function errorMessage(error: unknown, fallback: string) {
   if (error instanceof Error && error.message) return error.message;
@@ -137,6 +142,41 @@ export function formatDate(value: string | number | Date) {
   return DATE_FORMAT.format(new Date(value));
 }
 
+// Calendar labels for the steppers and day tabs, with the formatter built once
+// per time zone instead of on every render. A `TZDate` formats in its own zone
+// when asked through `toLocaleDateString`, and a shared `Intl.DateTimeFormat`
+// would not, so the zone is passed explicitly and the text stays the same.
+const DAY_MONTH: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
+const DAY_MONTH_YEAR: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
+const MONTH_YEAR: Intl.DateTimeFormatOptions = { month: "long", year: "numeric" };
+const zonedFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatInZone(date: Date, name: string, options: Intl.DateTimeFormatOptions) {
+  const timeZone = date instanceof TZDate ? date.timeZone : undefined;
+  const key = `${name}|${timeZone ?? ""}`;
+  let formatter = zonedFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(undefined, { ...options, timeZone });
+    zonedFormatters.set(key, formatter);
+  }
+  return formatter.format(date);
+}
+
+/** "22 Dec": the day and short month, in the date's own zone. */
+export function formatDayMonth(date: Date) {
+  return formatInZone(date, "day-month", DAY_MONTH);
+}
+
+/** "22 Dec 2026": the day, short month and year, in the date's own zone. */
+export function formatDayMonthYear(date: Date) {
+  return formatInZone(date, "day-month-year", DAY_MONTH_YEAR);
+}
+
+/** "December 2026": the month and year, in the date's own zone. */
+export function formatMonthYear(date: Date) {
+  return formatInZone(date, "month-year", MONTH_YEAR);
+}
+
 /** Hours to one decimal, for a report where minutes are noise. */
 export function formatHours(minutes: number) {
   return `${Math.round((minutes / 60) * 10) / 10}h`;
@@ -157,6 +197,30 @@ export function connectionCopy(status: string) {
   return `Availability unknown (${status})`;
 }
 
+const CONNECTION_STATUSES = new Set([
+  "connected",
+  "not_connected",
+  "no_calendars_selected",
+  "reauthorization_required",
+  "revoked",
+  "not_configured",
+  "consent_required",
+]);
+const AVAILABILITY_STATUSES = new Set([
+  "fresh",
+  "stale",
+  "reauthentication_required",
+  "rate_limited",
+  "provider_unavailable",
+]);
+
+/** `availabilityCopy`, translated. */
+export function availabilityLabel(status: string, t: TTranslate) {
+  if (AVAILABILITY_STATUSES.has(status)) return t(`workshop_planner.format.availability.${status}`);
+  if (CONNECTION_STATUSES.has(status)) return t(`workshop_planner.format.connection.${status}`);
+  return t("workshop_planner.format.connection.unknown", { status });
+}
+
 export function availabilityCopy(status: string) {
   if (status === "fresh") return "Live availability";
   if (status === "stale") return "Last known availability";
@@ -166,7 +230,8 @@ export function availabilityCopy(status: string) {
   return connectionCopy(status);
 }
 
-export function bookingHoursSummary(profile: TTrainerProfile) {
+export function bookingHoursSummary(profile: TTrainerProfile, t: TTranslate) {
+  const dayLabel = (index: number) => t(DAY_LABEL_KEYS[index]);
   const grouped = new Map<string, number[]>();
   DAY_KEYS.forEach((day, index) => {
     const intervals = profile.weekly_schedule[day] ?? [];
@@ -178,9 +243,9 @@ export function bookingHoursSummary(profile: TTrainerProfile) {
     const consecutive = dayIndexes.every((dayIndex, index) => index === 0 || dayIndex === dayIndexes[index - 1] + 1);
     const days =
       consecutive && dayIndexes.length > 1
-        ? `${DAY_LABELS[dayIndexes[0]]}–${DAY_LABELS[dayIndexes.at(-1) ?? 0]}`
-        : dayIndexes.map((dayIndex) => DAY_LABELS[dayIndex]).join(", ");
+        ? `${dayLabel(dayIndexes[0])}–${dayLabel(dayIndexes.at(-1) ?? 0)}`
+        : dayIndexes.map((dayIndex) => dayLabel(dayIndex)).join(", ");
     return `${days} ${hours}`;
   });
-  return groups.length ? groups.join(" · ") : "No booking hours";
+  return groups.length ? groups.join(" · ") : t("workshop_planner.format.no_booking_hours");
 }

@@ -391,6 +391,326 @@
     }
   },
   "workshop_planner": {
+    "team": {
+      "page_title": "팀 가용 시간",
+      "manage_aria": "{name} 관리",
+      "managing": "{name} 관리 중",
+      "close": "닫기",
+      "day_tabs": {
+        "aria": "계획할 날짜 선택",
+        "available": "{count}명 가능",
+        "conflicts": "{count, plural, one{충돌 #건} other{충돌 #건}}",
+        "show_weekends": "주말 표시",
+        "hide_weekends": "주말 숨기기"
+      },
+      "only_training": "교육만",
+      "ledger": {
+        "eyebrow": "가용 시간 대장",
+        "title": "트레이너와 시간을 찾습니다.",
+        "description": "근무 시간, 익명 처리된 Google 바쁨 시간, 예정된 워크숍을 하나의 계획 레일에 표시합니다.",
+        "become_trainer": "트레이너 되기",
+        "reactivate_trainer": "트레이너 다시 활성화",
+        "load_failed": "가용 시간을 불러올 수 없습니다",
+        "load_failed_hint": "잠시 후 다시 시도하십시오.",
+        "free": "{duration} 비어 있음",
+        "of_total": "/ {duration}",
+        "of_total_free": "/ {duration} 비어 있음",
+        "available_label": "가능:",
+        "no_free_time": "예약 가능 시간 내에 빈 시간이 없습니다",
+        "google_busy": "Google 바쁨 {duration}",
+        "google": "Google {duration}",
+        "workshops": "워크숍 {duration}",
+        "holds": "임시 예약 {duration}",
+        "conflicts": "{count, plural, one{충돌 #건} other{충돌 #건}}",
+        "manage_schedule": "일정 관리",
+        "refreshing": "가용 시간을 새로 고치는 중입니다. 마지막 요청이 속도 제한에 걸렸거나 일시적으로 사용할 수 없었습니다.",
+        "column_trainer": "트레이너",
+        "column_day_capacity": "일일 가용 시간",
+        "legend_aria": "타임라인 범례",
+        "legend_available": "가능",
+        "legend_google_busy": "Google 바쁨",
+        "legend_workshop": "워크숍",
+        "legend_conflict": "충돌",
+        "times_in": "{timezone} 기준 시간",
+        "empty_title": "아직 트레이너가 없습니다",
+        "empty_hint": "참여하면 작업 공간 가용 시간 대장이 시작됩니다.",
+        "previous_trainers": "이전 트레이너",
+        "next_trainers": "다음 트레이너"
+      },
+      "timeline": {
+        "available": "가능 {range}",
+        "conflict": "충돌: {kind}",
+        "conflict_kinds": {
+          "google_overlap": "Google 일정과 겹침",
+          "outside_working_hours": "근무 시간 외",
+          "workshop_overlap": "워크숍과 겹침"
+        }
+      },
+      "workload": {
+        "title": "트레이너 업무량",
+        "description": "선택한 주 · 예약 가능 시간 외 업무를 포함한 예정된 워크숍 세션입니다. 임시 예약은 잠정적입니다.",
+        "columns": {
+          "trainer": "트레이너",
+          "workshops": "워크숍",
+          "sessions": "세션",
+          "delivery": "진행",
+          "buffer": "준비 및 이동",
+          "reservations": "임시 예약",
+          "google_training": "Google 교육",
+          "pending_invitations": "응답 대기 중인 초대"
+        },
+        "consent_required": "교육 인식을 허용하지 않았습니다. 내 가용 시간에서 사용하도록 요청하십시오",
+        "unverified": "확인되지 않은 캘린더 데이터"
+      },
+      "event_links": {
+        "title": "인식된 교육 초대",
+        "description": "초대가 기존 워크숍 세션과 같은 교육을 나타내는 경우 연결하십시오. 연결된 초대는 계속 시간을 차단하지만, 그 시간은 워크숍 세션으로만 집계됩니다.",
+        "link_failed": "초대 연결을 업데이트할 수 없습니다.",
+        "status": {
+          "confirmed": "수락됨",
+          "pending": "응답 대기 중"
+        },
+        "linked": "워크숍에 연결됨",
+        "unlink": "연결 해제",
+        "link": "워크숍 세션에 연결",
+        "sessions_failed": "워크숍 세션을 불러올 수 없습니다.",
+        "no_sessions": "이 워크숍에는 아직 예정된 세션이 없습니다.",
+        "cancel": "취소"
+      },
+      "rules": {
+        "summary": "교육 캘린더 규칙 · 작업 공간 관리자",
+        "description": "이 캘린더의 모든 일정은 교육으로 간주됩니다. 누구의 교육인지는 각 트레이너가 받은 초대 사본으로 판단하므로, 일정 접근 권한을 부여하지 않은 트레이너는 여기에서 교육이 없는 것으로 표시됩니다. 규칙은 이 작업 공간에 적용되며 캘린더 ID는 암호화되어 저장됩니다.",
+        "writes_as": "{email}(으)로 쓰기",
+        "writes_as_unknown": "연결된 계정으로 쓰기",
+        "scope_missing": "연결된 계정이 일정 생성 권한을 부여하지 않았습니다",
+        "reauthorization_required": "연결된 계정을 다시 연결해야 합니다",
+        "not_connected": "연결된 계정이 없습니다. Hangar에서 계획한 워크숍이 이 캘린더에 기록되지 않습니다",
+        "connect_failed": "Google 연결을 시작할 수 없습니다.",
+        "save_failed": "교육 규칙을 저장할 수 없습니다.",
+        "load_failed": "교육 규칙을 불러올 수 없습니다.",
+        "change_writer": "쓰기 계정 변경",
+        "connect_writer": "쓰기 계정 연결",
+        "remove": "규칙 삭제",
+        "rule_name": "규칙 이름",
+        "calendar_id": "캘린더 ID",
+        "add": "규칙 추가"
+      }
+    },
+    "reports": {
+      "title": "교육 보고서",
+      "description": "트레이너별로 진행한 워크숍과 외부에서 주관한 교육입니다.",
+      "export_csv": "CSV 내보내기",
+      "section_aria": "트레이너별 교육",
+      "notices": {
+        "outside_range": "이 달은 현재 수집 중인 범위를 벗어나므로 외부에서 주관한 교육이 표시되지 않습니다.",
+        "outside_range_dates": "이 달은 현재 수집 중인 범위({from} – {to})를 벗어나므로 외부에서 주관한 교육이 표시되지 않습니다.",
+        "stale_calendars": "{count, plural, one{교육 캘린더 #개를 최근에 읽지 않아 이 수치는 최신이 아닐 수 있습니다.} other{교육 캘린더 #개를 최근에 읽지 않아 이 수치는 최신이 아닐 수 있습니다.}}",
+        "load_failed": "보고서를 불러올 수 없습니다."
+      },
+      "table": {
+        "columns": {
+          "trainer": "트레이너",
+          "workshops": "워크숍",
+          "sessions": "세션",
+          "delivered": "진행 완료",
+          "buffer": "준비 및 이동",
+          "external_confirmed": "외부 수락됨",
+          "external_pending": "외부 응답 대기"
+        },
+        "sync": {
+          "stale": "캘린더 데이터가 오래되었습니다",
+          "never_synced": "캘린더를 한 번도 읽지 않았습니다",
+          "consent_missing": "캘린더 접근 권한이 부여되지 않았습니다",
+          "reauth_required": "Google 연결을 갱신해야 합니다",
+          "not_connected": "연결된 Google 캘린더가 없습니다",
+          "access_lost": "교육 캘린더에 대한 접근 권한을 잃었습니다"
+        },
+        "not_counted": "집계 제외",
+        "empty": "이 작업 공간에는 아직 트레이너가 없습니다."
+      },
+      "totals": {
+        "counted": "{count, plural, one{트레이너 #명 집계됨} other{트레이너 #명 집계됨}}",
+        "summary": "{workshops, plural, one{워크숍 #개} other{워크숍 #개}} · 진행 완료 {delivered} · 외부 {external}",
+        "data_as_of": "{date} 기준 데이터",
+        "not_counted": "{count}명 집계 제외"
+      }
+    },
+    "schedule_property": {
+      "label": "워크숍",
+      "not_scheduled": "일정 없음",
+      "sessions": "{count, plural, one{세션 #개} other{세션 #개}}"
+    },
+    "my_capacity": {
+      "page_title": "내 가용 시간",
+      "not_active_trainer": "현재 활성 트레이너가 아닙니다.",
+      "not_trainer_yet": "아직 트레이너가 아닙니다.",
+      "opt_in_hint": "참여하면 예약 가능 시간이 작업 공간 가용 시간 대장에 추가됩니다. 시간대와 시간을 차단할 캘린더는 직접 선택합니다.",
+      "reactivate": "트레이너 다시 활성화",
+      "become_trainer": "트레이너 되기",
+      "manage_schedule_region": "내 일정 관리",
+      "your_booking_hours": "내 예약 가능 시간",
+      "close": "닫기",
+      "booking_hours_note": "{timezone} · Google 바쁨 시간과 예정된 워크숍은 이 시간 안에서 차감됩니다.",
+      "manage_schedule": "일정 관리",
+      "google_calendar": "Google Calendar",
+      "connect_hint": "읽기 전용 일정 있음/없음 정보 접근을 연결합니다. 이 연결은 일정 이름 없이 바쁜 시간만 읽습니다.",
+      "connect": "Google Calendar 연결",
+      "disconnect": "Google Calendar 연결 해제",
+      "disconnecting": "연결 해제 중…",
+      "connect_failed": "Google Calendar를 연결하지 못했습니다",
+      "disconnect_confirm": "Google Calendar 연결을 해제하고 캐시된 가용 시간을 Hangar에서 삭제하시겠습니까?",
+      "disconnected": {
+        "title": "Google Calendar 연결을 해제했습니다",
+        "message": "캐시된 Google 가용 시간을 삭제했습니다."
+      },
+      "force_disconnect_confirm": "Google에서 토큰을 취소하지 못했습니다. 그래도 Hangar에서 연결을 삭제하시겠습니까? Google 계정에서 Hangar의 접근 권한을 직접 취소해야 할 수도 있습니다.",
+      "still_connected": "Google Calendar가 계속 연결되어 있습니다",
+      "try_again": "다시 시도하십시오.",
+      "try_again_later": "나중에 다시 시도하십시오.",
+      "calendars": {
+        "title": "시간을 차단하는 캘린더",
+        "hint": "Hangar는 일정 있음/없음 범위만 읽고 일정 세부 정보는 읽지 않습니다.",
+        "save": "캘린더 저장",
+        "saved": {
+          "title": "캘린더를 저장했습니다",
+          "message": "익명 처리된 바쁜 시간 범위만 사용됩니다."
+        },
+        "not_saved": "캘린더를 저장하지 못했습니다",
+        "training_calendar_note": "공유 교육 캘린더입니다. 모든 사람의 교육이 포함되어 있으므로 시간을 차단할 수 없습니다. 본인의 교육은 받은 초대를 통해 인식됩니다.",
+        "primary": "기본",
+        "show_fewer": "캘린더 적게 표시",
+        "show_more": "{count, plural, one{캘린더 #개 더 표시} other{캘린더 #개 더 표시}}",
+        "select_one": "시간을 차단할 캘린더를 하나 이상 선택하십시오. 기본 캘린더는 다른 캘린더로 대체할 수 있습니다."
+      },
+      "recognition": {
+        "title": "교육 초대 인식",
+        "on": "켜져 있습니다. Hangar는 작업 공간 관리자가 설정한 캘린더를 읽어 어떤 교육이 있고 이름이 무엇인지 파악하며, 본인의 캘린더를 읽어 그중 어떤 교육이 본인의 것이고 어떻게 응답했는지 파악합니다. 본인의 캘린더는 신원 확인 용도로만 읽으며, 본인 일정의 제목이나 설명은 요청하지 않습니다. 이 권한은 읽기 전용이며 캘린더에 쓰지 않습니다. 작업 공간에서 별도로 공유 교육 캘린더에 워크숍을 만들어 초대할 수 있으며, 이 초대는 일반 Google 초대로 도착하므로 수락하면 됩니다.",
+        "off_title": "교육이 집계되지 않고 있습니다.",
+        "off_body": "Hangar는 바쁜 시간이 있다는 것은 알 수 있지만 그 시간이 교육이라는 것은 알 수 없으므로, 팀 대장과 월간 보고서에 진행한 교육이 없는 것으로 표시됩니다. 다른 사람이 대신 이 설정을 켤 수는 없습니다.",
+        "off_grant": "허용하면 Hangar가 본인의 캘린더를 읽어 받은 초대를 작업 공간 관리자가 설정한 교육 캘린더와 대조합니다. 신원 정보와 응답만 읽으며, 본인 일정의 제목이나 설명은 읽지 않고 캘린더에 쓰지도 않습니다.",
+        "renew": "교육 캘린더 접근 갱신",
+        "allow": "교육 캘린더 접근 허용"
+      }
+    },
+    "imports": {
+      "title": "캘린더에서 가져오기",
+      "description": "아직 작업 항목이 아닌 인식된 교육입니다. 가져오면 세션이 포함된 워크숍이 만들어지고 초대가 연결되므로 시간이 두 번 집계되지 않습니다.",
+      "load_failed": "목록을 불러올 수 없습니다.",
+      "region": "인식된 교육",
+      "project": "워크숍을 만들 프로젝트",
+      "project_placeholder": "프로젝트 선택",
+      "import": "가져오기",
+      "import_count": "{count}개 가져오기",
+      "select_all": "모두 선택",
+      "clear_selection": "선택 해제",
+      "columns": {
+        "select": "선택",
+        "training": "교육",
+        "trainer": "트레이너",
+        "when": "일시",
+        "length": "길이",
+        "response": "응답"
+      },
+      "select_row": "{trainer} 님의 {training} 선택",
+      "training_fallback": "교육",
+      "trainer_not_answered": "· 응답 없음",
+      "accepted": "수락함",
+      "not_answered_yet": "아직 응답하지 않음",
+      "empty": "이번 달에 가져올 항목이 없습니다. 이미 작업 항목이 있는 인식된 교육은 표시되지 않습니다.",
+      "created": "{count, plural, one{워크숍 #개를 만들었습니다} other{워크숍 #개를 만들었습니다}}",
+      "skipped": "{count}개 건너뜀: {reasons}.",
+      "failed": "가져온 항목이 없습니다",
+      "skip_reasons": {
+        "already_imported": "이미 가져옴",
+        "already_linked": "이미 세션에 연결됨",
+        "no_longer_active": "더 이상 캘린더에 없음",
+        "trainer_not_in_project": "해당 프로젝트에서 트레이너에게 작업을 배정할 수 없음",
+        "workshops_not_enabled": "해당 프로젝트에서 더 이상 워크숍을 제공하지 않음"
+      }
+    },
+    "editor": {
+      "title": "예약 가능 시간 · {name}",
+      "hint": "이 트레이너를 예약할 수 있는 시간을 설정합니다. 변경 사항은 저장 후 적용됩니다.",
+      "save": "시간 저장",
+      "saved": {
+        "title": "예약 가능 시간을 저장했습니다",
+        "message": "이제 가용 시간에 이 주간 일정이 사용됩니다."
+      },
+      "not_saved": {
+        "title": "예약 가능 시간을 저장하지 못했습니다",
+        "message": "시간 범위를 확인한 후 다시 시도하십시오."
+      },
+      "times_in_google": "{timezone} 기준 시간 · 기본 Google 캘린더 기준입니다.",
+      "times_in_profile": "{timezone} 기준 시간 · Hangar 프로필 기준입니다.",
+      "copy_from": "시간 복사 원본",
+      "include_days_off": "휴무일 포함",
+      "copy_all": "모든 요일에 동일하게 설정",
+      "copy_active": "근무일에 복사",
+      "copied_all": "7일 모두에 시간을 복사했습니다. 적용하려면 시간을 저장하십시오.",
+      "copied_active": "다른 근무일에 시간을 복사했습니다. 적용하려면 시간을 저장하십시오.",
+      "from": "시작",
+      "until": "종료",
+      "interval_start": "{day} 시간대 {number} 시작",
+      "interval_end": "{day} 시간대 {number} 종료",
+      "remove_interval": "{day} 시간대 {number} 삭제",
+      "add_interval": "시간대 추가",
+      "day_off": "휴무일",
+      "errors": {
+        "too_many": "하루에 최대 8개의 시간대를 사용할 수 있습니다.",
+        "invalid_time": "00:00부터 23:59 사이의 시간을 입력하십시오.",
+        "end_before_start": "종료 시간은 시작 시간보다 늦어야 합니다.",
+        "overlap": "시간대는 겹칠 수 없습니다."
+      }
+    },
+    "format": {
+      "days": {
+        "mon": "월",
+        "tue": "화",
+        "wed": "수",
+        "thu": "목",
+        "fri": "금",
+        "sat": "토",
+        "sun": "일"
+      },
+      "no_booking_hours": "예약 가능 시간 없음",
+      "previous_week": "이전 주",
+      "next_week": "다음 주",
+      "previous_month": "이전 달",
+      "next_month": "다음 달",
+      "connection": {
+        "connected": "Google 연결됨",
+        "not_connected": "캘린더 연결 안 됨",
+        "no_calendars_selected": "캘린더 선택",
+        "reauthorization_required": "Google 다시 연결",
+        "revoked": "Google 접근 권한 취소됨",
+        "not_configured": "Google이 구성되지 않음",
+        "consent_required": "교육 접근 권한 없음",
+        "unknown": "가용 시간 알 수 없음({status})"
+      },
+      "availability": {
+        "fresh": "실시간 가용 시간",
+        "stale": "마지막으로 확인된 가용 시간",
+        "reauthentication_required": "Google 다시 연결",
+        "rate_limited": "Google 속도 제한",
+        "provider_unavailable": "Google 사용 불가"
+      },
+      "interval": {
+        "working": "근무 시간",
+        "training": "교육: {summary}",
+        "training_invitation": "교육 초대",
+        "google_busy": "바쁨 — Google Calendar",
+        "workshop_hold": "워크숍 계획 임시 예약",
+        "workshop": "워크숍: {name}",
+        "workshop_restricted": "워크숍(세부 정보 제한됨)"
+      },
+      "layers": {
+        "working": "근무 시간",
+        "google_busy": "Google 바쁨",
+        "google_training": "교육",
+        "workshop_hold": "임시 예약",
+        "workshop": "워크숍"
+      }
+    },
     "sessions": {
       "unsaved": "저장되지 않은 변경 사항",
       "empty_read_only": "예정된 세션이 없습니다.",
@@ -399,7 +719,8 @@
         "title": "모든 세션을 삭제하시겠습니까?",
         "content": "모든 세션이 트레이너의 가용 시간에서 제외되고, 해당 세션에 대해 발송된 교육 캘린더 초대가 철회됩니다. 작업 항목 자체는 유지됩니다.",
         "confirm": "모두 삭제",
-        "loading": "삭제 중"
+        "loading": "삭제 중",
+        "button": "모두 삭제"
       },
       "save_failed": {
         "generic": "모든 세션을 확인하고 각 세션의 트레이너가 워크숍의 활성 담당자인지 확인하십시오.",
@@ -414,11 +735,73 @@
         "invalid_buffer": "{session} 세션: 준비 시간과 이동 시간은 0~1440 사이의 정수(분)여야 합니다.",
         "session_no_trainer": "{session} 세션에는 트레이너가 한 명 이상 필요합니다.",
         "trainer_not_assignee": "{session} 세션의 모든 트레이너는 워크숍의 활성 담당자여야 합니다.",
-        "stale": "이 일정이 다른 곳에서 변경되었습니다. 작업 항목을 다시 불러온 후 다시 시도하십시오."
+        "stale": "이 일정이 다른 곳에서 변경되었습니다. 작업 항목을 다시 불러온 후 다시 시도하십시오.",
+        "title": "워크숍 일정을 잡지 못했습니다"
       },
       "retry_failed": {
         "generic": "잠시 후 다시 시도하십시오.",
-        "writeback_disabled": "이 인스턴스에서는 캘린더 반영 기능이 꺼져 있습니다."
+        "writeback_disabled": "이 인스턴스에서는 캘린더 반영 기능이 꺼져 있습니다.",
+        "title": "다시 시도하지 못했습니다"
+      },
+      "title": "워크숍 세션",
+      "none_scheduled": "예정된 일정 없음",
+      "load_failed": "일정을 불러올 수 없습니다. 다시 시도하십시오.",
+      "empty": "아직 세션이 없습니다. 세션을 추가하면 이 워크숍이 트레이너의 가용 시간에 반영됩니다.",
+      "times_in": "{timezone} 기준 시간",
+      "add": "세션 추가",
+      "save": "일정 저장",
+      "retry_calendar": "캘린더 다시 시도",
+      "retrying": {
+        "title": "다시 시도하는 중",
+        "message": "교육 캘린더가 곧 업데이트됩니다."
+      },
+      "saved": {
+        "title": "워크숍 일정을 잡았습니다",
+        "message": "{count, plural, one{세션 #개가 트레이너 가용 시간에 추가되었습니다.} other{세션 #개가 트레이너 가용 시간에 추가되었습니다.}}"
+      },
+      "removed": {
+        "title": "워크숍 일정을 삭제했습니다",
+        "message": "트레이너 가용 시간이 업데이트되었습니다."
+      },
+      "remove_failed": {
+        "title": "워크숍 일정을 삭제하지 못했습니다",
+        "message": "다시 시도하십시오. 기존 일정은 계속 유효합니다."
+      },
+      "row": {
+        "position": "세션 {index}/{total}",
+        "remove": "{index} 세션 삭제",
+        "starts": "시작",
+        "ends": "종료",
+        "starts_aria": "{index} 세션 시작 시간({timezone})",
+        "ends_aria": "{index} 세션 종료 시간({timezone})",
+        "preparation": "준비",
+        "travel_before": "사전 이동",
+        "travel_after": "사후 이동",
+        "preparation_aria": "{index} 세션 준비 시간(분)",
+        "travel_before_aria": "{index} 세션 사전 이동 시간(분)",
+        "travel_after_aria": "{index} 세션 사후 이동 시간(분)",
+        "minutes_unit": "분",
+        "trainers": "트레이너",
+        "trainer_fallback": "트레이너",
+        "needs_trainer": "먼저 이 작업 항목에 트레이너를 배정하십시오",
+        "blocks": "차단 시간: {from} – {until}",
+        "blocks_hint": "시작과 종료를 설정하면 차단되는 시간이 표시됩니다"
+      },
+      "sync": {
+        "line": "{name}: {status}",
+        "line_with_reason": "{name}: {status} — {reason}",
+        "state": {
+          "synced": "교육 캘린더에 등록됨",
+          "pending": "교육 캘린더에 추가하는 중…",
+          "failed": "추가되지 않음 — 계속 다시 시도합니다",
+          "blocked_no_writer": "추가되지 않음 — 교육 캘린더에 쓸 계정이 연결되어 있지 않습니다",
+          "blocked": "추가되지 않음"
+        },
+        "reason": {
+          "trainer_not_connected": "이 트레이너가 Google을 연결하지 않았습니다",
+          "writer_changed": "계획한 후 쓰기 계정이 변경되었습니다. 일정을 다시 저장하십시오",
+          "rule_removed": "교육 캘린더 규칙이 삭제되었습니다"
+        }
       }
     },
     "plans": {
@@ -443,7 +826,63 @@
       "needs_trainer": "먼저 트레이너가 가능한 시간을 선택하십시오. 새 워크숍은 이를 진행하는 트레이너에게 배정됩니다."
     },
     "templates": {
-      "name_required": "템플릿 이름을 입력하십시오."
+      "name_required": "템플릿 이름을 입력하십시오.",
+      "description": "워크숍이 시작될 때 생성되는 하위 작업입니다. 마감일은 워크숍의 첫 세션을 기준으로 계산되므로 날짜가 아무리 자주 바뀌어도 템플릿은 정확하게 유지됩니다.",
+      "roles": {
+        "aria": "워크숍 역할",
+        "title": "역할",
+        "description": "고정된 업무와 현재 그 업무를 맡은 사람입니다. 템플릿은 역할을 참조하므로, 담당 순번이 바뀌면 모든 템플릿을 편집하는 대신 여기에서 한 번만 편집하면 됩니다.",
+        "nobody": "아직 담당자 없음",
+        "delete": "{name} 역할 삭제",
+        "new": "새 역할",
+        "new_placeholder": "스트리밍",
+        "add": "역할 추가"
+      },
+      "list_aria": "체크리스트 템플릿",
+      "list_title": "템플릿",
+      "default_label": "{name} · 기본값",
+      "delete": "{name} 삭제",
+      "new": "새 템플릿",
+      "name": "템플릿 이름",
+      "is_default": "새 워크숍에 자동으로 적용",
+      "subtask": "하위 작업",
+      "assigned_to": "담당자",
+      "person": "사용자",
+      "choose_person": "사용자 선택",
+      "role": "역할",
+      "choose_role": "역할 선택",
+      "offset": "워크숍 기준 일수",
+      "offset_same_day": "당일",
+      "offset_before": "{count, plural, =1{전날} one{#일 전} other{#일 전}}",
+      "offset_after": "{count, plural, =1{다음 날} one{#일 후} other{#일 후}}",
+      "remove_subtask": "{index} 하위 작업 삭제",
+      "add_subtask": "하위 작업 추가",
+      "save": "템플릿 저장",
+      "unknown_person": "알 수 없는 사용자",
+      "assignee_mode": {
+        "unassigned": "아직 담당자 없음",
+        "workshop_trainer": "워크숍 트레이너",
+        "role": "역할을 맡은 사람",
+        "fixed": "특정 사용자"
+      },
+      "toast": {
+        "saved": "템플릿을 저장했습니다",
+        "not_saved": "템플릿을 저장하지 못했습니다",
+        "not_saved_hint": "체크리스트 항목을 확인한 후 다시 시도하십시오.",
+        "not_deleted": "템플릿을 삭제하지 못했습니다",
+        "role_not_created": "역할을 만들지 못했습니다",
+        "role_not_saved": "역할을 저장하지 못했습니다",
+        "role_not_deleted": "역할을 삭제하지 못했습니다",
+        "try_again": "다시 시도하십시오."
+      },
+      "confirm_delete": {
+        "confirm": "삭제",
+        "loading": "삭제 중",
+        "role_title": "\"{name}\" 역할을 삭제하시겠습니까?",
+        "template_title": "\"{name}\"을(를) 삭제하시겠습니까?",
+        "role_content": "이 역할을 사용하는 체크리스트 항목은 담당자가 없는 상태가 됩니다.",
+        "template_content": "이 템플릿으로 이미 생성된 하위 작업은 유지됩니다."
+      }
     },
     "workshops_card": {
       "admin_only": "프로젝트 관리자만 워크숍을 켜거나 끌 수 있습니다."

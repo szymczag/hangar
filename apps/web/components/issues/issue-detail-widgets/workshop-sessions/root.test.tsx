@@ -110,7 +110,10 @@ const widget = (disabled = false) => (
   />
 );
 
-const startsInput = () => screen.getByLabelText("Session 1 starts in Europe/Warsaw") as HTMLInputElement;
+const startsInput = () =>
+  screen.getByLabelText(
+    'workshop_planner.sessions.row.starts_aria {"index":1,"timezone":"Europe/Warsaw"}'
+  ) as HTMLInputElement;
 
 beforeEach(() => {
   state.data = schedule("2026-03-10T08:00:00Z", "2026-03-10T12:00:00Z");
@@ -131,7 +134,7 @@ describe("workshop sessions widget", () => {
     state.service.deleteWorkshopSchedule.mockResolvedValue(undefined);
     render(widget());
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove all" }));
+    fireEvent.click(screen.getByRole("button", { name: "workshop_planner.sessions.remove_all.button" }));
     expect(state.service.deleteWorkshopSchedule).not.toHaveBeenCalled();
     const dialog = screen.getByRole("alertdialog", { name: "workshop_planner.sessions.remove_all.title" });
     expect(dialog.textContent).toContain("workshop_planner.sessions.remove_all.content");
@@ -168,7 +171,7 @@ describe("workshop sessions widget", () => {
     fireEvent.change(startsInput(), { target: { value: "2026-03-10T10:00" } });
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Save schedule" }));
+      fireEvent.click(screen.getByRole("button", { name: "workshop_planner.sessions.save" }));
     });
     expect(state.service.saveWorkshopSchedule.mock.calls[0][3].sessions[0].starts_at).toBe("2026-03-10T09:00:00.000Z");
 
@@ -185,7 +188,7 @@ describe("workshop sessions widget", () => {
     render(widget());
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Save schedule" }));
+      fireEvent.click(screen.getByRole("button", { name: "workshop_planner.sessions.save" }));
     });
     expect(state.toast).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -209,7 +212,7 @@ describe("workshop sessions widget", () => {
     render(widget());
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Retry calendar" }));
+      fireEvent.click(screen.getByRole("button", { name: "workshop_planner.sessions.retry_calendar" }));
     });
     expect(state.toast).toHaveBeenCalledWith(
       expect.objectContaining({ message: "workshop_planner.sessions.retry_failed.writeback_disabled" })
@@ -227,7 +230,7 @@ describe("workshop sessions widget", () => {
     state.data = null;
     render(widget(true));
     expect(screen.getByText("workshop_planner.sessions.empty_read_only")).toBeTruthy();
-    expect(screen.queryByText(/Add one/)).toBeNull();
+    expect(screen.queryByText("workshop_planner.sessions.empty")).toBeNull();
     expect(screen.queryByText("workshop_planner.sessions.open_planner")).toBeNull();
   });
 });

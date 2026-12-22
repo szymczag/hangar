@@ -6,11 +6,12 @@
 
 import { Button } from "@makeplane/propel/components/button";
 import { Checkbox } from "@makeplane/propel/components/checkbox";
+import { useTranslation } from "@plane/i18n";
 import type { TCapacityInterval } from "@/services/capacity.service";
 import {
   ALL_CAPACITY_LAYERS,
   CAPACITY_INTERVAL_LAYERS,
-  CAPACITY_LAYER_LABELS,
+  CAPACITY_LAYER_LABEL_KEYS,
   ONLY_TRAINING_LAYERS,
   isOnlyTraining,
 } from "../shared/capacity-timeline.utils";
@@ -34,6 +35,7 @@ type Props = {
  * is drawn on, so hiding them leaves bars floating over nothing.
  */
 export function LayerFilter({ layers, onChange }: Props) {
+  const { t } = useTranslation();
   const onlyTraining = isOnlyTraining(layers);
 
   return (
@@ -44,13 +46,13 @@ export function LayerFilter({ layers, onChange }: Props) {
         stretch="auto"
         aria-pressed={onlyTraining}
         onClick={() => onChange(onlyTraining ? new Set(ALL_CAPACITY_LAYERS) : new Set(ONLY_TRAINING_LAYERS))}
-        label="Only training"
+        label={t("workshop_planner.team.only_training")}
       />
       <span aria-hidden="true" className="bg-subtle h-4 w-px" />
       {CAPACITY_INTERVAL_LAYERS.filter((kind) => kind !== "working").map((kind) => (
         <Checkbox
           key={kind}
-          label={CAPACITY_LAYER_LABELS[kind]}
+          label={t(CAPACITY_LAYER_LABEL_KEYS[kind])}
           checked={layers.has(kind)}
           onCheckedChange={() => {
             const next = new Set(layers);

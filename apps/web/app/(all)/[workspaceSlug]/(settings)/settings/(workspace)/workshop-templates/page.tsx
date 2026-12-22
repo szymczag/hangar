@@ -36,12 +36,7 @@ import type {
 
 const service = new CapacityService();
 
-const ASSIGNEE_MODES: Array<{ value: TChecklistAssigneeMode; label: string }> = [
-  { value: "unassigned", label: "Nobody yet" },
-  { value: "workshop_trainer", label: "The workshop's trainer" },
-  { value: "role", label: "Whoever holds a role" },
-  { value: "fixed", label: "A specific person" },
-];
+const ASSIGNEE_MODES: TChecklistAssigneeMode[] = ["unassigned", "workshop_trainer", "role", "fixed"];
 
 /**
  * A row identity that survives editing.
@@ -77,11 +72,11 @@ function errorMessage(error: unknown, fallback: string) {
   return fallback;
 }
 
-function offsetHint(days: number) {
-  if (days === 0) return "on the day";
-  if (days === -1) return "the day before";
-  if (days === 1) return "the day after";
-  return days < 0 ? `${Math.abs(days)} days before` : `${days} days after`;
+function offsetHint(days: number, t: (key: string, params?: Record<string, unknown>) => string) {
+  if (days === 0) return t("workshop_planner.templates.offset_same_day");
+  return days < 0
+    ? t("workshop_planner.templates.offset_before", { count: Math.abs(days) })
+    : t("workshop_planner.templates.offset_after", { count: days });
 }
 
 /** What the confirmation dialog is about to delete, if anything. */
@@ -140,7 +135,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
 
   const memberName = (userId: string) => {
     const details = getWorkspaceMemberDetails(userId);
-    return details?.member?.display_name ?? details?.member?.email ?? "Unknown person";
+    return details?.member?.display_name ?? details?.member?.email ?? t("workshop_planner.templates.unknown_person");
   };
 
   useEffect(() => {
@@ -183,12 +178,12 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
         : await service.createChecklistTemplate(slug, payload);
       await mutate();
       setSelectedId(saved.id);
-      setToast({ type: "success", title: "Template saved" });
+      setToast({ type: "success", title: t("workshop_planner.templates.toast.saved") });
     } catch (error: unknown) {
       setToast({
         type: "error",
-        title: "Template not saved",
-        message: errorMessage(error, "Check the checklist items and try again."),
+        title: t("workshop_planner.templates.toast.not_saved"),
+        message: errorMessage(error, t("workshop_planner.templates.toast.not_saved_hint")),
       });
     } finally {
       setSaving(false);
@@ -204,7 +199,11 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
       if (selectedId === template.id) closeEditor();
       await mutate();
     } catch (error: unknown) {
-      setToast({ type: "error", title: "Template not deleted", message: errorMessage(error, "Try again.") });
+      setToast({
+        type: "error",
+        title: t("workshop_planner.templates.toast.not_deleted"),
+        message: errorMessage(error, t("workshop_planner.templates.toast.try_again")),
+      });
     }
   };
 
@@ -216,7 +215,11 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
       setNewRoleName("");
       await mutateRoles();
     } catch (error: unknown) {
-      setToast({ type: "error", title: "Role not created", message: errorMessage(error, "Try again.") });
+      setToast({
+        type: "error",
+        title: t("workshop_planner.templates.toast.role_not_created"),
+        message: errorMessage(error, t("workshop_planner.templates.toast.try_again")),
+      });
     } finally {
       setBusyRole(null);
     }
@@ -232,7 +235,11 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
       await service.updateWorkshopRole(slug, role.id, { name: role.name, member_ids: nextMembers });
       await mutateRoles();
     } catch (error: unknown) {
-      setToast({ type: "error", title: "Role not saved", message: errorMessage(error, "Try again.") });
+      setToast({
+        type: "error",
+        title: t("workshop_planner.templates.toast.role_not_saved"),
+        message: errorMessage(error, t("workshop_planner.templates.toast.try_again")),
+      });
     } finally {
       setBusyRole(null);
     }
@@ -245,7 +252,11 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
       await service.deleteWorkshopRole(slug, role.id);
       await Promise.all([mutateRoles(), mutate()]);
     } catch (error: unknown) {
-      setToast({ type: "error", title: "Role not deleted", message: errorMessage(error, "Try again.") });
+      setToast({
+        type: "error",
+        title: t("workshop_planner.templates.toast.role_not_deleted"),
+        message: errorMessage(error, t("workshop_planner.templates.toast.try_again")),
+      });
     } finally {
       setBusyRole(null);
     }
@@ -263,7 +274,10 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
     }
   };
 
-  const assigneeModeOptions = ASSIGNEE_MODES.map((mode) => ({ value: mode.value, label: mode.label }));
+  const assigneeModeOptions = ASSIGNEE_MODES.map((mode) => ({
+    value: mode,
+    label: t(`workshop_planner.templates.assignee_mode.${mode}`),
+  }));
   const memberOptions = memberIds.map((userId) => ({ value: userId, label: memberName(userId) }));
   const roleOptions = roles.map((role) => ({ value: role.id, label: role.name }));
 
@@ -271,18 +285,18 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
 
   return (
     <SettingsContentWrapper>
-      <PageHead title="Workshop checklists" />
+      <PageHead title={t("workspace_settings.settings.workshop_templates.title")} />
       <div className="flex flex-col gap-8">
         <SettingsHeading
-          title="Workshop checklists"
-          description="The subtasks a Workshop starts with. Due dates are counted from the workshop's first session, so a template stays correct however often the date moves."
+          title={t("workspace_settings.settings.workshop_templates.title")}
+          description={t("workshop_planner.templates.description")}
         />
 
-        <section aria-label="Workshop roles" className="flex flex-col gap-4">
+        <section aria-label={t("workshop_planner.templates.roles.aria")} className="flex flex-col gap-4">
           <SettingsHeading
             variant="h5"
-            title="Roles"
-            description="A standing job and whoever currently does it. Templates point at the role, so when the rota changes you edit it here once instead of editing every template."
+            title={t("workshop_planner.templates.roles.title")}
+            description={t("workshop_planner.templates.roles.description")}
           />
 
           <div className="flex flex-col gap-3">
@@ -292,7 +306,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                   <span className="text-body-sm-medium text-primary">{role.name}</span>
                   <span className="text-body-xs-regular text-secondary">
                     {role.member_ids.length === 0
-                      ? "nobody yet"
+                      ? t("workshop_planner.templates.roles.nobody")
                       : role.member_ids.map((userId) => memberName(userId)).join(", ")}
                   </span>
                   <span className="ml-auto">
@@ -300,7 +314,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                       variant="ghost"
                       size="sm"
                       icon={<Icon icon={DeleteOutline} />}
-                      aria-label={`Delete role ${role.name}`}
+                      aria-label={t("workshop_planner.templates.roles.delete", { name: role.name })}
                       disabled={busyRole === role.id}
                       onClick={() => setPendingDeletion({ kind: "role", role })}
                     />
@@ -325,10 +339,10 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                 <InputField
                   size="lg"
                   orientation="vertical"
-                  label="New role"
+                  label={t("workshop_planner.templates.roles.new")}
                   value={newRoleName}
                   maxLength={80}
-                  placeholder="Streaming"
+                  placeholder={t("workshop_planner.templates.roles.new_placeholder")}
                   onChange={(event) => setNewRoleName(event.target.value)}
                 />
               </div>
@@ -337,7 +351,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                 size="lg"
                 stretch="auto"
                 icon={<Icon icon={AddOutline} />}
-                label="Add role"
+                label={t("workshop_planner.templates.roles.add")}
                 disabled={!newRoleName.trim() || busyRole === "new"}
                 onClick={() => void addRole()}
               />
@@ -345,8 +359,8 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
           </div>
         </section>
 
-        <section aria-label="Checklist templates" className="flex flex-col gap-4">
-          <SettingsHeading variant="h5" title="Templates" />
+        <section aria-label={t("workshop_planner.templates.list_aria")} className="flex flex-col gap-4">
+          <SettingsHeading variant="h5" title={t("workshop_planner.templates.list_title")} />
 
           {isLoading ? (
             <Loader className="space-y-3">
@@ -361,14 +375,18 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                     variant={template.id === selectedId ? "primary" : "secondary"}
                     size="md"
                     stretch="auto"
-                    label={`${template.name}${template.is_default ? " · default" : ""}`}
+                    label={
+                      template.is_default
+                        ? t("workshop_planner.templates.default_label", { name: template.name })
+                        : template.name
+                    }
                     onClick={() => setSelectedId(template.id)}
                   />
                   <IconButton
                     variant="ghost"
                     size="sm"
                     icon={<Icon icon={DeleteOutline} />}
-                    aria-label={`Delete ${template.name}`}
+                    aria-label={t("workshop_planner.templates.delete", { name: template.name })}
                     onClick={() => setPendingDeletion({ kind: "template", template })}
                   />
                 </div>
@@ -378,7 +396,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                 size="md"
                 stretch="auto"
                 icon={<Icon icon={AddOutline} />}
-                label="New template"
+                label={t("workshop_planner.templates.new")}
                 onClick={startNew}
               />
             </div>
@@ -391,7 +409,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                   <InputField
                     size="lg"
                     orientation="vertical"
-                    label="Template name"
+                    label={t("workshop_planner.templates.name")}
                     value={name}
                     maxLength={120}
                     required
@@ -403,7 +421,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                   <CheckboxField
                     name="is-default"
                     size="lg"
-                    label="Apply to new Workshops automatically"
+                    label={t("workshop_planner.templates.is_default")}
                     checked={isDefault}
                     onCheckedChange={(checked) => setIsDefault(checked)}
                   />
@@ -417,7 +435,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                       <InputField
                         size="lg"
                         orientation="vertical"
-                        label="Subtask"
+                        label={t("workshop_planner.templates.subtask")}
                         value={item.title}
                         maxLength={255}
                         onChange={(event) => patchItem(index, { title: event.target.value })}
@@ -425,7 +443,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                     </div>
 
                     <SelectField<TChecklistAssigneeMode>
-                      label="Assigned to"
+                      label={t("workshop_planner.templates.assigned_to")}
                       size="lg"
                       width="fit"
                       options={assigneeModeOptions}
@@ -442,10 +460,10 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
 
                     {item.assignee_mode === "fixed" && (
                       <SelectField<string>
-                        label="Person"
+                        label={t("workshop_planner.templates.person")}
                         size="lg"
                         width="fit"
-                        placeholder="Choose a person"
+                        placeholder={t("workshop_planner.templates.choose_person")}
                         options={memberOptions}
                         value={item.assignee_id}
                         onValueChange={(userId) => patchItem(index, { assignee_id: userId || null })}
@@ -454,10 +472,10 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
 
                     {item.assignee_mode === "role" && (
                       <SelectField<string>
-                        label="Role"
+                        label={t("workshop_planner.templates.role")}
                         size="lg"
                         width="fit"
-                        placeholder="Choose a role"
+                        placeholder={t("workshop_planner.templates.choose_role")}
                         options={roleOptions}
                         value={item.role_id}
                         onValueChange={(roleId) => patchItem(index, { role_id: roleId || null })}
@@ -470,7 +488,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                           size="lg"
                           orientation="vertical"
                           type="number"
-                          label="Days from the workshop"
+                          label={t("workshop_planner.templates.offset")}
                           value={item.offset_days}
                           min={-365}
                           max={365}
@@ -478,7 +496,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                         />
                       </div>
                       <span className="pb-2 text-body-xs-regular whitespace-nowrap text-secondary">
-                        {offsetHint(item.offset_days)}
+                        {offsetHint(item.offset_days, t)}
                       </span>
                     </div>
 
@@ -487,7 +505,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                         variant="ghost"
                         size="sm"
                         icon={<Icon icon={DeleteOutline} />}
-                        aria-label={`Remove subtask ${index + 1}`}
+                        aria-label={t("workshop_planner.templates.remove_subtask", { index: index + 1 })}
                         onClick={() => setItems((current) => current.filter((_, position) => position !== index))}
                       />
                     </div>
@@ -501,7 +519,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                   size="md"
                   stretch="auto"
                   icon={<Icon icon={AddOutline} />}
-                  label="Add subtask"
+                  label={t("workshop_planner.templates.add_subtask")}
                   onClick={() =>
                     setItems((current) => [...current, withUid({ ...BLANK_ITEM, position: current.length })])
                   }
@@ -510,7 +528,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                   variant="primary"
                   size="md"
                   stretch="auto"
-                  label="Save template"
+                  label={t("workshop_planner.templates.save")}
                   loading={saving}
                   disabled={nameMissing}
                   onClick={() => void save()}
@@ -525,16 +543,21 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
         handleClose={() => setPendingDeletion(null)}
         handleSubmit={confirmDeletion}
         isSubmitting={deleting}
-        primaryButtonText={{ default: "Delete", loading: "Deleting" }}
+        primaryButtonText={{
+          default: t("workshop_planner.templates.confirm_delete.confirm"),
+          loading: t("workshop_planner.templates.confirm_delete.loading"),
+        }}
         title={
           pendingDeletion?.kind === "role"
-            ? `Delete the role “${pendingDeletion.role.name}”?`
-            : `Delete “${pendingDeletion?.template.name ?? ""}”?`
+            ? t("workshop_planner.templates.confirm_delete.role_title", { name: pendingDeletion.role.name })
+            : t("workshop_planner.templates.confirm_delete.template_title", {
+                name: pendingDeletion?.template.name ?? "",
+              })
         }
         content={
           pendingDeletion?.kind === "role"
-            ? "Checklist items using it become unassigned."
-            : "Subtasks it already created are kept."
+            ? t("workshop_planner.templates.confirm_delete.role_content")
+            : t("workshop_planner.templates.confirm_delete.template_content")
         }
       />
     </SettingsContentWrapper>

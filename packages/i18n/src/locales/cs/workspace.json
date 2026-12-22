@@ -391,6 +391,326 @@
     }
   },
   "workshop_planner": {
+    "team": {
+      "page_title": "Kapacita týmu",
+      "manage_aria": "Spravovat: {name}",
+      "managing": "Správa: {name}",
+      "close": "Zavřít",
+      "day_tabs": {
+        "aria": "Vyberte den plánování",
+        "available": "K dispozici: {count}",
+        "conflicts": "{count, plural, one{# konflikt} few{# konflikty} many{# konfliktu} other{# konfliktů}}",
+        "show_weekends": "Zobrazit víkendy",
+        "hide_weekends": "Skrýt víkendy"
+      },
+      "only_training": "Pouze školení",
+      "ledger": {
+        "eyebrow": "Přehled kapacity",
+        "title": "Najděte lektora a čas.",
+        "description": "Pracovní doba, anonymní obsazený čas z Google a naplánované workshopy na jedné plánovací ose.",
+        "become_trainer": "Stát se lektorem",
+        "reactivate_trainer": "Znovu aktivovat lektora",
+        "load_failed": "Kapacitu se nepodařilo načíst",
+        "load_failed_hint": "Zkuste to za chvíli znovu.",
+        "free": "Volno: {duration}",
+        "of_total": "z {duration}",
+        "of_total_free": "z {duration} volného času",
+        "available_label": "K dispozici:",
+        "no_free_time": "V rezervačních hodinách není volný čas",
+        "google_busy": "Obsazeno v Google: {duration}",
+        "google": "Google: {duration}",
+        "workshops": "Workshopy: {duration}",
+        "holds": "Předběžné rezervace: {duration}",
+        "conflicts": "{count, plural, one{# konflikt} few{# konflikty} many{# konfliktu} other{# konfliktů}}",
+        "manage_schedule": "Spravovat rozvrh",
+        "refreshing": "Dostupnost se obnovuje. Poslední požadavek narazil na limit nebo byla služba dočasně nedostupná.",
+        "column_trainer": "Lektor",
+        "column_day_capacity": "Denní kapacita",
+        "legend_aria": "Legenda časové osy",
+        "legend_available": "K dispozici",
+        "legend_google_busy": "Obsazeno v Google",
+        "legend_workshop": "Workshop",
+        "legend_conflict": "Konflikt",
+        "times_in": "Časy jsou uvedeny v časovém pásmu {timezone}",
+        "empty_title": "Zatím žádní lektoři",
+        "empty_hint": "Přihlaste se jako lektor a spusťte přehled kapacity pracovního prostoru.",
+        "previous_trainers": "Předchozí lektoři",
+        "next_trainers": "Další lektoři"
+      },
+      "timeline": {
+        "available": "K dispozici {range}",
+        "conflict": "Konflikt: {kind}",
+        "conflict_kinds": {
+          "google_overlap": "překryv s Google",
+          "outside_working_hours": "mimo pracovní dobu",
+          "workshop_overlap": "překryv workshopů"
+        }
+      },
+      "workload": {
+        "title": "Vytížení lektorů",
+        "description": "Vybraný týden · Naplánované termíny workshopů včetně práce mimo rezervační hodiny. Rezervace jsou předběžné.",
+        "columns": {
+          "trainer": "Lektor",
+          "workshops": "Workshopy",
+          "sessions": "Termíny",
+          "delivery": "Vedení",
+          "buffer": "Příprava a cesta",
+          "reservations": "Rezervace",
+          "google_training": "Školení z Google",
+          "pending_invitations": "Nevyřízené pozvánky"
+        },
+        "consent_required": "Nepovolil(a) rozpoznávání školení — požádejte o zapnutí v sekci Moje kapacita",
+        "unverified": "Neověřená data kalendáře"
+      },
+      "event_links": {
+        "title": "Vaše rozpoznané pozvánky na školení",
+        "description": "Pokud pozvánka a existující termín workshopu představují stejné školení, propojte je. Propojené pozvánky dál blokují čas, ale jejich délka se započítává jen do termínů workshopů.",
+        "link_failed": "Propojení pozvánky se nepodařilo aktualizovat.",
+        "status": {
+          "confirmed": "potvrzeno",
+          "pending": "čeká na vyřízení"
+        },
+        "linked": "Propojeno s workshopem",
+        "unlink": "Zrušit propojení",
+        "link": "Propojit s termínem workshopu",
+        "sessions_failed": "Termíny workshopu se nepodařilo načíst.",
+        "no_sessions": "Tento workshop zatím nemá naplánované termíny.",
+        "cancel": "Zrušit"
+      },
+      "rules": {
+        "summary": "Pravidla školicího kalendáře · Správci pracovního prostoru",
+        "description": "Vše v tomto kalendáři se počítá jako školení. Čí školení to je, se určuje podle kopie pozvánky každého lektora, takže lektor, který neudělil přístup k událostem, se zde zobrazí bez školení. Pravidla platí pro tento pracovní prostor a identifikátor kalendáře je uložen šifrovaně.",
+        "writes_as": "Zapisuje jako {email}",
+        "writes_as_unknown": "Zapisuje jako připojený účet",
+        "scope_missing": "Připojený účet neudělil oprávnění k vytváření událostí",
+        "reauthorization_required": "Připojený účet je potřeba znovu připojit",
+        "not_connected": "Není připojen žádný účet — workshopy naplánované v Hangar se do tohoto kalendáře nezapisují",
+        "connect_failed": "Připojení ke Google se nepodařilo zahájit.",
+        "save_failed": "Pravidlo školení se nepodařilo uložit.",
+        "load_failed": "Pravidla školení se nepodařilo načíst.",
+        "change_writer": "Změnit zapisující účet",
+        "connect_writer": "Připojit zapisující účet",
+        "remove": "Odebrat pravidlo",
+        "rule_name": "Název pravidla",
+        "calendar_id": "ID kalendáře",
+        "add": "Přidat pravidlo"
+      }
+    },
+    "reports": {
+      "title": "Přehled školení",
+      "description": "Proběhlé workshopy a externě organizovaná školení podle lektorů.",
+      "export_csv": "Exportovat CSV",
+      "section_aria": "Školení podle lektorů",
+      "notices": {
+        "outside_range": "Tento měsíc leží mimo aktuálně sbírané období, proto se pro něj externě organizovaná školení nezobrazují.",
+        "outside_range_dates": "Tento měsíc leží mimo aktuálně sbírané období ({from} – {to}), proto se pro něj externě organizovaná školení nezobrazují.",
+        "stale_calendars": "{count, plural, one{Jeden školicí kalendář nebyl v poslední době načten, proto mohou být tyto údaje zastaralé.} few{# školicí kalendáře nebyly v poslední době načteny, proto mohou být tyto údaje zastaralé.} many{# školicího kalendáře nebylo v poslední době načteno, proto mohou být tyto údaje zastaralé.} other{# školicích kalendářů nebylo v poslední době načteno, proto mohou být tyto údaje zastaralé.}}",
+        "load_failed": "Přehled se nepodařilo načíst."
+      },
+      "table": {
+        "columns": {
+          "trainer": "Lektor",
+          "workshops": "Workshopy",
+          "sessions": "Termíny",
+          "delivered": "Odvedeno",
+          "buffer": "Příprava a cesta",
+          "external_confirmed": "Externí potvrzená",
+          "external_pending": "Externí nevyřízená"
+        },
+        "sync": {
+          "stale": "Data kalendáře jsou zastaralá",
+          "never_synced": "Kalendář zatím nebyl načten",
+          "consent_missing": "Přístup ke kalendáři nebyl udělen",
+          "reauth_required": "Připojení ke Google je potřeba obnovit",
+          "not_connected": "Není připojen žádný kalendář Google",
+          "access_lost": "Přístup ke školicímu kalendáři byl ztracen"
+        },
+        "not_counted": "Nezapočítáno",
+        "empty": "V tomto pracovním prostoru zatím nejsou žádní lektoři."
+      },
+      "totals": {
+        "counted": "{count, plural, one{Započítán # lektor} few{Započítáni # lektoři} many{Započítáno # lektora} other{Započítáno # lektorů}}",
+        "summary": "{workshops, plural, one{# workshop} few{# workshopy} many{# workshopu} other{# workshopů}} · odvedeno: {delivered} · externí: {external}",
+        "data_as_of": "Data ke dni {date}",
+        "not_counted": "Nezapočítáno: {count}"
+      }
+    },
+    "schedule_property": {
+      "label": "Workshop",
+      "not_scheduled": "Nenaplánováno",
+      "sessions": "{count, plural, one{# termín} few{# termíny} many{# termínu} other{# termínů}}"
+    },
+    "my_capacity": {
+      "page_title": "Moje kapacita",
+      "not_active_trainer": "Nejste aktivní lektor.",
+      "not_trainer_yet": "Zatím nejste lektor.",
+      "opt_in_hint": "Přihlaste se, abyste své rezervační hodiny zařadili do přehledu kapacity pracovního prostoru. Hodiny i kalendáře, které blokují váš čas, si zvolíte sami.",
+      "reactivate": "Znovu aktivovat lektora",
+      "become_trainer": "Stát se lektorem",
+      "manage_schedule_region": "Správa vašeho rozvrhu",
+      "your_booking_hours": "Vaše rezervační hodiny",
+      "close": "Zavřít",
+      "booking_hours_note": "{timezone} · Obsazený čas z Google a naplánované workshopy se v rámci těchto hodin odečítají.",
+      "manage_schedule": "Spravovat rozvrh",
+      "google_calendar": "Google Calendar",
+      "connect_hint": "Připojte přístup pouze pro čtení k volnému a obsazenému času. Toto připojení čte obsazené časy bez názvů událostí.",
+      "connect": "Připojit Google Calendar",
+      "disconnect": "Odpojit Google Calendar",
+      "disconnecting": "Odpojování…",
+      "connect_failed": "Google Calendar se nepřipojil",
+      "disconnect_confirm": "Odpojit Google Calendar a odebrat z Hangar jeho dostupnost uloženou v mezipaměti?",
+      "disconnected": {
+        "title": "Google Calendar byl odpojen",
+        "message": "Dostupnost z Google uložená v mezipaměti byla odebrána."
+      },
+      "force_disconnect_confirm": "Google nemohl odvolat token. Přesto odebrat připojení z Hangar? Možná bude potřeba odvolat přístup Hangar také ve vašem účtu Google.",
+      "still_connected": "Google Calendar zůstává připojen",
+      "try_again": "Zkuste to znovu.",
+      "try_again_later": "Zkuste to znovu později.",
+      "calendars": {
+        "title": "Kalendáře, které blokují váš čas",
+        "hint": "Hangar čte rozsahy volného a obsazeného času, nikdy podrobnosti událostí.",
+        "save": "Uložit kalendáře",
+        "saved": {
+          "title": "Kalendáře byly uloženy",
+          "message": "Použijí se pouze anonymní rozsahy obsazenosti."
+        },
+        "not_saved": "Kalendáře nebyly uloženy",
+        "training_calendar_note": "Sdílený školicí kalendář. Obsahuje školení všech, proto nemůže blokovat váš čas — vaše vlastní školení se rozpoznávají z vašich pozvánek.",
+        "primary": "Primární",
+        "show_fewer": "Zobrazit méně kalendářů",
+        "show_more": "{count, plural, one{Zobrazit # další kalendář} few{Zobrazit # další kalendáře} many{Zobrazit # dalšího kalendáře} other{Zobrazit # dalších kalendářů}}",
+        "select_one": "Vyberte alespoň jeden blokující kalendář. Primární kalendář lze nahradit jiným."
+      },
+      "recognition": {
+        "title": "Rozpoznávání pozvánek na školení",
+        "on": "Zapnuto. Hangar čte kalendáře nastavené správcem vašeho pracovního prostoru, aby zjistil, jaká školení existují a jak se jmenují, a čte váš kalendář, aby zjistil, která z nich jsou vaše a jak jste odpověděli. Váš kalendář se čte pouze kvůli identifikaci — nevyžadují se z něj žádné názvy ani popisy vašich vlastních událostí. Toto oprávnění slouží jen ke čtení a do vašeho kalendáře nikdy nezapisuje. Váš pracovní prostor může nezávisle vytvářet workshopy ve sdíleném školicím kalendáři a zvát vás, což k vám dorazí jako běžná pozvánka Google k přijetí.",
+        "off_title": "Vaše školení se nezapočítávají.",
+        "off_body": "Hangar vidí, že jste obsazeni, ale ne to, že jde o školení, takže v přehledu týmu a v měsíčním přehledu se zobrazujete, jako byste žádné nevedli. Nikdo jiný to za vás zapnout nemůže.",
+        "off_grant": "Udělením přístupu umožníte Hangar číst váš kalendář a párovat vaše pozvánky se školicími kalendáři nastavenými správcem pracovního prostoru. Čte se identita a vaše odpověď, nikdy názvy ani popisy vašich vlastních událostí, a do kalendáře se nikdy nezapisuje.",
+        "renew": "Obnovit přístup ke školicímu kalendáři",
+        "allow": "Povolit přístup ke školicímu kalendáři"
+      }
+    },
+    "imports": {
+      "title": "Import z kalendáře",
+      "description": "Rozpoznaná školení, která zatím nejsou pracovní položkou. Import vytvoří workshop s jeho termínem a propojí pozvánku, takže se hodiny nikdy nezapočítají dvakrát.",
+      "load_failed": "Seznam se nepodařilo načíst.",
+      "region": "Rozpoznaná školení",
+      "project": "Vytvářet workshopy v",
+      "project_placeholder": "Vyberte projekt",
+      "import": "Importovat",
+      "import_count": "Importovat ({count})",
+      "select_all": "Vybrat vše",
+      "clear_selection": "Zrušit výběr",
+      "columns": {
+        "select": "Vybrat",
+        "training": "Školení",
+        "trainer": "Lektor",
+        "when": "Kdy",
+        "length": "Délka",
+        "response": "Odpověď"
+      },
+      "select_row": "Vybrat {training} s lektorem {trainer}",
+      "training_fallback": "školení",
+      "trainer_not_answered": "· bez odpovědi",
+      "accepted": "Přijato",
+      "not_answered_yet": "Zatím bez odpovědi",
+      "empty": "Tento měsíc není co importovat. Rozpoznaná školení, která už mají pracovní položku, se nezobrazují.",
+      "created": "{count, plural, one{Vytvořen # workshop} few{Vytvořeny # workshopy} many{Vytvořeno # workshopu} other{Vytvořeno # workshopů}}",
+      "skipped": "Přeskočeno: {count} ({reasons}).",
+      "failed": "Nic nebylo importováno",
+      "skip_reasons": {
+        "already_imported": "již importováno",
+        "already_linked": "již propojeno s termínem",
+        "no_longer_active": "už není v kalendáři",
+        "trainer_not_in_project": "lektorovi nelze v tomto projektu přiřadit práci",
+        "workshops_not_enabled": "tento projekt už workshopy nenabízí"
+      }
+    },
+    "editor": {
+      "title": "Rezervační hodiny · {name}",
+      "hint": "Nastavte hodiny, kdy lze tohoto lektora rezervovat. Změny se projeví po uložení.",
+      "save": "Uložit hodiny",
+      "saved": {
+        "title": "Rezervační hodiny byly uloženy",
+        "message": "Kapacita nyní používá tento týdenní rozvrh."
+      },
+      "not_saved": {
+        "title": "Rezervační hodiny nebyly uloženy",
+        "message": "Zkontrolujte časové rozsahy a zkuste to znovu."
+      },
+      "times_in_google": "Časy v pásmu {timezone} · Podle vašeho primárního kalendáře Google.",
+      "times_in_profile": "Časy v pásmu {timezone} · Podle vašeho profilu v Hangar.",
+      "copy_from": "Kopírovat hodiny z",
+      "include_days_off": "Včetně dnů volna",
+      "copy_all": "Nastavit stejně pro všechny dny",
+      "copy_active": "Kopírovat do aktivních dnů",
+      "copied_all": "Hodiny byly zkopírovány do všech sedmi dnů. Pro použití hodiny uložte.",
+      "copied_active": "Hodiny byly zkopírovány do ostatních aktivních dnů. Pro použití hodiny uložte.",
+      "from": "Od",
+      "until": "Do",
+      "interval_start": "{day}, začátek intervalu {number}",
+      "interval_end": "{day}, konec intervalu {number}",
+      "remove_interval": "Odebrat interval {number} ({day})",
+      "add_interval": "Přidat interval",
+      "day_off": "Den volna",
+      "errors": {
+        "too_many": "Použijte nejvýše osm intervalů za den.",
+        "invalid_time": "Zadejte čas od 00:00 do 23:59.",
+        "end_before_start": "Konec musí být později než začátek.",
+        "overlap": "Intervaly se nesmí překrývat."
+      }
+    },
+    "format": {
+      "days": {
+        "mon": "Po",
+        "tue": "Út",
+        "wed": "St",
+        "thu": "Čt",
+        "fri": "Pá",
+        "sat": "So",
+        "sun": "Ne"
+      },
+      "no_booking_hours": "Žádné rezervační hodiny",
+      "previous_week": "Předchozí týden",
+      "next_week": "Další týden",
+      "previous_month": "Předchozí měsíc",
+      "next_month": "Další měsíc",
+      "connection": {
+        "connected": "Google připojen",
+        "not_connected": "Kalendář není připojen",
+        "no_calendars_selected": "Vyberte kalendáře",
+        "reauthorization_required": "Znovu připojit Google",
+        "revoked": "Přístup Google byl odvolán",
+        "not_configured": "Google není nakonfigurován",
+        "consent_required": "Přístup ke školením nebyl udělen",
+        "unknown": "Dostupnost neznámá ({status})"
+      },
+      "availability": {
+        "fresh": "Aktuální dostupnost",
+        "stale": "Poslední známá dostupnost",
+        "reauthentication_required": "Znovu připojit Google",
+        "rate_limited": "Google omezil počet požadavků",
+        "provider_unavailable": "Google není dostupný"
+      },
+      "interval": {
+        "working": "Pracovní doba",
+        "training": "Školení: {summary}",
+        "training_invitation": "Pozvánka na školení",
+        "google_busy": "Obsazeno — Google Calendar",
+        "workshop_hold": "Předběžná rezervace pro workshop",
+        "workshop": "Workshop: {name}",
+        "workshop_restricted": "Workshop (podrobnosti omezeny)"
+      },
+      "layers": {
+        "working": "Pracovní doba",
+        "google_busy": "Obsazeno v Google",
+        "google_training": "Školení",
+        "workshop_hold": "Rezervace",
+        "workshop": "Workshopy"
+      }
+    },
     "sessions": {
       "unsaved": "Neuložené změny",
       "empty_read_only": "Nejsou naplánovány žádné termíny.",
@@ -399,7 +719,8 @@
         "title": "Odebrat všechny termíny?",
         "content": "Všechny termíny se odeberou z kapacity lektorů a pozvánky do školicího kalendáře, které k nim byly odeslány, budou staženy. Samotná pracovní položka zůstane zachována.",
         "confirm": "Odebrat vše",
-        "loading": "Odebírání"
+        "loading": "Odebírání",
+        "button": "Odebrat vše"
       },
       "save_failed": {
         "generic": "Zkontrolujte všechny termíny a ověřte, že jejich lektoři jsou aktivními přiřazenými osobami workshopu.",
@@ -414,11 +735,73 @@
         "invalid_buffer": "Termín {session}: příprava a cesta musí být celé minuty v rozsahu 0 až 1440.",
         "session_no_trainer": "Termín {session} potřebuje alespoň jednoho lektora.",
         "trainer_not_assignee": "Všichni lektoři v termínu {session} musí být aktivními přiřazenými osobami workshopu.",
-        "stale": "Tento rozvrh byl změněn jinde. Znovu načtěte pracovní položku a zkuste to znovu."
+        "stale": "Tento rozvrh byl změněn jinde. Znovu načtěte pracovní položku a zkuste to znovu.",
+        "title": "Workshop nebyl naplánován"
       },
       "retry_failed": {
         "generic": "Zkuste to znovu za chvíli.",
-        "writeback_disabled": "Zápis do kalendáře je na této instanci vypnutý."
+        "writeback_disabled": "Zápis do kalendáře je na této instanci vypnutý.",
+        "title": "Opakování se nezdařilo"
+      },
+      "title": "Termíny workshopu",
+      "none_scheduled": "nic naplánováno",
+      "load_failed": "Rozvrh se nepodařilo načíst. Zkuste to znovu.",
+      "empty": "Zatím žádné termíny. Přidejte termín, aby se tento workshop započítal do kapacity lektorů.",
+      "times_in": "Časy jsou uvedeny v časovém pásmu {timezone}",
+      "add": "Přidat termín",
+      "save": "Uložit rozvrh",
+      "retry_calendar": "Zopakovat zápis do kalendáře",
+      "retrying": {
+        "title": "Opakování",
+        "message": "Školicí kalendář bude brzy aktualizován."
+      },
+      "saved": {
+        "title": "Workshop naplánován",
+        "message": "{count, plural, one{Do kapacity lektorů byl přidán # termín.} few{Do kapacity lektorů byly přidány # termíny.} many{Do kapacity lektorů bylo přidáno # termínu.} other{Do kapacity lektorů bylo přidáno # termínů.}}"
+      },
+      "removed": {
+        "title": "Rozvrh workshopu byl odebrán",
+        "message": "Kapacita lektorů byla aktualizována."
+      },
+      "remove_failed": {
+        "title": "Rozvrh workshopu nebyl odebrán",
+        "message": "Zkuste to znovu. Stávající rozvrh je stále platný."
+      },
+      "row": {
+        "position": "Termín {index} z {total}",
+        "remove": "Odebrat termín {index}",
+        "starts": "Začátek",
+        "ends": "Konec",
+        "starts_aria": "Začátek termínu {index} v časovém pásmu {timezone}",
+        "ends_aria": "Konec termínu {index} v časovém pásmu {timezone}",
+        "preparation": "Příprava",
+        "travel_before": "Cesta před",
+        "travel_after": "Cesta po",
+        "preparation_aria": "Příprava na termín {index} v minutách",
+        "travel_before_aria": "Cesta před termínem {index} v minutách",
+        "travel_after_aria": "Cesta po termínu {index} v minutách",
+        "minutes_unit": "min",
+        "trainers": "Lektoři",
+        "trainer_fallback": "Lektor",
+        "needs_trainer": "Nejprve k této pracovní položce přiřaďte lektora",
+        "blocks": "Blokuje {from} – {until}",
+        "blocks_hint": "Nastavte začátek a konec, aby se zobrazil blokovaný úsek"
+      },
+      "sync": {
+        "line": "{name}: {status}",
+        "line_with_reason": "{name}: {status} — {reason}",
+        "state": {
+          "synced": "Ve školicím kalendáři",
+          "pending": "Přidávání do školicího kalendáře…",
+          "failed": "Nepřidáno — pokusy budou pokračovat",
+          "blocked_no_writer": "Nepřidáno — k zápisu do školicího kalendáře není připojen žádný účet",
+          "blocked": "Nepřidáno"
+        },
+        "reason": {
+          "trainer_not_connected": "tento lektor nepřipojil Google",
+          "writer_changed": "zapisující účet se po naplánování změnil; uložte rozvrh znovu",
+          "rule_removed": "pravidlo školicího kalendáře bylo odebráno"
+        }
       }
     },
     "plans": {
@@ -443,7 +826,63 @@
       "needs_trainer": "Nejprve vyberte čas s lektorem. Nový workshop se přiřadí lektorovi, který ho povede."
     },
     "templates": {
-      "name_required": "Zadejte název šablony."
+      "name_required": "Zadejte název šablony.",
+      "description": "Dílčí úkoly, se kterými workshop začíná. Termíny splnění se počítají od prvního termínu workshopu, takže šablona zůstává správná, ať se datum posune jakkoli často.",
+      "roles": {
+        "aria": "Role workshopů",
+        "title": "Role",
+        "description": "Stálá úloha a ten, kdo ji právě zastává. Šablony odkazují na roli, takže když se změní rozpis, upravíte ji jednou zde místo úprav každé šablony.",
+        "nobody": "zatím nikdo",
+        "delete": "Smazat roli {name}",
+        "new": "Nová role",
+        "new_placeholder": "Streamování",
+        "add": "Přidat roli"
+      },
+      "list_aria": "Šablony kontrolních seznamů",
+      "list_title": "Šablony",
+      "default_label": "{name} · výchozí",
+      "delete": "Smazat {name}",
+      "new": "Nová šablona",
+      "name": "Název šablony",
+      "is_default": "Automaticky použít na nové workshopy",
+      "subtask": "Dílčí úkol",
+      "assigned_to": "Přiřazeno",
+      "person": "Osoba",
+      "choose_person": "Vyberte osobu",
+      "role": "Role",
+      "choose_role": "Vyberte roli",
+      "offset": "Dny od workshopu",
+      "offset_same_day": "v den workshopu",
+      "offset_before": "{count, plural, =1{den předem} one{# den předem} few{# dny předem} many{# dne předem} other{# dní předem}}",
+      "offset_after": "{count, plural, =1{den poté} one{# den poté} few{# dny poté} many{# dne poté} other{# dní poté}}",
+      "remove_subtask": "Odebrat dílčí úkol {index}",
+      "add_subtask": "Přidat dílčí úkol",
+      "save": "Uložit šablonu",
+      "unknown_person": "Neznámá osoba",
+      "assignee_mode": {
+        "unassigned": "Zatím nikdo",
+        "workshop_trainer": "Lektor workshopu",
+        "role": "Kdokoli, kdo zastává roli",
+        "fixed": "Konkrétní osoba"
+      },
+      "toast": {
+        "saved": "Šablona uložena",
+        "not_saved": "Šablona nebyla uložena",
+        "not_saved_hint": "Zkontrolujte položky kontrolního seznamu a zkuste to znovu.",
+        "not_deleted": "Šablona nebyla smazána",
+        "role_not_created": "Role nebyla vytvořena",
+        "role_not_saved": "Role nebyla uložena",
+        "role_not_deleted": "Role nebyla smazána",
+        "try_again": "Zkuste to znovu."
+      },
+      "confirm_delete": {
+        "confirm": "Smazat",
+        "loading": "Mazání",
+        "role_title": "Smazat roli „{name}“?",
+        "template_title": "Smazat „{name}“?",
+        "role_content": "Položky kontrolních seznamů, které ji používají, přestanou být přiřazené.",
+        "template_content": "Dílčí úkoly, které už vytvořila, zůstanou zachovány."
+      }
     },
     "workshops_card": {
       "admin_only": "Workshopy mohou zapnout nebo vypnout pouze správci projektu."

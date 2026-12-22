@@ -7,22 +7,30 @@ import { useState } from "react";
 import useSWR from "swr";
 import { Button } from "@makeplane/propel/components/button";
 import { InputField } from "@makeplane/propel/components/input-field";
+import { useTranslation } from "@plane/i18n";
 import { CapacityService } from "@/services/capacity.service";
 import { errorMessage } from "../shared/capacity-format.utils";
 
 const service = new CapacityService();
 /** Whether this rule can write, in words an administrator can act on. */
 function WriterState({ status, email }: { status: string; email: string }) {
+  const { t } = useTranslation();
   if (status === "ok") {
-    return <p className="text-11 text-secondary">Writes as {email || "a connected account"}</p>;
+    return (
+      <p className="text-11 text-secondary">
+        {email
+          ? t("workshop_planner.team.rules.writes_as", { email })
+          : t("workshop_planner.team.rules.writes_as_unknown")}
+      </p>
+    );
   }
   return (
     <p className="text-11 text-danger-primary">
       {status === "scope_missing"
-        ? "The connected account has not granted permission to create events"
+        ? t("workshop_planner.team.rules.scope_missing")
         : status === "reauthorization_required"
-          ? "The connected account needs reconnecting"
-          : "No account connected — workshops planned in Hangar are not written to this calendar"}
+          ? t("workshop_planner.team.rules.reauthorization_required")
+          : t("workshop_planner.team.rules.not_connected")}
     </p>
   );
 }
@@ -34,6 +42,7 @@ export function TrainingRules({
   workspaceSlug: string;
   onChanged: () => Promise<unknown>;
 }) {
+  const { t } = useTranslation();
   const {
     data,
     error: loadError,
@@ -58,7 +67,7 @@ export function TrainingRules({
       setRedirecting(true);
       window.location.href = authorization_url;
     } catch (cause) {
-      setError(errorMessage(cause, "Could not start the Google connection."));
+      setError(errorMessage(cause, t("workshop_planner.team.rules.connect_failed")));
     } finally {
       setBusy(false);
     }
@@ -76,24 +85,18 @@ export function TrainingRules({
       await mutate();
       await onChanged();
     } catch (cause) {
-      setError(errorMessage(cause, "Could not save the training rule."));
+      setError(errorMessage(cause, t("workshop_planner.team.rules.save_failed")));
     } finally {
       setBusy(false);
     }
   };
   return (
     <details className="rounded-xl border border-subtle bg-surface-1 p-5">
-      <summary className="cursor-pointer text-body-sm-medium">
-        Training calendar rules · Workspace administrators
-      </summary>
-      <p className="my-3 text-body-xs-regular text-secondary">
-        Everything on this calendar counts as training. Whose training it is comes from each trainer&apos;s own copy of
-        the invitation, so a trainer who has not granted event access appears here as having none. Rules apply to this
-        workspace, and the calendar identifier is encrypted in storage.
-      </p>
+      <summary className="cursor-pointer text-body-sm-medium">{t("workshop_planner.team.rules.summary")}</summary>
+      <p className="my-3 text-body-xs-regular text-secondary">{t("workshop_planner.team.rules.description")}</p>
       {(error || loadError) && (
         <p role="alert" className="text-body-xs-regular text-danger-primary">
-          {error || "Could not load training rules."}
+          {error || t("workshop_planner.team.rules.load_failed")}
         </p>
       )}
       <ul className="space-y-3">
@@ -111,7 +114,11 @@ export function TrainingRules({
                 variant={item.writer_status === "ok" ? "secondary" : "primary"}
                 disabled={busy || redirecting}
                 onClick={() => void connectWriter(item.id)}
-                label={item.writer_status === "ok" ? "Change writing account" : "Connect writing account"}
+                label={
+                  item.writer_status === "ok"
+                    ? t("workshop_planner.team.rules.change_writer")
+                    : t("workshop_planner.team.rules.connect_writer")
+                }
               />
               <Button
                 size="sm"
@@ -119,7 +126,7 @@ export function TrainingRules({
                 variant="secondary"
                 disabled={busy}
                 onClick={() => void save(item.id)}
-                label="Remove rule"
+                label={t("workshop_planner.team.rules.remove")}
               />
             </div>
           </li>
@@ -134,8 +141,8 @@ export function TrainingRules({
       >
         {(
           [
-            { key: "label", label: "Rule name" },
-            { key: "calendar_id", label: "Calendar ID" },
+            { key: "label", label: t("workshop_planner.team.rules.rule_name") },
+            { key: "calendar_id", label: t("workshop_planner.team.rules.calendar_id") },
           ] as const
         ).map((field) => (
           <InputField
@@ -152,7 +159,14 @@ export function TrainingRules({
           />
         ))}
         <div className="self-end">
-          <Button type="submit" variant="primary" size="md" stretch="auto" disabled={busy || !data} label="Add rule" />
+          <Button
+            type="submit"
+            variant="primary"
+            size="md"
+            stretch="auto"
+            disabled={busy || !data}
+            label={t("workshop_planner.team.rules.add")}
+          />
         </div>
       </form>
     </details>

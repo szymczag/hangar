@@ -8,7 +8,8 @@ import { TZDate } from "@date-fns/tz";
 import { Icon } from "@makeplane/propel/components/icon";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { ChevronLeftOutline, ChevronRightOutline } from "@makeplane/propel/icons";
-import { shiftWeek } from "./capacity-format.utils";
+import { useTranslation } from "@plane/i18n";
+import { formatDayMonth, formatDayMonthYear, shiftWeek } from "./capacity-format.utils";
 
 type Props = {
   weekStart: Date;
@@ -28,31 +29,27 @@ type Props = {
  * than showing a Monday-to-Monday span that reads as eight days.
  */
 export function WeekStepper({ weekStart, weekEnd, onChange }: Props) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center gap-2">
       <IconButton
         variant="secondary"
         size="md"
         icon={<Icon icon={ChevronLeftOutline} />}
-        aria-label="Previous week"
+        aria-label={t("workshop_planner.format.previous_week")}
         onClick={() => onChange((current) => shiftWeek(current, -1))}
       />
       <div className="min-w-44 text-center text-body-xs-medium">
-        {weekStart.toLocaleDateString(undefined, { day: "numeric", month: "short" })} –{" "}
-        {new TZDate(weekEnd.getTime() - 1, weekEnd instanceof TZDate ? weekEnd.timeZone : undefined).toLocaleDateString(
-          undefined,
-          {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          }
+        {formatDayMonth(weekStart)} –{" "}
+        {formatDayMonthYear(
+          new TZDate(weekEnd.getTime() - 1, weekEnd instanceof TZDate ? weekEnd.timeZone : undefined)
         )}
       </div>
       <IconButton
         variant="secondary"
         size="md"
         icon={<Icon icon={ChevronRightOutline} />}
-        aria-label="Next week"
+        aria-label={t("workshop_planner.format.next_week")}
         onClick={() => onChange((current) => shiftWeek(current, 1))}
       />
     </div>

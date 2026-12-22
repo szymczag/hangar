@@ -42,7 +42,11 @@ vi.mock("@/hooks/store/use-member", () => ({
     workspace: { fetchWorkspaceMembers: vi.fn(), workspaceMemberIds: [], getWorkspaceMemberDetails: () => undefined },
   }),
 }));
-vi.mock("@plane/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock("@plane/i18n", () => ({
+  useTranslation: () => ({
+    t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key),
+  }),
+}));
 vi.mock("@plane/blocks/toast", () => ({ setToast: vi.fn() }));
 vi.mock("@/components/core/page-title", () => ({ PageHead: () => null }));
 vi.mock("@/components/auth-screens/not-authorized-view", () => ({ NotAuthorizedView: () => <p>Not authorized</p> }));
@@ -79,8 +83,8 @@ const template = {
   ],
 };
 
-const nameInput = () => screen.getByLabelText(/Template name/) as HTMLInputElement;
-const saveButton = () => screen.getByRole("button", { name: "Save template" }) as HTMLButtonElement;
+const nameInput = () => screen.getByLabelText(/workshop_planner\.templates\.name\b/) as HTMLInputElement;
+const saveButton = () => screen.getByRole("button", { name: "workshop_planner.templates.save" }) as HTMLButtonElement;
 
 beforeEach(() => {
   state.templates = [template];
@@ -92,7 +96,7 @@ afterEach(cleanup);
 describe("workshop checklist templates", () => {
   it("does not save a template without a name", () => {
     render(<WorkshopTemplatesSettingsPage />);
-    fireEvent.click(screen.getByRole("button", { name: "New template" }));
+    fireEvent.click(screen.getByRole("button", { name: "workshop_planner.templates.new" }));
 
     expect(saveButton().disabled).toBe(true);
     expect(screen.getByText("workshop_planner.templates.name_required")).toBeTruthy();
@@ -108,7 +112,7 @@ describe("workshop checklist templates", () => {
   it("saves the trimmed name", async () => {
     state.service.createChecklistTemplate.mockResolvedValue({ id: "t2" });
     render(<WorkshopTemplatesSettingsPage />);
-    fireEvent.click(screen.getByRole("button", { name: "New template" }));
+    fireEvent.click(screen.getByRole("button", { name: "workshop_planner.templates.new" }));
     fireEvent.change(nameInput(), { target: { value: "  Short  " } });
     await act(async () => {
       fireEvent.click(saveButton());
@@ -119,18 +123,28 @@ describe("workshop checklist templates", () => {
     );
   });
 
+  it("counts a subtask's due date from the workshop in translated words", () => {
+    render(<WorkshopTemplatesSettingsPage />);
+    fireEvent.click(
+      screen.getByRole("button", { name: 'workshop_planner.templates.default_label {"name":"Standard"}' })
+    );
+    expect(screen.getByText('workshop_planner.templates.offset_before {"count":7}')).toBeTruthy();
+  });
+
   it("closes the editor when the open template is deleted", async () => {
     state.service.deleteChecklistTemplate.mockResolvedValue(undefined);
     render(<WorkshopTemplatesSettingsPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Standard · default" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: 'workshop_planner.templates.default_label {"name":"Standard"}' })
+    );
     expect(nameInput().value).toBe("Standard");
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete Standard" }));
+    fireEvent.click(screen.getByRole("button", { name: 'workshop_planner.templates.delete {"name":"Standard"}' }));
     await act(async () => {
       fireEvent.click(screen.getByText("confirm delete"));
     });
     expect(state.service.deleteChecklistTemplate).toHaveBeenCalledWith("acme", "t1");
-    expect(screen.queryByLabelText(/Template name/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Save template" })).toBeNull();
+    expect(screen.queryByLabelText(/workshop_planner\.templates\.name\b/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "workshop_planner.templates.save" })).toBeNull();
   });
 });

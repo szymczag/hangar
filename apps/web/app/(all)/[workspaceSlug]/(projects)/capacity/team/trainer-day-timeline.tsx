@@ -6,14 +6,18 @@
 
 import { TZDate } from "@date-fns/tz";
 import { useViewerTimezone } from "../shared/viewer-timezone";
+import { useTranslation } from "@plane/i18n";
 import type { TCapacityInterval, TTrainerCapacity } from "@/services/capacity.service";
 import {
   CAPACITY_INTERVAL_LAYERS,
   availableRanges,
   formatRange,
-  intervalLabel,
   intervalPosition,
+  translatedIntervalLabel,
 } from "../shared/capacity-timeline.utils";
+
+/** Conflict kinds the server sends that have their own wording. */
+const CONFLICT_KINDS = new Set(["google_overlap", "outside_working_hours", "workshop_overlap"]);
 
 export function TrainerDayTimeline({
   trainer,
@@ -27,6 +31,7 @@ export function TrainerDayTimeline({
   /** Which kinds to draw; omitted means all of them. */
   layers?: Set<TCapacityInterval["kind"]>;
 }) {
+  const { t } = useTranslation();
   const timeZone = useViewerTimezone();
   const free = availableRanges(trainer.intervals, dayStart, dayEnd);
   // Same trap as `parseWeekParam`: a trailing `undefined` is not read as a zone, it lands on
@@ -63,7 +68,7 @@ export function TrainerDayTimeline({
         {free.map((range) => {
           const position = intervalPosition(range, dayStart, dayEnd);
           if (!position) return null;
-          const label = `Available ${formatRange(range, timeZone)}`;
+          const label = t("workshop_planner.team.timeline.available", { range: formatRange(range, timeZone) });
           return (
             <span
               key={`available-${range.start}-${range.end}`}
@@ -87,7 +92,7 @@ export function TrainerDayTimeline({
                   : interval.kind === "workshop_hold"
                     ? "bg-warning-primary/70"
                     : "bg-accent-primary/80";
-              const label = intervalLabel(interval);
+              const label = translatedIntervalLabel(interval, t);
               return (
                 <button
                   key={`${interval.kind}-${interval.start}-${interval.end}-${interval.work_item?.id ?? "anonymous"}`}
@@ -103,12 +108,17 @@ export function TrainerDayTimeline({
         {trainer.conflicts.map((conflict) => {
           const position = intervalPosition(conflict, dayStart, dayEnd);
           if (!position) return null;
+          const conflictLabel = t("workshop_planner.team.timeline.conflict", {
+            kind: CONFLICT_KINDS.has(conflict.kind)
+              ? t(`workshop_planner.team.timeline.conflict_kinds.${conflict.kind}`)
+              : conflict.kind.replaceAll("_", " "),
+          });
           return (
             <span
               key={`${conflict.kind}-${conflict.start}-${conflict.end}`}
               role="img"
-              aria-label={`Conflict: ${conflict.kind.replaceAll("_", " ")}`}
-              title={`Conflict: ${conflict.kind.replaceAll("_", " ")}`}
+              aria-label={conflictLabel}
+              title={conflictLabel}
               className="border-danger-primary absolute top-5 bottom-1 z-30 min-w-1 rounded-sm border"
               style={{
                 ...position,
@@ -120,8 +130,10 @@ export function TrainerDayTimeline({
         })}
       </div>
       <p className="mt-2 text-11 whitespace-normal text-secondary">
-        <span className="font-medium text-primary">Available:</span>{" "}
-        {free.length ? free.map((range) => formatRange(range, timeZone)).join(", ") : "No free time in booking hours"}
+        <span className="font-medium text-primary">{t("workshop_planner.team.ledger.available_label")}</span>{" "}
+        {free.length
+          ? free.map((range) => formatRange(range, timeZone)).join(", ")
+          : t("workshop_planner.team.ledger.no_free_time")}
       </p>
     </div>
   );

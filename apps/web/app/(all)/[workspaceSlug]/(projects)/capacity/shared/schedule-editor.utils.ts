@@ -25,19 +25,21 @@ export function normalizeBookingTime(value: string): string | null {
   return `${match[1].padStart(2, "0")}:${match[2] ?? "00"}`;
 }
 
+/** Errors are translation keys, keyed by day or by `<interval id>:<field>`. */
 export function validateBookingWeek(week: EditableWeek) {
   const errors: Record<string, string> = {};
   const schedule: WeeklyHours = {};
   for (const day of DAY_KEYS) {
     const intervals = week[day] ?? [];
-    if (intervals.length > 8) errors[day] = "Use at most eight intervals per day.";
+    if (intervals.length > 8) errors[day] = "workshop_planner.editor.errors.too_many";
     const normalized = intervals
       .map((interval) => {
         const start = normalizeBookingTime(interval.start);
         const end = normalizeBookingTime(interval.end);
-        if (!start) errors[`${interval.id}:start`] = "Enter a time from 00:00 to 23:59.";
-        if (!end) errors[`${interval.id}:end`] = "Enter a time from 00:00 to 23:59.";
-        if (start && end && start >= end) errors[`${interval.id}:end`] = "End must be later than start.";
+        if (!start) errors[`${interval.id}:start`] = "workshop_planner.editor.errors.invalid_time";
+        if (!end) errors[`${interval.id}:end`] = "workshop_planner.editor.errors.invalid_time";
+        if (start && end && start >= end)
+          errors[`${interval.id}:end`] = "workshop_planner.editor.errors.end_before_start";
         return { start: start ?? "", end: end ?? "", id: interval.id };
       })
       // Sort the newly mapped array; the application targets ES2022.
@@ -45,7 +47,7 @@ export function validateBookingWeek(week: EditableWeek) {
       .sort((a, b) => a.start.localeCompare(b.start));
     for (let i = 1; i < normalized.length; i++) {
       if (normalized[i].start && normalized[i].start < normalized[i - 1].end)
-        errors[`${normalized[i].id}:start`] = "Intervals must not overlap.";
+        errors[`${normalized[i].id}:start`] = "workshop_planner.editor.errors.overlap";
     }
     schedule[day] = normalized.map(({ start, end }) => ({ start, end }));
   }

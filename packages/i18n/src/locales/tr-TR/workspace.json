@@ -391,6 +391,326 @@
     }
   },
   "workshop_planner": {
+    "team": {
+      "page_title": "Ekip kapasitesi",
+      "manage_aria": "{name} kişisini yönet",
+      "managing": "{name} yönetiliyor",
+      "close": "Kapat",
+      "day_tabs": {
+        "aria": "Planlama gününü seçin",
+        "available": "{count} müsait",
+        "conflicts": "{count, plural, one{# çakışma} other{# çakışma}}",
+        "show_weekends": "Hafta sonlarını göster",
+        "hide_weekends": "Hafta sonlarını gizle"
+      },
+      "only_training": "Yalnızca eğitimler",
+      "ledger": {
+        "eyebrow": "Kapasite defteri",
+        "title": "Bir eğitmen ve zaman bulun.",
+        "description": "Çalışma saatleri, anonim Google meşgul süreleri ve planlanmış atölyeler tek bir planlama şeridinde.",
+        "become_trainer": "Eğitmen olun",
+        "reactivate_trainer": "Eğitmeni yeniden etkinleştir",
+        "load_failed": "Kapasite yüklenemedi",
+        "load_failed_hint": "Kısa süre sonra tekrar deneyin.",
+        "free": "{duration} boş",
+        "of_total": "toplam {duration}",
+        "of_total_free": "toplam {duration} boş süreden",
+        "available_label": "Müsait:",
+        "no_free_time": "Rezervasyon saatlerinde boş zaman yok",
+        "google_busy": "Google'da meşgul {duration}",
+        "google": "Google {duration}",
+        "workshops": "Atölyeler {duration}",
+        "holds": "Ayırmalar {duration}",
+        "conflicts": "{count, plural, one{# çakışma} other{# çakışma}}",
+        "manage_schedule": "Programı yönet",
+        "refreshing": "Müsaitlik durumu yenileniyor. Son istek hız sınırına takıldı veya geçici olarak kullanılamadı.",
+        "column_trainer": "Eğitmen",
+        "column_day_capacity": "Günlük kapasite",
+        "legend_aria": "Zaman çizelgesi açıklaması",
+        "legend_available": "Müsait",
+        "legend_google_busy": "Google'da meşgul",
+        "legend_workshop": "Atölye",
+        "legend_conflict": "Çakışma",
+        "times_in": "Saatler {timezone} saat diliminde gösteriliyor",
+        "empty_title": "Henüz eğitmen yok",
+        "empty_hint": "Çalışma alanı kapasite defterini başlatmak için katılın.",
+        "previous_trainers": "Önceki eğitmenler",
+        "next_trainers": "Sonraki eğitmenler"
+      },
+      "timeline": {
+        "available": "Müsait {range}",
+        "conflict": "Çakışma: {kind}",
+        "conflict_kinds": {
+          "google_overlap": "Google ile çakışma",
+          "outside_working_hours": "çalışma saatleri dışında",
+          "workshop_overlap": "atölye ile çakışma"
+        }
+      },
+      "workload": {
+        "title": "Eğitmen iş yükü",
+        "description": "Seçili hafta · Rezervasyon saatleri dışındaki çalışmalar dahil planlanmış atölye oturumları. Ayırmalar geçicidir.",
+        "columns": {
+          "trainer": "Eğitmen",
+          "workshops": "Atölyeler",
+          "sessions": "Oturumlar",
+          "delivery": "Eğitim süresi",
+          "buffer": "Hazırlık ve yolculuk",
+          "reservations": "Ayırmalar",
+          "google_training": "Google eğitimleri",
+          "pending_invitations": "Bekleyen davetler"
+        },
+        "consent_required": "Eğitimlerin tanınmasına izin vermedi — Kapasitem bölümünden etkinleştirmesini isteyin",
+        "unverified": "Doğrulanmamış takvim verileri"
+      },
+      "event_links": {
+        "title": "Tanınan eğitim davetleriniz",
+        "description": "Bir davet ile mevcut atölye oturumunuz aynı eğitimi temsil ediyorsa ikisini bağlayın. Bağlı davetler zamanı engellemeye devam eder, ancak süreleri yalnızca atölye oturumlarında sayılır.",
+        "link_failed": "Davet bağlantısı güncellenemedi.",
+        "status": {
+          "confirmed": "onaylandı",
+          "pending": "beklemede"
+        },
+        "linked": "Atölyeye bağlı",
+        "unlink": "Bağlantıyı kaldır",
+        "link": "Atölye oturumuna bağla",
+        "sessions_failed": "Atölye oturumları yüklenemedi.",
+        "no_sessions": "Bu atölyenin henüz planlanmış oturumu yok.",
+        "cancel": "İptal"
+      },
+      "rules": {
+        "summary": "Eğitim takvimi kuralları · Çalışma alanı yöneticileri",
+        "description": "Bu takvimdeki her şey eğitim olarak sayılır. Eğitimin kime ait olduğu, her eğitmenin davetin kendi kopyasından belirlenir; bu nedenle etkinlik erişimi vermemiş bir eğitmen burada hiç eğitimi yokmuş gibi görünür. Kurallar bu çalışma alanı için geçerlidir ve takvim tanımlayıcısı şifrelenerek saklanır.",
+        "writes_as": "{email} olarak yazar",
+        "writes_as_unknown": "Bağlı bir hesap olarak yazar",
+        "scope_missing": "Bağlı hesap etkinlik oluşturma izni vermedi",
+        "reauthorization_required": "Bağlı hesabın yeniden bağlanması gerekiyor",
+        "not_connected": "Bağlı hesap yok — Hangar'da planlanan atölyeler bu takvime yazılmaz",
+        "connect_failed": "Google bağlantısı başlatılamadı.",
+        "save_failed": "Eğitim kuralı kaydedilemedi.",
+        "load_failed": "Eğitim kuralları yüklenemedi.",
+        "change_writer": "Yazan hesabı değiştir",
+        "connect_writer": "Yazan hesabı bağla",
+        "remove": "Kuralı kaldır",
+        "rule_name": "Kural adı",
+        "calendar_id": "Takvim ID",
+        "add": "Kural ekle"
+      }
+    },
+    "reports": {
+      "title": "Eğitim raporu",
+      "description": "Eğitmen başına verilen atölyeler ve harici olarak düzenlenen eğitimler.",
+      "export_csv": "CSV olarak dışa aktar",
+      "section_aria": "Eğitmen başına eğitimler",
+      "notices": {
+        "outside_range": "Bu ay şu anda toplanan aralığın dışında kaldığından harici olarak düzenlenen eğitimler bu ay için gösterilmez.",
+        "outside_range_dates": "Bu ay şu anda toplanan aralığın ({from} – {to}) dışında kaldığından harici olarak düzenlenen eğitimler bu ay için gösterilmez.",
+        "stale_calendars": "{count, plural, one{Bir eğitim takvimi yakın zamanda okunmadı, bu nedenle bu rakamlar güncel olmayabilir.} other{# eğitim takvimi yakın zamanda okunmadı, bu nedenle bu rakamlar güncel olmayabilir.}}",
+        "load_failed": "Rapor yüklenemedi."
+      },
+      "table": {
+        "columns": {
+          "trainer": "Eğitmen",
+          "workshops": "Atölyeler",
+          "sessions": "Oturumlar",
+          "delivered": "Verilen",
+          "buffer": "Hazırlık ve yolculuk",
+          "external_confirmed": "Harici onaylanan",
+          "external_pending": "Harici bekleyen"
+        },
+        "sync": {
+          "stale": "Takvim verileri güncel değil",
+          "never_synced": "Takvim hiç okunmadı",
+          "consent_missing": "Takvim erişimi verilmedi",
+          "reauth_required": "Google bağlantısının yenilenmesi gerekiyor",
+          "not_connected": "Bağlı Google takvimi yok",
+          "access_lost": "Eğitim takvimine erişim kaybedildi"
+        },
+        "not_counted": "Sayılmadı",
+        "empty": "Bu çalışma alanında henüz eğitmen yok."
+      },
+      "totals": {
+        "counted": "{count, plural, one{# eğitmen sayıldı} other{# eğitmen sayıldı}}",
+        "summary": "{workshops, plural, one{# atölye} other{# atölye}} · {delivered} verilen · {external} harici",
+        "data_as_of": "{date} itibarıyla veriler",
+        "not_counted": "{count} sayılmadı"
+      }
+    },
+    "schedule_property": {
+      "label": "Atölye",
+      "not_scheduled": "Planlanmadı",
+      "sessions": "{count, plural, one{# oturum} other{# oturum}}"
+    },
+    "my_capacity": {
+      "page_title": "Kapasitem",
+      "not_active_trainer": "Etkin bir eğitmen değilsiniz.",
+      "not_trainer_yet": "Henüz eğitmen değilsiniz.",
+      "opt_in_hint": "Rezervasyon saatlerinizi çalışma alanı kapasite defterine eklemek için katılın. Saatleri ve hangi takvimlerin zamanınızı engelleyeceğini siz seçersiniz.",
+      "reactivate": "Eğitmeni yeniden etkinleştir",
+      "become_trainer": "Eğitmen olun",
+      "manage_schedule_region": "Programınızı yönetin",
+      "your_booking_hours": "Rezervasyon saatleriniz",
+      "close": "Kapat",
+      "booking_hours_note": "{timezone} · Google meşgul süreleri ve planlanmış atölyeler bu saatlerin içinden düşülür.",
+      "manage_schedule": "Programı yönet",
+      "google_calendar": "Google Calendar",
+      "connect_hint": "Salt okunur boş/meşgul erişimini bağlayın. Bu bağlantı meşgul zamanları etkinlik adları olmadan okur.",
+      "connect": "Google Calendar'ı bağla",
+      "disconnect": "Google Calendar bağlantısını kes",
+      "disconnecting": "Bağlantı kesiliyor…",
+      "connect_failed": "Google Calendar bağlanmadı",
+      "disconnect_confirm": "Google Calendar bağlantısı kesilsin ve önbelleğe alınmış müsaitlik bilgileri Hangar'dan kaldırılsın mı?",
+      "disconnected": {
+        "title": "Google Calendar bağlantısı kesildi",
+        "message": "Önbelleğe alınmış Google müsaitlik bilgileri kaldırıldı."
+      },
+      "force_disconnect_confirm": "Google belirteci iptal edemedi. Bağlantı yine de Hangar'dan kaldırılsın mı? Hangar'ın erişimini Google Hesabınızdan da iptal etmeniz gerekebilir.",
+      "still_connected": "Google Calendar bağlı kalmaya devam ediyor",
+      "try_again": "Tekrar deneyin.",
+      "try_again_later": "Daha sonra tekrar deneyin.",
+      "calendars": {
+        "title": "Zamanınızı engelleyen takvimler",
+        "hint": "Hangar boş/meşgul aralıklarını okur, etkinlik ayrıntılarını asla okumaz.",
+        "save": "Takvimleri kaydet",
+        "saved": {
+          "title": "Takvimler kaydedildi",
+          "message": "Yalnızca anonim meşgul aralıkları kullanılacak."
+        },
+        "not_saved": "Takvimler kaydedilmedi",
+        "training_calendar_note": "Paylaşılan eğitim takvimi. Herkesin eğitimlerini içerdiğinden zamanınızı engelleyemez — kendi eğitimleriniz davetlerinizden tanınır.",
+        "primary": "Birincil",
+        "show_fewer": "Daha az takvim göster",
+        "show_more": "{count, plural, one{# takvim daha göster} other{# takvim daha göster}}",
+        "select_one": "Zamanınızı engelleyen en az bir takvim seçin. Birincil takvim başka bir takvimle değiştirilebilir."
+      },
+      "recognition": {
+        "title": "Eğitim daveti tanıma",
+        "on": "Açık. Hangar, hangi eğitimlerin var olduğunu ve adlarını öğrenmek için çalışma alanı yöneticinizin yapılandırdığı takvimleri, bunlardan hangilerinin size ait olduğunu ve nasıl yanıt verdiğinizi öğrenmek için de kendi takviminizi okur. Kendi takviminiz yalnızca kimlik için okunur — kendi etkinliklerinizin başlıkları veya açıklamaları istenmez. Bu izin yalnızca okur; takviminize asla yazmaz. Çalışma alanınız ayrıca paylaşılan eğitim takviminde atölyeler oluşturup sizi davet edebilir; bu, kabul etmeniz için sıradan bir Google daveti olarak gelir.",
+        "off_title": "Eğitimleriniz sayılmıyor.",
+        "off_body": "Hangar meşgul olduğunuzu görebilir ancak bu meşgul sürenin eğitim olduğunu göremez; bu nedenle ekip defterinde ve aylık raporda hiç eğitim vermemiş gibi görünürsünüz. Bunu sizin yerinize başka kimse açamaz.",
+        "off_grant": "Bu izni vermek, Hangar'ın davetlerinizi çalışma alanı yöneticinizin yapılandırdığı eğitim takvimleriyle eşleştirmek için takviminizi okumasını sağlar. Kimliği ve yanıtınızı okur; kendi etkinliklerinizin başlıklarını veya açıklamalarını asla okumaz ve takviminize asla yazmaz.",
+        "renew": "Eğitim takvimi erişimini yenile",
+        "allow": "Eğitim takvimi erişimine izin ver"
+      }
+    },
+    "imports": {
+      "title": "Takvimden içe aktar",
+      "description": "Henüz iş öğesi olmayan tanınmış eğitimler. İçe aktarma, oturumuyla birlikte bir atölye oluşturur ve daveti bağlar; böylece saatler asla iki kez sayılmaz.",
+      "load_failed": "Liste yüklenemedi.",
+      "region": "Tanınmış eğitimler",
+      "project": "Atölyelerin oluşturulacağı proje",
+      "project_placeholder": "Bir proje seçin",
+      "import": "İçe aktar",
+      "import_count": "{count} öğeyi içe aktar",
+      "select_all": "Tümünü seç",
+      "clear_selection": "Seçimi temizle",
+      "columns": {
+        "select": "Seç",
+        "training": "Eğitim",
+        "trainer": "Eğitmen",
+        "when": "Ne zaman",
+        "length": "Süre",
+        "response": "Yanıt"
+      },
+      "select_row": "{trainer} ile {training} eğitimini seç",
+      "training_fallback": "eğitim",
+      "trainer_not_answered": "· yanıt vermedi",
+      "accepted": "Kabul edildi",
+      "not_answered_yet": "Henüz yanıt verilmedi",
+      "empty": "Bu ay içe aktarılacak bir şey yok. Zaten bir iş öğesi olan tanınmış eğitimler listelenmez.",
+      "created": "{count, plural, one{# atölye oluşturuldu} other{# atölye oluşturuldu}}",
+      "skipped": "{count} atlandı: {reasons}.",
+      "failed": "Hiçbir şey içe aktarılmadı",
+      "skip_reasons": {
+        "already_imported": "zaten içe aktarıldı",
+        "already_linked": "zaten bir oturuma bağlı",
+        "no_longer_active": "artık takvimde değil",
+        "trainer_not_in_project": "eğitmene o projede iş atanamaz",
+        "workshops_not_enabled": "o proje artık atölye sunmuyor"
+      }
+    },
+    "editor": {
+      "title": "Rezervasyon saatleri · {name}",
+      "hint": "Bu eğitmenin rezerve edilebileceği saatleri belirleyin. Değişiklikler kaydettikten sonra uygulanır.",
+      "save": "Saatleri kaydet",
+      "saved": {
+        "title": "Rezervasyon saatleri kaydedildi",
+        "message": "Kapasite artık bu haftalık programı kullanıyor."
+      },
+      "not_saved": {
+        "title": "Rezervasyon saatleri kaydedilmedi",
+        "message": "Zaman aralıklarını kontrol edip tekrar deneyin."
+      },
+      "times_in_google": "Saatler {timezone} saat diliminde · Birincil Google takviminizden.",
+      "times_in_profile": "Saatler {timezone} saat diliminde · Hangar profilinizden.",
+      "copy_from": "Saatleri şuradan kopyala",
+      "include_days_off": "İzin günlerini dahil et",
+      "copy_all": "Tüm günler için aynısını ayarla",
+      "copy_active": "Etkin günlere kopyala",
+      "copied_all": "Saatler yedi günün tümüne kopyalandı. Uygulamak için saatleri kaydedin.",
+      "copied_active": "Saatler diğer etkin günlere kopyalandı. Uygulamak için saatleri kaydedin.",
+      "from": "Başlangıç",
+      "until": "Bitiş",
+      "interval_start": "{day} {number}. aralık başlangıcı",
+      "interval_end": "{day} {number}. aralık bitişi",
+      "remove_interval": "{day} {number}. aralığı kaldır",
+      "add_interval": "Aralık ekle",
+      "day_off": "İzin günü",
+      "errors": {
+        "too_many": "Günde en fazla sekiz aralık kullanın.",
+        "invalid_time": "00:00 ile 23:59 arasında bir saat girin.",
+        "end_before_start": "Bitiş, başlangıçtan sonra olmalıdır.",
+        "overlap": "Aralıklar çakışmamalıdır."
+      }
+    },
+    "format": {
+      "days": {
+        "mon": "Pzt",
+        "tue": "Sal",
+        "wed": "Çar",
+        "thu": "Per",
+        "fri": "Cum",
+        "sat": "Cmt",
+        "sun": "Paz"
+      },
+      "no_booking_hours": "Rezervasyon saati yok",
+      "previous_week": "Önceki hafta",
+      "next_week": "Sonraki hafta",
+      "previous_month": "Önceki ay",
+      "next_month": "Sonraki ay",
+      "connection": {
+        "connected": "Google bağlı",
+        "not_connected": "Takvim bağlı değil",
+        "no_calendars_selected": "Takvim seçin",
+        "reauthorization_required": "Google'ı yeniden bağlayın",
+        "revoked": "Google erişimi iptal edildi",
+        "not_configured": "Google yapılandırılmadı",
+        "consent_required": "Eğitim erişimi verilmedi",
+        "unknown": "Müsaitlik bilinmiyor ({status})"
+      },
+      "availability": {
+        "fresh": "Canlı müsaitlik",
+        "stale": "Bilinen son müsaitlik",
+        "reauthentication_required": "Google'ı yeniden bağlayın",
+        "rate_limited": "Google hız sınırına ulaşıldı",
+        "provider_unavailable": "Google kullanılamıyor"
+      },
+      "interval": {
+        "working": "Çalışma saatleri",
+        "training": "Eğitim: {summary}",
+        "training_invitation": "Eğitim daveti",
+        "google_busy": "Meşgul — Google Calendar",
+        "workshop_hold": "Atölye planlama ayırması",
+        "workshop": "Atölye: {name}",
+        "workshop_restricted": "Atölye (ayrıntılar kısıtlı)"
+      },
+      "layers": {
+        "working": "Çalışma saatleri",
+        "google_busy": "Google'da meşgul",
+        "google_training": "Eğitim",
+        "workshop_hold": "Ayırmalar",
+        "workshop": "Atölyeler"
+      }
+    },
     "sessions": {
       "unsaved": "Kaydedilmemiş değişiklikler",
       "empty_read_only": "Planlanmış oturum yok.",
@@ -399,7 +719,8 @@
         "title": "Tüm oturumlar kaldırılsın mı?",
         "content": "Tüm oturumlar eğitmenlerin kapasitesinden düşülür ve bunlar için gönderilen eğitim takvimi davetleri geri çekilir. İş öğesinin kendisi kalır.",
         "confirm": "Tümünü kaldır",
-        "loading": "Kaldırılıyor"
+        "loading": "Kaldırılıyor",
+        "button": "Tümünü kaldır"
       },
       "save_failed": {
         "generic": "Her oturumu kontrol edin ve eğitmenlerinin atölyenin etkin atananları olduğundan emin olun.",
@@ -414,11 +735,73 @@
         "invalid_buffer": "{session} oturumu: hazırlık ve yolculuk süresi 0 ile 1440 arasında tam dakika olmalıdır.",
         "session_no_trainer": "{session} oturumu için en az bir eğitmen gerekir.",
         "trainer_not_assignee": "{session} oturumundaki tüm eğitmenler atölyenin etkin atananları olmalıdır.",
-        "stale": "Bu program başka bir yerde değiştirildi. İş öğesini yeniden yükleyip tekrar deneyin."
+        "stale": "Bu program başka bir yerde değiştirildi. İş öğesini yeniden yükleyip tekrar deneyin.",
+        "title": "Atölye planlanmadı"
       },
       "retry_failed": {
         "generic": "Birazdan tekrar deneyin.",
-        "writeback_disabled": "Takvime geri yazma bu örnekte kapalı."
+        "writeback_disabled": "Takvime geri yazma bu örnekte kapalı.",
+        "title": "Yeniden denenemedi"
+      },
+      "title": "Atölye oturumları",
+      "none_scheduled": "planlanmış oturum yok",
+      "load_failed": "Program yüklenemedi. Tekrar deneyin.",
+      "empty": "Henüz oturum yok. Bu atölyeyi eğitmenlerinin kapasitesine eklemek için bir oturum ekleyin.",
+      "times_in": "Saatler {timezone} saat diliminde gösteriliyor",
+      "add": "Oturum ekle",
+      "save": "Programı kaydet",
+      "retry_calendar": "Takvimi yeniden dene",
+      "retrying": {
+        "title": "Yeniden deneniyor",
+        "message": "Eğitim takvimi kısa süre içinde güncellenecek."
+      },
+      "saved": {
+        "title": "Atölye planlandı",
+        "message": "{count, plural, one{# oturum eğitmen kapasitesine eklendi.} other{# oturum eğitmen kapasitesine eklendi.}}"
+      },
+      "removed": {
+        "title": "Atölye programı kaldırıldı",
+        "message": "Eğitmen kapasitesi güncellendi."
+      },
+      "remove_failed": {
+        "title": "Atölye programı kaldırılmadı",
+        "message": "Tekrar deneyin. Mevcut program hâlâ etkin."
+      },
+      "row": {
+        "position": "Oturum {index} / {total}",
+        "remove": "{index}. oturumu kaldır",
+        "starts": "Başlangıç",
+        "ends": "Bitiş",
+        "starts_aria": "{index}. oturumun başlangıcı ({timezone})",
+        "ends_aria": "{index}. oturumun bitişi ({timezone})",
+        "preparation": "Hazırlık",
+        "travel_before": "Önceki yolculuk",
+        "travel_after": "Sonraki yolculuk",
+        "preparation_aria": "{index}. oturumun hazırlık süresi (dakika)",
+        "travel_before_aria": "{index}. oturumdan önceki yolculuk süresi (dakika)",
+        "travel_after_aria": "{index}. oturumdan sonraki yolculuk süresi (dakika)",
+        "minutes_unit": "dk",
+        "trainers": "Eğitmenler",
+        "trainer_fallback": "Eğitmen",
+        "needs_trainer": "Önce bu iş öğesine bir eğitmen atayın",
+        "blocks": "Engellenen süre: {from} – {until}",
+        "blocks_hint": "Engellenen aralığı görmek için başlangıç ve bitiş belirleyin"
+      },
+      "sync": {
+        "line": "{name}: {status}",
+        "line_with_reason": "{name}: {status} — {reason}",
+        "state": {
+          "synced": "Eğitim takviminde",
+          "pending": "Eğitim takvimine ekleniyor…",
+          "failed": "Eklenmedi — denemeye devam edilecek",
+          "blocked_no_writer": "Eklenmedi — eğitim takvimine yazmak için bağlı bir hesap yok",
+          "blocked": "Eklenmedi"
+        },
+        "reason": {
+          "trainer_not_connected": "bu eğitmen Google hesabını bağlamadı",
+          "writer_changed": "yazan hesap bu plan yapıldıktan sonra değişti; programı yeniden kaydedin",
+          "rule_removed": "eğitim takvimi kuralı kaldırıldı"
+        }
       }
     },
     "plans": {
@@ -443,7 +826,63 @@
       "needs_trainer": "Önce bir eğitmenle birlikte bir zaman seçin. Yeni bir atölye, onu yürütecek eğitmene atanır."
     },
     "templates": {
-      "name_required": "Şablona bir ad verin."
+      "name_required": "Şablona bir ad verin.",
+      "description": "Bir atölyenin başlangıçtaki alt görevleri. Son tarihler atölyenin ilk oturumundan itibaren hesaplanır; bu nedenle tarih ne kadar değişirse değişsin şablon doğru kalır.",
+      "roles": {
+        "aria": "Atölye rolleri",
+        "title": "Roller",
+        "description": "Sürekli bir görev ve onu şu anda üstlenen kişi. Şablonlar role işaret eder; böylece nöbet çizelgesi değiştiğinde her şablonu düzenlemek yerine burada bir kez düzenlersiniz.",
+        "nobody": "henüz kimse yok",
+        "delete": "{name} rolünü sil",
+        "new": "Yeni rol",
+        "new_placeholder": "Yayın",
+        "add": "Rol ekle"
+      },
+      "list_aria": "Kontrol listesi şablonları",
+      "list_title": "Şablonlar",
+      "default_label": "{name} · varsayılan",
+      "delete": "{name} şablonunu sil",
+      "new": "Yeni şablon",
+      "name": "Şablon adı",
+      "is_default": "Yeni atölyelere otomatik olarak uygula",
+      "subtask": "Alt görev",
+      "assigned_to": "Atanan",
+      "person": "Kişi",
+      "choose_person": "Bir kişi seçin",
+      "role": "Rol",
+      "choose_role": "Bir rol seçin",
+      "offset": "Atölyeye göre gün",
+      "offset_same_day": "aynı gün",
+      "offset_before": "{count, plural, =1{bir gün önce} one{# gün önce} other{# gün önce}}",
+      "offset_after": "{count, plural, =1{bir gün sonra} one{# gün sonra} other{# gün sonra}}",
+      "remove_subtask": "{index}. alt görevi kaldır",
+      "add_subtask": "Alt görev ekle",
+      "save": "Şablonu kaydet",
+      "unknown_person": "Bilinmeyen kişi",
+      "assignee_mode": {
+        "unassigned": "Henüz kimse",
+        "workshop_trainer": "Atölyenin eğitmeni",
+        "role": "Bir rolü üstlenen kişi",
+        "fixed": "Belirli bir kişi"
+      },
+      "toast": {
+        "saved": "Şablon kaydedildi",
+        "not_saved": "Şablon kaydedilmedi",
+        "not_saved_hint": "Kontrol listesi öğelerini kontrol edip tekrar deneyin.",
+        "not_deleted": "Şablon silinmedi",
+        "role_not_created": "Rol oluşturulmadı",
+        "role_not_saved": "Rol kaydedilmedi",
+        "role_not_deleted": "Rol silinmedi",
+        "try_again": "Tekrar deneyin."
+      },
+      "confirm_delete": {
+        "confirm": "Sil",
+        "loading": "Siliniyor",
+        "role_title": "\"{name}\" rolü silinsin mi?",
+        "template_title": "\"{name}\" silinsin mi?",
+        "role_content": "Bu rolü kullanan kontrol listesi öğeleri atanmamış duruma geçer.",
+        "template_content": "Şablonun daha önce oluşturduğu alt görevler korunur."
+      }
     },
     "workshops_card": {
       "admin_only": "Atölyeleri yalnızca proje yöneticileri açıp kapatabilir."

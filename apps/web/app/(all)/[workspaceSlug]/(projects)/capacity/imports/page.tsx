@@ -16,6 +16,7 @@ import { CalendarOutline } from "@makeplane/propel/icons";
 import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
 import { Loader } from "@plane/blocks/skeleton";
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { PageHead } from "@/components/core/page-title";
 import { useInstance } from "@/hooks/store/use-instance";
@@ -36,13 +37,13 @@ import { useViewerTimezone } from "../shared/viewer-timezone";
 const capacityService = new CapacityService();
 
 /** What came back instead of a Workshop, in words rather than codes. */
-const SKIP_COPY: Record<string, string> = {
-  already_imported: "already imported",
-  already_linked: "already linked to a session",
-  no_longer_active: "no longer in the calendar",
-  trainer_not_in_project: "the trainer cannot be assigned work in that project",
-  workshops_not_enabled: "that project no longer offers Workshops",
-};
+const SKIP_REASONS = new Set([
+  "already_imported",
+  "already_linked",
+  "no_longer_active",
+  "trainer_not_in_project",
+  "workshops_not_enabled",
+]);
 
 /** One recognized training: its selection box, name, trainers, time, length and answer. */
 function TrainingImportRow({
@@ -54,11 +55,15 @@ function TrainingImportRow({
   selected: boolean;
   onToggle: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <tr className="border-t border-subtle">
       <td className="px-3 py-3">
         <Checkbox
-          aria-label={`Select ${row.title ?? "training"} with ${row.display_name}`}
+          aria-label={t("workshop_planner.imports.select_row", {
+            training: row.title ?? t("workshop_planner.imports.training_fallback"),
+            trainer: row.display_name,
+          })}
           checked={selected}
           onCheckedChange={onToggle}
         />
@@ -76,13 +81,19 @@ function TrainingImportRow({
         ).map((trainer) => (
           <span key={trainer.trainer_id} className="block">
             {trainer.display_name}
-            {trainer.status !== "confirmed" && <span className="ml-1 text-tertiary">· not answered</span>}
+            {trainer.status !== "confirmed" && (
+              <span className="ml-1 text-tertiary">{t("workshop_planner.imports.trainer_not_answered")}</span>
+            )}
           </span>
         ))}
       </td>
       <td className="px-3 py-3">{formatDateTime(row.starts_at)}</td>
       <td className="px-3 py-3">{Math.round((row.minutes / 60) * 10) / 10}h</td>
-      <td className="px-3 py-3">{row.status === "confirmed" ? "Accepted" : "Not answered yet"}</td>
+      <td className="px-3 py-3">
+        {row.status === "confirmed"
+          ? t("workshop_planner.imports.accepted")
+          : t("workshop_planner.imports.not_answered_yet")}
+      </td>
     </tr>
   );
 }
@@ -100,6 +111,7 @@ function TrainingImportRow({
  */
 const CapacityImportsPage = observer(function CapacityImportsPage({ params }: Route.ComponentProps) {
   const workspaceSlug = params.workspaceSlug;
+  const { t } = useTranslation();
   const { config } = useInstance();
   const featureEnabled = config?.is_google_calendar_capacity_enabled === true;
   const { allowPermissions } = useUserPermissions();
@@ -156,16 +168,25 @@ const CapacityImportsPage = observer(function CapacityImportsPage({ params }: Ro
       const skipped = result.skipped.length;
       setToast({
         type: skipped ? "warning" : "success",
-        title: `${result.created.length} workshop${result.created.length === 1 ? "" : "s"} created`,
+        title: t("workshop_planner.imports.created", { count: result.created.length }),
         message: skipped
-          ? `${skipped} skipped: ${[...new Set(result.skipped.map((row) => SKIP_COPY[row.reason] ?? row.reason))].join(", ")}.`
+          ? t("workshop_planner.imports.skipped", {
+              count: skipped,
+              reasons: [
+                ...new Set(
+                  result.skipped.map((row) =>
+                    SKIP_REASONS.has(row.reason) ? t(`workshop_planner.imports.skip_reasons.${row.reason}`) : row.reason
+                  )
+                ),
+              ].join(", "),
+            })
           : undefined,
       });
     } catch (reason: unknown) {
       setToast({
         type: "error",
-        title: "Nothing was imported",
-        message: errorMessage(reason, "Try again."),
+        title: t("workshop_planner.imports.failed"),
+        message: errorMessage(reason, t("workshop_planner.my_capacity.try_again")),
       });
     } finally {
       setImporting(false);
@@ -178,22 +199,19 @@ const CapacityImportsPage = observer(function CapacityImportsPage({ params }: Ro
   return (
     <div className="h-full overflow-y-auto bg-surface-2">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-5 p-4 md:p-6">
-        <PageHead title="Import from calendar" />
+        <PageHead title={t("workshop_planner.imports.title")} />
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="mr-auto">
-            <h1 className="text-body-lg-medium">Import from calendar</h1>
-            <p className="mt-1 text-body-xs-regular text-secondary">
-              Recognized training that is not a work item yet. Importing creates a Workshop with its session and links
-              the invitation, so the hours are never counted twice.
-            </p>
+            <h1 className="text-body-lg-medium">{t("workshop_planner.imports.title")}</h1>
+            <p className="mt-1 text-body-xs-regular text-secondary">{t("workshop_planner.imports.description")}</p>
           </div>
           <MonthStepper monthStart={monthStart} onChange={setMonth} />
         </div>
 
         {error && (
           <p role="alert" className="text-body-xs-regular text-danger-primary">
-            {errorMessage(error, "The list could not be loaded.")}
+            {errorMessage(error, t("workshop_planner.imports.load_failed"))}
           </p>
         )}
 
@@ -203,13 +221,16 @@ const CapacityImportsPage = observer(function CapacityImportsPage({ params }: Ro
             <Loader.Item height="200px" />
           </Loader>
         ) : (
-          <section aria-label="Recognized training" className="rounded-xl border border-subtle bg-surface-1 p-5">
+          <section
+            aria-label={t("workshop_planner.imports.region")}
+            className="rounded-xl border border-subtle bg-surface-1 p-5"
+          >
             <div className="flex flex-wrap items-end gap-3">
               <div className="min-w-56">
                 <SelectField<string>
-                  label="Create workshops in"
+                  label={t("workshop_planner.imports.project")}
                   size="lg"
-                  placeholder="Choose a project"
+                  placeholder={t("workshop_planner.imports.project_placeholder")}
                   options={projectOptions}
                   value={projectId || null}
                   onValueChange={(value) => setProjectId(value ?? "")}
@@ -223,7 +244,11 @@ const CapacityImportsPage = observer(function CapacityImportsPage({ params }: Ro
                 disabled={!projectId || selected.size === 0}
                 onClick={() => void runImport()}
                 icon={<Icon icon={CalendarOutline} />}
-                label={`Import ${selected.size > 0 ? selected.size : ""}`.trim()}
+                label={
+                  selected.size > 0
+                    ? t("workshop_planner.imports.import_count", { count: selected.size })
+                    : t("workshop_planner.imports.import")
+                }
               />
               {rows.length > 0 && (
                 <Button
@@ -235,7 +260,11 @@ const CapacityImportsPage = observer(function CapacityImportsPage({ params }: Ro
                       current.size === rows.length ? new Set() : new Set(rows.map((row) => row.id))
                     )
                   }
-                  label={selected.size === rows.length ? "Clear selection" : "Select all"}
+                  label={
+                    selected.size === rows.length
+                      ? t("workshop_planner.imports.clear_selection")
+                      : t("workshop_planner.imports.select_all")
+                  }
                 />
               )}
             </div>
@@ -245,11 +274,11 @@ const CapacityImportsPage = observer(function CapacityImportsPage({ params }: Ro
                 <thead className="text-secondary">
                   <tr>
                     <th className="px-3 py-2 font-medium">
-                      <span className="sr-only">Select</span>
+                      <span className="sr-only">{t("workshop_planner.imports.columns.select")}</span>
                     </th>
-                    {["Training", "Trainer", "When", "Length", "Response"].map((label) => (
-                      <th key={label} className="px-3 py-2 font-medium">
-                        {label}
+                    {(["training", "trainer", "when", "length", "response"] as const).map((column) => (
+                      <th key={column} className="px-3 py-2 font-medium">
+                        {t(`workshop_planner.imports.columns.${column}`)}
                       </th>
                     ))}
                   </tr>
@@ -266,7 +295,7 @@ const CapacityImportsPage = observer(function CapacityImportsPage({ params }: Ro
                   {rows.length === 0 && (
                     <tr>
                       <td colSpan={6} className="px-3 py-6 text-center text-secondary">
-                        Nothing to import this month. Recognized training that already has a work item is not listed.
+                        {t("workshop_planner.imports.empty")}
                       </td>
                     </tr>
                   )}

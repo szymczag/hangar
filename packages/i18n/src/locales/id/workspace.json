@@ -391,6 +391,326 @@
     }
   },
   "workshop_planner": {
+    "team": {
+      "page_title": "Kapasitas tim",
+      "manage_aria": "Kelola {name}",
+      "managing": "Mengelola {name}",
+      "close": "Tutup",
+      "day_tabs": {
+        "aria": "Pilih hari perencanaan",
+        "available": "{count} tersedia",
+        "conflicts": "{count, plural, one{# konflik} other{# konflik}}",
+        "show_weekends": "Tampilkan akhir pekan",
+        "hide_weekends": "Sembunyikan akhir pekan"
+      },
+      "only_training": "Hanya pelatihan",
+      "ledger": {
+        "eyebrow": "Buku kapasitas",
+        "title": "Temukan pelatih dan waktu.",
+        "description": "Jam kerja, waktu sibuk Google yang anonim, dan workshop terjadwal dalam satu jalur perencanaan.",
+        "become_trainer": "Menjadi pelatih",
+        "reactivate_trainer": "Aktifkan kembali pelatih",
+        "load_failed": "Kapasitas tidak dapat dimuat",
+        "load_failed_hint": "Coba lagi sebentar lagi.",
+        "free": "{duration} kosong",
+        "of_total": "dari {duration}",
+        "of_total_free": "dari {duration} kosong",
+        "available_label": "Tersedia:",
+        "no_free_time": "Tidak ada waktu kosong dalam jam pemesanan",
+        "google_busy": "Sibuk di Google {duration}",
+        "google": "Google {duration}",
+        "workshops": "Workshop {duration}",
+        "holds": "Penahanan {duration}",
+        "conflicts": "{count, plural, one{# konflik} other{# konflik}}",
+        "manage_schedule": "Kelola jadwal",
+        "refreshing": "Ketersediaan sedang diperbarui. Permintaan terakhir dibatasi lajunya atau untuk sementara tidak tersedia.",
+        "column_trainer": "Pelatih",
+        "column_day_capacity": "Kapasitas hari",
+        "legend_aria": "Keterangan linimasa",
+        "legend_available": "Tersedia",
+        "legend_google_busy": "Sibuk di Google",
+        "legend_workshop": "Workshop",
+        "legend_conflict": "Konflik",
+        "times_in": "Waktu ditampilkan dalam {timezone}",
+        "empty_title": "Belum ada pelatih",
+        "empty_hint": "Ikut serta untuk memulai buku kapasitas ruang kerja.",
+        "previous_trainers": "Pelatih sebelumnya",
+        "next_trainers": "Pelatih berikutnya"
+      },
+      "timeline": {
+        "available": "Tersedia {range}",
+        "conflict": "Konflik: {kind}",
+        "conflict_kinds": {
+          "google_overlap": "tumpang tindih dengan Google",
+          "outside_working_hours": "di luar jam kerja",
+          "workshop_overlap": "tumpang tindih dengan workshop"
+        }
+      },
+      "workload": {
+        "title": "Beban kerja pelatih",
+        "description": "Minggu terpilih · Sesi workshop terjadwal, termasuk pekerjaan di luar jam pemesanan. Reservasi bersifat sementara.",
+        "columns": {
+          "trainer": "Pelatih",
+          "workshops": "Workshop",
+          "sessions": "Sesi",
+          "delivery": "Penyampaian",
+          "buffer": "Persiapan & perjalanan",
+          "reservations": "Reservasi",
+          "google_training": "Pelatihan Google",
+          "pending_invitations": "Undangan tertunda"
+        },
+        "consent_required": "Belum mengizinkan pengenalan pelatihan — minta mereka mengaktifkannya di Kapasitas saya",
+        "unverified": "Data kalender belum diverifikasi"
+      },
+      "event_links": {
+        "title": "Undangan pelatihan Anda yang dikenali",
+        "description": "Tautkan undangan ke sesi workshop Anda yang sudah ada jika keduanya mewakili pelatihan yang sama. Undangan yang ditautkan tetap memblokir waktu, tetapi durasinya hanya dihitung di sesi workshop.",
+        "link_failed": "Tidak dapat memperbarui tautan undangan.",
+        "status": {
+          "confirmed": "dikonfirmasi",
+          "pending": "tertunda"
+        },
+        "linked": "Ditautkan ke workshop",
+        "unlink": "Lepas tautan",
+        "link": "Tautkan ke sesi workshop",
+        "sessions_failed": "Tidak dapat memuat sesi workshop.",
+        "no_sessions": "Workshop ini belum memiliki sesi terjadwal.",
+        "cancel": "Batal"
+      },
+      "rules": {
+        "summary": "Aturan kalender pelatihan · Administrator ruang kerja",
+        "description": "Semua yang ada di kalender ini dihitung sebagai pelatihan. Pemilik pelatihan ditentukan dari salinan undangan milik setiap pelatih, sehingga pelatih yang belum memberikan akses acara akan tampil di sini tanpa pelatihan. Aturan berlaku untuk ruang kerja ini, dan pengenal kalender dienkripsi saat disimpan.",
+        "writes_as": "Menulis sebagai {email}",
+        "writes_as_unknown": "Menulis sebagai akun yang terhubung",
+        "scope_missing": "Akun yang terhubung belum memberikan izin untuk membuat acara",
+        "reauthorization_required": "Akun yang terhubung perlu dihubungkan ulang",
+        "not_connected": "Tidak ada akun yang terhubung — workshop yang direncanakan di Hangar tidak ditulis ke kalender ini",
+        "connect_failed": "Tidak dapat memulai koneksi Google.",
+        "save_failed": "Tidak dapat menyimpan aturan pelatihan.",
+        "load_failed": "Tidak dapat memuat aturan pelatihan.",
+        "change_writer": "Ganti akun penulis",
+        "connect_writer": "Hubungkan akun penulis",
+        "remove": "Hapus aturan",
+        "rule_name": "Nama aturan",
+        "calendar_id": "ID kalender",
+        "add": "Tambah aturan"
+      }
+    },
+    "reports": {
+      "title": "Laporan pelatihan",
+      "description": "Workshop yang telah dibawakan dan pelatihan yang diselenggarakan pihak luar, per pelatih.",
+      "export_csv": "Ekspor CSV",
+      "section_aria": "Pelatihan per pelatih",
+      "notices": {
+        "outside_range": "Bulan ini berada di luar rentang yang saat ini dikumpulkan, sehingga pelatihan yang diselenggarakan pihak luar tidak ditampilkan.",
+        "outside_range_dates": "Bulan ini berada di luar rentang yang saat ini dikumpulkan ({from} – {to}), sehingga pelatihan yang diselenggarakan pihak luar tidak ditampilkan.",
+        "stale_calendars": "{count, plural, one{# kalender pelatihan belum dibaca baru-baru ini, sehingga angka ini mungkin sudah usang.} other{# kalender pelatihan belum dibaca baru-baru ini, sehingga angka ini mungkin sudah usang.}}",
+        "load_failed": "Laporan tidak dapat dimuat."
+      },
+      "table": {
+        "columns": {
+          "trainer": "Pelatih",
+          "workshops": "Workshop",
+          "sessions": "Sesi",
+          "delivered": "Dibawakan",
+          "buffer": "Persiapan & perjalanan",
+          "external_confirmed": "Eksternal dikonfirmasi",
+          "external_pending": "Eksternal tertunda"
+        },
+        "sync": {
+          "stale": "Data kalender sudah usang",
+          "never_synced": "Kalender belum pernah dibaca",
+          "consent_missing": "Akses kalender belum diberikan",
+          "reauth_required": "Koneksi Google perlu diperbarui",
+          "not_connected": "Tidak ada kalender Google yang terhubung",
+          "access_lost": "Akses ke kalender pelatihan hilang"
+        },
+        "not_counted": "Tidak dihitung",
+        "empty": "Belum ada pelatih di ruang kerja ini."
+      },
+      "totals": {
+        "counted": "{count, plural, one{# pelatih dihitung} other{# pelatih dihitung}}",
+        "summary": "{workshops, plural, one{# workshop} other{# workshop}} · {delivered} dibawakan · {external} eksternal",
+        "data_as_of": "Data per {date}",
+        "not_counted": "{count} tidak dihitung"
+      }
+    },
+    "schedule_property": {
+      "label": "Workshop",
+      "not_scheduled": "Belum dijadwalkan",
+      "sessions": "{count, plural, one{# sesi} other{# sesi}}"
+    },
+    "my_capacity": {
+      "page_title": "Kapasitas saya",
+      "not_active_trainer": "Anda bukan pelatih aktif.",
+      "not_trainer_yet": "Anda belum menjadi pelatih.",
+      "opt_in_hint": "Ikut serta untuk menempatkan jam pemesanan Anda di buku kapasitas ruang kerja. Anda memilih jamnya, dan kalender mana yang memblokir waktu Anda.",
+      "reactivate": "Aktifkan kembali pelatih",
+      "become_trainer": "Menjadi pelatih",
+      "manage_schedule_region": "Kelola jadwal Anda",
+      "your_booking_hours": "Jam pemesanan Anda",
+      "close": "Tutup",
+      "booking_hours_note": "{timezone} · Waktu sibuk Google dan workshop terjadwal dikurangkan dari jam ini.",
+      "manage_schedule": "Kelola jadwal",
+      "google_calendar": "Google Calendar",
+      "connect_hint": "Hubungkan akses baca-saja untuk info luang/sibuk. Koneksi ini membaca waktu sibuk tanpa nama acara.",
+      "connect": "Hubungkan Google Calendar",
+      "disconnect": "Putuskan Google Calendar",
+      "disconnecting": "Memutuskan…",
+      "connect_failed": "Google Calendar tidak terhubung",
+      "disconnect_confirm": "Putuskan Google Calendar dan hapus ketersediaan yang tersimpan di cache dari Hangar?",
+      "disconnected": {
+        "title": "Google Calendar diputuskan",
+        "message": "Ketersediaan Google yang tersimpan di cache telah dihapus."
+      },
+      "force_disconnect_confirm": "Google tidak dapat mencabut token. Tetap hapus koneksi dari Hangar? Anda mungkin juga perlu mencabut akses Hangar di Akun Google Anda.",
+      "still_connected": "Google Calendar tetap terhubung",
+      "try_again": "Coba lagi.",
+      "try_again_later": "Coba lagi nanti.",
+      "calendars": {
+        "title": "Kalender yang memblokir waktu Anda",
+        "hint": "Hangar membaca rentang luang/sibuk, tidak pernah detail acara.",
+        "save": "Simpan kalender",
+        "saved": {
+          "title": "Kalender disimpan",
+          "message": "Hanya rentang sibuk anonim yang akan digunakan."
+        },
+        "not_saved": "Kalender tidak disimpan",
+        "training_calendar_note": "Kalender pelatihan bersama. Kalender ini memuat pelatihan semua orang, sehingga tidak dapat memblokir waktu Anda — pelatihan Anda sendiri dikenali dari undangan Anda.",
+        "primary": "Utama",
+        "show_fewer": "Tampilkan lebih sedikit kalender",
+        "show_more": "{count, plural, one{Tampilkan # kalender lagi} other{Tampilkan # kalender lagi}}",
+        "select_one": "Pilih setidaknya satu kalender pemblokir. Kalender utama dapat diganti dengan kalender lain."
+      },
+      "recognition": {
+        "title": "Pengenalan undangan pelatihan",
+        "on": "Aktif. Hangar membaca kalender yang dikonfigurasi administrator ruang kerja Anda untuk mengetahui pelatihan apa saja yang ada dan namanya, serta membaca kalender Anda sendiri untuk mengetahui mana yang milik Anda dan bagaimana Anda menjawabnya. Kalender Anda sendiri hanya dibaca untuk identitas — tidak ada judul atau deskripsi acara Anda sendiri yang diminta. Izin ini hanya membaca; tidak pernah menulis ke kalender Anda. Ruang kerja Anda dapat secara terpisah membuat workshop di kalender pelatihan bersama dan mengundang Anda, yang tiba sebagai undangan Google biasa untuk Anda terima.",
+        "off_title": "Pelatihan Anda tidak dihitung.",
+        "off_body": "Hangar dapat melihat bahwa Anda sibuk, tetapi tidak tahu bahwa waktu sibuk itu adalah pelatihan, sehingga Anda tampil di buku tim dan laporan bulanan seolah tidak membawakan apa pun. Tidak ada orang lain yang dapat mengaktifkan ini untuk Anda.",
+        "off_grant": "Dengan memberikannya, Hangar dapat membaca kalender Anda untuk mencocokkan undangan Anda dengan kalender pelatihan yang dikonfigurasi administrator ruang kerja Anda. Hangar membaca identitas dan jawaban Anda, tidak pernah judul atau deskripsi acara Anda sendiri, dan tidak pernah menulis ke kalender Anda.",
+        "renew": "Perbarui akses kalender pelatihan",
+        "allow": "Izinkan akses kalender pelatihan"
+      }
+    },
+    "imports": {
+      "title": "Impor dari kalender",
+      "description": "Pelatihan yang dikenali tetapi belum menjadi item kerja. Mengimpor akan membuat workshop beserta sesinya dan menautkan undangannya, sehingga jamnya tidak pernah dihitung dua kali.",
+      "load_failed": "Daftar tidak dapat dimuat.",
+      "region": "Pelatihan yang dikenali",
+      "project": "Buat workshop di",
+      "project_placeholder": "Pilih proyek",
+      "import": "Impor",
+      "import_count": "Impor {count}",
+      "select_all": "Pilih semua",
+      "clear_selection": "Hapus pilihan",
+      "columns": {
+        "select": "Pilih",
+        "training": "Pelatihan",
+        "trainer": "Pelatih",
+        "when": "Waktu",
+        "length": "Durasi",
+        "response": "Jawaban"
+      },
+      "select_row": "Pilih {training} dengan {trainer}",
+      "training_fallback": "pelatihan",
+      "trainer_not_answered": "· belum menjawab",
+      "accepted": "Diterima",
+      "not_answered_yet": "Belum dijawab",
+      "empty": "Tidak ada yang perlu diimpor bulan ini. Pelatihan yang dikenali dan sudah memiliki item kerja tidak dicantumkan.",
+      "created": "{count, plural, one{# workshop dibuat} other{# workshop dibuat}}",
+      "skipped": "{count} dilewati: {reasons}.",
+      "failed": "Tidak ada yang diimpor",
+      "skip_reasons": {
+        "already_imported": "sudah diimpor",
+        "already_linked": "sudah ditautkan ke sesi",
+        "no_longer_active": "sudah tidak ada di kalender",
+        "trainer_not_in_project": "pelatih tidak dapat ditugaskan pekerjaan di proyek tersebut",
+        "workshops_not_enabled": "proyek tersebut tidak lagi menyediakan workshop"
+      }
+    },
+    "editor": {
+      "title": "Jam pemesanan · {name}",
+      "hint": "Atur jam saat pelatih ini dapat dipesan. Perubahan berlaku setelah disimpan.",
+      "save": "Simpan jam",
+      "saved": {
+        "title": "Jam pemesanan disimpan",
+        "message": "Kapasitas kini menggunakan jadwal mingguan ini."
+      },
+      "not_saved": {
+        "title": "Jam pemesanan tidak disimpan",
+        "message": "Periksa rentang waktu dan coba lagi."
+      },
+      "times_in_google": "Waktu dalam {timezone} · Dari kalender Google utama Anda.",
+      "times_in_profile": "Waktu dalam {timezone} · Dari profil Hangar Anda.",
+      "copy_from": "Salin jam dari",
+      "include_days_off": "Sertakan hari libur",
+      "copy_all": "Atur sama untuk semua hari",
+      "copy_active": "Salin ke hari aktif",
+      "copied_all": "Jam disalin ke ketujuh hari. Simpan jam untuk menerapkan.",
+      "copied_active": "Jam disalin ke hari aktif lainnya. Simpan jam untuk menerapkan.",
+      "from": "Dari",
+      "until": "Sampai",
+      "interval_start": "Awal interval {number} {day}",
+      "interval_end": "Akhir interval {number} {day}",
+      "remove_interval": "Hapus interval {number} {day}",
+      "add_interval": "Tambah interval",
+      "day_off": "Hari libur",
+      "errors": {
+        "too_many": "Gunakan paling banyak delapan interval per hari.",
+        "invalid_time": "Masukkan waktu dari 00:00 hingga 23:59.",
+        "end_before_start": "Waktu selesai harus lebih lambat dari waktu mulai.",
+        "overlap": "Interval tidak boleh tumpang tindih."
+      }
+    },
+    "format": {
+      "days": {
+        "mon": "Sen",
+        "tue": "Sel",
+        "wed": "Rab",
+        "thu": "Kam",
+        "fri": "Jum",
+        "sat": "Sab",
+        "sun": "Min"
+      },
+      "no_booking_hours": "Tidak ada jam pemesanan",
+      "previous_week": "Minggu sebelumnya",
+      "next_week": "Minggu berikutnya",
+      "previous_month": "Bulan sebelumnya",
+      "next_month": "Bulan berikutnya",
+      "connection": {
+        "connected": "Google terhubung",
+        "not_connected": "Kalender tidak terhubung",
+        "no_calendars_selected": "Pilih kalender",
+        "reauthorization_required": "Hubungkan ulang Google",
+        "revoked": "Akses Google dicabut",
+        "not_configured": "Google belum dikonfigurasi",
+        "consent_required": "Akses pelatihan belum diberikan",
+        "unknown": "Ketersediaan tidak diketahui ({status})"
+      },
+      "availability": {
+        "fresh": "Ketersediaan langsung",
+        "stale": "Ketersediaan terakhir yang diketahui",
+        "reauthentication_required": "Hubungkan ulang Google",
+        "rate_limited": "Laju Google dibatasi",
+        "provider_unavailable": "Google tidak tersedia"
+      },
+      "interval": {
+        "working": "Jam kerja",
+        "training": "Pelatihan: {summary}",
+        "training_invitation": "Undangan pelatihan",
+        "google_busy": "Sibuk — Google Calendar",
+        "workshop_hold": "Penahanan perencanaan workshop",
+        "workshop": "Workshop: {name}",
+        "workshop_restricted": "Workshop (detail dibatasi)"
+      },
+      "layers": {
+        "working": "Jam kerja",
+        "google_busy": "Sibuk di Google",
+        "google_training": "Pelatihan",
+        "workshop_hold": "Reservasi",
+        "workshop": "Workshop"
+      }
+    },
     "sessions": {
       "unsaved": "Perubahan belum disimpan",
       "empty_read_only": "Tidak ada sesi yang dijadwalkan.",
@@ -399,7 +719,8 @@
         "title": "Hapus semua sesi?",
         "content": "Semua sesi dilepas dari kapasitas pelatih, dan undangan kalender pelatihan yang dikirim untuk sesi tersebut ditarik. Item kerja itu sendiri tetap ada.",
         "confirm": "Hapus semua",
-        "loading": "Menghapus"
+        "loading": "Menghapus",
+        "button": "Hapus semua"
       },
       "save_failed": {
         "generic": "Periksa setiap sesi dan pastikan pelatihnya adalah penerima tugas aktif workshop ini.",
@@ -414,11 +735,73 @@
         "invalid_buffer": "Sesi {session}: persiapan dan perjalanan harus berupa menit bulat dari 0 hingga 1440.",
         "session_no_trainer": "Sesi {session} memerlukan setidaknya satu pelatih.",
         "trainer_not_assignee": "Setiap pelatih di sesi {session} harus merupakan penerima tugas aktif workshop ini.",
-        "stale": "Jadwal ini telah diubah di tempat lain. Muat ulang item kerja dan coba lagi."
+        "stale": "Jadwal ini telah diubah di tempat lain. Muat ulang item kerja dan coba lagi.",
+        "title": "Workshop tidak dijadwalkan"
       },
       "retry_failed": {
         "generic": "Coba lagi sebentar lagi.",
-        "writeback_disabled": "Penulisan ke kalender dinonaktifkan di instans ini."
+        "writeback_disabled": "Penulisan ke kalender dinonaktifkan di instans ini.",
+        "title": "Tidak dapat mencoba lagi"
+      },
+      "title": "Sesi workshop",
+      "none_scheduled": "belum dijadwalkan",
+      "load_failed": "Jadwal tidak dapat dimuat. Coba lagi.",
+      "empty": "Belum ada sesi. Tambahkan satu untuk memasukkan workshop ini ke kapasitas pelatihnya.",
+      "times_in": "Waktu ditampilkan dalam {timezone}",
+      "add": "Tambah sesi",
+      "save": "Simpan jadwal",
+      "retry_calendar": "Coba lagi kalender",
+      "retrying": {
+        "title": "Mencoba lagi",
+        "message": "Kalender pelatihan akan segera diperbarui."
+      },
+      "saved": {
+        "title": "Workshop dijadwalkan",
+        "message": "{count, plural, one{# sesi ditambahkan ke kapasitas pelatih.} other{# sesi ditambahkan ke kapasitas pelatih.}}"
+      },
+      "removed": {
+        "title": "Jadwal workshop dihapus",
+        "message": "Kapasitas pelatih telah diperbarui."
+      },
+      "remove_failed": {
+        "title": "Jadwal workshop tidak dihapus",
+        "message": "Coba lagi. Jadwal yang ada masih berlaku."
+      },
+      "row": {
+        "position": "Sesi {index} dari {total}",
+        "remove": "Hapus sesi {index}",
+        "starts": "Mulai",
+        "ends": "Selesai",
+        "starts_aria": "Sesi {index} mulai dalam {timezone}",
+        "ends_aria": "Sesi {index} selesai dalam {timezone}",
+        "preparation": "Persiapan",
+        "travel_before": "Perjalanan sebelum",
+        "travel_after": "Perjalanan sesudah",
+        "preparation_aria": "Persiapan sesi {index} dalam menit",
+        "travel_before_aria": "Perjalanan sebelum sesi {index} dalam menit",
+        "travel_after_aria": "Perjalanan sesudah sesi {index} dalam menit",
+        "minutes_unit": "mnt",
+        "trainers": "Pelatih",
+        "trainer_fallback": "Pelatih",
+        "needs_trainer": "Tugaskan pelatih ke item kerja ini terlebih dahulu",
+        "blocks": "Memblokir {from} – {until}",
+        "blocks_hint": "Atur waktu mulai dan selesai untuk melihat rentang yang diblokir"
+      },
+      "sync": {
+        "line": "{name}: {status}",
+        "line_with_reason": "{name}: {status} — {reason}",
+        "state": {
+          "synced": "Ada di kalender pelatihan",
+          "pending": "Menambahkan ke kalender pelatihan…",
+          "failed": "Belum ditambahkan — akan terus dicoba",
+          "blocked_no_writer": "Belum ditambahkan — tidak ada akun yang terhubung untuk menulis ke kalender pelatihan",
+          "blocked": "Belum ditambahkan"
+        },
+        "reason": {
+          "trainer_not_connected": "pelatih ini belum menghubungkan Google",
+          "writer_changed": "akun penulis berubah setelah ini direncanakan; simpan jadwal lagi",
+          "rule_removed": "aturan kalender pelatihan telah dihapus"
+        }
       }
     },
     "plans": {
@@ -443,7 +826,63 @@
       "needs_trainer": "Pilih waktu dengan pelatih terlebih dahulu. Workshop baru ditugaskan kepada pelatih yang membawakannya."
     },
     "templates": {
-      "name_required": "Beri nama templat."
+      "name_required": "Beri nama templat.",
+      "description": "Subtugas yang dimiliki workshop saat dibuat. Tanggal jatuh tempo dihitung dari sesi pertama workshop, sehingga templat tetap benar seberapa sering pun tanggalnya berubah.",
+      "roles": {
+        "aria": "Peran workshop",
+        "title": "Peran",
+        "description": "Tugas tetap dan siapa pun yang saat ini mengerjakannya. Templat merujuk ke peran, sehingga saat jadwal giliran berubah, Anda cukup mengeditnya sekali di sini, bukan mengedit setiap templat.",
+        "nobody": "belum ada",
+        "delete": "Hapus peran {name}",
+        "new": "Peran baru",
+        "new_placeholder": "Streaming",
+        "add": "Tambah peran"
+      },
+      "list_aria": "Templat daftar periksa",
+      "list_title": "Templat",
+      "default_label": "{name} · bawaan",
+      "delete": "Hapus {name}",
+      "new": "Templat baru",
+      "name": "Nama templat",
+      "is_default": "Terapkan ke workshop baru secara otomatis",
+      "subtask": "Subtugas",
+      "assigned_to": "Ditugaskan kepada",
+      "person": "Orang",
+      "choose_person": "Pilih orang",
+      "role": "Peran",
+      "choose_role": "Pilih peran",
+      "offset": "Hari dari workshop",
+      "offset_same_day": "pada hari itu",
+      "offset_before": "{count, plural, =1{sehari sebelumnya} one{# hari sebelumnya} other{# hari sebelumnya}}",
+      "offset_after": "{count, plural, =1{sehari sesudahnya} one{# hari sesudahnya} other{# hari sesudahnya}}",
+      "remove_subtask": "Hapus subtugas {index}",
+      "add_subtask": "Tambah subtugas",
+      "save": "Simpan templat",
+      "unknown_person": "Orang tidak dikenal",
+      "assignee_mode": {
+        "unassigned": "Belum ada",
+        "workshop_trainer": "Pelatih workshop",
+        "role": "Siapa pun yang memegang peran",
+        "fixed": "Orang tertentu"
+      },
+      "toast": {
+        "saved": "Templat disimpan",
+        "not_saved": "Templat tidak disimpan",
+        "not_saved_hint": "Periksa item daftar periksa dan coba lagi.",
+        "not_deleted": "Templat tidak dihapus",
+        "role_not_created": "Peran tidak dibuat",
+        "role_not_saved": "Peran tidak disimpan",
+        "role_not_deleted": "Peran tidak dihapus",
+        "try_again": "Coba lagi."
+      },
+      "confirm_delete": {
+        "confirm": "Hapus",
+        "loading": "Menghapus",
+        "role_title": "Hapus peran \"{name}\"?",
+        "template_title": "Hapus \"{name}\"?",
+        "role_content": "Item daftar periksa yang menggunakannya menjadi tidak ditugaskan.",
+        "template_content": "Subtugas yang sudah dibuatnya tetap disimpan."
+      }
     },
     "workshops_card": {
       "admin_only": "Hanya administrator proyek yang dapat mengaktifkan atau menonaktifkan workshop."

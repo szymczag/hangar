@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { useTranslation } from "@plane/i18n";
 import type { TCapacityInterval, TTrainerCapacity } from "@/services/capacity.service";
 import { isOnlyTraining } from "../shared/capacity-timeline.utils";
 
@@ -16,35 +17,37 @@ export function TeamWorkload({
   trainers: TTrainerCapacity[];
   layers?: Set<TCapacityInterval["kind"]>;
 }) {
+  const { t } = useTranslation();
   if (!trainers.some((trainer) => trainer.workload)) return null;
   // With only training on the timeline, the Hangar-side columns are noise:
   // the question being asked is about the calendar, not about delivery.
   const trainingOnly = layers ? isOnlyTraining(layers) : false;
   return (
-    <section aria-label="Trainer workload" className="rounded-xl border border-subtle bg-surface-1 p-5">
-      <h2 className="text-body-sm-medium">Trainer workload</h2>
-      <p className="mt-1 text-body-xs-regular text-secondary">
-        Selected week · Scheduled Workshop sessions, including work outside booking hours. Reservations are provisional.
-      </p>
+    <section
+      aria-label={t("workshop_planner.team.workload.title")}
+      className="rounded-xl border border-subtle bg-surface-1 p-5"
+    >
+      <h2 className="text-body-sm-medium">{t("workshop_planner.team.workload.title")}</h2>
+      <p className="mt-1 text-body-xs-regular text-secondary">{t("workshop_planner.team.workload.description")}</p>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full text-left text-body-xs-regular">
           <thead className="text-secondary">
             <tr>
               {(trainingOnly
-                ? ["Trainer", "Google training", "Pending invitations"]
-                : [
-                    "Trainer",
-                    "Workshops",
-                    "Sessions",
-                    "Delivery",
-                    "Preparation & travel",
-                    "Reservations",
-                    "Google training",
-                    "Pending invitations",
-                  ]
-              ).map((label) => (
-                <th key={label} className="px-3 py-2 font-medium">
-                  {label}
+                ? (["trainer", "google_training", "pending_invitations"] as const)
+                : ([
+                    "trainer",
+                    "workshops",
+                    "sessions",
+                    "delivery",
+                    "buffer",
+                    "reservations",
+                    "google_training",
+                    "pending_invitations",
+                  ] as const)
+              ).map((column) => (
+                <th key={column} className="px-3 py-2 font-medium">
+                  {t(`workshop_planner.team.workload.columns.${column}`)}
                 </th>
               ))}
             </tr>
@@ -75,8 +78,8 @@ export function TeamWorkload({
                     {trainer.training_status && !["fresh", "not_configured"].includes(trainer.training_status) && (
                       <p className="text-danger-primary">
                         {trainer.training_status === "consent_required"
-                          ? "Has not allowed training recognition — ask them to enable it in My capacity"
-                          : "Unverified calendar data"}
+                          ? t("workshop_planner.team.workload.consent_required")
+                          : t("workshop_planner.team.workload.unverified")}
                       </p>
                     )}
                   </td>
