@@ -6,7 +6,10 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { Button } from "@makeplane/propel/components/button";
-import { ChevronDownOutline, CloseOutline, TickOutline, WorkItemsOutline } from "@makeplane/propel/icons";
+import { ComboboxField } from "@makeplane/propel/components/combobox-field";
+import { Icon } from "@makeplane/propel/components/icon";
+import { IconButton } from "@makeplane/propel/components/icon-button";
+import { CloseOutline, WorkItemsOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@plane/i18n";
 import { CapacityService, type TPlanIssue } from "@/services/capacity.service";
 
@@ -14,6 +17,7 @@ const capacityService = new CapacityService();
 
 /** `TRN-14 · NetSec workshop`, the way a work item is named out loud. */
 export const workshopLabel = (issue: TPlanIssue) => `${issue.project_identifier}-${issue.sequence_id} · ${issue.name}`;
+const issueId = (issue: TPlanIssue) => issue.id;
 
 /**
  * Which Workshop work item this plan is for.
@@ -46,101 +50,78 @@ export function WorkshopPicker({
   const { data, error, isLoading, mutate } = useSWR(open ? ["capacity-workshops", workspaceSlug, query] : null, () =>
     capacityService.searchWorkshops(workspaceSlug, query)
   );
+  // The server does the searching; the chosen work item stays among the known
+  // items so the trigger can name it whatever the current results are.
+  const results = data?.results ?? [];
+  const items = value && !results.some((issue) => issue.id === value.id) ? [value, ...results] : results;
+  // A failed search is said in the footer, with its retry, not as "no matches".
+  const empty = isLoading
+    ? t("workshop_planner.picker.searching")
+    : error
+      ? null
+      : query
+        ? t("workshop_planner.picker.no_match")
+        : t("workshop_planner.picker.none_visible");
 
   return (
-    <div className="relative">
-      <span className="text-body-xs-medium text-secondary">Workshop (optional while searching)</span>
-      {/* The clear control is a sibling rather than nested inside the opener:
-          a button inside a button is not focusable on its own, and screen
-          readers flatten the pair into one confusing control. */}
-      <div className="mt-1 flex h-10 w-full items-center rounded-md border border-subtle bg-surface-1 pr-2">
-        <button
-          type="button"
+    <div className="flex items-end gap-1">
+      <div className="min-w-0 flex-1">
+        <ComboboxField<string, TPlanIssue>
+          label={t("workshop_planner.picker.label")}
+          size="md"
+          virtualized={false}
+          icon={<Icon icon={WorkItemsOutline} />}
+          placeholder={t("workshop_planner.picker.placeholder")}
+          searchLabel={t("workshop_planner.picker.search")}
           disabled={disabled}
-          aria-expanded={open}
-          onClick={() => setOpen((current) => !current)}
-          className="flex min-w-0 flex-1 items-center gap-2 px-3 text-left text-body-sm-regular text-primary disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <WorkItemsOutline className="size-3.5 shrink-0 text-tertiary" />
-          <span className={`min-w-0 flex-1 truncate ${value ? "" : "text-placeholder"}`}>
-            {value ? workshopLabel(value) : "Choose a Workshop work item"}
-          </span>
-        </button>
-        {value && !disabled ? (
-          <button
-            type="button"
-            aria-label="Detach the work item"
-            className="shrink-0 rounded p-0.5 text-tertiary hover:text-primary"
-            onClick={() => onChange(null)}
-          >
-            <CloseOutline className="size-3.5" />
-          </button>
-        ) : (
-          <ChevronDownOutline className="size-3.5 shrink-0 text-tertiary" />
-        )}
+          open={open && !disabled}
+          onOpenChange={setOpen}
+          items={items}
+          filteredItems={results}
+          getItemValue={issueId}
+          getItemLabel={workshopLabel}
+          value={value?.id ?? null}
+          onValueChange={(id) => onChange(items.find((issue) => issue.id === id) ?? null)}
+          onInputValueChange={setQuery}
+          empty={empty}
+          footer={
+            <div className="flex flex-col gap-1 p-1">
+              {error ? (
+                <div role="alert" className="flex flex-wrap items-center gap-2 px-2 py-1">
+                  <p className="text-11 text-danger-primary">{t("workshop_planner.picker.search_failed")}</p>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    stretch="auto"
+                    label={t("workshop_planner.retry")}
+                    onClick={() => void mutate()}
+                  />
+                </div>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  onChange(null);
+                  setOpen(false);
+                }}
+                className="w-full rounded px-2 py-1.5 text-left text-11 text-secondary hover:bg-surface-2"
+              >
+                {t("workshop_planner.picker.without")}
+              </button>
+            </div>
+          }
+        />
       </div>
-
-      {open && !disabled ? (
-        <div className="shadow-lg absolute z-20 mt-1 w-full rounded-md border border-subtle bg-surface-1 p-1">
-          <input
-            // The input exists only because the coordinator just opened this
-            // list, and searching is the only thing to do in it -- the same
-            // exception the view filter dropdown takes.
-            // oxlint-disable-next-line jsx_a11y/no-autofocus
-            autoFocus
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search Workshop work items"
-            className="mb-1 h-8 w-full rounded border border-subtle bg-surface-2 px-2 text-body-xs-regular"
-          />
-          <div className="max-h-56 overflow-y-auto">
-            {isLoading ? (
-              <p className="px-2 py-3 text-11 text-placeholder">Searching…</p>
-            ) : error ? (
-              <div role="alert" className="flex flex-wrap items-center gap-2 px-2 py-3">
-                <p className="text-11 text-danger-primary">{t("workshop_planner.picker.search_failed")}</p>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  stretch="auto"
-                  label={t("workshop_planner.retry")}
-                  onClick={() => void mutate()}
-                />
-              </div>
-            ) : data?.results.length ? (
-              data.results.map((issue) => (
-                <button
-                  key={issue.id}
-                  type="button"
-                  onClick={() => {
-                    onChange(issue);
-                    setOpen(false);
-                  }}
-                  className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-body-xs-regular hover:bg-surface-2"
-                >
-                  <span className="min-w-0 flex-1 truncate">{workshopLabel(issue)}</span>
-                  {value?.id === issue.id ? <TickOutline className="size-3.5 shrink-0 text-accent-primary" /> : null}
-                </button>
-              ))
-            ) : (
-              <p className="px-2 py-3 text-11 text-placeholder">
-                {query
-                  ? "No Workshop work item matches."
-                  : "No Workshop work items you can see. Raise one in a project you are a member of."}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              onChange(null);
-              setOpen(false);
-            }}
-            className="mt-1 w-full rounded px-2 py-1.5 text-left text-11 text-secondary hover:bg-surface-2"
-          >
-            Plan without a work item — explore only, cannot be scheduled
-          </button>
-        </div>
+      {/* The clear control is a sibling rather than part of the field, so it
+          stays a control of its own for keyboards and screen readers. */}
+      {value && !disabled ? (
+        <IconButton
+          variant="ghost"
+          size="md"
+          icon={<Icon icon={CloseOutline} />}
+          aria-label={t("workshop_planner.picker.detach")}
+          onClick={() => onChange(null)}
+        />
       ) : null}
     </div>
   );

@@ -816,14 +816,28 @@
       "options_count": "{count, plural, one{# opțiune} few{# opțiuni} other{# de opțiuni}}"
     },
     "picker": {
-      "search_failed": "Activitățile de tip workshop nu au putut fi încărcate."
+      "search_failed": "Activitățile de tip workshop nu au putut fi încărcate.",
+      "label": "Workshop (opțional în timpul căutării)",
+      "placeholder": "Alegeți o activitate de tip workshop",
+      "search": "Căutați activități de tip workshop",
+      "searching": "Se caută…",
+      "no_match": "Nicio activitate de tip workshop nu corespunde.",
+      "none_visible": "Nu există activități de tip workshop pe care le puteți vedea. Creați una într-un proiect din care faceți parte.",
+      "without": "Planificați fără activitate — doar explorare, nu poate fi programat",
+      "detach": "Detașează activitatea"
     },
     "create": {
       "types_failed": "Tipurile de workshop nu au putut fi încărcate.",
       "checklist": "Listă de verificare",
       "checklist_none": "Fără listă de verificare",
       "checklist_default": "{name} (implicit)",
-      "needs_trainer": "Mai întâi alegeți un interval cu un formator. Un workshop nou este atribuit formatorului care îl susține."
+      "needs_trainer": "Mai întâi alegeți un interval cu un formator. Un workshop nou este atribuit formatorului care îl susține.",
+      "project_label": "Creați un workshop nou în",
+      "project_placeholder": "Alegeți un proiect",
+      "button": "Creează workshopul",
+      "not_offered": "Acest proiect nu oferă workshopuri. Un administrator al proiectului le poate activa din setările tipurilor de activități ale proiectului.",
+      "checklist_skipped_title": "Lista de verificare a fost adăugată, unii responsabili au fost omiși",
+      "checklist_skipped_message": "Unor persoane indicate de șablon nu li se poate atribui muncă în acest proiect."
     },
     "templates": {
       "name_required": "Dați un nume șablonului.",
@@ -885,9 +899,147 @@
       }
     },
     "workshops_card": {
-      "admin_only": "Doar administratorii proiectului pot activa sau dezactiva workshopurile."
+      "admin_only": "Doar administratorii proiectului pot activa sau dezactiva workshopurile.",
+      "enabled": "Workshopurile sunt activate",
+      "disabled": "Workshopurile nu sunt activate",
+      "off_description": "Activați-le dacă în acest proiect se desfășoară instruiri. Doar proiectele care le activează oferă tipul workshop.",
+      "in_use_description": "{count, plural, one{Acest proiect conține # workshop, așa că tipul nu poate fi dezactivat până când workshopul nu este mutat sau nu i se schimbă tipul.} few{Acest proiect conține # workshopuri, așa că tipul nu poate fi dezactivat până când acestea nu sunt mutate sau nu li se schimbă tipul.} other{Acest proiect conține # de workshopuri, așa că tipul nu poate fi dezactivat până când acestea nu sunt mutate sau nu li se schimbă tipul.}}",
+      "on_description": "Acest proiect oferă tipul workshop pentru instruirile planificate și importate aici.",
+      "enabled_toast_title": "Workshopuri activate",
+      "enabled_toast_message": "Acum se pot crea și importa workshopuri în acest proiect.",
+      "disabled_toast_title": "Workshopuri dezactivate",
+      "disabled_toast_message": "Acest proiect nu mai oferă tipul workshop.",
+      "change_failed": "Workshopurile nu au putut fi modificate",
+      "turn_off": "Dezactivează",
+      "enabling": "Se activează…",
+      "enable": "Activează workshopurile"
     },
     "open_work_item": "Deschide {identifier}",
-    "retry": "Reîncearcă"
+    "retry": "Reîncearcă",
+    "sidebar": {
+      "my_capacity": "Capacitatea mea",
+      "team_capacity": "Capacitatea echipei",
+      "planner": "Planificator de workshopuri",
+      "reports": "Raport de instruire",
+      "imports": "Import din calendar"
+    },
+    "command_palette": {
+      "open_planner": "Mergeți la planificatorul de workshopuri"
+    },
+    "trainers": {
+      "when": "Când? Găsiți primul interval în care {name} l-ar putea susține"
+    },
+    "slots": {
+      "reserve": "Rezervați pentru 72 de ore: {trainer}, {day}, {start} – {end}",
+      "schedule": "Programați workshopul: {trainer}, {day}, {start} – {end}"
+    },
+    "try_again": "Încercați din nou.",
+    "cancel": "Anulează",
+    "page": {
+      "load_failed": "Disponibilitatea nu a putut fi încărcată",
+      "retry_week": "Încercați din nou să încărcați această săptămână.",
+      "no_trainers_title": "Încă nu există formatori în funcție de care să planificați.",
+      "no_trainers_body": "Planificatorul folosește disponibilitatea formatorilor. Înscrieți-vă din propria pagină de capacitate sau rugați un coleg să o facă."
+    },
+    "toolbar": {
+      "subtitle": "Găsiți un formator și rezervați sau programați un workshop.",
+      "saved_plans": "Planuri salvate",
+      "new_plan": "Plan nou",
+      "search_plans": "Căutați în planurile salvate",
+      "created": "Creat pe {date}",
+      "updated": "Actualizat pe {date}",
+      "held_session": "Sesiune {start} · Rezervată până la {expires}",
+      "scheduled": "Programat pe {date}",
+      "no_plans": "Încă nu există planuri salvate.",
+      "unsaved": "Modificări nesalvate",
+      "saved": "Toate modificările au fost salvate",
+      "not_saved": "Încă nesalvat",
+      "save": "Salvează modificările",
+      "delete": "Șterge planul"
+    },
+    "form": {
+      "duration": "Durata workshopului",
+      "preparation": "Pregătire",
+      "travel_before": "Deplasare la dus",
+      "travel_after": "Deplasare la întoarcere",
+      "minutes_unit": "min",
+      "plan_name": "Numele planului (opțional)",
+      "plan_name_placeholder": "de ex. workshop NetSec",
+      "time_needed": "Timpul necesar pentru acest plan",
+      "booking_title": "O singură rezervare continuă",
+      "booking_detail": "{workshop} de workshop + {buffers} de pregătire și deplasare. Totul trebuie să se încadreze în orele de rezervare ale formatorului.",
+      "invalid_duration": "Durata workshopului trebuie să fie un număr întreg de minute, între 15 și 10080.",
+      "invalid_buffers": "Fiecare interval suplimentar trebuie să fie un număr întreg de minute, între 0 și 1440.",
+      "start": "Început",
+      "any_time": "Oricând",
+      "morning": "Dimineața",
+      "afternoon": "După-amiaza",
+      "eligible_trainers": "Formatori eligibili",
+      "when": "Când?",
+      "when_title": "Găsiți primul interval în care {name} l-ar putea susține",
+      "when_no_calendar": "{name} nu are un calendar pe care Hangar îl poate citi, deci nu se poate găsi niciun interval"
+    },
+    "toasts": {
+      "search_failed_title": "Căutarea nu a putut fi finalizată",
+      "search_failed_message": "Încercați din nou peste câteva momente. Nu a fost verificat întregul interval de date.",
+      "saved_title": "Planul a fost salvat",
+      "saved_message": "Alegeți un interval pentru a-l rezerva timp de 72 de ore.",
+      "not_saved_title": "Planul nu a fost salvat",
+      "not_deleted_title": "Planul nu a fost șters",
+      "later_title": "Alegeți un interval mai târziu",
+      "later_message": "Pregătirea sau deplasarea pentru acest interval a început deja.",
+      "held_title": "Interval rezervat timp de 72 de ore",
+      "held_message": "Planul dumneavoastră este salvat. Programați acest workshop sau începeți un alt plan cât timp acest interval rămâne rezervat.",
+      "hold_failed_title": "Intervalul nu a putut fi rezervat",
+      "hold_failed_message": "Reîmprospătați disponibilitatea și alegeți alt interval.",
+      "scheduled_title": "Workshopul a fost programat",
+      "scheduled_message": "{trainer}: interval rezervat pentru {workshop}. Alegeți alt interval pentru a adăuga o sesiune sau începeți un plan nou.",
+      "the_trainer": "Formatorul",
+      "not_scheduled_title": "Neprogramat",
+      "not_scheduled_message": "Rezervarea a rămas neschimbată. Reîmprospătați capacitatea și încercați din nou.",
+      "not_released_title": "Rezervarea nu a fost eliberată"
+    },
+    "plan": {
+      "default_title": "Plan de workshop",
+      "held_default_title": "Workshop · {start}",
+      "switch_title": "Salvați modificările înainte de a schimba planul?",
+      "switch_description": "Rezervările existente rămân active când schimbați planul.",
+      "discard": "Renunță la modificări",
+      "save_and_switch": "Salvează și schimbă",
+      "schedule_title": "Programați workshopul",
+      "schedule_description": "Alegeți sau creați workshopul care va primi această sesiune. Orice rezervare rămâne în vigoare.",
+      "confirm": "Confirmă sesiunea",
+      "held_for": "Interval rezervat pentru {trainer}",
+      "hold_window": "{start} – {end}. Expiră la {expires}. Aceasta este o rezervare temporară, nu un workshop programat.",
+      "hold_next_attached": "Programați această sesiune în {workshop} sau eliberați acest interval pentru a modifica planul. Puteți adăuga o altă sesiune după programare.",
+      "hold_next_unattached": "Alegeți sau creați un workshop pentru a confirma această sesiune. Rezervarea rămâne activă în acest timp.",
+      "release": "Eliberează rezervarea",
+      "one_plan": "Un plan rezervă un singur interval. Folosiți „Plan nou” pentru a planifica alt workshop și reveniți aici din „Planuri salvate”.",
+      "unoffered": "Niciun interval oferit pentru {trainers}. Planificatorul oferă doar intervale pe care le poate verifica într-un calendar, iar fiecare formator își conectează propriul calendar — nimeni nu o poate face în locul lui.",
+      "matching_slots": "Intervale potrivite",
+      "slots_hint": "Până la {count} ore de început per formator pe zi. Orele sunt afișate în {timeZone}.",
+      "find_first": "Găsiți primul interval disponibil",
+      "searching": "Se caută un interval liber continuu de {duration} — verificare începând cu {from}.",
+      "first_found": "Primul interval disponibil îi aparține lui {trainer}: {start} – {end}.",
+      "show_week": "Afișează această săptămână",
+      "trainer_only": "S-a căutat doar la acest formator.",
+      "none_found": "Nu s-a găsit niciun interval potrivit până la {date}.",
+      "loading_week": "Se încarcă disponibilitatea pentru această săptămână…",
+      "card_workshop": "Workshop",
+      "card_blocked": "Formator indisponibil",
+      "reserve": "Rezervați pentru 72 de ore",
+      "schedule": "Programați workshopul",
+      "card_hint": "Rezervați temporar acest interval sau confirmați o sesiune de workshop.",
+      "no_match_title": "Niciun interval potrivit în această săptămână"
+    },
+    "no_fit": {
+      "no_trainers": "Selectați cel puțin un formator pentru a vedea intervalele disponibile.",
+      "short_duration": "Introduceți o durată a workshopului de cel puțin 15 minute.",
+      "no_calendar": "Niciunul dintre formatorii selectați nu are un calendar pe care Hangar îl poate citi, deci nu există disponibilitate de oferit. Rugați-i să conecteze Google din propria pagină de capacitate sau selectați pe cineva care a făcut deja acest lucru.",
+      "unavailable": "Formatorii selectați nu mai sunt disponibili. Alegeți un formator activ.",
+      "no_hours": "Nu mai există ore de rezervare libere în acest interval. Verificați orele de rezervare ale formatorilor și blocările din calendarele lor sau căutați mai departe în timp.",
+      "too_short": "Acest plan necesită {required} fără întrerupere, inclusiv pregătirea și deplasarea. Cel mai lung interval liber este de {longest}. Ajustați durata sau intervalele suplimentare ori căutați mai departe în timp.",
+      "window": "Niciun început de workshop nu se încadrează în acea jumătate a zilei. Încercați „Oricând” sau căutați mai departe în timp."
+    }
   }
 }

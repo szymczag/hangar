@@ -11,10 +11,14 @@ import {
   CAPACITY_INTERVAL_LAYERS,
   ONLY_TRAINING_LAYERS,
   formatLayerParam,
-  intervalLabel,
   isOnlyTraining,
   parseLayerParam,
+  translatedIntervalLabel,
 } from "./capacity-timeline.utils";
+import { englishT } from "./english.testing";
+
+/** The label as an English reader sees it. */
+const intervalLabel = (interval: TCapacityInterval) => translatedIntervalLabel(interval, englishT);
 
 const training = (summary?: string | null): TCapacityInterval => ({
   start: "2026-10-15T09:00:00Z",

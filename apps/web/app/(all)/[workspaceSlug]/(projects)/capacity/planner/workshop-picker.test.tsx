@@ -5,7 +5,7 @@
  * See the LICENSE file for details.
  */
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TPlanIssue } from "@/services/capacity.service";
 import { WorkshopPicker, workshopLabel } from "./workshop-picker";
@@ -22,7 +22,11 @@ vi.mock("swr", () => ({
     return { ...state.swr, mutate: state.mutate };
   },
 }));
-vi.mock("@plane/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+// English strings, so the assertions read as the page does.
+vi.mock("@plane/i18n", async () => {
+  const { englishT } = await import("../shared/english.testing");
+  return { useTranslation: () => ({ t: englishT }) };
+});
 
 const issue: TPlanIssue = {
   id: "i1",
@@ -37,7 +41,12 @@ const picker = (value: TPlanIssue | null = null) => {
   render(<WorkshopPicker workspaceSlug="acme" value={value} onChange={onChange} />);
   return onChange;
 };
-const open = () => fireEvent.click(screen.getByRole("button", { name: /Choose a Workshop work item|TRN-14/ }));
+// While the list is open the page behind it is inert, so the trigger is looked up hidden too.
+const trigger = () => screen.getByRole("combobox", { name: "Workshop (optional while searching)", hidden: true });
+const open = async () => {
+  fireEvent.click(trigger());
+  await screen.findByRole("listbox");
+};
 
 beforeEach(() => {
   state.swr = {};
@@ -53,41 +62,76 @@ describe("workshop picker", () => {
     expect(workItemPath("acme", issue)).toBe("/acme/browse/TRN-14/");
   });
 
-  it("does not search until it is opened, then searches what is typed", () => {
+  it("does not search until it is opened, then searches what is typed", async () => {
     picker();
     expect(state.keys.at(-1)).toBeNull();
-    open();
-    fireEvent.change(screen.getByPlaceholderText("Search Workshop work items"), { target: { value: "TRN-14" } });
+    await open();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search Workshop work items" }), {
+      target: { value: "TRN-14" },
+    });
     expect(state.keys.at(-1)).toEqual(["capacity-workshops", "acme", "TRN-14"]);
   });
 
-  it("offers the results and picks one", () => {
+  it("offers the results as options of a listbox and picks one", async () => {
     state.swr = { data: { results: [issue] } };
     const onChange = picker();
-    open();
-    fireEvent.click(screen.getByRole("button", { name: "TRN-14 · NetSec workshop" }));
+    await open();
+    expect(trigger().getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(screen.getByRole("option", { name: "TRN-14 · NetSec workshop" }));
     expect(onChange).toHaveBeenCalledWith(issue);
   });
 
-  it("shows a failed search as an error with retry, not as no matches", () => {
+  it("closes on Escape and leaves the choice alone", async () => {
+    state.swr = { data: { results: [issue] } };
+    const onChange = picker();
+    await open();
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Workshop work items" }), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    expect(trigger().getAttribute("aria-expanded")).toBe("false");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("closes on a press outside it", async () => {
+    state.swr = { data: { results: [issue] } };
+    picker();
+    await open();
+    await act(async () => {
+      fireEvent.pointerDown(document.body);
+      fireEvent.mouseDown(document.body);
+      fireEvent.click(document.body);
+    });
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+  });
+
+  it("plans without a work item from the list", async () => {
+    state.swr = { data: { results: [issue] } };
+    const onChange = picker(issue);
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: /Plan without a work item/ }));
+    expect(onChange).toHaveBeenCalledWith(null);
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+  });
+
+  it("shows a failed search as an error with retry, not as no matches", async () => {
     state.swr = { error: new Error("boom") };
     picker();
-    open();
-    expect(screen.getByRole("alert").textContent).toContain("workshop_planner.picker.search_failed");
+    await open();
+    expect(screen.getByRole("alert").textContent).toContain("Workshop work items could not be loaded.");
     expect(screen.queryByText(/No Workshop work item/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "workshop_planner.retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(state.mutate).toHaveBeenCalled();
   });
 
-  it("says when nothing matches", () => {
+  it("says when nothing matches", async () => {
     state.swr = { data: { results: [] } };
     picker();
-    open();
+    await open();
     expect(screen.getByText(/No Workshop work items you can see/)).toBeTruthy();
   });
 
-  it("detaches the chosen work item", () => {
+  it("names the chosen work item and detaches it", () => {
     const onChange = picker(issue);
+    expect(trigger().textContent).toContain("TRN-14 · NetSec workshop");
     fireEvent.click(screen.getByRole("button", { name: "Detach the work item" }));
     expect(onChange).toHaveBeenCalledWith(null);
   });

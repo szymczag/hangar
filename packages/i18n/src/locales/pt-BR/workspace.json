@@ -816,14 +816,28 @@
       "options_count": "{count, plural, one{# opção} many{# opções} other{# opções}}"
     },
     "picker": {
-      "search_failed": "Não foi possível carregar os itens de trabalho de workshop."
+      "search_failed": "Não foi possível carregar os itens de trabalho de workshop.",
+      "label": "Workshop (opcional durante a pesquisa)",
+      "placeholder": "Escolha um item de trabalho do tipo Workshop",
+      "search": "Pesquisar itens de trabalho do tipo Workshop",
+      "searching": "Pesquisando…",
+      "no_match": "Nenhum item de trabalho do tipo Workshop corresponde.",
+      "none_visible": "Não há itens de trabalho do tipo Workshop visíveis para você. Crie um em um projeto do qual você seja membro.",
+      "without": "Planejar sem item de trabalho — apenas exploração, não pode ser agendado",
+      "detach": "Desvincular o item de trabalho"
     },
     "create": {
       "types_failed": "Não foi possível carregar os tipos de workshop.",
       "checklist": "Lista de verificação",
       "checklist_none": "Nenhuma lista de verificação",
       "checklist_default": "{name} (padrão)",
-      "needs_trainer": "Escolha primeiro um horário com um instrutor. Um novo workshop é atribuído ao instrutor que o ministra."
+      "needs_trainer": "Escolha primeiro um horário com um instrutor. Um novo workshop é atribuído ao instrutor que o ministra.",
+      "project_label": "Criar um novo workshop em",
+      "project_placeholder": "Escolha um projeto",
+      "button": "Criar workshop",
+      "not_offered": "Este projeto não oferece workshops. Um administrador do projeto pode ativá-los nas configurações de tipos de item de trabalho do projeto.",
+      "checklist_skipped_title": "Lista de verificação adicionada, alguns responsáveis ignorados",
+      "checklist_skipped_message": "Algumas pessoas indicadas pelo modelo não podem receber trabalho neste projeto."
     },
     "templates": {
       "name_required": "Dê um nome ao modelo.",
@@ -885,9 +899,147 @@
       }
     },
     "workshops_card": {
-      "admin_only": "Somente administradores do projeto podem ativar ou desativar workshops."
+      "admin_only": "Somente administradores do projeto podem ativar ou desativar workshops.",
+      "enabled": "Workshops estão ativados",
+      "disabled": "Workshops não estão ativados",
+      "off_description": "Ative-os se este projeto realiza treinamentos. Somente os projetos que os ativam oferecem o tipo Workshop.",
+      "in_use_description": "{count, plural, one{Este projeto contém # Workshop, portanto o tipo não pode ser desativado até que ele seja movido ou tenha o tipo alterado.} many{Este projeto contém # Workshops, portanto o tipo não pode ser desativado até que eles sejam movidos ou tenham o tipo alterado.} other{Este projeto contém # Workshops, portanto o tipo não pode ser desativado até que eles sejam movidos ou tenham o tipo alterado.}}",
+      "on_description": "Este projeto oferece o tipo Workshop para treinamentos planejados e importados aqui.",
+      "enabled_toast_title": "Workshops ativados",
+      "enabled_toast_message": "Agora é possível criar e importar workshops neste projeto.",
+      "disabled_toast_title": "Workshops desativados",
+      "disabled_toast_message": "Este projeto não oferece mais o tipo Workshop.",
+      "change_failed": "Não foi possível alterar os workshops",
+      "turn_off": "Desativar",
+      "enabling": "Ativando…",
+      "enable": "Ativar workshops"
     },
     "open_work_item": "Abrir {identifier}",
-    "retry": "Tentar novamente"
+    "retry": "Tentar novamente",
+    "sidebar": {
+      "my_capacity": "Minha capacidade",
+      "team_capacity": "Capacidade da equipe",
+      "planner": "Planejador de workshops",
+      "reports": "Relatório de treinamentos",
+      "imports": "Importar do calendário"
+    },
+    "command_palette": {
+      "open_planner": "Ir para o planejador de workshops"
+    },
+    "trainers": {
+      "when": "Quando? Encontrar o primeiro horário em que {name} poderia ministrá-lo"
+    },
+    "slots": {
+      "reserve": "Reservar por 72 horas: {trainer}, {day}, {start} – {end}",
+      "schedule": "Agendar workshop: {trainer}, {day}, {start} – {end}"
+    },
+    "try_again": "Tente novamente.",
+    "cancel": "Cancelar",
+    "page": {
+      "load_failed": "Não foi possível carregar a disponibilidade",
+      "retry_week": "Tente carregar esta semana novamente.",
+      "no_trainers_title": "Ainda não há instrutores para planejar.",
+      "no_trainers_body": "O planejador trabalha com a disponibilidade dos instrutores. Ative a participação na sua própria página de capacidade ou peça a um colega que faça isso."
+    },
+    "toolbar": {
+      "subtitle": "Encontre um instrutor e reserve ou agende um workshop.",
+      "saved_plans": "Planos salvos",
+      "new_plan": "Novo plano",
+      "search_plans": "Pesquisar planos salvos",
+      "created": "Criado em {date}",
+      "updated": "Atualizado em {date}",
+      "held_session": "Sessão {start} · Reservada até {expires}",
+      "scheduled": "Agendado para {date}",
+      "no_plans": "Nenhum plano salvo ainda.",
+      "unsaved": "Alterações não salvas",
+      "saved": "Todas as alterações salvas",
+      "not_saved": "Ainda não salvo",
+      "save": "Salvar alterações",
+      "delete": "Excluir plano"
+    },
+    "form": {
+      "duration": "Duração do workshop",
+      "preparation": "Preparação",
+      "travel_before": "Deslocamento de ida",
+      "travel_after": "Deslocamento de volta",
+      "minutes_unit": "min",
+      "plan_name": "Nome do plano (opcional)",
+      "plan_name_placeholder": "ex.: workshop de NetSec",
+      "time_needed": "Tempo necessário para este plano",
+      "booking_title": "Uma reserva contínua",
+      "booking_detail": "{workshop} de workshop + {buffers} de preparação e deslocamento. Tudo isso deve caber no horário de reservas do instrutor.",
+      "invalid_duration": "A duração do workshop deve ser um número inteiro de minutos de 15 a 10080.",
+      "invalid_buffers": "Cada intervalo deve ser um número inteiro de minutos de 0 a 1440.",
+      "start": "Início",
+      "any_time": "Qualquer horário",
+      "morning": "Manhã",
+      "afternoon": "Tarde",
+      "eligible_trainers": "Instrutores elegíveis",
+      "when": "Quando?",
+      "when_title": "Encontrar o primeiro horário em que {name} poderia ministrá-lo",
+      "when_no_calendar": "{name} não tem um calendário que o Hangar possa ler, então não há horário para encontrar"
+    },
+    "toasts": {
+      "search_failed_title": "Não foi possível concluir a pesquisa",
+      "search_failed_message": "Tente novamente em instantes. O intervalo de datas completo não foi verificado.",
+      "saved_title": "Plano salvo",
+      "saved_message": "Escolha um horário para reservá-lo por 72 horas.",
+      "not_saved_title": "Plano não salvo",
+      "not_deleted_title": "Plano não excluído",
+      "later_title": "Escolha um horário posterior",
+      "later_message": "A preparação ou o deslocamento para este horário já começou.",
+      "held_title": "Horário reservado por 72 horas",
+      "held_message": "Seu plano foi salvo. Agende este workshop ou comece outro plano enquanto este horário permanece reservado.",
+      "hold_failed_title": "Não foi possível reservar o horário",
+      "hold_failed_message": "Atualize a disponibilidade e escolha outro horário.",
+      "scheduled_title": "Workshop agendado",
+      "scheduled_message": "{trainer}: horário reservado para {workshop}. Escolha outro horário para adicionar uma sessão ou comece um novo plano.",
+      "the_trainer": "O instrutor",
+      "not_scheduled_title": "Não agendado",
+      "not_scheduled_message": "A reserva não foi alterada. Atualize a capacidade e tente novamente.",
+      "not_released_title": "Reserva não liberada"
+    },
+    "plan": {
+      "default_title": "Plano de workshop",
+      "held_default_title": "Workshop · {start}",
+      "switch_title": "Salvar alterações antes de trocar de plano?",
+      "switch_description": "As reservas existentes permanecem ativas quando você troca de plano.",
+      "discard": "Descartar alterações",
+      "save_and_switch": "Salvar e trocar",
+      "schedule_title": "Agendar workshop",
+      "schedule_description": "Escolha ou crie o workshop que receberá esta sessão. Qualquer reserva permanece como está.",
+      "confirm": "Confirmar sessão",
+      "held_for": "Horário reservado para {trainer}",
+      "hold_window": "{start} – {end}. Expira em {expires}. Esta é uma reserva temporária, não um workshop agendado.",
+      "hold_next_attached": "Agende esta sessão em {workshop} ou libere este horário para alterar o plano. Você pode adicionar outra sessão depois de agendar.",
+      "hold_next_unattached": "Escolha ou crie um workshop para confirmar esta sessão. Sua reserva permanece ativa enquanto isso.",
+      "release": "Liberar reserva",
+      "one_plan": "Um plano reserva um horário. Use \"Novo plano\" para planejar outro workshop e volte aqui por \"Planos salvos\".",
+      "unoffered": "Nenhum horário oferecido para {trainers}. O planejador só oferece horários que pode verificar em um calendário, e cada instrutor conecta o próprio — ninguém pode fazer isso por ele.",
+      "matching_slots": "Horários correspondentes",
+      "slots_hint": "Até {count} inícios por instrutor por dia. Horários exibidos em {timeZone}.",
+      "find_first": "Encontrar o primeiro disponível",
+      "searching": "Procurando uma janela contínua de {duration} — verificando a partir de {from}.",
+      "first_found": "O primeiro horário disponível é de {trainer}: {start} – {end}.",
+      "show_week": "Mostrar esta semana",
+      "trainer_only": "A pesquisa incluiu apenas esse instrutor.",
+      "none_found": "Nenhum horário correspondente encontrado até {date}.",
+      "loading_week": "Carregando a disponibilidade desta semana…",
+      "card_workshop": "Workshop",
+      "card_blocked": "Instrutor indisponível",
+      "reserve": "Reservar por 72 horas",
+      "schedule": "Agendar workshop",
+      "card_hint": "Reserve este horário temporariamente ou confirme uma sessão de Workshop.",
+      "no_match_title": "Nenhum horário correspondente nesta semana"
+    },
+    "no_fit": {
+      "no_trainers": "Selecione pelo menos um instrutor para ver os horários disponíveis.",
+      "short_duration": "Informe uma duração de workshop de pelo menos 15 minutos.",
+      "no_calendar": "Nenhum instrutor selecionado tem um calendário que o Hangar possa ler, então não há disponibilidade para oferecer. Peça que conectem o Google na própria página de capacidade ou selecione alguém que já tenha feito isso.",
+      "unavailable": "Os instrutores selecionados não estão mais disponíveis. Escolha um instrutor ativo.",
+      "no_hours": "Não restam horas livres no horário de reservas neste intervalo. Verifique o horário de reservas e os bloqueios de calendário dos instrutores ou procure mais adiante.",
+      "too_short": "Este plano precisa de {required} sem interrupção, incluindo preparação e deslocamento. A janela livre mais longa é de {longest}. Ajuste a duração ou os intervalos, ou procure mais adiante.",
+      "window": "Nenhum início de workshop cabe nessa metade do dia. Experimente \"Qualquer horário\" ou procure mais adiante."
+    }
   }
 }

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { englishT } from "../shared/english.testing";
 import { describe, expect, it, vi } from "vitest";
 import type { TTrainerCapacity } from "@/services/capacity.service";
 import {
@@ -417,8 +418,8 @@ describe("planner fit explanations and search boundaries", () => {
     expect(availability.requiredMinutes).toBe(390);
     expect(availability.longestFreeMinutes).toBe(240);
     expect(findWorkshopCandidates(open, at(7, 0), at(8, 0), spec)).toEqual([]);
-    expect(noWorkshopFitReason(availability, spec, formatMinutes)).toContain("6h 30m");
-    expect(noWorkshopFitReason(availability, spec, formatMinutes)).toContain("longest free opening is 4h");
+    expect(noWorkshopFitReason(availability, spec, formatMinutes, englishT)).toContain("6h 30m");
+    expect(noWorkshopFitReason(availability, spec, formatMinutes, englishT)).toContain("longest free opening is 4h");
     expect(findWorkshopCandidates(open, at(7, 0), at(8, 0), { ...spec, durationMinutes: 30 }).length).toBeGreaterThan(
       0
     );
@@ -426,11 +427,11 @@ describe("planner fit explanations and search boundaries", () => {
 
   it("distinguishes no selection from no free booking hours", () => {
     const empty = workshopAvailability([], at(7, 0), at(8, 0), spec);
-    expect(noWorkshopFitReason(empty, { ...spec, trainerIds: [] }, formatMinutes)).toContain(
+    expect(noWorkshopFitReason(empty, { ...spec, trainerIds: [] }, formatMinutes, englishT)).toContain(
       "Select at least one trainer"
     );
     const busy = workshopAvailability([{ ...trainer, intervals: [] }], at(7, 0), at(8, 0), spec);
-    expect(noWorkshopFitReason(busy, spec, formatMinutes)).toContain("No free booking hours");
+    expect(noWorkshopFitReason(busy, spec, formatMinutes, englishT)).toContain("No free booking hours");
   });
 
   it("blames the missing calendar rather than the trainer's hours", () => {
@@ -444,7 +445,7 @@ describe("planner fit explanations and search boundaries", () => {
     expect(availability.selectedTrainerCount).toBe(0);
     expect(availability.unverifiedTrainerCount).toBe(1);
     expect(availability.longestFreeMinutes).toBe(0);
-    expect(noWorkshopFitReason(availability, spec, formatMinutes)).toContain(
+    expect(noWorkshopFitReason(availability, spec, formatMinutes, englishT)).toContain(
       "No selected trainer has a calendar Hangar can read"
     );
   });

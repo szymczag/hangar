@@ -11,11 +11,11 @@ import type { TWorkshopPlanDraft } from "@/services/capacity.service";
 import { PlanToolbar } from "./plan-toolbar";
 
 vi.mock("../shared/viewer-timezone", () => ({ useViewerTimezone: () => "UTC" }));
-vi.mock("@plane/i18n", () => ({
-  useTranslation: () => ({
-    t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key),
-  }),
-}));
+// English strings, so the assertions read as the page does.
+vi.mock("@plane/i18n", async () => {
+  const { englishT } = await import("../shared/english.testing");
+  return { useTranslation: () => ({ t: englishT }) };
+});
 vi.mock("react-router", () => ({
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
 }));
@@ -61,7 +61,7 @@ describe("plan toolbar", () => {
   it("links each saved plan to its work item", () => {
     toolbar();
     openList();
-    const link = screen.getByText('workshop_planner.open_work_item {"identifier":"TRN-14"}');
+    const link = screen.getByText("Open TRN-14");
     expect(link.getAttribute("href")).toBe("/acme/browse/TRN-14/");
   });
 
@@ -75,9 +75,9 @@ describe("plan toolbar", () => {
   it("shows a failed load as an error with retry, not as no plans", () => {
     const handlers = toolbar({ drafts: [], loadError: true });
     openList();
-    expect(screen.getByRole("alert").textContent).toContain("workshop_planner.plans.load_failed");
+    expect(screen.getByRole("alert").textContent).toContain("Saved plans could not be loaded.");
     expect(screen.queryByText("No saved plans yet.")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "workshop_planner.retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(handlers.onRetry).toHaveBeenCalled();
   });
 
@@ -90,14 +90,14 @@ describe("plan toolbar", () => {
   it("loads the next page on request", () => {
     const handlers = toolbar({ hasMore: true });
     openList();
-    fireEvent.click(screen.getByRole("button", { name: "workshop_planner.plans.load_more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
     expect(handlers.onLoadMore).toHaveBeenCalled();
   });
 
   it("offers no next page on the last one", () => {
     toolbar({ hasMore: false });
     openList();
-    expect(screen.queryByRole("button", { name: "workshop_planner.plans.load_more" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
   });
 
   it("hands deleting to the planner, which asks first", () => {

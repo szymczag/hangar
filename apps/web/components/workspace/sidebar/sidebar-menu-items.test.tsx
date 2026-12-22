@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/test-workspace/capacity/",
 }));
 vi.mock("next/link", () => ({
-  default: ({ children, href }: React.PropsWithChildren<{ href: string }>) => <a href={href}>{children}</a>,
+  default: ({ children, ...props }: React.PropsWithChildren<React.ComponentProps<"a">>) => <a {...props}>{children}</a>,
 }));
 vi.mock("@plane/constants", () => ({
   WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS: [],
@@ -26,23 +26,25 @@ vi.mock("@plane/constants", () => ({
   EUserPermissionsLevel: { WORKSPACE: "WORKSPACE" },
 }));
 vi.mock("@plane/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock("@plane/utils", () => ({ cn: () => "" }));
+vi.mock("@plane/utils", () => ({
+  cn: () => "",
+  // The real helper's result for the paths used here: segments joined, trailing slash kept.
+  joinUrlPath: (...parts: string[]) => `/${parts.map((part) => part.replace(/^\/+|\/+$/g, "")).join("/")}/`,
+}));
 vi.mock("@/hooks/store/use-instance", () => ({
   useInstance: () => ({ config: { is_google_calendar_capacity_enabled: state.enabled } }),
 }));
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({}) }));
 vi.mock("@/hooks/store/user", () => ({
+  useUser: () => ({ data: { id: "user" } }),
   useUserPermissions: () => ({ allowPermissions: (roles: number[]) => roles.includes(state.role) }),
 }));
 vi.mock("@/hooks/use-local-storage", () => ({ default: () => ({ storedValue: true }) }));
 vi.mock("@/hooks/use-navigation-preferences", () => ({
   usePersonalNavigationPreferences: () => ({ preferences: { items: {} } }),
-  useWorkspaceNavigationPreferences: () => ({ preferences: { items: {} } }),
+  // Nothing pinned: the capacity items are shown without a server preference.
+  useWorkspaceNavigationPreferences: () => ({ preferences: { items: {} }, isWorkspaceItemPinned: () => false }),
 }));
-vi.mock("@/components/sidebar/sidebar-navigation", () => ({
-  SidebarNavItem: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
-}));
-vi.mock("./sidebar-item", () => ({ SidebarItemBase: () => null }));
 
 import { SidebarMenuItems } from "./sidebar-menu-items";
 
@@ -54,10 +56,10 @@ describe("capacity links in the active workspace menu", () => {
       state.role = role;
       const html = renderToStaticMarkup(<SidebarMenuItems />);
       for (const [suffix, label] of [
-        ["", "My capacity"],
-        ["team/", "Team capacity"],
-        ["planner/", "Workshop planner"],
-        ["reports/", "Training report"],
+        ["", "workshop_planner.sidebar.my_capacity"],
+        ["team/", "workshop_planner.sidebar.team_capacity"],
+        ["planner/", "workshop_planner.sidebar.planner"],
+        ["reports/", "workshop_planner.sidebar.reports"],
       ]) {
         expect(html).toContain(`href="/test-workspace/capacity/${suffix}"`);
         expect(html).toContain(label);
@@ -88,5 +90,16 @@ describe("capacity links in the active workspace menu", () => {
     state.enabled = true;
     state.role = role;
     expect(renderToStaticMarkup(<SidebarMenuItems />)).not.toContain("/capacity/");
+  });
+
+  it("marks only the capacity page on screen as current", () => {
+    // usePathname is /test-workspace/capacity/: My capacity, not every page below it.
+    state.enabled = true;
+    state.role = EUserWorkspaceRoles.ADMIN;
+    const html = renderToStaticMarkup(<SidebarMenuItems />);
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(html).toMatch(
+      /href="\/test-workspace\/capacity\/"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/test-workspace\/capacity\/"/
+    );
   });
 });

@@ -4,8 +4,16 @@
  * See the LICENSE file for details.
  */
 
+import type { Page } from "@playwright/test";
 import { capture } from "../src/capture.js";
 import { expect, fixtures, test } from "../src/fixtures.js";
+
+/** Attach a Workshop in the open "Schedule workshop" dialog through its picker. */
+async function chooseWorkshop(page: Page, label: string) {
+  const dialog = page.getByRole("dialog", { name: "Schedule workshop" });
+  await dialog.getByRole("combobox", { name: "Workshop (optional while searching)" }).click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+}
 
 /**
  * The three surfaces `/capacity` was split into.
@@ -334,17 +342,19 @@ test("planner explains a short opening and keeps earlier holds while planning mo
     .click();
   await page.getByRole("button", { name: "Schedule workshop", exact: true }).click();
   await expect(page.getByRole("button", { name: "Confirm session" })).toBeDisabled();
-  await page.getByRole("button", { name: "Choose a Workshop work item", exact: true }).last().click();
-  await page.getByRole("button", { name: "VR-99 · Browser workshop", exact: true }).click();
+  await chooseWorkshop(page, "VR-99 · Browser workshop");
   await page.getByRole("button", { name: "Confirm session" }).click();
   await expect.poll(() => schedules).toBe(1);
   expect(releases).toBe(1);
   // Direct confirmation uses the same chooser without first creating a hold.
   await page.getByRole("button", { name: "New plan", exact: true }).click();
   await page.getByRole("spinbutton", { name: /Workshop duration/ }).fill("30");
-  await page.getByRole("button", { name: "Schedule workshop", exact: true }).first().click();
-  await page.getByRole("button", { name: "Choose a Workshop work item", exact: true }).last().click();
-  await page.getByRole("button", { name: "VR-99 · Browser workshop", exact: true }).click();
+  // A slot card's button, named for its slot.
+  await page
+    .getByRole("button", { name: /^Schedule workshop:/ })
+    .first()
+    .click();
+  await chooseWorkshop(page, "VR-99 · Browser workshop");
   await page.getByRole("button", { name: "Confirm session" }).click();
   await expect.poll(() => schedules).toBe(2);
   expect(releases).toBe(1);
@@ -452,8 +462,7 @@ test("the calendar import page", async ({ asUser }) => {
  *
  * Opened from the first candidate, with the same availability patch as the
  * planner story. Nothing is chosen, so "Confirm session" is disabled and no
- * request is sent. The viewport, not the dialog: the 1.4 dialog root has no box
- * of its own to photograph.
+ * request is sent. The dialog's own box is photographed, not the viewport.
  */
 test("the planner's schedule dialog", async ({ asUser }) => {
   const page = await asUser("admin");
@@ -474,13 +483,17 @@ test("the planner's schedule dialog", async ({ asUser }) => {
 
   const candidate = main.getByRole("button", { name: /Reserve for 72 hours/i }).first();
   await expect(candidate).toBeVisible();
-  await main.getByRole("button", { name: "Schedule workshop", exact: true }).first().click();
+  await main
+    .getByRole("button", { name: /^Schedule workshop:/ })
+    .first()
+    .click();
 
-  const confirm = page.getByRole("button", { name: "Confirm session" });
+  const dialog = page.getByRole("dialog", { name: "Schedule workshop" });
+  const confirm = dialog.getByRole("button", { name: "Confirm session" });
   await expect(confirm).toBeVisible();
   await expect(confirm).toBeDisabled();
   // Off the candidate the click left it on, so no hover transition is caught.
   await page.mouse.move(0, 0);
 
-  await capture(page, "capacity-planner-schedule", { ready: confirm });
+  await capture(page, "capacity-planner-schedule", { ready: confirm, target: dialog });
 });

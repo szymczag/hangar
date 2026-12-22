@@ -816,14 +816,28 @@
       "options_count": "{count, plural, one{# lựa chọn} other{# lựa chọn}}"
     },
     "picker": {
-      "search_failed": "Không thể tải các mục công việc workshop."
+      "search_failed": "Không thể tải các mục công việc workshop.",
+      "label": "Workshop (không bắt buộc khi tìm kiếm)",
+      "placeholder": "Chọn một mục công việc Workshop",
+      "search": "Tìm mục công việc Workshop",
+      "searching": "Đang tìm…",
+      "no_match": "Không có mục công việc Workshop nào phù hợp.",
+      "none_visible": "Không có mục công việc Workshop nào mà bạn có thể xem. Hãy tạo một mục trong dự án mà bạn là thành viên.",
+      "without": "Lập kế hoạch không có mục công việc — chỉ để tham khảo, không thể lên lịch",
+      "detach": "Gỡ mục công việc"
     },
     "create": {
       "types_failed": "Không thể tải các loại workshop.",
       "checklist": "Danh sách kiểm tra",
       "checklist_none": "Không có danh sách kiểm tra",
       "checklist_default": "{name} (mặc định)",
-      "needs_trainer": "Trước tiên, hãy chọn một khung giờ có giảng viên. Workshop mới sẽ được giao cho giảng viên phụ trách giảng dạy."
+      "needs_trainer": "Trước tiên, hãy chọn một khung giờ có giảng viên. Workshop mới sẽ được giao cho giảng viên phụ trách giảng dạy.",
+      "project_label": "Tạo workshop mới trong",
+      "project_placeholder": "Chọn một dự án",
+      "button": "Tạo workshop",
+      "not_offered": "Dự án này không cung cấp Workshop. Quản trị viên dự án có thể bật tính năng này trong phần cài đặt loại mục công việc của dự án.",
+      "checklist_skipped_title": "Đã thêm danh sách kiểm tra, một số người phụ trách đã bị bỏ qua",
+      "checklist_skipped_message": "Một số người được nêu trong mẫu không thể được giao việc trong dự án này."
     },
     "templates": {
       "name_required": "Hãy đặt tên cho mẫu.",
@@ -885,9 +899,147 @@
       }
     },
     "workshops_card": {
-      "admin_only": "Chỉ quản trị viên dự án mới có thể bật hoặc tắt workshop."
+      "admin_only": "Chỉ quản trị viên dự án mới có thể bật hoặc tắt workshop.",
+      "enabled": "Workshop đã được bật",
+      "disabled": "Workshop chưa được bật",
+      "off_description": "Hãy bật nếu dự án này tổ chức đào tạo. Chỉ những dự án có bật mới cung cấp loại Workshop.",
+      "in_use_description": "{count, plural, one{Dự án này có # Workshop, nên không thể tắt loại này cho đến khi Workshop đó được chuyển đi hoặc đổi loại.} other{Dự án này có # Workshop, nên không thể tắt loại này cho đến khi các Workshop đó được chuyển đi hoặc đổi loại.}}",
+      "on_description": "Dự án này cung cấp loại Workshop cho các khóa đào tạo được lập kế hoạch và nhập tại đây.",
+      "enabled_toast_title": "Đã bật Workshop",
+      "enabled_toast_message": "Giờ đây có thể tạo và nhập Workshop trong dự án này.",
+      "disabled_toast_title": "Đã tắt Workshop",
+      "disabled_toast_message": "Dự án này không còn cung cấp loại Workshop.",
+      "change_failed": "Không thể thay đổi cài đặt Workshop",
+      "turn_off": "Tắt",
+      "enabling": "Đang bật…",
+      "enable": "Bật Workshop"
     },
     "open_work_item": "Mở {identifier}",
-    "retry": "Thử lại"
+    "retry": "Thử lại",
+    "sidebar": {
+      "my_capacity": "Quỹ thời gian của tôi",
+      "team_capacity": "Quỹ thời gian của nhóm",
+      "planner": "Trình lập kế hoạch workshop",
+      "reports": "Báo cáo đào tạo",
+      "imports": "Nhập từ lịch"
+    },
+    "command_palette": {
+      "open_planner": "Đi tới trình lập kế hoạch workshop"
+    },
+    "trainers": {
+      "when": "Khi nào? Tìm thời điểm sớm nhất {name} có thể đảm nhận"
+    },
+    "slots": {
+      "reserve": "Giữ chỗ trong 72 giờ: {trainer}, {day}, {start} – {end}",
+      "schedule": "Lên lịch workshop: {trainer}, {day}, {start} – {end}"
+    },
+    "try_again": "Hãy thử lại.",
+    "cancel": "Hủy",
+    "page": {
+      "load_failed": "Không thể tải thời gian rảnh",
+      "retry_week": "Hãy thử tải lại tuần này.",
+      "no_trainers_title": "Chưa có giảng viên nào để lập kế hoạch.",
+      "no_trainers_body": "Trình lập kế hoạch dựa trên thời gian rảnh của giảng viên. Hãy tham gia trên trang quỹ thời gian của bạn, hoặc nhờ một đồng nghiệp làm việc này."
+    },
+    "toolbar": {
+      "subtitle": "Tìm giảng viên và giữ chỗ hoặc lên lịch workshop.",
+      "saved_plans": "Kế hoạch đã lưu",
+      "new_plan": "Kế hoạch mới",
+      "search_plans": "Tìm kế hoạch đã lưu",
+      "created": "Đã tạo {date}",
+      "updated": "Đã cập nhật {date}",
+      "held_session": "Buổi {start} · Giữ chỗ đến {expires}",
+      "scheduled": "Đã lên lịch {date}",
+      "no_plans": "Chưa có kế hoạch nào được lưu.",
+      "unsaved": "Thay đổi chưa được lưu",
+      "saved": "Đã lưu tất cả thay đổi",
+      "not_saved": "Chưa được lưu",
+      "save": "Lưu thay đổi",
+      "delete": "Xóa kế hoạch"
+    },
+    "form": {
+      "duration": "Thời lượng workshop",
+      "preparation": "Chuẩn bị",
+      "travel_before": "Di chuyển đến",
+      "travel_after": "Di chuyển về",
+      "minutes_unit": "phút",
+      "plan_name": "Tên kế hoạch (không bắt buộc)",
+      "plan_name_placeholder": "ví dụ: workshop NetSec",
+      "time_needed": "Thời gian cần cho kế hoạch này",
+      "booking_title": "Một lần đặt lịch liên tục",
+      "booking_detail": "Workshop {workshop} + {buffers} chuẩn bị và di chuyển. Toàn bộ phải nằm trong giờ nhận đặt lịch của giảng viên.",
+      "invalid_duration": "Thời lượng workshop phải là số nguyên từ 15 đến 10080 phút.",
+      "invalid_buffers": "Mỗi khoảng đệm phải là số nguyên từ 0 đến 1440 phút.",
+      "start": "Bắt đầu",
+      "any_time": "Bất kỳ lúc nào",
+      "morning": "Buổi sáng",
+      "afternoon": "Buổi chiều",
+      "eligible_trainers": "Giảng viên phù hợp",
+      "when": "Khi nào?",
+      "when_title": "Tìm thời điểm sớm nhất {name} có thể đảm nhận",
+      "when_no_calendar": "{name} không có lịch mà Hangar có thể đọc, nên không thể tìm thời gian"
+    },
+    "toasts": {
+      "search_failed_title": "Không thể hoàn tất tìm kiếm",
+      "search_failed_message": "Hãy thử lại sau ít phút. Chưa kiểm tra hết toàn bộ khoảng ngày.",
+      "saved_title": "Đã lưu kế hoạch",
+      "saved_message": "Hãy chọn một thời điểm để giữ chỗ trong 72 giờ.",
+      "not_saved_title": "Chưa lưu được kế hoạch",
+      "not_deleted_title": "Chưa xóa được kế hoạch",
+      "later_title": "Hãy chọn thời điểm muộn hơn",
+      "later_message": "Thời gian chuẩn bị hoặc di chuyển cho khung giờ này đã bắt đầu.",
+      "held_title": "Đã giữ chỗ trong 72 giờ",
+      "held_message": "Kế hoạch của bạn đã được lưu. Hãy lên lịch workshop này, hoặc bắt đầu kế hoạch khác trong khi thời gian này vẫn được giữ chỗ.",
+      "hold_failed_title": "Không thể giữ chỗ thời gian",
+      "hold_failed_message": "Hãy làm mới thời gian rảnh và chọn thời điểm khác.",
+      "scheduled_title": "Đã lên lịch workshop",
+      "scheduled_message": "{trainer} đã được đặt lịch cho {workshop}. Hãy chọn thời điểm khác để thêm buổi, hoặc bắt đầu kế hoạch mới.",
+      "the_trainer": "Giảng viên",
+      "not_scheduled_title": "Chưa lên lịch",
+      "not_scheduled_message": "Lượt giữ chỗ không bị thay đổi. Hãy làm mới quỹ thời gian và thử lại.",
+      "not_released_title": "Chưa hủy được giữ chỗ"
+    },
+    "plan": {
+      "default_title": "Kế hoạch workshop",
+      "held_default_title": "Workshop · {start}",
+      "switch_title": "Lưu thay đổi trước khi chuyển kế hoạch?",
+      "switch_description": "Các lượt giữ chỗ hiện có vẫn còn hiệu lực khi bạn chuyển kế hoạch.",
+      "discard": "Bỏ thay đổi",
+      "save_and_switch": "Lưu và chuyển",
+      "schedule_title": "Lên lịch workshop",
+      "schedule_description": "Chọn hoặc tạo workshop sẽ nhận buổi này. Mọi lượt giữ chỗ vẫn được giữ nguyên.",
+      "confirm": "Xác nhận buổi",
+      "held_for": "Thời gian được giữ chỗ cho {trainer}",
+      "hold_window": "{start} – {end}. Hết hạn {expires}. Đây là lượt giữ chỗ tạm thời, không phải workshop đã lên lịch.",
+      "hold_next_attached": "Lên lịch buổi này cho {workshop}, hoặc hủy giữ chỗ thời gian này để thay đổi kế hoạch. Bạn có thể thêm buổi khác sau khi lên lịch.",
+      "hold_next_unattached": "Chọn hoặc tạo một workshop để xác nhận buổi này. Lượt giữ chỗ của bạn vẫn còn hiệu lực trong lúc đó.",
+      "release": "Hủy giữ chỗ",
+      "one_plan": "Mỗi kế hoạch giữ chỗ một thời điểm. Hãy dùng \"Kế hoạch mới\" để lập kế hoạch cho workshop khác và quay lại đây qua Kế hoạch đã lưu.",
+      "unoffered": "Không có thời gian nào được đề xuất cho {trainers}. Trình lập kế hoạch chỉ đề xuất thời gian có thể đối chiếu với lịch, và mỗi giảng viên tự kết nối lịch của mình — không ai có thể làm thay.",
+      "matching_slots": "Khung giờ phù hợp",
+      "slots_hint": "Tối đa {count} thời điểm bắt đầu cho mỗi giảng viên mỗi ngày. Thời gian hiển thị theo {timeZone}.",
+      "find_first": "Tìm thời điểm sớm nhất",
+      "searching": "Đang tìm khoảng trống liên tục {duration} — kiểm tra từ {from}.",
+      "first_found": "{trainer} là người đầu tiên có thể đảm nhận: {start} – {end}.",
+      "show_week": "Hiển thị tuần này",
+      "trainer_only": "Chỉ tìm cho giảng viên đó.",
+      "none_found": "Không tìm thấy thời gian phù hợp cho đến {date}.",
+      "loading_week": "Đang tải thời gian rảnh của tuần này…",
+      "card_workshop": "Workshop",
+      "card_blocked": "Giảng viên bận",
+      "reserve": "Giữ chỗ trong 72 giờ",
+      "schedule": "Lên lịch workshop",
+      "card_hint": "Giữ chỗ tạm thời thời gian này, hoặc xác nhận một buổi Workshop.",
+      "no_match_title": "Không có thời gian phù hợp trong tuần này"
+    },
+    "no_fit": {
+      "no_trainers": "Hãy chọn ít nhất một giảng viên để xem các thời gian còn trống.",
+      "short_duration": "Hãy nhập thời lượng workshop tối thiểu 15 phút.",
+      "no_calendar": "Không giảng viên nào được chọn có lịch mà Hangar có thể đọc, nên không có thời gian rảnh nào để đề xuất. Hãy nhờ họ kết nối Google trên trang quỹ thời gian của chính họ, hoặc chọn người đã kết nối.",
+      "unavailable": "Các giảng viên được chọn không còn khả dụng. Hãy chọn một giảng viên đang hoạt động.",
+      "no_hours": "Không còn giờ nhận đặt lịch trống nào trong khoảng này. Hãy kiểm tra giờ nhận đặt lịch và các khoảng bị chặn trên lịch của giảng viên, hoặc tìm xa hơn về sau.",
+      "too_short": "Kế hoạch này cần {required} liên tục, bao gồm cả chuẩn bị và di chuyển. Khoảng trống dài nhất là {longest}. Hãy điều chỉnh thời lượng hoặc khoảng đệm, hoặc tìm xa hơn về sau.",
+      "window": "Không có thời điểm bắt đầu workshop nào phù hợp trong nửa ngày đó. Hãy thử \"Bất kỳ lúc nào\" hoặc tìm xa hơn về sau."
+    }
   }
 }

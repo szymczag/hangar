@@ -15,12 +15,14 @@ import { CapacityService } from "@/services/capacity.service";
 const capacityService = new CapacityService();
 
 /** What the card says about the project's Workshops. */
-function workshopsDescription(data: { enabled: boolean; workshop_count: number }) {
-  if (!data.enabled)
-    return "Turn them on if this project holds training. Only projects that do offer the Workshop type.";
+function workshopsDescription(
+  data: { enabled: boolean; workshop_count: number },
+  t: (key: string, params?: Record<string, unknown>) => string
+) {
+  if (!data.enabled) return t("workshop_planner.workshops_card.off_description");
   if (data.workshop_count > 0)
-    return `This project holds ${data.workshop_count} Workshop${data.workshop_count === 1 ? "" : "s"}, so the type cannot be turned off until they are moved or retyped.`;
-  return "This project offers the Workshop type, for training planned and imported here.";
+    return t("workshop_planner.workshops_card.in_use_description", { count: data.workshop_count });
+  return t("workshop_planner.workshops_card.on_description");
 }
 
 /**
@@ -65,17 +67,19 @@ export function WorkshopsCard({
       onChanged();
       setToast({
         type: "success",
-        title: enabled ? "Workshops enabled" : "Workshops turned off",
+        title: enabled
+          ? t("workshop_planner.workshops_card.enabled_toast_title")
+          : t("workshop_planner.workshops_card.disabled_toast_title"),
         message: enabled
-          ? "Workshops can now be created and imported in this project."
-          : "This project no longer offers the Workshop type.",
+          ? t("workshop_planner.workshops_card.enabled_toast_message")
+          : t("workshop_planner.workshops_card.disabled_toast_message"),
       });
     } catch (cause) {
       const message =
         cause && typeof cause === "object" && "error" in cause && typeof cause.error === "string"
           ? cause.error
-          : "Try again.";
-      setToast({ type: "error", title: "Could not change Workshops", message });
+          : t("workshop_planner.try_again");
+      setToast({ type: "error", title: t("workshop_planner.workshops_card.change_failed"), message });
     } finally {
       setBusy(false);
     }
@@ -84,10 +88,12 @@ export function WorkshopsCard({
   return (
     <div className="flex items-center justify-between gap-4 rounded-lg border border-subtle p-4">
       <div>
-        <p className="text-14 font-medium">Workshops {data.enabled ? "are enabled" : "are not enabled"}</p>
-        <p className="text-13 text-tertiary">{workshopsDescription(data)}</p>
+        <p className="text-body-sm-medium">
+          {data.enabled ? t("workshop_planner.workshops_card.enabled") : t("workshop_planner.workshops_card.disabled")}
+        </p>
+        <p className="text-body-xs-regular text-tertiary">{workshopsDescription(data, t)}</p>
         {!isAdmin ? (
-          <p className="mt-1 text-13 text-tertiary">{t("workshop_planner.workshops_card.admin_only")}</p>
+          <p className="mt-1 text-body-xs-regular text-tertiary">{t("workshop_planner.workshops_card.admin_only")}</p>
         ) : null}
       </div>
       {isAdmin &&
@@ -96,7 +102,7 @@ export function WorkshopsCard({
             variant="secondary"
             size="md"
             stretch="auto"
-            label="Turn off"
+            label={t("workshop_planner.workshops_card.turn_off")}
             disabled={busy || inUse}
             onClick={() => void toggle(false)}
           />
@@ -105,7 +111,7 @@ export function WorkshopsCard({
             variant="primary"
             size="md"
             stretch="auto"
-            label={busy ? "Enabling…" : "Enable Workshops"}
+            label={busy ? t("workshop_planner.workshops_card.enabling") : t("workshop_planner.workshops_card.enable")}
             disabled={busy}
             onClick={() => void toggle(true)}
           />

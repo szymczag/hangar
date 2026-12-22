@@ -8,6 +8,7 @@ import { observer } from "mobx-react";
 import { Button } from "@makeplane/propel/components/button";
 import { Spinner } from "@plane/blocks/spinner";
 import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
+import { useTranslation } from "@plane/i18n";
 import { errorMessage } from "../shared/capacity-format.utils";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { PageHead } from "@/components/core/page-title";
@@ -33,6 +34,7 @@ import { WorkshopPlanner } from "./workshop-planner";
  */
 function WorkshopPlannerPage({ params }: Route.ComponentProps) {
   const workspaceSlug = params.workspaceSlug;
+  const { t } = useTranslation();
   const { config } = useInstance();
   const { allowPermissions } = useUserPermissions();
   // Plans belong to workspace members: the plans and workshop endpoints refuse
@@ -70,7 +72,7 @@ function WorkshopPlannerPage({ params }: Route.ComponentProps) {
 
   return (
     <div className="h-full overflow-y-auto bg-surface-2">
-      <PageHead title="Workshop planner" />
+      <PageHead title={t("workshop_planner.sidebar.planner")} />
       <div className="mx-auto flex max-w-[1440px] flex-col gap-5 p-4 md:p-6">
         <div className="flex justify-end">
           <WeekStepper weekStart={weekStart} weekEnd={weekEnd} onChange={setWeekStart} />
@@ -83,15 +85,23 @@ function WorkshopPlannerPage({ params }: Route.ComponentProps) {
             weekEnd={weekEnd}
             onViewWeek={setWeekStart}
             capacityState={capacityState}
-            capacityError={dataError ? errorMessage(dataError, "Try loading this week again.") : undefined}
+            capacityError={dataError ? errorMessage(dataError, t("workshop_planner.page.retry_week")) : undefined}
             onRetry={retry}
           />
         ) : dataError ? (
           <section role="alert" className="rounded-xl border border-subtle bg-surface-1 p-6">
-            <h1 className="text-body-sm-medium">Availability could not be loaded</h1>
-            <p className="mt-1 text-body-xs-regular text-secondary">{errorMessage(dataError, "Try again.")}</p>
+            <h1 className="text-body-sm-medium">{t("workshop_planner.page.load_failed")}</h1>
+            <p className="mt-1 text-body-xs-regular text-secondary">
+              {errorMessage(dataError, t("workshop_planner.try_again"))}
+            </p>
             <div className="mt-3">
-              <Button variant="secondary" size="sm" stretch="auto" label="Retry" onClick={retry} />
+              <Button
+                variant="secondary"
+                size="sm"
+                stretch="auto"
+                label={t("workshop_planner.retry")}
+                onClick={retry}
+              />
             </div>
           </section>
         ) : capacityLoading || trainersLoading || !config ? (
@@ -100,10 +110,8 @@ function WorkshopPlannerPage({ params }: Route.ComponentProps) {
           </div>
         ) : (
           <section className="rounded-xl border border-subtle bg-surface-1 p-6">
-            <h1 className="text-body-sm-medium text-primary">No trainers to plan around yet.</h1>
-            <p className="mt-1 text-body-xs-regular text-secondary">
-              The planner works from trainer availability. Opt in on your own capacity page, or ask a colleague to.
-            </p>
+            <h1 className="text-body-sm-medium text-primary">{t("workshop_planner.page.no_trainers_title")}</h1>
+            <p className="mt-1 text-body-xs-regular text-secondary">{t("workshop_planner.page.no_trainers_body")}</p>
           </section>
         )}
       </div>

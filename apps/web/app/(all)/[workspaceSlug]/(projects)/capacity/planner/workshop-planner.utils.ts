@@ -229,25 +229,28 @@ export function workshopAvailability(
 export function noWorkshopFitReason(
   availability: ReturnType<typeof workshopAvailability>,
   spec: TWorkshopSpec,
-  formatDuration: (minutes: number) => string
+  formatDuration: (minutes: number) => string,
+  t: (key: string, params?: Record<string, unknown>) => string
 ): string {
-  if (!spec.trainerIds.length) return "Select at least one trainer to see available times.";
-  if (spec.durationMinutes < 15) return "Enter a workshop duration of at least 15 minutes.";
+  if (!spec.trainerIds.length) return t("workshop_planner.no_fit.no_trainers");
+  if (spec.durationMinutes < 15) return t("workshop_planner.no_fit.short_duration");
   if (!availability.selectedTrainerCount) {
     // Two different dead ends, and telling someone to "choose an active trainer"
     // when the trainer is active and simply has no calendar connected sends
     // them looking in the wrong place.
-    if (availability.unverifiedTrainerCount)
-      return "No selected trainer has a calendar Hangar can read, so there is no availability to offer. Ask them to connect Google on their own capacity page, or select someone who already has.";
-    return "The selected trainers are no longer available. Choose an active trainer.";
+    if (availability.unverifiedTrainerCount) return t("workshop_planner.no_fit.no_calendar");
+    return t("workshop_planner.no_fit.unavailable");
   }
   if (!availability.longestFreeMinutes) {
-    return "No free booking hours remain in this range. Check the trainers’ booking hours and calendar blocks, or look further ahead.";
+    return t("workshop_planner.no_fit.no_hours");
   }
   if (availability.longestFreeMinutes < availability.requiredMinutes) {
-    return `This plan needs ${formatDuration(availability.requiredMinutes)} without a break, including preparation and travel. The longest free opening is ${formatDuration(availability.longestFreeMinutes)}. Adjust the duration or buffers, or look further ahead.`;
+    return t("workshop_planner.no_fit.too_short", {
+      required: formatDuration(availability.requiredMinutes),
+      longest: formatDuration(availability.longestFreeMinutes),
+    });
   }
-  return "No workshop starts fit that half of the day. Try Any time or look further ahead.";
+  return t("workshop_planner.no_fit.window");
 }
 
 /** Candidates split into the days they start on, in order. */

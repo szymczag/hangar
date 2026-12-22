@@ -816,14 +816,28 @@
       "options_count": "{count, plural, one{# 个选项} other{# 个选项}}"
     },
     "picker": {
-      "search_failed": "无法加载工作坊工作项。"
+      "search_failed": "无法加载工作坊工作项。",
+      "label": "工作坊（搜索时可选）",
+      "placeholder": "选择工作坊工作项",
+      "search": "搜索工作坊工作项",
+      "searching": "正在搜索…",
+      "no_match": "没有匹配的工作坊工作项。",
+      "none_visible": "没有您可以查看的工作坊工作项。请在您所属的项目中创建一个。",
+      "without": "不关联工作项进行规划——仅供探索，无法安排",
+      "detach": "取消关联工作项"
     },
     "create": {
       "types_failed": "无法加载工作坊类型。",
       "checklist": "检查清单",
       "checklist_none": "无检查清单",
       "checklist_default": "{name}（默认）",
-      "needs_trainer": "请先选择一个有培训师可用的时间段。新工作坊将分配给负责授课的培训师。"
+      "needs_trainer": "请先选择一个有培训师可用的时间段。新工作坊将分配给负责授课的培训师。",
+      "project_label": "在以下项目中创建新工作坊",
+      "project_placeholder": "选择项目",
+      "button": "创建工作坊",
+      "not_offered": "此项目未提供工作坊。项目管理员可以在项目的工作项类型设置中开启。",
+      "checklist_skipped_title": "已添加检查清单，部分负责人已跳过",
+      "checklist_skipped_message": "模板中指定的部分人员无法在此项目中被分配工作。"
     },
     "templates": {
       "name_required": "请为模板命名。",
@@ -885,9 +899,147 @@
       }
     },
     "workshops_card": {
-      "admin_only": "只有项目管理员可以开启或关闭工作坊。"
+      "admin_only": "只有项目管理员可以开启或关闭工作坊。",
+      "enabled": "工作坊已启用",
+      "disabled": "工作坊未启用",
+      "off_description": "如果此项目开展培训，请将其开启。只有开启了此功能的项目才提供工作坊类型。",
+      "in_use_description": "{count, plural, one{此项目包含 # 个工作坊，因此在将其移走或更改类型之前，无法关闭该类型。} other{此项目包含 # 个工作坊，因此在将其移走或更改类型之前，无法关闭该类型。}}",
+      "on_description": "此项目提供工作坊类型，用于在此规划和导入的培训。",
+      "enabled_toast_title": "工作坊已启用",
+      "enabled_toast_message": "现在可以在此项目中创建和导入工作坊。",
+      "disabled_toast_title": "工作坊已关闭",
+      "disabled_toast_message": "此项目不再提供工作坊类型。",
+      "change_failed": "无法更改工作坊设置",
+      "turn_off": "关闭",
+      "enabling": "正在启用…",
+      "enable": "启用工作坊"
     },
     "open_work_item": "打开 {identifier}",
-    "retry": "重试"
+    "retry": "重试",
+    "sidebar": {
+      "my_capacity": "我的可用时间",
+      "team_capacity": "团队可用时间",
+      "planner": "工作坊规划器",
+      "reports": "培训报告",
+      "imports": "从日历导入"
+    },
+    "command_palette": {
+      "open_planner": "前往工作坊规划器"
+    },
+    "trainers": {
+      "when": "何时？查找 {name} 最早可以授课的时间"
+    },
+    "slots": {
+      "reserve": "预留 72 小时：{trainer}，{day}，{start}–{end}",
+      "schedule": "安排工作坊：{trainer}，{day}，{start}–{end}"
+    },
+    "try_again": "请重试。",
+    "cancel": "取消",
+    "page": {
+      "load_failed": "无法加载可用时间",
+      "retry_week": "请尝试重新加载本周。",
+      "no_trainers_title": "暂无可供规划的培训师。",
+      "no_trainers_body": "规划器基于培训师的可用时间工作。请在您自己的可用时间页面中选择加入，或请同事代为加入。"
+    },
+    "toolbar": {
+      "subtitle": "查找培训师，预留或安排工作坊。",
+      "saved_plans": "已保存的方案",
+      "new_plan": "新建方案",
+      "search_plans": "搜索已保存的方案",
+      "created": "创建于 {date}",
+      "updated": "更新于 {date}",
+      "held_session": "场次 {start} · 预留至 {expires}",
+      "scheduled": "已安排于 {date}",
+      "no_plans": "暂无已保存的方案。",
+      "unsaved": "有未保存的更改",
+      "saved": "所有更改已保存",
+      "not_saved": "尚未保存",
+      "save": "保存更改",
+      "delete": "删除方案"
+    },
+    "form": {
+      "duration": "工作坊时长",
+      "preparation": "准备",
+      "travel_before": "去程",
+      "travel_after": "返程",
+      "minutes_unit": "分钟",
+      "plan_name": "方案名称（可选）",
+      "plan_name_placeholder": "例如：NetSec 工作坊",
+      "time_needed": "此方案所需时间",
+      "booking_title": "一次连续预订",
+      "booking_detail": "{workshop} 工作坊 + {buffers} 准备和路程时间。全部时间都必须在培训师的可预订时段内。",
+      "invalid_duration": "工作坊时长必须是 15 到 10080 之间的整数分钟。",
+      "invalid_buffers": "每项缓冲时间必须是 0 到 1440 之间的整数分钟。",
+      "start": "开始",
+      "any_time": "任意时间",
+      "morning": "上午",
+      "afternoon": "下午",
+      "eligible_trainers": "符合条件的培训师",
+      "when": "何时？",
+      "when_title": "查找 {name} 最早可以授课的时间",
+      "when_no_calendar": "{name} 没有 Hangar 可读取的日历，因此无法查找时间"
+    },
+    "toasts": {
+      "search_failed_title": "搜索未能完成",
+      "search_failed_message": "请稍后重试。尚未检查完整个日期范围。",
+      "saved_title": "方案已保存",
+      "saved_message": "请选择一个时间，为其预留 72 小时。",
+      "not_saved_title": "方案未保存",
+      "not_deleted_title": "方案未删除",
+      "later_title": "请选择更晚的时间",
+      "later_message": "此时间段的准备或路程时间已经开始。",
+      "held_title": "时间已预留 72 小时",
+      "held_message": "您的方案已保存。请安排此工作坊，或在此时间保持预留期间开始另一个方案。",
+      "hold_failed_title": "无法预留时间",
+      "hold_failed_message": "请刷新可用时间并选择其他时间。",
+      "scheduled_title": "工作坊已安排",
+      "scheduled_message": "已为 {trainer} 预订 {workshop}。选择其他时间可添加场次，也可以开始新方案。",
+      "the_trainer": "培训师",
+      "not_scheduled_title": "未安排",
+      "not_scheduled_message": "预留未受影响。请刷新可用时间后重试。",
+      "not_released_title": "预留未释放"
+    },
+    "plan": {
+      "default_title": "工作坊方案",
+      "held_default_title": "工作坊 · {start}",
+      "switch_title": "切换方案前保存更改吗？",
+      "switch_description": "切换方案时，现有预留将保持有效。",
+      "discard": "放弃更改",
+      "save_and_switch": "保存并切换",
+      "schedule_title": "安排工作坊",
+      "schedule_description": "选择或创建将接收此场次的工作坊。现有预留将保持不变。",
+      "confirm": "确认场次",
+      "held_for": "已为 {trainer} 预留时间",
+      "hold_window": "{start}–{end}。{expires} 到期。这是临时预留，而不是已安排的工作坊。",
+      "hold_next_attached": "请将此场次安排到 {workshop}，或释放此时间以更改方案。安排后可以再添加一个场次。",
+      "hold_next_unattached": "请选择或创建一个工作坊以确认此场次。在此期间，您的预留将保持有效。",
+      "release": "释放预留",
+      "one_plan": "一个方案只预留一个时间。如需规划另一个工作坊，请使用“新建方案”，之后可通过“已保存的方案”返回此处。",
+      "unoffered": "没有为 {trainers} 提供任何时间。规划器只提供能与日历核对的时间，而日历需由培训师本人连接——其他人无法代劳。",
+      "matching_slots": "匹配的时间段",
+      "slots_hint": "每位培训师每天最多 {count} 个开始时间。时间以 {timeZone} 显示。",
+      "find_first": "查找最早可用时间",
+      "searching": "正在查找完整的 {duration} 空档——从 {from} 开始检查。",
+      "first_found": "{trainer} 最早可以：{start}–{end}。",
+      "show_week": "显示这一周",
+      "trainer_only": "仅搜索了该培训师。",
+      "none_found": "截至 {date} 未找到匹配的时间。",
+      "loading_week": "正在加载本周的可用时间…",
+      "card_workshop": "工作坊",
+      "card_blocked": "培训师不可用",
+      "reserve": "预留 72 小时",
+      "schedule": "安排工作坊",
+      "card_hint": "临时预留此时间，或确认一个工作坊场次。",
+      "no_match_title": "本周没有匹配的时间"
+    },
+    "no_fit": {
+      "no_trainers": "请至少选择一位培训师以查看可用时间。",
+      "short_duration": "请输入至少 15 分钟的工作坊时长。",
+      "no_calendar": "所选培训师均没有 Hangar 可读取的日历，因此没有可提供的可用时间。请他们在自己的可用时间页面中连接 Google，或选择已连接的人员。",
+      "unavailable": "所选培训师已不再可用。请选择一位有效的培训师。",
+      "no_hours": "此范围内已没有空闲的可预订时段。请检查培训师的可预订时段和日历中的占用时间，或往后查找。",
+      "too_short": "此方案需要连续 {required}（含准备和路程时间）。最长的空档为 {longest}。请调整时长或缓冲时间，或往后查找。",
+      "window": "该半天内没有可开始的工作坊。请尝试“任意时间”或往后查找。"
+    }
   }
 }

@@ -816,14 +816,28 @@
       "options_count": "{count, plural, one{# opción} other{# opciones}}"
     },
     "picker": {
-      "search_failed": "No se pudieron cargar los elementos de trabajo de taller."
+      "search_failed": "No se pudieron cargar los elementos de trabajo de taller.",
+      "label": "Taller (opcional al buscar)",
+      "placeholder": "Elija un elemento de trabajo de tipo Taller",
+      "search": "Buscar elementos de trabajo de taller",
+      "searching": "Buscando…",
+      "no_match": "Ningún elemento de trabajo de taller coincide.",
+      "none_visible": "No hay elementos de trabajo de taller que pueda ver. Cree uno en un proyecto del que sea miembro.",
+      "without": "Planificar sin elemento de trabajo: solo exploración, no se puede programar",
+      "detach": "Desvincular el elemento de trabajo"
     },
     "create": {
       "types_failed": "No se pudieron cargar los tipos de taller.",
       "checklist": "Lista de comprobación",
       "checklist_none": "Sin lista de comprobación",
       "checklist_default": "{name} (predeterminada)",
-      "needs_trainer": "Elija primero un horario con un formador. Un nuevo taller se asigna al formador que lo imparte."
+      "needs_trainer": "Elija primero un horario con un formador. Un nuevo taller se asigna al formador que lo imparte.",
+      "project_label": "Crear un nuevo taller en",
+      "project_placeholder": "Elija un proyecto",
+      "button": "Crear taller",
+      "not_offered": "Este proyecto no ofrece talleres. Un administrador del proyecto puede activarlos en la configuración de tipos de elementos de trabajo del proyecto.",
+      "checklist_skipped_title": "Lista de comprobación añadida; se omitieron algunos responsables",
+      "checklist_skipped_message": "A algunas personas indicadas en la plantilla no se les puede asignar trabajo en este proyecto."
     },
     "templates": {
       "name_required": "Asigne un nombre a la plantilla.",
@@ -885,9 +899,147 @@
       }
     },
     "workshops_card": {
-      "admin_only": "Solo los administradores del proyecto pueden activar o desactivar los talleres."
+      "admin_only": "Solo los administradores del proyecto pueden activar o desactivar los talleres.",
+      "enabled": "Los talleres están activados",
+      "disabled": "Los talleres no están activados",
+      "off_description": "Actívelos si este proyecto imparte formación. Solo los proyectos que los tienen activados ofrecen el tipo Taller.",
+      "in_use_description": "{count, plural, one{Este proyecto contiene # taller, por lo que el tipo no puede desactivarse hasta que se mueva o se cambie su tipo.} other{Este proyecto contiene # talleres, por lo que el tipo no puede desactivarse hasta que se muevan o se cambie su tipo.}}",
+      "on_description": "Este proyecto ofrece el tipo Taller para la formación planificada e importada aquí.",
+      "enabled_toast_title": "Talleres activados",
+      "enabled_toast_message": "Ahora se pueden crear e importar talleres en este proyecto.",
+      "disabled_toast_title": "Talleres desactivados",
+      "disabled_toast_message": "Este proyecto ya no ofrece el tipo Taller.",
+      "change_failed": "No se pudo cambiar la configuración de talleres",
+      "turn_off": "Desactivar",
+      "enabling": "Activando…",
+      "enable": "Activar talleres"
     },
     "open_work_item": "Abrir {identifier}",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "sidebar": {
+      "my_capacity": "Mi capacidad",
+      "team_capacity": "Capacidad del equipo",
+      "planner": "Planificador de talleres",
+      "reports": "Informe de formación",
+      "imports": "Importar desde el calendario"
+    },
+    "command_palette": {
+      "open_planner": "Ir al planificador de talleres"
+    },
+    "trainers": {
+      "when": "¿Cuándo? Buscar el primer horario en que {name} podría impartirlo"
+    },
+    "slots": {
+      "reserve": "Reservar durante 72 horas: {trainer}, {day}, {start} – {end}",
+      "schedule": "Programar taller: {trainer}, {day}, {start} – {end}"
+    },
+    "try_again": "Inténtelo de nuevo.",
+    "cancel": "Cancelar",
+    "page": {
+      "load_failed": "No se pudo cargar la disponibilidad",
+      "retry_week": "Intente cargar esta semana de nuevo.",
+      "no_trainers_title": "Aún no hay formadores con los que planificar.",
+      "no_trainers_body": "El planificador se basa en la disponibilidad de los formadores. Active la suya en su propia página de capacidad o pídaselo a un colega."
+    },
+    "toolbar": {
+      "subtitle": "Encuentre un formador y reserve o programe un taller.",
+      "saved_plans": "Planes guardados",
+      "new_plan": "Nuevo plan",
+      "search_plans": "Buscar planes guardados",
+      "created": "Creado {date}",
+      "updated": "Actualizado {date}",
+      "held_session": "Sesión {start} · Reservada hasta {expires}",
+      "scheduled": "Programado {date}",
+      "no_plans": "Aún no hay planes guardados.",
+      "unsaved": "Cambios sin guardar",
+      "saved": "Todos los cambios guardados",
+      "not_saved": "Aún sin guardar",
+      "save": "Guardar cambios",
+      "delete": "Eliminar plan"
+    },
+    "form": {
+      "duration": "Duración del taller",
+      "preparation": "Preparación",
+      "travel_before": "Desplazamiento de ida",
+      "travel_after": "Desplazamiento de vuelta",
+      "minutes_unit": "min",
+      "plan_name": "Nombre del plan (opcional)",
+      "plan_name_placeholder": "p. ej., taller de NetSec",
+      "time_needed": "Tiempo necesario para este plan",
+      "booking_title": "Una única reserva continua",
+      "booking_detail": "{workshop} de taller + {buffers} de preparación y desplazamiento. Todo debe caber en el horario reservable del formador.",
+      "invalid_duration": "La duración del taller debe ser un número entero entre 15 y 10080 minutos.",
+      "invalid_buffers": "Cada margen debe ser un número entero entre 0 y 1440 minutos.",
+      "start": "Inicio",
+      "any_time": "Cualquier hora",
+      "morning": "Mañana",
+      "afternoon": "Tarde",
+      "eligible_trainers": "Formadores aptos",
+      "when": "¿Cuándo?",
+      "when_title": "Buscar el primer horario en que {name} podría impartirlo",
+      "when_no_calendar": "{name} no tiene ningún calendario que Hangar pueda leer, por lo que no se puede buscar un horario"
+    },
+    "toasts": {
+      "search_failed_title": "La búsqueda no pudo completarse",
+      "search_failed_message": "Inténtelo de nuevo en breve. No se ha comprobado todo el intervalo de fechas.",
+      "saved_title": "Plan guardado",
+      "saved_message": "Elija un horario para reservarlo durante 72 horas.",
+      "not_saved_title": "Plan no guardado",
+      "not_deleted_title": "Plan no eliminado",
+      "later_title": "Elija un horario posterior",
+      "later_message": "La preparación o el desplazamiento para este horario ya han comenzado.",
+      "held_title": "Horario reservado durante 72 horas",
+      "held_message": "Su plan está guardado. Programe este taller o empiece otro plan mientras este horario sigue reservado.",
+      "hold_failed_title": "No se pudo reservar el horario",
+      "hold_failed_message": "Actualice la disponibilidad y elija otro horario.",
+      "scheduled_title": "Taller programado",
+      "scheduled_message": "{trainer} tiene una reserva en {workshop}. Elija otro horario para añadir una sesión o empiece un nuevo plan.",
+      "the_trainer": "El formador",
+      "not_scheduled_title": "No programado",
+      "not_scheduled_message": "La reserva no se ha modificado. Actualice la capacidad e inténtelo de nuevo.",
+      "not_released_title": "Reserva no liberada"
+    },
+    "plan": {
+      "default_title": "Plan de taller",
+      "held_default_title": "Taller · {start}",
+      "switch_title": "¿Guardar los cambios antes de cambiar de plan?",
+      "switch_description": "Las reservas existentes siguen activas al cambiar de plan.",
+      "discard": "Descartar cambios",
+      "save_and_switch": "Guardar y cambiar",
+      "schedule_title": "Programar taller",
+      "schedule_description": "Elija o cree el taller que recibirá esta sesión. Cualquier reserva se mantiene.",
+      "confirm": "Confirmar sesión",
+      "held_for": "Horario reservado para {trainer}",
+      "hold_window": "{start} – {end}. Vence: {expires}. Es una reserva temporal, no un taller programado.",
+      "hold_next_attached": "Programe esta sesión en {workshop} o libere este horario para cambiar el plan. Puede añadir otra sesión después de programarla.",
+      "hold_next_unattached": "Elija o cree un taller para confirmar esta sesión. Su reserva sigue activa mientras tanto.",
+      "release": "Liberar reserva",
+      "one_plan": "Un plan reserva un único horario. Use «Nuevo plan» para planificar otro taller y vuelva aquí desde «Planes guardados».",
+      "unoffered": "No se ofrecen horarios para {trainers}. El planificador solo ofrece horarios que puede comprobar en un calendario, y cada formador conecta el suyo: nadie puede hacerlo por él.",
+      "matching_slots": "Horarios coincidentes",
+      "slots_hint": "Hasta {count} horas de inicio por formador y día. Horarios mostrados en {timeZone}.",
+      "find_first": "Buscar el primero disponible",
+      "searching": "Buscando un hueco completo de {duration}; comprobando desde {from}.",
+      "first_found": "Primer formador disponible: {trainer}, {start} – {end}.",
+      "show_week": "Mostrar esta semana",
+      "trainer_only": "Búsqueda limitada a ese formador.",
+      "none_found": "No se encontró ningún horario coincidente hasta el {date}.",
+      "loading_week": "Cargando la disponibilidad de esta semana…",
+      "card_workshop": "Taller",
+      "card_blocked": "Formador no disponible",
+      "reserve": "Reservar durante 72 horas",
+      "schedule": "Programar taller",
+      "card_hint": "Reserve este horario temporalmente o confirme una sesión de taller.",
+      "no_match_title": "No hay horarios coincidentes esta semana"
+    },
+    "no_fit": {
+      "no_trainers": "Seleccione al menos un formador para ver los horarios disponibles.",
+      "short_duration": "Introduzca una duración del taller de al menos 15 minutos.",
+      "no_calendar": "Ninguno de los formadores seleccionados tiene un calendario que Hangar pueda leer, por lo que no hay disponibilidad que ofrecer. Pídales que conecten Google en su propia página de capacidad o seleccione a alguien que ya lo haya hecho.",
+      "unavailable": "Los formadores seleccionados ya no están disponibles. Elija un formador activo.",
+      "no_hours": "No quedan horas reservables libres en este intervalo. Revise el horario reservable de los formadores y los bloqueos de sus calendarios, o busque más adelante.",
+      "too_short": "Este plan necesita {required} sin interrupción, incluidos la preparación y el desplazamiento. El hueco libre más largo es de {longest}. Ajuste la duración o los márgenes, o busque más adelante.",
+      "window": "Ningún inicio de taller cabe en esa mitad del día. Pruebe «Cualquier hora» o busque más adelante."
+    }
   }
 }

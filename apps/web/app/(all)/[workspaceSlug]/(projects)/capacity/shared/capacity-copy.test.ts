@@ -7,19 +7,8 @@
 import { describe, expect, it } from "vitest";
 import en from "../../../../../../../../packages/i18n/src/locales/en/workspace.json";
 import type { TCapacityInterval, TTrainerProfile } from "@/services/capacity.service";
-import {
-  DAY_LABEL_KEYS,
-  DAY_LABELS,
-  availabilityCopy,
-  availabilityLabel,
-  bookingHoursSummary,
-} from "./capacity-format.utils";
-import {
-  CAPACITY_LAYER_LABELS,
-  CAPACITY_LAYER_LABEL_KEYS,
-  intervalLabel,
-  translatedIntervalLabel,
-} from "./capacity-timeline.utils";
+import { DAY_LABEL_KEYS, availabilityLabel, bookingHoursSummary } from "./capacity-format.utils";
+import { CAPACITY_LAYER_LABEL_KEYS, translatedIntervalLabel } from "./capacity-timeline.utils";
 
 /** The English catalogue, with simple `{name}` arguments filled in. */
 function t(key: string, params: Record<string, unknown> = {}) {
@@ -30,39 +19,46 @@ function t(key: string, params: Record<string, unknown> = {}) {
 }
 
 describe("translated capacity copy", () => {
-  it("names every availability status as the English copy does", () => {
-    const statuses = [
-      "fresh",
-      "stale",
-      "reauthentication_required",
-      "rate_limited",
-      "provider_unavailable",
-      "connected",
-      "not_connected",
-      "no_calendars_selected",
-      "reauthorization_required",
-      "revoked",
-      "not_configured",
-      "consent_required",
-      "quota_exceeded",
-    ];
-    for (const status of statuses) expect(availabilityLabel(status, t)).toBe(availabilityCopy(status));
+  it("names every availability status, and quotes a code it has no words for", () => {
+    const labels: Record<string, string> = {
+      fresh: "Live availability",
+      stale: "Last known availability",
+      reauthentication_required: "Reconnect Google",
+      rate_limited: "Google rate limited",
+      provider_unavailable: "Google unavailable",
+      connected: "Google connected",
+      not_connected: "Calendar not connected",
+      no_calendars_selected: "Choose calendars",
+      reauthorization_required: "Reconnect Google",
+      revoked: "Google access revoked",
+      not_configured: "Google not configured",
+      consent_required: "Training access not granted",
+      quota_exceeded: "Availability unknown (quota_exceeded)",
+    };
+    for (const [status, label] of Object.entries(labels)) expect(availabilityLabel(status, t)).toBe(label);
   });
 
-  it("labels intervals and layers as the English copy does", () => {
-    const intervals: TCapacityInterval[] = [
-      { kind: "working", start: "", end: "" },
-      { kind: "google_busy", start: "", end: "" },
-      { kind: "google_training", start: "", end: "", summary: "Network security" },
-      { kind: "google_training", start: "", end: "", summary: null },
-      { kind: "workshop_hold", start: "", end: "" },
-      { kind: "workshop", start: "", end: "", work_item: { name: "Onboarding" } },
-      { kind: "workshop", start: "", end: "" },
-    ] as unknown as TCapacityInterval[];
-    for (const interval of intervals) expect(translatedIntervalLabel(interval, t)).toBe(intervalLabel(interval));
-    for (const [kind, label] of Object.entries(CAPACITY_LAYER_LABELS))
+  it("labels intervals, layers and days", () => {
+    const intervals = [
+      [{ kind: "working", start: "", end: "" }, "Working hours"],
+      [{ kind: "google_busy", start: "", end: "" }, "Busy — Google Calendar"],
+      [{ kind: "google_training", start: "", end: "", summary: "Network security" }, "Training: Network security"],
+      [{ kind: "google_training", start: "", end: "", summary: null }, "Training invitation"],
+      [{ kind: "workshop_hold", start: "", end: "" }, "Workshop planning hold"],
+      [{ kind: "workshop", start: "", end: "", work_item: { name: "Onboarding" } }, "Workshop: Onboarding"],
+      [{ kind: "workshop", start: "", end: "" }, "Workshop (details restricted)"],
+    ] as unknown as Array<[TCapacityInterval, string]>;
+    for (const [interval, label] of intervals) expect(translatedIntervalLabel(interval, t)).toBe(label);
+    const layers: Record<TCapacityInterval["kind"], string> = {
+      working: "Working hours",
+      google_busy: "Google busy",
+      google_training: "Training",
+      workshop_hold: "Reservations",
+      workshop: "Workshops",
+    };
+    for (const [kind, label] of Object.entries(layers))
       expect(t(CAPACITY_LAYER_LABEL_KEYS[kind as TCapacityInterval["kind"]])).toBe(label);
-    expect(DAY_LABEL_KEYS.map((key) => t(key))).toEqual(DAY_LABELS);
+    expect(DAY_LABEL_KEYS.map((key) => t(key))).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
   });
 
   it("summarizes booking hours with translated day names", () => {
