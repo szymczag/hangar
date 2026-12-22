@@ -59,8 +59,9 @@ any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
 Use `0.9.9`, or name `0.9.10-rc.1` to test the release candidate. The
-candidate adds one migration, `ext.0040_checklist_due_date_source`, which the
-release's migration Job applies, and no background task; its templates,
+candidate adds two migrations, `ext.0040_checklist_due_date_source` and
+`ext.0041_checklist_due_date_source_db_default`, which the release's migration
+Job applies, and no background task; its templates,
 schema, values and Secrets are those of `0.9.9`, so upgrade to it from `0.9.9`
 with `helm upgrade` and `--version 0.9.10-rc.1` without stopping the workers
 and without changing the values; only the images and the version change. The
@@ -69,10 +70,10 @@ deleted Workshops free trainer time and withdraw their future calendar
 invitations, restricted guests lose access to other people's Workshop
 schedules and to the planner, the default checklist is applied on every
 creation route, and a Workshop's schedule can be read, replaced and removed
-through the v1 API. The
+through the v1 API, with stable refusal codes. The
 [release notes](../../docs/releases/hangar-v0.9.10-rc.1.md) list every change
 and its upgrade notes. Rolling back from `0.9.10-rc.1` to `0.9.9` needs no
-schema change, no queue drain and no change to the values: run `helm upgrade`
+schema change, because `ext.0041` gives the new column a database default, no queue drain and no change to the values: run `helm upgrade`
 with `--version 0.9.9`.
 
 `0.9.9` compared with `0.9.8` adds no migration and no background

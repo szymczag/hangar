@@ -5,7 +5,8 @@ compared with `0.9.9`: Workshop rules that hold on every route, archived and
 deleted Workshops that free trainer time and withdraw their invitations, a
 schedule history with checklist dates that follow it, a Workshop schedule in
 the public API, a planner that asks before it deletes and explains why a save
-was refused, an upstream commit in the build identity dialog that matches the
+was refused, a Workshop Planner that is translated, accessible and reachable
+from the command palette, an upstream commit in the build identity dialog that matches the
 release, calendar selections that survive a `SECRET_KEY` rotation, and the
 Live address on Compose and the all-in-one image. This is its first release
 candidate.
@@ -91,13 +92,36 @@ with the trainer of the chosen slot or hold as assignee, and is disabled with a
 hint until a time with a trainer is chosen. Saved plans load 50 at a time with
 "Load more", and the Workshop search also finds `IDENT-123`, `123` and `#123`.
 
-TODO(WW2): the second web package for the Workshop Planner (merged after this
-draft): add its bold lead-in and paragraph here.
+**Schedule refusals carry a stable code.** A refused schedule answers
+`{"error", "code", "params"}` on the app route and the public API route, for
+example `{"error": "Session 2 may not exceed seven days.", "code": "too_long",
+"params": {"session": 2}}`. `error` keeps its English sentence; `code` is
+stable and is what a client should branch on, and `params` holds the values
+the sentence names.
+[Workshop Planner](../capacity-planner.md#schedule-refusals) lists every code.
+The sessions widget translates a refusal by its code.
 
-TODO(WB2 follow-up, `fix/workshop-followups`): the planner's scheduling path
-writing the schedule history entry, project copy never leaving a Workshop
-without a trainer, and the stable `code` in schedule 400/409 bodies (app and
-v1): add them here and to the upgrade notes.
+**Planner bookings are recorded in the schedule history.** A session booked
+through the planner now writes the schedule history entry, as the schedule
+editor and the public API do. Replaying a booking adds nothing.
+
+**A project copy never leaves a Workshop without a trainer.** A copied
+Workshop keeps its trainer assignees who are members of the copy. A Workshop
+that would be left without an active-trainer assignee is copied as a Task, and
+its Workshop property values are dropped; the copy job counts these as
+`workshops_retyped`.
+
+**The Workshop Planner is accessible and in the command palette.** The
+planner's fields, trainer checkboxes and selects are the app's standard
+controls, and the Workshop picker is a searchable list that Escape and a click
+outside close. Each trainer's "When?" button and each slot's "Reserve for 72
+hours" and "Schedule workshop" buttons are named for the trainer, day and time
+for screen readers, and closing the nested work item dialog returns focus to
+"Create workshop". The command palette offers "Go to Workshop planner" to
+workspace admins and members while capacity planning is on. The capacity links
+in the workspace sidebar are now ordinary sidebar rows that mark the current
+page; they cannot be pinned or hidden and stay shown while capacity planning
+is on.
 
 **The build identity dialog names the upstream release it is built on.** In
 0.9.8 and 0.9.9 the dialog showed "Built on Plane 1.5.2 (917b23a6)": the
@@ -130,8 +154,13 @@ assistant reads "Hangar AI" in every locale; ten locales had translated it as
 "AI chat". Two unused strings are removed, and the branding check rejects
 translated forms of the name.
 
-TODO(I18N-2): the second translation package (strings that were still
-hard-coded in the Workshop Planner): add one sentence here.
+**The Workshop Planner is translated into every language.** The planner, the
+Workshop sessions widget, the schedule property, Workshop checklists, My
+capacity and the Google Calendar connection, Import from calendar, Team
+capacity and the Training report are translated into all 19 locales, with each
+language's plural forms; in English, "1 conflicts" and "1 workshops" now read
+"1 conflict" and "1 workshop". The translations are machine-made and have not
+had a native-speaker review.
 
 A work item deleted while emails about it were still pending no longer logs a
 worker error with a traceback. The pending emails are dropped as before, and
@@ -200,7 +229,11 @@ No other security or privacy behaviour changes.
 7. **Calendar picker marks come back after a `SECRET_KEY` rotation.** An
    installation that rotated its key with `HANGAR_ROTATE_SECRET_KEY=1` needs no
    command to rebuild the marks; the picker reads the encrypted calendar IDs.
-8. **`makemigrations --check` works inside the API image.** The image ships
+8. **Schedule refusals carry `code` and `params`.** Integrations that matched
+   the `error` text of a refused schedule keep working, because the text is
+   unchanged; switch to `code`. Project copies turn a Workshop that would have
+   no trainer in the copy into a Task, counted as `workshops_retyped`.
+9. **`makemigrations --check` works inside the API image.** The image ships
    `migrations_lockfile.txt`; before, the check exited 2 after "No changes
    detected".
 
@@ -244,12 +277,15 @@ Read every release's notes from `0.1.1` onwards before such an upgrade; the
 paragraph on releases older than `0.9.9` below names the steps that need
 action.
 
-**One migration.** `ext.0040_checklist_due_date_source` adds the
+**Two migrations.** `ext.0040_checklist_due_date_source` adds the
 `due_date_source` column to Workshop checklist subtasks (`system` or
 `manual`). Subtasks that have no due date yet become `system`, the ones the
 checklist fills in; subtasks with a date stay `manual`, so no existing date
-moves. It runs in seconds and needs no downtime beyond the upgrade itself. The
-migrations lockfile records it. There is no database or license migration.
+moves. `ext.0041_checklist_due_date_source_db_default` gives the column the
+database default `manual` and rewrites no row, so code that leaves the column
+out of its inserts, as `0.9.9` does, keeps working. Both run in seconds and
+need no downtime beyond the upgrade itself. The migrations lockfile records
+them. There is no database or license migration.
 
 No background task is added, and no task's arguments change. The work item
 activity task takes one new activity type, the schedule history entry; a
@@ -273,11 +309,12 @@ Each release builds all seven Hangar images (`web`, `admin`, `space`, `live`,
 and refreshed Alpine packages, so every image digest changes. Of the
 application code, compared with `0.9.9`:
 
-- `api` carries the Workshop rules, lifecycle, history, checklist and public
-  API changes, the migration, the calendar picker fix, the write-origin check,
+- `api` carries the Workshop rules, lifecycle, history, checklist, refusal
+  code, project copy and public API changes, the two migrations, the calendar picker fix, the write-origin check,
   the email task log line and the migrations lockfile (the Celery workers, the
   scheduler and the migrator run the `api` image);
-- `web` carries the Workshop Planner and sessions widget changes, the build
+- `web` carries the Workshop Planner and sessions widget changes, the
+  planner's controls, accessible names and command palette entry, the build
   identity dialog and the translations. The in-app release notes name this
   release;
 - `space` carries parse5 8.1.1 and the translations, and `admin` the
@@ -352,13 +389,16 @@ TODO(stack test): summary of the release-candidate stack test (0.9.9 →
 0.9.10-rc.1 and 0.1.0 → 0.9.10-rc.1 on Compose, Workshop checks, migration
 heads, logs).
 
-TODO(VT): the visual regression results for the Workshop Planner screens and
-the build identity dialog baselines recorded for this release.
+TODO(VT): one line on the Workshop Planner visual coverage (#680), once it
+merges.
 
-A project copy can leave a copied Workshop without a trainer, because it drops
-assignees who are not in the target project and keeps the Workshop type.
-TODO(WB2 follow-up): remove this item if `fix/workshop-followups` ships in
-`0.9.10`.
+Known behaviour of the Workshop Planner in this release:
+
+- Choosing a checklist template other than the default when creating a
+  Workshop adds it on top of the workspace's default checklist, which every
+  creation route now applies; it does not replace it.
+- Dates and times in the capacity screens do not follow the app language yet,
+  and durations keep the "2h 30m" units in every language.
 
 The known limitations of `0.9.9`, which its
 [release notes](hangar-v0.9.9.md#known-limitations-and-rollback) list, still
@@ -385,23 +425,19 @@ apply:
 
 **Rolling back to `0.9.9`** needs no schema change, no queue drain, no worker
 stop and no change to `plane.env` or the Helm values: only the images and the
-version change. The `due_date_source` column that `ext.0040` adds has a
-database default, so the `0.9.9` code keeps adding checklist subtasks with the
-column in place. On Compose run `HANGAR_RELEASE=v0.9.9 ./setup.sh upgrade` and
+version change. `ext.0040` and `ext.0041` stay applied: the
+`due_date_source` column has the database default `manual`, so the `0.9.9`
+code, which does not know the column, keeps adding checklist subtasks. On Compose run `HANGAR_RELEASE=v0.9.9 ./setup.sh upgrade` and
 then `./setup.sh start`; on Swarm run `HANGAR_RELEASE=v0.9.9 ./swarm.sh
 upgrade`; use the `v0.9.9` all-in-one image, which the `stable` tag still
 points to; on Kubernetes run `helm upgrade` with `--version 0.9.9`. The
 release check in this release's script never refuses an older release, so it
 does not stand in the way of a rollback.
 
-TODO(WB2 follow-up): this paragraph depends on `fix/workshop-followups` giving
-`due_date_source` a database default in `ext.0040`. Confirm it on the merged
-migration (and in the stack test's rollback leg) before tagging; without it
-the rollback needs the migration reversed first.
-
 A rollback changes no other data. Schedule history entries stay stored; the
 `0.9.9` web app does not show them, and they show again after a later
-upgrade. Invitations the reconciler withdrew or sent again stay as they are.
+upgrade. Invitations the reconciler withdrew or sent again stay as they are,
+and Workshops that a project copy turned into Tasks stay Tasks.
 
 Rolling back brings back:
 
@@ -414,12 +450,16 @@ Rolling back brings back:
   and the Workshop search over every project by name only;
 - the default checklist on app creation only, and checklist dates that a
   reschedule moves only while they are empty;
-- no Workshop schedule in the public API;
+- no Workshop schedule in the public API, schedule refusals without `code`
+  and `params`, planner bookings without a history entry, and project copies
+  that keep the Workshop type without a trainer;
 - the calendar picker without marks after a `SECRET_KEY` rotation, the build
   identity dialog with 917b23a6, the Live origin among the allowed write
   origins, and an API image without `migrations_lockfile.txt`;
 - the `0.9.9` web app: no confirmation for "Remove all" and "Delete plan",
-  generic save errors, the planner in UTC, and the earlier translations;
+  generic save errors, the planner in UTC, the Workshop Planner largely in
+  English, no "Go to Workshop planner" in the command palette, and the earlier
+  translations;
 - on Compose, Swarm and the all-in-one image, no `LIVE_BASE_URL` unless
   `plane.env` sets it, so duplicated pages and copied work items again keep
   their descriptions unconverted. Copies made on this release keep theirs.
