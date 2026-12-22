@@ -11,9 +11,6 @@ from django.db import migrations, models
 # subtask with a date stays manual: moving a date somebody chose would be the
 # expensive mistake, and the cost of the other one is a date that stops
 # following its workshop until someone clears it.
-#
-# The column has a database default as well as Django's, so code that does not
-# know it -- 0.9.9, after a rollback by images alone -- can still insert rows.
 MARK_UNDATED_AS_SYSTEM = """
 UPDATE ext_workshop_checklist_origins AS origin
 SET due_date_source = 'system'
@@ -34,7 +31,6 @@ class Migration(migrations.Migration):
             name="due_date_source",
             field=models.CharField(
                 choices=[("system", "Set by the checklist"), ("manual", "Set by hand")],
-                db_default="manual",
                 default="manual",
                 max_length=10,
             ),

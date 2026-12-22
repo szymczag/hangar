@@ -213,7 +213,7 @@ Migration `ext.0040` adds `due_date_source`. A subtask created before it cannot 
 its date, so a subtask that has no due date yet is marked `system` (the checklist would have
 filled it in on scheduling, as before) and one that has a date is marked `manual`, which
 leaves every existing date where it is. A checklist date set before the upgrade therefore no
-longer follows its workshop when the workshop moves. The column has a database default
+longer follows its workshop when the workshop moves. Migration `ext.0041` gives the column a database default
 (`manual`), so the previous release, which does not know it, can still create checklist
 subtasks after a rollback by images alone.
 
