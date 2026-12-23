@@ -79,12 +79,12 @@ catalog:
   "@types/react": "19.2.17"
   "@types/react-color": "^3.0.9"
   "@types/react-dom": "19.2.3"
-  "@types/sanitize-html": "2.16.0"
+  "@types/sanitize-html": "2.16.2"
   "@types/ws": "^8.18.1"
   "@vitest/coverage-v8": "^4.1.12"
   "ast-types": "0.14.2"
   "autoprefixer": "^10.4.19"
-  "axios": "1.20.0"
+  "axios": "1.21.0"
   "buffer": "^6.0.3"
   "chroma-js": "^3.2.0"
   "class-variance-authority": "0.7.1"
@@ -155,7 +155,7 @@ catalog:
   "rehype-remark": "^10.0.1"
   "remark-gfm": "^4.0.1"
   "remark-stringify": "^11.0.0"
-  "sanitize-html": "2.18.1"
+  "sanitize-html": "2.18.2"
   "source-map-js": "1.2.2"
   "serve": "14.2.5"
   "sharp": "^0.35.5"
@@ -252,9 +252,10 @@ overrides:
   # is in the tree. Resolves through the catalog so direct and transitive users share
   # one copy; keep it at or above every parent's floor (vite ^8.5.26, sanitize-html ^8.5.27).
   postcss: "catalog:"
-  # GHSA-rj75-hqrm-r3gf (quadratic selector parsing). @tailwindcss/typography
-  # pins 6.0.10 exactly, so the floor has to be forced for the whole major.
-  "postcss-selector-parser@6": 6.1.5
+  # GHSA-rj75-hqrm-r3gf and GHSA-67xj-gfww-g738 (quadratic selector parsing, fixed
+  # 6.1.6). @tailwindcss/typography pins 6.0.10 exactly, so the floor has to be
+  # forced for the whole major.
+  "postcss-selector-parser@6": 6.1.6
   "postcss-selector-parser@7": 7.1.7
   axios: "catalog:"
   follow-redirects: 1.16.2
@@ -262,6 +263,13 @@ overrides:
   # @plane/utils > rehype-parse > hast-util-from-html (2.1.0 declares ^8, ships in the
   # space image); jsdom 29 in tests declares ^8 too. Keep every consumer on a ^8 range.
   parse5: 8.1.1
+  # domutils CPU and stack exhaustion on deeply nested or wide documents
+  # (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr, GHSA-qx47-vpjg-465w, GHSA-f3vc-4w2g-4762,
+  # GHSA-5pwf-qwq7-cwxj, GHSA-pvqx-4ghw-x6gp), fixed after 4.0.2; 4.1.0 is the first
+  # release with the fix. Only path: @plane/utils >
+  # sanitize-html > htmlparser2 12 (^4.0.2); @types/sanitize-html 2.16.2 moves its
+  # htmlparser2 to 12 too, so no 3.x copy is left.
+  domutils: 4.1.0
   uuid: "catalog:"
   # EXACT pin: bump the number, never widen -- 4.x breaks ajv's ^3.0.1 (the only
   # consumer here). Floor is 3.1.8, not 3.1.7: it also fixes GHSA-hrr3-gc8f-f4qj,
