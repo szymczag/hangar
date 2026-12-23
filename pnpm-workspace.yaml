@@ -155,7 +155,7 @@ catalog:
   "rehype-remark": "^10.0.1"
   "remark-gfm": "^4.0.1"
   "remark-stringify": "^11.0.0"
-  "sanitize-html": "2.18.1"
+  "sanitize-html": "2.18.2"
   "source-map-js": "1.2.2"
   "serve": "14.2.5"
   "sharp": "^0.35.5"
