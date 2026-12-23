@@ -72,7 +72,13 @@ security fixes in 0.9.6 and 0.9.7, and their remaining fixes in #651, #652, #653
 #654 and #650 (through #655). Every commit from v1.5.0 to v1.5.2 is assessed on #408
 ([assessment](https://github.com/szymczag/hangar/issues/408#issuecomment-7906028230)):
 present, ported, or listed under "Upstream changes not adopted" below, so the
-baseline records `package_version` 1.5.2 by assessment. Two things follow:
+baseline recorded `package_version` 1.5.2 by assessment. v1.5.3 adds one commit to
+v1.5.3-rc1, the release merge 940e27cb8a, and its tree is identical to v1.5.3-rc1's.
+Every v1.5.3-rc1 commit is assessed on #408
+([assessment](https://github.com/szymczag/hangar/issues/408#issuecomment-7923081068)),
+the remaining fixes were ported in 0.9.9, and the nine advisories published on
+2026-12-18 and 2026-12-19 are assessed there too. The baseline therefore records
+`package_version` 1.5.3 by assessment. Two things follow:
 
 - `revision` stays the last upstream commit that is actually in Hangar's history
   (`917b23a6c16d`, v1.4.0). Release metadata and release notes check that it is an
@@ -94,7 +100,8 @@ baseline records `package_version` 1.5.2 by assessment. Two things follow:
   ```bash
   git fetch upstream --tags
   base=$(git rev-parse "v$(jq -r .package_version UPSTREAM_BASE.json)^{commit}")
-  git merge-tree --write-tree --merge-base "$base" HEAD v1.5.3-rc1
+  next=v1.5.4  # the upstream release to try, once it is tagged
+  git merge-tree --write-tree --merge-base "$base" HEAD "$next"
   ```
 
 **Migrations keep Hangar's numbers.** Upstream migrations that Hangar already carries
@@ -216,9 +223,9 @@ Upstream changes Hangar has decided not to take. A sync resolves their conflicts
 - **The frontend Caddy asset rate limit** (upstream 413b875781, in v1.5.2, and
   707d1fb274, in v1.5.3-rc1). It changes upstream's web and admin Caddyfiles, which
   Hangar does not ship (the Caddy entry above).
-- **Upstream release version bumps** (upstream 86063a2524 and 941da71ac2). Hangar
-  versions its own releases; the upstream release it is built on is recorded in
-  `UPSTREAM_BASE.json`.
+- **Upstream release version bumps** (upstream 86063a2524 and 941da71ac2, and the
+  v1.5.3 release merge 940e27cb8a). Hangar versions its own releases; the upstream
+  release it is built on is recorded in `UPSTREAM_BASE.json`.
 - **Identifier spelling churn** (upstream b0b2334d20, in v1.5.3-rc1). It renames
   misspelled identifiers and fixes comment typos across files Hangar has diverged
   from, with no behaviour change; taking it would only add conflicts to later syncs.

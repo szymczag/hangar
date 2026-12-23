@@ -30,6 +30,7 @@ UPSTREAM_TAG_COMMITS = {
     "1.5.0": "18caf808a3af3fcabeeba7d1e8473f1367bff2d4",
     "1.5.1": "cefbcbce836f3b7519d09dd147baa125647d9a86",
     "1.5.2": "15b99aa010c9b4657be8e3472deeb8f40dbc592c",
+    "1.5.3": "940e27cb8a31c153d9a96cc17934235c0149c9c8",
 }
 
 V152 = UPSTREAM_TAG_COMMITS["1.5.2"]
