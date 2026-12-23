@@ -20,7 +20,7 @@ export const RELEASE_NOTES: TBuildIdentity = {
     "The default checklist is applied on every route.",
   ],
   upstream: {
-    version: "1.5.2",
-    revision: "15b99aa0",
+    version: "1.5.3",
+    revision: "940e27cb",
   },
 };

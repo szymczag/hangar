@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/makeplane/plane",
   "revision": "917b23a6c16d93fc00cef67900eff2755e8b13f7",
-  "package_version": "1.5.2",
-  "package_revision": "15b99aa010c9b4657be8e3472deeb8f40dbc592c",
-  "synced_at": "2026-12-21"
+  "package_version": "1.5.3",
+  "package_revision": "940e27cb8a31c153d9a96cc17934235c0149c9c8",
+  "synced_at": "2026-12-23"
 }
