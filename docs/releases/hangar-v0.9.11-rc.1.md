@@ -38,7 +38,7 @@ nested 5000 levels deep.
 **The upstream base moves to release 1.5.3.** The build identity dialog reads
 "Built on Plane 1.5.3 (940e27cb)", the commit the v1.5.3 tag names. Plane
 1.5.3 has the same tree as its release candidate 1.5.3-rc1, whose fixes
-`0.9.9` took, so no upstream code changes.
+`0.9.9` took or assessed, so no upstream code changes.
 
 **Nine upstream advisories are assessed, and none affects Hangar.** Upstream
 published them on 2026-12-18 and 2026-12-19. Seven never applied to Hangar,
