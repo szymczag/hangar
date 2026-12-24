@@ -119,8 +119,31 @@ describe("applyChosenChecklist", () => {
   });
 });
 
+// Each test drives the real Propel select, which costs a few hundred milliseconds
+// per choice on a busy CI runner, and the first DOM test in the file also pays
+// the one-time render warm-up. Keep each test to at most two choices so it stays
+// well inside the default timeout.
 describe("create workshop", () => {
-  it("preselects the default template and applies the one chosen", async () => {
+  it("preselects the default template and lists the others after it", async () => {
+    render(
+      <CreateWorkshop
+        workspaceSlug="acme"
+        title="NetSec"
+        trainerIds={["trainer-1"]}
+        disabled={false}
+        onCreated={vi.fn()}
+      />
+    );
+    const checklist = "Checklist";
+    expect(field(checklist).textContent).toContain("Standard (default)");
+    fireEvent.click(field(checklist));
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "Standard (default)",
+      "Short",
+    ]);
+  });
+
+  it("applies the template chosen instead of the default", async () => {
     const onCreated = vi.fn();
     render(
       <CreateWorkshop
@@ -131,16 +154,7 @@ describe("create workshop", () => {
         onCreated={onCreated}
       />
     );
-    const checklist = "Checklist";
-    expect(field(checklist).textContent).toContain("Standard (default)");
-    fireEvent.click(field(checklist));
-    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
-      "Standard (default)",
-      "Short",
-    ]);
-    press(screen.getByRole("option", { name: "Short" }));
-    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
-
+    await choose("Checklist", "Short");
     await chooseProject();
     fireEvent.click(screen.getByRole("button", { name: "Create workshop" }));
     await act(async () => {
