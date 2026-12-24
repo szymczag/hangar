@@ -11,9 +11,10 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.11-rc.1",
+  version: "0.9.11",
   highlights: [
     "Four JavaScript dependencies are raised past their advisories.",
+    "The image scan findings of release 0.9.10 are cleared.",
     "The upstream base moves to release 1.5.3.",
     "Nine upstream advisories are assessed, and none affects Hangar.",
   ],
