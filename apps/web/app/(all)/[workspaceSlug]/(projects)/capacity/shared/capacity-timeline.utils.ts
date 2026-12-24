@@ -132,12 +132,13 @@ export function rangeMinutes(ranges: TTimelineRange[]) {
   );
 }
 
-function formatTime(value: string, timeZone?: string) {
-  return new Date(value).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", timeZone });
+function formatTime(value: string, locale: string | undefined, timeZone?: string) {
+  return new Date(value).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", timeZone });
 }
 
-export function formatRange(range: TTimelineRange, timeZone?: string) {
-  return `${formatTime(range.start, timeZone)}–${formatTime(range.end, timeZone)}`;
+/** A time range in the app language (`useIntlLocale`) and the given zone. */
+export function formatRange(range: TTimelineRange, locale: string | undefined, timeZone?: string) {
+  return `${formatTime(range.start, locale, timeZone)}–${formatTime(range.end, locale, timeZone)}`;
 }
 
 export const CAPACITY_INTERVAL_LAYERS: TCapacityInterval["kind"][] = [

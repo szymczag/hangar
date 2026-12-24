@@ -11,6 +11,7 @@ import { SearchOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@plane/i18n";
 import type { TWorkshopPlanDraft } from "@/services/capacity.service";
 import { dateTimeLabel, workItemPath } from "./workshop-planner.utils";
+import { useIntlLocale } from "../shared/use-intl-locale";
 
 export function PlanToolbar({
   workspaceSlug,
@@ -45,6 +46,7 @@ export function PlanToolbar({
   onLoadMore?: () => void;
 }) {
   const { t } = useTranslation();
+  const locale = useIntlLocale();
   const timeZone = useViewerTimezone();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -114,24 +116,24 @@ export function PlanToolbar({
                     </span>
                     <span className="block text-body-xs-regular text-secondary">
                       {draft.created_at
-                        ? `${t("workshop_planner.toolbar.created", { date: dateTimeLabel(draft.created_at, undefined, timeZone) })} · `
+                        ? `${t("workshop_planner.toolbar.created", { date: dateTimeLabel(draft.created_at, locale, timeZone) })} · `
                         : ""}
                       {t("workshop_planner.toolbar.updated", {
-                        date: dateTimeLabel(draft.updated_at, undefined, timeZone),
+                        date: dateTimeLabel(draft.updated_at, locale, timeZone),
                       })}
                     </span>
                     {draft.hold && (
                       <span className="block text-body-xs-regular text-accent-primary">
                         {t("workshop_planner.toolbar.held_session", {
-                          start: dateTimeLabel(draft.hold.workshop_starts_at, undefined, timeZone),
-                          expires: dateTimeLabel(draft.hold.expires_at, undefined, timeZone),
+                          start: dateTimeLabel(draft.hold.workshop_starts_at, locale, timeZone),
+                          expires: dateTimeLabel(draft.hold.expires_at, locale, timeZone),
                         })}
                       </span>
                     )}
                     {!draft.hold && draft.last_session && (
                       <span className="block text-body-xs-regular text-secondary">
                         {t("workshop_planner.toolbar.scheduled", {
-                          date: dateTimeLabel(draft.last_session.starts_at, undefined, timeZone),
+                          date: dateTimeLabel(draft.last_session.starts_at, locale, timeZone),
                         })}
                       </span>
                     )}

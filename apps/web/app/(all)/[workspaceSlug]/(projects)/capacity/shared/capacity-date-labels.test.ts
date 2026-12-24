@@ -16,23 +16,33 @@ const ZONES = ["Pacific/Auckland", "Pacific/Honolulu", "UTC"];
 describe("calendar labels", () => {
   it.each(ZONES)("match toLocaleDateString for a TZDate in %s", (zone) => {
     const date = new TZDate(INSTANT, zone);
-    expect(formatDayMonth(date)).toBe(date.toLocaleDateString(undefined, { day: "numeric", month: "short" }));
-    expect(formatDayMonthYear(date)).toBe(
+    expect(formatDayMonth(date, undefined)).toBe(
+      date.toLocaleDateString(undefined, { day: "numeric", month: "short" })
+    );
+    expect(formatDayMonthYear(date, undefined)).toBe(
       date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
     );
-    expect(formatMonthYear(date)).toBe(date.toLocaleDateString(undefined, { month: "long", year: "numeric" }));
+    expect(formatMonthYear(date, undefined)).toBe(
+      date.toLocaleDateString(undefined, { month: "long", year: "numeric" })
+    );
   });
 
   it("keep each zone's own date when the same instant is formatted in turn", () => {
     const auckland = new TZDate(INSTANT, "Pacific/Auckland");
     const honolulu = new TZDate(INSTANT, "Pacific/Honolulu");
-    expect(formatDayMonth(auckland)).not.toBe(formatDayMonth(honolulu));
-    expect(formatDayMonth(auckland)).toBe(auckland.toLocaleDateString(undefined, { day: "numeric", month: "short" }));
+    expect(formatDayMonth(auckland, undefined)).not.toBe(formatDayMonth(honolulu, undefined));
+    expect(formatDayMonth(auckland, undefined)).toBe(
+      auckland.toLocaleDateString(undefined, { day: "numeric", month: "short" })
+    );
   });
 
   it("match toLocaleDateString for a plain Date", () => {
     const date = new Date(INSTANT);
-    expect(formatDayMonth(date)).toBe(date.toLocaleDateString(undefined, { day: "numeric", month: "short" }));
-    expect(formatMonthYear(date)).toBe(date.toLocaleDateString(undefined, { month: "long", year: "numeric" }));
+    expect(formatDayMonth(date, undefined)).toBe(
+      date.toLocaleDateString(undefined, { day: "numeric", month: "short" })
+    );
+    expect(formatMonthYear(date, undefined)).toBe(
+      date.toLocaleDateString(undefined, { month: "long", year: "numeric" })
+    );
   });
 });

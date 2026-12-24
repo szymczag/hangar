@@ -8,6 +8,7 @@ import { WarningTriangleOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@plane/i18n";
 import type { TTrainingReport } from "@/services/capacity.service";
 import { errorMessage, formatDate } from "../shared/capacity-format.utils";
+import { useIntlLocale } from "../shared/use-intl-locale";
 
 /**
  * Everything the report says about itself before showing a number.
@@ -34,6 +35,7 @@ function Notice({ children }: { children: React.ReactNode }) {
 
 export function ReportNotices({ report, error }: { report: TTrainingReport | undefined; error: unknown }) {
   const { t } = useTranslation();
+  const locale = useIntlLocale();
   const coverage = report?.coverage;
   const staleCalendars = coverage?.calendars.filter((calendar) => calendar.status !== "ok") ?? [];
 
@@ -43,8 +45,8 @@ export function ReportNotices({ report, error }: { report: TTrainingReport | und
         <Notice>
           {coverage?.window_starts_at && coverage.window_ends_at
             ? t("workshop_planner.reports.notices.outside_range_dates", {
-                from: formatDate(coverage.window_starts_at),
-                to: formatDate(coverage.window_ends_at),
+                from: formatDate(coverage.window_starts_at, locale),
+                to: formatDate(coverage.window_ends_at, locale),
               })
             : t("workshop_planner.reports.notices.outside_range")}
         </Notice>

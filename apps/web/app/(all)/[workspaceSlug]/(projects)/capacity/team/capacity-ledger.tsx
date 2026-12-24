@@ -21,7 +21,8 @@ import {
   formatRange,
   rangeMinutes,
 } from "../shared/capacity-timeline.utils";
-import { availabilityLabel, errorMessage, formatMinutes } from "../shared/capacity-format.utils";
+import { availabilityLabel, errorMessage, formatMinutes, formatWeekdayDayMonth } from "../shared/capacity-format.utils";
+import { useIntlLocale } from "../shared/use-intl-locale";
 import type { useCapacityData } from "../shared/use-capacity-data";
 import { WeekStepper } from "../shared/week-stepper";
 import { DayTabs } from "./day-tabs";
@@ -100,6 +101,7 @@ export function CapacityLedger({
     weekEnd,
   } = data;
   const { t } = useTranslation();
+  const locale = useIntlLocale();
   const timeZone = useViewerTimezone();
   const [selectedDayIndex, setSelectedDayIndex] = useState(() => {
     const day = new TZDate(Date.now(), timeZone).getDay();
@@ -202,7 +204,7 @@ export function CapacityLedger({
                     </span>{" "}
                     <span className="text-secondary">
                       {metrics.free.length
-                        ? metrics.free.map((range) => formatRange(range, timeZone)).join(", ")
+                        ? metrics.free.map((range) => formatRange(range, locale, timeZone)).join(", ")
                         : t("workshop_planner.team.ledger.no_free_time")}
                     </span>
                   </div>
@@ -258,11 +260,7 @@ export function CapacityLedger({
                   {t("workshop_planner.team.ledger.column_trainer")}
                 </div>
                 <div className="text-11 font-semibold tracking-wide text-placeholder uppercase">
-                  {selectedDay.start.toLocaleDateString(undefined, {
-                    weekday: "long",
-                    day: "numeric",
-                    month: "long",
-                  })}
+                  {formatWeekdayDayMonth(selectedDay.start, locale)}
                 </div>
                 <div className="text-right text-11 font-semibold tracking-wide text-placeholder uppercase">
                   {t("workshop_planner.team.ledger.column_day_capacity")}

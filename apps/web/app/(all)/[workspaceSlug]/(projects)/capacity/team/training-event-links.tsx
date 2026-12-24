@@ -11,6 +11,7 @@ import { CapacityService } from "@/services/capacity.service";
 import type { TPlanIssue, TTrainerCapacity } from "@/services/capacity.service";
 import { WorkshopPicker } from "../planner/workshop-picker";
 import { dateTimeLabel } from "../planner/workshop-planner.utils";
+import { useIntlLocale } from "../shared/use-intl-locale";
 import { errorMessage } from "../shared/capacity-format.utils";
 import { useViewerTimezone } from "../shared/viewer-timezone";
 
@@ -25,6 +26,7 @@ export function TrainingEventLinks({
   onChanged: () => Promise<unknown>;
 }) {
   const { t } = useTranslation();
+  const locale = useIntlLocale();
   const [eventKey, setEventKey] = useState<string | null>(null);
   const [issue, setIssue] = useState<TPlanIssue | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,7 +70,7 @@ export function TrainingEventLinks({
             className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle py-2 text-body-xs-regular"
           >
             <span>
-              {dateTimeLabel(event.start, undefined, timeZone)} ·{" "}
+              {dateTimeLabel(event.start, locale, timeZone)} ·{" "}
               {event.status === "confirmed" || event.status === "pending"
                 ? t(`workshop_planner.team.event_links.status.${event.status}`)
                 : event.status}
@@ -108,7 +110,7 @@ export function TrainingEventLinks({
                 stretch="auto"
                 disabled={busy || !session.id}
                 onClick={() => void save(activeEvent.key, session.id!)}
-                label={dateTimeLabel(session.starts_at, undefined, timeZone)}
+                label={dateTimeLabel(session.starts_at, locale, timeZone)}
               />
             ))}
           {issue && schedule === null && (
