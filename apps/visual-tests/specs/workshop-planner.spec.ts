@@ -217,7 +217,8 @@ test("removing every session of a workshop", async ({ asUser }) => {
  *
  * Only the row, not the panel: the panel's right edge gains a scrollbar on
  * some runs (see work-item-types.spec.ts), and the row is what this story is
- * about -- the session count and the span the three seeded sessions cover.
+ * about -- the session count and the span the three seeded sessions cover,
+ * wrapped onto a second line rather than cut off.
  */
 test("the workshop summary in the properties", async ({ asUser }) => {
   const page = await asUser("light");
@@ -226,6 +227,8 @@ test("the workshop summary in the properties", async ({ asUser }) => {
   await page.goto(`/${seed.workspace.slug}/projects/${seed.project.id}/issues/${seed.workshop.id}`);
   const summary = page.getByRole("button", { name: /^3 sessions · / });
   await expect(summary).toBeVisible();
+  // The summary wraps at 1440px; an ellipsis once hid the span's end date.
+  expect(await summary.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 
   await capture(page, "workshop-schedule-property", { ready: summary, target: summary.locator("xpath=../..") });
 });

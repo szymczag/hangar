@@ -35,8 +35,12 @@ type Props = {
  * per session, in a panel `md:w-1/4` wide whose label gutter is a fixed 120px,
  * against `datetime-local` inputs the browser refuses to shrink. It now sits in
  * the work item body with the other widgets, and this is the summary that points
- * at it -- which is what every peer property does, a short truncatable value
- * with the real editing surface somewhere it fits.
+ * at it -- which is what every peer property does, a short value with the real
+ * editing surface somewhere it fits.
+ *
+ * The summary wraps rather than truncates: at 1440px the value column is too
+ * narrow for "3 sessions · Jan 16 – Jan 18", and an ellipsis hid the end date.
+ * The date span never breaks inside itself, so the line breaks after the "·".
  *
  * The SWR key is shared with the section, so this reads the same cache entry and
  * updates the moment a save revalidates it.
@@ -70,21 +74,24 @@ export function WorkshopScheduleProperty({ workspaceSlug, projectId, issueId, is
         })} – ${new Date(Math.max(...ends)).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone })}`
       : null;
 
-  const label = sessions.length
-    ? `${t("workshop_planner.schedule_property.sessions", { count: sessions.length })}${span ? ` · ${span}` : ""}`
-    : t("workshop_planner.schedule_property.not_scheduled");
-
   return (
     <SidebarPropertyListItem icon={CalendarOutline} label={t("workshop_planner.schedule_property.label")}>
       <button
         type="button"
-        title={label}
         onClick={() =>
           document.getElementById(WORKSHOP_SESSIONS_ANCHOR)?.scrollIntoView({ behavior: "smooth", block: "center" })
         }
-        className="w-full truncate px-2 text-left text-body-xs-regular text-secondary hover:text-primary"
+        className="w-full px-2 text-left text-body-xs-regular whitespace-normal text-secondary hover:text-primary"
       >
-        {label}
+        {sessions.length
+          ? t("workshop_planner.schedule_property.sessions", { count: sessions.length })
+          : t("workshop_planner.schedule_property.not_scheduled")}
+        {span ? (
+          <>
+            {" · "}
+            <span className="whitespace-nowrap">{span}</span>
+          </>
+        ) : null}
       </button>
     </SidebarPropertyListItem>
   );
