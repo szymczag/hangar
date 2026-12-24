@@ -11,6 +11,7 @@ import { IconButton } from "@makeplane/propel/components/icon-button";
 import { InputField } from "@makeplane/propel/components/input-field";
 import { ClockOutline, DeleteOutline, HourglassOutline, PinOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@plane/i18n";
+import { useIntlLocale } from "@/app/(all)/[workspaceSlug]/(projects)/capacity/shared/use-intl-locale";
 import { useMember } from "@/hooks/store/use-member";
 import { CalendarSyncBadges } from "./calendar-sync-badges";
 import { blockedSpan, type TEditableSession } from "./helper";
@@ -81,6 +82,7 @@ export function WorkshopSessionRow({
   onRemove,
 }: Props) {
   const { t } = useTranslation();
+  const locale = useIntlLocale();
   const { getUserDetails } = useMember();
   const span = blockedSpan(session, timezone);
   const trainerName = (trainerId: string) =>
@@ -198,12 +200,12 @@ export function WorkshopSessionRow({
           {span ? (
             <span>
               {t("workshop_planner.sessions.row.blocks", {
-                from: span.from.toLocaleString(undefined, {
+                from: span.from.toLocaleString(locale, {
                   dateStyle: "medium",
                   timeStyle: "short",
                   timeZone: timezone,
                 }),
-                until: span.until.toLocaleString(undefined, {
+                until: span.until.toLocaleString(locale, {
                   dateStyle: "medium",
                   timeStyle: "short",
                   timeZone: timezone,

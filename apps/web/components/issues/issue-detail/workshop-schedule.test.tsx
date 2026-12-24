@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TWorkshopSchedule } from "@/services/capacity.service";
 import { WorkshopScheduleProperty } from "./workshop-schedule";
 
-const state = vi.hoisted(() => ({ data: undefined as TWorkshopSchedule | null | undefined }));
+const state = vi.hoisted(() => ({ data: undefined as TWorkshopSchedule | null | undefined, locale: "en" }));
 
 vi.mock("swr", () => ({ default: () => ({ data: state.data }) }));
 vi.mock("@/services/capacity.service", () => ({
@@ -22,6 +22,7 @@ vi.mock("@plane/i18n", () => ({
   useTranslation: () => ({
     t: (key: string, params?: { count?: number }) =>
       key === "workshop_planner.schedule_property.sessions" ? `${params?.count} sessions` : key,
+    currentLocale: state.locale,
   }),
 }));
 vi.mock("@/app/(all)/[workspaceSlug]/(projects)/capacity/shared/viewer-timezone", () => ({
@@ -45,6 +46,7 @@ const renderProperty = () =>
 afterEach(() => {
   cleanup();
   state.data = undefined;
+  state.locale = "en";
 });
 
 describe("WorkshopScheduleProperty", () => {
@@ -78,5 +80,20 @@ describe("WorkshopScheduleProperty", () => {
     renderProperty();
 
     expect(screen.getByRole("button").textContent).toBe("workshop_planner.schedule_property.not_scheduled");
+  });
+});
+
+describe("WorkshopScheduleProperty dates", () => {
+  it("names the dates in the app language, not the browser's", () => {
+    state.locale = "pl";
+    state.data = {
+      sessions: [
+        session(0, "2027-01-16T09:00:00Z", "2027-01-16T13:00:00Z"),
+        session(1, "2027-01-18T09:00:00Z", "2027-01-18T13:00:00Z"),
+      ],
+    } as unknown as TWorkshopSchedule;
+    renderProperty();
+
+    expect(screen.getByText("16 sty – 18 sty").className).toMatch(/\bwhitespace-nowrap\b/);
   });
 });

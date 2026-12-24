@@ -9,6 +9,7 @@ import { CalendarOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@plane/i18n";
 import { SidebarPropertyListItem } from "@/components/common/layout/sidebar/property-list-item";
 import { useViewerTimezone } from "@/app/(all)/[workspaceSlug]/(projects)/capacity/shared/viewer-timezone";
+import { useIntlLocale } from "@/app/(all)/[workspaceSlug]/(projects)/capacity/shared/use-intl-locale";
 import { useIssueTypes } from "@/plane-web/hooks/use-issue-types";
 import { CapacityService, type TWorkshopSchedule } from "@/services/capacity.service";
 import {
@@ -50,6 +51,7 @@ export function WorkshopScheduleProperty({ workspaceSlug, projectId, issueId, is
   const { getTypeById } = useIssueTypes(workspaceSlug, projectId);
   const isWorkshop = getTypeById(issueTypeId)?.system_key === "workshop";
   const timeZone = useViewerTimezone();
+  const locale = useIntlLocale();
 
   const { data } = useSWR<TWorkshopSchedule | null>(
     isWorkshop ? workshopScheduleKey(workspaceSlug, projectId, issueId) : null,
@@ -67,11 +69,11 @@ export function WorkshopScheduleProperty({ workspaceSlug, projectId, issueId, is
 
   const span =
     starts.length > 0
-      ? `${new Date(Math.min(...starts)).toLocaleDateString(undefined, {
+      ? `${new Date(Math.min(...starts)).toLocaleDateString(locale, {
           day: "numeric",
           month: "short",
           timeZone,
-        })} – ${new Date(Math.max(...ends)).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone })}`
+        })} – ${new Date(Math.max(...ends)).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone })}`
       : null;
 
   return (
