@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.12-rc.1",
+  version: "0.9.12",
   highlights: [
     "Capacity dates follow the app language.",
     "Workshop dates follow the app language.",
