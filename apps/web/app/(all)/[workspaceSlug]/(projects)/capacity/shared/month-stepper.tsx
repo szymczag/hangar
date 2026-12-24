@@ -9,6 +9,7 @@ import { IconButton } from "@makeplane/propel/components/icon-button";
 import { ChevronLeftOutline, ChevronRightOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@plane/i18n";
 import { formatMonthYear, shiftMonth } from "./capacity-format.utils";
+import { useIntlLocale } from "./use-intl-locale";
 
 type Props = {
   monthStart: Date;
@@ -24,6 +25,7 @@ type Props = {
  */
 export function MonthStepper({ monthStart, onChange }: Props) {
   const { t } = useTranslation();
+  const locale = useIntlLocale();
   return (
     <div className="flex items-center gap-2">
       <IconButton
@@ -33,7 +35,7 @@ export function MonthStepper({ monthStart, onChange }: Props) {
         aria-label={t("workshop_planner.format.previous_month")}
         onClick={() => onChange((current) => shiftMonth(current, -1))}
       />
-      <div className="min-w-40 text-center text-body-xs-medium">{formatMonthYear(monthStart)}</div>
+      <div className="min-w-40 text-center text-body-xs-medium">{formatMonthYear(monthStart, locale)}</div>
       <IconButton
         variant="secondary"
         size="md"

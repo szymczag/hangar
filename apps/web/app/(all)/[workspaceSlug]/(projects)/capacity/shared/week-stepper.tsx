@@ -10,6 +10,7 @@ import { IconButton } from "@makeplane/propel/components/icon-button";
 import { ChevronLeftOutline, ChevronRightOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@plane/i18n";
 import { formatDayMonth, formatDayMonthYear, shiftWeek } from "./capacity-format.utils";
+import { useIntlLocale } from "./use-intl-locale";
 
 type Props = {
   weekStart: Date;
@@ -30,6 +31,7 @@ type Props = {
  */
 export function WeekStepper({ weekStart, weekEnd, onChange }: Props) {
   const { t } = useTranslation();
+  const locale = useIntlLocale();
   return (
     <div className="flex items-center gap-2">
       <IconButton
@@ -40,9 +42,10 @@ export function WeekStepper({ weekStart, weekEnd, onChange }: Props) {
         onClick={() => onChange((current) => shiftWeek(current, -1))}
       />
       <div className="min-w-44 text-center text-body-xs-medium">
-        {formatDayMonth(weekStart)} –{" "}
+        {formatDayMonth(weekStart, locale)} –{" "}
         {formatDayMonthYear(
-          new TZDate(weekEnd.getTime() - 1, weekEnd instanceof TZDate ? weekEnd.timeZone : undefined)
+          new TZDate(weekEnd.getTime() - 1, weekEnd instanceof TZDate ? weekEnd.timeZone : undefined),
+          locale
         )}
       </div>
       <IconButton

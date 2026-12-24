@@ -8,7 +8,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Page from "./page";
 
-const state = vi.hoisted(() => ({ data: {} as Record<string, unknown>, canPlan: true, featureEnabled: true }));
+const state = vi.hoisted(() => ({
+  data: {} as Record<string, unknown>,
+  canPlan: true,
+  featureEnabled: true,
+  locale: "en",
+}));
 vi.mock("swr", () => ({ default: () => ({ data: { results: [] }, mutate: async () => {} }), mutate: async () => {} }));
 vi.mock("swr/infinite", () => ({
   default: () => ({
@@ -28,7 +33,7 @@ vi.mock("@/hooks/store/user", () => ({
 // English strings, so the assertions read as the page does.
 vi.mock("@plane/i18n", async () => {
   const { englishT } = await import("../shared/english.testing");
-  return { useTranslation: () => ({ t: englishT }) };
+  return { useTranslation: () => ({ t: englishT, currentLocale: state.locale }) };
 });
 vi.mock("@plane/blocks/dialog", () => ({ ConfirmDialog: () => null }));
 vi.mock("../shared/use-capacity-data", () => ({ useCapacityData: () => state.data }));
@@ -77,6 +82,7 @@ const render = () =>
 beforeEach(() => {
   state.canPlan = true;
   state.featureEnabled = true;
+  state.locale = "en";
   state.data = {
     capacity,
     capacityLoading: false,
@@ -151,5 +157,31 @@ describe("planner availability states", () => {
     const html = render();
     expect(html).toContain("Loading");
     expect(html).not.toContain("No trainers to plan around");
+  });
+});
+
+describe("planner dates", () => {
+  it("name the day in the app language, not the browser's", () => {
+    // A working day long enough for the 4h default, so there is a slot to head.
+    state.data.capacity = {
+      ...capacity,
+      trainers: [
+        {
+          ...capacity.trainers[0],
+          intervals: [
+            {
+              start: new Date(2099, 8, 7, 8).toISOString(),
+              end: new Date(2099, 8, 7, 17).toISOString(),
+              kind: "working",
+            },
+          ],
+        },
+      ],
+    };
+    expect(render()).toContain("Monday, September 7");
+    state.locale = "pl";
+    const html = render();
+    expect(html).toContain("poniedziałek, 7 września");
+    expect(html).not.toContain("Monday, September 7");
   });
 });

@@ -15,6 +15,7 @@ import {
   intervalPosition,
   translatedIntervalLabel,
 } from "../shared/capacity-timeline.utils";
+import { useIntlLocale } from "../shared/use-intl-locale";
 
 /** Conflict kinds the server sends that have their own wording. */
 const CONFLICT_KINDS = new Set(["google_overlap", "outside_working_hours", "workshop_overlap"]);
@@ -32,6 +33,7 @@ export function TrainerDayTimeline({
   layers?: Set<TCapacityInterval["kind"]>;
 }) {
   const { t } = useTranslation();
+  const locale = useIntlLocale();
   const timeZone = useViewerTimezone();
   const free = availableRanges(trainer.intervals, dayStart, dayEnd);
   // Same trap as `parseWeekParam`: a trailing `undefined` is not read as a zone, it lands on
@@ -68,7 +70,7 @@ export function TrainerDayTimeline({
         {free.map((range) => {
           const position = intervalPosition(range, dayStart, dayEnd);
           if (!position) return null;
-          const label = t("workshop_planner.team.timeline.available", { range: formatRange(range, timeZone) });
+          const label = t("workshop_planner.team.timeline.available", { range: formatRange(range, locale, timeZone) });
           return (
             <span
               key={`available-${range.start}-${range.end}`}
@@ -97,8 +99,8 @@ export function TrainerDayTimeline({
                 <button
                   key={`${interval.kind}-${interval.start}-${interval.end}-${interval.work_item?.id ?? "anonymous"}`}
                   type="button"
-                  aria-label={`${label}, ${formatRange(interval, timeZone)}`}
-                  title={`${label} · ${formatRange(interval, timeZone)}`}
+                  aria-label={`${label}, ${formatRange(interval, locale, timeZone)}`}
+                  title={`${label} · ${formatRange(interval, locale, timeZone)}`}
                   className={`absolute top-6 bottom-2 z-20 min-w-1 rounded-sm ${className}`}
                   style={position}
                 />
@@ -132,7 +134,7 @@ export function TrainerDayTimeline({
       <p className="mt-2 text-11 whitespace-normal text-secondary">
         <span className="font-medium text-primary">{t("workshop_planner.team.ledger.available_label")}</span>{" "}
         {free.length
-          ? free.map((range) => formatRange(range, timeZone)).join(", ")
+          ? free.map((range) => formatRange(range, locale, timeZone)).join(", ")
           : t("workshop_planner.team.ledger.no_free_time")}
       </p>
     </div>

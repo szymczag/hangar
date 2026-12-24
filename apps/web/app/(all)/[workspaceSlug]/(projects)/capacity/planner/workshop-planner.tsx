@@ -62,6 +62,7 @@ import {
   type TStartWindow,
   type TWorkshopCandidate,
 } from "./workshop-planner.utils";
+import { useIntlLocale } from "../shared/use-intl-locale";
 
 const capacityService = new CapacityService();
 
@@ -128,6 +129,7 @@ export function WorkshopPlanner({
   onRetry?: () => void;
 }) {
   const { t } = useTranslation();
+  const locale = useIntlLocale();
   // Saved plans a page at a time; "Load more" asks for the next one.
   const {
     data: draftPages,
@@ -452,7 +454,7 @@ export function WorkshopPlanner({
         planNeedsSaving || !draftId || revision.current === null
           ? await persistDraft(
               t("workshop_planner.plan.held_default_title", {
-                start: dateTimeLabel(candidate.workshopStartsAt, undefined, timeZone),
+                start: dateTimeLabel(candidate.workshopStartsAt, locale, timeZone),
               })
             )
           : { id: draftId, revision: revision.current };
@@ -586,9 +588,9 @@ export function WorkshopPlanner({
   // The same two buttons repeat on every slot card, so each is named for its slot.
   const slotNames = (candidate: TWorkshopCandidate) => ({
     trainer: candidate.trainerName,
-    day: dayLabel(candidate.workshopStartsAt, undefined, timeZone),
-    start: timeLabel(candidate.workshopStartsAt, undefined, timeZone),
-    end: timeLabel(candidate.workshopEndsAt, undefined, timeZone),
+    day: dayLabel(candidate.workshopStartsAt, locale, timeZone),
+    start: timeLabel(candidate.workshopStartsAt, locale, timeZone),
+    end: timeLabel(candidate.workshopEndsAt, locale, timeZone),
   });
 
   return (
@@ -900,12 +902,12 @@ export function WorkshopPlanner({
                   </h3>
                   <p className="mt-1 text-body-xs-regular text-secondary">
                     {t("workshop_planner.plan.hold_window", {
-                      start: dateTimeLabel(hold.workshop_starts_at, undefined, timeZone),
-                      end: new Date(hold.workshop_ends_at).toLocaleTimeString(undefined, {
+                      start: dateTimeLabel(hold.workshop_starts_at, locale, timeZone),
+                      end: new Date(hold.workshop_ends_at).toLocaleTimeString(locale, {
                         timeStyle: "short",
                         timeZone,
                       }),
-                      expires: dateTimeLabel(hold.expires_at, undefined, timeZone),
+                      expires: dateTimeLabel(hold.expires_at, locale, timeZone),
                     })}
                   </p>
                   <p className="mt-1 text-11 text-placeholder">
@@ -987,7 +989,7 @@ export function WorkshopPlanner({
                 <p className="mb-4 rounded-lg border border-subtle bg-layer-2 px-4 py-3 text-11 text-secondary">
                   {t("workshop_planner.plan.searching", {
                     duration: formatMinutes(availability.requiredMinutes),
-                    from: dateTimeLabel(search.from.toISOString(), undefined, timeZone),
+                    from: dateTimeLabel(search.from.toISOString(), locale, timeZone),
                   })}
                 </p>
               ) : null}
@@ -999,8 +1001,8 @@ export function WorkshopPlanner({
                       <p className="text-primary">
                         {t("workshop_planner.plan.first_found", {
                           trainer: search.result.candidate.trainerName,
-                          start: dateTimeLabel(search.result.candidate.workshopStartsAt, undefined, timeZone),
-                          end: dateTimeLabel(search.result.candidate.workshopEndsAt, undefined, timeZone),
+                          start: dateTimeLabel(search.result.candidate.workshopStartsAt, locale, timeZone),
+                          end: dateTimeLabel(search.result.candidate.workshopEndsAt, locale, timeZone),
                         })}
                       </p>
                       <div className="mt-2">
@@ -1028,7 +1030,7 @@ export function WorkshopPlanner({
                     <div className="text-secondary">
                       <p>
                         {t("workshop_planner.plan.none_found", {
-                          date: dateTimeLabel(search.result.searchedUntil.toISOString(), undefined, timeZone),
+                          date: dateTimeLabel(search.result.searchedUntil.toISOString(), locale, timeZone),
                         })}
                       </p>
                       <p className="mt-1">{noWorkshopFitReason(search.result.availability, spec, formatMinutes, t)}</p>
@@ -1059,10 +1061,10 @@ export function WorkshopPlanner({
                   {candidateDays.map((group) => (
                     <section
                       key={group.day}
-                      aria-label={dayLabel(group.candidates[0].workshopStartsAt, undefined, timeZone)}
+                      aria-label={dayLabel(group.candidates[0].workshopStartsAt, locale, timeZone)}
                     >
                       <h4 className="mb-2 text-11 font-semibold tracking-[0.12em] text-placeholder uppercase">
-                        {dayLabel(group.candidates[0].workshopStartsAt, undefined, timeZone)}
+                        {dayLabel(group.candidates[0].workshopStartsAt, locale, timeZone)}
                       </h4>
                       <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
                         {group.candidates.map((candidate) => (
@@ -1082,8 +1084,8 @@ export function WorkshopPlanner({
                                     {t("workshop_planner.plan.card_workshop")}
                                   </span>
                                   <span className="text-primary">
-                                    {timeLabel(candidate.workshopStartsAt, undefined, timeZone)} –{" "}
-                                    {timeLabel(candidate.workshopEndsAt, undefined, timeZone)}
+                                    {timeLabel(candidate.workshopStartsAt, locale, timeZone)} –{" "}
+                                    {timeLabel(candidate.workshopEndsAt, locale, timeZone)}
                                   </span>
                                 </div>
                               </div>
@@ -1098,12 +1100,12 @@ export function WorkshopPlanner({
                               another day, which the heading above would otherwise
                               contradict. */}
                                     {sameLocalDay(candidate.blockedStartsAt, candidate.workshopStartsAt, timeZone)
-                                      ? timeLabel(candidate.blockedStartsAt, undefined, timeZone)
-                                      : dateTimeLabel(candidate.blockedStartsAt, undefined, timeZone)}{" "}
+                                      ? timeLabel(candidate.blockedStartsAt, locale, timeZone)
+                                      : dateTimeLabel(candidate.blockedStartsAt, locale, timeZone)}{" "}
                                     –{" "}
                                     {sameLocalDay(candidate.blockedEndsAt, candidate.workshopStartsAt, timeZone)
-                                      ? timeLabel(candidate.blockedEndsAt, undefined, timeZone)
-                                      : dateTimeLabel(candidate.blockedEndsAt, undefined, timeZone)}
+                                      ? timeLabel(candidate.blockedEndsAt, locale, timeZone)
+                                      : dateTimeLabel(candidate.blockedEndsAt, locale, timeZone)}
                                   </span>
                                 </div>
                               </div>

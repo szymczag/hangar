@@ -8,6 +8,7 @@ import { useTranslation } from "@plane/i18n";
 import type { TTrainerCapacity } from "@/services/capacity.service";
 import { availableRanges, dayBounds, intervalPosition } from "../shared/capacity-timeline.utils";
 import { DAY_KEYS, DAY_LABEL_KEYS, formatDayMonth } from "../shared/capacity-format.utils";
+import { useIntlLocale } from "../shared/use-intl-locale";
 
 type Props = {
   weekStart: Date;
@@ -34,6 +35,7 @@ type Props = {
  */
 export function DayTabs({ weekStart, trainers, selectedIndex, onSelect, showWeekends, onShowWeekends }: Props) {
   const { t } = useTranslation();
+  const locale = useIntlLocale();
   const visibleDays = DAY_KEYS.slice(0, showWeekends ? 7 : 5);
 
   return (
@@ -68,7 +70,7 @@ export function DayTabs({ weekStart, trainers, selectedIndex, onSelect, showWeek
             >
               <span className="flex items-baseline justify-between gap-2">
                 <span className="text-body-xs-medium text-primary">{t(DAY_LABEL_KEYS[index])}</span>
-                <span className="text-11 text-placeholder">{formatDayMonth(bounds.start)}</span>
+                <span className="text-11 text-placeholder">{formatDayMonth(bounds.start, locale)}</span>
               </span>
               <span className="mt-1 block text-11 text-secondary">
                 {t("workshop_planner.team.day_tabs.available", { count: availableCount })}

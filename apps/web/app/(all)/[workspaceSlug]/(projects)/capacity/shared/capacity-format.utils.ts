@@ -123,57 +123,65 @@ export function formatMinutes(value: number) {
   return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
 }
 
-// Built once, at module scope. Constructing an `Intl.DateTimeFormat` is
-// expensive, and `toLocaleString()` constructs one per call -- so a table that
-// formats a timestamp per row rebuilt the formatter on every row of every
-// render. Both options match what the bare `toLocale*` calls produced, so the
-// rendered text is unchanged.
-const DATE_TIME_FORMAT = new Intl.DateTimeFormat();
-const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "numeric", day: "numeric" });
-
-/** A timestamp in the viewer's own locale and zone, formatter reused. */
-export function formatDateTime(value: string | number | Date) {
-  return DATE_TIME_FORMAT.format(new Date(value));
-}
-
-/** A date in the viewer's own locale, formatter reused. */
-export function formatDate(value: string | number | Date) {
-  return DATE_FORMAT.format(new Date(value));
-}
-
-// Calendar labels for the steppers and day tabs, with the formatter built once
-// per time zone instead of on every render. A `TZDate` formats in its own zone
-// when asked through `toLocaleDateString`, and a shared `Intl.DateTimeFormat`
-// would not, so the zone is passed explicitly and the text stays the same.
+// Formatters are built once per locale and zone, not per call. Constructing an
+// `Intl.DateTimeFormat` is expensive, and `toLocaleString()` constructs one per
+// call -- so a table that formats a timestamp per row rebuilt the formatter on
+// every row of every render.
+//
+// The locale is the app language (see `useIntlLocale`), not the browser's, so
+// a person who picked Polish reads Polish dates whatever their browser says.
+// `undefined` falls back to the runtime default.
+//
+// A `TZDate` formats in its own zone when asked through `toLocaleDateString`,
+// and a shared `Intl.DateTimeFormat` would not, so the zone is passed
+// explicitly and is part of the cache key alongside the locale.
+const DATE_TIME: Intl.DateTimeFormatOptions = {};
+const DATE: Intl.DateTimeFormatOptions = { year: "numeric", month: "numeric", day: "numeric" };
 const DAY_MONTH: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
 const DAY_MONTH_YEAR: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
 const MONTH_YEAR: Intl.DateTimeFormatOptions = { month: "long", year: "numeric" };
-const zonedFormatters = new Map<string, Intl.DateTimeFormat>();
+const WEEKDAY_DAY_MONTH: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" };
+const formatters = new Map<string, Intl.DateTimeFormat>();
 
-function formatInZone(date: Date, name: string, options: Intl.DateTimeFormatOptions) {
+function formatWith(date: Date, name: string, options: Intl.DateTimeFormatOptions, locale: string | undefined) {
   const timeZone = date instanceof TZDate ? date.timeZone : undefined;
-  const key = `${name}|${timeZone ?? ""}`;
-  let formatter = zonedFormatters.get(key);
+  const key = `${name}|${locale ?? ""}|${timeZone ?? ""}`;
+  let formatter = formatters.get(key);
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat(undefined, { ...options, timeZone });
-    zonedFormatters.set(key, formatter);
+    formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone });
+    formatters.set(key, formatter);
   }
   return formatter.format(date);
 }
 
+/** A timestamp in the app language and the viewer's zone, formatter reused. */
+export function formatDateTime(value: string | number | Date, locale: string | undefined) {
+  return formatWith(new Date(value), "date-time", DATE_TIME, locale);
+}
+
+/** A date in the app language, formatter reused. */
+export function formatDate(value: string | number | Date, locale: string | undefined) {
+  return formatWith(new Date(value), "date", DATE, locale);
+}
+
 /** "22 Dec": the day and short month, in the date's own zone. */
-export function formatDayMonth(date: Date) {
-  return formatInZone(date, "day-month", DAY_MONTH);
+export function formatDayMonth(date: Date, locale: string | undefined) {
+  return formatWith(date, "day-month", DAY_MONTH, locale);
 }
 
 /** "22 Dec 2026": the day, short month and year, in the date's own zone. */
-export function formatDayMonthYear(date: Date) {
-  return formatInZone(date, "day-month-year", DAY_MONTH_YEAR);
+export function formatDayMonthYear(date: Date, locale: string | undefined) {
+  return formatWith(date, "day-month-year", DAY_MONTH_YEAR, locale);
 }
 
 /** "December 2026": the month and year, in the date's own zone. */
-export function formatMonthYear(date: Date) {
-  return formatInZone(date, "month-year", MONTH_YEAR);
+export function formatMonthYear(date: Date, locale: string | undefined) {
+  return formatWith(date, "month-year", MONTH_YEAR, locale);
+}
+
+/** "Tuesday, 22 December": the weekday, day and month, in the date's own zone. */
+export function formatWeekdayDayMonth(date: Date, locale: string | undefined) {
+  return formatWith(date, "weekday-day-month", WEEKDAY_DAY_MONTH, locale);
 }
 
 /** Hours to one decimal, for a report where minutes are noise. */

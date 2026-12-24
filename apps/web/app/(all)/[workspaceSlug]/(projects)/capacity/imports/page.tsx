@@ -31,6 +31,7 @@ import {
   parseMonthParam,
   shiftMonth,
 } from "../shared/capacity-format.utils";
+import { useIntlLocale } from "../shared/use-intl-locale";
 import { MonthStepper } from "../shared/month-stepper";
 import { useViewerTimezone } from "../shared/viewer-timezone";
 
@@ -56,6 +57,7 @@ function TrainingImportRow({
   onToggle: () => void;
 }) {
   const { t } = useTranslation();
+  const locale = useIntlLocale();
   return (
     <tr className="border-t border-subtle">
       <td className="px-3 py-3">
@@ -87,7 +89,7 @@ function TrainingImportRow({
           </span>
         ))}
       </td>
-      <td className="px-3 py-3">{formatDateTime(row.starts_at)}</td>
+      <td className="px-3 py-3">{formatDateTime(row.starts_at, locale)}</td>
       <td className="px-3 py-3">{Math.round((row.minutes / 60) * 10) / 10}h</td>
       <td className="px-3 py-3">
         {row.status === "confirmed"

@@ -7,6 +7,7 @@
 import { useTranslation } from "@plane/i18n";
 import type { TTrainingReportRow } from "@/services/capacity.service";
 import { formatDateTime, formatHours } from "../shared/capacity-format.utils";
+import { useIntlLocale } from "../shared/use-intl-locale";
 import { rowTotal } from "./report-totals.utils";
 
 /**
@@ -20,6 +21,7 @@ import { rowTotal } from "./report-totals.utils";
 
 export function ReportTotals({ rows, dataAsOf }: { rows: TTrainingReportRow[]; dataAsOf: string | null | undefined }) {
   const { t } = useTranslation();
+  const locale = useIntlLocale();
   const excluded = rows.filter((row) => !row.counts_towards_totals).length;
   const counted = rows.length - excluded;
 
@@ -35,7 +37,7 @@ export function ReportTotals({ rows, dataAsOf }: { rows: TTrainingReportRow[]; d
       </span>
       {dataAsOf && (
         <span className="text-body-xs-regular text-secondary">
-          {t("workshop_planner.reports.totals.data_as_of", { date: formatDateTime(dataAsOf) })}
+          {t("workshop_planner.reports.totals.data_as_of", { date: formatDateTime(dataAsOf, locale) })}
         </span>
       )}
       {excluded > 0 && (
