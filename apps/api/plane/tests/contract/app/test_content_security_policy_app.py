@@ -6,6 +6,7 @@
 frontends' violation reports."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
 from django.core.cache import cache
@@ -25,6 +26,19 @@ def _clear_cache():
     cache.clear()
     yield
     cache.clear()
+
+
+# The middle of a clock minute. The report cap counts per clock minute, so a
+# burst that happened to straddle a minute boundary on the real clock landed in
+# two buckets and logged more than one minute's worth.
+PINNED_NOW = 1_800_000_030.0
+
+
+@pytest.fixture
+def pinned_clock(monkeypatch):
+    now = {"value": PINNED_NOW}
+    monkeypatch.setattr(views, "time", SimpleNamespace(time=lambda: now["value"]))
+    return now
 
 
 @pytest.mark.contract
@@ -123,11 +137,27 @@ class TestCspReportEndpoint:
         assert response.status_code == 204
         assert [r for r in caplog.records if r.name == "plane.security.csp"]
 
-    def test_logging_is_rate_limited_per_client(self, caplog):
+    def test_logging_is_rate_limited_per_client(self, caplog, pinned_clock):
         client = APIClient()
         with caplog.at_level("WARNING", logger="plane.security.csp"):
             for _ in range(40):
                 client.post(REPORT_URL, report(), content_type="application/csp-report")
 
         logged = [r for r in caplog.records if r.name == "plane.security.csp"]
-        assert len(logged) == 30
+        assert len(logged) == views.CSP_REPORT_PER_MINUTE == 30
+
+    def test_the_budget_is_counted_per_clock_minute(self, caplog, pinned_clock):
+        client = APIClient()
+
+        def logged_after(count):
+            with caplog.at_level("WARNING", logger="plane.security.csp"):
+                for _ in range(count):
+                    client.post(REPORT_URL, report(), content_type="application/csp-report")
+            return len([r for r in caplog.records if r.name == "plane.security.csp"])
+
+        # The last second of the minute still shares its budget.
+        pinned_clock["value"] = PINNED_NOW + 29
+        assert logged_after(35) == 30
+        # The next minute starts a new one.
+        pinned_clock["value"] = PINNED_NOW + 30
+        assert logged_after(1) == 31
