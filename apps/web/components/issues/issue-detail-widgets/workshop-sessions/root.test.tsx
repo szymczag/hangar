@@ -12,6 +12,7 @@ import { WorkshopSessionsCollapsible } from "./root";
 
 const state = vi.hoisted(() => ({
   data: undefined as TWorkshopSchedule | null | undefined,
+  locale: "en",
   mutate: vi.fn(),
   toast: vi.fn(),
   service: {
@@ -37,6 +38,7 @@ vi.mock("@plane/blocks/toast", () => ({ setToast: state.toast }));
 vi.mock("@plane/i18n", () => ({
   useTranslation: () => ({
     t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key),
+    currentLocale: state.locale,
   }),
 }));
 vi.mock("@/app/(all)/[workspaceSlug]/(projects)/capacity/shared/viewer-timezone", () => ({
@@ -119,6 +121,7 @@ beforeEach(() => {
   state.data = schedule("2026-03-10T08:00:00Z", "2026-03-10T12:00:00Z");
   state.mutate.mockReset().mockResolvedValue(undefined);
   state.toast.mockReset();
+  state.locale = "en";
   for (const fn of Object.values(state.service)) fn.mockReset();
 });
 
@@ -232,5 +235,15 @@ describe("workshop sessions widget", () => {
     expect(screen.getByText("workshop_planner.sessions.empty_read_only")).toBeTruthy();
     expect(screen.queryByText("workshop_planner.sessions.empty")).toBeNull();
     expect(screen.queryByText("workshop_planner.sessions.open_planner")).toBeNull();
+  });
+});
+
+describe("workshop sessions widget dates", () => {
+  it("formats the blocked span in the app language, not the browser's", () => {
+    state.locale = "pl";
+    render(widget());
+    expect(screen.getByText(/workshop_planner\.sessions\.row\.blocks /).textContent).toContain(
+      '"from":"10 mar 2026, 09:00"'
+    );
   });
 });
