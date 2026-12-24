@@ -135,14 +135,14 @@ On Swarm, use `./swarm.sh` in place of `./setup.sh` in steps 1, 3 and 5.
 
 Use the `v0.9.11` all-in-one image, which the `stable` tag now also points to,
 or on Kubernetes run `helm upgrade` with `--version 0.9.11`; the values need no
-change, and the workers need
-not be stopped first. Upgrading from a release older than `0.9.10`, including
-`0.9.10-rc.1`, also brings what the [`0.9.10` notes](hangar-v0.9.10.md) and
-the releases before it describe; read them first. In particular, `0.9.10`
-adds the `ext.0040` and `ext.0041` migrations, requires an active-trainer
-assignee on every Workshop, withdraws the future calendar invitations of
-archived and deleted Workshops and describes the direct upgrade from `0.1.0`,
-with `HANGAR_ROTATE_SECRET_KEY=1` when `SECRET_KEY` is a template value.
+change, and the workers need not be stopped first. Upgrading from a release
+older than `0.9.10`, including `0.9.10-rc.1`, also brings what the [`0.9.10`
+notes](hangar-v0.9.10.md) and the releases before it describe; read them first.
+In particular, `0.9.10` adds the `ext.0040` and `ext.0041` migrations, requires
+an active-trainer assignee on every Workshop, withdraws the future calendar
+invitations of archived and deleted Workshops and describes the direct upgrade
+from `0.1.0`, with `HANGAR_ROTATE_SECRET_KEY=1` when `SECRET_KEY` is a template
+value.
 
 Product version is `v0.9.11`, Git tag `hangar-v0.9.11`, Helm chart version
 `0.9.11`, and OCI chart `ghcr.io/szymczag/charts/hangar:0.9.11`.
@@ -151,23 +151,23 @@ Product version is `v0.9.11`, Git tag `hangar-v0.9.11`, Helm chart version
 
 **Tested on the release candidate.** `0.9.11-rc.1`, which has this release's
 code, passed the stack test on Compose, upgraded from `0.9.10` with the
-installer after `update-script`, which installed a script byte-identical to
-the verified release asset. The release assets matched `SHA256SUMS`, Cosign
-verified the signature against the tag workflow, and the six pulled images
-matched the published digests. `plane.env` changed only in `APP_RELEASE`. The
-migrator printed "No migrations to apply.", `migrate --check` passed and
+installer after `update-script`, which installed a script byte-identical to the
+verified release asset. The release assets matched `SHA256SUMS`, Cosign verified
+the signature against the tag workflow, and the six pulled images matched the
+published digests. `plane.env` changed only in `APP_RELEASE`. The migrator
+printed "No migrations to apply.", `migrate --check` passed and
 `makemigrations --check` reported no changes. The build identity dialog read
-"v0.9.11-rc.1 · Built on Plane 1.5.3 (940e27cb)". The `live` and `space`
-images carried only axios 1.21.0 and domutils 4.1.0. The Workshop checks
-passed: the type change to Workshop with its checklist, app and v1 creation,
-the guest intake submission and the trainer rules three times, and a sample of
-the other Workshop and regression scenarios once. The database logged no
-`ERROR` line and no deadlock, amcheck passed on every btree index, the API
-answered no 5xx, and no service logged a traceback. Not tested in this pass:
-the other Workshop scenarios more than once, the UI checks, live collaboration
-and the earlier releases' regression scenarios, real Google Calendar
-writeback, Swarm, Helm (covered only by the preflight Helm end-to-end test),
-the all-in-one image and a restore of the backup.
+"v0.9.11-rc.1 · Built on Plane 1.5.3 (940e27cb)". The `live` and `space` images
+carried only axios 1.21.0 and domutils 4.1.0. The Workshop checks passed: the
+type change to Workshop with its checklist, app and v1 creation, the guest
+intake submission and the trainer rules three times, and a sample of the other
+Workshop and regression scenarios once. The database logged no `ERROR` line and
+no deadlock, amcheck passed on every btree index, the API answered no 5xx, and
+the API, the workers and live logged no traceback. Not tested in this pass: the
+other Workshop scenarios more than once, the UI checks, live collaboration and
+the earlier releases' regression scenarios, real Google Calendar writeback,
+Swarm, Helm (covered only by the preflight Helm end-to-end test), the all-in-one
+image and a restore of the backup.
 
 The known behaviour of the Workshop Planner that the `0.9.10`
 [release notes](hangar-v0.9.10.md#known-limitations-and-rollback) list still

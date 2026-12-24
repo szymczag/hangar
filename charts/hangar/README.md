@@ -59,15 +59,15 @@ any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 Use `0.9.11`. Compared with `0.9.10`, it adds no migration and no background
 task, and its templates, schema, values and Secrets are those of `0.9.10`, so
 upgrade to it from `0.9.10` or `0.9.11-rc.1` with `helm upgrade` and
-`--version 0.9.11` without stopping the workers and without changing the
-values; only the images and the version change. Compared with `0.9.11-rc.1`,
-only the release notes and the in-app release notes change. It raises axios, domutils, sanitize-html and postcss-selector-parser
-past advisories that do not affect Hangar, and records Plane 1.5.3 as the
-upstream base, which brings no code change. The
-[release notes](../../docs/releases/hangar-v0.9.11.md) give the reasons.
-`0.9.10` is the previous stable release and the supported rollback target;
-rolling back from `0.9.11` to it needs no schema change, no queue drain and no
-change to the values: run `helm upgrade` with `--version 0.9.10`.
+`--version 0.9.11` without stopping the workers and without changing the values;
+only the images and the version change. Compared with `0.9.11-rc.1`, only the
+release notes and the in-app release notes change. It raises axios, domutils,
+sanitize-html and postcss-selector-parser past advisories that do not affect
+Hangar, and records Plane 1.5.3 as the upstream base, which brings no code
+change. The [release notes](../../docs/releases/hangar-v0.9.11.md) give the
+reasons. `0.9.10` is the previous stable release and the supported rollback
+target; rolling back from `0.9.11` to it needs no schema change, no queue drain
+and no change to the values: run `helm upgrade` with `--version 0.9.10`.
 `0.9.11-rc.1` is not a rollback target.
 
 `0.9.10` compared with `0.9.9` adds two migrations,

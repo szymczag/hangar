@@ -54,12 +54,13 @@ Start with the [evaluation installation tutorial](evaluation-install.md) to
 exercise the released chart. Use the [production installation guide](production-install.md)
 only to review and help qualify the production profile.
 
-The tutorial installs stable `0.9.11`; the [chart README](../../charts/hangar/README.md)
-names the same versions and rollback targets. Each guide renders the chart with
-`helm template` before installing it and passes the target cluster's version with
-`--kube-version`: without a cluster connection Helm checks the chart's
-`kubeVersion` range (`>=1.30.0-0 <1.37.0-0`) against its own default, and Helm
-4.3 defaults to Kubernetes 1.37, which is outside that range.
+The tutorial installs stable `0.9.11`; the [chart
+README](../../charts/hangar/README.md) names the same versions and rollback
+targets. Each guide renders the chart with `helm template` before installing it
+and passes the target cluster's version with `--kube-version`: without a cluster
+connection Helm checks the chart's `kubeVersion` range (`>=1.30.0-0 <1.37.0-0`)
+against its own default, and Helm 4.3 defaults to Kubernetes 1.37, which is
+outside that range.
 
 ## Compatibility
 
@@ -665,33 +666,33 @@ queue drain and no change to the values either, because `0.9.5` adds and
 changes no background task and its chart's templates, schema and values are
 those of `0.9.4`. Run `helm upgrade` with `--version 0.9.4`. An all-in-one
 installation that follows the `stable` tag has to name `v0.9.4` to roll back
-that far, because `stable` points to `0.9.11`. That rollback brings back the `0.9.4` page editor after a
-limit close: one automatic save attempt that the API refuses before the limit
-banner shows, and a reconnect after such a close, when the tab regains focus or
-the network comes back, that repeats the close and another refused attempt, hiding
-the banner for about ten seconds each time; and no notice that saving works again after Ctrl+S has saved
-the reduced page. It also brings back the build-time Vite and semver releases
-of `0.9.4`, which do not affect a running deployment.
-Rolling back further, to `0.9.3`, needs no schema change, no worker stop and no
-queue drain either, because `0.9.4` adds and changes no background task. An
-all-in-one installation that follows the `stable` tag has to name `v0.9.3` to
-roll back that far, because `stable` points to `0.9.11`. The
-images change, and the chart drops `application.unboundImageSweep` and
-`application.issueExportRateLimit`. If your values set
-`application.unboundImageSweep` or `application.issueExportRateLimit`, remove
-them first, because the `0.9.3` chart's schema refuses keys it does not know;
-then run `helm upgrade` with `--version 0.9.3`. The API ConfigMap then loses both keys, the API, Live,
-worker and scheduler Pods restart, and the sweep runs in `dry-run` with exports
-limited to 10 an hour per user again, whatever you had set. The rollback also
-brings back JSON request bodies, form and multipart JSON values, filters,
-import configurations, provider responses, ID tokens and security-key
-responses decoded without a nesting limit, so deeply nested JSON can again
-crash an API worker process; JSON parse errors that quote the decoder's
-message; rate settings with any count; page saves without a nesting limit;
-and the web app's fallback save that re-sends a page the live server closed as
-too large, about once a second, with no size limit banner, and that sends
-refused saves from the browser of a user who cannot edit the page whenever the
-live connection drops.
+that far, because `stable` points to `0.9.11`. That rollback brings back the
+`0.9.4` page editor after a limit close: one automatic save attempt that the API
+refuses before the limit banner shows, and a reconnect after such a close, when
+the tab regains focus or the network comes back, that repeats the close and
+another refused attempt, hiding the banner for about ten seconds each time; and
+no notice that saving works again after Ctrl+S has saved the reduced page. It
+also brings back the build-time Vite and semver releases of `0.9.4`, which do
+not affect a running deployment. Rolling back further, to `0.9.3`, needs no
+schema change, no worker stop and no queue drain either, because `0.9.4` adds
+and changes no background task. An all-in-one installation that follows the
+`stable` tag has to name `v0.9.3` to roll back that far, because `stable` points
+to `0.9.11`. The images change, and the chart drops
+`application.unboundImageSweep` and `application.issueExportRateLimit`. If your
+values set `application.unboundImageSweep` or
+`application.issueExportRateLimit`, remove them first, because the `0.9.3`
+chart's schema refuses keys it does not know; then run `helm upgrade` with
+`--version 0.9.3`. The API ConfigMap then loses both keys, the API, Live, worker
+and scheduler Pods restart, and the sweep runs in `dry-run` with exports limited
+to 10 an hour per user again, whatever you had set. The rollback also brings
+back JSON request bodies, form and multipart JSON values, filters, import
+configurations, provider responses, ID tokens and security-key responses decoded
+without a nesting limit, so deeply nested JSON can again crash an API worker
+process; JSON parse errors that quote the decoder's message; rate settings with
+any count; page saves without a nesting limit; and the web app's fallback save
+that re-sends a page the live server closed as too large, about once a second,
+with no size limit banner, and that sends refused saves from the browser of a
+user who cannot edit the page whenever the live connection drops.
 Rolling back further, to `0.9.2`, needs no schema change either. Every chart
 before `0.9.4-rc.1` refuses the two new values, so if your values set them,
 remove them first for this and every older target. An all-in-one
@@ -804,12 +805,12 @@ does not apply there. Images bound on `0.8.0` or `0.8.0-rc.1` stay bound.
 Rolling back further, to `0.6.0`, needs no schema change or values change
 either, and only the images change. An all-in-one installation that follows
 the `stable` tag has to name `v0.6.0` to roll back that far, because `stable`
-points to `0.9.11`. Rolling back to `0.6.0` also brings back the editor's toolbar,
-menus, popovers, tables, image controls, code block and callout colour picker
-on the `v1.4` components, editor links with any scheme that parses, the inline
-handler attributes written on link hover, the error on Escape in the emoji
-suggestions, the 400 when a new comment takes a pasted image, the looser rules
-for binding images to comments, the PDF export that takes its request's
+points to `0.9.11`. Rolling back to `0.6.0` also brings back the editor's
+toolbar, menus, popovers, tables, image controls, code block and callout colour
+picker on the `v1.4` components, editor links with any scheme that parses, the
+inline handler attributes written on link hover, the error on Escape in the
+emoji suggestions, the 400 when a new comment takes a pasted image, the looser
+rules for binding images to comments, the PDF export that takes its request's
 workspace slug and ids
 unchecked and prints emoji as broken characters, callout emoji as code points
 and mentions as `@user_mention`, leaves out emoji typed in the editor and
@@ -823,8 +824,8 @@ back.
 Rolling back further, to `0.5.0`, needs no schema change or values change
 either, and only the images change. An all-in-one installation that follows
 the `stable` tag has to name `v0.5.0` to roll back that far, because `stable`
-points to `0.9.11`. Rolling back to `0.5.0` also brings back the visual test seed
-command that runs without an opt-in, the callout logo that the editor's
+points to `0.9.11`. Rolling back to `0.5.0` also brings back the visual test
+seed command that runs without an opt-in, the callout logo that the editor's
 Markdown serializer writes unchecked, the active cycles upsell page, the old
 callout logo picker, profile activity rows that do not say what a worklog entry
 did, and the web app's profile, notifications, home page and Hangar's own
@@ -1117,12 +1118,12 @@ release notes and the in-app release notes.
 Release 0.9.11 adds no migration and no background task compared with
 0.9.10. Its chart's templates, schema, values and Secrets are those of 0.9.10,
 so upgrade from 0.9.10 with `helm upgrade` and `--version 0.9.11` without
-stopping the workers and without changing the values. The ConfigMaps stay the same. Only the
-images and the version change, and every image digest changes because every
-release rebuilds all its images. The `web`, `space`, `admin` and `live`
-images carry axios 1.21.0, domutils 4.1.0 and sanitize-html 2.18.2, raised
-past advisories that do not affect Hangar, which also clears the image scan
-findings for axios 1.20.0 and domutils 4.0.2 in the `0.9.10` `live` and
+stopping the workers and without changing the values. The ConfigMaps stay the
+same. Only the images and the version change, and every image digest changes
+because every release rebuilds all its images. The `web`, `space`, `admin` and
+`live` images carry axios 1.21.0, domutils 4.1.0 and sanitize-html 2.18.2,
+raised past advisories that do not affect Hangar, which also clears the image
+scan findings for axios 1.20.0 and domutils 4.0.2 in the `0.9.10` `live` and
 `space` images; the `web` image's build identity
 dialog names Plane 1.5.3 (`940e27cb`), the new upstream base, which brings no
 code change. The `api` and `proxy` code is unchanged. The
