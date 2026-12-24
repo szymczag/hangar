@@ -488,6 +488,23 @@ class TestRunnerAudit:
 
 
 class TestCspReportCap:
+    @pytest.fixture(autouse=True)
+    def _pinned_clock(self, monkeypatch):
+        # The cap counts per clock minute. Pinned mid-minute, so a run that
+        # straddles a minute boundary on the real clock cannot split the
+        # reports across two budgets.
+        # The budgets live in the cache, so each test starts from empty ones.
+        from types import SimpleNamespace
+
+        from django.core.cache import cache
+
+        from plane.web import views
+
+        monkeypatch.setattr(views, "time", SimpleNamespace(time=lambda: 1_800_000_030.0))
+        cache.clear()
+        yield
+        cache.clear()
+
     def test_the_cap_is_per_client_not_per_proxy(self, caplog):
         from plane.web import views
 
