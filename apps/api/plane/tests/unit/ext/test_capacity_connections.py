@@ -75,4 +75,5 @@ def test_a_google_call_inside_a_transaction_keeps_its_connection(monkeypatch):
         _open()
         google_module._request("GET", "https://www.googleapis.com/x", origin=google_module.GOOGLE_API_ORIGIN)
 
-        assert connection.connection is not None
+        # Closing it would leave connection.connection set and fail only here.
+        _open()
