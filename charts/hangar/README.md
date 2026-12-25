@@ -542,6 +542,15 @@ values file. Changing either restarts the Pods that carry the ConfigMap
 checksum. See the
 [configuration reference](../../docs/kubernetes/configuration.md#unbound-image-sweep-and-work-item-export-rate).
 
+## Evaluation PostgreSQL options
+
+`evaluation-postgresql.args` starts the evaluation PostgreSQL with
+`log_min_error_statement=panic`, `log_error_verbosity=terse` and, in charts after
+`0.9.12`, `jit=off`. Keep all three when overriding the list. An external
+database needs the same settings; see
+[Database error logging](../../docs/kubernetes/README.md#database-error-logging) and
+[PostgreSQL JIT compilation](../../docs/kubernetes/README.md#postgresql-jit-compilation).
+
 ## Prerequisites
 
 - Kubernetes 1.30 through 1.36, including 1.36.2;

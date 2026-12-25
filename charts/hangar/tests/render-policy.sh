@@ -194,6 +194,7 @@ assert_absent 'Source: hangar/charts/evaluation' "$production_render" "productio
 assert_present 'Source: hangar/charts/evaluation-postgresql' "$evaluation_render" "evaluation PostgreSQL did not render"
 assert_present '^[[:space:]]+- log_min_error_statement=panic$' "$evaluation_render" "evaluation PostgreSQL must not log the text of failed statements"
 assert_present '^[[:space:]]+- log_error_verbosity=terse$' "$evaluation_render" "evaluation PostgreSQL must not log row detail for failed statements"
+assert_present '^[[:space:]]+- jit=off$' "$evaluation_render" "evaluation PostgreSQL must not compile queries just in time"
 assert_present 'Source: hangar/charts/evaluation-rabbitmq' "$evaluation_render" "evaluation RabbitMQ did not render"
 assert_present '^[[:space:]]+deprecated_features\.permit\.transient_nonexcl_queues = true$' "$evaluation_render" "evaluation RabbitMQ must permit the queue type required by Celery"
 assert_present 'Source: hangar/charts/evaluation-valkey' "$evaluation_render" "evaluation Valkey did not render"
