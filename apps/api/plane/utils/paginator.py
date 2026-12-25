@@ -113,6 +113,7 @@ class OffsetPaginator:
         max_offset=None,
         on_results=None,
         total_count_queryset=None,
+        ids_first=False,
     ):
         # Key tuple and remove `-` if descending order by
         self.key = (
@@ -127,6 +128,10 @@ class OffsetPaginator:
         self.max_offset = max_offset
         self.on_results = on_results
         self.total_count_queryset = total_count_queryset
+        # Fork (see FORK.md): on a DISTINCT queryset, find the page by id and compute
+        # the annotations for those rows only. The ordering must give each row one
+        # value: a joined column would enter the DISTINCT and repeat rows.
+        self.ids_first = ids_first
 
     def get_result(self, limit=1000, cursor=None):
         # offset is page #
@@ -143,6 +148,8 @@ class OffsetPaginator:
             queryset = queryset.order_by(
                 (F(*self.key).desc(nulls_last=True) if self.desc else F(*self.key).asc(nulls_last=True)),
                 "-created_at",
+                # Two queries must agree on the order of equal rows
+                *(("id",) if self.ids_first else ()),
             )
         # The current page
         page = cursor.offset
@@ -163,17 +170,25 @@ class OffsetPaginator:
         if cursor.value != limit and cursor.is_prev:
             results = results[-(limit + 1) :]
 
-        total_count = self.total_count_queryset.count() if self.total_count_queryset else queryset.count()
+        # Count ids: testing the queryset for truth would load every row, and DISTINCT would compare every column
+        total_count = (
+            (self.total_count_queryset if self.total_count_queryset is not None else queryset).values("id").count()
+        )
+
+        if self.ids_first:
+            page_ids = list(page_results.values_list("id", flat=True))
+            has_next_page = len(page_ids) > limit
+            results = queryset.filter(id__in=page_ids[:limit])
+        else:
+            has_next_page = page_results.count() > limit
+            results = results[:limit]
 
         # Check if there are more results available after the current page
 
         # Adjust cursors based on the results for pagination
-        next_cursor = Cursor(limit, page + 1, False, page_results.count() > limit)
+        next_cursor = Cursor(limit, page + 1, False, has_next_page)
         # If the page is greater than 0, then set the previous cursor
         prev_cursor = Cursor(limit, page - 1, True, page > 0)
-
-        # Process the results
-        results = results[:limit]
 
         # Process the results
         if self.on_results:
