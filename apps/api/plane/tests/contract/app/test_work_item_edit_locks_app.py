@@ -488,6 +488,8 @@ def _run(send, results, name):
 
 def _waits_for_a_lock():
     with connection.cursor() as cursor:
+        # Inside a transaction PostgreSQL keeps answering from its first read of the view.
+        cursor.execute("SELECT pg_stat_clear_snapshot()")
         cursor.execute(
             "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
         )
