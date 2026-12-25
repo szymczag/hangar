@@ -47,8 +47,13 @@ PAGE = (
 def _handle_blocks(caddyfile: str) -> dict:
     """Each handle/handle_path matcher with the body of its block."""
     blocks = {}
-    for match in re.finditer(r"^\s*(handle(?:_path)?)\s+(\S+)\s*\{(.*?)^\s*\}", caddyfile, re.DOTALL | re.MULTILINE):
-        blocks[match.group(2)] = match.group(3)
+    for match in re.finditer(r"^\s*handle(?:_path)?\s+(\S+)\s*\{$", caddyfile, re.MULTILINE):
+        # Up to the brace that closes the block; nested blocks stay in it.
+        depth, end = 1, match.end()
+        while depth:
+            depth += {"{": 1, "}": -1}.get(caddyfile[end], 0)
+            end += 1
+        blocks[match.group(1)] = caddyfile[match.end() : end - 1]
     return blocks
 
 
@@ -106,6 +111,33 @@ class CaddyfileTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertFalse(caddy_matches(path))
                 self.assertFalse(location.match(path))
+
+    def test_hashed_assets_are_compressed_immutable_or_missing(self):
+        # FORK.md row 303, as in the images' nginx.conf: no fallback to
+        # index.html, and the cache header only on a file that exists.
+        for matcher, snippet, root, asset in (
+            ("/assets/*.*", "web.caddy", "/app/web", r"@asset file$"),
+            # `file` alone would also match the directory itself.
+            ("/god-mode/assets/*", "admin.caddy", "/app/admin/assets", r"@asset \{\s*file\s*path \*\.\*\s*\}$"),
+        ):
+            with self.subTest(matcher=matcher):
+                body = self.blocks[matcher]
+                self.assertIn(f"import /app/proxy/security-headers/{snippet}", body)
+                self.assertRegex(body, rf"(?m)^\s*root \* {root}$")
+                self.assertRegex(body, rf"(?m)^\s*{asset}")
+                self.assertIn('header @asset Cache-Control "public, max-age=31536000, immutable"', body)
+                self.assertRegex(body, r"file_server \{\s*precompressed gzip\s*\}")
+                self.assertNotIn("try_files", body)
+                self.assertNotIn("index.html", body)
+
+    def test_pages_are_revalidated(self):
+        # Caddy sends index.html with a Last-Modified, from which a browser may
+        # otherwise reuse a page that names a previous build's files.
+        for matcher in ("/*", "/god-mode*", "@web_reset_page"):
+            with self.subTest(matcher=matcher):
+                body = self.blocks[matcher]
+                self.assertIn('header Cache-Control "no-cache"', body)
+                self.assertNotIn("precompressed", body)
 
     def test_proxied_services_keep_their_own_headers(self):
         # space sends its own nonce-based policy; the API and live are not pages.

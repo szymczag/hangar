@@ -68,7 +68,12 @@ have required `'wasm-unsafe-eval'`.
   nginx image renders the file into `/tmp/nginx-conf.d/` (the only writable path
   on a read-only root filesystem). `nginx.conf` includes it in every block that
   sets headers, because nginx does not inherit `add_header` into a block that
-  has its own. web's build also writes
+  has its own; the block for hashed build files (`/assets/`,
+  `/god-mode/assets/`) is one of them. `location /` sends `no-cache` through
+  `expires` instead, so it keeps the inherited headers. The images hold `.gz`
+  copies of files in `assets/` only: `index.html` is rewritten when it is served
+  (the Trusted Types mode), so it must never come from a precompressed copy.
+  web's build also writes
   `build/csp/reset-page-headers.conf.template`, the same headers with
   `Referrer-Policy: strict-origin`
   (`hangar-csp-nginx --referrer-policy strict-origin`), which web's
@@ -87,7 +92,7 @@ have required `'wasm-unsafe-eval'`.
   copies both header templates and the hook from the web and admin images, and
   `start.sh` renders them into Caddy snippets
   (`deployments/aio/community/render-security-headers.py`) that
-  `Caddyfile.aio.ce` imports for `/` and `/god-mode/`, and web's reset-page
+  `Caddyfile.aio.ce` imports for `/`, `/god-mode/` and their `assets/`, and web's reset-page
   template into the snippet it imports for `/accounts/reset-password` and
   `/accounts/reset-password/`, the paths web's nginx block matches. The hook's variables
   apply unchanged; `Strict-Transport-Security` is left out, and the object

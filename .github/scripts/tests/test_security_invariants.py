@@ -60,6 +60,14 @@ def final_user(dockerfile: Path) -> str | None:
     return users[-1] if users else None
 
 
+def nginx_locations(app: str) -> dict[str, str]:
+    """Each location of an app's nginx.conf with its body, comments removed."""
+    config = re.sub(r"#[^\n]*", "", (REPOSITORY_ROOT / "apps" / app / "nginx" / "nginx.conf").read_text())
+    return {
+        match.group(1).strip(): match.group(2) for match in re.finditer(r"location\s+([^{]*)\{([^}]*)\}", config)
+    }
+
+
 class ApiImageTests(unittest.TestCase):
     """S1: the API image runs as uid 10001, nothing is world-writable, and it
     installs only the locked production dependencies and ships no installer."""
@@ -193,6 +201,58 @@ class NginxImageTests(unittest.TestCase):
                 text = source.read_text()
                 self.assertNotRegex(text, r"(?im)^\s*[^#\n]*referrer-policy")
                 self.assertNotIn("no-referrer", text.replace("Not no-referrer", ""))
+
+    def test_hashed_assets_are_compressed_immutable_or_missing(self):
+        # FORK.md row 303. Only a file that exists may be cached for a year, so
+        # a missing one is a 404 (never index.html) and `always`, which would
+        # put the header on that 404 too, is left out.
+        for app, location in (("web", r"~ ^/assets/[^/]+\.[^/]+$"), ("admin", "/god-mode/assets/")):
+            with self.subTest(app=app):
+                body = nginx_locations(app)[location]
+                self.assertIn("include /tmp/nginx-conf.d/security-headers.conf;", body)
+                self.assertIn('add_header Cache-Control "public, max-age=31536000, immutable";', body)
+                self.assertIn("try_files $uri =404;", body)
+                self.assertIn("gzip_static on;", body)
+                # The bundled Caddy adds Via, and nginx compresses nothing for a
+                # proxied request unless told to.
+                self.assertIn("gzip_proxied any;", body)
+                self.assertIn("gzip_vary on;", body)
+
+    def test_the_asset_block_leaves_app_routes_alone(self):
+        # "assets" is a valid workspace slug: only file names match, not
+        # /assets/projects or anything below it.
+        location = next(name for name in nginx_locations("web") if "/assets/" in name)
+        pattern = re.compile(location.split(None, 1)[1])
+        for path in ("/assets/manifest-2f1f1c5a.js", "/assets/index-DB1z-x_9.css"):
+            self.assertRegex(path, pattern)
+        for path in ("/assets", "/assets/", "/assets/projects", "/assets/projects/a.b/issues", "/x/assets/a.js"):
+            self.assertNotRegex(path, pattern)
+
+    def test_pages_are_revalidated_and_never_served_precompressed(self):
+        # index.html names the current build's files, and sub_filter rewrites it
+        # per response; the chart mounts its own config.js over the image's. A
+        # stale .gz of either would win over the real file.
+        for app in ("web", "admin"):
+            with self.subTest(app=app):
+                for location, body in nginx_locations(app).items():
+                    if "/assets/" not in location:
+                        self.assertNotIn("gzip", body, location)
+                body = nginx_locations(app)["/"]
+                # `expires` rather than add_header, which would drop the
+                # security headers inherited from the server block.
+                self.assertIn("expires -1;", body)
+                self.assertNotIn("add_header", body)
+
+    def test_the_images_compress_build_assets_only(self):
+        for app, dockerfile in (("web", WEB_DOCKERFILE), ("admin", ADMIN_DOCKERFILE)):
+            with self.subTest(app=app):
+                source = re.sub(r"(?m)^#.*$", "", dockerfile.read_text()).replace("\\\n", " ")
+                commands = [line for line in source.splitlines() if "gzip" in line]
+                self.assertEqual(len(commands), 1, commands)
+                self.assertRegex(commands[0], rf"^RUN find apps/{app}/build/client/assets -type f ")
+                self.assertIn("-exec gzip -9 -k {} +", commands[0])
+                # After the build, whose last step hashes index.html for the policy.
+                self.assertLess(source.index(f"turbo run build --filter={app}"), source.index(commands[0]))
 
     def test_access_logs_record_the_path_only(self):
         # A reset link carries its uid and token in the query, and the pages it

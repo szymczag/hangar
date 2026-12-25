@@ -27,6 +27,33 @@
         reverse_proxy localhost:3004
     }
 
+    # Build output of web and God Mode with hashed names, with the .gz copies the
+    # web and admin images made. As in their nginx.conf: a missing file is a 404,
+    # not index.html, and only an existing file is cached. For web only file
+    # names match, because "assets" can be a workspace (/assets/projects/).
+    handle /assets/*.* {
+        import /app/proxy/security-headers/web.caddy
+        root * /app/web
+        @asset file
+        header @asset Cache-Control "public, max-age=31536000, immutable"
+        file_server {
+            precompressed gzip
+        }
+    }
+    handle_path /god-mode/assets/* {
+        import /app/proxy/security-headers/admin.caddy
+        root * /app/admin/assets
+        # `file` alone also matches the directory itself.
+        @asset {
+            file
+            path *.*
+        }
+        header @asset Cache-Control "public, max-age=31536000, immutable"
+        file_server {
+            precompressed gzip
+        }
+    }
+
 	# Web and God Mode are the static builds of the web and admin images.
 	# Their nginx sends security headers generated from each build by
 	# @plane/csp; start.sh renders the same headers into these snippets
@@ -34,6 +61,7 @@
 	handle_path /god-mode* {
         import /app/proxy/security-headers/admin.caddy
         root * /app/admin
+        header Cache-Control "no-cache"
         try_files {path} {path}/ /index.html
         file_server
     }
@@ -47,12 +75,14 @@
     handle @web_reset_page {
         import /app/proxy/security-headers/web-reset-page.caddy
         root * /app/web
+        header Cache-Control "no-cache"
         rewrite * /index.html
         file_server
     }
     handle_path /* {
         import /app/proxy/security-headers/web.caddy
         root * /app/web
+        header Cache-Control "no-cache"
         try_files {path} {path}/ /index.html
         file_server
     }
