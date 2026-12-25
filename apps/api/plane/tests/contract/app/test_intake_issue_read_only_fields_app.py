@@ -41,12 +41,15 @@ def intake_issue(db, workspace, create_user):
 
 @pytest.mark.contract
 @pytest.mark.django_db
-def test_intake_update_ignores_archived_at_and_records_no_archive_activity(session_client, workspace, intake_issue):
-    response = session_client.patch(
-        f"/api/workspaces/{workspace.slug}/projects/{intake_issue.project_id}/intake-issues/{intake_issue.id}/",
-        {"issue": {"name": "Renamed", "archived_at": "2020-01-01"}},
-        format="json",
-    )
+def test_intake_update_ignores_archived_at_and_records_no_archive_activity(
+    session_client, workspace, intake_issue, django_capture_on_commit_callbacks
+):
+    with django_capture_on_commit_callbacks(execute=True):
+        response = session_client.patch(
+            f"/api/workspaces/{workspace.slug}/projects/{intake_issue.project_id}/intake-issues/{intake_issue.id}/",
+            {"issue": {"name": "Renamed", "archived_at": "2020-01-01"}},
+            format="json",
+        )
 
     assert response.status_code == status.HTTP_200_OK, response.data
     issue = Issue.all_objects.get(pk=intake_issue.id)

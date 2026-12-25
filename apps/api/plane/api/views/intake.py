@@ -4,6 +4,7 @@
 
 # Python imports
 import json
+from functools import partial
 
 # Django imports
 from django.core.serializers.json import DjangoJSONEncoder
@@ -31,7 +32,7 @@ from plane.bgtasks.issue_activities_task import issue_activity
 from plane.db.models import Intake, IntakeIssue, Issue, Project, ProjectMember, State, StateGroup, WorkspaceMember
 from plane.utils.host import base_host
 from plane.utils.issue_delete import delete_work_item, is_project_or_workspace_admin
-from plane.ext.services import project_default_issue_type
+from plane.ext.services import lock_work_item_edit, project_default_issue_type
 from plane.utils.serializers import writable_data
 from plane.utils.content_validator import validate_html_content
 from plane.ext.services.markdown import resolve_markdown_input
@@ -347,7 +348,12 @@ class IntakeIssueDetailAPIEndpoint(BaseAPIView):
         """
         intake = Intake.objects.filter(workspace__slug=slug, project_id=project_id).first()
 
-        project = Project.objects.select_for_update().get(workspace__slug=slug, pk=project_id)
+        project = lock_work_item_edit(
+            slug=slug,
+            project_id=project_id,
+            issue_id=issue_id,
+            lock_project=True,
+        )
 
         # Intake view
         # Fork (see FORK.md): either a missing Intake row or intake turned off
@@ -465,18 +471,21 @@ class IntakeIssueDetailAPIEndpoint(BaseAPIView):
             requested_data = json.dumps(
                 writable_data(issue_serializer, issue_serializer.normalized_input), cls=DjangoJSONEncoder
             )
-            issue_activity.delay(
-                type="issue.activity.updated",
-                requested_data=requested_data,
-                actor_id=str(request.user.id),
-                issue_id=str(issue_id),
-                project_id=str(project_id),
-                current_instance=json.dumps(
-                    IssueSerializer(current_instance).data,
-                    cls=DjangoJSONEncoder,
-                ),
-                epoch=int(timezone.now().timestamp()),
-                intake=str(intake_issue.id),
+            transaction.on_commit(
+                partial(
+                    issue_activity.delay,
+                    type="issue.activity.updated",
+                    requested_data=requested_data,
+                    actor_id=str(request.user.id),
+                    issue_id=str(issue_id),
+                    project_id=str(project_id),
+                    current_instance=json.dumps(
+                        IssueSerializer(current_instance).data,
+                        cls=DjangoJSONEncoder,
+                    ),
+                    epoch=int(timezone.now().timestamp()),
+                    intake=str(intake_issue.id),
+                )
             )
             issue_serializer.save()
 
@@ -486,17 +495,20 @@ class IntakeIssueDetailAPIEndpoint(BaseAPIView):
             intake_serializer.save()
 
             # create a activity for status change
-            issue_activity.delay(
-                type="intake.activity.created",
-                requested_data=json.dumps(request.data, cls=DjangoJSONEncoder),
-                actor_id=str(request.user.id),
-                issue_id=str(issue_id),
-                project_id=str(project_id),
-                current_instance=current_instance,
-                epoch=int(timezone.now().timestamp()),
-                notification=False,
-                origin=base_host(request=request, is_app=True),
-                intake=str(intake_issue.id),
+            transaction.on_commit(
+                partial(
+                    issue_activity.delay,
+                    type="intake.activity.created",
+                    requested_data=json.dumps(request.data, cls=DjangoJSONEncoder),
+                    actor_id=str(request.user.id),
+                    issue_id=str(issue_id),
+                    project_id=str(project_id),
+                    current_instance=current_instance,
+                    epoch=int(timezone.now().timestamp()),
+                    notification=False,
+                    origin=base_host(request=request, is_app=True),
+                    intake=str(intake_issue.id),
+                )
             )
             return Response(IntakeIssueSerializer(intake_issue).data, status=status.HTTP_200_OK)
         else:

@@ -5,6 +5,7 @@
 # Python imports
 import json
 import re
+from functools import partial
 
 # Django imports
 from django.core.serializers.json import DjangoJSONEncoder
@@ -78,6 +79,7 @@ from plane.db.models import (
     CycleIssue,
     Workspace,
 )
+from plane.ext.services import PUBLIC_PROJECT_LOCK_KEYS, lock_work_item_edit, sends_any_key
 from plane.ext.services.worklog_access import worklog_activity_visible_q
 from plane.settings.storage import S3Storage
 from plane.throttles.asset import AssetUploadThrottleMixin
@@ -686,7 +688,7 @@ class IssueDetailAPIEndpoint(BaseAPIView):
         """
         # Get the entities required for putting the issue, external_id and
         # external_source are must to identify the issue here
-        project = Project.objects.select_for_update().get(pk=project_id, workspace__slug=slug)
+        project = Project.objects.select_for_update(of=("self",), no_key=True).get(pk=project_id, workspace__slug=slug)
         external_id = request.data.get("external_id")
         external_source = request.data.get("external_source")
 
@@ -695,7 +697,7 @@ class IssueDetailAPIEndpoint(BaseAPIView):
         # external_source
         if external_id and external_source:
             try:
-                issue = Issue.objects.get(
+                issue = Issue.objects.select_for_update(of=("self",), no_key=True).get(
                     project_id=project_id,
                     workspace__slug=slug,
                     external_id=external_id,
@@ -723,26 +725,32 @@ class IssueDetailAPIEndpoint(BaseAPIView):
                     # Read-only fields are ignored on save, so they are not reported as changes either.
                     # Aliases (state, parent, type) are reported under the field they set.
                     accepted_data = writable_data(serializer, serializer.normalized_input)
-                    issue_activity.delay(
-                        type="issue.activity.updated",
-                        requested_data=json.dumps(accepted_data, cls=DjangoJSONEncoder),
-                        actor_id=str(request.user.id),
-                        issue_id=str(issue.id),
-                        project_id=str(project_id),
-                        current_instance=current_instance,
-                        epoch=int(timezone.now().timestamp()),
-                        notification=True,
-                        origin=base_host(request=request, is_app=True),
+                    transaction.on_commit(
+                        partial(
+                            issue_activity.delay,
+                            type="issue.activity.updated",
+                            requested_data=json.dumps(accepted_data, cls=DjangoJSONEncoder),
+                            actor_id=str(request.user.id),
+                            issue_id=str(issue.id),
+                            project_id=str(project_id),
+                            current_instance=current_instance,
+                            epoch=int(timezone.now().timestamp()),
+                            notification=True,
+                            origin=base_host(request=request, is_app=True),
+                        )
                     )
                     # Send the model activity for webhook dispatch
-                    model_activity.delay(
-                        model_name="issue",
-                        model_id=str(issue.id),
-                        requested_data=accepted_data,
-                        current_instance=current_instance,
-                        actor_id=request.user.id,
-                        slug=slug,
-                        origin=base_host(request=request, is_app=True),
+                    transaction.on_commit(
+                        partial(
+                            model_activity.delay,
+                            model_name="issue",
+                            model_id=str(issue.id),
+                            requested_data=accepted_data,
+                            current_instance=current_instance,
+                            actor_id=request.user.id,
+                            slug=slug,
+                            origin=base_host(request=request, is_app=True),
+                        )
                     )
                     return Response(serializer.data, status=status.HTTP_200_OK)
                 return Response(
@@ -772,26 +780,32 @@ class IssueDetailAPIEndpoint(BaseAPIView):
                     # Aliases (state, parent, type) are reported under the field they set.
                     requested_data = serializer.normalized_input
 
-                    issue_activity.delay(
-                        type="issue.activity.created",
-                        requested_data=json.dumps(requested_data, cls=DjangoJSONEncoder),
-                        actor_id=str(request.user.id),
-                        issue_id=str(serializer.data.get("id", None)),
-                        project_id=str(project_id),
-                        current_instance=None,
-                        epoch=int(timezone.now().timestamp()),
-                        notification=True,
-                        origin=base_host(request=request, is_app=True),
+                    transaction.on_commit(
+                        partial(
+                            issue_activity.delay,
+                            type="issue.activity.created",
+                            requested_data=json.dumps(requested_data, cls=DjangoJSONEncoder),
+                            actor_id=str(request.user.id),
+                            issue_id=str(serializer.data.get("id", None)),
+                            project_id=str(project_id),
+                            current_instance=None,
+                            epoch=int(timezone.now().timestamp()),
+                            notification=True,
+                            origin=base_host(request=request, is_app=True),
+                        )
                     )
                     # Send the model activity for webhook dispatch
-                    model_activity.delay(
-                        model_name="issue",
-                        model_id=str(serializer.data["id"]),
-                        requested_data=requested_data,
-                        current_instance=None,
-                        actor_id=request.user.id,
-                        slug=slug,
-                        origin=base_host(request=request, is_app=True),
+                    transaction.on_commit(
+                        partial(
+                            model_activity.delay,
+                            model_name="issue",
+                            model_id=str(serializer.data["id"]),
+                            requested_data=requested_data,
+                            current_instance=None,
+                            actor_id=request.user.id,
+                            slug=slug,
+                            origin=base_host(request=request, is_app=True),
+                        )
                     )
                     return Response(serializer.data, status=status.HTTP_201_CREATED)
                 return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -830,8 +844,13 @@ class IssueDetailAPIEndpoint(BaseAPIView):
         Partially update an existing work item with the provided fields.
         Supports external ID validation to prevent conflicts.
         """
-        project = Project.objects.select_for_update().get(pk=project_id, workspace__slug=slug)
-        issue = Issue.objects.select_for_update().get(workspace__slug=slug, project_id=project_id, pk=pk)
+        project = lock_work_item_edit(
+            slug=slug,
+            project_id=project_id,
+            issue_id=pk,
+            lock_project=sends_any_key(request.data, PUBLIC_PROJECT_LOCK_KEYS),
+        )
+        issue = Issue.objects.get(workspace__slug=slug, project_id=project_id, pk=pk)
         current_instance = json.dumps(IssueSerializer(issue).data, cls=DjangoJSONEncoder)
         serializer = IssueSerializer(
             issue,
@@ -862,26 +881,32 @@ class IssueDetailAPIEndpoint(BaseAPIView):
             # Read-only fields are ignored on save, so they are not reported as changes either.
             # Aliases (state, parent, type) are reported under the field they set.
             accepted_data = writable_data(serializer, serializer.normalized_input)
-            issue_activity.delay(
-                type="issue.activity.updated",
-                requested_data=json.dumps(accepted_data, cls=DjangoJSONEncoder),
-                actor_id=str(request.user.id),
-                issue_id=str(pk),
-                project_id=str(project_id),
-                current_instance=current_instance,
-                epoch=int(timezone.now().timestamp()),
-                notification=True,
-                origin=base_host(request=request, is_app=True),
+            transaction.on_commit(
+                partial(
+                    issue_activity.delay,
+                    type="issue.activity.updated",
+                    requested_data=json.dumps(accepted_data, cls=DjangoJSONEncoder),
+                    actor_id=str(request.user.id),
+                    issue_id=str(pk),
+                    project_id=str(project_id),
+                    current_instance=current_instance,
+                    epoch=int(timezone.now().timestamp()),
+                    notification=True,
+                    origin=base_host(request=request, is_app=True),
+                )
             )
             # Send the model activity for webhook dispatch
-            model_activity.delay(
-                model_name="issue",
-                model_id=str(pk),
-                requested_data=accepted_data,
-                current_instance=current_instance,
-                actor_id=request.user.id,
-                slug=slug,
-                origin=base_host(request=request, is_app=True),
+            transaction.on_commit(
+                partial(
+                    model_activity.delay,
+                    model_name="issue",
+                    model_id=str(pk),
+                    requested_data=accepted_data,
+                    current_instance=current_instance,
+                    actor_id=request.user.id,
+                    slug=slug,
+                    origin=base_host(request=request, is_app=True),
+                )
             )
             return Response(serializer.data, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

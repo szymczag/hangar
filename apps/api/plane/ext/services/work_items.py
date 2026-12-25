@@ -1,13 +1,22 @@
 # Copyright (c) 2026-present Maciej Szymczak and contributors
 # SPDX-License-Identifier: AGPL-3.0-only
 
+from collections.abc import Mapping
+
 from django.db import connection
 from django.db.models import F, Func, UUIDField
 
-from plane.db.models import Issue, IssueAssignee, IssueType
+from plane.db.models import Issue, IssueAssignee, IssueType, Project
 from plane.db.models.issue_type import ProjectIssueType
 
 MAX_HIERARCHY_DEPTH = 100
+
+# The request keys whose rules compare the work item with others in its project:
+# parent cycles, an Epic without a parent, no Workshop where Workshops are off
+# and, in the public API only, one work item per external id. An edit that sends
+# one of them locks the project. A new writable field with such a rule belongs here.
+APP_PROJECT_LOCK_KEYS = frozenset({"parent_id", "type_id"})
+PUBLIC_PROJECT_LOCK_KEYS = APP_PROJECT_LOCK_KEYS | {"parent", "type", "external_id", "external_source"}
 
 
 class EpicAncestor(Func):
@@ -148,12 +157,38 @@ def project_default_issue_type(project_id):
     if default_type is not None:
         return default_type
 
-    from plane.db.models import Project
     from plane.ext.services.issue_types import ensure_project_system_types
 
     project = Project.objects.get(pk=project_id)
     task_type, _ = ensure_project_system_types(project)
     return task_type
+
+
+def lock_work_item_edit(*, slug, project_id, issue_id, lock_project):
+    """Lock the rows an edit of one work item relies on and return its project.
+
+    Call it in the transaction of the edit, before the work item is read:
+    `save()` writes every column, so values read before the lock would undo a
+    concurrent edit. A work item that does not exist locks nothing; the caller's
+    own read answers for it.
+
+    The project row comes first, then the work item. Every writer that takes both
+    keeps that order. `of=("self",)` keeps the joined workspace row out of the
+    lock, and FOR NO KEY UPDATE lets rows that reference these two be inserted.
+    """
+    projects = Project.objects.all()
+    if lock_project:
+        projects = projects.select_for_update(of=("self",), no_key=True)
+    project = projects.get(pk=project_id, workspace__slug=slug)
+    Issue.objects.select_for_update(of=("self",), no_key=True).filter(pk=issue_id, project_id=project.pk).values_list(
+        "pk", flat=True
+    ).first()
+    return project
+
+
+def sends_any_key(data, keys):
+    """Whether a request body, JSON or form, names one of `keys`, whatever the value."""
+    return isinstance(data, Mapping) and any(key in data for key in keys)
 
 
 def validate_work_item_assignment(*, project_id, workspace_id, issue_type, parent, issue_id=None):

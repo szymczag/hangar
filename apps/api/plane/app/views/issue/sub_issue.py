@@ -273,18 +273,18 @@ class SubIssuesEndpoint(BaseAPIView):
         # Serialize hierarchy mutations per project. The exact project scope on
         # both parent and children prevents cross-project IDOR and partial writes.
         get_object_or_404(
-            Project.objects.select_for_update(),
+            Project.objects.select_for_update(of=("self",), no_key=True),
             pk=project_id,
             workspace__slug=slug,
         )
         parent_issue = get_object_or_404(
-            Issue.objects.select_for_update(),
+            Issue.objects.select_for_update(of=("self",), no_key=True),
             pk=issue_id,
             workspace__slug=slug,
             project_id=project_id,
         )
         locked_sub_issue_ids = list(
-            Issue.objects.select_for_update()
+            Issue.objects.select_for_update(of=("self",), no_key=True)
             .filter(id__in=sub_issue_ids, workspace__slug=slug, project_id=project_id)
             .values_list("id", flat=True)
         )

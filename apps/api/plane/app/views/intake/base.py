@@ -4,6 +4,7 @@
 
 # Python imports
 import json
+from functools import partial
 
 # Django import
 from django.utils import timezone
@@ -50,6 +51,7 @@ from plane.utils.order_queryset import INTAKE_ISSUE_ORDER_BY_ALLOWLIST, sanitize
 from plane.bgtasks.issue_activities_task import issue_activity
 from plane.bgtasks.issue_description_version_task import issue_description_version_task
 from plane.app.views.base import BaseAPIView
+from plane.ext.services import lock_work_item_edit
 from plane.utils.timezone_converter import user_timezone_converter
 from plane.utils.global_paginator import paginate
 from plane.utils.host import base_host
@@ -360,7 +362,12 @@ class IntakeIssueViewSet(BaseViewSet):
     @allow_permission(allowed_roles=[ROLE.ADMIN], creator=True, model=Issue)
     @transaction.atomic
     def partial_update(self, request, slug, project_id, pk):
-        Project.objects.select_for_update().get(pk=project_id, workspace__slug=slug)
+        lock_work_item_edit(
+            slug=slug,
+            project_id=project_id,
+            issue_id=pk,
+            lock_project=True,
+        )
         skip_activity = request.data.pop("skip_activity", False)
         is_description_update = request.data.get("description_html") is not None
 
@@ -471,39 +478,48 @@ class IntakeIssueViewSet(BaseViewSet):
             # Log all the updates
             if not is_migration_description_update:
                 if issue is not None:
-                    issue_activity.delay(
-                        type="issue.activity.updated",
-                        requested_data=issue_requested_data,
-                        actor_id=str(request.user.id),
-                        issue_id=str(issue.id),
-                        project_id=str(project_id),
-                        current_instance=issue_current_instance,
-                        epoch=int(timezone.now().timestamp()),
-                        notification=True,
-                        origin=base_host(request=request, is_app=True),
-                        intake=str(intake_issue.id),
+                    transaction.on_commit(
+                        partial(
+                            issue_activity.delay,
+                            type="issue.activity.updated",
+                            requested_data=issue_requested_data,
+                            actor_id=str(request.user.id),
+                            issue_id=str(issue.id),
+                            project_id=str(project_id),
+                            current_instance=issue_current_instance,
+                            epoch=int(timezone.now().timestamp()),
+                            notification=True,
+                            origin=base_host(request=request, is_app=True),
+                            intake=str(intake_issue.id),
+                        )
                     )
                     # updated issue description version
-                    issue_description_version_task.delay(
-                        updated_issue=issue_current_instance,
-                        issue_id=str(pk),
-                        user_id=request.user.id,
+                    transaction.on_commit(
+                        partial(
+                            issue_description_version_task.delay,
+                            updated_issue=issue_current_instance,
+                            issue_id=str(pk),
+                            user_id=request.user.id,
+                        )
                     )
 
         if intake_serializer:
             intake_serializer.save()
             # create a activity for status change
-            issue_activity.delay(
-                type="intake.activity.created",
-                requested_data=json.dumps(request.data, cls=DjangoJSONEncoder),
-                actor_id=str(request.user.id),
-                issue_id=str(pk),
-                project_id=str(project_id),
-                current_instance=intake_current_instance,
-                epoch=int(timezone.now().timestamp()),
-                notification=False,
-                origin=base_host(request=request, is_app=True),
-                intake=str(intake_issue.id),
+            transaction.on_commit(
+                partial(
+                    issue_activity.delay,
+                    type="intake.activity.created",
+                    requested_data=json.dumps(request.data, cls=DjangoJSONEncoder),
+                    actor_id=str(request.user.id),
+                    issue_id=str(pk),
+                    project_id=str(project_id),
+                    current_instance=intake_current_instance,
+                    epoch=int(timezone.now().timestamp()),
+                    notification=False,
+                    origin=base_host(request=request, is_app=True),
+                    intake=str(intake_issue.id),
+                )
             )
 
         # Fetch and return the updated intake issue
