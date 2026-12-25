@@ -66,6 +66,16 @@ def test_access_loggers_are_off(module):
 
 
 @pytest.mark.unit
+def test_gunicorn_can_still_report_its_workers():
+    """With --preload Django configures logging in gunicorn's main process."""
+    assert _probe("plane.settings.production")["loggers"]["gunicorn.error"] == {
+        "level": "INFO",
+        "handlers": ["console"],
+        "propagate": False,
+    }
+
+
+@pytest.mark.unit
 def test_api_entrypoint_writes_no_access_log():
     entrypoint = (API_ROOT / "bin" / "docker-entrypoint-api.sh").read_text()
     assert "exec gunicorn" in entrypoint

@@ -47,6 +47,7 @@ from plane.db.models import (
     Project,
     UserRecentVisit,
 )
+from plane.utils.database_connections import release_database_connections
 from plane.utils.error_codes import ERROR_CODES
 from plane.utils.order_queryset import PAGE_ORDER_BY_ALLOWLIST, sanitize_order_by
 
@@ -533,6 +534,9 @@ class PagesDescriptionViewSet(BaseViewSet):
             project_pages__deleted_at__isnull=True,
         )
         binary_data = page.description_binary
+        # The middleware leaves a streaming response its database connection.
+        # This one needs none, and its reader may be slow.
+        release_database_connections()
 
         def stream_data():
             if binary_data:

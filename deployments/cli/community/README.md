@@ -470,12 +470,32 @@ Restart the services after changing these values.
 
 #### API worker processes
 
-`GUNICORN_WORKERS` (default `1`) sets how many Gunicorn worker processes each
+`GUNICORN_WORKERS` (default `2`) sets how many Gunicorn worker processes each
 `api` container runs. Each worker holds its own memory and database connections,
 so raise it with the host's CPU and RAM. Before Hangar 0.1.3 the Compose file
 fixed it at `1` and `AUTHENTICATION_RATE_LIMIT` was not passed to the API, so
 changing either in `plane.env` had no effect; both now apply after a restart.
 Docker Swarm deploys the same file and reads the same values.
+
+The default was `1` up to Hangar 0.9.13, and `./setup.sh upgrade` keeps the value
+in your `plane.env`. To get the second worker on an existing installation, set
+`GUNICORN_WORKERS=2` there and restart. It takes about 90 MB of memory more and
+lets the API answer two requests at the same time.
+
+#### API database connections
+
+`API_DATABASE_POOL_SIZE` (default `20`) is the most database connections one API
+worker process keeps open and reuses. Before, every request opened its own
+connection and closed it again, without a limit. The API uses up to
+`GUNICORN_WORKERS` x `API_DATABASE_POOL_SIZE` connections in each `api`
+container, 40 by default; the bundled PostgreSQL accepts 1,000. If you use your
+own database, compare the sum with its limit and leave room for the workers,
+which connect without a pool. `0` returns to a new connection for every request.
+
+A request that gets no connection for 10 seconds fails with a `500`, and the API
+log names `PoolTimeout`. After a restart of the database, requests that use a
+connection it closed fail, and on a quiet instance one request can wait up to 10
+seconds before the API answers again. The API needs no restart.
 
 #### Live server address for the API
 

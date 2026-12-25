@@ -659,6 +659,23 @@ if os.environ.get("ENABLE_READ_REPLICA", "0") == "1":
     # Add middleware at the end for read replica routing
     MIDDLEWARE.append("plane.middleware.db_routing.ReadReplicaRoutingMiddleware")
 
+# Fork (see FORK.md): connections each API process may hold per database, 0 for
+# no pool. Only docker-entrypoint-api.sh sets it, for the server process alone:
+# Celery, beat, migrations and management commands connect without a pool.
+DATABASE_POOL_SIZE = _bounded_integer_setting("DATABASE_POOL_SIZE", 0, 0, 500)
+if DATABASE_POOL_SIZE:
+    for database in DATABASES.values():
+        # Django refuses persistent connections together with a pool.
+        database["CONN_MAX_AGE"] = 0
+        # Test a connection before use, so one the database closed is replaced.
+        database["CONN_HEALTH_CHECKS"] = True
+        database["OPTIONS"] = {
+            **database.get("OPTIONS", {}),
+            "pool": {"min_size": 1, "max_size": DATABASE_POOL_SIZE, "timeout": 10},
+        }
+    # Outermost, so that nothing queries after it.
+    MIDDLEWARE.insert(0, "plane.middleware.release_connection.ReleaseDatabaseConnectionMiddleware")
+
 
 # Redis Config
 REDIS_URL = os.environ.get("REDIS_URL")

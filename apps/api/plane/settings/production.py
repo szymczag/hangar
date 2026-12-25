@@ -141,6 +141,14 @@ LOGGING = {
             "handlers": ["console"],
             "propagate": False,
         },
+        # gunicorn's own messages: a worker started, killed or timed out. With
+        # --preload the application loads in gunicorn's main process, where
+        # disable_existing_loggers would otherwise silence them.
+        "gunicorn.error": {
+            "level": "INFO",
+            "handlers": ["console"],
+            "propagate": False,
+        },
         # Access logs are off. Their lines carry the full request target, query
         # string included (tokens, invitation and sign-in codes, search text);
         # plane.api.request logs each request without it. Naming the loggers

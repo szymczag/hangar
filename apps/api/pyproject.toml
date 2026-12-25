@@ -10,7 +10,7 @@ dependencies = [
     "djangorestframework==3.18.3",
     # postgres (the psycopg implementation comes from a group: psycopg-c in
     # production, psycopg-binary in dev/test)
-    "psycopg==3.3.4",
+    "psycopg[pool]==3.3.4",
     "dj-database-url==3.0.1",
     # redis
     "redis==5.0.4",
