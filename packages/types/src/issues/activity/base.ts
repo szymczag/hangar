@@ -35,7 +35,6 @@ export type TIssueActivityIssueDetail = {
   sequence_id: number;
   sort_order: boolean;
   name: string;
-  description_html: string;
   priority: TIssuePriorities;
   start_date: string;
   target_date: string;

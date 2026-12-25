@@ -61,6 +61,7 @@ from plane.utils.grouper import (
     issue_queryset_grouper,
 )
 from plane.utils.issue_filters import issue_filters
+from plane.utils.issue_history import with_history_relations
 from plane.utils.order_queryset import ACTIVITY_ORDER_BY_ALLOWLIST, order_issue_queryset, sanitize_order_by
 from plane.utils.paginator import GroupedOffsetPaginator, SubGroupedOffsetPaginator
 from plane.utils.filters import ComplexFilterBackend
@@ -395,7 +396,7 @@ class WorkspaceUserActivityEndpoint(BaseAPIView):
     def get(self, request, slug, user_id):
         projects = request.query_params.getlist("project", [])
 
-        queryset = (
+        queryset = with_history_relations(
             IssueActivity.objects.filter(
                 ~Q(field__in=["comment", "vote", "reaction", "draft"]),
                 visible_issues_q(request.user, prefix="issue__"),
@@ -405,7 +406,6 @@ class WorkspaceUserActivityEndpoint(BaseAPIView):
             )
             # Fork (see FORK.md, S20): worklog rows carry the logged duration.
             .filter(worklog_activity_visible_q(request.user.id, slug))
-            .select_related("actor", "workspace", "issue", "project")
         )
 
         if projects:

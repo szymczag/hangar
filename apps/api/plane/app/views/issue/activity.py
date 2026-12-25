@@ -20,6 +20,7 @@ from .relation import issue_in_project
 from plane.app.serializers import IssueActivitySerializer, IssueCommentSerializer
 from plane.app.permissions import ProjectEntityPermission, allow_permission, issue_hidden_from_guest, ROLE
 from plane.db.models import IssueActivity, IssueComment, CommentReaction, IntakeIssue, ProjectMember, WorkspaceMember
+from plane.utils.issue_history import with_history_relations
 
 
 class IssueActivityEndpoint(BaseAPIView):
@@ -45,7 +46,7 @@ class IssueActivityEndpoint(BaseAPIView):
         if not issue_in_project(issue_id, slug, project_id, include_archived=True):
             return Response({"error": "Issue not found"}, status=status.HTTP_404_NOT_FOUND)
 
-        issue_activities = (
+        issue_activities = with_history_relations(
             IssueActivity.objects.filter(issue_id=issue_id)
             .filter(
                 ~Q(field__in=["comment", "vote", "reaction", "draft"]),
@@ -56,7 +57,6 @@ class IssueActivityEndpoint(BaseAPIView):
                 project_id=project_id,
             )
             .filter(**filters)
-            .select_related("actor", "workspace", "issue", "project")
         ).order_by("created_at")
         project_role = (
             ProjectMember.objects.filter(
@@ -75,7 +75,7 @@ class IssueActivityEndpoint(BaseAPIView):
         ).exists()
         if project_role not in (ROLE.ADMIN.value, ROLE.MEMBER.value) and not is_workspace_admin:
             issue_activities = issue_activities.exclude(field="worklog")
-        issue_comments = (
+        issue_comments = with_history_relations(
             IssueComment.objects.filter(issue_id=issue_id)
             .filter(
                 project__project_projectmember__member=self.request.user,
@@ -86,7 +86,6 @@ class IssueActivityEndpoint(BaseAPIView):
             )
             .filter(**filters)
             .order_by("created_at")
-            .select_related("actor", "issue", "project", "workspace")
             .prefetch_related(
                 Prefetch(
                     "comment_reactions",
@@ -99,7 +98,7 @@ class IssueActivityEndpoint(BaseAPIView):
             issue_activities = issue_activities.prefetch_related(
                 Prefetch(
                     "issue__issue_intake",
-                    queryset=IntakeIssue.objects.only("source_email", "source", "extra"),
+                    queryset=IntakeIssue.objects.only("issue", "source_email", "source", "extra"),
                     to_attr="source_data",
                 )
             )

@@ -88,7 +88,6 @@ export interface IIssueActivity {
   issue: string | null;
   issue_comment?: string | null;
   issue_detail: {
-    description_html: string;
     id: string;
     name: string;
     priority: string | null;
