@@ -174,8 +174,9 @@ services:
     image: docker.io/library/postgres:15.7-alpine
     restart: always
     # A failed statement is logged without its text or row values, which can
-    # hold password hashes and personal data.
-    command: postgres -c 'max_connections=1000' -c 'log_min_error_statement=panic' -c 'log_error_verbosity=terse'
+    # hold password hashes and personal data. JIT is off because the work item
+    # list and board queries take longer to compile than to run.
+    command: postgres -c 'max_connections=1000' -c 'log_min_error_statement=panic' -c 'log_error_verbosity=terse' -c 'jit=off'
     volumes:
       - pgdata:/var/lib/postgresql/data
     env_file:

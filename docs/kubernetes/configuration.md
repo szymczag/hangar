@@ -654,8 +654,10 @@ settings provide a valid collector, but never displays or edits its URL. The cha
 does not install an OpenTelemetry collector.
 
 The evaluation PostgreSQL starts with `evaluation-postgresql.args` set to
-`-c log_min_error_statement=panic -c log_error_verbosity=terse`, so a failed
-statement is logged without its text or the values of the rejected row. Keep
-both options when overriding `evaluation-postgresql.args`. To debug a database error, operators may lift `log_min_error_statement` and `log_error_verbosity` temporarily, then restore `panic` and `terse`. An external
-PostgreSQL needs the same two settings in its own configuration; see
-[Database error logging](README.md#database-error-logging).
+`-c log_min_error_statement=panic -c log_error_verbosity=terse -c jit=off`. The
+first two log a failed statement without its text or the values of the rejected
+row; the third stops PostgreSQL from compiling the work item list and board
+queries on every request. Keep all three options when overriding `evaluation-postgresql.args`. To debug a database error, operators may lift `log_min_error_statement` and `log_error_verbosity` temporarily, then restore `panic` and `terse`. An external
+PostgreSQL needs the same settings of its own; see
+[Database error logging](README.md#database-error-logging) and
+[PostgreSQL JIT compilation](README.md#postgresql-jit-compilation).

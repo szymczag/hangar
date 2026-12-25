@@ -38,7 +38,14 @@ You must provide these environment variables:
   hash or personal data: `log_min_error_statement = panic` and
   `log_error_verbosity = terse` in `postgresql.conf`, the managed service's
   parameters, or `ALTER SYSTEM SET` followed by `SELECT pg_reload_conf()`.
-  To debug a database error, operators may lift `log_min_error_statement` and `log_error_verbosity` temporarily, then restore `panic` and `terse`
+  To debug a database error, operators may lift `log_min_error_statement` and `log_error_verbosity` temporarily, then restore `panic` and `terse`.
+  Turn off just-in-time compilation for the role Hangar connects with, or lists
+  and boards of projects with roughly 1,000 work items or more load slower:
+  `ALTER ROLE <role> SET jit = off;` needs no superuser rights and applies to new
+  connections only, so restart the container and any connection pooler
+  afterwards. Do not put the option in `DATABASE_URL`
+  (`?options=-c%20jit%3Doff`) behind PgBouncer, which then refuses every
+  connection
 - `REDIS_URL`: Redis connection string
 - `AMQP_URL`: RabbitMQ connection string
 

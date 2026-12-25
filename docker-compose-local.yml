@@ -58,7 +58,9 @@ services:
     restart: unless-stopped
     networks:
       - dev_env
-    command: postgres -c 'max_connections=1000'
+    # JIT is off because the work item list and board queries take longer to
+    # compile than to run.
+    command: postgres -c 'max_connections=1000' -c 'jit=off'
     volumes:
       - pgdata:/var/lib/postgresql/data
     env_file:

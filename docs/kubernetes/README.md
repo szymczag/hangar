@@ -385,6 +385,41 @@ the handler passes the exception or such text to is held to the same rules,
 its return value excepted, one call deep. The stored fields named above have
 their own tests.
 
+## PostgreSQL JIT compilation
+
+PostgreSQL compiles a query just in time (JIT) when its estimated cost is high
+enough, and this is on by default. The work item list and board queries pass
+that threshold once a project has roughly 700 to 1,100 work items, depending on
+the data, and PostgreSQL then compiles them again on every request, which takes
+longer than running them. Hangar's database should therefore run with
+`jit = off`.
+
+- **Evaluation profile.** In charts after `0.9.12`, `evaluation-postgresql.args`
+  also contains `-c jit=off`. The changed argument makes `helm upgrade` restart
+  the evaluation PostgreSQL Pod once, so the API is without its database until
+  the Pod is ready. The option applies to existing volumes too; no data changes.
+  Helm replaces a list as a whole, so if your values set
+  `evaluation-postgresql.args`, add `-c` and `jit=off` to them yourself.
+  Removing the two arguments restores the PostgreSQL default (`on`).
+- **Production profile.** The chart deploys no PostgreSQL. Set the option for the
+  role in `DATABASE_URL`; the role may do this for itself, without superuser
+  rights:
+
+  ```sql
+  ALTER ROLE <role> SET jit = off;
+  ```
+
+  It applies to new connections only, so restart the API, worker and scheduler
+  Pods afterwards. A connection pooler has to open new server connections as
+  well. `jit = off` in the server configuration works too.
+
+Do not set it through `DATABASE_URL` (`?options=-c%20jit%3Doff`) behind
+PgBouncer: PgBouncer refuses every connection with `unsupported startup
+parameter in options: jit`, and with `ignore_startup_parameters = options` it
+drops the option and JIT stays on.
+
+To check, connect as that role and run `SHOW jit;`, which must return `off`.
+
 ## Background tasks across an upgrade
 
 When a release's API enqueues a background task that the previous release's
