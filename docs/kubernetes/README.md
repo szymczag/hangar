@@ -743,7 +743,7 @@ not affect a running deployment. Rolling back further, to `0.9.3`, needs no
 schema change, no worker stop and no queue drain either, because `0.9.4` adds
 and changes no background task. An all-in-one installation that follows the
 `stable` tag has to name `v0.9.3` to roll back that far, because `stable` points
-to `0.9.11`. The images change, and the chart drops
+to `0.9.12`. The images change, and the chart drops
 `application.unboundImageSweep` and `application.issueExportRateLimit`. If your
 values set `application.unboundImageSweep` or
 `application.issueExportRateLimit`, remove them first, because the `0.9.3`
@@ -1192,8 +1192,9 @@ keep them; a proxy or CDN in front of the cluster must pass `Content-Encoding`,
 unchanged. While the message broker is unreachable, an edit is stored although
 the client gets a 500, and its history entry, description version,
 notifications and webhooks are lost. During the rolling update, old and new API
-processes can still block each other's edits under heavy load, about as often as
-on 0.9.12, until the last old Pod stops. The
+processes can still deadlock under heavy load, so an occasional edit may fail
+and has to be repeated, about as often as on 0.9.12, until the last old Pod
+stops. The
 [release notes](../releases/hangar-v0.9.13-rc.1.md) list every change. From a
 release older than 0.9.12, including 0.9.12-rc.1, read the 0.9.12 paragraph
 below first. Rolling back to 0.9.12 needs no schema change, no queue drain and

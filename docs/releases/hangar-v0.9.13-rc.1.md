@@ -10,9 +10,9 @@ security headers as before.
 
 ## Migrations and compatibility
 
-The figures below come from one test on Docker Compose, before and after on the
-same data: one API process and a project with 10,000 work items. Your figures
-depend on your data and hardware.
+Unless a note says otherwise, the figures below come from one test on Docker
+Compose, before and after on the same data: one API process and a project with
+10,000 work items. Your figures depend on your data and hardware.
 
 **Lists and Gantt charts of large projects open faster.** The API used to read
 every work item of the project to show one page. It now reads only that page.
@@ -21,7 +21,7 @@ Spreadsheets use the same request. Small projects gain little.
 
 **The web app and God Mode load faster on a first visit.** Their JavaScript and
 CSS files are now sent compressed, and browsers keep them until a release
-changes them. In the test, the first visit to a work item list went from 8.1 MB
+changes them. In the test, the first visit to a work item list went from 8.3 MB
 to 3.0 MB, and from 10.5 s to 5.7 s at 10 Mbit/s.
 
 **Work item history no longer repeats the description.** Every history entry
@@ -34,8 +34,8 @@ other edits, comments and new work items in the whole workspace wait. Edits of
 different work items now run side by side; only changes such as a new parent or
 type still wait for each other within a project. With one API process the gain
 is small, because that process is the limit: eight clients editing without a
-pause went from 16 to 19 edits a second. With four processes they went from
-15.5 to 33.
+pause went from 16 to 19 edits a second. In a separate paired test with four API
+processes, they went from 15.5 to 33.
 
 **The bundled PostgreSQL runs with JIT off.** PostgreSQL could compile the
 queries of large lists and boards again on every request, which can take longer
@@ -178,10 +178,13 @@ Known behaviour in this release:
 
 - With one API process, many edits at the same time still slow down other
   requests: in the test with eight clients editing without a pause, a comment in
-  another project took 0.44 s instead of 0.12 s on `0.9.12-rc.1`.
+  another project took 0.44 s instead of 0.12 s on `0.9.12-rc.1`. In the separate
+  test with four processes it also got slower, but less: 0.21 s instead of
+  0.11 s.
 - During a rolling update on Kubernetes, old and new API processes can still
-  block each other's edits under heavy load, about as often as on `0.9.12`. This
-  ends when the last old process stops.
+  deadlock under heavy load, so an occasional edit may fail and has to be
+  repeated, about as often as on `0.9.12`. This ends when the last old process
+  stops.
 - The separate epics endpoint (`/epics/<id>/`) takes no lock, as before, so of
   two edits of one Epic at the same moment one can be lost.
 
