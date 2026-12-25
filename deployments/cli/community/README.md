@@ -494,8 +494,9 @@ which connect without a pool. `0` returns to a new connection for every request.
 
 A request that gets no connection for 10 seconds fails with a `500`, and the API
 log names `PoolTimeout`. After a restart of the database, requests that use a
-connection it closed fail, and on a quiet instance one request can wait up to 10
-seconds before the API answers again. The API needs no restart.
+connection it closed fail, and on a quiet instance one request per worker can
+wait 10 to 20 seconds and then fail. The API needs no restart; restarting it
+anyway avoids that wait.
 
 #### Live server address for the API
 

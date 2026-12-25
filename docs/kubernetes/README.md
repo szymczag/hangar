@@ -453,7 +453,8 @@ closed.
   provider.
 - **Database restart.** The API replaces the connections the restart closed, and
   requests that use one at that moment fail. When only a few requests arrive, one
-  of them can wait up to 10 seconds first. No restart of the API is needed.
+  request per worker can wait 10 to 20 seconds and then fail. No restart of the
+  API is needed; restarting it anyway avoids that wait.
 
 `--set api.databasePoolSize=0` returns to a new connection for every request.
 
