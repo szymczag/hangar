@@ -163,6 +163,12 @@ like) carry `X-Content-Type-Options` and `Referrer-Policy` too. `Strict-Transpor
 removes the one space would send; put the container behind a proxy that adds
 it if you need it.
 
+Web and God Mode send their hashed build files (`/assets/`, `/god-mode/assets/`)
+compressed with gzip and with `Cache-Control: public, max-age=31536000, immutable`;
+one that does not exist is a 404. Every other file of theirs, `index.html`
+included, is sent with `no-cache`, so a browser picks up a new version on its next
+visit. A proxy or CDN in front of the container should keep these headers.
+
 Uploads go straight to object storage, so the origin of
 `AWS_S3_PUBLIC_ENDPOINT_URL` (else `AWS_S3_ENDPOINT_URL`), and the bucket's
 virtual-hosted subdomain of it, are added to `img-src`, `connect-src` and

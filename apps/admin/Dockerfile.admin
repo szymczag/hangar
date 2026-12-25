@@ -73,6 +73,12 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store CI=true pnpm install --o
 # Build only the admin package
 RUN pnpm turbo run build --filter=admin
 
+# Compressed copies for nginx's gzip_static (and Caddy in the all-in-one image).
+# Only assets/, whose files have hashed names and never change: index.html is
+# rewritten when served and the Helm chart mounts its own config.js, so a .gz of
+# either would hide the real file.
+RUN find apps/admin/build/client/assets -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' \) -size +1k -exec gzip -9 -k {} +
+
 # =========================================================================== #
 
 FROM docker.io/nginxinc/nginx-unprivileged:1.31-alpine AS production
