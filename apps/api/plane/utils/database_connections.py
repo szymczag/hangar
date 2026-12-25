@@ -12,6 +12,9 @@ def release_database_connections():
     The next query opens or borrows one again. Django's close_old_connections()
     is not safe for this: inside transaction.atomic() it closes the connection
     and the transaction is lost. Here such a connection stays open.
+
+    Do not call it while an .iterator() is open, because its server-side cursor
+    is lost, or with autocommit switched off outside transaction.atomic().
     """
     for connection in connections.all(initialized_only=True):
         if not connection.in_atomic_block:
