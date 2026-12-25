@@ -450,7 +450,10 @@ closed.
 - **Too few connections.** A request that gets no connection for 10 seconds
   fails with a `500`, and the API log names `PoolTimeout`. Raise the value, or
   find out what holds the connections, for example a slow storage or sign-in
-  provider.
+  provider. Saving a trainer's calendar selection or disconnecting Google holds
+  one connection while Google answers, up to 10 seconds per call. The default
+  leaves room for that; with a pool of only a few connections, some people doing
+  it at once can hold up other requests.
 - **Database restart.** The API replaces the connections the restart closed, and
   requests that use one at that moment fail. When only a few requests arrive, one
   request per worker can wait 10 to 20 seconds and then fail. No restart of the

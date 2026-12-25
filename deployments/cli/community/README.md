@@ -493,10 +493,12 @@ own database, compare the sum with its limit and leave room for the workers,
 which connect without a pool. `0` returns to a new connection for every request.
 
 A request that gets no connection for 10 seconds fails with a `500`, and the API
-log names `PoolTimeout`. After a restart of the database, requests that use a
-connection it closed fail, and on a quiet instance one request per worker can
-wait 10 to 20 seconds and then fail. The API needs no restart; restarting it
-anyway avoids that wait.
+log names `PoolTimeout`. Saving a trainer's calendar selection or disconnecting
+Google holds one connection while Google answers, up to 10 seconds per call, so
+do not set the pool to only a few connections. After a restart of the database,
+requests that use a connection it closed fail, and on a quiet instance one
+request per worker can wait 10 to 20 seconds and then fail. The API needs no
+restart; restarting it anyway avoids that wait.
 
 #### Live server address for the API
 
