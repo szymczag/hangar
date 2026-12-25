@@ -48,6 +48,7 @@ from plane.db.models import (
 from plane.license.models import Instance, InstanceAdmin
 from plane.utils.paginator import BasePaginator
 from plane.utils.guest_visibility import visible_issues_q
+from plane.utils.issue_history import with_history_relations
 from plane.utils.order_queryset import ACTIVITY_ORDER_BY_ALLOWLIST, sanitize_order_by
 from plane.authentication.utils.host import user_ip
 from plane.bgtasks.user_deactivation_email_task import user_deactivation_email
@@ -436,9 +437,9 @@ class UpdateUserTourCompletedEndpoint(BaseAPIView):
 class UserActivityEndpoint(BaseAPIView, BasePaginator):
     def get(self, request):
         # Each row embeds the live work item, so only work items the user can still view.
-        queryset = IssueActivity.objects.filter(
-            visible_issues_q(request.user, prefix="issue__"), actor=request.user
-        ).select_related("actor", "workspace", "issue", "project")
+        queryset = with_history_relations(
+            IssueActivity.objects.filter(visible_issues_q(request.user, prefix="issue__"), actor=request.user)
+        )
 
         return self.paginate(
             order_by=sanitize_order_by(

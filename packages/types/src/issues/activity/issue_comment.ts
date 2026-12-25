@@ -87,7 +87,6 @@ export interface IssueDetail {
   id: string;
   name: string;
   description: Description;
-  description_html: string;
   priority: string;
   start_date: null;
   target_date: null;
