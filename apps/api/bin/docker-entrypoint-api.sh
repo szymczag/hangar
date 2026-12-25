@@ -33,4 +33,4 @@ export DATABASE_POOL_SIZE="${API_DATABASE_POOL_SIZE:-20}"
 
 # --preload loads the application once and forks the workers from it, so a
 # replaced worker is back in a fraction of a second.
-exec gunicorn -w "${GUNICORN_WORKERS:-2}" -k plane.utils.draining_worker.DrainingUvicornWorker plane.asgi:application --bind 0.0.0.0:"${PORT:-8000}" --preload --max-requests 10000 --max-requests-jitter 2000
+exec gunicorn -w "${GUNICORN_WORKERS:-2}" -k plane.gunicorn_worker.DrainingUvicornWorker plane.asgi:application --bind 0.0.0.0:"${PORT:-8000}" --preload --max-requests 10000 --max-requests-jitter 2000

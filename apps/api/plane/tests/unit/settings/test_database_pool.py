@@ -110,7 +110,7 @@ def test_workers_are_forked_from_a_loaded_application_and_replaced_rarely():
 
     assert " --preload " in command
     assert " --max-requests 10000 --max-requests-jitter 2000" in command
-    assert " -k plane.utils.draining_worker.DrainingUvicornWorker " in command
+    assert " -k plane.gunicorn_worker.DrainingUvicornWorker " in command
 
 
 PLANNER = """
