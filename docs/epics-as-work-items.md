@@ -66,6 +66,13 @@ Hangar enforces these invariants on the server, independent of the client:
 - concurrent hierarchy changes are serialized per project and lock the affected
   work-item rows.
 
+An edit always locks the work item it changes. It also locks the project, so that
+such edits run one after another, only when the request sends a field whose rules
+compare several work items: the parent, the type or, in the public API, the
+external ID or its source. Attaching sub-work-items, editing an intake item and
+turning Workshops on or off lock the project too. All other edits of different
+work items run side by side, and no edit locks the workspace.
+
 Parent ancestry is evaluated by one bounded, parameterized recursive database
 query. Validation cost therefore does not grow into one application/database
 round trip per ancestor.

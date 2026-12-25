@@ -13,10 +13,12 @@ def ensure_project_system_types(project):
     """Provision the canonical Task and Epic types for a project.
 
     The workspace lock serializes provisioning because system types are shared
-    definitions while level/default semantics live on ProjectIssueType.
+    definitions while level/default semantics live on ProjectIssueType. It is
+    FOR NO KEY UPDATE because the last update waits for work items that are being
+    edited, and such an edit inserts rows that reference the workspace.
     """
 
-    Workspace.objects.select_for_update().get(pk=project.workspace_id)
+    Workspace.objects.select_for_update(no_key=True).get(pk=project.workspace_id)
 
     task_type, _ = IssueType.objects.get_or_create(
         workspace_id=project.workspace_id,

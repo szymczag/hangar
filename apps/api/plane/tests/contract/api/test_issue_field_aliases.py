@@ -100,13 +100,16 @@ def _value_for(field, *, state, parent, issue_type):
 @pytest.mark.contract
 @pytest.mark.django_db
 class TestAliasesTakeEffect:
-    def test_patch_aliases_set_fields_and_are_recorded(self, api_key_client, project, types, todo, done, activity):
+    def test_patch_aliases_set_fields_and_are_recorded(
+        self, api_key_client, project, types, todo, done, activity, django_capture_on_commit_callbacks
+    ):
         _, epic_type = types
         issue = _issue(project, todo)
 
-        response = api_key_client.patch(
-            _detail_url(project, issue), {"state": str(done.id), "type": str(epic_type.id)}, format="json"
-        )
+        with django_capture_on_commit_callbacks(execute=True):
+            response = api_key_client.patch(
+                _detail_url(project, issue), {"state": str(done.id), "type": str(epic_type.id)}, format="json"
+            )
 
         assert response.status_code == status.HTTP_200_OK, response.data
         issue.refresh_from_db()
@@ -120,11 +123,14 @@ class TestAliasesTakeEffect:
             assert str(recorded["type_id"]) == str(epic_type.id)
             assert "state" not in recorded and "type" not in recorded
 
-    def test_patch_parent_alias_sets_and_clears(self, api_key_client, project, types, todo, activity):
+    def test_patch_parent_alias_sets_and_clears(
+        self, api_key_client, project, types, todo, activity, django_capture_on_commit_callbacks
+    ):
         parent = _issue(project, todo, "Parent")
         child = _issue(project, todo, "Child")
 
-        response = api_key_client.patch(_detail_url(project, child), {"parent": str(parent.id)}, format="json")
+        with django_capture_on_commit_callbacks(execute=True):
+            response = api_key_client.patch(_detail_url(project, child), {"parent": str(parent.id)}, format="json")
         assert response.status_code == status.HTTP_200_OK, response.data
         child.refresh_from_db()
         assert child.parent_id == parent.id
@@ -132,7 +138,8 @@ class TestAliasesTakeEffect:
             assert str(recorded["parent_id"]) == str(parent.id)
             assert "parent" not in recorded
 
-        response = api_key_client.patch(_detail_url(project, child), {"parent": None}, format="json")
+        with django_capture_on_commit_callbacks(execute=True):
+            response = api_key_client.patch(_detail_url(project, child), {"parent": None}, format="json")
         assert response.status_code == status.HTTP_200_OK, response.data
         child.refresh_from_db()
         assert child.parent_id is None
@@ -157,10 +164,13 @@ class TestAliasesTakeEffect:
             assert str(recorded["parent_id"]) == str(parent.id)
             assert not {"state", "parent", "type"} & set(recorded)
 
-    def test_multipart_alias_sets_field(self, api_key_client, project, types, todo, done, activity):
+    def test_multipart_alias_sets_field(
+        self, api_key_client, project, types, todo, done, activity, django_capture_on_commit_callbacks
+    ):
         issue = _issue(project, todo)
 
-        response = api_key_client.patch(_detail_url(project, issue), {"state": str(done.id)}, format="multipart")
+        with django_capture_on_commit_callbacks(execute=True):
+            response = api_key_client.patch(_detail_url(project, issue), {"state": str(done.id)}, format="multipart")
 
         assert response.status_code == status.HTTP_200_OK, response.data
         issue.refresh_from_db()
@@ -395,14 +405,19 @@ class TestIntakeAlias:
     """The intake update path uses the same serializer: an alias change is
     applied and recorded under the field it set."""
 
-    def test_intake_alias_change_is_recorded(self, api_key_client, project, types, todo, done):
+    def test_intake_alias_change_is_recorded(
+        self, api_key_client, project, types, todo, done, django_capture_on_commit_callbacks
+    ):
         Project.objects.filter(pk=project.pk).update(intake_view=True)
         intake = Intake.objects.create(name="Intake", project=project, workspace=project.workspace, is_default=True)
         issue = _issue(project, todo, "Intake item")
         IntakeIssue.objects.create(intake=intake, issue=issue, project=project, workspace=project.workspace)
         url = f"/api/v1/workspaces/{project.workspace.slug}/projects/{project.id}/intake-issues/{issue.id}/"
 
-        with mock.patch("plane.api.views.intake.issue_activity") as issue_activity:
+        with (
+            mock.patch("plane.api.views.intake.issue_activity") as issue_activity,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
             response = api_key_client.patch(url, {"issue": {"state": str(done.id)}}, format="json")
 
         assert response.status_code == status.HTTP_200_OK, response.data
@@ -430,12 +445,15 @@ class TestPutUpsert:
         view = IssueDetailAPIEndpoint.as_view(http_method_names=["put"])
         return view(request, slug=project.workspace.slug, project_id=project.id)
 
-    def test_upsert_update_with_alias(self, api_token, project, types, todo, done, activity):
+    def test_upsert_update_with_alias(
+        self, api_token, project, types, todo, done, activity, django_capture_on_commit_callbacks
+    ):
         issue = _issue(project, todo, external_id="ext-1", external_source="sync")
 
-        response = self._put(
-            project, api_token, {"external_id": "ext-1", "external_source": "sync", "state": str(done.id)}
-        )
+        with django_capture_on_commit_callbacks(execute=True):
+            response = self._put(
+                project, api_token, {"external_id": "ext-1", "external_source": "sync", "state": str(done.id)}
+            )
 
         assert response.status_code == status.HTTP_200_OK, response.data
         issue.refresh_from_db()
@@ -444,14 +462,17 @@ class TestPutUpsert:
             assert str(recorded["state_id"]) == str(done.id)
             assert "state" not in recorded
 
-    def test_upsert_create_with_alias(self, api_token, project, types, todo, activity):
+    def test_upsert_create_with_alias(
+        self, api_token, project, types, todo, activity, django_capture_on_commit_callbacks
+    ):
         parent = _issue(project, todo, "Parent")
 
-        response = self._put(
-            project,
-            api_token,
-            {"name": "Synced", "external_id": "ext-2", "external_source": "sync", "parent": str(parent.id)},
-        )
+        with django_capture_on_commit_callbacks(execute=True):
+            response = self._put(
+                project,
+                api_token,
+                {"name": "Synced", "external_id": "ext-2", "external_source": "sync", "parent": str(parent.id)},
+            )
 
         assert response.status_code == status.HTTP_201_CREATED, response.data
         assert Issue.objects.get(pk=response.data["id"]).parent_id == parent.id

@@ -88,11 +88,14 @@ class TestIntakeIssueUpdateContract:
 
     @pytest.mark.django_db
     def test_update_ignores_archived_at_and_records_no_archive_activity(
-        self, api_key_client, workspace, project, intake_issue
+        self, api_key_client, workspace, project, intake_issue, django_capture_on_commit_callbacks
     ):
         url = self.get_detail_url(workspace.slug, project.id, intake_issue.id)
 
-        response = api_key_client.patch(url, {"issue": {"name": "Renamed", "archived_at": "2020-01-01"}}, format="json")
+        with django_capture_on_commit_callbacks(execute=True):
+            response = api_key_client.patch(
+                url, {"issue": {"name": "Renamed", "archived_at": "2020-01-01"}}, format="json"
+            )
 
         assert response.status_code == status.HTTP_200_OK, response.data
         issue = Issue.all_objects.get(pk=intake_issue.id)

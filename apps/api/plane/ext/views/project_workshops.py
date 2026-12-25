@@ -53,7 +53,9 @@ class ProjectWorkshopsEndpoint(BaseAPIView):
         enabled = request.data.get("enabled")
         if not isinstance(enabled, bool):
             return Response({"error": "enabled must be true or false."}, status=status.HTTP_400_BAD_REQUEST)
-        project = get_object_or_404(Project.objects.select_for_update(), workspace__slug=slug, pk=project_id)
+        project = get_object_or_404(
+            Project.objects.select_for_update(of=("self",), no_key=True), workspace__slug=slug, pk=project_id
+        )
 
         if enabled:
             enable_workshops(project)

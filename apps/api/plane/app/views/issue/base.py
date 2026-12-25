@@ -5,6 +5,7 @@
 # Python imports
 import copy
 import json
+from functools import partial
 
 # Django imports
 from django.contrib.postgres.aggregates import ArrayAgg
@@ -66,6 +67,7 @@ from plane.db.models import (
     Project,
     UserRecentVisit,
 )
+from plane.ext.services import APP_PROJECT_LOCK_KEYS, lock_work_item_edit, sends_any_key
 from plane.ext.services.workshop_checklist import mark_due_dates_manual
 from plane.utils.filters import ComplexFilterBackend, IssueFilterSet
 from plane.utils.global_paginator import paginate
@@ -503,7 +505,12 @@ class IssueViewSet(BaseViewSet):
     @allow_permission(allowed_roles=[ROLE.ADMIN, ROLE.MEMBER], creator=True, model=Issue)
     @transaction.atomic
     def update(self, request, slug, project_id, pk=None):
-        project = Project.objects.select_for_update().get(pk=project_id, workspace__slug=slug)
+        project = lock_work_item_edit(
+            slug=slug,
+            project_id=project_id,
+            issue_id=pk,
+            lock_project=sends_any_key(request.data, APP_PROJECT_LOCK_KEYS),
+        )
         issue = self.get_queryset().filter(pk=pk).first()
         if issue is None:
             return Response({"error": "Issue not found"}, status=status.HTTP_404_NOT_FOUND)
@@ -653,7 +660,12 @@ class IssueViewSet(BaseViewSet):
     @allow_permission(allowed_roles=[ROLE.ADMIN, ROLE.MEMBER], creator=True, model=Issue)
     @transaction.atomic
     def partial_update(self, request, slug, project_id, pk=None):
-        project = Project.objects.select_for_update().get(pk=project_id, workspace__slug=slug)
+        project = lock_work_item_edit(
+            slug=slug,
+            project_id=project_id,
+            issue_id=pk,
+            lock_project=sends_any_key(request.data, APP_PROJECT_LOCK_KEYS),
+        )
         queryset = self.get_queryset()
         queryset = self.apply_annotations(queryset)
 
@@ -718,31 +730,40 @@ class IssueViewSet(BaseViewSet):
             is_migration_description_update = skip_activity and is_description_update
             # Log all the updates
             if not is_migration_description_update:
-                issue_activity.delay(
-                    type="issue.activity.updated",
-                    requested_data=json.dumps(accepted_data, cls=DjangoJSONEncoder),
-                    actor_id=str(request.user.id),
-                    issue_id=str(pk),
-                    project_id=str(project_id),
-                    current_instance=current_instance,
-                    epoch=int(timezone.now().timestamp()),
-                    notification=True,
-                    origin=base_host(request=request, is_app=True),
+                transaction.on_commit(
+                    partial(
+                        issue_activity.delay,
+                        type="issue.activity.updated",
+                        requested_data=json.dumps(accepted_data, cls=DjangoJSONEncoder),
+                        actor_id=str(request.user.id),
+                        issue_id=str(pk),
+                        project_id=str(project_id),
+                        current_instance=current_instance,
+                        epoch=int(timezone.now().timestamp()),
+                        notification=True,
+                        origin=base_host(request=request, is_app=True),
+                    )
                 )
-                model_activity.delay(
-                    model_name="issue",
-                    model_id=str(serializer.data.get("id", None)),
-                    requested_data=accepted_data,
-                    current_instance=current_instance,
-                    actor_id=request.user.id,
-                    slug=slug,
-                    origin=base_host(request=request, is_app=True),
+                transaction.on_commit(
+                    partial(
+                        model_activity.delay,
+                        model_name="issue",
+                        model_id=str(serializer.data.get("id", None)),
+                        requested_data=accepted_data,
+                        current_instance=current_instance,
+                        actor_id=request.user.id,
+                        slug=slug,
+                        origin=base_host(request=request, is_app=True),
+                    )
                 )
                 # updated issue description version
-                issue_description_version_task.delay(
-                    updated_issue=current_instance,
-                    issue_id=str(serializer.data.get("id", None)),
-                    user_id=request.user.id,
+                transaction.on_commit(
+                    partial(
+                        issue_description_version_task.delay,
+                        updated_issue=current_instance,
+                        issue_id=str(serializer.data.get("id", None)),
+                        user_id=request.user.id,
+                    )
                 )
             return Response(status=status.HTTP_204_NO_CONTENT)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
