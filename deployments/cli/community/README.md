@@ -324,6 +324,18 @@ Below are the most import keys you must refer to. _<span style="color: #fcba03">
 > server configuration (`postgresql.conf`, the managed service's parameters, or
 > `ALTER SYSTEM SET` followed by `SELECT pg_reload_conf()`). To debug a database error, operators may lift `log_min_error_statement` and `log_error_verbosity` temporarily, then restore `panic` and `terse`.
 
+> Database JIT compilation - The bundled Postgres (`plane-db`) also starts with
+> `jit=off`. With PostgreSQL's default, the work item list and board queries of
+> a project with roughly 1,000 work items or more are compiled again on every
+> request, which takes longer than running them. An upgrade to a release with
+> this option restarts `plane-db` and applies it to the existing data volume;
+> keep it if you edit that command. For an external database, run
+> `ALTER ROLE <role> SET jit = off;` as the role Hangar connects with (no
+> superuser rights needed). It applies to new connections only, so restart
+> Hangar and any connection pooler afterwards. Do not put the option in
+> `DATABASE_URL` (`?options=-c%20jit%3Doff`) behind PgBouncer, which then
+> refuses every connection.
+
 There are many other settings you can play with. We suggest you also set up email (SMTP) so you can invite your teammates onto the platform. SMTP is not set in `plane.env`: configure it in the instance admin at `/god-mode` → Email after you start the services.
 
 #### Client IP and rate limiting behind proxies

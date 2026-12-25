@@ -393,12 +393,15 @@ evaluation-postgresql:
   image:
     tag: 18.4@sha256:0c49c0c906cb405ea65e70c284570fee91c7750ca9336369afc0edf4fce211db
   # A failed statement is logged without its text or row values, which can
-  # hold password hashes and personal data.
+  # hold password hashes and personal data. JIT is off because the work item
+  # list and board queries take longer to compile than to run.
   args:
     - -c
     - log_min_error_statement=panic
     - -c
     - log_error_verbosity=terse
+    - -c
+    - jit=off
   serviceAccount:
     create: false
     name: hangar-evaluation-dependencies

@@ -20,6 +20,10 @@ The bundled Postgres logs a failed statement without its text or row values
 a password hash or personal data. The settings are command-line options, so
 they apply to new and existing data volumes alike.
 
+Every bundled Postgres also starts with `jit=off`: the work item list and board
+queries cost enough on paper to be compiled on every request, which takes longer
+than running them.
+
 The file is parsed by indentation rather than with PyYAML, which the test
 runner does not ship.
 """
@@ -33,6 +37,7 @@ from pathlib import Path
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 COMMUNITY_COMPOSE = REPOSITORY_ROOT / "deployments" / "cli" / "community" / "docker-compose.yml"
 ROOT_COMPOSE = REPOSITORY_ROOT / "docker-compose.yml"
+LOCAL_COMPOSE = REPOSITORY_ROOT / "docker-compose-local.yml"
 DEPENDABOT = REPOSITORY_ROOT / ".github" / "dependabot.yml"
 SWARM = REPOSITORY_ROOT / "deployments" / "swarm" / "community" / "swarm.sh"
 
@@ -223,6 +228,15 @@ class RootComposeHardeningTests(unittest.TestCase):
         postgres = command(services(ROOT_COMPOSE)["plane-db"])
         for option in POSTGRES_LOG_OPTIONS:
             self.assertIn(option, postgres)
+
+
+class PostgresJitTests(unittest.TestCase):
+    def test_every_bundled_postgres_starts_without_jit(self):
+        for path in (COMMUNITY_COMPOSE, ROOT_COMPOSE, LOCAL_COMPOSE):
+            with self.subTest(file=path.name, directory=path.parent.name):
+                # The local file has nothing before `services:`.
+                blocks = services_from_text("\n" + path.read_text())
+                self.assertIn("-c 'jit=off'", command(blocks["plane-db"]))
 
 
 if __name__ == "__main__":
