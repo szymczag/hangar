@@ -7,8 +7,10 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.9.12` (`appVersion: v0.9.12`). The release
-candidate `0.9.12-rc.1` is superseded by it, and so are the
+The latest stable chart is `0.9.12` (`appVersion: v0.9.12`). Release
+candidate `0.9.13-rc.1` is also published; Helm installs it only when you name
+its version. The release candidate `0.9.12-rc.1` is superseded by `0.9.12`,
+and so are the
 release candidates `0.9.11-rc.1`, `0.9.10-rc.1`, `0.9.9-rc.1`, `0.9.8-rc.1`, `0.9.7-rc.1`, `0.9.6-rc.1`, `0.9.6-rc.2`, `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
 `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
 `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
@@ -56,7 +58,23 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.12`. Compared with `0.9.11`, it adds no migration and no background
+Use `0.9.12`, or name `0.9.13-rc.1` to test the release candidate. The
+candidate adds no migration and no background task, and its templates, schema
+and Secrets are those of `0.9.12`. One default value changes:
+`evaluation-postgresql.args` gains `-c jit=off`, so the evaluation PostgreSQL
+Pod restarts once, and the API has no database until it is ready. Upgrade from
+`0.9.12` with `helm upgrade` and `--version 0.9.13-rc.1` without stopping the
+workers. Change the values only if they set `evaluation-postgresql.args`: add
+`-c` and `jit=off` there. For an external database, see
+[PostgreSQL JIT compilation](../../docs/kubernetes/README.md#postgresql-jit-compilation).
+A proxy or CDN in front of the cluster must pass `Content-Encoding`, `Vary` and
+`Cache-Control` on unchanged. The
+[release notes](../../docs/releases/hangar-v0.9.13-rc.1.md) list every change.
+Rolling back from `0.9.13-rc.1` to `0.9.12` needs no schema change, no queue
+drain and no change to the values: run `helm upgrade` with `--version 0.9.12`;
+the evaluation PostgreSQL restarts once more, with JIT on.
+
+`0.9.12` compared with `0.9.11` adds no migration and no background
 task, and its templates, schema, values and Secrets are those of `0.9.11`, so
 upgrade to it from `0.9.11` or `0.9.12-rc.1` with `helm upgrade` and
 `--version 0.9.12` without stopping the workers and without changing the values;
@@ -65,7 +83,7 @@ release notes and the in-app release notes change. Its `web` image formats
 capacity and Workshop dates in the language picked in Hangar and wraps the
 Workshop summary in a work item's properties; the `api` code is unchanged apart
 from its tests. The [release notes](../../docs/releases/hangar-v0.9.12.md) list
-every change. `0.9.11` is the previous stable release and the supported rollback
+every change. `0.9.11` is the stable release before it and a supported rollback
 target; rolling back from `0.9.12` to it needs no schema change, no queue drain
 and no change to the values: run `helm upgrade` with `--version 0.9.11`.
 `0.9.12-rc.1` is not a rollback target.

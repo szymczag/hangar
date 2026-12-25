@@ -11,11 +11,13 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.12",
+  version: "0.9.13-rc.1",
   highlights: [
-    "Capacity dates follow the app language.",
-    "Workshop dates follow the app language.",
-    "The Workshop summary in the work item properties wraps.",
+    "Lists and Gantt charts of large projects open faster.",
+    "The web app and God Mode load faster on a first visit.",
+    "Work item history no longer repeats the description.",
+    "Saving a work item no longer holds up the workspace.",
+    "The bundled PostgreSQL runs with JIT off.",
   ],
   upstream: {
     version: "1.5.3",

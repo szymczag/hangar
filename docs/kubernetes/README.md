@@ -6,9 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.12`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
+The current release is `0.9.13-rc.1`. It is a release candidate for
+`0.9.13`; the current stable Hangar release for Docker Compose, Docker Swarm
+and the all-in-one image remains `0.9.12`. Helm installs a release candidate
+only when you name its version. On Kubernetes, both are qualified for
+evaluation on AMD64 clusters only and are not yet a supported production
 release.
 
 > [!IMPORTANT]
@@ -64,7 +66,7 @@ outside that range.
 
 ## Compatibility
 
-The `0.9.12` qualification boundary is:
+The `0.9.13-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -494,6 +496,10 @@ changes no task's arguments, so the workers need not be stopped for an upgrade
 from `0.9.11`, and the queue need not be drained before a rollback to
 `0.9.11`.
 
+`0.9.13-rc.1` adds no background task and changes no task's arguments, so the
+workers need not be stopped for an upgrade from `0.9.12`, and the queue need
+not be drained before a rollback to `0.9.12`.
+
 ## Live shutdown
 
 On SIGTERM, Live stops accepting connections. It closes every collaboration
@@ -523,12 +529,12 @@ after about 3 s. No values change is needed: the chart sets
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                           |
-| ------------------ | --------------------------------------- |
-| Product version    | `v0.9.12`                               |
-| Helm chart version | `0.9.12`                                |
-| Git tag            | `hangar-v0.9.12`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.12` |
+| Identifier         | Current value                                |
+| ------------------ | -------------------------------------------- |
+| Product version    | `v0.9.13-rc.1`                               |
+| Helm chart version | `0.9.13-rc.1`                                |
+| Git tag            | `hangar-v0.9.13-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.13-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -584,16 +590,25 @@ The `0.9.11` release candidate, `0.9.11-rc.1`, is superseded by `0.9.11` and
 is not a rollback target.
 The `0.9.12` release candidate, `0.9.12-rc.1`, is superseded by `0.9.12` and
 is not a rollback target.
-`0.9.11` is the previous stable release and the supported rollback target for
+`0.9.12` is the current stable release and the supported rollback target for
 this one; rolling back to it needs no schema change, no worker stop, no queue
-drain and no change to the values, because `0.9.12` adds no migration and
+drain and no change to the values, because `0.9.13-rc.1` adds no migration
+and adds and changes no background task, and its chart's templates and schema
+are those of `0.9.12`. Run `helm upgrade` with `--version 0.9.12`. The images
+and the version change, and the chart drops `jit=off` from the default of
+`evaluation-postgresql.args`, so the evaluation PostgreSQL restarts once with
+JIT on. A rollback changes no data; it brings back the slower lists, Gantt
+charts and work item history of large projects, the uncompressed web and God
+Mode files, and edits that make the rest of the workspace wait.
+Rolling back further, to `0.9.11`, needs no schema change, no worker stop, no
+queue drain and no change to the values, because `0.9.12` adds no migration and
 adds and changes no background task, and its chart's templates, schema and
-values are those of `0.9.11`. Run `helm upgrade` with `--version 0.9.11`;
-only the images and the version change. An all-in-one installation that
-follows the `stable` tag has to name `v0.9.11` to roll back, because `stable`
-now points to `0.9.12`. A rollback changes no data; it brings
-back dates in the browser's language on the capacity screens and on Workshops,
-and the Workshop summary that cuts off its dates at 1440 pixels.
+values are those of `0.9.11`. Run `helm upgrade` with `--version 0.9.11`. An
+all-in-one installation that follows the `stable` tag has to name `v0.9.11` to
+roll back that far, because `stable` points to `0.9.12`. That rollback changes
+no data; it brings back dates in the browser's language on the capacity screens
+and on Workshops, and the Workshop summary that cuts off its dates at 1440
+pixels.
 Rolling back further, to `0.9.10`, needs no schema change, no worker stop, no
 queue drain and no change to the values, because `0.9.11` adds no migration
 and adds and changes no background task, and its chart's templates, schema
@@ -728,7 +743,7 @@ not affect a running deployment. Rolling back further, to `0.9.3`, needs no
 schema change, no worker stop and no queue drain either, because `0.9.4` adds
 and changes no background task. An all-in-one installation that follows the
 `stable` tag has to name `v0.9.3` to roll back that far, because `stable` points
-to `0.9.11`. The images change, and the chart drops
+to `0.9.12`. The images change, and the chart drops
 `application.unboundImageSweep` and `application.issueExportRateLimit`. If your
 values set `application.unboundImageSweep` or
 `application.issueExportRateLimit`, remove them first, because the `0.9.3`
@@ -942,7 +957,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.12` notes](../releases/hangar-v0.9.12.md) — review
+- [Release `v0.9.13-rc.1` notes](../releases/hangar-v0.9.13-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -974,14 +989,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.12-rc.1`, tag `hangar-v0.9.12-rc.1`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.12-rc.1`, the release candidate for
-`0.9.12`, which `0.9.12` supersedes and which is not a rollback target. The
-previous stable release and the rollback target is `0.9.11`, tag
-`hangar-v0.9.11`, and chart `ghcr.io/szymczag/charts/hangar:0.9.11`. The stable
-release before it is `0.9.10`, tag `hangar-v0.9.10`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.10`. The `0.9.11` release candidate,
-`0.9.11-rc.1`, is superseded by `0.9.11` and is not a rollback target. Anybody
+The previous release is `0.9.12`, tag `hangar-v0.9.12`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.12`, which is also the current stable
+release and the rollback target. The stable release before it is `0.9.11`, tag
+`hangar-v0.9.11`, and chart `ghcr.io/szymczag/charts/hangar:0.9.11`. The
+`0.9.12` release candidate, `0.9.12-rc.1`, is superseded by `0.9.12` and is
+not a rollback target. Anybody
 still on rc.62 with calendar capacity enabled should leave it immediately:
 every Google request fails on that release.
 
@@ -1158,6 +1171,34 @@ values, runs no migration and needs no worker stop; only the images and the
 version change. `0.9.10` is built from the `0.9.10-rc.1` source plus the
 checklist row lock fix the 0.9.10 paragraph below describes and the in-app
 release notes.
+
+Release 0.9.13-rc.1 adds no migration and no background task compared with
+0.9.12. Its chart's templates, schema and Secrets are those of 0.9.12, and the
+ConfigMaps stay the same. One default value changes:
+`evaluation-postgresql.args` gains `-c jit=off`, so the evaluation PostgreSQL
+Pod restarts once, and the API has no database until it is ready. Upgrade from
+0.9.12 with `helm upgrade` and `--version 0.9.13-rc.1` without stopping the
+workers; Helm does not select a release candidate otherwise. Change the values
+only if they set `evaluation-postgresql.args`: add `-c` and `jit=off` there,
+because Helm replaces the whole list. With an external database, run
+`ALTER ROLE <role> SET jit = off;` as
+[PostgreSQL JIT compilation](#postgresql-jit-compilation) describes. Every image
+digest changes because every release rebuilds all its images. The `api` image
+reads one page of work items instead of the whole project, sends work item
+history without the description and no longer locks the workspace for an edit.
+The `web` and `admin` images send their build files compressed and let browsers
+keep them; a proxy or CDN in front of the cluster must pass `Content-Encoding`,
+`Vary` and `Cache-Control` on unchanged. The `space`, `live` and `proxy` code is
+unchanged. While the message broker is unreachable, an edit is stored although
+the client gets a 500, and its history entry, description version,
+notifications and webhooks are lost. During the rolling update, old and new API
+processes can still deadlock under heavy load, so an occasional edit may fail
+and has to be repeated, about as often as on 0.9.12, until the last old Pod
+stops. The
+[release notes](../releases/hangar-v0.9.13-rc.1.md) list every change. From a
+release older than 0.9.12, including 0.9.12-rc.1, read the 0.9.12 paragraph
+below first. Rolling back to 0.9.12 needs no schema change, no queue drain and
+no change to the values; [Release identity](#release-identity) describes it.
 
 Chart `0.9.12-rc.1` was the release candidate for `0.9.12` and is superseded
 by it; do not install it, and upgrade an installation on it to `0.9.12` with
