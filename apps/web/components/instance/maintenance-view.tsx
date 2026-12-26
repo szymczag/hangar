@@ -4,16 +4,15 @@
  * See the LICENSE file for details.
  */
 
+import type { ReactNode } from "react";
 import { useTheme } from "next-themes";
 // assets
 import maintenanceModeDarkModeImage from "@/app/assets/instance/maintenance-mode-dark.svg?url";
 import maintenanceModeLightModeImage from "@/app/assets/instance/maintenance-mode-light.svg?url";
 // layouts
 import DefaultLayout from "@/layouts/default-layout";
-// components
-import { MaintenanceMessage } from "./maintenance-message";
 
-export function MaintenanceView() {
+export function MaintenanceView({ children }: { children: ReactNode }) {
   // hooks
   const { resolvedTheme } = useTheme();
   // derived values
@@ -30,9 +29,7 @@ export function MaintenanceView() {
             className="h-full w-full object-fill object-center"
           />
         </div>
-        <div className="relative mt-4 flex w-full flex-col gap-4">
-          <MaintenanceMessage />
-        </div>
+        <div className="relative mt-4 flex w-full flex-col gap-4">{children}</div>
       </div>
     </DefaultLayout>
   );

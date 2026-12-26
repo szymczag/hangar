@@ -72,6 +72,10 @@
   "upload_rate_limited": "Příliš mnoho kopií nebo nahrávání. Zkuste to znovu za {seconds, plural, one {# sekundu} few {# sekundy} many {# sekundy} other {# sekund}}.",
   "upload_rate_limited_hours": "Příliš mnoho kopií nebo nahrávání. Zkuste to znovu za {hours, plural, one {# hodinu} few {# hodiny} many {# hodiny} other {# hodin}}.",
   "upload_rate_limited_later": "Příliš mnoho kopií nebo nahrávání. Zkuste to znovu za chvíli.",
+  "instance_rate_limited": {
+    "title": "Příliš mnoho požadavků",
+    "description": "Hangar obdržel z Vaší sítě během krátké doby příliš mnoho požadavků. Stránka to zkusí znovu sama, není třeba ji načítat znovu."
+  },
   "load_more": "Načíst více",
   "select_or_customize_your_interface_color_scheme": "Vyberte nebo přizpůsobte barevné schéma rozhraní.",
   "timezone_setting": "Aktuální nastavení časového pásma.",
