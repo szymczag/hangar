@@ -4,8 +4,12 @@
 
 """A server that stops still answers requests on the connections it has."""
 
+import ast
 import asyncio
+import importlib.util
 import socket
+import time
+from pathlib import Path
 
 import pytest
 from uvicorn import Config
@@ -31,10 +35,10 @@ async def _ask(reader, writer):
     return head.lower()
 
 
-async def _scenario():
+async def _scenario(notify=None):
     listener = socket.create_server(("127.0.0.1", 0))
     address = listener.getsockname()
-    server = DrainingServer(Config(_app, log_config=None, lifespan="off", timeout_keep_alive=1))
+    server = DrainingServer(Config(_app, log_config=None, lifespan="off", timeout_keep_alive=1, callback_notify=notify))
     serving = asyncio.create_task(server._serve([listener]))
     while not server.started:
         await asyncio.sleep(0.01)
@@ -61,3 +65,37 @@ def test_requests_during_the_stop_are_answered_and_close_their_connection():
     assert b"connection: close" in during
     assert b"connection: close" in fresh
     assert rest == b""
+
+
+@pytest.mark.unit
+def test_gunicorn_hears_from_the_worker_when_the_stop_starts_and_when_the_drain_ends():
+    """gunicorn kills a worker 30 seconds after its last sign of life. A request
+    accepted during the stop gets that time from the end of the drain."""
+    heard = []
+
+    async def notify():
+        heard.append(time.monotonic())
+
+    asyncio.run(_scenario(notify))
+
+    # The first is from uvicorn's main loop. Between the last two lie the
+    # keep-alive timeout of one second and half a second more.
+    _, stop_started, drain_ended = heard
+    assert drain_ended - stop_started >= 1.5
+
+
+def _serve_method(path, class_name):
+    for node in ast.parse(path.read_text()).body:
+        if isinstance(node, ast.ClassDef) and node.name == class_name:
+            method = next(n for n in node.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "_serve")
+            return "\n".join(ast.unparse(statement) for statement in method.body)
+
+
+@pytest.mark.unit
+def test_the_worker_still_copies_the_method_of_the_installed_uvicorn():
+    """Read as text: this image has no gunicorn, which both files import."""
+    uvicorn = Path(importlib.util.find_spec("uvicorn").origin).parent
+    copied = _serve_method(uvicorn / "workers.py", "UvicornWorker")
+    ours = _serve_method(Path(__file__).resolve().parents[3] / "gunicorn_worker.py", "DrainingUvicornWorker")
+
+    assert ours == copied.replace("Server(", "DrainingServer(")

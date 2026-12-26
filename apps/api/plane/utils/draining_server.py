@@ -18,10 +18,18 @@ class DrainingServer(Server):
     repeat a POST or PATCH. This server first asks its clients to close.
     """
 
+    async def _notify(self):
+        # Tell gunicorn that the worker is alive, as uvicorn's main loop did
+        # until the stop. gunicorn kills a worker it has not heard from in time.
+        if self.config.callback_notify is not None:
+            await self.config.callback_notify()
+
     async def shutdown(self, sockets=None):
-        # Go on serving while every response asks for its connection to be
-        # closed. Connections nobody uses reach the keep-alive timeout meanwhile.
-        # Requests in progress share this list, so it is extended in place.
+        await self._notify()
+
+        # Go on serving, and ask with every response to close its connection.
+        # Connections nobody uses reach the keep-alive timeout meanwhile. The
+        # list is extended in place, because open connections hold it too.
         self.server_state.default_headers.append((b"connection", b"close"))
         await asyncio.sleep(self.config.timeout_keep_alive + 0.5)
 
@@ -33,4 +41,6 @@ class DrainingServer(Server):
         while self.server_state.connections and time.monotonic() < deadline:
             await asyncio.sleep(0.05)
 
+        # Not repeated from here on, so that a request that hangs is still killed.
+        await self._notify()
         await super().shutdown(sockets=sockets)
