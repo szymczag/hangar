@@ -85,17 +85,33 @@ class ProjectInvitationsViewset(BaseViewSet):
 
         # Addresses are stored and compared in lower case.
         emails = [{**email, "email": email["email"].strip().lower()} for email in emails]
+        addresses = [email["email"] for email in emails]
+        # Before any query: the database refuses some of what this does, such as a NUL character.
+        for address in addresses:
+            try:
+                validate_email(address)
+            except ValidationError:
+                return Response(
+                    {"error": f"Invalid email - {address}. A valid email address is required to send the invite"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        if len(set(addresses)) != len(addresses):
+            return Response(
+                {"error": "Each email address can be invited only once"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         workspace_roles = dict(
             WorkspaceMember.objects.filter(workspace__slug=slug, is_active=True)
             .annotate(address=Lower("member__email"))
-            .filter(address__in=[email["email"] for email in emails])
+            .filter(address__in=addresses)
             .values_list("address", "role")
         )
 
         # Fork (see FORK.md): accepting adds somebody new to the workspace, so
         # inviting them takes the right to do that. The answer is the same with
         # and without an account, and names nobody.
-        if any(email["email"] not in workspace_roles for email in emails) and not can_invite_to_workspace(
+        if any(address not in workspace_roles for address in addresses) and not can_invite_to_workspace(
             request.user, slug
         ):
             return Response(
@@ -104,6 +120,19 @@ class ProjectInvitationsViewset(BaseViewSet):
                     "Inviting anybody else requires permission to invite people to the workspace."
                 },
                 status=status.HTTP_403_FORBIDDEN,
+            )
+
+        # A member's role changes on the member list. An invitation they kept would
+        # bring back what a later change or removal took away.
+        if (
+            ProjectMember.objects.filter(project_id=project_id, workspace__slug=slug, is_active=True)
+            .annotate(address=Lower("member__email"))
+            .filter(address__in=addresses)
+            .exists()
+        ):
+            return Response(
+                {"error": "One or more of these addresses belong to people who are already members of this project"},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         for email in emails:
@@ -124,28 +153,19 @@ class ProjectInvitationsViewset(BaseViewSet):
 
         project_invitations = []
         for email in emails:
-            try:
-                validate_email(email.get("email"))
-                rejection = invitation_rejection_reason(email.get("email"))
-                if rejection:
-                    return Response({"error": rejection}, status=status.HTTP_400_BAD_REQUEST)
-                project_invitations.append(
-                    ProjectMemberInvite(
-                        email=email["email"],
-                        project_id=project_id,
-                        workspace_id=workspace.id,
-                        token=new_invitation_token(),
-                        role=email["role"],
-                        created_by=request.user,
-                    )
+            rejection = invitation_rejection_reason(email["email"])
+            if rejection:
+                return Response({"error": rejection}, status=status.HTTP_400_BAD_REQUEST)
+            project_invitations.append(
+                ProjectMemberInvite(
+                    email=email["email"],
+                    project_id=project_id,
+                    workspace_id=workspace.id,
+                    token=new_invitation_token(),
+                    role=email["role"],
+                    created_by=request.user,
                 )
-            except ValidationError:
-                return Response(
-                    {
-                        "error": f"Invalid email - {email} provided a valid email address is required to send the invite"  # noqa: E501
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+            )
 
         # Create workspace member invite
         project_invitations = ProjectMemberInvite.objects.bulk_create(
@@ -243,11 +263,21 @@ class UserProjectInvitationsViewset(BaseViewSet):
 class ProjectJoinEndpoint(BaseAPIView):
     permission_classes = [AllowAny]
 
+    def _invitations(self):
+        # The default manager hides a deleted invitation, not one to a deleted
+        # project or workspace. An archived project answers 404 like its detail
+        # endpoint; the invitation works again once the project is restored.
+        return ProjectMemberInvite.objects.filter(
+            workspace__deleted_at__isnull=True,
+            project__deleted_at__isnull=True,
+            project__archived_at__isnull=True,
+        )
+
     @transaction.atomic
     def post(self, request, slug, project_id, pk):
         # Locked: the answer and the memberships are written together, once.
-        project_invite = ProjectMemberInvite.objects.select_for_update(of=("self",)).get(
-            pk=pk, project_id=project_id, workspace__slug=slug
+        project_invite = (
+            self._invitations().select_for_update(of=("self",)).get(pk=pk, project_id=project_id, workspace__slug=slug)
         )
 
         # Validate the token to verify the user received the invitation email
@@ -321,11 +351,15 @@ class ProjectJoinEndpoint(BaseAPIView):
             if project_invite.accepted:
                 # Add him to workspace
                 if workspace_member is None:
-                    _ = WorkspaceMember.objects.create(
+                    workspace_member = WorkspaceMember.objects.create(
                         workspace_id=project_invite.workspace_id,
                         member=user,
                         role=(15 if project_invite.role >= 15 else project_invite.role),
                     )
+
+                # Guests and admins hold their workspace role in every project. It is
+                # read now: it may have changed since the invitation was made.
+                role = project_invite.role if workspace_member.role == ROLE.MEMBER.value else workspace_member.role
 
                 # Check if the user was already a member of the invited project
                 # then activate the user.  The lookup must be scoped to
@@ -343,13 +377,13 @@ class ProjectJoinEndpoint(BaseAPIView):
                     _ = ProjectMember.objects.create(
                         project_id=project_id,
                         member=user,
-                        role=project_invite.role,
+                        role=role,
                     )
-                else:
-                    # The invitation's role is what the inviting admin chose; the
-                    # stale role on a deactivated row must not survive the rejoin.
+                # An active member keeps the role they have now.
+                elif not project_member.is_active:
+                    # The stale role on a deactivated row must not survive the rejoin.
                     project_member.is_active = True
-                    project_member.role = project_invite.role
+                    project_member.role = role
                     project_member.save()
 
                 return Response(
@@ -368,8 +402,10 @@ class ProjectJoinEndpoint(BaseAPIView):
         )
 
     def get(self, request, slug, project_id, pk):
-        project_invitation = ProjectMemberInvite.objects.select_related("project", "workspace").get(
-            workspace__slug=slug, project_id=project_id, pk=pk
+        project_invitation = (
+            self._invitations()
+            .select_related("project", "workspace")
+            .get(workspace__slug=slug, project_id=project_id, pk=pk)
         )
         serializer = ProjectMemberInvitePublicSerializer(project_invitation, context={"request": request})
         return Response(serializer.data, status=status.HTTP_200_OK)

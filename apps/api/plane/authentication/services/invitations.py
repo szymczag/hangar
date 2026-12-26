@@ -9,7 +9,7 @@ from django.db import transaction
 from django.db.models.functions import Coalesce, Lower
 from django.utils import timezone
 
-from plane.db.models import WorkspaceMemberInvite
+from plane.db.models import ProjectMemberInvite, WorkspaceMemberInvite
 
 INVITATION_LIFETIME = timedelta(days=7)
 
@@ -99,6 +99,19 @@ def renew_invitation(invite, now):
 def project_invitation_expires_at(invite):
     """A project invitation stores no expiry: it lasts as long as a workspace one, from its creation."""
     return invite.created_at + INVITATION_LIFETIME
+
+
+def withdraw_project_invitations(user, **scope):
+    """Withdraw the user's unanswered project invitations: to one project, a workspace, or all of them.
+
+    Every path that ends a project membership calls this, so that a link sent
+    earlier does not undo the removal. Call it before the membership is written:
+    accepting locks the invitation first and the membership second.
+    """
+    now = timezone.now()
+    return ProjectMemberInvite.objects.filter(email__iexact=user.email, responded_at__isnull=True, **scope).update(
+        deleted_at=now, updated_at=now
+    )
 
 
 def new_invitation_token():

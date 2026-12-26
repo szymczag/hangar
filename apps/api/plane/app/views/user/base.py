@@ -50,6 +50,7 @@ from plane.utils.paginator import BasePaginator
 from plane.utils.guest_visibility import visible_issues_q
 from plane.utils.issue_history import with_history_relations
 from plane.utils.order_queryset import ACTIVITY_ORDER_BY_ALLOWLIST, sanitize_order_by
+from plane.authentication.services.invitations import withdraw_project_invitations
 from plane.authentication.utils.host import user_ip
 from plane.bgtasks.user_deactivation_email_task import user_deactivation_email
 from plane.utils.host import base_host
@@ -360,6 +361,8 @@ class UserEndpoint(BaseViewSet):
                     {"error": "You cannot deactivate account as you are the only admin in some workspaces."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+
+        withdraw_project_invitations(user)
 
         ProjectMember.objects.bulk_update(projects_to_deactivate, ["is_active"], batch_size=100)
 

@@ -22,6 +22,7 @@ from plane.app.serializers import (
     WorkSpaceMemberSerializer,
 )
 from plane.app.views.base import BaseAPIView
+from plane.authentication.services.invitations import withdraw_project_invitations
 from plane.db.models import Project, ProjectMember, WorkspaceMember, DraftIssue
 from plane.utils.cache import invalidate_cache
 
@@ -171,12 +172,14 @@ class WorkSpaceMemberViewSet(BaseViewSet):
             )
 
         # Deactivate the users from the projects where the user is part of
-        _ = ProjectMember.objects.filter(
-            workspace__slug=slug, member_id=workspace_member.member_id, is_active=True
-        ).update(is_active=False, updated_at=timezone.now())
+        with transaction.atomic():
+            withdraw_project_invitations(workspace_member.member, workspace_id=workspace_member.workspace_id)
+            _ = ProjectMember.objects.filter(
+                workspace__slug=slug, member_id=workspace_member.member_id, is_active=True
+            ).update(is_active=False, updated_at=timezone.now())
 
-        workspace_member.is_active = False
-        workspace_member.save()
+            workspace_member.is_active = False
+            workspace_member.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @allow_permission(allowed_roles=[ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST], level="WORKSPACE")
@@ -212,13 +215,15 @@ class WorkSpaceMemberViewSet(BaseViewSet):
             )
 
         # # Deactivate the users from the projects where the user is part of
-        _ = ProjectMember.objects.filter(
-            workspace__slug=slug, member_id=workspace_member.member_id, is_active=True
-        ).update(is_active=False, updated_at=timezone.now())
+        with transaction.atomic():
+            withdraw_project_invitations(workspace_member.member, workspace_id=workspace_member.workspace_id)
+            _ = ProjectMember.objects.filter(
+                workspace__slug=slug, member_id=workspace_member.member_id, is_active=True
+            ).update(is_active=False, updated_at=timezone.now())
 
-        # # Deactivate the user
-        workspace_member.is_active = False
-        workspace_member.save()
+            # # Deactivate the user
+            workspace_member.is_active = False
+            workspace_member.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

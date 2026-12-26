@@ -6,7 +6,9 @@
 
 A project admin invites active members of the workspace. An address from outside
 it needs the right to invite to the workspace too, when the invitation is created
-and again when it is accepted, because accepting adds a workspace membership. The
+and again when it is accepted, because accepting adds a workspace membership. It
+grants no more than the workspace role allows on that day, and ends with the
+membership it was for. The
 link in the email opens the invitation page for seven days, and only the email
 carries the token.
 """
@@ -24,7 +26,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from plane.bgtasks.project_invitation_task import project_invitation
-from plane.db.models import Project, ProjectMember, ProjectMemberInvite, User, WorkspaceMember
+from plane.db.models import Profile, Project, ProjectMember, ProjectMemberInvite, User, Workspace, WorkspaceMember
 from plane.license.models import InstanceConfiguration
 
 ADMIN, MEMBER, GUEST = 20, 15, 5
@@ -190,10 +192,230 @@ class TestWhoMayBeInvited:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert sent == 0
 
+    @pytest.mark.parametrize("who", ["another member", "the sender"])
+    def test_an_active_project_member_is_not_invited_again(self, project, members_may_not_invite, who):
+        """An invitation they kept would bring back what a later demotion or removal took away."""
+        sender = _project_admin(project, MEMBER)
+        target = sender if who == "the sender" else _project_admin(project, MEMBER)
+        newcomer = _member(project.workspace)
+
+        response, sent = _create(sender, project, (newcomer.email, MEMBER), (target.email.upper(), ADMIN))
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "already members of this project" in response.json()["error"]
+        assert sent == 0
+        assert not ProjectMemberInvite.objects.filter(project=project).exists()
+
+    def test_a_removed_project_member_is_invited_again(self, project, members_may_not_invite):
+        former = _member(project.workspace)
+        ProjectMember.objects.create(project=project, member=former, role=ADMIN, is_active=False)
+
+        response, sent = _create(_project_admin(project, MEMBER), project, (former.email, MEMBER))
+
+        assert response.status_code == status.HTTP_200_OK
+        assert sent == 1
+
+    def test_an_address_is_invited_once_per_list(self, project, members_may_not_invite):
+        member = _member(project.workspace)
+
+        response, sent = _create(
+            _project_admin(project, MEMBER), project, (member.email, GUEST), (f" {member.email.upper()}", ADMIN)
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json() == {"error": "Each email address can be invited only once"}
+        assert sent == 0
+        assert not ProjectMemberInvite.objects.filter(project=project).exists()
+
+    @pytest.mark.parametrize("address", ["member@corp.com\x00", "mem\x00ber@corp.com", "\x00", "member"])
+    def test_an_invalid_address_answers_400(self, project, members_may_not_invite, address):
+        response, sent = _create(_project_admin(project, ADMIN), project, (address, MEMBER))
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["error"].startswith("Invalid email")
+        assert sent == 0
+
+
+def _project_role(project, user):
+    return ProjectMember.objects.values_list("role", flat=True).get(project=project, member=user, is_active=True)
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestTheRoleSomebodyGets:
+    """The workspace role and the project membership of today count, not those of the day of the invitation."""
+
+    def _change_workspace_role(self, project, user, role):
+        membership = WorkspaceMember.objects.get(workspace=project.workspace, member=user)
+        response = _client(_member(project.workspace, ADMIN)).patch(
+            f"/api/workspaces/{project.workspace.slug}/members/{membership.id}/", {"role": role}, format="json"
+        )
+        assert response.status_code == status.HTTP_200_OK
+
+    @pytest.mark.parametrize("rejoins", [False, True])
+    @pytest.mark.parametrize("invited_as, workspace_role", [(ADMIN, GUEST), (MEMBER, GUEST), (GUEST, ADMIN)])
+    def test_a_changed_workspace_role_wins(self, project, members_may_not_invite, invited_as, workspace_role, rejoins):
+        invitee = _member(project.workspace)
+        if rejoins:
+            ProjectMember.objects.create(project=project, member=invitee, role=MEMBER, is_active=False)
+        response, _ = _create(_project_admin(project, ADMIN), project, (invitee.email, invited_as))
+        assert response.status_code == status.HTTP_200_OK
+        self._change_workspace_role(project, invitee, workspace_role)
+
+        invite = ProjectMemberInvite.objects.get(project=project)
+        assert _answer(invitee, invite).status_code == status.HTTP_200_OK
+
+        assert _project_role(project, invitee) == workspace_role
+
+    def test_an_outsider_who_joined_as_a_guest_is_a_guest_in_the_next_project(self, project, members_may_not_invite):
+        sender = _project_admin(project, ADMIN)
+        second = Project.objects.create(name="Second", identifier="SEC", workspace=project.workspace)
+        invitee = _user()
+        first_invite = _invite(project, invitee.email, sender, role=GUEST)
+        second_invite = _invite(second, invitee.email, sender, role=ADMIN)
+
+        assert _answer(invitee, first_invite).status_code == status.HTTP_200_OK
+        assert _answer(invitee, second_invite).status_code == status.HTTP_200_OK
+
+        assert WorkspaceMember.objects.get(workspace=project.workspace, member=invitee).role == GUEST
+        assert _project_role(second, invitee) == GUEST
+
+    @pytest.mark.parametrize("only_admin", [False, True])
+    def test_an_active_project_admin_keeps_the_role(self, project, members_may_not_invite, only_admin):
+        invitee = _project_admin(project, MEMBER)
+        sender = _member(project.workspace, ADMIN) if only_admin else _project_admin(project, ADMIN)
+        invite = _invite(project, invitee.email, sender, role=GUEST)
+
+        assert _answer(invitee, invite).status_code == status.HTTP_200_OK
+
+        assert _project_role(project, invitee) == ADMIN
+        invite.refresh_from_db()
+        assert invite.accepted is True and invite.responded_at is not None
+
+    def test_an_invitation_does_not_undo_a_demotion_in_the_project(self, project, members_may_not_invite):
+        invitee = _project_admin(project, MEMBER)
+        invite = _invite(project, invitee.email, invitee, role=ADMIN)
+        membership = ProjectMember.objects.get(project=project, member=invitee)
+        demoted = _client(_project_admin(project, ADMIN)).patch(
+            f"/api/workspaces/{project.workspace.slug}/projects/{project.id}/members/{membership.id}/",
+            {"role": GUEST},
+            format="json",
+        )
+        assert demoted.status_code == status.HTTP_200_OK
+
+        assert _answer(invitee, invite).status_code == status.HTTP_200_OK
+
+        assert _project_role(project, invitee) == GUEST
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestRemovalWithdrawsInvitations:
+    """Whoever ends a membership ends the links to it too."""
+
+    def _remove(self, how, project, person, admin):
+        workspace = f"/api/workspaces/{project.workspace.slug}"
+        members = f"{workspace}/projects/{project.id}/members/"
+        api_members = f"/api/v1/workspaces/{project.workspace.slug}/projects/{project.id}/members/"
+        row = ProjectMember.objects.get(project=project, member=person).id
+        if how == "removed":
+            return _client(admin).delete(f"{members}{row}/")
+        if how == "deactivated in the project":
+            return _client(admin).patch(f"{members}{row}/", {"is_active": False}, format="json")
+        if how == "leaves":
+            return _client(person).post(f"{members}leave/")
+        if how == "removed through the API":
+            return _client(admin).delete(f"{api_members}{row}/")
+        if how == "replaced through the API":
+            successor = _member(project.workspace)
+            return _client(admin).patch(f"{api_members}{row}/", {"member": str(successor.id)}, format="json")
+        if how == "removed from the workspace":
+            membership = WorkspaceMember.objects.get(workspace=project.workspace, member=person)
+            return _client(admin).delete(f"{workspace}/members/{membership.id}/")
+        if how == "leaves the workspace":
+            return _client(person).post(f"{workspace}/members/leave/")
+        assert how == "deactivates the account"
+        Profile.objects.get_or_create(user=person)
+        with (
+            patch("plane.app.views.user.base.user_deactivation_email.delay"),
+            patch("plane.app.views.user.base.logout"),
+        ):
+            return _client(person).delete("/api/users/me/")
+
+    @pytest.mark.parametrize(
+        "how",
+        [
+            "removed",
+            "deactivated in the project",
+            "leaves",
+            "removed through the API",
+            "replaced through the API",
+            "removed from the workspace",
+            "leaves the workspace",
+            "deactivates the account",
+        ],
+    )
+    def test_an_old_link_does_not_bring_somebody_back(self, project, members_may_not_invite, how):
+        admin = _project_admin(project, ADMIN)
+        person = _member(project.workspace)
+        ProjectMember.objects.create(project=project, member=person, role=MEMBER)
+        invite = _invite(project, person.email.upper(), person, role=ADMIN)
+        somebody_else = _invite(project, "other@corp.com", admin)
+
+        assert self._remove(how, project, person, admin).status_code in (200, 204)
+        # Being let into the workspace again does not revive the link either.
+        WorkspaceMember.objects.filter(member=person).update(is_active=True)
+        User.objects.filter(pk=person.pk).update(is_active=True)
+        person.refresh_from_db()
+
+        assert _answer(person, invite).status_code == status.HTTP_404_NOT_FOUND
+        assert not ProjectMember.objects.filter(project=project, member=person, is_active=True).exists()
+        assert ProjectMemberInvite.objects.filter(pk=somebody_else.pk).exists()
+
+    @pytest.mark.parametrize("how, withdrawn", [("removed", False), ("removed from the workspace", True)])
+    def test_only_invitations_to_what_was_left_are_withdrawn(self, project, members_may_not_invite, how, withdrawn):
+        admin = _project_admin(project, ADMIN)
+        person = _member(project.workspace)
+        ProjectMember.objects.create(project=project, member=person, role=MEMBER)
+        second = Project.objects.create(name="Second", identifier="SEC", workspace=project.workspace)
+        invite = _invite(second, person.email, admin)
+        elsewhere = Workspace.objects.create(name="Elsewhere", slug="elsewhere", owner=admin)
+        foreign = _invite(
+            Project.objects.create(name="Third", identifier="THI", workspace=elsewhere), person.email, admin
+        )
+
+        assert self._remove(how, project, person, admin).status_code == status.HTTP_204_NO_CONTENT
+
+        assert ProjectMemberInvite.objects.filter(pk=invite.pk).exists() is not withdrawn
+        assert ProjectMemberInvite.objects.filter(pk=foreign.pk).exists()
+
 
 @pytest.mark.contract
 @pytest.mark.django_db
 class TestAccepting:
+    @pytest.mark.parametrize("gone", ["deleted project", "deleted workspace", "archived project"])
+    def test_a_project_that_is_gone_cannot_be_joined(self, project, members_may_not_invite, gone):
+        invitee = _user()
+        invite = _invite(project, invitee.email, _project_admin(project, ADMIN))
+        url = _join_url(invite)
+        now = timezone.now()
+        if gone == "deleted project":
+            Project.objects.filter(pk=project.pk).update(deleted_at=now)
+        elif gone == "deleted workspace":
+            Workspace.objects.filter(pk=project.workspace_id).update(deleted_at=now)
+        else:
+            Project.objects.filter(pk=project.pk).update(archived_at=now)
+
+        assert _client().get(url).status_code == status.HTTP_404_NOT_FOUND
+        assert _answer(invitee, invite).status_code == status.HTTP_404_NOT_FOUND
+        assert not WorkspaceMember.objects.filter(member=invitee).exists()
+        assert not ProjectMember.objects.filter(member=invitee).exists()
+
+        # An archived project can come back, and the invitation was not spent.
+        if gone == "archived project":
+            Project.objects.filter(pk=project.pk).update(archived_at=None)
+            assert _answer(invitee, invite).status_code == status.HTTP_200_OK
+
     @pytest.mark.parametrize("role, workspace_role", [(ADMIN, MEMBER), (MEMBER, MEMBER), (GUEST, GUEST)])
     def test_an_outsider_joins_the_workspace_and_the_project(
         self, project, members_may_not_invite, role, workspace_role

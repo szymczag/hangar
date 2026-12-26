@@ -442,12 +442,32 @@ Accepting a project invitation also adds somebody new to the workspace. So:
   is the same for all three cases and names no address. A project admin learns
   nothing new from it: the workspace member list already shows members and admins
   every member's address and whether the membership is active.
+- **Members of the project.** An address of an active project member, the sender's
+  own included, refuses the whole list with `400`; their role is changed on the
+  member list. A project admin can already read every member and their address
+  there. The same address twice in one list is refused too.
 - **Accepting.** Where accepting would add a workspace membership, the sender is
   held to the same rule at that moment. If the sender has lost the right, or is not
   recorded, the answer is `403` with the code `sender_cannot_invite`. An active
   workspace member can accept whoever sent the invitation. A former member needs an
   invitation to the workspace first (`403`, `workspace_invitation_required`).
   Neither refusal spends the invitation: the link works once the reason is gone.
+- **The role.** What counts is the day of accepting, not of inviting. A workspace
+  guest or admin gets their workspace role ([below](#workspace-guests-and-admins-in-projects)),
+  a workspace member the role in the invitation. Somebody who is already an active
+  member of the project keeps the role they have: the answer is recorded and
+  nothing else changes.
+- **Removal.** Ending a project membership withdraws the person's unanswered
+  invitations to that project, so an earlier link does not bring them back. This
+  covers removal by an admin (in the app or through the public API), leaving, and
+  removal from the workspace, leaving it or deactivating the account, which withdraw
+  the invitations to every project concerned. Each of these calls
+  `withdraw_project_invitations`; a new way to end a membership has to call it too.
+  Adding somebody directly leaves their invitation alone: while they are a member it
+  changes nothing, and it goes when the membership ends.
+- **Projects that are gone.** The link answers `404` when the project or the
+  workspace is deleted, and while the project is archived. Restoring an archived
+  project makes the link work again until it expires.
 - **Expiry.** An invitation can be answered for seven days from its creation. This
   is computed from `created_at`, so it also covers invitations stored earlier.
   There is no resend: to renew an invitation, withdraw it and invite the address
@@ -463,6 +483,22 @@ Links sent before this carry no token and cannot be accepted; invite those
 addresses again. A project invitation does not authorize a sign-up: with
 `ENABLE_SIGNUP=0`, invite a person without an account to the workspace first.
 `test_project_invitation_link_app.py` pins these rules.
+
+### Workspace guests and admins in projects
+
+Workspace guests and admins hold the same role in every project. Only a workspace
+member can have a project role that differs from their workspace role.
+
+- **Guests** are held to it in the app and the public API: adding a member, changing a
+  role, the public API, the lead of a new project, copying a project, joining through
+  the identity provider and accepting an invitation. Making somebody a workspace
+  guest lowers all their project roles.
+- **Admins** cannot be added or invited to a project with a lower role, and get the
+  admin role when they join by themselves or accept an invitation. A lower role can
+  still be stored: from before a promotion, or by a role change, the public API
+  or an identity provider rule. It does not limit them where
+  `allow_permission` decides: it gives a workspace admin who is an active member of
+  the project the rights of a project admin, whatever the stored role.
 
 ## What the instance tells a visitor without a session
 
