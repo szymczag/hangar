@@ -11,13 +11,13 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.13",
+  version: "0.9.14-rc.1",
   highlights: [
-    "Lists and Gantt charts of large projects open faster.",
-    "The web app and God Mode load faster on a first visit.",
-    "Work item history no longer repeats the description.",
-    "Saving a work item no longer holds up the workspace.",
-    "The bundled PostgreSQL runs with JIT off.",
+    "Project invitations check the workspace membership.",
+    "The API answers faster and limits its database connections.",
+    "New installations run two API processes.",
+    "Replacing an API process no longer interrupts requests.",
+    "Workspace invitations can be sent again.",
   ],
   upstream: {
     version: "1.5.3",
