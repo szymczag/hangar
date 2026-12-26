@@ -341,8 +341,8 @@ There are many other settings you can play with. We suggest you also set up emai
 #### Client IP and rate limiting behind proxies
 
 Every per-address limit keys on the client address the API reads from
-`X-Forwarded-For`: the anonymous limit on unauthenticated API requests (30 a
-minute), `AUTHENTICATION_RATE_LIMIT` on sign-in, sign-up, magic links and
+`X-Forwarded-For`: `ANON_RATE_LIMIT` on unauthenticated API requests,
+`INSTANCE_RATE_LIMIT` on page loads, `AUTHENTICATION_RATE_LIMIT` on sign-in, sign-up, magic links and
 password and email changes, and the God Mode second-factor limits.
 `NUM_PROXIES` in `plane.env` tells the API how many proxies appended to that
 header, and the API takes the address that many entries from its end. It must
@@ -447,7 +447,8 @@ once the limit allows it, usually within a minute; raise `INSTANCE_RATE_LIMIT`
 if that happens in normal use. An empty value of either means its default, not
 "no limit". Up to Hangar 0.9.14 page loads spent `ANON_RATE_LIMIT`, and the
 Compose file did not pass that variable on. A value you added to `plane.env`
-earlier had no effect and applies now, so check it before you upgrade.
+earlier had no effect and applies now: check it before you upgrade, because a
+malformed one, such as `30` or `0/minute`, stops the API at startup.
 
 Three budgets limit sign-in per submitted email, on top of the per-IP limit and
 whichever address the attempts come from: `ACCOUNT_SIGNIN_RATE_LIMIT` (default

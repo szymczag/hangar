@@ -111,6 +111,38 @@ describe("InstanceWrapper", () => {
     expect(screen.queryByText("the app")).not.toBeNull();
   });
 
+  it("keeps a single retry when the browser goes offline and online meanwhile", async () => {
+    getInstanceInfo.mockRejectedValue(failure(429, { "Retry-After": "20" }));
+    await open();
+    const reconnect = () => {
+      window.dispatchEvent(new Event("offline"));
+      window.dispatchEvent(new Event("online"));
+      return pass(1_000);
+    };
+    await reconnect();
+    await reconnect();
+    await reconnect();
+    // Each "online" reads once; only the last refusal schedules a retry.
+    expect(getInstanceInfo).toHaveBeenCalledTimes(4);
+    await pass(20_000);
+    expect(getInstanceInfo).toHaveBeenCalledTimes(5);
+
+    cleanup();
+    await pass(60_000);
+    expect(getInstanceInfo).toHaveBeenCalledTimes(5);
+  });
+
+  it("drops the waiting retry when an earlier read succeeds", async () => {
+    getInstanceInfo.mockRejectedValueOnce(failure(429, { "Retry-After": "20" })).mockResolvedValue(READY);
+    await open();
+    window.dispatchEvent(new Event("online"));
+    await pass(0);
+    expect(screen.queryByText("the app")).not.toBeNull();
+
+    await pass(60_000);
+    expect(getInstanceInfo).toHaveBeenCalledTimes(2);
+  });
+
   it.each([500, 502, 404])("keeps the failure screen for a %i", async (status) => {
     getInstanceInfo.mockRejectedValue(failure(status));
     await open();

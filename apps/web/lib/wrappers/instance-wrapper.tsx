@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { observer } from "mobx-react";
 import useSWR, { SWRConfig } from "swr";
 // components
@@ -39,13 +39,21 @@ const InstanceWrapper = observer(function InstanceWrapper(props: TInstanceWrappe
     applyInstanceFavicon(config?.favicon_url);
   }, [config?.favicon_url]);
 
+  // The one waiting retry after a 429. SWR also reads again when the browser comes
+  // back online; without this each refused read would start its own chain.
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(retryTimer.current), []);
+
   const { isLoading: isInstanceSWRLoading, error: instanceSWRError } = useSWR<unknown>(
     "INSTANCE_INFORMATION",
     async () => await fetchInstanceInfo(),
     {
       revalidateOnFocus: false,
+      onSuccess: () => clearTimeout(retryTimer.current),
       onErrorRetry: (err, key, swrConfig, revalidate, options) => {
-        if (isRateLimited(err)) setTimeout(() => void revalidate(options), instanceRetryDelay(err));
+        clearTimeout(retryTimer.current);
+        if (isRateLimited(err))
+          retryTimer.current = setTimeout(() => void revalidate(options), instanceRetryDelay(err));
         else SWRConfig.defaultValue.onErrorRetry(err, key, swrConfig, revalidate, options);
       },
     }
