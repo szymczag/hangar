@@ -18,6 +18,10 @@ requests are untrusted hints; they do not publish an object.
 5. The API conditionally copies the validated ETag to a new final key. Only
    that key is marked uploaded and attached to the application entity.
 
+Steps 3 to 5 wait up to 5 seconds for a connection to the storage and 30 seconds
+for each answer, and try twice. The storage has to finish the copy of the largest
+file you allow (`FILE_SIZE_LIMIT`) within those 30 seconds.
+
 The staging key is deleted after its presigned credentials expire. A recurring
 task removes abandoned pending assets and their objects after one hour.
 Server-side HEAD, GET, COPY, upload, and delete operations always use the

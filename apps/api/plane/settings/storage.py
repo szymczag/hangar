@@ -22,6 +22,16 @@ from storages.backends.s3boto3 import S3Boto3Storage
 logger = logging.getLogger("plane.storage")
 
 
+# Completing an upload waits for the storage inside a transaction, with a database
+# connection and a row lock. boto3 would wait 60 seconds and try five times. The
+# read timeout has to cover a server-side copy, which may answer only at its end.
+STORAGE_TIMEOUTS = {
+    "connect_timeout": 5,
+    "read_timeout": 30,
+    "retries": {"total_max_attempts": 2},
+}
+
+
 class S3Storage(S3Boto3Storage):
     def url(self, name, parameters=None, expire=None, http_method=None):
         return name
@@ -52,9 +62,10 @@ class S3Storage(S3Boto3Storage):
             client_config = boto3.session.Config(
                 signature_version="s3v4",
                 s3={"addressing_style": "path"},
+                **STORAGE_TIMEOUTS,
             )
         else:
-            client_config = boto3.session.Config(signature_version="s3v4")
+            client_config = boto3.session.Config(signature_version="s3v4", **STORAGE_TIMEOUTS)
 
         client_arguments = {
             "aws_access_key_id": self.aws_access_key_id,

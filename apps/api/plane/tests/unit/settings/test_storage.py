@@ -322,3 +322,13 @@ class TestS3StorageObjectMetadata:
 
         assert S3Storage().get_object_metadata("ws/missing.png") is None
         assert mock_log.called is logged
+
+    @pytest.mark.parametrize("use_minio", ["0", "1"])
+    def test_a_storage_that_does_not_answer_is_given_up_within_a_minute(self, use_minio):
+        """Completing an upload holds a database connection and a row lock meanwhile."""
+        env = {"USE_MINIO": use_minio, "AWS_REGION": "eu-central-1", "AWS_S3_ENDPOINT_URL": "http://storage.invalid"}
+        with patch.dict(os.environ, env, clear=True):
+            config = S3Storage().s3_client.meta.config
+
+        assert (config.connect_timeout, config.read_timeout) == (5, 30)
+        assert config.retries["total_max_attempts"] == 2
