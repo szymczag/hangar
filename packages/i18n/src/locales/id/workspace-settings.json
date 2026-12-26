@@ -46,6 +46,12 @@
         "add_member": "Tambah anggota",
         "pending_invites": "Undangan yang tertunda",
         "invitations_sent_successfully": "Undangan berhasil dikirim",
+        "invitation": {
+          "expired": "Kedaluwarsa",
+          "expires_on": "Kedaluwarsa pada {date}",
+          "expired_on": "Telah kedaluwarsa pada {date}",
+          "resent": "Undangan dikirim ulang ke {email}"
+        },
         "leave_confirmation": "Apakah Anda yakin ingin meninggalkan ruang kerja? Anda tidak akan lagi memiliki akses ke ruang kerja ini. Tindakan ini tidak dapat dibatalkan.",
         "details": {
           "full_name": "Nama lengkap",

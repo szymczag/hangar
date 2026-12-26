@@ -69,11 +69,8 @@ const WorkspaceMembersSettingsPage = observer(function WorkspaceMembersSettingsP
         message: t("workspace_settings.settings.members.invitations_sent_successfully"),
       });
     } catch (error: unknown) {
-      let message = undefined;
-      if (error instanceof Error) {
-        const err = error as Error & { error?: string };
-        message = err.error;
-      }
+      // The service rejects with the body of the response.
+      const message = (error as { error?: string } | undefined)?.error;
       setToast({
         type: "error",
         title: "Error!",

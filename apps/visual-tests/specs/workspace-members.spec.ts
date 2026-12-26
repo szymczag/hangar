@@ -15,9 +15,8 @@ import { expect, fixtures, test } from "../src/fixtures.js";
  * nothing else -- which is the state this surface was in when its collapsible
  * was reported stuck open and empty (FORK.md row 58).
  *
- * "Pending" is not a stored state. The endpoint returns every invitation that
- * has not been revoked and the row is labelled unconditionally, so the seed
- * only has to leave them unanswered.
+ * "Pending" and "Expired" are not stored states. The row reads them off the
+ * expiry of an unanswered invitation, so the seed dates one in the past.
  */
 test("pending invitations in workspace members", async ({ asUser }) => {
   const page = await asUser("admin");

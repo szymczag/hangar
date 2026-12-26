@@ -58,6 +58,7 @@ export interface IWorkspaceMemberStore {
     invitationId: string,
     data: Partial<IWorkspaceMemberInvitation>
   ) => Promise<void>;
+  resendMemberInvitation: (workspaceSlug: string, invitationId: string) => Promise<void>;
   deleteMemberInvitation: (workspaceSlug: string, invitationId: string) => Promise<void>;
   isUserSuspended: (userId: string, workspaceSlug: string) => boolean;
 }
@@ -92,6 +93,7 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
       removeMemberFromWorkspace: action,
       fetchWorkspaceMemberInvitations: action,
       updateMemberInvitation: action,
+      resendMemberInvitation: action,
       deleteMemberInvitation: action,
     });
     // initialize filters store
@@ -341,6 +343,20 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
       });
       throw error;
     }
+  };
+
+  /**
+   * @description email a member invitation again; its link and expiry change
+   * @param workspaceSlug
+   * @param invitationId
+   */
+  resendMemberInvitation = async (workspaceSlug: string, invitationId: string) => {
+    const renewed = await this.workspaceService.resendWorkspaceInvitation(workspaceSlug, invitationId);
+    runInAction(() => {
+      this.workspaceMemberInvitations[workspaceSlug] = this.workspaceMemberInvitations[workspaceSlug].map(
+        (invitation) => (invitation.id === invitationId ? renewed : invitation)
+      );
+    });
   };
 
   /**

@@ -46,6 +46,12 @@
         "add_member": "Додати учасника",
         "pending_invites": "Очікувані запрошення",
         "invitations_sent_successfully": "Запрошення успішно надіслано",
+        "invitation": {
+          "expired": "Термін дії минув",
+          "expires_on": "Дійсне до {date}",
+          "expired_on": "Термін дії минув {date}",
+          "resent": "Запрошення повторно надіслано на {email}"
+        },
         "leave_confirmation": "Справді вийти з цього простору? Ви втратите доступ. Дія незворотна.",
         "details": {
           "full_name": "Повне ім'я",

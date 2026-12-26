@@ -46,6 +46,12 @@
         "add_member": "Добавить участника",
         "pending_invites": "Ожидающие приглашения",
         "invitations_sent_successfully": "Приглашения отправлены",
+        "invitation": {
+          "expired": "Истекло",
+          "expires_on": "Действует до {date}",
+          "expired_on": "Срок действия истёк {date}",
+          "resent": "Приглашение повторно отправлено на {email}"
+        },
         "leave_confirmation": "Подтвердите выход из пространства. Доступ будет утрачен. Это действие нельзя отменить.",
         "details": {
           "full_name": "Полное имя",

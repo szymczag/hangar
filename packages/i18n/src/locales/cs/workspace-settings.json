@@ -46,6 +46,12 @@
         "add_member": "Přidat člena",
         "pending_invites": "Čekající pozvánky",
         "invitations_sent_successfully": "Pozvánky úspěšně odeslány",
+        "invitation": {
+          "expired": "Vypršelo",
+          "expires_on": "Platí do {date}",
+          "expired_on": "Platnost vypršela {date}",
+          "resent": "Pozvánka byla znovu odeslána na {email}"
+        },
         "leave_confirmation": "Opravdu chcete opustit prostor? Ztratíte přístup. Akce je nevratná.",
         "details": {
           "full_name": "Celé jméno",
