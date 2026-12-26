@@ -341,8 +341,8 @@ There are many other settings you can play with. We suggest you also set up emai
 #### Client IP and rate limiting behind proxies
 
 Every per-address limit keys on the client address the API reads from
-`X-Forwarded-For`: the anonymous limit on unauthenticated API requests (30 a
-minute), `AUTHENTICATION_RATE_LIMIT` on sign-in, sign-up, magic links and
+`X-Forwarded-For`: `ANON_RATE_LIMIT` on unauthenticated API requests,
+`INSTANCE_RATE_LIMIT` on page loads, `AUTHENTICATION_RATE_LIMIT` on sign-in, sign-up, magic links and
 password and email changes, and the God Mode second-factor limits.
 `NUM_PROXIES` in `plane.env` tells the API how many proxies appended to that
 header, and the API takes the address that many entries from its end. It must
@@ -373,8 +373,9 @@ What goes wrong when it does not match:
   each time and is never limited, including on sign-in.
 - **Too low** (for example `1` behind another HTTP proxy): every client is
   keyed on that proxy's address and shares one budget, so ten sign-ins a
-  minute across the whole instance lock everyone out, and the anonymous limit
-  makes the web app report that Hangar did not start correctly.
+  minute across the whole instance lock everyone out, and more than
+  `INSTANCE_RATE_LIMIT` page loads a minute make the web app report too many
+  requests.
 - **Too high:** the entry the API takes is one the client wrote, so the
   client chooses its key again.
 
@@ -429,6 +430,25 @@ are refused. Up to Hangar 0.8.0, `AUTHENTICATION_RATE_LIMIT`,
 `API_KEY_RATE_LIMIT`, `ANON_RATE_LIMIT`, the `ADMIN_WEBAUTHN_*_RATE` and the
 `RUNNER_API_*_RATE` variables were read unchecked, and a malformed value broke
 the requests they limit instead.
+
+Two limits cover the other API requests without a session, per client address:
+
+- `ANON_RATE_LIMIT` (default `30/minute`) is one budget for all but page loads.
+- `INSTANCE_RATE_LIMIT` (default `300/minute`) is a separate budget for what
+  every page load reads: the instance information (`GET /api/instances/`) and
+  the maintenance notice (`GET /api/maintenance/`). The first counts for
+  signed-in people too, the second only for signed-out ones, whose open tabs
+  repeat it every minute. Both answers are cached.
+
+The address is the one `NUM_PROXIES` selects, so people behind one public
+address, such as an office, share both budgets. When page loads go over the
+limit, the web app says that there were too many requests and opens by itself
+once the limit allows it, usually within a minute; raise `INSTANCE_RATE_LIMIT`
+if that happens in normal use. An empty value of either means its default, not
+"no limit". Up to Hangar 0.9.14 page loads spent `ANON_RATE_LIMIT`, and the
+Compose file did not pass that variable on. A value you added to `plane.env`
+earlier had no effect and applies now: check it before you upgrade, because a
+malformed one, such as `30` or `0/minute`, stops the API at startup.
 
 Three budgets limit sign-in per submitted email, on top of the per-IP limit and
 whichever address the attempts come from: `ACCOUNT_SIGNIN_RATE_LIMIT` (default

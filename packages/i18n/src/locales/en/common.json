@@ -72,6 +72,10 @@
   "upload_rate_limited": "Too many copies or uploads right now. Try again in {seconds, plural, one {# second} other {# seconds}}.",
   "upload_rate_limited_hours": "Too many copies or uploads right now. Try again in {hours, plural, one {# hour} other {# hours}}.",
   "upload_rate_limited_later": "Too many copies or uploads right now. Try again shortly.",
+  "instance_rate_limited": {
+    "title": "Too many requests right now",
+    "description": "Hangar received too many requests from your network in a short time. This page tries again by itself, so there is no need to reload it."
+  },
   "load_more": "Load more",
   "select_or_customize_your_interface_color_scheme": "Select or customize your interface color scheme.",
   "timezone_setting": "Current timezone setting.",

@@ -566,6 +566,16 @@ and the import worker. Follow the
 [runbook](../../docs/kubernetes/operations.md#operate-todoist-imports), and
 [user/security guide](../../docs/importing-from-todoist.md).
 
+## Limits per client address
+
+In charts after `0.9.14`, `application.anonRateLimit` (default `30/minute`)
+limits API requests without a session, and `application.instanceRateLimit`
+(default `300/minute`) separately what every page load reads. Both count per
+client address, which `application.numProxies` selects, and render as
+`ANON_RATE_LIMIT` and `INSTANCE_RATE_LIMIT` in the API ConfigMap. An empty or
+missing value means the default. See
+[Client IP and rate limiting](../../docs/kubernetes/README.md#client-ip-and-rate-limiting).
+
 ## Unbound-image sweep and export rate
 
 `application.unboundImageSweep` (`"off"`, `dry-run` or `"on"`; default

@@ -23,6 +23,7 @@ from plane.ext.product_metadata import get_product_metadata
 from plane.license.api.permissions import InstanceAdminPermission
 from plane.license.api.serializers import InstanceSerializer
 from plane.license.models import Instance
+from plane.throttles.instance import InstanceReadThrottleMixin
 from plane.utils.api_token_policy import api_token_minimum_role
 from plane.utils.invite_policy import members_can_invite
 from plane.utils.provider_profile import providers_managing_profiles
@@ -126,7 +127,7 @@ def _safe_colour(value) -> str:
     return candidate if re.fullmatch(r"#[0-9a-fA-F]{6}", candidate) else ""
 
 
-class InstanceEndpoint(BaseAPIView):
+class InstanceEndpoint(InstanceReadThrottleMixin, BaseAPIView):
     def get_permissions(self):
         if self.request.method == "PATCH":
             return [InstanceAdminPermission()]

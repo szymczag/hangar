@@ -72,6 +72,10 @@
   "upload_rate_limited": "Hiện có quá nhiều lượt sao chép hoặc tải lên. Vui lòng thử lại sau {seconds, plural, one {# giây} other {# giây}}.",
   "upload_rate_limited_hours": "Hiện có quá nhiều lượt sao chép hoặc tải lên. Vui lòng thử lại sau {hours, plural, one {# giờ} other {# giờ}}.",
   "upload_rate_limited_later": "Hiện có quá nhiều lượt sao chép hoặc tải lên. Vui lòng thử lại sau ít phút.",
+  "instance_rate_limited": {
+    "title": "Hiện có quá nhiều yêu cầu",
+    "description": "Hangar đã nhận quá nhiều yêu cầu từ mạng của bạn trong thời gian ngắn. Trang này sẽ tự thử lại, bạn không cần tải lại."
+  },
   "load_more": "Tải thêm",
   "select_or_customize_your_interface_color_scheme": "Chọn hoặc tùy chỉnh giao diện màu của bạn.",
   "timezone_setting": "Cài đặt múi giờ hiện tại.",

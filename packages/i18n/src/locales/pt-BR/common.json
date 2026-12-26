@@ -72,6 +72,10 @@
   "upload_rate_limited": "Muitas cópias ou envios no momento. Tente novamente em {seconds, plural, one {# segundo} many {# segundos} other {# segundos}}.",
   "upload_rate_limited_hours": "Muitas cópias ou envios no momento. Tente novamente em {hours, plural, one {# hora} many {# horas} other {# horas}}.",
   "upload_rate_limited_later": "Muitas cópias ou envios no momento. Tente novamente em instantes.",
+  "instance_rate_limited": {
+    "title": "Muitas solicitações no momento",
+    "description": "O Hangar recebeu muitas solicitações da sua rede em pouco tempo. Esta página tentará novamente sozinha; não é necessário recarregá-la."
+  },
   "load_more": "Carregar mais",
   "select_or_customize_your_interface_color_scheme": "Selecione ou personalize o esquema de cores da sua interface.",
   "timezone_setting": "Configuração atual de fuso horário.",

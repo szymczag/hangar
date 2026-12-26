@@ -29,7 +29,7 @@ export class UploadRateLimitError extends Error {
 
 type TAxiosLikeResponse = { status?: number; data?: unknown; headers?: unknown };
 
-const readHeader = (headers: unknown, name: string): string | undefined => {
+export const readHeader = (headers: unknown, name: string): string | undefined => {
   if (!headers || typeof headers !== "object") return undefined;
   // AxiosHeaders matches names case-insensitively; a plain object may not.
   const getter = (headers as { get?: unknown }).get;

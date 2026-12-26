@@ -84,19 +84,21 @@ with the canonical HTTPS origin.
 
 ## Application policy
 
-| Value                                  | Default     | Constraint or effect                                       |
-| -------------------------------------- | ----------- | ---------------------------------------------------------- |
-| `application.allowedHosts`             | `[]`        | Additional hostnames; the public host is always configured |
-| `application.fileSizeLimit`            | `5242880`   | Bytes, from 1 through 1 GiB                                |
-| `application.signedUrlExpiration`      | `3600`      | Seconds, from 60 through 86400                             |
-| `application.hardDeleteAfterDays`      | `60`        | Days, from 1 through 3650                                  |
-| `application.apiKeyRateLimit`          | `60/minute` | Count from 1 to 999999 per second, minute, hour, or day    |
-| `application.numProxies`               | `null`      | Proxy hops in front of the API, 0 through 10; see below    |
-| `application.issueExportRateLimit`     | `10/hour`   | Work item exports each user may start; see below           |
-| `application.unboundImageSweep`        | `dry-run`   | `"off"`, `dry-run` or `"on"`; see below                    |
-| `application.webhookAllowedHosts`      | `[]`        | Explicit outbound webhook hostname allowlist               |
-| `application.webhookAllowedCIDRs`      | `[]`        | Explicit outbound webhook network allowlist                |
-| `application.webhookDisallowedDomains` | `[]`        | Explicit domain denylist                                   |
+| Value                                  | Default      | Constraint or effect                                       |
+| -------------------------------------- | ------------ | ---------------------------------------------------------- |
+| `application.allowedHosts`             | `[]`         | Additional hostnames; the public host is always configured |
+| `application.fileSizeLimit`            | `5242880`    | Bytes, from 1 through 1 GiB                                |
+| `application.signedUrlExpiration`      | `3600`       | Seconds, from 60 through 86400                             |
+| `application.hardDeleteAfterDays`      | `60`         | Days, from 1 through 3650                                  |
+| `application.apiKeyRateLimit`          | `60/minute`  | Count from 1 to 999999 per second, minute, hour, or day    |
+| `application.anonRateLimit`            | `30/minute`  | Requests without a session per client address; see below   |
+| `application.instanceRateLimit`        | `300/minute` | Page load reads per client address; see below              |
+| `application.numProxies`               | `null`       | Proxy hops in front of the API, 0 through 10; see below    |
+| `application.issueExportRateLimit`     | `10/hour`    | Work item exports each user may start; see below           |
+| `application.unboundImageSweep`        | `dry-run`    | `"off"`, `dry-run` or `"on"`; see below                    |
+| `application.webhookAllowedHosts`      | `[]`         | Explicit outbound webhook hostname allowlist               |
+| `application.webhookAllowedCIDRs`      | `[]`         | Explicit outbound webhook network allowlist                |
+| `application.webhookDisallowedDomains` | `[]`         | Explicit domain denylist                                   |
 
 Coordinate the ingress controller's request-body limit with
 `application.fileSizeLimit`. The lower limit wins.
@@ -144,6 +146,7 @@ else, including surrounding whitespace, so a value the chart renders is one the
 API accepts at startup.
 
 Every rate value of the chart (`application.apiKeyRateLimit`,
+`application.anonRateLimit`, `application.instanceRateLimit`,
 `application.issueExportRateLimit`, the `todoistImports` rates and
 `googleCalendarCapacity.limits`) takes a count of at most 999999, and the API
 refuses a larger count in any rate variable at startup. A larger count would
@@ -161,8 +164,16 @@ same Pods once.
 
 ### Client IP for rate limits
 
+`application.anonRateLimit` (`ANON_RATE_LIMIT`) is one budget per client address
+for API requests without a session. `application.instanceRateLimit`
+(`INSTANCE_RATE_LIMIT`) is a separate one for `GET /api/instances/` and
+`GET /api/maintenance/`, which page loads read. Both take the syntax of
+`application.issueExportRateLimit`; empty or `null` means the API's default,
+`30/minute` and `300/minute`. See
+[Client IP and rate limiting](README.md#client-ip-and-rate-limiting).
+
 Every per-address throttle of the API picks the client address from
-`X-Forwarded-For`: the anonymous limit on unauthenticated API requests,
+`X-Forwarded-For`: the two limits above,
 `AUTHENTICATION_RATE_LIMIT` on sign-in, sign-up, magic-link, password and email
 change requests, and the God Mode second-factor limits. `application.numProxies`
 renders as `NUM_PROXIES` and tells them how many trusted proxies appended to

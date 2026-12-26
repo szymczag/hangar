@@ -72,6 +72,10 @@
   "upload_rate_limited": "目前複製或上傳次數過多。請在 {seconds, plural, one {# 秒} other {# 秒}}後再試一次。",
   "upload_rate_limited_hours": "目前複製或上傳次數過多。請在 {hours, plural, one {# 小時} other {# 小時}}後再試一次。",
   "upload_rate_limited_later": "目前複製或上傳次數過多。請稍後再試一次。",
+  "instance_rate_limited": {
+    "title": "目前請求過多",
+    "description": "Hangar 在短時間內收到來自您網路的過多請求。此頁面會自動重試，無需重新載入。"
+  },
   "load_more": "載入更多",
   "select_or_customize_your_interface_color_scheme": "選擇或自訂您的介面配色方案。",
   "timezone_setting": "目前的時區設定。",

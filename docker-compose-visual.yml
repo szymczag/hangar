@@ -136,10 +136,10 @@ services:
       EMAIL_HOST: vr-smtp.invalid
       # Every browser in the suite shares one address, and the sign-in page is
       # unauthenticated, so the default thirty-a-minute is spent within a few
-      # runs. The symptom is a 429 on /api/instances/, which the web app renders
-      # as its "didn't start correctly" page -- indistinguishable, from a
-      # screenshot, from the application actually being broken.
+      # runs. The instance read of every page load has a limit of its own; a 429
+      # on it replaces the page under test with the "too many requests" one.
       ANON_RATE_LIMIT: 100000/minute
+      INSTANCE_RATE_LIMIT: 100000/minute
       # The workspace Imports screen is gated on this, and it is a process
       # environment variable rather than instance configuration -- so no amount
       # of seeding makes that page render without it. `.env.example` defaults it

@@ -72,6 +72,10 @@
   "upload_rate_limited": "Troppe copie o caricamenti in questo momento. Riprovi tra {seconds, plural, one {# secondo} many {# secondi} other {# secondi}}.",
   "upload_rate_limited_hours": "Troppe copie o caricamenti in questo momento. Riprovi tra {hours, plural, one {# ora} many {# ore} other {# ore}}.",
   "upload_rate_limited_later": "Troppe copie o caricamenti in questo momento. Riprovi tra poco.",
+  "instance_rate_limited": {
+    "title": "Troppe richieste in questo momento",
+    "description": "Hangar ha ricevuto troppe richieste dalla Sua rete in poco tempo. Questa pagina riprova da sola, non è necessario ricaricarla."
+  },
   "load_more": "Carica di più",
   "select_or_customize_your_interface_color_scheme": "Seleziona o personalizza il tuo schema di colori dell'interfaccia.",
   "timezone_setting": "Impostazione del fuso orario corrente.",

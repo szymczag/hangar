@@ -4,15 +4,21 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { observer } from "mobx-react";
-import useSWR from "swr";
+import useSWR, { SWRConfig } from "swr";
 // components
 import { LogoSpinner } from "@/components/common/logo-spinner";
-import { InstanceNotReady, MaintenanceView } from "@/components/instance";
+import {
+  InstanceNotReady,
+  InstanceRateLimitedMessage,
+  MaintenanceMessage,
+  MaintenanceView,
+} from "@/components/instance";
 // hooks
 import { rememberFailurePageBranding } from "@/helpers/failure-page-branding";
 import { applyInstanceFavicon } from "@/helpers/instance-favicon";
+import { instanceRetryDelay, isRateLimited } from "@/helpers/instance-rate-limit";
 import { useInstance } from "@/hooks/store/use-instance";
 
 type TInstanceWrapper = {
@@ -33,11 +39,34 @@ const InstanceWrapper = observer(function InstanceWrapper(props: TInstanceWrappe
     applyInstanceFavicon(config?.favicon_url);
   }, [config?.favicon_url]);
 
-  const { isLoading: isInstanceSWRLoading, error: instanceSWRError } = useSWR(
+  // The one waiting retry after a 429. SWR also reads again when the browser comes
+  // back online; without this each refused read would start its own chain.
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(retryTimer.current), []);
+
+  const { isLoading: isInstanceSWRLoading, error: instanceSWRError } = useSWR<unknown>(
     "INSTANCE_INFORMATION",
     async () => await fetchInstanceInfo(),
-    { revalidateOnFocus: false }
+    {
+      revalidateOnFocus: false,
+      onSuccess: () => clearTimeout(retryTimer.current),
+      onErrorRetry: (err, key, swrConfig, revalidate, options) => {
+        clearTimeout(retryTimer.current);
+        if (isRateLimited(err))
+          retryTimer.current = setTimeout(() => void revalidate(options), instanceRetryDelay(err));
+        else SWRConfig.defaultValue.onErrorRetry(err, key, swrConfig, revalidate, options);
+      },
+    }
   );
+  const rateLimited = isRateLimited(instanceSWRError);
+
+  // Before the loading state, so that the message stays while a retry runs.
+  if (rateLimited && !instance)
+    return (
+      <MaintenanceView>
+        <InstanceRateLimitedMessage />
+      </MaintenanceView>
+    );
 
   // loading state
   if ((isLoading || isInstanceSWRLoading) && !instance)
@@ -47,10 +76,16 @@ const InstanceWrapper = observer(function InstanceWrapper(props: TInstanceWrappe
       </div>
     );
 
-  if (instanceSWRError) return <MaintenanceView />;
+  // A 429 after the instance was read says nothing about the page already open.
+  if (instanceSWRError && !rateLimited)
+    return (
+      <MaintenanceView>
+        <MaintenanceMessage />
+      </MaintenanceView>
+    );
 
   // something went wrong while in the request
-  if (error && error?.status === "error") return <>{children}</>;
+  if (error && error?.status === "error" && !rateLimited) return <>{children}</>;
 
   // instance is not ready and setup is not done
   if (instance?.is_setup_done === false) return <InstanceNotReady />;

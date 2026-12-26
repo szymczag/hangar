@@ -72,6 +72,10 @@
   "upload_rate_limited": "Gerade zu viele Kopien oder Uploads. Versuchen Sie es in {seconds, plural, one {# Sekunde} other {# Sekunden}} erneut.",
   "upload_rate_limited_hours": "Gerade zu viele Kopien oder Uploads. Versuchen Sie es in {hours, plural, one {# Stunde} other {# Stunden}} erneut.",
   "upload_rate_limited_later": "Gerade zu viele Kopien oder Uploads. Versuchen Sie es in Kürze erneut.",
+  "instance_rate_limited": {
+    "title": "Gerade zu viele Anfragen",
+    "description": "Hangar hat in kurzer Zeit zu viele Anfragen aus Ihrem Netzwerk erhalten. Diese Seite versucht es von selbst erneut, ein Neuladen ist nicht nötig."
+  },
   "load_more": "Mehr laden",
   "select_or_customize_your_interface_color_scheme": "Wählen Sie Ihr Interface-Farbschema aus oder passen Sie es an.",
   "timezone_setting": "Aktuelle Zeitzoneneinstellung.",
