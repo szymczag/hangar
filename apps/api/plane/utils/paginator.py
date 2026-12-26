@@ -162,13 +162,12 @@ class OffsetPaginator:
         if offset < 0:
             raise BadPaginationError("Pagination offset cannot be negative")
 
+        # Fork (see FORK.md): a backward cursor pages by limit too. The page is never sliced
+        # from the end: Django refuses a negative index (a 500), and the slice holds at most
+        # limit + 1 rows, so its last limit + 1 rows are the slice itself.
         results = queryset[offset:stop]
         # Duplicate the queryset so it does not evaluate on any python ops
         page_results = queryset[offset:stop].values("id")
-
-        # Only slice from the end if we're going backwards (previous page)
-        if cursor.value != limit and cursor.is_prev:
-            results = results[-(limit + 1) :]
 
         # Count ids: testing the queryset for truth would load every row, and DISTINCT would compare every column
         total_count = (

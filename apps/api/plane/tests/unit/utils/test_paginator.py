@@ -13,6 +13,7 @@ from plane.utils.paginator import (
     Cursor,
     CursorResult,
     GroupedOffsetPaginator,
+    OffsetPaginator,
     SubGroupedOffsetPaginator,
 )
 
@@ -270,3 +271,53 @@ class TestGroupedPageSize:
             seen += [r["id"] for r in rows]
         assert len(set(seen)) == 6
         assert not result.next.has_results
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+class TestBackwardCursorPageSize:
+    """A backward cursor pages by per_page, as a forward cursor does (#731).
+
+    A backward cursor whose value differed from per_page sliced the page from the end,
+    which Django refuses: ValueError('Negative indexing is not supported') -> HTTP 500."""
+
+    @pytest.fixture
+    def issues(self, workspace):
+        project = Project.objects.create(name="Backward", identifier="BACK", workspace=workspace)
+        state = State.objects.create(name="Todo", project=project, workspace=workspace)
+        for i in range(5):
+            Issue.objects.create(name=f"issue-{i}", state=state, project=project, workspace=workspace)
+        return Issue.issue_objects.filter(project=project)
+
+    @pytest.mark.parametrize("ids_first", [False, True])
+    @pytest.mark.parametrize("value", [0, 1, 2, 3, 1000])
+    def test_backward_cursor_returns_the_forward_page(self, issues, ids_first, value):
+        paginator = OffsetPaginator(queryset=issues, order_by="sequence_id", ids_first=ids_first)
+        forward = [issue.id for issue in paginator.get_result(limit=2, cursor=Cursor(2, 1, False)).results]
+        result = paginator.get_result(limit=2, cursor=Cursor(value, 1, True))
+        assert len(forward) == 2
+        assert [issue.id for issue in result.results] == forward
+        assert str(result.next) == "2:2:0"
+        assert str(result.prev) == "2:0:1"
+
+    def test_no_valid_cursor_answers_500(self, issues):
+        # Every cursor the guard in paginate() accepts for per_page=2, forward and backward
+        expected = {}
+        for page in range(4):
+            request = _make_request(per_page="2", cursor=f"2:{page}:0")
+            response = BasePaginator().paginate(
+                request=request, queryset=issues, order_by="sequence_id", on_results=lambda r: [i.id for i in r]
+            )
+            expected[page] = response.data["results"]
+        assert [len(expected[page]) for page in range(4)] == [2, 2, 1, 0]
+        for value in (0, 1, 2, 3, 7, 1000):
+            for page in range(4):
+                for is_prev in (0, 1):
+                    request = _make_request(per_page="2", cursor=f"{value}:{page}:{is_prev}")
+                    response = BasePaginator().paginate(
+                        request=request,
+                        queryset=issues,
+                        order_by="sequence_id",
+                        on_results=lambda r: [i.id for i in r],
+                    )
+                    assert response.data["results"] == expected[page]
