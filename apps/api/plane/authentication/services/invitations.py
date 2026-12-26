@@ -68,7 +68,7 @@ def create_workspace_invitations(workspace, entries, sender):
                     email=entry["email"],
                     workspace=workspace,
                     role=entry["role"],
-                    token=_new_token(),
+                    token=new_invitation_token(),
                     expires_at=now + INVITATION_LIFETIME,
                     created_by=sender,
                 )
@@ -90,13 +90,18 @@ def is_unanswered(invite):
 
 def renew_invitation(invite, now):
     """Give a locked, unanswered invitation a new token and a new week. The old link stops working."""
-    invite.token = _new_token()
+    invite.token = new_invitation_token()
     invite.expires_at = now + INVITATION_LIFETIME
     invite.signup_authorized_at = None
     invite.save(update_fields=["token", "expires_at", "signup_authorized_at", "updated_at", "updated_by"])
 
 
-def _new_token():
+def project_invitation_expires_at(invite):
+    """A project invitation stores no expiry: it lasts as long as a workspace one, from its creation."""
+    return invite.created_at + INVITATION_LIFETIME
+
+
+def new_invitation_token():
     return secrets.token_urlsafe(32)
 
 

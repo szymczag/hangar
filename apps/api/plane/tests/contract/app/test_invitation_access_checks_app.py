@@ -39,9 +39,12 @@ def invitee(db):
 
 
 @pytest.fixture
-def project_invite(workspace, invitee):
+def project_invite(workspace, invitee, create_user):
     project = Project.objects.create(name="Project", identifier="PRJ", workspace=workspace)
-    return ProjectMemberInvite.objects.create(project=project, email=invitee.email, token=uuid.uuid4().hex, role=MEMBER)
+    invite = ProjectMemberInvite(project=project, email=invitee.email, token=uuid.uuid4().hex, role=MEMBER)
+    # An admin of the workspace sent it: only then may accepting add a membership.
+    invite.save(created_by_id=create_user.id)
+    return invite
 
 
 def _answer(user, invite, accepted=True):

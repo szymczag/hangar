@@ -2,14 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-# Python imports
-import jwt
-from datetime import datetime
-
 # Django imports
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.conf import settings
+from django.db import transaction
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 # Third Party imports
@@ -24,6 +21,7 @@ from plane.app.serializers import (
     ProjectMemberInvitePublicSerializer,
 )
 from plane.app.permissions import allow_permission, ROLE
+from plane.app.permissions.workspace_invite import can_invite_to_workspace
 from plane.db.models import (
     ProjectMember,
     Workspace,
@@ -33,8 +31,10 @@ from plane.db.models import (
     ProjectUserProperty,
 )
 from plane.db.models.project import ProjectNetwork
+from plane.authentication.services.invitations import new_invitation_token, project_invitation_expires_at
 from plane.authentication.utils.sso_domain_policy import invitation_rejection_reason
 from plane.bgtasks.project_invitation_task import project_invitation
+from plane.utils.constant_time import secret_equals
 from plane.utils.host import base_host
 from plane.utils.invite_payload import normalized_invite_entries
 
@@ -83,16 +83,32 @@ class ProjectInvitationsViewset(BaseViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        for email in emails:
-            # `.role` was read off the queryset itself, which raises
-            # AttributeError and turns every project invite into a 500. Read the
-            # column, and let a non-member stay None so the check below skips
-            # them rather than comparing against a role they do not have.
-            workspace_role = (
-                WorkspaceMember.objects.filter(workspace__slug=slug, member__email=email.get("email"), is_active=True)
-                .values_list("role", flat=True)
-                .first()
+        # Addresses are stored and compared in lower case.
+        emails = [{**email, "email": email["email"].strip().lower()} for email in emails]
+        workspace_roles = dict(
+            WorkspaceMember.objects.filter(workspace__slug=slug, is_active=True)
+            .annotate(address=Lower("member__email"))
+            .filter(address__in=[email["email"] for email in emails])
+            .values_list("address", "role")
+        )
+
+        # Fork (see FORK.md): accepting adds somebody new to the workspace, so
+        # inviting them takes the right to do that. The answer is the same with
+        # and without an account, and names nobody.
+        if any(email["email"] not in workspace_roles for email in emails) and not can_invite_to_workspace(
+            request.user, slug
+        ):
+            return Response(
+                {
+                    "error": "You can invite only active members of this workspace. "
+                    "Inviting anybody else requires permission to invite people to the workspace."
+                },
+                status=status.HTTP_403_FORBIDDEN,
             )
+
+        for email in emails:
+            # None for somebody new, whom the check below then skips.
+            workspace_role = workspace_roles.get(email["email"])
 
             invited_role = email["role"]
 
@@ -115,14 +131,10 @@ class ProjectInvitationsViewset(BaseViewSet):
                     return Response({"error": rejection}, status=status.HTTP_400_BAD_REQUEST)
                 project_invitations.append(
                     ProjectMemberInvite(
-                        email=email.get("email").strip().lower(),
+                        email=email["email"],
                         project_id=project_id,
                         workspace_id=workspace.id,
-                        token=jwt.encode(
-                            {"email": email, "timestamp": datetime.now().timestamp()},
-                            settings.SECRET_KEY,
-                            algorithm="HS256",
-                        ),
+                        token=new_invitation_token(),
                         role=email["role"],
                         created_by=request.user,
                     )
@@ -231,13 +243,15 @@ class UserProjectInvitationsViewset(BaseViewSet):
 class ProjectJoinEndpoint(BaseAPIView):
     permission_classes = [AllowAny]
 
+    @transaction.atomic
     def post(self, request, slug, project_id, pk):
-        project_invite = ProjectMemberInvite.objects.get(pk=pk, project_id=project_id, workspace__slug=slug)
-
-        token = request.data.get("token", "")
+        # Locked: the answer and the memberships are written together, once.
+        project_invite = ProjectMemberInvite.objects.select_for_update(of=("self",)).get(
+            pk=pk, project_id=project_id, workspace__slug=slug
+        )
 
         # Validate the token to verify the user received the invitation email
-        if not token or project_invite.token != token:
+        if not secret_equals(request.data.get("token"), project_invite.token):
             return Response(
                 {"error": "You do not have permission to join the project"},
                 status=status.HTTP_403_FORBIDDEN,
@@ -257,6 +271,12 @@ class ProjectJoinEndpoint(BaseAPIView):
             )
 
         if project_invite.responded_at is None:
+            if project_invitation_expires_at(project_invite) <= timezone.now():
+                return Response(
+                    {"error": "This invitation has expired"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
             accepted = request.data.get("accepted", False)
             if not isinstance(accepted, bool):
                 return Response(
@@ -275,7 +295,22 @@ class ProjectJoinEndpoint(BaseAPIView):
             # before the answer is recorded, so the invitation is not spent.
             if accepted and workspace_member is not None and not workspace_member.is_active:
                 return Response(
-                    {"error": "You need an invitation to the workspace to join this project"},
+                    {
+                        "error": "You need an invitation to the workspace to join this project",
+                        "code": "workspace_invitation_required",
+                    },
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+            # Fork (see FORK.md): the rule of create(), asked again where accepting
+            # adds a workspace membership. The sender may have lost the right since,
+            # and an invitation without a recorded sender proves none.
+            if accepted and workspace_member is None and not can_invite_to_workspace(project_invite.created_by, slug):
+                return Response(
+                    {
+                        "error": "The person who invited you cannot add new people to this workspace",
+                        "code": "sender_cannot_invite",
+                    },
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
@@ -333,6 +368,8 @@ class ProjectJoinEndpoint(BaseAPIView):
         )
 
     def get(self, request, slug, project_id, pk):
-        project_invitation = ProjectMemberInvite.objects.get(workspace__slug=slug, project_id=project_id, pk=pk)
-        serializer = ProjectMemberInvitePublicSerializer(project_invitation)
+        project_invitation = ProjectMemberInvite.objects.select_related("project", "workspace").get(
+            workspace__slug=slug, project_id=project_id, pk=pk
+        )
+        serializer = ProjectMemberInvitePublicSerializer(project_invitation, context={"request": request})
         return Response(serializer.data, status=status.HTTP_200_OK)

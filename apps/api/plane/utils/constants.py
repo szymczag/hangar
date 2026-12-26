@@ -12,6 +12,7 @@ RESTRICTED_WORKSPACE_SLUGS = [
     "invitations",
     "onboarding",
     "profile",
+    "project-invitations",
     "spaces",
     "workspace-invitations",
     "password",
