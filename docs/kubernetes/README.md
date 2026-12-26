@@ -6,9 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.13`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
+The current release is `0.9.14-rc.1`. It is a release candidate for
+`0.9.14`; the current stable Hangar release for Docker Compose, Docker Swarm
+and the all-in-one image remains `0.9.13`. Helm installs a release candidate
+only when you name its version. On Kubernetes, both are qualified for
+evaluation on AMD64 clusters only and are not yet a supported production
 release.
 
 > [!IMPORTANT]
@@ -64,7 +66,7 @@ outside that range.
 
 ## Compatibility
 
-The `0.9.13` qualification boundary is:
+The `0.9.14-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -422,7 +424,7 @@ To check, connect as that role and run `SHOW jit;`, which must return `off`.
 
 ## API database connections
 
-In charts after `0.9.13`, each API worker process keeps database connections
+From chart `0.9.14-rc.1`, each API worker process keeps database connections
 open and reuses them. Before, every request opened its own and closed it again,
 without a limit on how many were open at once. `api.databasePoolSize` (default
 `20`) is the most connections one worker opens to one database. The chart renders
@@ -561,6 +563,12 @@ changes no task's arguments, so the workers need not be stopped for an upgrade
 from `0.9.12`, and the queue need not be drained before a rollback to
 `0.9.12`.
 
+`0.9.14-rc.1` adds no background task and changes no task's arguments, so the
+workers need not be stopped for an upgrade from `0.9.13`, and the queue need
+not be drained before a rollback to `0.9.13`. A worker of `0.9.13` may skip the
+email of an invitation that is resent while the upgrade runs; resend it once the
+upgrade is done.
+
 ## Live shutdown
 
 On SIGTERM, Live stops accepting connections. It closes every collaboration
@@ -590,12 +598,12 @@ after about 3 s. No values change is needed: the chart sets
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                           |
-| ------------------ | --------------------------------------- |
-| Product version    | `v0.9.13`                               |
-| Helm chart version | `0.9.13`                                |
-| Git tag            | `hangar-v0.9.13`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.13` |
+| Identifier         | Current value                                |
+| ------------------ | -------------------------------------------- |
+| Product version    | `v0.9.14-rc.1`                               |
+| Helm chart version | `0.9.14-rc.1`                                |
+| Git tag            | `hangar-v0.9.14-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.14-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -653,16 +661,24 @@ The `0.9.12` release candidate, `0.9.12-rc.1`, is superseded by `0.9.12` and
 is not a rollback target.
 The `0.9.13` release candidate, `0.9.13-rc.1`, is superseded by `0.9.13` and
 is not a rollback target.
-`0.9.12` is the previous stable release and the supported rollback target for
+`0.9.13` is the current stable release and the supported rollback target for
 this one; rolling back to it needs no schema change, no worker stop, no queue
+drain and no change to the values, because `0.9.14-rc.1` adds no migration
+and adds and changes no background task. Run `helm upgrade` with
+`--version 0.9.13`. The images and the version change, and the chart no longer
+passes `API_DATABASE_POOL_SIZE` to the API; it ignores an `api.databasePoolSize`
+left in your values. A rollback changes no data; it brings back a new database
+connection for every API request, without a limit on how many are open, and the
+earlier invitation rules.
+Rolling back further, to `0.9.12`, needs no schema change, no worker stop, no queue
 drain and no change to the values, because `0.9.13` adds no migration
 and adds and changes no background task, and its chart's templates and schema
 are those of `0.9.12`. Run `helm upgrade` with `--version 0.9.12`. The images
 and the version change, and the chart drops `jit=off` from the default of
 `evaluation-postgresql.args`, so the evaluation PostgreSQL restarts once with
 JIT on. An all-in-one installation that follows the `stable` tag has to name
-`v0.9.12` to roll back, because `stable` now points to `0.9.13`. A rollback
-changes no data; it brings back the slower lists, Gantt
+`v0.9.12` to roll back that far, because `stable` points to `0.9.13`. That
+rollback changes no data; it brings back the slower lists, Gantt
 charts and work item history of large projects, the uncompressed web and God
 Mode files, and edits that make the rest of the workspace wait.
 Rolling back further, to `0.9.11`, needs no schema change, no worker stop, no
@@ -1022,7 +1038,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.13` notes](../releases/hangar-v0.9.13.md) — review
+- [Release `v0.9.14-rc.1` notes](../releases/hangar-v0.9.14-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -1054,14 +1070,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.13-rc.1`, tag `hangar-v0.9.13-rc.1`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.13-rc.1`, the release candidate for
-`0.9.13`, which `0.9.13` supersedes and which is not a rollback target. The
-previous stable release and the rollback target is `0.9.12`, tag
-`hangar-v0.9.12`, and chart `ghcr.io/szymczag/charts/hangar:0.9.12`. The stable
-release before it is `0.9.11`, tag `hangar-v0.9.11`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.11`. The `0.9.12` release candidate,
-`0.9.12-rc.1`, is superseded by `0.9.12` and is not a rollback target. Anybody
+The previous release is `0.9.13`, tag `hangar-v0.9.13`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.13`, which is also the current stable
+release and the rollback target. The stable release before it is `0.9.12`, tag
+`hangar-v0.9.12`, and chart `ghcr.io/szymczag/charts/hangar:0.9.12`. The
+`0.9.13` release candidate, `0.9.13-rc.1`, is superseded by `0.9.13` and is
+not a rollback target. Anybody
 still on rc.62 with calendar capacity enabled should leave it immediately:
 every Google request fails on that release.
 
@@ -1245,6 +1259,30 @@ by it; do not install it, and upgrade an installation on it to `0.9.13` with
 values, runs no migration and needs no worker stop; only the images and the
 version change. `0.9.13` is built from the `0.9.13-rc.1` source plus the
 release notes and the in-app release notes.
+
+Release 0.9.14-rc.1 adds no migration and no background task compared with
+0.9.13, and its Secrets are those of 0.9.13. One value is new:
+`api.databasePoolSize` (default `20`), which the chart passes to the API as
+`API_DATABASE_POOL_SIZE`. Upgrade from 0.9.13 with `helm upgrade` and
+`--version 0.9.14-rc.1` without stopping the workers and without changing the
+values; Helm does not select a release candidate otherwise. Before the upgrade,
+check that your PostgreSQL allows the API 80 connections while the old and the
+new Pod run side by side, and 40 afterwards; `0` turns the pool off. During the
+upgrade from 0.9.13 itself, the old Pod still opens a connection for every
+request, without a limit, so upgrade at a quiet time. On the evaluation profile, set the value to `10` on nodes with more than 16 CPU cores.
+See [API database connections](#api-database-connections). While the database is
+away, an API request now waits, usually 10 s and at most about 25 s, before it
+fails; it used to fail at once. An AI request waits 2 minutes for an answer
+instead of 10. A storage call during a request waits 30 s for an answer, so the
+object storage must finish copying the largest allowed file in that time. Both
+limits apply with the pool off, too. gunicorn's messages in the API log are JSON
+lines now. Workspace invitations can be resent. Every image digest changes
+because every release rebuilds all its images; the `admin`, `space`, `live` and
+`proxy` code is unchanged. The [release notes](../releases/hangar-v0.9.14-rc.1.md)
+list every change. From a release older than 0.9.13, including 0.9.13-rc.1, read
+the 0.9.13 paragraph below first. Rolling back to 0.9.13 needs no schema change,
+no queue drain and no change to the values;
+[Release identity](#release-identity) describes it.
 
 Release 0.9.13 adds no migration and no background task compared with 0.9.12.
 Its chart's templates, schema and Secrets are those of 0.9.12, and the
