@@ -424,6 +424,46 @@ only. Creating an invitation takes `emails` as a list of `{"email", "role"}`
 objects with a workspace role (5, 15 or 20); any other shape answers 400.
 `test_invitation_email_proof_app.py` pins these rules.
 
+### Project invitations
+
+A project admin invites to a project through
+`/api/workspaces/<slug>/projects/<project_id>/invitations/`. The **Add members**
+dialog of a project does not use it: it adds workspace members directly.
+
+Accepting a project invitation also adds somebody new to the workspace. So:
+
+- **Creating.** A project admin may invite an address that belongs to an active
+  member of the workspace. Any other address (no account, no membership, or a
+  deactivated membership) also takes the right to invite to the workspace: a
+  workspace admin, or a member where `ALLOW_MEMBERS_TO_INVITE` is on. The rule is
+  `can_invite_to_workspace` in `plane/app/permissions/workspace_invite.py`, which
+  the workspace invitation endpoints use too. One address that may not be invited
+  refuses the whole list with `403`, before anything is stored or sent. The answer
+  is the same for all three cases and names no address. A project admin learns
+  nothing new from it: the workspace member list already shows members and admins
+  every member's address and whether the membership is active.
+- **Accepting.** Where accepting would add a workspace membership, the sender is
+  held to the same rule at that moment. If the sender has lost the right, or is not
+  recorded, the answer is `403` with the code `sender_cannot_invite`. An active
+  workspace member can accept whoever sent the invitation. A former member needs an
+  invitation to the workspace first (`403`, `workspace_invitation_required`).
+  Neither refusal spends the invitation: the link works once the reason is gone.
+- **Expiry.** An invitation can be answered for seven days from its creation. This
+  is computed from `created_at`, so it also covers invitations stored earlier.
+  There is no resend: to renew an invitation, withdraw it and invite the address
+  again.
+- **The link.** Only the email carries the token, in a link to
+  `/project-invitations/`. API responses contain neither the token nor the text of
+  the email. The read endpoint of the link needs no session and returns the project
+  and workspace names, the role, the state and the expiry, but not the invited
+  address. To somebody signed in it also says whether the invitation is for their
+  account (`is_invitee`).
+
+Links sent before this carry no token and cannot be accepted; invite those
+addresses again. A project invitation does not authorize a sign-up: with
+`ENABLE_SIGNUP=0`, invite a person without an account to the workspace first.
+`test_project_invitation_link_app.py` pins these rules.
+
 ## What the instance tells a visitor without a session
 
 `/api/instances/` is `AllowAny` because every sign-in page reads it before anyone
