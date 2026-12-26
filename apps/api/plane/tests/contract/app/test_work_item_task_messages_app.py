@@ -16,8 +16,10 @@ from celery.app.task import Task
 from kombu.utils.json import dumps, loads
 
 from plane.app.serializers import IssueActivitySerializer
+from plane.bgtasks.email_notification_task import send_email_notification
 from plane.bgtasks.issue_activities_task import NotificationActivitySerializer
 from plane.db.models import (
+    EmailNotificationLog,
     Intake,
     IntakeIssue,
     Issue,
@@ -32,6 +34,7 @@ from plane.db.models import (
     ProjectMember,
     State,
     User,
+    UserNotificationPreference,
     Webhook,
     WorkspaceMember,
 )
@@ -121,7 +124,7 @@ def run_edit(django_capture_on_commit_callbacks):
         with mock.patch.object(Task, "apply_async", publish):
             with django_capture_on_commit_callbacks(execute=True):
                 response = method(url, data, format="json")
-            assert response.status_code in (200, 204), response.data
+            assert response.status_code in (200, 201, 204), response.data
             if before_tasks:
                 before_tasks()
             while queue:
@@ -272,6 +275,126 @@ class TestDescriptionEdit:
         run_edit(session_client.patch, app_url(issue), {"description_html": "<p>Nobody</p>"}, before_tasks=add_again)
 
         assert mention_notifications(member) == 1
+
+
+class TestMentionWhileEditing:
+    """Consecutive description edits by one person share an activity, so a mention can come without one (#763)."""
+
+    @pytest.fixture
+    def item(self, project, create_user):
+        item = Issue(name="Plain", project=project, workspace=project.workspace, description_html="<p>Start</p>")
+        item.save(created_by_id=create_user.id)
+        return item
+
+    @pytest.fixture
+    def second_member(self, project):
+        user = User.objects.create(email="second@example.com", username="second", display_name="second")
+        WorkspaceMember.objects.create(workspace=project.workspace, member=user, role=15)
+        ProjectMember.objects.create(project=project, member=user, workspace=project.workspace, role=15)
+        return user
+
+    @staticmethod
+    def notified(user):
+        """The activity in the one notification and the one email log a mention gives."""
+        notification = Notification.objects.get(receiver=user)
+        email = EmailNotificationLog.objects.get(receiver=user)
+        assert notification.sender == "in_app:issue_activities:mentioned"
+        assert email.data["issue_activity"]["field"] == "mention"
+        return notification.data["issue_activity"], email.data["issue_activity"]
+
+    def test_the_second_edit_notifies_everyone_it_mentions(
+        self, session_client, item, member, second_member, create_user, run_edit
+    ):
+        run_edit(session_client.patch, app_url(item), {"description_html": "<p>hello</p>"})
+        text = f"<p>hello {mention(member)} {mention(second_member)}</p>"
+        run_edit(session_client.patch, app_url(item), {"description_html": text})
+
+        activity = IssueActivity.objects.get(issue=item)
+        assert mentioned(item) == {member.id, second_member.id}
+        for user in (member, second_member):
+            in_app, email = self.notified(user)
+            assert in_app["field"] == "description"
+            for data in (in_app, email):
+                assert (data["id"], data["verb"], data["actor"]) == (str(activity.id), "updated", str(create_user.id))
+                # The shared activity still holds the text of the first edit.
+                assert data["old_value"] == "<p>hello</p>"
+                assert str(user.id) in data["new_value"]
+                assert (data["old_identifier"], data["new_identifier"]) == (None, None)
+
+    def test_the_email_shows_the_text_with_the_mention(self, session_client, item, member, create_user, run_edit):
+        for text in ("hello", f"see this {mention(member)}"):
+            run_edit(session_client.patch, app_url(item), {"description_html": f"<p>{text}</p>"})
+
+        log = EmailNotificationLog.objects.get(receiver=member)
+        with mock.patch("plane.bgtasks.email_notification_task.enqueue_rendered_email") as enqueue:
+            send_email_notification(str(item.id), {str(create_user.id): [log.data]}, str(member.id), [str(log.id)])
+        assert "see this @mentioned" in enqueue.call_args.kwargs["html_body"]
+
+    def test_without_the_email_preference_only_the_app_notifies(self, session_client, item, member, run_edit):
+        UserNotificationPreference.objects.filter(user=member).update(mention=False)
+        for text in ("hello", mention(member)):
+            run_edit(session_client.patch, app_url(item), {"description_html": f"<p>{text}</p>"})
+
+        assert mention_notifications(member) == 1
+        assert not EmailNotificationLog.objects.filter(receiver=member).exists()
+
+    def test_the_first_edit_of_an_item_without_activity(self, session_client, item, member, run_edit):
+        assert not IssueActivity.objects.filter(issue=item).exists()
+        run_edit(session_client.patch, app_url(item), {"description_html": f"<p>{mention(member)}</p>"})
+
+        assert mentioned(item) == {member.id}
+        for data in self.notified(member):
+            assert data["id"] == str(IssueActivity.objects.get(issue=item).id)
+            assert data["old_value"] == "<p>Start</p>"
+            assert str(member.id) in data["new_value"]
+
+    def test_a_subscriber_gets_the_mention_only(self, session_client, item, member, project, run_edit):
+        IssueSubscriber.objects.create(issue=item, subscriber=member, project=project, workspace=project.workspace)
+        for text in ("hello", mention(member)):
+            run_edit(session_client.patch, app_url(item), {"description_html": f"<p>{text}</p>"})
+
+        self.notified(member)
+        assert IssueSubscriber.objects.filter(issue=item, subscriber=member).count() == 1
+
+    @pytest.mark.parametrize("description_first", [True, False])
+    @pytest.mark.parametrize("earlier_edit", [True, False])
+    def test_other_changes_in_the_same_edit_are_not_the_mention(
+        self, session_client, item, member, run_edit, description_first, earlier_edit
+    ):
+        if earlier_edit:
+            run_edit(session_client.patch, app_url(item), {"description_html": "<p>Start again</p>"})
+        data = {"description_html": f"<p>{mention(member)}</p>", "name": "New", "priority": "high"}
+        if not description_first:
+            data = dict(reversed(data.items()))
+        run_edit(session_client.patch, app_url(item), data)
+
+        for activity in self.notified(member):
+            assert activity["id"] == str(IssueActivity.objects.get(issue=item, field="description").id)
+            assert str(member.id) in activity["new_value"]
+            assert activity["old_value"].startswith("<p>Start")
+
+    def test_an_epic_edited_twice(self, session_client, project, member, create_user, run_edit):
+        epic_type = IssueType.objects.get(workspace=project.workspace, system_key="epic")
+        epic = Issue(name="Epic", project=project, workspace=project.workspace, type=epic_type)
+        epic.save(created_by_id=create_user.id)
+        url = f"/api/workspaces/{project.workspace.slug}/projects/{project.id}/epics/{epic.id}/"
+        for text in ("one", f"two {mention(member)}", f"three {mention(member)}"):
+            run_edit(session_client.patch, url, {"description_html": f"<p>{text}</p>"})
+
+        assert mentioned(epic) == {member.id}
+        assert "two" in self.notified(member)[0]["new_value"]
+
+    def test_a_comment_mention_is_unchanged(self, session_client, item, member, run_edit):
+        run_edit(session_client.patch, app_url(item), {"description_html": "<p>hello</p>"})
+        text = f"<p>look {mention(member)}</p>"
+        run_edit(session_client.post, f"{app_url(item)}comments/", {"comment_html": text})
+
+        in_app, email = self.notified(member)
+        comment = IssueActivity.objects.get(issue=item, field="comment")
+        assert in_app["field"] == "comment"
+        for data in (in_app, email):
+            assert (data["id"], data["new_value"]) == (str(comment.id), comment.new_value)
+        assert mentioned(item) == set()
 
 
 class TestWebhookTasks:
