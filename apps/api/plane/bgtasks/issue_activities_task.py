@@ -8,6 +8,7 @@ import json
 
 # Third Party imports
 from celery import shared_task
+from rest_framework import serializers
 
 # Django imports
 from django.core.serializers.json import DjangoJSONEncoder
@@ -15,7 +16,7 @@ from django.utils import timezone
 
 
 # Module imports
-from plane.app.serializers import IssueActivitySerializer
+from plane.app.serializers import BaseSerializer
 from plane.bgtasks.notification_task import notifications
 from plane.db.models import (
     CommentReaction,
@@ -1756,6 +1757,23 @@ def sanitize_rich_text_payload(payload):
     return json.dumps(data, cls=DjangoJSONEncoder) if changed else payload
 
 
+# Fork (see FORK.md)
+class NotificationActivitySerializer(BaseSerializer):
+    """An activity as the notifications task reads it: its own columns and the work item's id.
+
+    `issue_detail` keeps the shape that workers of earlier releases read.
+    """
+
+    issue_detail = serializers.SerializerMethodField()
+
+    def get_issue_detail(self, obj):
+        return {"id": str(obj.issue_id)} if obj.issue_id else None
+
+    class Meta:
+        model = IssueActivity
+        fields = "__all__"
+
+
 # Receive message from room group
 @shared_task
 def issue_activity(
@@ -1857,7 +1875,7 @@ def issue_activity(
                 project_id=project_id,
                 subscriber=subscriber,
                 issue_activities_created=json.dumps(
-                    IssueActivitySerializer(issue_activities_created, many=True).data,
+                    NotificationActivitySerializer(issue_activities_created, many=True).data,
                     cls=DjangoJSONEncoder,
                 ),
                 requested_data=requested_data,

@@ -20,6 +20,13 @@ from plane.utils.content_validator import validate_html_content
 UNSAFE = '<script>alert(1)</script><img src="x" onerror="alert(2)"><a href="javascript:alert(3)">x</a>'
 
 
+@pytest.fixture(autouse=True)
+def active_webhook():
+    with mock.patch("plane.bgtasks.webhook_task.get_active_webhooks") as get_active_webhooks:
+        get_active_webhooks.return_value.exists.return_value = True
+        yield
+
+
 def assert_clean(html, text):
     for marker in ("<script", "onerror", "javascript:"):
         assert marker not in html

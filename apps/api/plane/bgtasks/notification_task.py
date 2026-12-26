@@ -69,8 +69,25 @@ def get_new_mentions(requested_instance, current_instance):
     return new_mentions
 
 
+# Fork (see FORK.md): the request keys that replace the description. The markdown one
+# comes from the public API and never renders a mention.
+DESCRIPTION_REQUEST_KEYS = ("description_html", "description_markdown")
+
+
+def changes_description(requested_instance):
+    try:
+        data = json.loads(requested_instance)
+    except (TypeError, ValueError):
+        return False
+    return isinstance(data, dict) and any(key in data for key in DESCRIPTION_REQUEST_KEYS)
+
+
 # Get Removed Mention
 def get_removed_mentions(requested_instance, current_instance):
+    # An edit that leaves the description alone removes no mention
+    if not changes_description(requested_instance):
+        return []
+
     # requested_data is the newer instance of the current issue
     # current_instance is the older instance of the current issue, saved in the database
 
@@ -254,6 +271,11 @@ def notifications(
             # Get new mentions from the newer instance
             new_mentions = get_new_mentions(requested_instance=requested_data, current_instance=current_instance)
             new_mentions = list(set(new_mentions) & {str(member) for member in project_members})
+            # Fork (see FORK.md): a recorded mention is not new. Some callers send no previous description
+            # (epics), and a second row for the same person would fail the whole task.
+            if new_mentions:
+                recorded = IssueMention.objects.filter(issue_id=issue_id).values_list("mention_id", flat=True)
+                new_mentions = list(set(new_mentions) - {str(mention_id) for mention_id in recorded})
             removed_mention = get_removed_mentions(requested_instance=requested_data, current_instance=current_instance)
 
             comment_mentions = []
