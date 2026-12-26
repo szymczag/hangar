@@ -28,7 +28,7 @@ type TAction = { label: string; onClick: () => void; disabled?: boolean };
 
 const state = vi.hoisted(() => ({
   search: "",
-  user: undefined as { id: string; email: string } | undefined,
+  user: undefined as { id: string; email: string } | { detail: string } | undefined,
   workspaces: {} as Record<string, { slug: string }>,
   joinWorkspace: vi.fn(),
   getWorkspaceInvitation: vi.fn(),
@@ -43,16 +43,20 @@ vi.mock("mobx-react", () => ({ observer: (component: unknown) => component }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.search) }));
 vi.mock("next/link", () => ({ default: () => null }));
 vi.mock("@makeplane/propel/components/anchor-button", () => ({ AnchorButton: () => null }));
-vi.mock("@makeplane/propel/components/button", () => ({ Button: () => null }));
+vi.mock("@makeplane/propel/components/button", () => ({
+  Button: ({ label }: { label: string }) => <span>{label}</span>,
+}));
 vi.mock("@plane/blocks/empty-state", () => ({
   EmptyStateDetailed: ({
     title,
     description,
     actions,
+    customButton,
   }: {
     title: string;
     description?: string;
     actions?: TAction[];
+    customButton?: React.ReactNode;
   }) => (
     <div>
       <h3>{title}</h3>
@@ -62,6 +66,7 @@ vi.mock("@plane/blocks/empty-state", () => ({
           {label}
         </button>
       ))}
+      {customButton}
     </div>
   ),
 }));
@@ -108,6 +113,12 @@ const click = async (label: string) => fireEvent.click(await screen.findByRole("
 const heading = async (name: string) => expect(await screen.findByRole("heading", { name })).toBeTruthy();
 
 const NOT_ACTIVE = "This invitation link is not active anymore.";
+// What the user store holds for a visitor: nothing before the current-user
+// request answers, then the body of its 401.
+const VISITORS = [
+  ["before the store has an answer", undefined],
+  ["with the 401 body in the store", { detail: "Authentication credentials were not provided." }],
+] as const;
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -188,14 +199,38 @@ describe("/workspace-invitations", () => {
     expect(state.signOut).toHaveBeenCalled();
   });
 
-  it("compares the address whatever its case, and lets a visitor go on to sign in", async () => {
+  it("compares the address whatever its case", async () => {
     state.user = { id: "u1", email: "Invitee@Example.com" };
     open();
     await heading("You have been invited to Acme");
-    cleanup();
-    state.user = undefined;
+  });
+
+  // Accepting needs an account: the API client sends the 401 to the sign-in page
+  // with this link as next_path, so the page itself must not navigate.
+  it.each(VISITORS)("offers a visitor a pending invitation, %s", async (_, user) => {
+    state.user = user;
+    state.joinWorkspace.mockRejectedValue({ error: "Authentication required to accept workspace invitation" });
     open();
     await heading("You have been invited to Acme");
+    await click("Accept");
+    await waitFor(() => expect(state.toast).toHaveBeenCalled());
+    expect(state.joinWorkspace).toHaveBeenCalledWith("acme", ID, { accepted: true, token: "t1" });
+    expect(state.router.replace).not.toHaveBeenCalled();
+  });
+
+  it.each(VISITORS)("asks a visitor with an inactive link to sign in, %s", async (_, user) => {
+    state.user = user;
+    state.getWorkspaceInvitation.mockRejectedValue({ response: { status: 404 } });
+    open();
+    await heading(NOT_ACTIVE);
+    expect(screen.getByText("Sign in to continue")).toBeTruthy();
+  });
+
+  it("sends somebody signed in home from an inactive link", async () => {
+    state.getWorkspaceInvitation.mockRejectedValue({ response: { status: 404 } });
+    open();
+    await heading(NOT_ACTIVE);
+    expect(screen.getByText("Continue to home")).toBeTruthy();
   });
 
   it.each([
