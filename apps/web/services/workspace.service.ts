@@ -186,15 +186,13 @@ export class WorkspaceService extends APIService {
       });
   }
 
+  // Rejects with the request error: the page tells a missing invitation from a
+  // server that did not answer.
   async getWorkspaceInvitation(workspaceSlug: string, invitationId: string): Promise<IWorkspaceMemberInvitation> {
     return this.get(
       `/api/workspaces/${encodeURIComponent(workspaceSlug)}/invitations/${encodeURIComponent(invitationId)}/join/`,
       { headers: {} }
-    )
-      .then((response) => response?.data)
-      .catch((error) => {
-        throw error?.response?.data;
-      });
+    ).then((response) => response?.data);
   }
 
   async updateWorkspaceInvitation(
