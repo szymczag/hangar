@@ -380,6 +380,27 @@ worker:
     enabled: false
     maxUnavailable: 1
 
+# A worker of its own for webhooks, exports, project copies and other slow tasks,
+# so that activity, notifications and sign-in codes never wait for them. false
+# removes the worker and sends these tasks to `worker` again. See
+# docs/kubernetes/README.md, "Background worker processes".
+externalWorker:
+  enabled: true
+  replicas: 1
+  # Processes of each external-worker Pod, 1 to 64. null means one per two CPU
+  # cores of the node, at most 4.
+  concurrency: null
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+  pdb:
+    enabled: false
+    maxUnavailable: 1
+
 beatWorker:
   replicas: 1
   resources:

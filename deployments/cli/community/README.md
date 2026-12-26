@@ -505,37 +505,56 @@ answer two requests at the same time.
 
 #### Background worker processes
 
-Background tasks run in three services, each with a number of processes, which
+Background tasks run in four services, each with a number of processes, which
 is how many tasks it runs at the same time:
 
-| Service         | Runs                                                                   | Setting                             | Default                   |
-| --------------- | ---------------------------------------------------------------------- | ----------------------------------- | ------------------------- |
-| `worker`        | Activity, notifications, mail, webhooks, exports, copies               | `CELERY_WORKER_CONCURRENCY`         | One per CPU core, up to 4 |
-| `mail-worker`   | Encrypted mail and repeated deliveries (`EMAIL_DELIVERY_V2_ENABLED=1`) | `EMAIL_WORKER_CONCURRENCY`          | One per CPU core, up to 2 |
-| `import-worker` | Todoist imports                                                        | `TODOIST_IMPORT_WORKER_CONCURRENCY` | 2                         |
+| Service           | Runs                                                                             | Setting                             | Default                        |
+| ----------------- | -------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------ |
+| `worker`          | Activity, notifications, mail, page versions                                     | `CELERY_WORKER_CONCURRENCY`         | One per CPU core, up to 4      |
+| `external-worker` | Webhooks, link titles, Google Calendar, exports, project copies, nightly deletes | `EXTERNAL_WORKER_CONCURRENCY`       | One per two CPU cores, up to 4 |
+| `mail-worker`     | Encrypted mail and repeated deliveries (`EMAIL_DELIVERY_V2_ENABLED=1`)           | `EMAIL_WORKER_CONCURRENCY`          | One per CPU core, up to 2      |
+| `import-worker`   | Todoist imports                                                                  | `TODOIST_IMPORT_WORKER_CONCURRENCY` | 2                              |
 
 Up to Hangar 0.9.14, `worker` and `mail-worker` each started one process per CPU
 core of the host, 32 on a host with 16 cores. A process takes about 70 MB of
-memory when idle and up to one database connection while it runs a task. Both
-settings are empty in `plane.env`, which means the default, and
-`./setup.sh upgrade` keeps a value you set. Going back to 0.9.14 drops both lines
+memory when idle and up to one database connection while it runs a task. The first
+three settings are empty in `plane.env`, which means the default, and
+`./setup.sh upgrade` keeps a value you set. Going back to 0.9.14 drops these lines
 from `plane.env`, so note your values first. A set value is used as it is.
 Anything but a whole number from 1 to 64 stops that worker at startup, and its
 log names the setting. The default counts the cores the container may use, so
 `cpuset` lowers it. A CPU quota (`cpus`) does not.
 
-A webhook delivery occupies a process of `worker` until the receiver answers,
-for up to 90 seconds. Each changed field of a work item is one delivery per
-webhook. While all processes wait, everything else `worker` does waits too:
-activity, notifications and mail, including sign-in codes, password resets,
-invitations and codes for a new email address. `mail-worker` does not send
-these, so raising `EMAIL_WORKER_CONCURRENCY` does not help them. As a rule, you
-need more processes than deliveries per second times the seconds the receiver
-takes: one delivery a second to a receiver that takes 2 seconds needs 3, two a
-second to one that takes 5 seconds need 11. If activity or sign-in codes come
-late on a host that used to have more processes, raise
-`CELERY_WORKER_CONCURRENCY` and run `./setup.sh restart` (Swarm:
+`external-worker` does the slow work, so that activity, notifications and mail
+such as sign-in codes never wait for it. Up to Hangar 0.9.14 `worker` did it
+too. A webhook delivery occupies a process of `external-worker` until the
+receiver answers, for up to 90 seconds, and each changed field of a work item is
+one delivery per webhook. While all its processes wait, further deliveries wait
+too. Exports and project copies have a queue of their own in the same worker and
+get the next free process in turn, so they start within a minute or two. As a
+rule, you need more processes than deliveries per second times the seconds the
+receiver takes: one delivery a second to a receiver that takes 2 seconds needs
+3, two a second to one that takes 5 seconds need 11. If webhooks or exports come
+late, raise `EXTERNAL_WORKER_CONCURRENCY` and run `./setup.sh restart` (Swarm:
 `./setup.sh redeploy`).
+
+`EXTERNAL_QUEUE_ENABLED: "1"` in the Compose file sends the slow tasks to the
+queues `external` and `bulk`, which `external-worker` reads. If you keep a
+Compose file of your own, add both or neither:
+
+- With neither, `worker` does everything, as before. A new image alone changes
+  nothing.
+- With the setting but without a running `external-worker` (removed, stopped, or
+  `EXTERNAL_WORKER_REPLICAS=0`), webhooks and exports wait. Every five minutes
+  the log of `worker` then says how many wait and that no worker reads their
+  queue. After six hours RabbitMQ moves each waiting task to `worker`, so none
+  is lost.
+
+The same happens after you go back to 0.9.14: `worker` gets what was still
+waiting in these queues six hours after it was queued. To have it done before,
+stop `api` and `beat-worker` first and wait until `external-worker` has no more
+work: `rabbitmqctl list_queues -p plane name messages` in `plane-mq` then shows
+0 for `external` and `bulk`.
 
 #### API database connections
 
@@ -1249,7 +1268,7 @@ Unattended: `./setup.sh backup`.
 > ```bash
 > cd plane-app
 > compose() { docker compose -f docker-compose.yaml --env-file plane.env "$@"; }
-> compose stop proxy web space admin live api worker import-worker mail-worker beat-worker
+> compose stop proxy web space admin live api worker external-worker import-worker mail-worker beat-worker
 > cd .. && ./setup.sh backup && cd plane-app
 > # Over the local socket, which needs no password; the users are POSTGRES_USER
 > # and POSTGRES_DB from plane.env (plane by default).

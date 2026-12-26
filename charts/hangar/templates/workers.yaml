@@ -1,5 +1,8 @@
 {{- $root := . -}}
 {{- $workers := list (dict "name" "worker" "values" .Values.worker "command" "./bin/docker-entrypoint-worker.sh") (dict "name" "beat-worker" "values" .Values.beatWorker "command" "./bin/docker-entrypoint-beat.sh") -}}
+{{- if (.Values.externalWorker).enabled -}}
+{{- $workers = append $workers (dict "name" "external-worker" "values" .Values.externalWorker "command" "./bin/docker-entrypoint-worker.sh") -}}
+{{- end -}}
 {{- if .Values.mail.enabled -}}
 {{- $workers = append $workers (dict "name" "mail-worker" "values" .Values.mail.worker "command" "./bin/docker-entrypoint-worker.sh") -}}
 {{- end -}}
@@ -61,12 +64,20 @@ spec:
           env:
             {{- include "hangar.coreSecretEnv" $root | nindent 12 }}
             {{- include "hangar.celerySecretEnv" $root | nindent 12 }}
-            {{- if eq $worker.name "worker" }}
+            {{- if has $worker.name (list "worker" "external-worker") }}
             {{- include "hangar.liveSecretEnv" $root | nindent 12 }}
+            {{- end }}
+            {{- if eq $worker.name "worker" }}
             - name: CELERY_WORKER_CONCURRENCY
               value: {{ $worker.values.concurrency | default "" | quote }}
             {{- end }}
-            {{- if or (eq $worker.name "worker") (eq $worker.name "import-worker") }}
+            {{- if eq $worker.name "external-worker" }}
+            - name: HANGAR_WORKER_QUEUE
+              value: external
+            - name: EXTERNAL_WORKER_CONCURRENCY
+              value: {{ $worker.values.concurrency | default "" | quote }}
+            {{- end }}
+            {{- if has $worker.name (list "worker" "external-worker" "import-worker") }}
             {{- include "hangar.objectStorageSecretEnv" $root | nindent 12 }}
             {{- end }}
             {{- if eq $worker.name "mail-worker" }}

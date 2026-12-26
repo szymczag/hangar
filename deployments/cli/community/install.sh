@@ -1431,6 +1431,7 @@ function viewLogs(){
             space) viewSpecificLogs "space";;
             api) viewSpecificLogs "api";;
             worker) viewSpecificLogs "worker";;
+            external-worker) viewSpecificLogs "external-worker";;
             beat-worker) viewSpecificLogs "beat-worker";;
             migrator) viewSpecificLogs "migrator";;
             proxy) viewSpecificLogs "proxy";;

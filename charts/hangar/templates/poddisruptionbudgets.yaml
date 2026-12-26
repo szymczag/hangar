@@ -1,5 +1,8 @@
 {{- $root := . -}}
 {{- $components := list (dict "name" "web" "values" .Values.web) (dict "name" "admin" "values" .Values.admin) (dict "name" "space" "values" .Values.space) (dict "name" "live" "values" .Values.live) (dict "name" "api" "values" .Values.api) (dict "name" "worker" "values" .Values.worker) -}}
+{{- if (.Values.externalWorker).enabled -}}
+{{- $components = append $components (dict "name" "external-worker" "values" .Values.externalWorker) -}}
+{{- end -}}
 {{- if .Values.todoistImports.enabled -}}
 {{- $components = append $components (dict "name" "import-worker" "values" .Values.todoistImports.worker) -}}
 {{- end -}}

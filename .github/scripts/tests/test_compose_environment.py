@@ -132,6 +132,7 @@ class ComposeEnvironmentTests(unittest.TestCase):
             "API_DATABASE_POOL_SIZE",
             "CELERY_WORKER_CONCURRENCY",
             "EMAIL_WORKER_CONCURRENCY",
+            "EXTERNAL_WORKER_CONCURRENCY",
             "AUTHENTICATION_RATE_LIMIT",
             "ANON_RATE_LIMIT",
             "INSTANCE_RATE_LIMIT",
@@ -153,12 +154,24 @@ class ComposeEnvironmentTests(unittest.TestCase):
         self.assertIn("  LIVE_BASE_URL: ${LIVE_BASE_URL:-http://live:3000}\n", app_env.group(1))
         caddyfile = (REPOSITORY_ROOT / "apps" / "proxy" / "Caddyfile.ce").read_text(encoding="utf-8")
         self.assertIn("reverse_proxy /live/* live:3000", caddyfile)
-        for service in ("api", "worker", "import-worker", "mail-worker", "beat-worker", "migrator"):
+        for service in ("api", "worker", "external-worker", "import-worker", "mail-worker", "beat-worker", "migrator"):
             with self.subTest(service=service):
                 block = re.search(rf"^  {re.escape(service)}:\n((?:    .*\n|\s*\n)+)", self.compose, re.MULTILINE)
                 self.assertIsNotNone(block)
                 self.assertRegex(block.group(1), r"<<: \[\*app-env[,\]]")
         self.assertIn("LIVE_BASE_URL", self.settings)
+
+    def test_slow_tasks_go_to_a_queue_that_has_a_worker(self):
+        """FORK.md row 321: the setting without the worker delays every webhook by hours.
+
+        So the setting is a constant that plane.env cannot change, next to a
+        service that reads the queue.
+        """
+        self.assertIn('\n  EXTERNAL_QUEUE_ENABLED: "1"\n', self.compose)
+        self.assertNotIn("EXTERNAL_QUEUE_ENABLED", self.variables)
+        block = re.search(r"^  external-worker:\n((?:    .*\n|\s*\n)+)", self.compose, re.MULTILINE).group(1)
+        self.assertIn("      HANGAR_WORKER_QUEUE: external\n", block)
+        self.assertIn("command: ./bin/docker-entrypoint-worker.sh", block)
 
     def test_the_authentication_rate_limit_is_the_one_the_api_reads(self):
         api = REPOSITORY_ROOT / "apps" / "api" / "plane"

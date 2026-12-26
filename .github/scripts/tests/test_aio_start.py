@@ -148,6 +148,18 @@ class ShutdownTests(unittest.TestCase):
                     self.assertNotRegex(command, r"[;&|]")
 
 
+class SlowTaskTests(unittest.TestCase):
+    """FORK.md row 321: the setting without the worker delays every webhook by hours."""
+
+    def test_the_setting_and_the_worker_come_together(self):
+        config = configparser.ConfigParser(interpolation=None)
+        config.read(SUPERVISOR)
+        self.assertEqual(config["supervisord"]["environment"], 'EXTERNAL_QUEUE_ENABLED="1"')
+        self.assertEqual(config["program:external-worker"]["environment"], 'HANGAR_WORKER_QUEUE="external"')
+        self.assertEqual(config["program:external-worker"]["command"], config["program:worker"]["command"])
+        self.assertNotIn("environment", config["program:worker"])
+
+
 class ControlSocketTests(unittest.TestCase):
     """`supervisorctl status`, which the README documents, needs a control socket.
 

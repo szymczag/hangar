@@ -135,14 +135,14 @@ value first: application startup intentionally fails closed without the key.
 Create these resources through an external secret operator or another managed
 secret-delivery workflow:
 
-| Default Secret          | Required key                                 | Consumer                     |
-| ----------------------- | -------------------------------------------- | ---------------------------- |
-| `hangar-application`    | `SECRET_KEY`                                 | API, workers, migrator       |
-| `hangar-live`           | `LIVE_SERVER_SECRET_KEY`                     | Live and general worker      |
-| `hangar-database`       | `DATABASE_URL`                               | API, workers, migrator       |
-| `hangar-cache`          | `REDIS_URL`                                  | API, Live, workers, migrator |
-| `hangar-queue`          | `AMQP_URL`                                   | API and workers              |
-| `hangar-object-storage` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | API and task worker          |
+| Default Secret          | Required key                                 | Consumer                          |
+| ----------------------- | -------------------------------------------- | --------------------------------- |
+| `hangar-application`    | `SECRET_KEY`                                 | API, workers, migrator            |
+| `hangar-live`           | `LIVE_SERVER_SECRET_KEY`                     | Live, general and external worker |
+| `hangar-database`       | `DATABASE_URL`                               | API, workers, migrator            |
+| `hangar-cache`          | `REDIS_URL`                                  | API, Live, workers, migrator      |
+| `hangar-queue`          | `AMQP_URL`                                   | API and workers                   |
+| `hangar-object-storage` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | API and task worker               |
 
 The chart references existing Secrets. It does not generate credentials, read
 Secrets through Kubernetes RBAC, or copy secret values into the Helm release.

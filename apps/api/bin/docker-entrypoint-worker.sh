@@ -5,15 +5,16 @@ set -euo pipefail
 source "$(dirname "$0")/docker-entrypoint-common.sh"
 
 # Celery alone starts one process per core of the host. An empty setting means
-# one per core this container may use, up to a ceiling: nproc follows a cpuset
-# but not a CPU quota. A set value is used as given. Do not use --autoscale here:
-# with Celery 5.5.3 its scale-down cuts off running tasks (FORK.md row 316).
+# one per core this container may use, or per cores_per_process of them, up to a
+# ceiling: nproc follows a cpuset but not a CPU quota. A set value is used as
+# given. Do not use --autoscale here: with Celery 5.5.3 its scale-down cuts off
+# running tasks (FORK.md row 316).
 worker_concurrency() {
-    local name="$1" ceiling="$2"
+    local name="$1" ceiling="$2" cores_per_process="${3:-1}"
     local value="${!name:-}"
 
     if [ -z "$value" ]; then
-        value="$(nproc)"
+        value="$((($(nproc) + cores_per_process - 1) / cores_per_process))"
         [ "$value" -le "$ceiling" ] || value="$ceiling"
     fi
     if [[ ! "$value" =~ ^[1-9][0-9]?$ ]] || [ "$value" -gt 64 ]; then
@@ -26,6 +27,8 @@ worker_concurrency() {
 # Settled before the waits, so a wrong value stops the start at once.
 if [ "${HANGAR_WORKER_QUEUE:-default}" = "email" ]; then
     concurrency="$(worker_concurrency EMAIL_WORKER_CONCURRENCY 2)"
+elif [ "${HANGAR_WORKER_QUEUE:-default}" = "external" ]; then
+    concurrency="$(worker_concurrency EXTERNAL_WORKER_CONCURRENCY 4 2)"
 elif [ "${HANGAR_WORKER_QUEUE:-default}" != "imports" ]; then
     concurrency="$(worker_concurrency CELERY_WORKER_CONCURRENCY 4)"
 fi
@@ -36,6 +39,12 @@ wait_for_migrations
 # SES/SQS permissions; the default worker intentionally excludes that queue.
 if [ "${HANGAR_WORKER_QUEUE:-default}" = "email" ]; then
     exec celery -A plane worker -l info -Q email -n email@%h --concurrency="$concurrency"
+fi
+# Webhooks, exports and other slow tasks. A process takes the next one only when
+# it is free, so that another replica can take it.
+if [ "${HANGAR_WORKER_QUEUE:-default}" = "external" ]; then
+    exec celery -A plane worker -l info -Q external,bulk -n external@%h \
+        --concurrency="$concurrency" --prefetch-multiplier=1
 fi
 if [ "${HANGAR_WORKER_QUEUE:-default}" = "imports" ]; then
     exec celery -A plane worker -l info -Q imports -n imports@%h \

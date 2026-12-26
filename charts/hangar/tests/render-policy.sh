@@ -129,8 +129,8 @@ for render in "$production_render" "$evaluation_render" "$imports_render"; do
     assert_present '^  IMPORT_S3_BUCKET_NAME: "hangar-imports"$' "$render" "private import bucket must be configured"
     assert_absent '^[[:space:]]+(FILE_SIZE_LIMIT|SIGNED_URL_EXPIRATION|HARD_DELETE_AFTER_DAYS): "?[-+0-9.]+[eE][-+0-9]+' "$render" "integer application settings must not use exponent notation"
     redis_url_consumers="$(grep -Ec '^[[:space:]]+- name: REDIS_URL$' "$render")"
-    expected_redis_consumers=5
-    [[ "$render" != "$imports_render" ]] || expected_redis_consumers=6
+    expected_redis_consumers=6
+    [[ "$render" != "$imports_render" ]] || expected_redis_consumers=7
     [[ "$redis_url_consumers" -eq "$expected_redis_consumers" ]] || fail "API, Live, workers, and migrator must each receive REDIS_URL in $render"
     api_probe_host_headers="$(grep -Ec '^[[:space:]]+- name: Host$' "$render")"
     [[ "$api_probe_host_headers" -eq 3 ]] || fail "every API HTTP probe must send the configured public host in $render"
@@ -139,6 +139,21 @@ for render in "$production_render" "$evaluation_render" "$imports_render"; do
     assert_present '^              deadline = time\.monotonic\(\) \+ 300$' "$render" "migrator must wait a bounded time for its database"
     assert_present '^              exec \./bin/docker-entrypoint-migrator\.sh$' "$render" "migrator entrypoint must run after its database wait"
 done
+
+# Slow tasks: the setting that fills the queue and the worker that reads it
+# come from one value, also when a values file has never heard of it.
+external_worker_state() {
+    local render="$tmp_dir/external-worker.yaml"
+    helm template hangar "$1" --namespace hangar --kube-version "$kube_version" "${@:2}" >"$render"
+    echo "$(sed -nE 's/^  EXTERNAL_QUEUE_ENABLED: "(.*)"$/\1/p' "$render") $(grep -Ec '^[[:space:]]+value: external$' "$render" || true)"
+}
+[[ "$(external_worker_state "$chart_dir")" == "1 1" ]] || fail "the default must route slow tasks and run their worker"
+[[ "$(external_worker_state "$chart_dir" --set externalWorker.enabled=false)" == "0 0" ]] || fail "without the external worker nothing may be routed to it"
+[[ "$(external_worker_state "$chart_dir" --set externalWorker=null)" == "0 0" ]] || fail "values without externalWorker must render neither"
+assert_present '^        values: \[.*external-worker.*\]$' "$production_render" "the external worker must be in the egress policy"
+helm template hangar "$chart_dir" --namespace hangar --kube-version "$kube_version" \
+    --set externalWorker.replicas=2 --set externalWorker.pdb.enabled=true >"$tmp_dir/external-pdb.yaml"
+assert_present '^kind: PodDisruptionBudget$' "$tmp_dir/external-pdb.yaml" "the enabled multi-replica external worker must render a PDB"
 
 assert_absent '^  name: hangar-hangar-import-worker$' "$production_render" "disabled imports must not render an import worker"
 assert_present '^  name: hangar-hangar-import-worker$' "$imports_render" "enabled imports must render the dedicated worker"
@@ -152,7 +167,7 @@ assert_present '^  ENABLE_GOOGLE_CALENDAR_CAPACITY: "1"$' "$calendar_render" "en
 assert_present '^  CALENDAR_CAPACITY_USER_RATE: "20/minute"$' "$calendar_render" "calendar user admission rate must render"
 assert_present '^  CALENDAR_CAPACITY_WORKSPACE_RATE: "60/minute"$' "$calendar_render" "calendar workspace admission rate must render"
 calendar_key_consumers="$(grep -Ec '^[[:space:]]+- name: CALENDAR_TOKEN_ENCRYPTION_KEYS$' "$calendar_render")"
-[[ "$calendar_key_consumers" -eq 4 ]] || fail "API, workers, and migrator must receive the calendar token keyring when enabled"
+[[ "$calendar_key_consumers" -eq 5 ]] || fail "API, workers, and migrator must receive the calendar token keyring when enabled"
 assert_absent '^[[:space:]]+- name: CALENDAR_TOKEN_ENCRYPTION_KEYS$' "$production_render" "disabled calendar capacity must not mount its keyring"
 
 assert_present '^  FILE_SIZE_LIMIT: "1073741824"$' "$boundary_render" "maximum file-size limit must render as an exact decimal integer"
@@ -163,7 +178,7 @@ assert_absent '^[[:space:]]+(FILE_SIZE_LIMIT|SIGNED_URL_EXPIRATION|HARD_DELETE_A
 assert_present '^  PDF_ASSET_ALLOWED_HOSTS: "storage.internal"$' "$boundary_render" "Live PDF asset hostname allowlist must render exactly"
 assert_present '^  LIVE_SHUTDOWN_TIMEOUT_SECONDS: "50"$' "$production_render" "Live shutdown deadline must render below the termination grace period"
 live_secret_consumers="$(grep -Ec '^[[:space:]]+- name: LIVE_SERVER_SECRET_KEY$' "$production_render")"
-[[ "$live_secret_consumers" -eq 2 ]] || fail "only Live and the general worker must receive LIVE_SERVER_SECRET_KEY"
+[[ "$live_secret_consumers" -eq 3 ]] || fail "only Live, the general and the external worker must receive LIVE_SERVER_SECRET_KEY"
 
 assert_absent '^kind: Ingress$' "$gateway_render" "Gateway API mode must not render an NGINX Ingress"
 assert_present '^kind: Gateway$' "$gateway_render" "Gateway API mode must render a Gateway when create is enabled"
@@ -299,17 +314,17 @@ mail:
     name: hangar-mail
 MAIL
 
-# Defaults: the API, the worker, the scheduler and the migrator.
-assert_api_settings dry-run 10/hour 4
+# Defaults: the API, the default and the external worker, the scheduler and the migrator.
+assert_api_settings dry-run 10/hour 5
 # With every optional worker: the mail and import workers as well.
-assert_api_settings dry-run 10/hour 6 --values "$mail_values" --set todoistImports.enabled=true
+assert_api_settings dry-run 10/hour 7 --values "$mail_values" --set todoistImports.enabled=true
 for sweep in off dry-run on; do
-    assert_api_settings "$sweep" 10/hour 4 --set-string "application.unboundImageSweep=$sweep"
+    assert_api_settings "$sweep" 10/hour 5 --set-string "application.unboundImageSweep=$sweep"
     printf 'application:\n  unboundImageSweep: "%s"\n' "$sweep" >"$api_settings_values"
-    assert_api_settings "$sweep" 10/hour 6 --values "$api_settings_values" --values "$mail_values" --set todoistImports.enabled=true
+    assert_api_settings "$sweep" 10/hour 7 --values "$api_settings_values" --values "$mail_values" --set todoistImports.enabled=true
 done
 for rate in 1/second 2/h 100/day 30/min 010/minutes 999999/hour 000999999/hour 1/mmmmmmmmmmmmmmmm; do
-    assert_api_settings dry-run "$rate" 4 --set-string "application.issueExportRateLimit=$rate"
+    assert_api_settings dry-run "$rate" 5 --set-string "application.issueExportRateLimit=$rate"
 done
 
 for invalid_sweep in ON Off dryrun dry_run true enabled "" " on" "on "; do
@@ -345,13 +360,13 @@ done
 # Worker processes. Empty, also for a values file without the value, leaves the
 # number to docker-entrypoint-worker.sh. Each worker gets only its own setting.
 assert_worker_concurrency() {
-    local expected_worker="$1" expected_mail="$2"
-    shift 2
+    local expected_worker="$1" expected_mail="$2" expected_external="$3"
+    shift 3
     local render="$tmp_dir/worker-concurrency.yaml"
     local setting
 
     helm template hangar "$chart_dir" --namespace hangar --kube-version "$kube_version" "$@" >"$render"
-    for setting in "CELERY_WORKER_CONCURRENCY=$expected_worker" "EMAIL_WORKER_CONCURRENCY=$expected_mail"; do
+    for setting in "CELERY_WORKER_CONCURRENCY=$expected_worker" "EMAIL_WORKER_CONCURRENCY=$expected_mail" "EXTERNAL_WORKER_CONCURRENCY=$expected_external"; do
         [[ "$(grep -A1 -E "^[[:space:]]+- name: ${setting%%=*}$" "$render" | sed -nE 's/^[[:space:]]+value: "(.*)"$/\1/p' | tr '\n' '|')" == "${setting#*=}|" ]] ||
             fail "${setting%%=*} must render once as '${setting#*=}' with $*"
     done
@@ -361,10 +376,10 @@ mail_values=(--set mail.enabled=true --set mail.serviceAccount.create=true
     --set-string mail.ses.accountId=123456789012
     --set-string mail.ses.eventsQueueUrl=https://sqs.eu-west-1.amazonaws.com/123456789012/hangar
     --set-string mail.ses.eventsTopicArn=arn:aws:sns:eu-west-1:123456789012:hangar)
-assert_worker_concurrency "" "" "${mail_values[@]}"
-assert_worker_concurrency "" "" "${mail_values[@]}" --set worker.concurrency=null --set mail.worker.concurrency=null
-assert_worker_concurrency 8 3 "${mail_values[@]}" --set worker.concurrency=8 --set mail.worker.concurrency=3
-assert_worker_concurrency 64 64 "${mail_values[@]}" --set worker.concurrency=64 --set mail.worker.concurrency=64
+assert_worker_concurrency "" "" "" "${mail_values[@]}"
+assert_worker_concurrency "" "" "" "${mail_values[@]}" --set worker.concurrency=null --set mail.worker.concurrency=null --set externalWorker.concurrency=null
+assert_worker_concurrency 8 3 5 "${mail_values[@]}" --set worker.concurrency=8 --set mail.worker.concurrency=3 --set externalWorker.concurrency=5
+assert_worker_concurrency 64 64 64 "${mail_values[@]}" --set worker.concurrency=64 --set mail.worker.concurrency=64 --set externalWorker.concurrency=64
 
 # Every rate the API reads is capped at a count of 999999 (_rate_setting): a
 # larger count would all but switch the throttle off, and one past Python's
@@ -470,7 +485,7 @@ assert_invalid "preset mixed with a custom selector" \
 assert_invalid "multiple API replicas" --set api.replicas=2
 assert_invalid "zero API workers" --set api.gunicornWorkers=0
 assert_invalid "negative API database pool size" --set api.databasePoolSize=-1
-for concurrency_key in worker.concurrency mail.worker.concurrency; do
+for concurrency_key in worker.concurrency mail.worker.concurrency externalWorker.concurrency; do
     for invalid_concurrency in 0 -1 65 1000000 2.5 four; do
         assert_invalid "$concurrency_key '$invalid_concurrency'" "${mail_values[@]}" --set "$concurrency_key=$invalid_concurrency"
     done

@@ -98,6 +98,10 @@ x-app-env: &app-env
   # Empty lets the workers' start script decide by the cores of the host.
   CELERY_WORKER_CONCURRENCY: ${CELERY_WORKER_CONCURRENCY:-}
   EMAIL_WORKER_CONCURRENCY: ${EMAIL_WORKER_CONCURRENCY:-}
+  EXTERNAL_WORKER_CONCURRENCY: ${EXTERNAL_WORKER_CONCURRENCY:-}
+  # Sends webhooks, exports and other slow tasks to the external-worker service
+  # below. Fixed here on purpose: the setting and that service belong together.
+  EXTERNAL_QUEUE_ENABLED: "1"
   USE_MINIO: ${USE_MINIO:-1}
   # Empty by default: the API then connects with POSTGRES_* (x-db-env) and
   # RABBITMQ_* below, which is what the database and the broker were created
@@ -307,6 +311,34 @@ services:
       - logs_worker:/code/plane/logs
     environment:
       <<: [*app-env, *db-env, *redis-env, *aws-s3-env, *proxy-env, *mail-env]
+    depends_on:
+      api:
+        condition: service_started
+      plane-db:
+        condition: service_healthy
+      plane-redis:
+        condition: service_healthy
+      plane-mq:
+        condition: service_healthy
+
+  external-worker:
+    image: ${DOCKERHUB_USER:-ghcr.io/szymczag}/hangar-api:${APP_RELEASE:-stable}
+    command: ./bin/docker-entrypoint-worker.sh
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      replicas: ${EXTERNAL_WORKER_REPLICAS:-1}
+      restart_policy:
+        condition: any
+    volumes:
+      - logs_external-worker:/code/plane/logs
+    environment:
+      <<: [*app-env, *db-env, *redis-env, *aws-s3-env, *proxy-env, *mail-env]
+      # Reads the queues that EXTERNAL_QUEUE_ENABLED in x-app-env fills. Remove
+      # both or neither.
+      HANGAR_WORKER_QUEUE: external
     depends_on:
       api:
         condition: service_started
@@ -570,6 +602,7 @@ volumes:
   object-storage:
   logs_api:
   logs_worker:
+  logs_external-worker:
   logs_import-worker:
   logs_mail-worker:
   logs_beat-worker:
