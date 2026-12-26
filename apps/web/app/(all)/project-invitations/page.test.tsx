@@ -244,7 +244,7 @@ describe("/project-invitations", () => {
 
   it.each([
     ["workspace_invitation_required", "You need an invitation to the Acme workspace first"],
-    ["sender_cannot_invite", "This invitation cannot add you to the Acme workspace"],
+    ["sender_cannot_invite", "This invitation cannot be accepted right now"],
   ])("gives the reason of a %s refusal", async (code, title) => {
     state.answer.mockRejectedValue({ error: "refused", code });
     open();

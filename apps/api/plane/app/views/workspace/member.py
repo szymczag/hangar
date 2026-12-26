@@ -129,6 +129,9 @@ class WorkSpaceMemberViewSet(BaseViewSet):
             )
 
         with transaction.atomic():
+            # Locked before the project memberships: somebody accepting a project
+            # invitation meanwhile either sees the new role or is updated below.
+            WorkspaceMember.objects.select_for_update().get(pk=workspace_member.pk)
             if is_guest:
                 ProjectMember.objects.filter(
                     workspace_id=workspace_member.workspace_id, member_id=workspace_member.member_id
@@ -174,6 +177,7 @@ class WorkSpaceMemberViewSet(BaseViewSet):
         # Deactivate the users from the projects where the user is part of
         with transaction.atomic():
             withdraw_project_invitations(workspace_member.member, workspace_id=workspace_member.workspace_id)
+            WorkspaceMember.objects.select_for_update().get(pk=workspace_member.pk)
             _ = ProjectMember.objects.filter(
                 workspace__slug=slug, member_id=workspace_member.member_id, is_active=True
             ).update(is_active=False, updated_at=timezone.now())
@@ -217,6 +221,7 @@ class WorkSpaceMemberViewSet(BaseViewSet):
         # # Deactivate the users from the projects where the user is part of
         with transaction.atomic():
             withdraw_project_invitations(workspace_member.member, workspace_id=workspace_member.workspace_id)
+            WorkspaceMember.objects.select_for_update().get(pk=workspace_member.pk)
             _ = ProjectMember.objects.filter(
                 workspace__slug=slug, member_id=workspace_member.member_id, is_active=True
             ).update(is_active=False, updated_at=timezone.now())

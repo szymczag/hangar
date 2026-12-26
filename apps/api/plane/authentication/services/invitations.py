@@ -105,8 +105,11 @@ def withdraw_project_invitations(user, **scope):
     """Withdraw the user's unanswered project invitations: to one project, a workspace, or all of them.
 
     Every path that ends a project membership calls this, so that a link sent
-    earlier does not undo the removal. Call it before the membership is written:
-    accepting locks the invitation first and the membership second.
+    earlier does not undo the removal. So does a change of the account's address,
+    after which this would no longer find them.
+
+    Call it before a membership is written. Rows are locked in the order accepting
+    takes them: invitation, workspace membership, project membership.
     """
     now = timezone.now()
     return ProjectMemberInvite.objects.filter(email__iexact=user.email, responded_at__isnull=True, **scope).update(

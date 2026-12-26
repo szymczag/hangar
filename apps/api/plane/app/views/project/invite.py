@@ -20,7 +20,7 @@ from plane.app.serializers import (
     ProjectMemberInviteSerializer,
     ProjectMemberInvitePublicSerializer,
 )
-from plane.app.permissions import allow_permission, ROLE
+from plane.app.permissions import allow_permission, has_project_role, ROLE
 from plane.app.permissions.workspace_invite import can_invite_to_workspace
 from plane.db.models import (
     ProjectMember,
@@ -37,6 +37,19 @@ from plane.bgtasks.project_invitation_task import project_invitation
 from plane.utils.constant_time import secret_equals
 from plane.utils.host import base_host
 from plane.utils.invite_payload import normalized_invite_entries
+
+
+# Who may invite to a project and manage its invitations.
+INVITING_ROLES = [ROLE.ADMIN]
+
+
+def _sender_may_invite(sender, slug, project_id, *, outsider):
+    """Whether whoever sent an invitation could send it today: the rules of create()."""
+    if sender is None or not sender.is_active:
+        return False
+    if not has_project_role(sender, slug, project_id, [role.value for role in INVITING_ROLES]):
+        return False
+    return not outsider or can_invite_to_workspace(sender, slug)
 
 
 class ProjectInvitationsViewset(BaseViewSet):
@@ -57,19 +70,19 @@ class ProjectInvitationsViewset(BaseViewSet):
 
     # Every invitation action (list/retrieve/destroy, like create) is limited to
     # project admins.
-    @allow_permission([ROLE.ADMIN])
+    @allow_permission(INVITING_ROLES)
     def list(self, request, slug, project_id):
         return super().list(request)
 
-    @allow_permission([ROLE.ADMIN])
+    @allow_permission(INVITING_ROLES)
     def retrieve(self, request, slug, project_id, pk):
         return super().retrieve(request)
 
-    @allow_permission([ROLE.ADMIN])
+    @allow_permission(INVITING_ROLES)
     def destroy(self, request, slug, project_id, pk):
         return super().destroy(request)
 
-    @allow_permission([ROLE.ADMIN])
+    @allow_permission(INVITING_ROLES)
     def create(self, request, slug, project_id):
         emails = request.data.get("emails", [])
 
@@ -318,7 +331,13 @@ class ProjectJoinEndpoint(BaseAPIView):
             user = request.user
 
             # Check if user is a part of workspace
-            workspace_member = WorkspaceMember.objects.filter(workspace__slug=slug, member=user).first()
+            # Locked before the project membership, like where a role changes or a
+            # membership ends: the role read here holds until this commits.
+            workspace_member = (
+                WorkspaceMember.objects.select_for_update()
+                .filter(workspace_id=project_invite.workspace_id, member=user)
+                .first()
+            )
 
             # Fork (see FORK.md): a project invitation does not undo a removal
             # from the workspace; only a workspace invitation does. Refused
@@ -332,13 +351,15 @@ class ProjectJoinEndpoint(BaseAPIView):
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
-            # Fork (see FORK.md): the rule of create(), asked again where accepting
-            # adds a workspace membership. The sender may have lost the right since,
-            # and an invitation without a recorded sender proves none.
-            if accepted and workspace_member is None and not can_invite_to_workspace(project_invite.created_by, slug):
+            # Fork (see FORK.md): the rules of create(), asked again. The sender may
+            # have lost the right since, and an invitation without a recorded sender
+            # proves none.
+            if accepted and not _sender_may_invite(
+                project_invite.created_by, slug, project_id, outsider=workspace_member is None
+            ):
                 return Response(
                     {
-                        "error": "The person who invited you cannot add new people to this workspace",
+                        "error": "The person who invited you is not allowed to add you to this project",
                         "code": "sender_cannot_invite",
                     },
                     status=status.HTTP_403_FORBIDDEN,
@@ -367,11 +388,15 @@ class ProjectJoinEndpoint(BaseAPIView):
                 # membership the user already had (typically a project they were
                 # removed from) and leaves the invited project without a member
                 # row (SECUR-234).
-                project_member = ProjectMember.objects.filter(
-                    workspace_id=project_invite.workspace_id,
-                    project_id=project_id,
-                    member=user,
-                ).first()
+                project_member = (
+                    ProjectMember.objects.select_for_update()
+                    .filter(
+                        workspace_id=project_invite.workspace_id,
+                        project_id=project_id,
+                        member=user,
+                    )
+                    .first()
+                )
                 if project_member is None:
                     # Create a Project Member
                     _ = ProjectMember.objects.create(

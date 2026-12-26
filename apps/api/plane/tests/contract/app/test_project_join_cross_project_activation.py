@@ -51,7 +51,11 @@ def _make_project(workspace, name: str, identifier: str) -> Project:
 
 
 def _make_invite(project: Project, email: str, role: int) -> ProjectMemberInvite:
-    return ProjectMemberInvite.objects.create(project=project, email=email, token=uuid.uuid4().hex, role=role)
+    # Sent by a project admin, as every invitation is.
+    ProjectMember.objects.get_or_create(project=project, member=project.workspace.owner, defaults={"role": ADMIN})
+    invite = ProjectMemberInvite(project=project, email=email, token=uuid.uuid4().hex, role=role)
+    invite.save(created_by_id=project.workspace.owner_id)
+    return invite
 
 
 def _accept(user, invite: ProjectMemberInvite):

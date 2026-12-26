@@ -280,13 +280,16 @@ class UserEndpoint(BaseViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         old_email = user.email
-        # Update the email - this updates the existing user record without creating a new user
-        user.email = new_email
         # The new address was confirmed with the code mailed to it
         user.is_email_verified = True
         # The change ends every session of the account, saved together with the
         # new address so no session outlives it.
         with transaction.atomic():
+            # Removals withdraw by the current address, so one sent to the old
+            # address would outlive them and work again after changing back.
+            withdraw_project_invitations(user)
+            # Update the email - this updates the existing user record without creating a new user
+            user.email = new_email
             user.save()
             end_user_sessions(user)
 
@@ -362,11 +365,14 @@ class UserEndpoint(BaseViewSet):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-        withdraw_project_invitations(user)
+        with transaction.atomic():
+            withdraw_project_invitations(user)
+            # Locked before the project memberships, like everywhere else.
+            list(WorkspaceMember.objects.select_for_update().filter(member=user).order_by("pk"))
 
-        ProjectMember.objects.bulk_update(projects_to_deactivate, ["is_active"], batch_size=100)
+            ProjectMember.objects.bulk_update(projects_to_deactivate, ["is_active"], batch_size=100)
 
-        WorkspaceMember.objects.bulk_update(workspaces_to_deactivate, ["is_active"], batch_size=100)
+            WorkspaceMember.objects.bulk_update(workspaces_to_deactivate, ["is_active"], batch_size=100)
 
         # Delete all workspace invites
         WorkspaceMemberInvite.objects.filter(email=user.email).delete()

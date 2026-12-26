@@ -444,12 +444,14 @@ Accepting a project invitation also adds somebody new to the workspace. So:
   every member's address and whether the membership is active.
 - **Members of the project.** An address of an active project member, the sender's
   own included, refuses the whole list with `400`; their role is changed on the
-  member list. A project admin can already read every member and their address
-  there. The same address twice in one list is refused too.
-- **Accepting.** Where accepting would add a workspace membership, the sender is
-  held to the same rule at that moment. If the sender has lost the right, or is not
-  recorded, the answer is `403` with the code `sender_cannot_invite`. An active
-  workspace member can accept whoever sent the invitation. A former member needs an
+  member list. A project admin can already read these addresses in the project's
+  member details and the workspace member list. The same address twice in one list
+  is refused too.
+- **Accepting.** The sender is held to the same rules at that moment: they must
+  still be allowed to manage the project's invitations and, where accepting would
+  add a workspace membership, to invite to the workspace. If the sender has lost the
+  right, or is not recorded, the answer is `403` with the code
+  `sender_cannot_invite`. The invitation is not withdrawn. A former member needs an
   invitation to the workspace first (`403`, `workspace_invitation_required`).
   Neither refusal spends the invitation: the link works once the reason is gone.
 - **The role.** What counts is the day of accepting, not of inviting. A workspace
@@ -461,10 +463,15 @@ Accepting a project invitation also adds somebody new to the workspace. So:
   invitations to that project, so an earlier link does not bring them back. This
   covers removal by an admin (in the app or through the public API), leaving, and
   removal from the workspace, leaving it or deactivating the account, which withdraw
-  the invitations to every project concerned. Each of these calls
-  `withdraw_project_invitations`; a new way to end a membership has to call it too.
+  the invitations to every project concerned. Changing the address of an account
+  withdraws the invitations to the old one, which a later removal would not find.
+  Each of these calls `withdraw_project_invitations`; a new way to end a membership
+  or to change an address has to call it too.
   Adding somebody directly leaves their invitation alone: while they are a member it
   changes nothing, and it goes when the membership ends.
+- **At the same time.** Accepting, changing a workspace role and removing somebody
+  lock the rows they use in one order: invitation, workspace membership, project
+  membership. A demotion or removal that overlaps with accepting is never lost.
 - **Projects that are gone.** The link answers `404` when the project or the
   workspace is deleted, and while the project is archived. Restoring an archived
   project makes the link work again until it expires.

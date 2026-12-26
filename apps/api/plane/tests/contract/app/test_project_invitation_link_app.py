@@ -13,7 +13,9 @@ link in the email opens the invitation page for seven days, and only the email
 carries the token.
 """
 
+import json
 import re
+import threading
 from datetime import timedelta
 from html import unescape
 from unittest.mock import patch
@@ -21,6 +23,8 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import pytest
+from django.core.cache import cache
+from django.db import connections
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -270,6 +274,7 @@ class TestTheRoleSomebodyGets:
     def test_an_outsider_who_joined_as_a_guest_is_a_guest_in_the_next_project(self, project, members_may_not_invite):
         sender = _project_admin(project, ADMIN)
         second = Project.objects.create(name="Second", identifier="SEC", workspace=project.workspace)
+        ProjectMember.objects.create(project=second, member=sender, role=ADMIN)
         invitee = _user()
         first_invite = _invite(project, invitee.email, sender, role=GUEST)
         second_invite = _invite(second, invitee.email, sender, role=ADMIN)
@@ -283,7 +288,7 @@ class TestTheRoleSomebodyGets:
     @pytest.mark.parametrize("only_admin", [False, True])
     def test_an_active_project_admin_keeps_the_role(self, project, members_may_not_invite, only_admin):
         invitee = _project_admin(project, MEMBER)
-        sender = _member(project.workspace, ADMIN) if only_admin else _project_admin(project, ADMIN)
+        sender = invitee if only_admin else _project_admin(project, ADMIN)
         invite = _invite(project, invitee.email, sender, role=GUEST)
 
         assert _answer(invitee, invite).status_code == status.HTTP_200_OK
@@ -294,9 +299,11 @@ class TestTheRoleSomebodyGets:
 
     def test_an_invitation_does_not_undo_a_demotion_in_the_project(self, project, members_may_not_invite):
         invitee = _project_admin(project, MEMBER)
-        invite = _invite(project, invitee.email, invitee, role=ADMIN)
+        admin = _project_admin(project, ADMIN)
+        invite = _invite(project, invitee.email, admin, role=ADMIN)
+        own_invite = _invite(project, invitee.email, invitee, role=ADMIN)
         membership = ProjectMember.objects.get(project=project, member=invitee)
-        demoted = _client(_project_admin(project, ADMIN)).patch(
+        demoted = _client(admin).patch(
             f"/api/workspaces/{project.workspace.slug}/projects/{project.id}/members/{membership.id}/",
             {"role": GUEST},
             format="json",
@@ -304,6 +311,7 @@ class TestTheRoleSomebodyGets:
         assert demoted.status_code == status.HTTP_200_OK
 
         assert _answer(invitee, invite).status_code == status.HTTP_200_OK
+        assert _answer(invitee, own_invite).json()["code"] == "sender_cannot_invite"
 
         assert _project_role(project, invitee) == GUEST
 
@@ -389,6 +397,106 @@ class TestRemovalWithdrawsInvitations:
         assert ProjectMemberInvite.objects.filter(pk=invite.pk).exists() is not withdrawn
         assert ProjectMemberInvite.objects.filter(pk=foreign.pk).exists()
 
+    def test_changing_the_address_and_back_does_not_revive_a_link(self, project, members_may_not_invite):
+        admin = _project_admin(project, ADMIN)
+        person = _member(project.workspace, email="old@corp.com")
+        ProjectMember.objects.create(project=project, member=person, role=MEMBER)
+        invite = _invite(project, "Old@corp.com", admin, role=ADMIN)
+        to_the_new_address = _invite(project, "new@corp.com", admin)
+
+        self._change_address(person, "new@corp.com")
+        assert ProjectMemberInvite.objects.filter(pk=to_the_new_address.pk).exists()
+        assert self._remove("removed", project, person, admin).status_code == status.HTTP_204_NO_CONTENT
+        self._change_address(person, "old@corp.com")
+
+        assert _answer(person, invite).status_code == status.HTTP_404_NOT_FOUND
+        assert not ProjectMember.objects.filter(project=project, member=person, is_active=True).exists()
+
+    def _change_address(self, person, address):
+        cache.set(f"magic_email_update_{person.id}_{address}", json.dumps({"token": "12345678"}), timeout=60)
+        with (
+            patch("plane.app.views.user.base.send_email_update_confirmation.delay"),
+            patch("plane.app.views.user.base.logout"),
+        ):
+            response = _client(person).patch(
+                "/api/users/me/email/", {"email": address, "code": "12345678"}, format="json"
+            )
+        assert response.status_code == status.HTTP_200_OK
+        person.refresh_from_db()
+        assert person.email == address
+
+
+@pytest.mark.contract
+@pytest.mark.django_db(transaction=True)
+class TestAcceptingWhileSomethingElseChanges:
+    """Accepting and a demotion or removal that overlap: the second waits for the first, in either order."""
+
+    def _overlap(self, first, model, second):
+        """Start `second` when `first` saves a `model`, and let `first` go on only once `second` waits or ended."""
+        results = {}
+
+        def run(name, request):
+            try:
+                results[name] = request().status_code
+            finally:
+                connections.close_all()
+
+        first_thread = threading.Thread(target=run, args=("first", first))
+        second_thread = threading.Thread(target=run, args=("second", second))
+        save = model.save
+
+        def saving(instance, *args, **kwargs):
+            if threading.current_thread() is first_thread and "waited" not in results:
+                results["waited"] = None
+                second_thread.start()
+                second_thread.join(1)
+                results["waited"] = second_thread.is_alive()
+            return save(instance, *args, **kwargs)
+
+        with patch.object(model, "save", saving):
+            first_thread.start()
+            first_thread.join(20)
+            second_thread.join(20)
+        assert results["waited"] is True
+        return results["first"], results["second"]
+
+    def _change(self, kind, project, person, admin):
+        workspace = f"/api/workspaces/{project.workspace.slug}"
+        membership = WorkspaceMember.objects.get(workspace=project.workspace, member=person)
+        if kind == "demotion":
+            return lambda: _client(admin).patch(f"{workspace}/members/{membership.id}/", {"role": GUEST}, format="json")
+        if kind == "removal from the workspace":
+            return lambda: _client(admin).delete(f"{workspace}/members/{membership.id}/")
+        row = ProjectMember.objects.create(project=project, member=person, role=MEMBER)
+        return lambda: _client(admin).delete(f"{workspace}/projects/{project.id}/members/{row.id}/")
+
+    @pytest.mark.parametrize("accepting_first", [True, False])
+    @pytest.mark.parametrize("kind", ["demotion", "removal from the workspace", "removal from the project"])
+    def test_the_change_is_not_lost(self, project, members_may_not_invite, kind, accepting_first):
+        admin = _project_admin(project, ADMIN)
+        person = _member(project.workspace)
+        invite = _invite(project, person.email, admin, role=ADMIN)
+        change = self._change(kind, project, person, admin)
+
+        def accept():
+            return _answer(person, invite)
+
+        if accepting_first:
+            accepted, changed = self._overlap(accept, ProjectMemberInvite, change)
+        else:
+            saved = ProjectMember if kind == "removal from the project" else WorkspaceMember
+            changed, accepted = self._overlap(change, saved, accept)
+
+        # Neither ends in a deadlock, which would answer 500.
+        assert changed == (200 if kind == "demotion" else 204)
+        if kind == "demotion":
+            assert accepted == status.HTTP_200_OK
+            assert WorkspaceMember.objects.get(workspace=project.workspace, member=person).role == GUEST
+            assert _project_role(project, person) == GUEST
+        else:
+            assert accepted == (200 if accepting_first else 404)
+            assert not ProjectMember.objects.filter(project=project, member=person, is_active=True).exists()
+
 
 @pytest.mark.contract
 @pytest.mark.django_db
@@ -428,12 +536,47 @@ class TestAccepting:
         assert WorkspaceMember.objects.get(workspace=project.workspace, member=invitee).role == workspace_role
         assert ProjectMember.objects.get(project=project, member=invitee).role == role
 
-    def test_a_workspace_member_joins_whoever_sent_the_invitation(self, project, members_may_not_invite):
+    def test_a_workspace_member_needs_no_right_to_invite_to_the_workspace(self, project, members_may_not_invite):
         invitee = _member(project.workspace)
-        invite = _invite(project, invitee.email, sender=None)
+        invite = _invite(project, invitee.email, _project_admin(project, MEMBER))
 
         assert _answer(invitee, invite).status_code == status.HTTP_200_OK
         assert ProjectMember.objects.filter(project=project, member=invitee, is_active=True).exists()
+
+    @pytest.mark.parametrize("workspace_role", [MEMBER, ADMIN])
+    @pytest.mark.parametrize("lost", ["unknown", "demoted in the project", "removed from the project", "account"])
+    @pytest.mark.parametrize("outsider", [False, True])
+    def test_the_sender_must_still_manage_the_projects_invitations(
+        self, project, members_may_invite, workspace_role, lost, outsider
+    ):
+        sender = _project_admin(project, workspace_role)
+        invitee = _user() if outsider else _member(project.workspace)
+        invite = _invite(project, invitee.email, None if lost == "unknown" else sender)
+        membership = ProjectMember.objects.filter(project=project, member=sender)
+        if lost == "demoted in the project":
+            membership.update(role=GUEST)
+        elif lost == "removed from the project":
+            membership.update(is_active=False)
+        elif lost == "account":
+            User.objects.filter(pk=sender.pk).update(is_active=False)
+
+        response = _answer(invitee, invite)
+
+        # As when inviting: a workspace admin manages every project they are a member of.
+        if lost == "demoted in the project" and workspace_role == ADMIN:
+            assert response.status_code == status.HTTP_200_OK
+            return
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.json()["code"] == "sender_cannot_invite"
+        assert not ProjectMember.objects.filter(project=project, member=invitee).exists()
+
+        # Not spent and not withdrawn: it works once the sender has the right again.
+        invite.refresh_from_db()
+        assert invite.responded_at is None
+        if lost != "unknown":
+            membership.update(role=ADMIN, is_active=True)
+            User.objects.filter(pk=sender.pk).update(is_active=True)
+            assert _answer(invitee, invite).status_code == status.HTTP_200_OK
 
     @pytest.mark.parametrize("sender", ["unknown", "member", "demoted", "removed", "deactivated account"])
     def test_an_outsider_needs_a_sender_who_may_invite_to_the_workspace(self, project, members_may_not_invite, sender):
