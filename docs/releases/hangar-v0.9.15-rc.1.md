@@ -1,0 +1,283 @@
+## Security and privacy
+
+`0.9.15` notifies people who are mentioned, counts filtered work items once and
+gives page loads their own rate limit. These notes cover everything it brings
+compared with `0.9.14`. This is its first release candidate.
+
+No security or privacy changes identified.
+
+## Migrations and compatibility
+
+**More mentions notify people.** Several mentions were stored without telling
+anybody, or were lost. These now send one notification, and one email if the
+person has emails about mentions switched on:
+
+- a mention in the description of a new work item, sub-item or epic, of an intake
+  item created in the app, and of a draft when it becomes a work item. Before,
+  nobody was told, or the person got one notification for each assignee, about
+  the assignment;
+- a mention added while somebody keeps editing the same description. Before, it
+  was lost when that person's previous change to the item was also an edit of the
+  description.
+
+An edit that does not touch the description no longer drops the item from the
+"mentions" filter. See note 1 for who gets messages they did not get before.
+
+**Work items that match several filter values are counted once.** With a filter
+on several labels, assignees, modules, cycles, mentions or subscribers, an item
+that matched two of them came back twice. Now it is listed and counted once on
+boards, Gantt charts, spreadsheets, and cycle, archived, workspace and profile
+lists. Totals can therefore be lower than before; see note 2.
+
+**Page loads have their own rate limit.** More than 30 page loads a minute from
+one address ended in "Hangar didn't start correctly". Page loads now have a
+separate limit of 300 requests a minute per address (`INSTANCE_RATE_LIMIT`). Over
+it, the web app says "Too many requests right now" and opens by itself, usually
+within a minute. See note 3.
+
+**Edits of long descriptions put less load on the server.** An edit sent the
+whole previous description to the background tasks several times, even when only
+the priority changed. In a test with a 100 KB description and no webhook, a
+priority change sent 5 KB to RabbitMQ instead of 418 KB, and the worker used 17
+instead of 29 ms of CPU time. With a webhook it was 213 KB instead of 626 KB. An
+edit of the description itself gains little.
+
+**A cleared estimate appears in the history.** Choosing "No estimate" left no
+entry, and every other change in the same request was missing too. Now both are
+recorded and subscribers are notified. Time estimates also appear in the history.
+
+The "subscribed" notification filter no longer shows work items you are assigned
+to. They are under "assigned", and return to "subscribed" if you are unassigned
+and still subscribed.
+
+Read these notes before you upgrade from `0.9.14`:
+
+1. **Some people get more notifications and emails.**
+   - "Make a copy" of a work item creates a new one, so everybody mentioned in
+     the copied text is notified.
+   - Work items created through the public API (`/api/v1/`) with
+     `description_html` notify the people they mention. Check scripts that create
+     many items with mentions. Markdown descriptions create no mentions.
+   - Work items that arrive through the published intake form or the public intake
+     API, imports and copies of a whole project still notify nobody about
+     mentions.
+   - The author, people outside the project and guests who may not see the item
+     get nothing. Somebody who is assigned and mentioned in one request gets only
+     the message about the mention.
+   - Mentions that were lost before the upgrade do not come back by themselves,
+     and nobody is notified about them later. Remove the mention and add it again.
+2. **Filtered lists can look different.** The items found are the same.
+   - Totals drop where an item was counted several times.
+   - A list filtered and sorted by the same relation, for example by label, can
+     have another order: it now sorts by the item's first label, as an unfiltered
+     list does, not only by the labels in the filter.
+   - Gantt charts with such a filter took 18 to 65 ms longer in a test with a
+     project of 10,000 work items, for example 168 instead of 121 ms. Lists and
+     boards mostly stayed level or got faster; the largest increase was 100 ms,
+     in a workspace list.
+   - In the internal API (`/api/`), a JSON array in a filter now means all its
+     values; before, only the last one counted. For `label_id`, `priority` and
+     dates, which take one value, an array of several now answers 400.
+3. **Check `ANON_RATE_LIMIT` before you upgrade.** It limits the other API
+   requests without a session, 30 a minute per address by default. Compose and
+   Swarm did not pass it to the API before. If your `plane.env` contains it, the
+   value applies from now on, and a malformed one, such as `30` or `0/minute`,
+   stops the API at startup. An empty value means the default. The same rules
+   hold for `INSTANCE_RATE_LIMIT`, which covers signed-in people too.
+   - On Compose and Swarm, change either one in `plane.env`, then run
+     `./setup.sh restart` or `./swarm.sh redeploy`. The all-in-one image takes
+     both with `-e`. In the chart they are `application.anonRateLimit` and
+     `application.instanceRateLimit`.
+   - People behind one address share both limits. If the message about too many
+     requests appears in normal use, check `NUM_PROXIES` first, then raise
+     `INSTANCE_RATE_LIMIT`.
+4. **A webhook gets only edits made while it is on.** One that is switched on right
+   after an edit no longer receives that edit. Before, it sometimes did.
+
+No migration. This release adds no database, `ext` or license migration
+compared with `0.9.14`. It adds no background task and changes no task's
+arguments. Some task messages are smaller, and the workers of `0.9.14` and of
+this release understand each other's messages. So the workers need not be stopped
+before the API, and the queue need not be drained before the upgrade or before a
+rollback to `0.9.14`. While old workers still run, they handle mentions the old
+way.
+
+Two new settings: on Compose and Swarm the upgrade adds
+`ANON_RATE_LIMIT=30/minute`, unless you set it, and
+`INSTANCE_RATE_LIMIT=300/minute` to `plane.env`. The chart gains the two values
+named in note 3. The other values, the Secrets and the installers' questions are
+those of `0.9.14`. The new message about too many requests is translated into all
+languages; native speakers have not reviewed the translations.
+
+Each release builds all seven Hangar images afresh with refreshed Alpine
+packages, so every image digest changes. Of the application code, `api` and `web`
+change. `web`, `admin`, `space` and `live` are built with axios 1.22.0 instead of
+1.21.0. The `proxy` code does not change. The all-in-one image bundles all of
+them.
+
+Upgrade from `0.9.14`. This is a release candidate, so the installers do not
+pick it on their own, and the `0.9.14` script refuses a newer release than its
+own. On Compose and Swarm:
+
+1. Let the script replace itself:
+   `HANGAR_RELEASE=v0.9.15-rc.1 ./setup.sh update-script`. It downloads and
+   verifies the new script and changes nothing if a check fails. It checks the
+   Cosign signature of `SHA256SUMS` only when `cosign` is installed; without
+   it, it prints a `WARNING` and compares the script only with the
+   `SHA256SUMS` downloaded beside it. Add `HANGAR_REQUIRE_SIGNATURE=1` to make
+   the signature check mandatory: without Cosign the command then refuses and
+   leaves the old script in place.
+2. On Compose, back up before you upgrade: run `./setup.sh backup` while the
+   services are running and keep `plane-app/plane.env` with it
+   (`install -m 600 plane-app/plane.env plane-app/backup/<folder>/plane.env`).
+   The upgrade takes no backup itself. Be aware that `setup.sh backup` copies
+   the running database's data directory rather than dumping it, so the copy is
+   not guaranteed to be consistent: take it while nobody uses the instance, and
+   keep a `pg_dump` beside it as
+   [Backup Data](../../deployments/cli/community/README.md#backup-data-docker-compose)
+   shows. Swarm has no backup action; back up the volumes on the node that
+   holds them.
+3. Run `HANGAR_RELEASE=v0.9.15-rc.1 ./setup.sh upgrade`, as the owner of
+   `plane-app/` or as root.
+4. On Compose, the upgrade leaves every service stopped. It ends with
+   `PLEASE VALIDATE AND START SERVICES` and the command that starts them:
+   check `plane-app/plane.env`, then run `./setup.sh start`. Hangar stays down
+   until you do. On Swarm, the upgrade removes the stack and deploys it again
+   itself.
+5. For later releases, run `HANGAR_RELEASE=<release> ./setup.sh update-script`
+   (or plain `./setup.sh update-script` for the latest stable release) before
+   `./setup.sh upgrade`. If you skip it, the upgrade refuses and tells you
+   what to run.
+
+On Swarm, use `./swarm.sh` in place of `./setup.sh` in steps 1, 3 and 5. If you
+saved the Swarm script as `setup.sh`, as the install guide does, run it under
+that name wherever these notes say `./swarm.sh`.
+
+Use the `v0.9.15-rc.1` all-in-one image, or on Kubernetes run `helm upgrade`
+with `--version 0.9.15-rc.1`; the values need no change. Upgrading from a release
+older than `0.9.14`, including `0.9.14-rc.1`, also brings what the
+[`0.9.14` notes](hangar-v0.9.14.md) and the releases before it describe; read
+them first. From `0.9.12` or older, an external PostgreSQL needs the
+`ALTER ROLE` command that the [`0.9.13` notes](hangar-v0.9.13.md) describe.
+
+Product version is `v0.9.15-rc.1`, Git tag `hangar-v0.9.15-rc.1`, Helm chart
+version `0.9.15-rc.1`, and OCI chart
+`ghcr.io/szymczag/charts/hangar:0.9.15-rc.1`.
+
+## Known limitations and rollback
+
+This is the first release candidate for `0.9.15`. `0.9.14` stays the current
+stable release, and the installers and the all-in-one `stable` tag keep
+choosing it unless you name this release.
+
+**Tested before this candidate.** Each change was tested on its own, with
+automated tests in a development environment and synthetic data:
+
+- **Filters.** Old and new code returned the same work items in thousands of
+  generated filters and requests, without repeats in the new code.
+- **Background tasks.** For the smaller task messages, old and new code ran the
+  same edits, in order and with the tasks shuffled, and side by side as during an
+  upgrade. No notification, email or webhook request of the old code was missing.
+  The changes to mentions and estimates came later and have their own tests.
+- **Page loads.** Through the bundled proxy, on an empty instance, the 151st load
+  of the sign-in page within a minute was the first one refused; before, it was
+  the 16th. A load of that page counts as two requests.
+
+The figures in these notes come from the same tests, on a shared machine. They are
+measurements, not a promise: yours depend on your data and hardware.
+
+**Not tested yet:** these changes together on a complete installation, the upgrade
+and the rollback with `setup.sh`, Swarm, a running all-in-one image, a running
+Kubernetes cluster and a real mail server. The stack test of this published
+candidate goes into the `0.9.15` notes.
+
+Known problems, none of them new in this release:
+
+- "Mark all as read" can also mark notifications that the active filter or tab
+  does not show ([#755](https://github.com/szymczag/hangar/issues/755)).
+- Analytics, profile statistics, drafts and the intake list still count a work
+  item once per matching filter value
+  ([#757](https://github.com/szymczag/hangar/issues/757)).
+- The total of project and module boards grouped by label, assignee or module can
+  be wrong, and archived and cycle lists fail when grouped by creator or start
+  date ([#758](https://github.com/szymczag/hangar/issues/758)).
+- Published boards and God Mode show an endless loading spinner when the request
+  for the instance settings fails; reload the page
+  ([#760](https://github.com/szymczag/hangar/issues/760)).
+- Removing a mention from an epic is not recorded, so adding it again notifies
+  nobody and the "mentions" filter keeps finding the epic
+  ([#770](https://github.com/szymczag/hangar/issues/770)).
+- Assignees of a work item created through the public API are not notified, and
+  somebody assigned and mentioned in one request is told only about the mention
+  ([#772](https://github.com/szymczag/hangar/issues/772)).
+- A project invitation created through the API cannot be accepted from its email,
+  because the link leads to no page. Workspace invitations are not affected
+  ([#752](https://github.com/szymczag/hangar/issues/752)).
+
+Known behaviour in this release:
+
+- Copying a project notifies nobody about mentions, but the first edit of the
+  description of a copied epic then notifies everybody it mentions.
+- With one API process, many edits at the same time still slow down other
+  requests. The [`0.9.14` notes](hangar-v0.9.14.md) describe how to run a second
+  one.
+- Requests that use a connection at the moment the database restarts can fail.
+- Somebody who opens a workspace invitation link signed out and presses Accept or
+  Ignore is sent to sign in and then back to the invitation. They have to press
+  Accept or Ignore a second time.
+- While RabbitMQ is down, opening or editing a work item answers with an error,
+  as on `0.9.14`; the edit is stored.
+- While RabbitMQ is down, inviting or resending answers with an error. The
+  invitation is stored but no email is sent, and after a resend the earlier link
+  no longer works. Resend it once RabbitMQ is back.
+- A tab left open across the upgrade may reload once when you open a page. The
+  click then has to be repeated.
+- The separate epics endpoint (`/epics/<id>/`) takes no lock, as before, so of
+  two edits of one Epic at the same moment one can be lost.
+
+The known behaviour of the Workshop Planner that the
+[`0.9.12` notes](hangar-v0.9.12.md#known-limitations-and-rollback) describe is
+unchanged. The known limitations of `0.9.9`, which the `0.9.10`
+[release notes](hangar-v0.9.10.md#known-limitations-and-rollback) repeat, still
+apply:
+
+- After the live server closes a page as too large or nested too deeply, live
+  collaboration on that page stays off in that tab until it is reloaded or
+  another page is opened, even once Ctrl+S has saved the reduced page. Until
+  then other editors' changes do not appear and the header shows "Connection
+  lost"; nothing is saved on its own until Ctrl+S has saved the reduced page,
+  and from then on changes are saved over HTTP every 30 seconds. Reloading
+  the page resumes live collaboration.
+- A page nested deeper than 256 levels cannot be saved until its nesting is
+  reduced. The banner names lists, tables and callouts but not which part of
+  the page is too deep.
+- The all-in-one image's `plane.env` does not list `ISSUE_EXPORT_RATE_LIMIT`,
+  and it sets `UNBOUND_IMAGE_SWEEP=dry-run` in its own `/app/plane.env`, which
+  it exports over the container environment, so `-e` cannot change the sweep;
+  mount your own `/app/plane.env` to set it. The same holds for
+  `MINIO_ENDPOINT_SSL`.
+- On Kubernetes this release is qualified for evaluation on AMD64 only: the
+  production profile has still not completed qualification, so do not run the
+  chart in production yet.
+
+**Rolling back to `0.9.14`** needs no schema change, no queue drain and no worker
+stop. On Compose run `HANGAR_RELEASE=v0.9.14 ./setup.sh upgrade` and then
+`./setup.sh start`; on Swarm run `HANGAR_RELEASE=v0.9.14 ./swarm.sh upgrade`; use
+the `v0.9.14` all-in-one image, which the `stable` tag still points to; on
+Kubernetes run `helm upgrade` with `--version 0.9.14`. The chart `0.9.14` refuses
+`application.anonRateLimit` and `application.instanceRateLimit`: remove them from
+your values file first, and do not use `--reuse-values`, which carries them over.
+The release check in this release's script never refuses an older release.
+
+A rollback changes no data. It removes `ANON_RATE_LIMIT` and
+`INSTANCE_RATE_LIMIT` from `plane.env`; if you changed them, set them again after
+the next upgrade. It brings back the lost mentions, the repeated work items in
+filtered lists and the limit of 30 page loads a minute.
+
+Rolling back further, to `0.9.13`, works as the
+[`0.9.14` notes](hangar-v0.9.14.md#known-limitations-and-rollback) describe.
+Rolling back to `0.9.14-rc.1`, `0.9.13-rc.1`, `0.9.12-rc.1`, `0.9.11-rc.1`,
+`0.9.10-rc.1`, `0.9.9-rc.1`, `0.9.8-rc.1`, `0.9.7-rc.1`, `0.9.6-rc.2`,
+`0.9.6-rc.1`, `0.9.5-rc.1`, `0.9.4-rc.2`, `0.9.4-rc.1`, `0.9.3-rc.1`, `0.9.2-rc.1`,
+`0.9.1-rc.1`, `0.9.0-rc.1` or `0.9.0-rc.2` is not supported, because they are
+superseded.

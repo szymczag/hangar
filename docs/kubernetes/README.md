@@ -6,9 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.14`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
+The current release is `0.9.15-rc.1`. It is a release candidate for
+`0.9.15`; the current stable Hangar release for Docker Compose, Docker Swarm
+and the all-in-one image remains `0.9.14`. Helm installs a release candidate
+only when you name its version. On Kubernetes, both are qualified for
+evaluation on AMD64 clusters only and are not yet a supported production
 release.
 
 > [!IMPORTANT]
@@ -64,7 +66,7 @@ outside that range.
 
 ## Compatibility
 
-The `0.9.14` qualification boundary is:
+The `0.9.15-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -272,7 +274,7 @@ the client identity; behind a proxy that appends to a client-supplied header, a
 client can then change its throttle identity by sending its own `X-Forwarded-For`. See the
 [configuration reference](configuration.md#client-ip-for-rate-limits).
 
-Charts after `0.9.14` have two values for requests without a session:
+From chart `0.9.15-rc.1`, two values exist for requests without a session:
 
 ```yaml
 application:
@@ -299,7 +301,7 @@ The upgrade needs no change to the values. With `--reuse-values`, which keeps
 the old set without the two new values, the chart passes empty strings, and the
 API reads an empty string as the default, not as "no limit". A chart up to
 `0.9.14` refuses the two values, so remove them from your values file before you
-go back to one.
+go back to one, and do not use `--reuse-values` then, which carries them over.
 
 ## Unbound-image sweep and work item export rate
 
@@ -596,6 +598,12 @@ from `0.9.13`, and the queue need not be drained before a rollback to
 `0.9.13`. A worker of `0.9.13` may skip the email of an invitation that is
 resent while the upgrade runs; resend it once the upgrade is done.
 
+`0.9.15-rc.1` adds no background task and changes no task's arguments, and
+workers of `0.9.14` and `0.9.15-rc.1` understand each other's messages. So the
+workers need not be stopped for an upgrade from `0.9.14`, and the queue need not
+be drained before a rollback to `0.9.14`. While workers of `0.9.14` still run,
+they handle mentions the old way.
+
 ## Live shutdown
 
 On SIGTERM, Live stops accepting connections. It closes every collaboration
@@ -625,12 +633,12 @@ after about 3 s. No values change is needed: the chart sets
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                           |
-| ------------------ | --------------------------------------- |
-| Product version    | `v0.9.14`                               |
-| Helm chart version | `0.9.14`                                |
-| Git tag            | `hangar-v0.9.14`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.14` |
+| Identifier         | Current value                                |
+| ------------------ | -------------------------------------------- |
+| Product version    | `v0.9.15-rc.1`                               |
+| Helm chart version | `0.9.15-rc.1`                                |
+| Git tag            | `hangar-v0.9.15-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.15-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -690,15 +698,24 @@ The `0.9.13` release candidate, `0.9.13-rc.1`, is superseded by `0.9.13` and
 is not a rollback target.
 The `0.9.14` release candidate, `0.9.14-rc.1`, is superseded by `0.9.14` and
 is not a rollback target.
-`0.9.13` is the previous stable release and the supported rollback target for
-this one; rolling back to it needs no schema change, no worker stop, no queue
+`0.9.14` is the current stable release and the supported rollback target for
+this one; rolling back to it needs no schema change, no worker stop and no queue
+drain, because `0.9.15-rc.1` adds no migration and adds and changes no
+background task. Run `helm upgrade` with `--version 0.9.14`. Its chart refuses
+`application.anonRateLimit` and `application.instanceRateLimit`, so remove them
+from your values file first and do not use `--reuse-values`, which carries them
+over. The images and the version change, and the API ConfigMap loses
+`ANON_RATE_LIMIT` and `INSTANCE_RATE_LIMIT`. A rollback changes no data; it
+brings back the lost mentions, the repeated work items in filtered lists and the
+limit of 30 page loads a minute.
+Rolling back further, to `0.9.13`, needs no schema change, no worker stop, no queue
 drain and no change to the values, because `0.9.14` adds no migration
 and adds and changes no background task. Run `helm upgrade` with
 `--version 0.9.13`. The images and the version change, and the chart no longer
 passes `API_DATABASE_POOL_SIZE` to the API; it ignores an `api.databasePoolSize`
 left in your values. An all-in-one installation that follows the `stable` tag
-has to name `v0.9.13` to roll back, because `stable` now points to `0.9.14`. A
-rollback changes no data; it brings back a new database
+has to name `v0.9.13` to roll back that far, because `stable` points to `0.9.14`.
+That rollback changes no data; it brings back a new database
 connection for every API request, without a limit on how many are open, and the
 earlier invitation rules.
 Rolling back further, to `0.9.12`, needs no schema change, no worker stop, no queue
@@ -1069,7 +1086,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.14` notes](../releases/hangar-v0.9.14.md) — review
+- [Release `v0.9.15-rc.1` notes](../releases/hangar-v0.9.15-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -1101,14 +1118,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.14-rc.1`, tag `hangar-v0.9.14-rc.1`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.14-rc.1`, the release candidate for
-`0.9.14`, which `0.9.14` supersedes and which is not a rollback target. The
-previous stable release and the rollback target is `0.9.13`, tag
-`hangar-v0.9.13`, and chart `ghcr.io/szymczag/charts/hangar:0.9.13`. The stable
-release before it is `0.9.12`, tag `hangar-v0.9.12`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.12`. The `0.9.13` release candidate,
-`0.9.13-rc.1`, is superseded by `0.9.13` and is not a rollback target. Anybody
+The previous release is `0.9.14`, tag `hangar-v0.9.14`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.14`, which is also the current stable
+release and the rollback target. The stable release before it is `0.9.13`, tag
+`hangar-v0.9.13`, and chart `ghcr.io/szymczag/charts/hangar:0.9.13`. The
+`0.9.14` release candidate, `0.9.14-rc.1`, is superseded by `0.9.14` and is
+not a rollback target. Anybody
 still on rc.62 with calendar capacity enabled should leave it immediately:
 every Google request fails on that release.
 
@@ -1299,6 +1314,30 @@ by it; do not install it, and upgrade an installation on it to `0.9.14` with
 values, runs no migration and needs no worker stop; only the images and the
 version change. `0.9.14` is built from the `0.9.14-rc.1` source plus the
 release notes and the in-app release notes.
+
+Release 0.9.15-rc.1 adds no migration and no background task compared with
+0.9.14, and its Secrets are those of 0.9.14. Two values are new:
+`application.anonRateLimit` (default `30/minute`) and
+`application.instanceRateLimit` (default `300/minute`), which the API ConfigMap
+gets as `ANON_RATE_LIMIT` and `INSTANCE_RATE_LIMIT`; see
+[Client IP and rate limiting](#client-ip-and-rate-limiting). Upgrade from 0.9.14
+with `helm upgrade` and `--version 0.9.15-rc.1` without stopping the workers and
+without changing the values; Helm does not select a release candidate otherwise.
+Page loads now have their own limit, and over it the web app says that there were
+too many requests and opens by itself. Work items that match several values of one
+filter are listed and counted once, so totals can be lower than before. Mentions
+in new work items, and mentions added while somebody keeps editing a description,
+now send notifications and emails; this includes work items that scripts create
+through the public API with an HTML description. Edits of work items with long
+descriptions send far less data through the message broker. Every image digest
+changes because every release rebuilds all its images. The `api` and `web` code
+changes, `admin`, `space` and `live` are built with a newer axios, and the `proxy`
+code is unchanged. The
+[release notes](../releases/hangar-v0.9.15-rc.1.md) list every change. From a
+release older than 0.9.14, including 0.9.14-rc.1, read the 0.9.14 paragraph below
+first. Rolling back to 0.9.14 needs no schema change and no queue drain, but the
+two new values have to be removed first;
+[Release identity](#release-identity) describes it.
 
 Release 0.9.14 adds no migration and no background task compared with
 0.9.13, and its Secrets are those of 0.9.13. One value is new:
