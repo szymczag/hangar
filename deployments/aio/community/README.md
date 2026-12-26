@@ -184,6 +184,14 @@ too; a value with a quote, backslash, backtick or brace stops the container.
 #### API Configuration
 
 - `API_KEY_RATE_LIMIT`: API key rate limit (default: `60/minute`)
+- `ANON_RATE_LIMIT`: API requests without a session, per client address
+  (default: `30/minute`)
+- `INSTANCE_RATE_LIMIT`: a separate budget per client address for what every page
+  load reads, the instance information and the maintenance notice (default:
+  `300/minute`). It counts signed-in people too. Raise it when the web app
+  reports too many requests in normal use, for example in a large office behind
+  one address. Neither variable is in `/app/plane.env`, so `-e` applies them. An
+  empty value means the default.
 - `ACCOUNT_SIGNIN_RATE_LIMIT`, `ACCOUNT_MAGIC_RATE_LIMIT`, `ADMIN_SIGNIN_RATE_LIMIT`: password, magic-code and God Mode sign-in attempts per submitted email, on top of the per-address `AUTHENTICATION_RATE_LIMIT` (defaults: `20/hour`, `30/hour`, `10/hour`; set them in `/app/plane.env`, see below). A successful sign-in or a password reset does not reset them. To clear one email's budgets, for example an administrator locked out of God Mode, run `python manage.py clear_signin_budget <email> --scope admin` in `/app/backend` inside the container, with the API's environment (`/app/plane.env` and the generated `/app/data/secrets.env`) exported, so it uses the same `SECRET_KEY` and Redis. Clearing is temporary relief while someone keeps trying; to keep a God Mode lockout from returning, allow only your administrators' networks to reach `/god-mode/` and `/api/instances/admins/` in front of the container, matching the TCP peer address (or a forwarded address only when the proxy trusts exactly the real proxies in front of it, as `TRUSTED_PROXIES` does for the bundled Caddy) and the decoded, normalised path prefix. See [docs/sign-in-rate-limits.md](../../../docs/sign-in-rate-limits.md).
 - `ACCOUNT_RESET_RATE_LIMIT`, `PASSWORD_RESET_RATE_LIMIT`, `SESSION_PASSWORD_RATE_LIMIT`: forgotten-password requests per submitted email (default `5/hour`; `--scope reset` of `clear_signin_budget` clears it), new passwords set from a reset link per client address (default `10/minute`), and current-password confirmations per signed-in account, such as a password change (default `10/hour`; a reset link is not limited by it and ends the account's other sessions, and `--scope session` clears it). Set them in `/app/plane.env`, like the sign-in budgets.
 - `NUM_PROXIES`: HTTP proxies in front of the API that append to
@@ -194,8 +202,8 @@ too; a value with a quote, backslash, backtick or brace stops the container.
 #### Client IP and rate limiting
 
 Every per-address limit keys on the client address the API reads from
-`X-Forwarded-For`: the anonymous limit on unauthenticated API requests,
-`AUTHENTICATION_RATE_LIMIT` on sign-in, sign-up, magic links and password and
+`X-Forwarded-For`: `ANON_RATE_LIMIT` on unauthenticated API requests,
+`INSTANCE_RATE_LIMIT` on page loads, `AUTHENTICATION_RATE_LIMIT` on sign-in, sign-up, magic links and password and
 email changes, and the God Mode second-factor limits. Inside the container
 Caddy is the one proxy in front of the API; what sits in front of the container
 depends on you, so `NUM_PROXIES` is unset by default and must be set to match:

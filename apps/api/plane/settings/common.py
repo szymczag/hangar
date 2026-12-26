@@ -43,7 +43,7 @@ def _bounded_integer_setting(name: str, default: int, minimum: int, maximum: int
     return value
 
 
-def _rate_setting(name: str, default: str) -> str:
+def _rate_setting(name: str, default: str, *, empty_is_default: bool = False) -> str:
     """A DRF throttle rate, refused at startup when DRF could not use it.
 
     Accepts what DRF's ``parse_rate`` accepts for a sensible rate: a count from
@@ -56,8 +56,12 @@ def _rate_setting(name: str, default: str) -> str:
     would all but switch the throttle off while growing the request history it
     keeps per client in the cache, and one past Python's integer-string limit
     made ``int()`` raise a bare ``ValueError`` at import.
+
+    An empty value is refused too, unless ``empty_is_default`` (FORK.md row 314).
     """
     value = os.environ.get(name, default).strip()
+    if not value and empty_is_default:
+        return default
     if re.fullmatch(r"0{0,3}[1-9][0-9]{0,5}/[smhd][A-Za-z]{0,15}", value) is None:
         raise ImproperlyConfigured(
             f"{name} must use DRF rate syntax such as '10/minute', with a count from 1 to 999999"
@@ -358,11 +362,12 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": ("rest_framework.throttling.AnonRateThrottle",),
     "DEFAULT_THROTTLE_RATES": {
         # Fork (see FORK.md): configurable like every other rate beside it. The
-        # unauthenticated rate is per client address, so anything that puts many
-        # browsers behind one address -- the visual regression stack, a corporate
-        # NAT -- exhausts thirty requests a minute and gets 429s that the web app
-        # reports as "Hangar didn't start correctly".
-        "anon": _rate_setting("ANON_RATE_LIMIT", "30/minute"),
+        # unauthenticated rate is per client address, so everybody behind one
+        # address, such as a corporate NAT, shares it.
+        "anon": _rate_setting("ANON_RATE_LIMIT", "30/minute", empty_is_default=True),
+        # Fork (see FORK.md row 314): GET /api/instances/ and /api/maintenance/,
+        # which page loads read, per client address and apart from "anon".
+        "instance_read": _rate_setting("INSTANCE_RATE_LIMIT", "300/minute", empty_is_default=True),
         "asset_id": "5/minute",
         # Fork (see FORK.md rows 214 and 218): new file asset uploads per user,
         # one budget shared by every upload endpoint. A malformed value stops

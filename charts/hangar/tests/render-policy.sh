@@ -122,6 +122,8 @@ for render in "$production_render" "$evaluation_render" "$imports_render"; do
     assert_present '^  SIGNED_URL_EXPIRATION: "3600"$' "$render" "signed-URL expiration must render as an exact decimal integer"
     assert_present '^  HARD_DELETE_AFTER_DAYS: "60"$' "$render" "hard-delete retention must render as an exact decimal integer"
     assert_present '^  NUM_PROXIES: ""$' "$render" "an unset proxy hop count must keep the API default"
+    assert_present '^  ANON_RATE_LIMIT: "30/minute"$' "$render" "the anonymous rate must default to the API default"
+    assert_present '^  INSTANCE_RATE_LIMIT: "300/minute"$' "$render" "the page load rate must default to the API default"
     assert_present '^  ISSUE_EXPORT_RATE_LIMIT: "10/hour"$' "$render" "the work item export rate must default to the API default"
     assert_present '^  UNBOUND_IMAGE_SWEEP: "dry-run"$' "$render" "the unbound-image sweep must default to dry-run"
     assert_present '^  IMPORT_S3_BUCKET_NAME: "hangar-imports"$' "$render" "private import bucket must be configured"
@@ -323,6 +325,23 @@ for invalid_rate in 0/hour 00/hour -1/hour 10 10/ /hour 10/week 10/1h ten/hour "
     assert_invalid "work item export rate '$invalid_rate'" --set-string "application.issueExportRateLimit=$invalid_rate"
 done
 
+# The per-address rates. A values file without them, as `helm upgrade
+# --reuse-values` keeps from an older chart, renders "", the API's default.
+for address_rate in application.anonRateLimit:ANON_RATE_LIMIT application.instanceRateLimit:INSTANCE_RATE_LIMIT; do
+    rate_key="${address_rate%%:*}"
+    rate_name="${address_rate##*:}"
+    for rate in 600/minute "" null; do
+        rate_flag=--set-string
+        [[ "$rate" != null ]] || rate_flag=--set
+        helm template hangar "$chart_dir" --namespace hangar --kube-version "$kube_version" \
+            "$rate_flag" "$rate_key=$rate" >"$tmp_dir/address-rate.yaml"
+        assert_present "^  ${rate_name}: \"${rate#null}\"$" "$tmp_dir/address-rate.yaml" "$rate_name must render for $rate_key=$rate"
+    done
+    for invalid_rate in 0/minute 10 10/week " 10/minute" unlimited; do
+        assert_invalid "$rate_key '$invalid_rate'" --set-string "$rate_key=$invalid_rate"
+    done
+done
+
 # Every rate the API reads is capped at a count of 999999 (_rate_setting): a
 # larger count would all but switch the throttle off, and one past Python's
 # 4300-digit integer limit stopped the API with a ValueError at import.
@@ -331,7 +350,7 @@ helm template hangar "$chart_dir" --namespace hangar --kube-version "$kube_versi
     --set-string application.apiKeyRateLimit=999999/minute \
     --set-string todoistImports.previewUserRate=999999/minute \
     --set-string googleCalendarCapacity.limits.userRate=999999/minute >/dev/null
-for rate_key in application.apiKeyRateLimit application.issueExportRateLimit todoistImports.previewUserRate googleCalendarCapacity.limits.userRate; do
+for rate_key in application.apiKeyRateLimit application.anonRateLimit application.instanceRateLimit application.issueExportRateLimit todoistImports.previewUserRate googleCalendarCapacity.limits.userRate; do
     for oversized_rate in 1000000/minute 9999999/minute "${huge_count}/minute"; do
         assert_invalid "$rate_key with a ${#oversized_rate}-character rate" --set-string "$rate_key=$oversized_rate"
     done

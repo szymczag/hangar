@@ -225,6 +225,7 @@ OPERATOR_RATES = [
     ("ADMIN_WEBAUTHN_REGISTER_RATE", "ADMIN_WEBAUTHN_REGISTER_RATE", "10/minute"),
     ("API_KEY_RATE_LIMIT", "API_KEY_RATE_LIMIT", "60/minute"),
     ("ANON_RATE_LIMIT", "REST_FRAMEWORK.anon", "30/minute"),
+    ("INSTANCE_RATE_LIMIT", "REST_FRAMEWORK.instance_read", "300/minute"),
     ("ASSET_UPLOAD_RATE_LIMIT", "REST_FRAMEWORK.asset_upload", "60/minute"),
     ("PAGE_DUPLICATE_RATE_LIMIT", "REST_FRAMEWORK.page_duplicate", "30/minute"),
     ("ISSUE_EXPORT_RATE_LIMIT", "REST_FRAMEWORK.issue_export", "10/hour"),
@@ -287,6 +288,15 @@ class TestOperatorRates:
             _loaded_rate(name, setting, "1000000/minute")
         assert "ImproperlyConfigured" in raised.value.stderr
         assert name in raised.value.stderr
+
+    @pytest.mark.parametrize("value", ["", "   "])
+    @pytest.mark.parametrize(
+        "name,scope,default",
+        [("ANON_RATE_LIMIT", "anon", "30/minute"), ("INSTANCE_RATE_LIMIT", "instance_read", "300/minute")],
+    )
+    def test_an_empty_anonymous_rate_means_the_default(self, name, scope, default, value):
+        """What a chart upgraded with --reuse-values passes for a value it does not have."""
+        assert _loaded_rate(name, f"REST_FRAMEWORK.{scope}", value) == default
 
     def test_no_rate_is_read_raw(self):
         """A new rate must go through _rate_setting too.

@@ -416,6 +416,17 @@ class EnvFileQuotingTests(unittest.TestCase):
         result.layer = layer
         return result
 
+    def test_the_anonymous_rates_can_be_set_with_e(self):
+        """plane.env wins over the container's environment, so it must not list them."""
+        names = _env(AIO / "variables.env")
+        self.assertNotIn("ANON_RATE_LIMIT", names)
+        self.assertNotIn("INSTANCE_RATE_LIMIT", names)
+        result = self.run_functions(
+            (AIO / "variables.env").read_text(),
+            'INSTANCE_RATE_LIMIT=600/minute\nexport INSTANCE_RATE_LIMIT\nexport_env_file\nenv',
+        )
+        self.assertIn("INSTANCE_RATE_LIMIT=600/minute", result.stdout.splitlines())
+
     def test_update_env_value_writes_special_characters_verbatim(self):
         value = r"a&b|c\d e/f"
         result = self.run_functions(

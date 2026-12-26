@@ -52,6 +52,7 @@ from plane.authentication.session import BaseSessionAuthentication
 from plane.ext.models import InstanceMaintenanceNotice
 from plane.ext.utils.plain_text import PlainTextError, validate_single_line_text
 from plane.license.api.permissions import InstanceAdminPermission
+from plane.throttles.instance import InstanceReadThrottleMixin
 
 CACHE_KEY = "instance:maintenance-notice"
 # Short enough that raising a notice reaches people promptly, long enough that
@@ -122,7 +123,7 @@ def _no_store(response):
     return response
 
 
-class InstanceMaintenanceNoticeEndpoint(BaseAPIView):
+class InstanceMaintenanceNoticeEndpoint(InstanceReadThrottleMixin, BaseAPIView):
     """The notice everyone sees, and the form an administrator sets it from."""
 
     permission_classes = [AllowAny]

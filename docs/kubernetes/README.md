@@ -272,6 +272,35 @@ the client identity; behind a proxy that appends to a client-supplied header, a
 client can then change its throttle identity by sending its own `X-Forwarded-For`. See the
 [configuration reference](configuration.md#client-ip-for-rate-limits).
 
+Charts after `0.9.14` have two values for requests without a session:
+
+```yaml
+application:
+  anonRateLimit: 30/minute
+  instanceRateLimit: 300/minute
+```
+
+`application.instanceRateLimit` renders as `INSTANCE_RATE_LIMIT`. It limits what
+every page load reads: the instance information (`GET /api/instances/`), which
+counts for signed-in people too, and the maintenance notice
+(`GET /api/maintenance/`), which counts only for signed-out ones.
+`application.anonRateLimit` renders as `ANON_RATE_LIMIT` and limits the other
+requests without a session. Before, page loads spent that budget too, and the
+31st in a minute from one address showed "Hangar didn't start correctly".
+
+People behind one public address share both budgets. Over the page load limit the
+web app now says that there were too many requests and opens by itself once the
+limit allows it, usually within a minute. If that happens in normal use, first
+check `application.numProxies`: a value that is too low puts everybody on one
+address. Then raise `application.instanceRateLimit`. Both answers are cached, so
+a higher limit adds little load.
+
+The upgrade needs no change to the values. With `--reuse-values`, which keeps
+the old set without the two new values, the chart passes empty strings, and the
+API reads an empty string as the default, not as "no limit". A chart up to
+`0.9.14` refuses the two values, so remove them from your values file before you
+go back to one.
+
 ## Unbound-image sweep and work item export rate
 
 The chart sets the API's daily unbound-image sweep and its per-user work item

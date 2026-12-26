@@ -81,6 +81,8 @@
         "signedUrlExpiration": { "type": "integer", "minimum": 60, "maximum": 86400 },
         "hardDeleteAfterDays": { "type": "integer", "minimum": 1, "maximum": 3650 },
         "apiKeyRateLimit": { "type": "string", "pattern": "^[1-9][0-9]{0,5}/(second|minute|hour|day)$" },
+        "anonRateLimit": { "type": "string", "pattern": "^(0{0,3}[1-9][0-9]{0,5}/[smhd][A-Za-z]{0,15})?$" },
+        "instanceRateLimit": { "type": "string", "pattern": "^(0{0,3}[1-9][0-9]{0,5}/[smhd][A-Za-z]{0,15})?$" },
         "issueExportRateLimit": { "type": "string", "pattern": "^0{0,3}[1-9][0-9]{0,5}/[smhd][A-Za-z]{0,15}$" },
         "unboundImageSweep": { "type": "string", "enum": ["off", "dry-run", "on"] },
         "numProxies": { "type": ["integer", "null"], "minimum": 0, "maximum": 10 },
