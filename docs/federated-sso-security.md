@@ -128,7 +128,9 @@ pinned domains, in the app and in the API. Who may send a workspace invitation a
 all is `ALLOW_MEMBERS_TO_INVITE`, set under **Workspaces → Members can invite to
 workspaces** and described in
 [the authorization model](authorization-model.md#workspace-invitations): off by
-default, so only workspace admins invite.
+default, so only workspace admins invite. The same right is needed to invite
+somebody from outside the workspace to a project; see
+[project invitations](authorization-model.md#project-invitations).
 
 A listed domain may be asserted **only** by the providers named for it. Every other
 enabled method — password, magic code, and the remaining providers — is refused for

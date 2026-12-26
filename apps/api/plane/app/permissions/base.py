@@ -17,6 +17,20 @@ class ROLE(Enum):
     GUEST = 5
 
 
+def has_project_role(user, slug, project_id, roles):
+    """Whether the user holds one of the roles in the project, or is a workspace admin who is a member of it."""
+    memberships = ProjectMember.objects.filter(member=user, workspace__slug=slug, project_id=project_id, is_active=True)
+    if memberships.filter(role__in=roles).exists():
+        return True
+    # A workspace admin who is part of the project passes regardless of their role in it
+    return (
+        memberships.exists()
+        and WorkspaceMember.objects.filter(
+            member=user, workspace__slug=slug, role=ROLE.ADMIN.value, is_active=True
+        ).exists()
+    )
+
+
 def allow_permission(allowed_roles, level="PROJECT", creator=False, model=None):
     def decorator(view_func):
         @wraps(view_func)
@@ -65,33 +79,8 @@ def allow_permission(allowed_roles, level="PROJECT", creator=False, model=None):
                     is_active=True,
                 ).exists():
                     return view_func(instance, request, *args, **kwargs)
-            else:
-                is_user_has_allowed_role = ProjectMember.objects.filter(
-                    member=request.user,
-                    workspace__slug=kwargs["slug"],
-                    project_id=kwargs["project_id"],
-                    role__in=allowed_role_values,
-                    is_active=True,
-                ).exists()
-
-                # Return if the user has the allowed role else if they are workspace admin and part of the project regardless of the role # noqa: E501
-                if is_user_has_allowed_role:
-                    return view_func(instance, request, *args, **kwargs)
-                elif (
-                    ProjectMember.objects.filter(
-                        member=request.user,
-                        workspace__slug=kwargs["slug"],
-                        project_id=kwargs["project_id"],
-                        is_active=True,
-                    ).exists()
-                    and WorkspaceMember.objects.filter(
-                        member=request.user,
-                        workspace__slug=kwargs["slug"],
-                        role=ROLE.ADMIN.value,
-                        is_active=True,
-                    ).exists()
-                ):
-                    return view_func(instance, request, *args, **kwargs)
+            elif has_project_role(request.user, kwargs["slug"], kwargs["project_id"], allowed_role_values):
+                return view_func(instance, request, *args, **kwargs)
 
             # Return permission denied if no conditions are met
             return Response(

@@ -123,6 +123,8 @@ class TestValidateNextPathPercentEncoded:
             "/workspace/search?q=a%26b",
             "/zesp%C3%B3%C5%82/projects/",
             "/workspace-invitations/?invitation_id=3fa85f64-5717-4562-b3fc-2c963f66afa6&slug=acme&token=t1",
+            "/project-invitations/?invitation_id=3fa85f64-5717-4562-b3fc-2c963f66afa6&slug=acme"
+            "&project_id=9b2f7c1e-0d3a-4f5b-8c6d-7e8f9a0b1c2d&token=t1",
         ],
     )
     def test_accepts_legitimate_paths_unchanged(self, safe_next_path):

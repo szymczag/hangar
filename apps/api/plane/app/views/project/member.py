@@ -7,6 +7,7 @@ import uuid
 
 from rest_framework.response import Response
 from rest_framework import status
+from django.db import transaction
 from django.db.models import Min
 
 # Module imports
@@ -21,6 +22,7 @@ from plane.app.serializers import (
 from plane.app.permissions import WorkspaceUserPermission
 
 from plane.db.models import Project, ProjectMember, ProjectUserProperty, WorkspaceMember
+from plane.authentication.services.invitations import withdraw_project_invitations
 from plane.bgtasks.project_add_user_email_task import project_add_user_email
 from plane.utils.host import base_host
 from plane.app.permissions.base import allow_permission, ROLE
@@ -351,7 +353,10 @@ class ProjectMemberViewSet(BaseViewSet):
         serializer = ProjectMemberSerializer(project_member, data=request.data, partial=True)
 
         if serializer.is_valid():
-            serializer.save()
+            with transaction.atomic():
+                if serializer.validated_data.get("is_active") is False:
+                    withdraw_project_invitations(project_member.member, project_id=project_id)
+                serializer.save()
             return Response(
                 _without_personal_fields(serializer.data, project_member, request.user), status=status.HTTP_200_OK
             )
@@ -386,8 +391,10 @@ class ProjectMemberViewSet(BaseViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        project_member.is_active = False
-        project_member.save()
+        with transaction.atomic():
+            withdraw_project_invitations(project_member.member, project_id=project_id)
+            project_member.is_active = False
+            project_member.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST])
@@ -414,8 +421,10 @@ class ProjectMemberViewSet(BaseViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         # Deactivate the user
-        project_member.is_active = False
-        project_member.save()
+        with transaction.atomic():
+            withdraw_project_invitations(project_member.member, project_id=project_id)
+            project_member.is_active = False
+            project_member.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

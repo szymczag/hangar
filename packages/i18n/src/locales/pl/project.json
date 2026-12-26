@@ -414,5 +414,31 @@
         }
       }
     }
+  },
+  "project_invitation": {
+    "title": "Otrzymano zaproszenie do projektu {project}",
+    "description": "Zaakceptowanie zaproszenia dodaje do tego projektu w przestrzeni {workspace}. Zaproszenie jest ważne do {date}.",
+    "accept": "Zaakceptuj",
+    "ignore": "Ignoruj",
+    "expired_title": "Zaproszenie do projektu {project} wygasło",
+    "expired_description": "Zaproszenie jest ważne siedem dni. Osoba, która je wysłała, może je wycofać i wysłać nowe.",
+    "wrong_account_title": "To zaproszenie jest dla innego konta",
+    "wrong_account_description": "Zalogowano jako {email}. Należy się wylogować, ponownie otworzyć link i zalogować się na adres, na który wysłano zaproszenie.",
+    "answered_title": "Na to zaproszenie już odpowiedziano",
+    "answered_description": "Jeśli dostęp do projektu jest nadal potrzebny, należy poprosić osobę zapraszającą o nowe zaproszenie.",
+    "accepted_title": "Zaproszenie do projektu {project} zostało już zaakceptowane",
+    "inactive_title": "Ten link z zaproszeniem nie jest już aktywny",
+    "inactive_description": "Zaproszenie wycofano lub link jest niepełny. Należy użyć linku z najnowszej wiadomości lub poprosić o nowe zaproszenie.",
+    "former_member_title": "Najpierw potrzebne jest zaproszenie do przestrzeni {workspace}",
+    "former_member_description": "To konto należało wcześniej do tej przestrzeni. Należy poprosić administratora przestrzeni o zaproszenie do niej, a potem ponownie otworzyć ten link.",
+    "not_allowed_title": "Tego zaproszenia nie można teraz przyjąć",
+    "not_allowed_description": "Osoba zapraszająca nie może dodawać osób do tego projektu. Należy poprosić o zaproszenie administratora projektu lub przestrzeni.",
+    "load_failed_title": "Nie udało się wczytać zaproszenia",
+    "load_failed_description": "Serwer nie odpowiedział. Zaproszenie się nie zmieniło.",
+    "try_again": "Spróbuj ponownie",
+    "go_home": "Przejdź do strony głównej",
+    "sign_in": "Zaloguj się, aby kontynuować",
+    "answer_failed": "Nie udało się zapisać odpowiedzi. Spróbuj ponownie.",
+    "sign_out_failed": "Nie udało się wylogować. Spróbuj ponownie."
   }
 }
