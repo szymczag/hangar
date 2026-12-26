@@ -263,17 +263,27 @@ class ProjectJoinEndpoint(BaseAPIView):
                     {"error": "`accepted` must be a boolean"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+            # Use the authenticated user directly — they've already been
+            # validated as the invite recipient above.
+            user = request.user
+
+            # Check if user is a part of workspace
+            workspace_member = WorkspaceMember.objects.filter(workspace__slug=slug, member=user).first()
+
+            # Fork (see FORK.md): a project invitation does not undo a removal
+            # from the workspace; only a workspace invitation does. Refused
+            # before the answer is recorded, so the invitation is not spent.
+            if accepted and workspace_member is not None and not workspace_member.is_active:
+                return Response(
+                    {"error": "You need an invitation to the workspace to join this project"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
             project_invite.accepted = accepted
             project_invite.responded_at = timezone.now()
             project_invite.save()
 
             if project_invite.accepted:
-                # Use the authenticated user directly — they've already been
-                # validated as the invite recipient above.
-                user = request.user
-
-                # Check if user is a part of workspace
-                workspace_member = WorkspaceMember.objects.filter(workspace__slug=slug, member=user).first()
                 # Add him to workspace
                 if workspace_member is None:
                     _ = WorkspaceMember.objects.create(
@@ -281,10 +291,6 @@ class ProjectJoinEndpoint(BaseAPIView):
                         member=user,
                         role=(15 if project_invite.role >= 15 else project_invite.role),
                     )
-                else:
-                    # Else make him active
-                    workspace_member.is_active = True
-                    workspace_member.save()
 
                 # Check if the user was already a member of the invited project
                 # then activate the user.  The lookup must be scoped to
