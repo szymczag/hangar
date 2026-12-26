@@ -1267,8 +1267,9 @@ Release 0.9.14-rc.1 adds no migration and no background task compared with
 `--version 0.9.14-rc.1` without stopping the workers and without changing the
 values; Helm does not select a release candidate otherwise. Before the upgrade,
 check that your PostgreSQL allows the API 80 connections while the old and the
-new Pod run side by side, and 40 afterwards; `0` turns the pool off. On the
-evaluation profile, set the value to `10` on nodes with more than 16 CPU cores.
+new Pod run side by side, and 40 afterwards; `0` turns the pool off. During the
+upgrade from 0.9.13 itself, the old Pod still opens a connection for every
+request, without a limit, so upgrade at a quiet time. On the evaluation profile, set the value to `10` on nodes with more than 16 CPU cores.
 See [API database connections](#api-database-connections). While the database is
 away, an API request now waits, usually 10 s and at most about 25 s, before it
 fails; it used to fail at once. An AI request waits 2 minutes for an answer

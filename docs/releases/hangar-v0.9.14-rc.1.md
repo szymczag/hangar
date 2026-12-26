@@ -39,9 +39,10 @@ to 1.7 s with one process, and took 0.6 s with two.
 
 **Workspace invitations can be sent again.** The members page now shows whether
 an invitation is pending, expired or declined, and when it expires. Whoever may
-manage an invitation can resend it, once a minute per invitation and up to 60
-times an hour per person. The new link is valid for seven days and the earlier
-one stops working. In addition:
+manage an invitation can resend it while it is pending or expired, once a minute
+per invitation and up to 60 times an hour per person. The new link is valid for
+seven days and the earlier one stops working. For a declined one, send a new
+invitation. In addition:
 
 - Inviting an address whose invitation expired or was declined now sends a new
   one. Before, Hangar reported success and sent nothing.
@@ -54,16 +55,18 @@ one stops working. In addition:
 Read these notes before you upgrade from `0.9.13`:
 
 1. **Compose and Swarm keep one API process.** The upgrade keeps your
-   `GUNICORN_WORKERS` in `plane.env`, `1` unless you changed it. Single requests get faster, but
-   most of the gain for people working at the same time needs a second process:
-   set `GUNICORN_WORKERS=2` and restart. In the test, the API used at most
-   192 MB before, 270 MB with one process now and 358 MB with two, so the second
-   takes about 90 MB. The all-in-one image moves to two by itself, unless you
-   mount your own `/app/plane.env`.
+   `GUNICORN_WORKERS` in `plane.env`, `1` unless you changed it. Single requests
+   get faster, but most of the gain for people working at the same time needs a
+   second process: set `GUNICORN_WORKERS=2` and restart. In the test, the API
+   used up to about 200 MB before, 270 MB with one process now and 358 MB with
+   two, so the second takes about 90 MB. The all-in-one image moves to two by
+   itself, unless you mount your own `/app/plane.env`.
 2. **Check the connection limit of your own PostgreSQL.** The API opens at most
    20 connections per process: 40 with two, and up to 80 during a Kubernetes
-   upgrade, when the old and the new Pod run side by side. A read replica gets
-   as many again. Leave room for the background workers, which do not use the
+   upgrade, when the old and the new Pod run side by side. During the upgrade
+   from `0.9.13` itself, the old Pod still opens a connection for every request,
+   without a limit, so upgrade at a quiet time. A read replica gets as many
+   again. Leave room for the background workers, which do not use the
    pool. On the Kubernetes evaluation profile, set `api.databasePoolSize` to
    `10` on nodes with more than 16 CPU cores.
 3. **The pool can be changed or switched off.** `API_DATABASE_POOL_SIZE` (chart:
@@ -103,9 +106,9 @@ not be drained before a rollback to `0.9.13`.
 
 One new setting: on Compose and Swarm the upgrade adds
 `API_DATABASE_POOL_SIZE=20` to `plane.env`, and the chart gains
-`api.databasePoolSize`. The other values, the
-Secrets and the installers' questions are those of `0.9.13`. Four new texts on
-the members page are translated into all languages.
+`api.databasePoolSize`. Apart from the new default of `GUNICORN_WORKERS`, the
+other values, the Secrets and the installers' questions are those of `0.9.13`.
+Four new texts on the members page are translated into all languages.
 
 Each release builds all seven Hangar images afresh with refreshed Alpine
 packages, so every image digest changes. Of the application code, `api` and
@@ -167,8 +170,9 @@ choosing it unless you name this release.
 
 **Tested before this candidate.** Preview images with the same application code,
 except for the in-app release notes, ran on Compose with one and two API
-processes, with the pool off, through database restarts and outages, and through
-a rollback. No regression was found. They also passed the Helm end-to-end test
+processes, with the pool off, and through database restarts and outages. They
+were compared with `0.9.13-rc.1`, which has the code of `0.9.13`, and rolled back
+to it once. No regression was found. They also passed the Helm end-to-end test
 on Kubernetes 1.36. Not tested: the upgrade with `setup.sh`, Swarm, the
 all-in-one image, HTTPS, an external PostgreSQL, a real read replica, failover
 to another database server, and a real Google calendar. The invitation changes
@@ -183,10 +187,13 @@ Known behaviour in this release:
   In the test, 3 did with one process, 21 before.
 - While RabbitMQ is down, opening or editing a work item answers with an error,
   as on `0.9.13`; the edit is stored.
-- While RabbitMQ is down, a new invitation is stored but its email is not sent.
-  Resend it once RabbitMQ is back.
+- While RabbitMQ is down, inviting or resending answers with an error. The
+  invitation is stored but no email is sent, and after a resend the earlier link
+  no longer works. Resend it once RabbitMQ is back.
 - On Kubernetes, a worker of the old release may skip the email of an invitation
   resent while `helm upgrade` runs. Resend it once the upgrade is done.
+- A tab left open across the upgrade may reload once when you open a page. The
+  click then has to be repeated.
 - The separate epics endpoint (`/epics/<id>/`) takes no lock, as before, so of
   two edits of one Epic at the same moment one can be lost.
 
@@ -222,9 +229,10 @@ Swarm run `HANGAR_RELEASE=v0.9.13 ./swarm.sh upgrade`; use the `v0.9.13`
 all-in-one image, which the `stable` tag still points to; on Kubernetes run
 `helm upgrade` with `--version 0.9.13`. The release check in this release's
 script never refuses an older release. A rollback changes no data. It removes
-`API_DATABASE_POOL_SIZE` from `plane.env` and keeps your `GUNICORN_WORKERS`. It
-brings back a new database connection for every request, without a limit, and
-the earlier invitation rules. If only the pool causes trouble, set
+`API_DATABASE_POOL_SIZE` from `plane.env` and keeps your `GUNICORN_WORKERS`. If
+you changed the pool size, set it again after the next upgrade. The rollback
+brings back a new database connection for every request, without a limit, and the
+earlier invitation rules. If only the pool causes trouble, set
 `API_DATABASE_POOL_SIZE=0` and restart instead.
 
 Rolling back further, to `0.9.12`, works as the

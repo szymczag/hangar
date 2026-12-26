@@ -66,7 +66,9 @@ Deployment gets it as `API_DATABASE_POOL_SIZE`. Upgrade from `0.9.13` with
 `helm upgrade` and `--version 0.9.14-rc.1` without stopping the workers and
 without changing the values. First check that your PostgreSQL allows the API 80
 connections, which it can reach during an upgrade, or lower the value; see
-[API database connections](#api-database-connections). The
+[API database connections](#api-database-connections). During the upgrade from
+`0.9.13` itself, the old Pod still opens a connection for every request, without
+a limit, so upgrade at a quiet time. The
 [release notes](../../docs/releases/hangar-v0.9.14-rc.1.md) list every change.
 Rolling back from `0.9.14-rc.1` to `0.9.13` needs no schema change, no queue
 drain and no change to the values: run `helm upgrade` with `--version 0.9.13`,
