@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.14-rc.1",
+  version: "0.9.14",
   highlights: [
     "Project invitations check the workspace membership.",
     "The API answers faster and limits its database connections.",

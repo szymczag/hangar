@@ -7,15 +7,13 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.9.13` (`appVersion: v0.9.13`). Release
-candidate `0.9.14-rc.1` is also published; Helm installs it only when you name
-its version. The release candidate `0.9.13-rc.1` is superseded by `0.9.13`,
-and so are the
-release candidates `0.9.12-rc.1`, `0.9.11-rc.1`, `0.9.10-rc.1`, `0.9.9-rc.1`, `0.9.8-rc.1`, `0.9.7-rc.1`, `0.9.6-rc.1`, `0.9.6-rc.2`, `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
+The latest stable chart is `0.9.14` (`appVersion: v0.9.14`). The release
+candidate `0.9.14-rc.1` is superseded by it, and so are the
+release candidates `0.9.13-rc.1`, `0.9.12-rc.1`, `0.9.11-rc.1`, `0.9.10-rc.1`, `0.9.9-rc.1`, `0.9.8-rc.1`, `0.9.7-rc.1`, `0.9.6-rc.1`, `0.9.6-rc.2`, `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
 `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
 `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
 `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do
-not install those, and upgrade an installation on any of them to `0.9.13`.
+not install those, and upgrade an installation on any of them to `0.9.14`.
 There is no chart `0.6.0-rc.1`: that publication stopped before the chart was
 pushed because its `live` image does not start, so do not deploy its images. The chart's evaluation profile is live-qualified on AMD64. The
 chart is qualified for evaluation only and is not yet supported for production. Release packaging stages these versions and immutable
@@ -45,7 +43,7 @@ Inspect the published chart without registry credentials:
 
 ```bash
 helm show chart oci://ghcr.io/szymczag/charts/hangar \
-  --version 0.9.13
+  --version 0.9.14
 ```
 
 Do not use `0.1.0-rc.1`, `0.1.0-rc.2`, `0.1.0-rc.20`, `0.1.0-rc.24`,
@@ -58,21 +56,23 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.13`, or name `0.9.14-rc.1` to test the release candidate. The
-candidate adds no migration and no background task, and its Secrets are those of
-`0.9.13`. One value is new: `api.databasePoolSize` (default `20`) limits the
-database connections that each API worker keeps open and reuses, and the API
-Deployment gets it as `API_DATABASE_POOL_SIZE`. Upgrade from `0.9.13` with
-`helm upgrade` and `--version 0.9.14-rc.1` without stopping the workers and
-without changing the values. First check that your PostgreSQL allows the API 80
+Use `0.9.14`. Compared with `0.9.13`, it adds no migration and no background
+task, and its Secrets are those of `0.9.13`. One value is new:
+`api.databasePoolSize` (default `20`) limits the database connections that each
+API worker keeps open and reuses, and the API Deployment gets it as
+`API_DATABASE_POOL_SIZE`. Upgrade from `0.9.13` or `0.9.14-rc.1` with `helm
+upgrade` and `--version 0.9.14` without stopping the workers and without changing
+the values. Compared with `0.9.14-rc.1`, only the release notes and the in-app
+release notes change. First check that your PostgreSQL allows the API 80
 connections, which it can reach during an upgrade, or lower the value; see
 [API database connections](#api-database-connections). During the upgrade from
 `0.9.13` itself, the old Pod still opens a connection for every request, without
 a limit, so upgrade at a quiet time. The
-[release notes](../../docs/releases/hangar-v0.9.14-rc.1.md) list every change.
-Rolling back from `0.9.14-rc.1` to `0.9.13` needs no schema change, no queue
-drain and no change to the values: run `helm upgrade` with `--version 0.9.13`,
-which ignores `api.databasePoolSize`.
+[release notes](../../docs/releases/hangar-v0.9.14.md) list every change.
+`0.9.13` is the previous stable release and the supported rollback target;
+rolling back from `0.9.14` to it needs no schema change, no queue drain and no
+change to the values: run `helm upgrade` with `--version 0.9.13`, which ignores
+`api.databasePoolSize`. `0.9.14-rc.1` is not a rollback target.
 
 `0.9.13` compared with `0.9.12` adds no migration and no background
 task, and its templates, schema and Secrets are those of `0.9.12`. One default
@@ -589,7 +589,7 @@ database needs the same settings; see
 
 ## API database connections
 
-From chart `0.9.14-rc.1`, `api.databasePoolSize` (default `20`, `0` for none)
+From chart `0.9.14`, `api.databasePoolSize` (default `20`, `0` for none)
 limits the database connections each of the `api.gunicornWorkers` keeps open and
 reuses. With the defaults the API uses up to 40, and up to 80 during an upgrade.
 See [API database connections](../../docs/kubernetes/README.md#api-database-connections).
