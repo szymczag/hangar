@@ -115,10 +115,13 @@ export const BASE_NOTIFICATION_CONTENT_MAP: TNotificationContentMap = {
     value: "the work item",
     showConnector: true,
   }),
-  description: ({ newValue }) => ({
-    value: stripAndTruncateHTML(newValue || "", 55),
-    showConnector: true,
-  }),
+  description: ({ newValue, verb }) => {
+    const value = stripAndTruncateHTML(newValue || "", 55);
+    // Fork (see FORK.md): a mention in a new work item
+    if (verb === "created")
+      return { action: `created the work item${value && " with the description"}`, value, showConnector: false };
+    return { value, showConnector: true };
+  },
   estimate_point: getEstimateContent,
   estimate_points: getEstimateContent,
   estimate_categories: getEstimateContent,
