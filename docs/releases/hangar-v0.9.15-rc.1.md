@@ -97,6 +97,10 @@ Read these notes before you upgrade from `0.9.14`:
      pages use, so check which ones your client reads; `expires_at` is new.
      Inviting an active member of the project, or the same address twice in one
      request, answers 400, and an address the sender may not invite 403.
+   - **A reserved address.** `project-invitations` can no longer be chosen as the
+     address of a workspace. If a workspace already has it, that address now opens
+     the invitation page instead of the workspace's home page, also after signing
+     in. The workspace's data and its other pages stay as they are.
 
    See [project invitations](../authorization-model.md#project-invitations).
 
@@ -110,8 +114,9 @@ Read these notes before you upgrade from `0.9.14`:
      boards mostly stayed level or got faster; the largest increase was 100 ms,
      in a workspace list.
    - In the internal API (`/api/`), a JSON array in a filter now means all its
-     values; before, only the last one counted. For `label_id`, `priority` and
-     dates, which take one value, an array of several now answers 400.
+     values; before, only the last one counted. Where a filter takes one value, an
+     array of several now answers 400, for example for `label_id`, `priority` and
+     dates; for `state_group` and `is_draft` it finds nothing.
 4. **Check `ANON_RATE_LIMIT` before you upgrade.** It limits the other API
    requests without a session, 30 a minute per address by default. Compose and
    Swarm did not pass it to the API before. If your `plane.env` contains it, the
@@ -149,9 +154,9 @@ translations.
 
 Each release builds all seven Hangar images afresh with refreshed Alpine
 packages, so every image digest changes. Of the application code, `api` and `web`
-change. `web`, `admin`, `space` and `live` are built with axios 1.22.0 instead of
-1.21.0. The `proxy` code does not change. The all-in-one image bundles all of
-them.
+change, and `admin` refuses the reserved workspace address of note 2. `web`,
+`admin`, `space` and `live` are built with axios 1.22.0 instead of 1.21.0. The
+`proxy` code does not change. The all-in-one image bundles all of them.
 
 Upgrade from `0.9.14`. This is a release candidate, so the installers do not
 pick it on their own, and the `0.9.14` script refuses a newer release than its
@@ -232,7 +237,7 @@ and the rollback with `setup.sh`, Swarm, a running all-in-one image, a running
 Kubernetes cluster and a real mail server. The stack test of this published
 candidate goes into the `0.9.15` notes.
 
-Known problems, none of them new in this release:
+Known problems, not new in this release except where it says so:
 
 - "Mark all as read" can also mark notifications that the active filter or tab
   does not show ([#755](https://github.com/szymczag/hangar/issues/755)).
@@ -248,8 +253,9 @@ Known problems, none of them new in this release:
 - Removing a mention from an epic is not recorded, so adding it again notifies
   nobody and the "mentions" filter keeps finding the epic
   ([#770](https://github.com/szymczag/hangar/issues/770)).
-- Assignees of a work item created through the public API are not notified, and
-  somebody assigned and mentioned in one request is told only about the mention
+- Assignees of a work item created through the public API are not notified.
+  Somebody assigned and mentioned in one request is told only about the mention;
+  this is new in this release for new work items, and was already so for edits
   ([#772](https://github.com/szymczag/hangar/issues/772)).
 
 Known behaviour in this release:
@@ -267,7 +273,8 @@ Known behaviour in this release:
   as on `0.9.14`; the edit is stored.
 - While RabbitMQ is down, inviting or resending answers with an error. The
   invitation is stored but no email is sent, and after a resend the earlier link
-  no longer works. Resend it once RabbitMQ is back.
+  no longer works. Once RabbitMQ is back, resend a workspace invitation; withdraw
+  a project invitation and invite the address again.
 - A tab left open across the upgrade may reload once when you open a page. The
   click then has to be repeated.
 - The separate epics endpoint (`/epics/<id>/`) takes no lock, as before, so of
@@ -311,7 +318,8 @@ A rollback changes no data. It removes `ANON_RATE_LIMIT` and
 `INSTANCE_RATE_LIMIT` from `plane.env`; if you changed them, set them again after
 the next upgrade. Links in project invitation emails stop working until the next
 upgrade. The rollback brings back the lost mentions, the repeated work items in
-filtered lists and the limit of 30 page loads a minute.
+filtered lists, the limit of 30 page loads a minute and the earlier rules for
+project invitations.
 
 Rolling back further, to `0.9.13`, works as the
 [`0.9.14` notes](hangar-v0.9.14.md#known-limitations-and-rollback) describe.

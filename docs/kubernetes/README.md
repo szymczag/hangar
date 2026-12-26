@@ -707,9 +707,9 @@ background task. Run `helm upgrade` with `--version 0.9.14`. Its chart refuses
 from your values file first and do not use `--reuse-values`, which carries them
 over. The images and the version change, and the API ConfigMap loses
 `ANON_RATE_LIMIT` and `INSTANCE_RATE_LIMIT`. A rollback changes no data; it
-brings back the lost mentions, the repeated work items in filtered lists and the
-limit of 30 page loads a minute, and links in project invitation emails stop
-working.
+brings back the lost mentions, the repeated work items in filtered lists, the
+limit of 30 page loads a minute and the earlier rules for project invitations, and
+links in project invitation emails stop working.
 Rolling back further, to `0.9.13`, needs no schema change, no worker stop, no queue
 drain and no change to the values, because `0.9.14` adds no migration
 and adds and changes no background task. Run `helm upgrade` with
@@ -1334,10 +1334,11 @@ through the public API with an HTML description. The link in a project invitatio
 email opens a page where the invited person joins the project; project invitations
 sent before the upgrade have to be sent again, and new rules say who may invite
 whom, see [project invitations](../authorization-model.md#project-invitations).
-Edits of work items with long descriptions send far less data through the message broker. Every image digest
-changes because every release rebuilds all its images. The `api` and `web` code
-changes, `admin`, `space` and `live` are built with a newer axios, and the `proxy`
-code is unchanged. The
+Edits of work items with long descriptions send far less data through the message
+broker. Every image digest changes because every release rebuilds all its images.
+The `api` and `web` code changes, and `admin` refuses one more reserved workspace
+address, `project-invitations`. `web`, `admin`, `space` and `live` are built with a
+newer axios, and the `proxy` code is unchanged. The
 [release notes](../releases/hangar-v0.9.15-rc.1.md) list every change. From a
 release older than 0.9.14, including 0.9.14-rc.1, read the 0.9.14 paragraph below
 first. Rolling back to 0.9.14 needs no schema change and no queue drain, but the
