@@ -26,6 +26,7 @@ class TestAuthenticationLogHygiene:
         adapter.logger.warning.assert_called_once_with("Email validation failed")
         assert submitted_email not in str(adapter.logger.mock_calls)
 
+    @pytest.mark.django_db
     def test_oauth_access_token_is_not_logged_when_user_request_fails(self):
         adapter = OauthAdapter(
             request=Mock(),

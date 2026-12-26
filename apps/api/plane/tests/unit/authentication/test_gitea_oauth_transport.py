@@ -53,6 +53,7 @@ def test_gitea_normalizes_origin_and_preserves_subpath(mocker):
 
 
 @override_settings(GITEA_ALLOWED_IPS=[], GITEA_ALLOWED_HOSTS=["trusted-gitea.internal"])
+@pytest.mark.django_db
 def test_gitea_sends_its_allowlist_and_caps_through_the_shared_transport(mocker):
     """Gitea no longer carries its own transport; it configures the shared one.
 
@@ -76,6 +77,7 @@ def test_gitea_sends_its_allowlist_and_caps_through_the_shared_transport(mocker)
 
 
 @override_settings(GITEA_ALLOWED_IPS=[], GITEA_ALLOWED_HOSTS=[])
+@pytest.mark.django_db
 def test_gitea_transport_failures_surface_as_provider_errors(mocker):
     mocker.patch(
         "plane.authentication.adapter.oauth.fetch_validated",
