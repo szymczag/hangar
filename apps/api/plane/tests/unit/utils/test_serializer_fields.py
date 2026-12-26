@@ -130,7 +130,7 @@ class TestOtherFieldsDoNotDecodeJSON:
 
 
 # Top-level modules of plane that start or configure a process instead of defining code.
-NOT_WALKED = {"settings", "asgi", "wsgi"}
+NOT_WALKED = {"settings", "asgi", "wsgi", "gunicorn_worker"}
 # Names under which a module can expose DRF's unbounded JSONField.
 DRF_FIELD_MODULES = {"rest_framework.serializers", "rest_framework.fields"}
 

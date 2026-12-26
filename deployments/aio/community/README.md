@@ -348,7 +348,7 @@ The container will validate required environment variables on startup and displa
 
 ### Environment variable precedence
 
-At startup the container writes the variables above into `/app/plane.env` and then exports every line of that file. Variables that the start script does not manage (for example `CERT_EMAIL`, `CERT_ACME_CA`, `CERT_ACME_DNS`, `DEBUG`, `GUNICORN_WORKERS`, `AUTHENTICATION_RATE_LIMIT`, `ACCOUNT_SIGNIN_RATE_LIMIT`, `ACCOUNT_MAGIC_RATE_LIMIT`, `ADMIN_SIGNIN_RATE_LIMIT`, `ACCOUNT_RESET_RATE_LIMIT`, `PASSWORD_RESET_RATE_LIMIT`, `SESSION_PASSWORD_RATE_LIMIT`, `MINIO_ENDPOINT_SSL`, `WEBHOOK_ALLOWED_IPS`, `WEBHOOK_ALLOWED_HOSTS`, `API_BASE_URL`) keep the value from `/app/plane.env`, even if you pass them with `-e`. To change them, mount your own copy of the file: `-v /path/to/plane.env:/app/plane.env`.
+At startup the container writes the variables above into `/app/plane.env` and then exports every line of that file. Variables that the start script does not manage (for example `CERT_EMAIL`, `CERT_ACME_CA`, `CERT_ACME_DNS`, `DEBUG`, `GUNICORN_WORKERS`, `API_DATABASE_POOL_SIZE`, `AUTHENTICATION_RATE_LIMIT`, `ACCOUNT_SIGNIN_RATE_LIMIT`, `ACCOUNT_MAGIC_RATE_LIMIT`, `ADMIN_SIGNIN_RATE_LIMIT`, `ACCOUNT_RESET_RATE_LIMIT`, `PASSWORD_RESET_RATE_LIMIT`, `SESSION_PASSWORD_RATE_LIMIT`, `MINIO_ENDPOINT_SSL`, `WEBHOOK_ALLOWED_IPS`, `WEBHOOK_ALLOWED_HOSTS`, `API_BASE_URL`) keep the value from `/app/plane.env`, even if you pass them with `-e`. To change them, mount your own copy of the file: `-v /path/to/plane.env:/app/plane.env`.
 
 ## Production Considerations
 
@@ -356,6 +356,7 @@ At startup the container writes the variables above into `/app/plane.env` and th
 - Configure proper backup strategies for data
 - Monitor resource usage and scale accordingly
 - Use external load balancer for high availability
+- The API runs `GUNICORN_WORKERS` (default `2`) processes that each keep up to `API_DATABASE_POOL_SIZE` (default `20`, `0` for no reuse) database connections open, so allow it 40 connections on your PostgreSQL, plus those of the workers
 - Regularly update to latest versions
 - Secure your environment variables and secrets
 

@@ -659,6 +659,45 @@ if os.environ.get("ENABLE_READ_REPLICA", "0") == "1":
     # Add middleware at the end for read replica routing
     MIDDLEWARE.append("plane.middleware.db_routing.ReadReplicaRoutingMiddleware")
 
+# Fork (see FORK.md): connections each API process may hold per database, 0 for
+# no pool. Only docker-entrypoint-api.sh sets it, for the server process alone:
+# Celery, beat, migrations and management commands connect without a pool.
+try:
+    DATABASE_POOL_SIZE = _bounded_integer_setting("DATABASE_POOL_SIZE", 0, 0, 500)
+except ImproperlyConfigured as error:
+    # Name the variable an operator sets; the entrypoint copies its value.
+    raise ImproperlyConfigured(f"API_{error}") from error
+if DATABASE_POOL_SIZE:
+    for database in DATABASES.values():
+        # Tests each connection before use, instead of Django's health check.
+        database["ENGINE"] = "plane.utils.pooled_postgresql"
+        database["CONN_HEALTH_CHECKS"] = False
+        # Django refuses persistent connections together with a pool.
+        database["CONN_MAX_AGE"] = 0
+        database["OPTIONS"] = {
+            # Notice within seconds that the database host, or a firewall in
+            # between, silently dropped a connection: when data stays
+            # unanswered, and with keepalives while waiting for a result.
+            "connect_timeout": 5,
+            "tcp_user_timeout": 5000,
+            "keepalives_idle": 10,
+            "keepalives_interval": 5,
+            **database.get("OPTIONS", {}),
+            "pool": {
+                "min_size": 1,
+                "max_size": DATABASE_POOL_SIZE,
+                "timeout": 10,
+                # The pool closes one idle connection in this many seconds.
+                "max_idle": 60,
+                # It waits 1, 2, 4... seconds between attempts to connect, and
+                # makes no other attempt meanwhile. Give up early, so that the
+                # next request after an outage tries again at once.
+                "reconnect_timeout": 5,
+            },
+        }
+    # Outermost, so that nothing queries after it.
+    MIDDLEWARE.insert(0, "plane.middleware.release_connection.ReleaseDatabaseConnectionMiddleware")
+
 
 # Redis Config
 REDIS_URL = os.environ.get("REDIS_URL")

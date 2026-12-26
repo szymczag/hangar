@@ -132,6 +132,8 @@ for render in "$production_render" "$evaluation_render" "$imports_render"; do
     [[ "$redis_url_consumers" -eq "$expected_redis_consumers" ]] || fail "API, Live, workers, and migrator must each receive REDIS_URL in $render"
     api_probe_host_headers="$(grep -Ec '^[[:space:]]+- name: Host$' "$render")"
     [[ "$api_probe_host_headers" -eq 3 ]] || fail "every API HTTP probe must send the configured public host in $render"
+    assert_present '^            - name: API_DATABASE_POOL_SIZE$' "$render" "the API must receive its database pool size"
+    [[ "$(grep -A1 -E '^[[:space:]]+- name: API_DATABASE_POOL_SIZE$' "$render" | grep -Ec 'value: "20"$')" -eq 1 ]] || fail "the database pool must default to 20 connections, for the API only, in $render"
     assert_present '^              deadline = time\.monotonic\(\) \+ 300$' "$render" "migrator must wait a bounded time for its database"
     assert_present '^              exec \./bin/docker-entrypoint-migrator\.sh$' "$render" "migrator entrypoint must run after its database wait"
 done
@@ -424,6 +426,7 @@ assert_invalid "preset mixed with a custom selector" \
     --set-string networkPolicy.ingressController.podSelector.matchLabels.app=envoy
 assert_invalid "multiple API replicas" --set api.replicas=2
 assert_invalid "zero API workers" --set api.gunicornWorkers=0
+assert_invalid "negative API database pool size" --set api.databasePoolSize=-1
 assert_invalid "invalid Todoist preview rate" --set-string todoistImports.previewUserRate=unlimited
 assert_invalid "zero Todoist active-user limit" --set todoistImports.maxActivePerUser=0
 assert_invalid "excessive Todoist import worker concurrency" --set todoistImports.worker.concurrency=33

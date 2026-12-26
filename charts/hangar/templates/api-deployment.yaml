@@ -46,6 +46,8 @@ spec:
             {{- include "hangar.apiSecretEnv" . | nindent 12 }}
             - name: GUNICORN_WORKERS
               value: {{ .Values.api.gunicornWorkers | quote }}
+            - name: API_DATABASE_POOL_SIZE
+              value: {{ .Values.api.databasePoolSize | quote }}
           ports:
             - name: http
               containerPort: 8000

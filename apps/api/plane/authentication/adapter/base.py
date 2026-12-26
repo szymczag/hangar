@@ -14,6 +14,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from plane.utils.constant_time import secret_equals
+from plane.utils.database_connections import release_database_connections
 from plane.utils.url_security import pinned_fetch_following_redirects
 
 # Django imports
@@ -231,6 +232,8 @@ class Adapter:
         filename = None
         try:
             headers = self.get_avatar_download_headers()
+            # Neither the download nor the upload below queries the database.
+            release_database_connections()
             # Download the avatar image over an SSRF-safe client: the avatar URL
             # comes from the OAuth provider's (attacker-influenceable) profile
             # data, so it must not be allowed to reach internal addresses. The

@@ -606,6 +606,12 @@ memory, latency, queue depth, and dependency capacity before changing replicas.
 PDBs protect only against voluntary disruptions. They do not provide application
 or dependency high availability.
 
+`api.gunicornWorkers` (1 to 16, default `2`) sets the worker processes of the API
+Pod, and `api.databasePoolSize` (0 to 500, default `20`) the most database
+connections each of them keeps open. Their product, doubled during an upgrade,
+must fit the database; `0` turns the pool off. See
+[API database connections](README.md#api-database-connections).
+
 ## Scheduling
 
 `podDefaults` supplies shared node selectors, tolerations, affinity, topology

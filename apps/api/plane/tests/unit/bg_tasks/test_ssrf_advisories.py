@@ -241,6 +241,7 @@ class TestFaviconRebinding:
 # to, internal addresses, returning None (no fetch stored as an asset).
 # ---------------------------------------------------------------------------
 @pytest.mark.unit
+@pytest.mark.django_db
 class TestOAuthAvatarSSRF:
     def _adapter(self):
         return Adapter(request=MagicMock(), provider="gitea")

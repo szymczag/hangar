@@ -420,6 +420,68 @@ drops the option and JIT stays on.
 
 To check, connect as that role and run `SHOW jit;`, which must return `off`.
 
+## API database connections
+
+In charts after `0.9.13`, each API worker process keeps database connections
+open and reuses them. Before, every request opened its own and closed it again,
+without a limit on how many were open at once. `api.databasePoolSize` (default
+`20`) is the most connections one worker opens to one database. The chart renders
+it as `API_DATABASE_POOL_SIZE` for the API only. The workers, the scheduler and
+the migrator still connect without a pool.
+
+```text
+API connections = api.gunicornWorkers x api.databasePoolSize
+```
+
+That is 40 with the default two workers, and up to 80 while `helm upgrade`
+replaces the API Pod, because the old and the new Pod run side by side. The
+connections are opened as requests need them. While some of them stay unused, a
+worker closes one a minute, down to one.
+
+- **Evaluation profile.** The bundled PostgreSQL accepts 100 connections, 3 of
+  them reserved for administrators. The default Celery worker opens up to one
+  connection per CPU core of its node, so on a node with more than 16 cores set
+  `api.databasePoolSize` to `10`.
+- **Production profile.** Compare the sum with the `max_connections` of your
+  database and with the connection limit of the role, and leave room for the
+  workers, the scheduler and administrators.
+- **PgBouncer.** The pool works in front of it, in transaction mode too. Its
+  `max_client_conn` has to allow the connections above.
+- **Too few connections.** A request that gets no connection for 10 seconds
+  fails with a `500`, and the API log names `PoolTimeout`. Raise the value, or
+  find out what holds the connections, for example a slow storage or sign-in
+  provider. Saving a trainer's calendar selection or disconnecting Google holds
+  one connection while Google answers, up to 10 seconds per call. The default
+  leaves room for that; with a pool of only a few connections, some people doing
+  it at once can hold up other requests. Completing an upload also holds a
+  connection while the object storage checks and copies the file. When the storage
+  does not answer, each call to it ends after about a minute.
+- **Database restart or failover.** Requests that are using a connection at that
+  moment fail. The first later request that finds a closed connection makes its
+  worker replace all idle ones, so the requests after it do not fail. While the
+  database is away, a request usually fails after 10 seconds. The longest wait is
+  about 25 seconds: 10 for a connection, 5 for its test and 10 for a new one. A
+  request that started before the database came back can still fail that way;
+  later ones succeed. The API needs no restart.
+- **Failover that leaves the old primary running read-only.** The connection test
+  succeeds there, so the API does not notice, and changes fail on the
+  connections it already has. It replaces a connection after about an hour.
+  Restart the API to move it to the new primary at once.
+- **Silently dropped connections.** When the database host disappears or a
+  firewall forgets a connection, the API notices after 5 seconds without an
+  answer from the network, or after about 20 seconds while it waits for a query.
+  To change this, set `connect_timeout` (seconds), `tcp_user_timeout`
+  (milliseconds), `keepalives_idle` or `keepalives_interval` (seconds) in
+  `DATABASE_URL`, for example `?tcp_user_timeout=15000`.
+
+`--set api.databasePoolSize=0` returns to a new connection for every request.
+
+The API also loads the application once and starts its workers from it, and
+replaces a worker after 10,000 to 12,000 requests instead of 1,200 to 2,200. A
+worker about to be replaced asks its clients to close their connections and
+answers them for another 2.5 seconds, so stopping an API Pod takes that much
+longer.
+
 ## Background tasks across an upgrade
 
 When a release's API enqueues a background task that the previous release's

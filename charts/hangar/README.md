@@ -569,6 +569,13 @@ database needs the same settings; see
 [Database error logging](../../docs/kubernetes/README.md#database-error-logging) and
 [PostgreSQL JIT compilation](../../docs/kubernetes/README.md#postgresql-jit-compilation).
 
+## API database connections
+
+In charts after `0.9.13`, `api.databasePoolSize` (default `20`, `0` for none)
+limits the database connections each of the `api.gunicornWorkers` keeps open and
+reuses. With the defaults the API uses up to 40, and up to 80 during an upgrade.
+See [API database connections](../../docs/kubernetes/README.md#api-database-connections).
+
 ## Prerequisites
 
 - Kubernetes 1.30 through 1.36, including 1.36.2;

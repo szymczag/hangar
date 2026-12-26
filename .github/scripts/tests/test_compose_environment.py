@@ -127,7 +127,7 @@ class ComposeEnvironmentTests(unittest.TestCase):
             for line in self.variables.splitlines()
             if "=" in line and not line.startswith("#")
         )
-        for name in ("GUNICORN_WORKERS", "AUTHENTICATION_RATE_LIMIT"):
+        for name in ("GUNICORN_WORKERS", "API_DATABASE_POOL_SIZE", "AUTHENTICATION_RATE_LIMIT"):
             with self.subTest(name=name):
                 self.assertIn(name, variables)
                 forwarded = re.search(rf"^  {name}: (.+)$", self.compose, re.MULTILINE)

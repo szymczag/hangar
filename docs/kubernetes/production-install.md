@@ -77,6 +77,11 @@ work items or more load slower. Do not pass the option in `DATABASE_URL` behind
 PgBouncer, which then refuses every connection. See
 [PostgreSQL JIT compilation](README.md#postgresql-jit-compilation).
 
+Allow the API up to 80 database connections, which it can reach during an
+upgrade with the default values, and more for the workers and the scheduler, or
+lower `api.databasePoolSize`. See
+[API database connections](README.md#api-database-connections).
+
 Do not use provider administrator credentials. Restrict every identity to the
 single database, cache scope, virtual host, or bucket required by Hangar.
 

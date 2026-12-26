@@ -322,3 +322,16 @@ class TestS3StorageObjectMetadata:
 
         assert S3Storage().get_object_metadata("ws/missing.png") is None
         assert mock_log.called is logged
+
+    @pytest.mark.parametrize("use_minio", ["0", "1"])
+    def test_only_a_request_gives_up_early_on_a_storage_that_does_not_answer(self, use_minio):
+        """A request may hold a database connection meanwhile; a task that gives up can lose an image."""
+        env = {"USE_MINIO": use_minio, "AWS_REGION": "eu-central-1", "AWS_S3_ENDPOINT_URL": "http://storage.invalid"}
+        with patch.dict(os.environ, env, clear=True):
+            in_request = S3Storage(request=Mock()).s3_client.meta.config
+            in_task = S3Storage().s3_client.meta.config
+
+        assert (in_request.connect_timeout, in_request.read_timeout) == (5, 30)
+        assert in_request.retries["total_max_attempts"] == 2
+        assert (in_task.connect_timeout, in_task.read_timeout) == (60, 60)
+        assert "total_max_attempts" not in (in_task.retries or {})

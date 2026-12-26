@@ -453,7 +453,8 @@
           "type": "object",
           "properties": {
             "replicas": { "type": "integer", "const": 1 },
-            "gunicornWorkers": { "type": "integer", "minimum": 1, "maximum": 16 }
+            "gunicornWorkers": { "type": "integer", "minimum": 1, "maximum": 16 },
+            "databasePoolSize": { "type": "integer", "minimum": 0, "maximum": 500 }
           },
           "required": ["gunicornWorkers"]
         }

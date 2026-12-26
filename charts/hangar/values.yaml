@@ -338,6 +338,10 @@ api:
     pullPolicy: IfNotPresent
     pullSecrets: []
   gunicornWorkers: 2
+  # Most database connections each worker keeps open and reuses; 0 opens a new
+  # one for every request. See docs/kubernetes/README.md, "API database
+  # connections", before raising it.
+  databasePoolSize: 20
   resources:
     requests:
       cpu: 250m

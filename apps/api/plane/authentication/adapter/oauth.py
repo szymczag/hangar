@@ -16,6 +16,7 @@ from plane.authentication.adapter.error import (
 # Module imports
 from plane.authentication.utils.outbound import TLSPolicy, fetch_validated
 from plane.db.models import Account
+from plane.utils.database_connections import release_database_connections
 from .base import Adapter
 
 
@@ -96,6 +97,7 @@ class OauthAdapter(Adapter):
     def fetch(self, method, url, *, data=None, headers=None):
         """Perform one validated request against a provider endpoint."""
         allowed_ips, allowed_hosts = self.outbound_allowlist()
+        release_database_connections()
         return fetch_validated(
             method,
             url,

@@ -18,6 +18,7 @@ from plane.app.permissions import ROLE, allow_permission
 from plane.app.serializers import ProjectLiteSerializer, WorkspaceLiteSerializer
 from plane.db.models import Project, Workspace
 from plane.license.utils.instance_value import get_configuration_value
+from plane.utils.database_connections import release_database_connections
 from plane.utils.exception_logger import log_exception
 
 from ..base import BaseAPIView
@@ -134,7 +135,9 @@ def get_llm_response(task, prompt, api_key: str, model: str, provider: str) -> T
         if provider.lower() == "gemini":
             model = f"gemini/{model}"
 
-        client = OpenAI(api_key=api_key)
+        # An answer can take a minute. No query runs until it is here.
+        release_database_connections()
+        client = OpenAI(api_key=api_key, timeout=120, max_retries=1)
         chat_completion = client.chat.completions.create(
             model=model, messages=[{"role": "user", "content": final_text}]
         )
