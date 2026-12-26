@@ -552,3 +552,50 @@ def test_an_edit_during_a_write_is_written_afterwards(owed_row, google):
 def test_a_row_without_a_token_is_written(owed_row, google):
     assert sync_workshop_calendar_events([str(owed_row.id)]) == 1
     assert google.insert_event.call_count == 1
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_an_event_whose_worker_died_before_saving_is_withdrawn(owed_row, google):
+    """Google has the invitation although no write was ever recorded as done."""
+
+    class WorkerKilled(BaseException):
+        pass
+
+    google.insert_event.side_effect = WorkerKilled
+    with pytest.raises(WorkerKilled):
+        sync_workshop_calendar_events([str(owed_row.id)])
+
+    assert mark_sessions_absent([owed_row.source_session_id]) == [owed_row.id]
+    assert sync_workshop_calendar_events([str(owed_row.id)]) == 1
+    assert google.delete_event.call_count == 1
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_a_row_blocked_before_google_was_asked_needs_no_withdrawal(owed_row, google):
+    """Queued for a withdrawal it can never make, it would be claimed every minute for good."""
+    WorkshopSessionCalendarEvent.objects.update(credential=None)
+    sync_workshop_calendar_events([str(owed_row.id)])
+
+    assert mark_sessions_absent([owed_row.source_session_id]) == []
+    assert claim_rows(datetime.now(timezone.utc)) == []
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_an_edit_during_a_failing_call_does_not_inherit_the_backoff(owed_row, google):
+    WorkshopSessionCalendarEvent.objects.update(attempts=9)
+
+    def insert(*args):
+        WorkshopSessionCalendarEvent.objects.update(
+            revision=owed_row.revision + 1, attempts=0, available_at=datetime.now(timezone.utc)
+        )
+        raise GoogleCalendarError("rate_limited")
+
+    google.insert_event.side_effect = insert
+    sync_workshop_calendar_events([str(owed_row.id)])
+
+    owed_row.refresh_from_db()
+    assert owed_row.attempts == 0
+    assert len(claim_rows(datetime.now(timezone.utc))) == 1

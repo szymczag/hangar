@@ -550,7 +550,8 @@ queues `external` and `bulk`, which `external-worker` reads. If you keep a
 Compose file of your own, add both or neither:
 
 - With neither, `worker` does everything, as before. A new image alone changes
-  nothing.
+  nothing. If the two queues never existed, a check that `worker` runs every five
+  minutes leaves two harmless `not_found` lines in the RabbitMQ log.
 - With the setting but without a running `external-worker` (removed, stopped, or
   `EXTERNAL_WORKER_REPLICAS=0`), webhooks and exports wait. Every five minutes
   the log of `worker` then says how many wait and that no worker reads their

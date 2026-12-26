@@ -574,7 +574,10 @@ idle and up to one database connection while it runs a task.
 - **If no Pod reads the queue**, for example after `kubectl scale --replicas 0`,
   webhooks and exports wait. Every five minutes the log of `worker` then says how
   many wait and that no worker reads their queue. After six hours RabbitMQ
-  moves each waiting task to `worker`, so none is lost.
+  moves each waiting task to `worker`, so none is lost. With
+  `externalWorker.enabled: false` from the start the queues do not exist, and this
+  check then leaves two harmless `not_found` lines in the RabbitMQ log every five
+  minutes.
 - **Network policies of your own.** The chart's egress policy covers the new
   Pods. If you added a policy, an egress gateway rule or a firewall rule for
   `app.kubernetes.io/component: worker`, for example to reach a webhook
