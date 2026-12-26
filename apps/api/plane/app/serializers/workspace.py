@@ -169,6 +169,8 @@ class WorkSpaceMemberInvitePublicSerializer(BaseSerializer):
     Intentionally excludes ``token`` and ``invite_link`` so that an
     unauthenticated caller cannot retrieve the acceptance token and use it to
     hijack an invitation (GHSA-86mg-259g-pwgg / GHSA-gf48-p6jp-cwc4).
+    ``message`` stays out for the same reason: it is the text of the invitation
+    email, link included.
     """
 
     workspace = WorkspaceLiteSerializer(read_only=True)
@@ -180,7 +182,6 @@ class WorkSpaceMemberInvitePublicSerializer(BaseSerializer):
             "email",
             "workspace",
             "role",
-            "message",
             "accepted",
             "responded_at",
             "created_at",
