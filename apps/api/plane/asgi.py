@@ -6,6 +6,7 @@ import os
 
 from channels.routing import ProtocolTypeRouter
 from django.core.asgi import get_asgi_application
+from django.urls import get_resolver
 
 django_asgi_app = get_asgi_application()
 
@@ -16,3 +17,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "plane.settings.production")
 
 
 application = ProtocolTypeRouter({"http": get_asgi_application()})
+
+# Load the URL configuration, and with it every view, before the worker takes
+# requests. Otherwise the first requests of each new worker wait for it.
+get_resolver().url_patterns

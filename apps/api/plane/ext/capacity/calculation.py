@@ -32,6 +32,7 @@ from plane.ext.capacity.cache import (
 from plane.ext.capacity.google import GoogleCalendarClient, GoogleCalendarError
 from plane.ext.models import TrainerProfile, WorkshopPlanHold, WorkshopSchedule, WorkshopSession
 from plane.license.utils.instance_value import get_configuration_value
+from plane.utils.database_connections import release_database_connections
 
 DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 GOOGLE_CACHE_WINDOW_MINUTES = 15
@@ -348,6 +349,9 @@ def calculate_workspace_capacity(*, workspace, viewer, start, end, trainer_ids=N
     workshop_map = _workshops(workspace.id, [trainer.user_id for trainer in trainers], start, end)
     workload_map = session_workload(workspace.id, [trainer.user_id for trainer in trainers], start, end)
     hold_map = _holds(workspace.id, [trainer.user_id for trainer in trainers], start, end)
+    # Every thread below needs a connection of its own. A request that kept its
+    # own while it waits for them could deadlock a connection pool.
+    release_database_connections()
     with ThreadPoolExecutor(max_workers=min(8, max(1, len(trainers)))) as executor:
         google_results = {
             trainer.id: result

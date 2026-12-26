@@ -14,6 +14,7 @@ from django.utils import timezone
 from plane.authentication.utils.outbound import TLSPolicy, fetch_validated
 from plane.ext.capacity.crypto import decrypt_value
 from plane.ext.models import GoogleCalendarCredential
+from plane.utils.database_connections import release_database_connections
 
 logger = logging.getLogger(__name__)
 # Every listing below already caps the items it will accept. That bounds the
@@ -35,6 +36,9 @@ class GoogleCalendarError(RuntimeError):
 
 
 def _request(method, url, *, origin, data=None, json_body=None, headers=None, max_bytes=1024 * 1024):
+    # Google may take ten seconds to answer. Do not keep a database connection
+    # from other requests meanwhile.
+    release_database_connections()
     return fetch_validated(
         method,
         url,
