@@ -64,12 +64,14 @@ app.conf.broker_transport_options = {
 
 # Fork (FORK.md row 321): tasks that wait for other people's servers ("external")
 # or run for minutes ("bulk") have a worker of their own, so that activity,
-# notifications and sign-in codes never wait for them. That worker reads both
-# queues in turn, so an export does not wait behind every webhook. After six hours
-# without a worker the broker itself moves a message to the default queue: this
+# notifications and sign-in codes do not wait for them. That worker reads both
+# queues in turn, so an export does not wait behind every webhook. The broker
+# itself moves a message that waited for six hours to the default queue: this
 # works without this code, so nothing is lost after a rollback or without that
-# worker. The broker refuses a queue declared again with other arguments, so do
-# not change them; use another queue name instead.
+# worker. It also happens while the worker runs but is more than six hours behind;
+# the default worker then does slow tasks again and what it runs can wait. The
+# broker refuses a queue declared again with other arguments, so do not change
+# them; use another queue name instead.
 SLOW_QUEUES = tuple(
     Queue(
         name,
@@ -87,12 +89,14 @@ SLOW_TASKS = {
     "plane.bgtasks.file_asset_task.download_oauth_avatar": "external",
     "plane.ext.tasks.sweep_training_calendar": "external",
     "plane.ext.tasks.sync_workshop_calendar_events": "external",
-    # Exports, copies and nightly deletes
+    # Exports, copies and scheduled deletes
     "plane.bgtasks.export_task.issue_export_task": "bulk",
     "plane.bgtasks.analytic_plot_export.analytic_export_task": "bulk",
     "plane.ext.tasks.copy_project_work_items": "bulk",
     "plane.bgtasks.deletion_task.hard_delete": "bulk",
     "plane.bgtasks.file_asset_task.delete_unbound_images": "bulk",
+    "plane.bgtasks.file_asset_task.delete_unuploaded_file_asset": "bulk",
+    "plane.bgtasks.exporter_expired_task.delete_old_s3_link": "bulk",
     "plane.bgtasks.cleanup_task.*": "bulk",
 }
 app.conf.task_queues = (Queue("celery", Exchange("celery"), routing_key="celery"), *SLOW_QUEUES)
@@ -239,11 +243,6 @@ app.conf.beat_schedule = {
         "schedule": 30.0,
     },
 }
-if settings.EXTERNAL_QUEUE_ENABLED:
-    app.conf.beat_schedule["check-external-queue"] = {
-        "task": "plane.bgtasks.external_queue_task.check_external_queue",
-        "schedule": crontab(minute="*/5"),
-    }
 
 
 # Setup logging

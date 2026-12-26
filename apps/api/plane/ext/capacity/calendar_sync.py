@@ -365,12 +365,32 @@ def claim_rows(now, *, limit=None, lease_seconds=None):
             .order_by("available_at", "id")[:limit]
         )
         for row in rows:
-            row.lease_token = uuid4()
+            # Kept when the lease ran out: the message that carries this token may
+            # still wait in the queue, and must find that the row is its own.
+            row.lease_token = row.lease_token or uuid4()
             row.lease_expires_at = expires_at
             claimed.append((row.id, row.lease_token))
         if rows:
             WorkshopSessionCalendarEvent.objects.bulk_update(rows, ["lease_token", "lease_expires_at", "updated_at"])
     return claimed
+
+
+def start_row(row_id, lease_token=None):
+    """Take over the row for one write and return the new token, or None.
+
+    Changing the token makes every other message for the row a no-op: those the
+    dispatcher sent again while the first one waited, and one read by a second
+    process at the same time. A caller without a token gets a row nobody holds.
+    """
+    now = timezone.now()
+    rows = WorkshopSessionCalendarEvent.objects.filter(id=row_id).exclude(synced_revision=F("revision"))
+    if lease_token:
+        rows = rows.filter(lease_token=lease_token)
+    else:
+        rows = rows.filter(Q(lease_expires_at__isnull=True) | Q(lease_expires_at__lt=now))
+    token = uuid4()
+    expires_at = now + timedelta(seconds=settings.GOOGLE_CALENDAR_WRITE_LEASE_SECONDS)
+    return token if rows.update(lease_token=token, lease_expires_at=expires_at) else None
 
 
 def release_row(row_id, lease_token):
@@ -479,7 +499,19 @@ def sync_row(client, row, *, now=None):
     row.state = WorkshopSessionCalendarEvent.State.SYNCED
     row.attempts = 0
     row.last_error_code = ""
-    row.save()
+    # Not the whole row: an edit made while Google answered must stay owed.
+    row.save(
+        update_fields=[
+            "google_ical_uid",
+            "synced_revision",
+            "synced_at",
+            "state",
+            "attempts",
+            "last_error_code",
+            "last_attempt_at",
+            "updated_at",
+        ]
+    )
     return {"result": "synced"}
 
 

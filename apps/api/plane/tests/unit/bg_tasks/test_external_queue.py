@@ -14,8 +14,10 @@ from amqp.protocol import queue_declare_ok_t
 from celery.app.routes import MapRoute
 from django.conf import settings
 
-from plane.bgtasks.external_queue_task import check_external_queue
 from plane.celery import SLOW_QUEUES, SLOW_TASKS, app, task_routes
+from plane.ext.models import ProjectCopyJob
+from plane.ext.tasks import reclaim_stalled_project_copies
+from plane.utils.external_queue import check_external_queue
 
 MOVED = {
     "external": {
@@ -31,6 +33,8 @@ MOVED = {
         "plane.ext.tasks.copy_project_work_items",
         "plane.bgtasks.deletion_task.hard_delete",
         "plane.bgtasks.file_asset_task.delete_unbound_images",
+        "plane.bgtasks.file_asset_task.delete_unuploaded_file_asset",
+        "plane.bgtasks.exporter_expired_task.delete_old_s3_link",
         "plane.bgtasks.cleanup_task.delete_api_logs",
         "plane.bgtasks.cleanup_task.delete_email_notification_logs",
         "plane.bgtasks.cleanup_task.delete_page_versions",
@@ -58,7 +62,6 @@ class TestRoutes:
             "plane.ext.tasks.run_todoist_import": {"queue": "imports"},
         }
         assert app.conf.task_routes == task_routes(False)
-        assert "check-external-queue" not in app.conf.beat_schedule
 
     @pytest.mark.parametrize("queue", ["email", "imports"])
     def test_the_other_queues_keep_their_tasks(self, queue):
@@ -123,3 +126,17 @@ class TestCheck:
 
     def test_a_queue_nobody_declared_yet_is_silent(self, caplog):
         assert self.run(caplog, side_effect=NotFound()) == ""
+
+    def test_a_task_that_older_releases_know_runs_it(self):
+        """Beat keeps its entries in the database, so an entry for a new task would outlive a rollback."""
+        with (
+            mock.patch.object(ProjectCopyJob, "objects") as jobs,
+            mock.patch("plane.ext.tasks.check_external_queue") as check,
+        ):
+            jobs.filter.return_value.values_list.return_value = []
+            assert reclaim_stalled_project_copies() == 0
+        check.assert_called_once_with()
+        assert "plane.ext.tasks.reclaim_stalled_project_copies" in {
+            entry["task"] for entry in app.conf.beat_schedule.values()
+        }
+        assert not [name for name in app.tasks if "check_external_queue" in name]

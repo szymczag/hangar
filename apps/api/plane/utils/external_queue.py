@@ -5,14 +5,17 @@
 import logging
 
 from amqp.exceptions import NotFound
-from celery import current_app, shared_task
+from celery import current_app
 
 logger = logging.getLogger("plane.worker")
 
 
-@shared_task
 def check_external_queue() -> None:
-    """Say so when slow tasks wait and no worker reads their queue."""
+    """Say so when slow tasks wait and no worker reads their queue.
+
+    Not a task of its own: beat keeps its entries in the database, so after a
+    rollback it would go on sending a task that the older worker does not know.
+    """
     for queue in ("external", "bulk"):
         with current_app.connection_for_read() as connection:
             try:

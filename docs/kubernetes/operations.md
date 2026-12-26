@@ -95,12 +95,12 @@ For such a release, stop the queue consumers of the current release before step
 5, [Upgrade atomically](#5-upgrade-atomically):
 
 ```bash
-kubectl --namespace "$NAMESPACE" scale deployment \ --selector
-"app.kubernetes.io/instance=$RELEASE_NAME,app.kubernetes.io/component in
-(worker,external-worker,mail-worker,import-worker)" \ --replicas 0 kubectl
---namespace "$NAMESPACE" wait pod \ --selector
-"app.kubernetes.io/instance=$RELEASE_NAME,app.kubernetes.io/component in
-(worker,external-worker,mail-worker,import-worker)" \ --for delete --timeout 5m
+kubectl --namespace "$NAMESPACE" scale deployment \
+  --selector "app.kubernetes.io/instance=$RELEASE_NAME,app.kubernetes.io/component in (worker,external-worker,mail-worker,import-worker)" \
+  --replicas 0
+kubectl --namespace "$NAMESPACE" wait pod \
+  --selector "app.kubernetes.io/instance=$RELEASE_NAME,app.kubernetes.io/component in (worker,external-worker,mail-worker,import-worker)" \
+  --for delete --timeout 5m
 ```
 
 If the workers have already stopped, `kubectl wait` reports that no resources

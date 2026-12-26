@@ -36,6 +36,7 @@ from plane.ext.models import ImportDispatch, ImportJob
 from plane.ext.utils.import_storage import delete_import_source
 from plane.ext.utils.importers.todoist_csv import TodoistImportParseError
 from plane.utils.db_error_redaction import loggable_error
+from plane.utils.external_queue import check_external_queue
 
 
 logger = logging.getLogger(__name__)
@@ -386,6 +387,9 @@ def reclaim_stalled_project_copies() -> int:
     for job_id in list(stalled):
         copy_project_work_items.apply_async(args=[str(job_id)])
         dispatched += 1
+
+    # Copies wait in one of the queues this looks at.
+    check_external_queue()
     return dispatched
 
 
@@ -430,7 +434,7 @@ def sweep_training_calendar(self, rule_id: str, lease_token: str, full: bool = F
 
     from plane.ext.capacity.calculation import _google_client
     from plane.ext.capacity.google import GoogleCalendarError
-    from plane.ext.capacity.training_sync import release_sweep, sweep_rule
+    from plane.ext.capacity.training_sync import release_sweep, start_sweep, sweep_rule
     from plane.ext.models import GoogleTrainingRule
 
     rule = GoogleTrainingRule.objects.filter(pk=rule_id).first()
@@ -443,6 +447,10 @@ def sweep_training_calendar(self, rule_id: str, lease_token: str, full: bool = F
     except GoogleCalendarError:
         logger.warning("Training sweep skipped: Google is not configured")
         release_sweep(rule_id, lease_token)
+        return
+    lease_token = start_sweep(rule_id, lease_token)
+    if lease_token is None:
+        # Another message for the same calendar was first.
         return
     try:
         result = sweep_rule(client, rule, full=full)
@@ -490,7 +498,7 @@ def sync_workshop_calendar_events(self, row_ids: list[str], lease_token: str | N
     row nobody holds is a row the next dispatcher can pick up.
     """
     from plane.ext.capacity.calculation import _google_client
-    from plane.ext.capacity.calendar_sync import release_row, sync_row, writeback_enabled
+    from plane.ext.capacity.calendar_sync import release_row, start_row, sync_row, writeback_enabled
     from plane.ext.capacity.google import GoogleCalendarError
     from plane.ext.models import WorkshopSessionCalendarEvent
 
@@ -509,6 +517,10 @@ def sync_workshop_calendar_events(self, row_ids: list[str], lease_token: str | N
 
     synced = 0
     for row_id in row_ids:
+        held = start_row(row_id, lease_token)
+        if held is None:
+            # Written already, or another worker holds it.
+            continue
         row = (
             WorkshopSessionCalendarEvent.objects.select_related("rule", "credential", "trainer")
             .filter(pk=row_id)
@@ -519,8 +531,7 @@ def sync_workshop_calendar_events(self, row_ids: list[str], lease_token: str | N
         try:
             outcome = sync_row(client, row)
         finally:
-            if lease_token:
-                release_row(row_id, lease_token)
+            release_row(row_id, held)
         if outcome.get("result") == "synced":
             synced += 1
         else:

@@ -10,7 +10,7 @@ coordinator go back to entering trainings by hand.
 """
 
 from datetime import datetime, timedelta, timezone
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from cryptography.fernet import Fernet
@@ -35,6 +35,7 @@ from plane.ext.models import (
     WorkshopSessionCalendarEvent,
 )
 from plane.ext.capacity.crypto import encrypt_value
+from plane.ext.tasks import dispatch_pending_calendar_syncs, sync_workshop_calendar_events
 
 NOW = datetime(2026, 10, 15, 9, 0, tzinfo=timezone.utc)
 STARTS = datetime(2026, 11, 3, 9, 0, tzinfo=timezone.utc)
@@ -473,3 +474,81 @@ def test_nothing_is_reported_while_write_back_is_off(settings, workspace, create
     settings.GOOGLE_CALENDAR_WRITEBACK_ENABLED = False
 
     assert WorkshopScheduleEndpoint._calendar_sync(["00000000-0000-0000-0000-000000000000"]) == {}
+
+
+@pytest.fixture
+def owed_row(writeback, workspace, create_user):
+    _connected_trainer(workspace, create_user)
+    _rule(workspace, _credential(create_user, "writer-subject", "coordinator@example.test"))
+    reconcile_session(_session(workspace, create_user, trainers=[create_user]), actor=create_user)
+    return WorkshopSessionCalendarEvent.objects.get()
+
+
+@pytest.fixture
+def google():
+    client = MagicMock()
+    client.insert_event.return_value = {"iCalUID": "uid"}
+    with patch("plane.ext.capacity.calculation._google_client", return_value=client):
+        yield client
+
+
+def _wait_in_the_queue(minutes):
+    """The messages the dispatcher sends while no worker reads them."""
+    start = datetime.now(timezone.utc)
+    with patch.object(sync_workshop_calendar_events, "apply_async") as send:
+        for minute in range(minutes):
+            with patch("plane.ext.tasks.timezone.now", return_value=start + timedelta(minutes=minute)):
+                dispatch_pending_calendar_syncs()
+    return [call.kwargs["args"] for call in send.call_args_list]
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_a_row_queued_again_while_it_waited_is_written_once(owed_row, google):
+    """The first message does the work, however long it waited; the others find it done."""
+    messages = _wait_in_the_queue(60)
+    assert len(messages) > 1
+
+    assert [sync_workshop_calendar_events(*message) for message in messages] == [1] + [0] * (len(messages) - 1)
+    assert google.insert_event.call_count == 1
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_a_row_is_not_written_by_two_workers_at_once(owed_row, google):
+    """A second message, or an edit that queues the row by itself, leaves a running write alone."""
+    first, second, *_ = _wait_in_the_queue(10)
+    nested = []
+
+    def insert(*args):
+        nested.append(sync_workshop_calendar_events(*second))
+        nested.append(sync_workshop_calendar_events([str(owed_row.id)]))
+        return {"iCalUID": "uid"}
+
+    google.insert_event.side_effect = insert
+    assert sync_workshop_calendar_events(*first) == 1
+    assert nested == [0, 0]
+    assert google.insert_event.call_count == 1
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_an_edit_during_a_write_is_written_afterwards(owed_row, google):
+    def insert(*args):
+        WorkshopSessionCalendarEvent.objects.update(revision=owed_row.revision + 1)
+        return {"iCalUID": "uid"}
+
+    google.insert_event.side_effect = insert
+    sync_workshop_calendar_events([str(owed_row.id)])
+
+    owed_row.refresh_from_db()
+    assert owed_row.synced_revision == owed_row.revision - 1
+    assert owed_row.lease_token is None
+    assert len(claim_rows(datetime.now(timezone.utc))) == 1
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_a_row_without_a_token_is_written(owed_row, google):
+    assert sync_workshop_calendar_events([str(owed_row.id)]) == 1
+    assert google.insert_event.call_count == 1

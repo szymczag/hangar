@@ -627,13 +627,14 @@ must fit the database; `0` turns the pool off. See
 `worker.concurrency`, `externalWorker.concurrency` and `mail.worker.concurrency` set
 the processes of each `worker`, `external-worker` and `mail-worker` Pod in charts
 after `0.9.14`, from 1 to 64. `null`, the default, means one per CPU core of the
-node, up to 4, for `worker`; one per two cores, up to 4, for `external-worker`; and
+node, up to 4, for `worker`; one per two cores, from 2 to 4, for `external-worker`; and
 one per core, up to 2, for `mail-worker`. Each busy process holds one database
 connection. Mail such as sign-in codes and password resets runs in `worker`, so
 `mail.worker.concurrency` does not speed it up.
 
 `externalWorker.enabled` (default `true`) runs webhooks, exports, project copies and
-other slow tasks in `external-worker`, so that they delay nothing else. See
+other slow tasks in `external-worker`, so that they do not delay the
+rest, unless they have waited there for six hours. See
 [Background worker processes](README.md#background-worker-processes).
 
 ## Scheduling

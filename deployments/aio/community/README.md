@@ -198,9 +198,10 @@ too; a value with a quote, backslash, backtick or brace stops the container.
   lower it. Up to Hangar 0.9.14 it was one per core of the host.
 - `EXTERNAL_WORKER_CONCURRENCY`: the same for the second background worker, which
   does the slow work: webhooks, link titles, Google Calendar, exports, project
-  copies and nightly deletes. Default: one per two CPU cores, up to 4. It takes
-  about 170 MB of memory with one process and 70 MB for each further one. Raise it
-  when slow webhook receivers delay other webhooks or exports.
+  copies and scheduled deletes. Default: one per two CPU cores, from 2 to 4. It
+  takes about 250 MB of memory with two processes and 70 MB for each further one.
+  Raise it when slow webhook receivers delay other webhooks or exports. A task
+  that has waited for six hours moves to the first worker and can delay it.
 
   Neither variable is in `/app/plane.env`, so `-e` applies them. An empty value
   means the default; anything but a whole number from 1 to 64 keeps that worker

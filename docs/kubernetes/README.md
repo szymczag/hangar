@@ -476,8 +476,9 @@ worker closes one a minute, down to one.
   Pods can reach twice that, 26, next to the 80 of the API. That is 9 more than
   the database accepts, if all of them are busy at once. Up to `0.9.14` `worker`
   and `mail-worker` each open up to one per CPU core of their node, also while
-  you upgrade from it. For more room, or on a node with more than 16 cores up to
-  and including that upgrade, set `api.databasePoolSize` to `10`.
+  you upgrade from it. `examples/evaluation-values.yaml` in the chart therefore
+  sets `api.databasePoolSize` to `10`: the API then uses 20, and up to 40 during an
+  upgrade, which fits. Set it in your own evaluation values too.
 - **Production profile.** Compare the sum with the `max_connections` of your
   database and with the connection limit of the role, and leave room for the
   workers, the scheduler and administrators.
@@ -528,7 +529,7 @@ worker:
   concurrency: null # one per CPU core of the node, up to 4
 externalWorker:
   enabled: true
-  concurrency: null # one per two CPU cores of the node, up to 4
+  concurrency: null # one per two CPU cores of the node, from 2 to 4
 mail:
   worker:
     concurrency: null # one per CPU core of the node, up to 2
@@ -548,16 +549,24 @@ idle and up to one database connection while it runs a task.
   CPU set from the static CPU manager policy does.
 - **Slow work has a worker of its own.** `external-worker` delivers webhooks, reads
   link titles, talks to Google Calendar, writes exports, copies projects and runs
-  the nightly deletes. Before, `worker` did this too, and activity, notifications
+  the scheduled deletes. Before, `worker` did this too, and activity, notifications
   and mail such as sign-in codes waited while its processes were busy.
 - **Slow webhook receivers** now delay only other webhooks. Exports and copies
   have a queue of their own in the same worker and get the next free process in
-  turn, so they start within a minute or two. A delivery occupies a process of
+  turn, so they start within a minute or two. The default is at least 2 processes,
+  so one long export does not hold up webhooks. A delivery occupies a process of
   `external-worker` until the receiver answers, for up to 90 seconds, and each
   changed field of a work item is one delivery per webhook. You need more
   processes than deliveries per second times the seconds the receiver takes.
   Raise `externalWorker.concurrency`, or `externalWorker.replicas` to spread
   them over nodes.
+- **More than six hours behind.** RabbitMQ moves a task that has waited for six
+  hours to `worker`, also while `external-worker` runs. Then `worker` does slow
+  tasks again, and activity, notifications and sign-in codes can wait for them.
+  The usual cause is a webhook receiver that does not answer. Hangar turns a
+  webhook off when a delivery has failed six times, and skips what is still queued
+  for a webhook that is off: these deliveries are not sent later and do not appear
+  in the webhook's log, only as `delivery skipped` in the log of the worker.
 - **One value turns it on and off.** `externalWorker.enabled` renders the
   Deployment and `EXTERNAL_QUEUE_ENABLED` in the API ConfigMap, which fills its
   queues, `external` and `bulk`. With `false`, `worker` does everything, as

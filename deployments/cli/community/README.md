@@ -508,12 +508,12 @@ answer two requests at the same time.
 Background tasks run in four services, each with a number of processes, which
 is how many tasks it runs at the same time:
 
-| Service           | Runs                                                                             | Setting                             | Default                        |
-| ----------------- | -------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------ |
-| `worker`          | Activity, notifications, mail, page versions                                     | `CELERY_WORKER_CONCURRENCY`         | One per CPU core, up to 4      |
-| `external-worker` | Webhooks, link titles, Google Calendar, exports, project copies, nightly deletes | `EXTERNAL_WORKER_CONCURRENCY`       | One per two CPU cores, up to 4 |
-| `mail-worker`     | Encrypted mail and repeated deliveries (`EMAIL_DELIVERY_V2_ENABLED=1`)           | `EMAIL_WORKER_CONCURRENCY`          | One per CPU core, up to 2      |
-| `import-worker`   | Todoist imports                                                                  | `TODOIST_IMPORT_WORKER_CONCURRENCY` | 2                              |
+| Service           | Runs                                                                               | Setting                             | Default                       |
+| ----------------- | ---------------------------------------------------------------------------------- | ----------------------------------- | ----------------------------- |
+| `worker`          | Activity, notifications, mail, page versions                                       | `CELERY_WORKER_CONCURRENCY`         | One per CPU core, up to 4     |
+| `external-worker` | Webhooks, link titles, Google Calendar, exports, project copies, scheduled deletes | `EXTERNAL_WORKER_CONCURRENCY`       | One per two CPU cores, 2 to 4 |
+| `mail-worker`     | Encrypted mail and repeated deliveries (`EMAIL_DELIVERY_V2_ENABLED=1`)             | `EMAIL_WORKER_CONCURRENCY`          | One per CPU core, up to 2     |
+| `import-worker`   | Todoist imports                                                                    | `TODOIST_IMPORT_WORKER_CONCURRENCY` | 2                             |
 
 Up to Hangar 0.9.14, `worker` and `mail-worker` each started one process per CPU
 core of the host, 32 on a host with 16 cores. A process takes about 70 MB of
@@ -526,8 +526,10 @@ log names the setting. The default counts the cores the container may use, so
 `cpuset` lowers it. A CPU quota (`cpus`) does not.
 
 `external-worker` does the slow work, so that activity, notifications and mail
-such as sign-in codes never wait for it. Up to Hangar 0.9.14 `worker` did it
-too. A webhook delivery occupies a process of `external-worker` until the
+such as sign-in codes do not wait for it. Up to Hangar 0.9.14 `worker` did it
+too. There is one exception: a task that has waited for six hours moves to
+`worker`, also while `external-worker` runs. If `external-worker` falls that far
+behind, `worker` gets slow tasks again and the rest can wait for them. A webhook delivery occupies a process of `external-worker` until the
 receiver answers, for up to 90 seconds, and each changed field of a work item is
 one delivery per webhook. While all its processes wait, further deliveries wait
 too. Exports and project copies have a queue of their own in the same worker and
@@ -537,6 +539,11 @@ receiver takes: one delivery a second to a receiver that takes 2 seconds needs
 3, two a second to one that takes 5 seconds need 11. If webhooks or exports come
 late, raise `EXTERNAL_WORKER_CONCURRENCY` and run `./setup.sh restart` (Swarm:
 `./setup.sh redeploy`).
+
+A receiver that does not answer is the usual cause of a long queue. Hangar turns
+a webhook off when a delivery has failed six times. Deliveries that are still
+queued for a webhook that is off are skipped: they are not sent later and do not
+appear in the webhook's log, only as `delivery skipped` in the log of the worker.
 
 `EXTERNAL_QUEUE_ENABLED: "1"` in the Compose file sends the slow tasks to the
 queues `external` and `bulk`, which `external-worker` reads. If you keep a
