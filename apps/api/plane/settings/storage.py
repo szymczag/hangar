@@ -22,10 +22,11 @@ from storages.backends.s3boto3 import S3Boto3Storage
 logger = logging.getLogger("plane.storage")
 
 
-# Completing an upload waits for the storage inside a transaction, with a database
-# connection and a row lock. boto3 would wait 60 seconds and try five times. The
-# read timeout has to cover a server-side copy, which may answer only at its end.
-STORAGE_TIMEOUTS = {
+# For requests: completing an upload waits for the storage inside a transaction,
+# with a database connection and a row lock. The read timeout has to cover a
+# server-side copy, which may answer only at its end. Tasks keep boto3's limits,
+# 60 seconds and five attempts: a copy that fails there can cost an image.
+REQUEST_LIMITS = {
     "connect_timeout": 5,
     "read_timeout": 30,
     "retries": {"total_max_attempts": 2},
@@ -41,7 +42,8 @@ class S3Storage(S3Boto3Storage):
     def __init__(self, request=None, is_server=False):
         # Retain both arguments for call-site compatibility. Endpoint selection
         # is deliberately independent of request data and operation type.
-        _ = (request, is_server)
+        _ = is_server
+        limits = REQUEST_LIMITS if request is not None else {}
         # Get the AWS credentials and bucket name from the environment
         self.aws_access_key_id = os.environ.get("AWS_ACCESS_KEY_ID")
         # Use the AWS_SECRET_ACCESS_KEY environment variable for the secret key
@@ -62,10 +64,10 @@ class S3Storage(S3Boto3Storage):
             client_config = boto3.session.Config(
                 signature_version="s3v4",
                 s3={"addressing_style": "path"},
-                **STORAGE_TIMEOUTS,
+                **limits,
             )
         else:
-            client_config = boto3.session.Config(signature_version="s3v4", **STORAGE_TIMEOUTS)
+            client_config = boto3.session.Config(signature_version="s3v4", **limits)
 
         client_arguments = {
             "aws_access_key_id": self.aws_access_key_id,
