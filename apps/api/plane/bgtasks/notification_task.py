@@ -516,8 +516,6 @@ def notifications(
                 ignore_conflicts=True,
             )
 
-            last_activity = IssueActivity.objects.filter(issue_id=issue_id).order_by("-created_at").first()
-
             actor = User.objects.get(pk=actor_id)
 
             for mention_id in comment_mentions:
@@ -577,15 +575,23 @@ def notifications(
                             )
                         bulk_notifications.append(notification)
 
+            # Fork (see FORK.md): the description activity of this edit. A person's consecutive description
+            # edits share one, which keeps the texts of the first, so the texts come from the edit itself.
+            description_activity = None
+            if new_mentions:
+                description_activity = (
+                    IssueActivity.objects.filter(issue_id=issue_id, field="description", actor_id=actor_id)
+                    .order_by("-created_at")
+                    .first()
+                )
+                new_description = json.loads(requested_data).get("description_html")
+                old_description = json.loads(current_instance or "{}").get("description_html")
+
             # new_mentions stays unfiltered: update_mentions_for_issue records every mention.
             for mention_id in new_mentions:
                 if mention_id != actor_id and not hidden_from(mention_id, project_id, issue_id):
                     preference = UserNotificationPreference.objects.get(user_id=mention_id)
-                    if (
-                        last_activity is not None
-                        and last_activity.field == "description"
-                        and actor_id == str(last_activity.actor_id)
-                    ):
+                    if description_activity is not None:
                         bulk_notifications.append(
                             Notification(
                                 workspace=project.workspace,
@@ -608,22 +614,14 @@ def notifications(
                                         "workspace_slug": str(issue.project.workspace.slug),
                                     },
                                     "issue_activity": {
-                                        "id": str(last_activity.id),
-                                        "verb": str(last_activity.verb),
-                                        "field": str(last_activity.field),
-                                        "actor": str(last_activity.actor_id),
-                                        "new_value": str(last_activity.new_value),
-                                        "old_value": str(last_activity.old_value),
-                                        "old_identifier": (
-                                            str(issue_activity.get("old_identifier"))
-                                            if issue_activity.get("old_identifier")
-                                            else None
-                                        ),
-                                        "new_identifier": (
-                                            str(issue_activity.get("new_identifier"))
-                                            if issue_activity.get("new_identifier")
-                                            else None
-                                        ),
+                                        "id": str(description_activity.id),
+                                        "verb": str(description_activity.verb),
+                                        "field": str(description_activity.field),
+                                        "actor": str(description_activity.actor_id),
+                                        "new_value": str(new_description),
+                                        "old_value": str(old_description),
+                                        "old_identifier": None,
+                                        "new_identifier": None,
                                     },
                                 },
                             )
@@ -645,23 +643,15 @@ def notifications(
                                             "state_group": issue.state.group,
                                         },
                                         "issue_activity": {
-                                            "id": str(last_activity.id),
-                                            "verb": str(last_activity.verb),
+                                            "id": str(description_activity.id),
+                                            "verb": str(description_activity.verb),
                                             "field": "mention",
-                                            "actor": str(last_activity.actor_id),
-                                            "new_value": str(last_activity.new_value),
-                                            "old_value": str(last_activity.old_value),
-                                            "old_identifier": (
-                                                str(issue_activity.get("old_identifier"))
-                                                if issue_activity.get("old_identifier")
-                                                else None
-                                            ),
-                                            "new_identifier": (
-                                                str(issue_activity.get("new_identifier"))
-                                                if issue_activity.get("new_identifier")
-                                                else None
-                                            ),
-                                            "activity_time": str(last_activity.created_at),
+                                            "actor": str(description_activity.actor_id),
+                                            "new_value": str(new_description),
+                                            "old_value": str(old_description),
+                                            "old_identifier": None,
+                                            "new_identifier": None,
+                                            "activity_time": str(description_activity.created_at),
                                         },
                                     },
                                 )
