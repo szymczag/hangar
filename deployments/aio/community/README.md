@@ -193,12 +193,12 @@ too; a value with a quote, backslash, backtick or brace stops the container.
   one address. Neither variable is in `/app/plane.env`, so `-e` applies them. An
   empty value means the default.
 - `CELERY_WORKER_CONCURRENCY`: processes of the background worker, which is how
-  many tasks (activity, notifications, webhooks, exports) it runs at the same
-  time. Default: one per CPU core the container may use, up to 4; a CPU quota
+  many tasks (activity, notifications, mail, webhooks, exports) it runs at the
+  same time. Default: one per CPU core the container may use, up to 4; a CPU quota
   (`--cpus`) does not lower it. Up to Hangar 0.9.14 it was one per core of the
-  host. Raise it when slow webhook receivers delay activity and notifications.
-  It is not in `/app/plane.env`, so `-e` applies it. An empty value means the
-  default; anything but a positive whole number keeps the worker from starting,
+  host. Raise it when slow webhook receivers delay activity, notifications or
+  mail, which includes sign-in codes and password resets. It is not in `/app/plane.env`, so `-e` applies it. An empty value means the
+  default; anything but a whole number from 1 to 64 keeps the worker from starting,
   and `/app/logs/error/worker.err.log` says so. This image has no mail or import
   worker.
 - `ACCOUNT_SIGNIN_RATE_LIMIT`, `ACCOUNT_MAGIC_RATE_LIMIT`, `ADMIN_SIGNIN_RATE_LIMIT`: password, magic-code and God Mode sign-in attempts per submitted email, on top of the per-address `AUTHENTICATION_RATE_LIMIT` (defaults: `20/hour`, `30/hour`, `10/hour`; set them in `/app/plane.env`, see below). A successful sign-in or a password reset does not reset them. To clear one email's budgets, for example an administrator locked out of God Mode, run `python manage.py clear_signin_budget <email> --scope admin` in `/app/backend` inside the container, with the API's environment (`/app/plane.env` and the generated `/app/data/secrets.env`) exported, so it uses the same `SECRET_KEY` and Redis. Clearing is temporary relief while someone keeps trying; to keep a God Mode lockout from returning, allow only your administrators' networks to reach `/god-mode/` and `/api/instances/admins/` in front of the container, matching the TCP peer address (or a forwarded address only when the proxy trusts exactly the real proxies in front of it, as `TRUSTED_PROXIES` does for the bundled Caddy) and the decoded, normalised path prefix. See [docs/sign-in-rate-limits.md](../../../docs/sign-in-rate-limits.md).

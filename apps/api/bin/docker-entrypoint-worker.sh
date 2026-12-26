@@ -6,7 +6,8 @@ source "$(dirname "$0")/docker-entrypoint-common.sh"
 
 # Celery alone starts one process per core of the host. An empty setting means
 # one per core this container may use, up to a ceiling: nproc follows a cpuset
-# but not a CPU quota. A set value is used as given.
+# but not a CPU quota. A set value is used as given. Do not use --autoscale here:
+# with Celery 5.5.3 its scale-down cuts off running tasks (FORK.md row 316).
 worker_concurrency() {
     local name="$1" ceiling="$2"
     local value="${!name:-}"
@@ -15,7 +16,10 @@ worker_concurrency() {
         value="$(nproc)"
         [ "$value" -le "$ceiling" ] || value="$ceiling"
     fi
-    validate_positive_integer "$value" "$name"
+    if [[ ! "$value" =~ ^[1-9][0-9]?$ ]] || [ "$value" -gt 64 ]; then
+        echo "$name must be a whole number from 1 to 64, got: $value" >&2
+        exit 64
+    fi
     echo "$value"
 }
 

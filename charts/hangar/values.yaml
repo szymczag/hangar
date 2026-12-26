@@ -106,8 +106,8 @@ mail:
     annotations: {}
   worker:
     replicas: 1
-    # Processes of each mail-worker Pod. null means one per CPU core of the
-    # node, at most 2.
+    # Processes of each mail-worker Pod, 1 to 64. null means one per CPU core of
+    # the node, at most 2. Sign-in codes and other plain mail run in `worker`.
     concurrency: null
     resources:
       requests:
@@ -366,7 +366,7 @@ api:
 worker:
   replicas: 1
   # Processes of each worker Pod: how many background tasks it runs at the same
-  # time. null means one per CPU core of the node, at most 4. See
+  # time, 1 to 64. null means one per CPU core of the node, at most 4. See
   # docs/kubernetes/README.md, "Background worker processes".
   concurrency: null
   resources:

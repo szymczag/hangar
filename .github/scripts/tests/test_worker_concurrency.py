@@ -69,6 +69,9 @@ class WorkerConcurrencyTests(unittest.TestCase):
             with self.subTest(queue=queue):
                 self.assertEqual(self.concurrency(cores=2, HANGAR_WORKER_QUEUE=queue, **{name: "12"}), "12")
 
+    def test_the_largest_value(self):
+        self.assertEqual(self.concurrency(CELERY_WORKER_CONCURRENCY="64"), "64")
+
     def test_an_empty_value_means_the_default(self):
         self.assertEqual(self.concurrency(CELERY_WORKER_CONCURRENCY=""), "4")
         self.assertEqual(self.concurrency(HANGAR_WORKER_QUEUE="email", EMAIL_WORKER_CONCURRENCY=""), "2")
@@ -79,13 +82,13 @@ class WorkerConcurrencyTests(unittest.TestCase):
         self.assertEqual(self.concurrency(HANGAR_WORKER_QUEUE="email", **others), "2")
         self.assertEqual(self.concurrency(EMAIL_WORKER_CONCURRENCY="9"), "4")
 
-    def test_anything_but_a_positive_whole_number_stops_the_start(self):
+    def test_anything_but_a_whole_number_up_to_64_stops_the_start(self):
         for queue, name in (("default", "CELERY_WORKER_CONCURRENCY"), ("email", "EMAIL_WORKER_CONCURRENCY")):
-            for value in ("0", "-1", "2.5", "four", "4 ", "4,2"):
+            for value in ("0", "-1", "2.5", "four", "4 ", "4,2", "65", "1000000", "9" * 30):
                 with self.subTest(name=name, value=value):
                     result = self.start(HANGAR_WORKER_QUEUE=queue, **{name: value})
                     self.assertEqual(result.returncode, 64)
-                    self.assertIn(f"{name} must be a positive integer, got: {value}", result.stderr)
+                    self.assertIn(f"{name} must be a whole number from 1 to 64, got: {value}", result.stderr)
                     self.assertEqual(result.stdout, "", "it must stop before it waits for the database")
 
 
