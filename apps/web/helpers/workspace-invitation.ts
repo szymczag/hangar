@@ -5,6 +5,7 @@
  */
 
 import { validate as uuidValidate } from "uuid";
+import type { IWorkspaceMemberInvitation } from "@plane/types";
 import { SLUG_REGEX } from "@plane/utils";
 
 // The invitation link the API mails: <web>/workspace-invitations/?invitation_id=…&slug=…&token=….
@@ -22,4 +23,19 @@ export const getInvitationPathParams = (
   if (!slug || !invitationId) return undefined;
   if (!SLUG_REGEX.test(slug) || !uuidValidate(invitationId)) return undefined;
   return { slug, invitationId };
+};
+
+export type TInvitationState = "pending" | "expired" | "declined";
+
+/**
+ * What an unaccepted invitation can still do, by the rules of the API: an
+ * answered one is over, and one without an expiry date counts as expired.
+ */
+export const getInvitationState = (
+  invitation: Pick<IWorkspaceMemberInvitation, "responded_at" | "expires_at">,
+  now: Date
+): TInvitationState => {
+  if (invitation.responded_at) return "declined";
+  if (!invitation.expires_at || new Date(invitation.expires_at) <= now) return "expired";
+  return "pending";
 };

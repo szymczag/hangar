@@ -24,6 +24,13 @@ describe("WorkspaceService invitation paths", () => {
     expect(get).toHaveBeenCalledWith(`${ENCODED}join/`, { headers: {} });
   });
 
+  it("rejects with the request error when an invitation cannot be read", async () => {
+    const service = new WorkspaceService();
+    const error = { response: { status: 404, data: { error: "gone" } } };
+    vi.spyOn(service, "get").mockRejectedValue(error);
+    await expect(service.getWorkspaceInvitation("acme", "id")).rejects.toBe(error);
+  });
+
   it("encodes the slug and id when joining", async () => {
     const service = new WorkspaceService();
     const post = vi.spyOn(service, "post").mockResolvedValue({ data: {} } as never);

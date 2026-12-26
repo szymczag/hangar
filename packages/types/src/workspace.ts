@@ -48,6 +48,8 @@ export interface IWorkspaceMemberInvitation {
   id: string;
   message: string;
   responded_at: Date;
+  /** ISO timestamp; an invitation without one cannot be accepted. */
+  expires_at: string | null;
   role: TUserPermissions;
   token: string;
   invite_link: string;

@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { useEffect, useState } from "react";
 import { observer } from "mobx-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -12,15 +13,18 @@ import useSWR from "swr";
 import { AnchorButton } from "@makeplane/propel/components/anchor-button";
 import { Button } from "@makeplane/propel/components/button";
 import { EmptyStateDetailed } from "@plane/blocks/empty-state";
+import { setToast } from "@plane/blocks/toast";
+import { renderFormattedDate } from "@plane/utils";
 // components
 import { LogoSpinner } from "@/components/common/logo-spinner";
 // constants
 import { WORKSPACE_INVITATION } from "@plane/constants";
 // helpers
 import { EPageTypes } from "@/helpers/authentication.helper";
-import { getInvitationPathParams } from "@/helpers/workspace-invitation";
+import { getInvitationPathParams, getInvitationState } from "@/helpers/workspace-invitation";
 // hooks
 import { useUser } from "@/hooks/store/user";
+import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useAppRouter } from "@/hooks/use-app-router";
 // wrappers
 import { AuthenticationWrapper } from "@/lib/wrappers/authentication-wrapper";
@@ -42,141 +46,194 @@ function WorkspaceInvitationPage() {
   // both go into API request paths: only a workspace slug and a UUID are used
   const invitationParams = getInvitationPathParams(searchParams.get("slug"), searchParams.get("invitation_id"));
   const token = searchParams.get("token");
+  // states
+  const [isSubmitting, setIsSubmitting] = useState(false);
   // store hooks
-  const { data: currentUser } = useUser();
+  const { data: currentUser, signOut } = useUser();
+  const { workspaces, fetchWorkspaces } = useWorkspace();
 
-  const { data: invitationDetail, error } = useSWR(
+  const {
+    data: invitationDetail,
+    error,
+    isValidating,
+    mutate,
+  } = useSWR(
     invitationParams && WORKSPACE_INVITATION(invitationParams.invitationId),
     invitationParams
       ? () => workspaceService.getWorkspaceInvitation(invitationParams.slug, invitationParams.invitationId)
       : null
   );
 
-  const handleAccept = () => {
-    if (!invitationDetail || !invitationParams) return;
-    workspaceService
-      .joinWorkspace(invitationParams.slug, invitationParams.invitationId, {
-        accepted: true,
-        token: token,
-      })
-      .then(() => {
-        if (invitationDetail.email === currentUser?.email) {
-          router.push(`/${invitationParams.slug}`);
-        } else {
-          router.push("/");
-        }
-        return undefined;
-      })
-      .catch((err: unknown) => console.error(err));
+  // Signing in can add the membership and use the invitation up, so somebody
+  // already in the workspace goes there whatever the link still answers.
+  const joinedSlug =
+    currentUser && Object.values(workspaces).some((workspace) => workspace.slug === invitationParams?.slug)
+      ? invitationParams?.slug
+      : undefined;
+
+  useEffect(() => {
+    if (joinedSlug) router.replace(`/${joinedSlug}`);
+  }, [joinedSlug, router]);
+
+  const respond = async (accepted: boolean) => {
+    if (!invitationParams) return;
+    setIsSubmitting(true);
+    try {
+      await workspaceService.joinWorkspace(invitationParams.slug, invitationParams.invitationId, { accepted, token });
+      // The workspace page looks the workspace up in this list.
+      if (accepted) await fetchWorkspaces().catch(() => undefined);
+      router.replace(accepted ? `/${invitationParams.slug}` : "/");
+    } catch (err: unknown) {
+      setIsSubmitting(false);
+      const reason = (err as { error?: string } | undefined)?.error;
+      setToast({
+        type: "error",
+        title: "Error!",
+        message: reason
+          ? `${reason}. If you were invited more than once, use the link in the newest email.`
+          : "Something went wrong. Please try again.",
+      });
+      // It may have expired or been withdrawn while the page was open.
+      void mutate();
+    }
   };
 
-  const handleReject = () => {
-    if (!invitationDetail || !token || !invitationParams) return;
-    void workspaceService
-      .joinWorkspace(invitationParams.slug, invitationParams.invitationId, {
-        accepted: false,
-        token: token,
-      })
-      .then(() => {
-        router.push("/");
-        return undefined;
-      })
-      .catch((err: unknown) => console.error(err));
+  const handleSignOut = () =>
+    signOut().catch(() =>
+      setToast({ type: "error", title: "Error!", message: "Failed to sign out. Please try again." })
+    );
+
+  const renderContent = () => {
+    if (joinedSlug) return <LogoSpinner />;
+
+    const isMissing = (error as { response?: { status?: number } } | undefined)?.response?.status === 404;
+
+    if (invitationParams && !isMissing && !invitationDetail)
+      return error && !isValidating ? (
+        <EmptyStateDetailed
+          align="center"
+          assetKey="invalid-link"
+          title="We could not load this invitation."
+          description="The server did not answer. Your invitation has not changed."
+          actions={[{ label: "Try again", variant: "primary", onClick: () => void mutate() }]}
+        />
+      ) : (
+        <LogoSpinner />
+      );
+
+    if (invitationDetail?.accepted && !isMissing)
+      return (
+        <EmptyStateDetailed
+          align="center"
+          assetKey="project"
+          title={`You are already a member of ${invitationDetail.workspace.name}`}
+          description="Your workspace is where you'll create projects, collaborate on your work items, and organize different streams of work in your Hangar account."
+          customButton={
+            <Button
+              variant="primary"
+              size="lg"
+              stretch="auto"
+              label="Continue to home"
+              nativeButton={false}
+              render={<Link href="/" />}
+            />
+          }
+        />
+      );
+
+    const invitationState = invitationDetail && !isMissing ? getInvitationState(invitationDetail, new Date()) : null;
+
+    if (invitationDetail && invitationState === "expired")
+      return (
+        <EmptyStateDetailed
+          align="center"
+          assetKey="invalid-link"
+          title={`Your invitation to ${invitationDetail.workspace.name} has expired`}
+          description={
+            invitationDetail.expires_at
+              ? `It expired on ${renderFormattedDate(new Date(invitationDetail.expires_at))}. Ask the person who invited you to send it again.`
+              : "Ask the person who invited you to send it again."
+          }
+        />
+      );
+
+    if (invitationDetail && invitationState === "pending") {
+      if (currentUser && currentUser.email.toLowerCase() !== invitationDetail.email.toLowerCase())
+        return (
+          <EmptyStateDetailed
+            align="center"
+            assetKey="inbox"
+            title={`This invitation is for ${invitationDetail.email}`}
+            description={`You are signed in as ${currentUser.email}. Sign out, then open the link again and sign in as ${invitationDetail.email}.`}
+            actions={[{ label: "Sign out", variant: "primary", onClick: () => void handleSignOut() }]}
+          />
+        );
+
+      return (
+        <EmptyStateDetailed
+          align="center"
+          assetKey="inbox"
+          title={`You have been invited to ${invitationDetail.workspace.name}`}
+          description="Your workspace is where you'll create projects, collaborate on your work items, and organize different streams of work in your Hangar account."
+          actions={[
+            { label: "Accept", variant: "primary", disabled: isSubmitting, onClick: () => void respond(true) },
+            { label: "Ignore", variant: "secondary", disabled: isSubmitting, onClick: () => void respond(false) },
+          ]}
+        />
+      );
+    }
+
+    return (
+      <EmptyStateDetailed
+        align="center"
+        assetKey="invalid-link"
+        title="This invitation link is not active anymore."
+        description="Your workspace is where you'll create projects, collaborate on your work items, and organize different streams of work in your Hangar account."
+        customButton={
+          <div className="flex flex-col items-center gap-4">
+            <Button
+              variant="primary"
+              size="lg"
+              stretch="auto"
+              label={!currentUser ? "Sign in to continue" : "Continue to home"}
+              nativeButton={false}
+              render={<Link href="/" />}
+            />
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+              {linksAllowed && (
+                <>
+                  <AnchorButton
+                    variant="secondary"
+                    size="md"
+                    href="https://github.com/szymczag/hangar"
+                    external
+                    label="Star us on GitHub"
+                  />
+                  <AnchorButton
+                    variant="secondary"
+                    size="md"
+                    href="https://github.com/szymczag/hangar/issues"
+                    external
+                    label="Open a GitHub issue"
+                  />
+                </>
+              )}
+              <AnchorButton
+                variant="secondary"
+                size="md"
+                render={<Link href="/" />}
+                label="Or start from an empty project"
+              />
+            </div>
+          </div>
+        }
+      />
+    );
   };
 
   return (
     <AuthenticationWrapper pageType={EPageTypes.PUBLIC}>
-      <div className="flex h-full w-full flex-col items-center justify-center px-3">
-        {invitationDetail && !invitationDetail.responded_at ? (
-          error ? (
-            <EmptyStateDetailed
-              align="center"
-              assetKey="invalid-link"
-              assetClassName="size-40"
-              title="INVITATION NOT FOUND"
-            />
-          ) : (
-            <EmptyStateDetailed
-              align="center"
-              assetKey="inbox"
-              title={`You have been invited to ${invitationDetail.workspace.name}`}
-              description="Your workspace is where you'll create projects, collaborate on your work items, and organize different streams of work in your Hangar account."
-              actions={[
-                { label: "Accept", variant: "primary", onClick: handleAccept },
-                { label: "Ignore", variant: "secondary", onClick: handleReject },
-              ]}
-            />
-          )
-        ) : error || invitationDetail?.responded_at || !invitationParams ? (
-          invitationDetail?.accepted ? (
-            <EmptyStateDetailed
-              align="center"
-              assetKey="project"
-              title={`You are already a member of ${invitationDetail.workspace.name}`}
-              description="Your workspace is where you'll create projects, collaborate on your work items, and organize different streams of work in your Hangar account."
-              customButton={
-                <Button
-                  variant="primary"
-                  size="lg"
-                  stretch="auto"
-                  label="Continue to home"
-                  nativeButton={false}
-                  render={<Link href="/" />}
-                />
-              }
-            />
-          ) : (
-            <EmptyStateDetailed
-              align="center"
-              assetKey="invalid-link"
-              title="This invitation link is not active anymore."
-              description="Your workspace is where you'll create projects, collaborate on your work items, and organize different streams of work in your Hangar account."
-              customButton={
-                <div className="flex flex-col items-center gap-4">
-                  <Button
-                    variant="primary"
-                    size="lg"
-                    stretch="auto"
-                    label={!currentUser ? "Sign in to continue" : "Continue to home"}
-                    nativeButton={false}
-                    render={<Link href="/" />}
-                  />
-                  <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-                    {linksAllowed && (
-                      <>
-                        <AnchorButton
-                          variant="secondary"
-                          size="md"
-                          href="https://github.com/szymczag/hangar"
-                          external
-                          label="Star us on GitHub"
-                        />
-                        <AnchorButton
-                          variant="secondary"
-                          size="md"
-                          href="https://github.com/szymczag/hangar/issues"
-                          external
-                          label="Open a GitHub issue"
-                        />
-                      </>
-                    )}
-                    <AnchorButton
-                      variant="secondary"
-                      size="md"
-                      render={<Link href="/" />}
-                      label="Or start from an empty project"
-                    />
-                  </div>
-                </div>
-              }
-            />
-          )
-        ) : (
-          <div className="flex h-full w-full items-center justify-center">
-            <LogoSpinner />
-          </div>
-        )}
-      </div>
+      <div className="flex h-full w-full flex-col items-center justify-center px-3">{renderContent()}</div>
     </AuthenticationWrapper>
   );
 }
