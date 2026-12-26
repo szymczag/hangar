@@ -495,10 +495,16 @@ which connect without a pool. `0` returns to a new connection for every request.
 A request that gets no connection for 10 seconds fails with a `500`, and the API
 log names `PoolTimeout`. Saving a trainer's calendar selection or disconnecting
 Google holds one connection while Google answers, up to 10 seconds per call, so
-do not set the pool to only a few connections. After a restart of the database,
-requests that use a connection it closed fail, and on a quiet instance one
-request per worker can wait 10 to 20 seconds and then fail. The API needs no
-restart; restarting it anyway avoids that wait.
+do not set the pool to only a few connections. Completing an upload also holds a
+connection while the object storage checks and copies the file. When the storage
+does not answer, each call to it ends after about a minute.
+
+When the database restarts, requests that are using a connection at that moment
+fail; the API then replaces its connections by itself and needs no restart. When
+the database host disappears without closing them, the API notices after 5
+seconds, or after about 20 seconds while it waits for a query. To change this,
+set `tcp_user_timeout` (milliseconds) or `keepalives_idle` (seconds) in
+`DATABASE_URL`, for example `?tcp_user_timeout=15000`.
 
 #### Live server address for the API
 

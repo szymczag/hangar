@@ -21,7 +21,8 @@ from plane.settings import common
 
 API_ROOT = Path(__file__).resolve().parents[4]
 MIDDLEWARE = "plane.middleware.release_connection.ReleaseDatabaseConnectionMiddleware"
-POOL = {"min_size": 1, "max_size": 7, "timeout": 10}
+POOL = {"min_size": 1, "max_size": 7, "timeout": 10, "max_idle": 60, "reconnect_timeout": 5}
+TIMEOUTS = {"connect_timeout": 5, "tcp_user_timeout": 5000, "keepalives_idle": 10, "keepalives_interval": 5}
 
 
 @pytest.fixture
@@ -53,15 +54,18 @@ def test_there_is_no_pool_unless_a_size_is_set(load_settings, environment):
 def test_the_pool_keeps_the_options_of_the_database_url(load_settings):
     settings = load_settings(
         DATABASE_POOL_SIZE="7",
-        DATABASE_URL="postgresql://u:p@db/x?sslmode=require&options=-c%20jit%3Doff&conn_max_age=60",
+        DATABASE_URL="postgresql://u:p@db/x?sslmode=require&options=-c%20jit%3Doff&conn_max_age=60"
+        "&tcp_user_timeout=60000",
     )
 
     database = settings.DATABASES["default"]
     assert database["OPTIONS"]["sslmode"] == "require"
     assert database["OPTIONS"]["options"] == "-c jit=off"
+    assert int(database["OPTIONS"]["tcp_user_timeout"]) == 60000
+    assert database["OPTIONS"]["keepalives_idle"] == 10
     assert database["OPTIONS"]["pool"] == POOL
     assert database["CONN_MAX_AGE"] == 0
-    assert database["CONN_HEALTH_CHECKS"] is True
+    assert database["ENGINE"] == "plane.utils.pooled_postgresql"
     assert settings.MIDDLEWARE[0] == MIDDLEWARE
 
 
@@ -70,7 +74,7 @@ def test_the_pool_works_without_a_database_url(load_settings):
     settings = load_settings(DATABASE_POOL_SIZE="7", DATABASE_URL="", POSTGRES_HOST="db")
 
     assert settings.DATABASES["default"]["HOST"] == "db"
-    assert settings.DATABASES["default"]["OPTIONS"] == {"pool": POOL}
+    assert settings.DATABASES["default"]["OPTIONS"] == {**TIMEOUTS, "pool": POOL}
 
 
 @pytest.mark.unit
@@ -81,14 +85,14 @@ def test_the_read_replica_has_a_pool_of_its_own(load_settings):
         DATABASE_READ_REPLICA_URL="postgresql://u:p@replica/x?sslmode=require",
     )
 
-    assert settings.DATABASES["replica"]["OPTIONS"] == {"sslmode": "require", "pool": POOL}
+    assert settings.DATABASES["replica"]["OPTIONS"] == {**TIMEOUTS, "sslmode": "require", "pool": POOL}
     assert settings.DATABASES["default"]["OPTIONS"]["pool"] == POOL
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize("value", ["-1", "501", "", "many"])
 def test_a_size_that_cannot_work_stops_startup(load_settings, value):
-    with pytest.raises(ImproperlyConfigured, match="DATABASE_POOL_SIZE"):
+    with pytest.raises(ImproperlyConfigured, match="^API_DATABASE_POOL_SIZE must be"):
         load_settings(DATABASE_POOL_SIZE=value)
 
 
@@ -190,11 +194,13 @@ def test_planner_requests_finish_with_a_pool_of_two(workspace, create_user):
 
 # What a statement leaves behind on its connection reaches the next request.
 SESSION_STATE = re.compile(
-    r"(?:^|;)\s*SET\s+(?!LOCAL\b)(?:SESSION\s+)?[a-z_.]+\s*(?:=|\bTO\b)"
+    r"(?:^|;)\s*(?-i:SET|set)\s+(?!LOCAL\b)(?:SESSION\s+)?"
+    r"(?:[a-z_.]+\s*(?:=|\bTO\b)|TIME\s+ZONE\b|ROLE\b|AUTHORIZATION\b|CHARACTERISTICS\b)"
+    r"|\bset_config\s*\([^()]*,\s*(?:false|'f(?:alse)?')\s*\)"
     r"|\bpg_(?:try_)?advisory_lock(?:_shared)?\s*\("
     r"|(?:^|;)\s*LISTEN\s"
     r"|\bCREATE\s+TEMP(?:ORARY)?\s",
-    re.MULTILINE,
+    re.MULTILINE | re.IGNORECASE,
 )
 
 
@@ -212,8 +218,16 @@ def _strings(path):
     [
         ("SET statement_timeout = '5s'", True),
         ("SET SESSION lock_timeout TO 5", True),
+        ("set statement_timeout to 5", True),
+        ("SET TIME ZONE 'UTC'", True),
+        ("SET ROLE reader", True),
+        ("SET SESSION AUTHORIZATION reader", True),
+        ("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY", True),
+        ("SELECT set_config('jit', 'off', false)", True),
         ("SELECT pg_advisory_lock(1)", True),
         ("SET LOCAL statement_timeout = '5s'", False),
+        ("SET LOCAL ROLE reader", False),
+        ("SELECT set_config('jit', 'off', true)", False),
         ("SELECT pg_advisory_xact_lock(%s)", False),
         ("UPDATE users SET name = 'x'", False),
     ],

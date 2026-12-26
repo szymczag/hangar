@@ -435,8 +435,8 @@ API connections = api.gunicornWorkers x api.databasePoolSize
 
 That is 40 with the default two workers, and up to 80 while `helm upgrade`
 replaces the API Pod, because the old and the new Pod run side by side. The
-connections are opened as requests need them, and ones idle for ten minutes are
-closed.
+connections are opened as requests need them. While some of them stay unused, a
+worker closes one a minute, down to one.
 
 - **Evaluation profile.** The bundled PostgreSQL accepts 100 connections, 3 of
   them reserved for administrators. The default Celery worker opens up to one
@@ -453,11 +453,20 @@ closed.
   provider. Saving a trainer's calendar selection or disconnecting Google holds
   one connection while Google answers, up to 10 seconds per call. The default
   leaves room for that; with a pool of only a few connections, some people doing
-  it at once can hold up other requests.
-- **Database restart.** The API replaces the connections the restart closed, and
-  requests that use one at that moment fail. When only a few requests arrive, one
-  request per worker can wait 10 to 20 seconds and then fail. No restart of the
-  API is needed; restarting it anyway avoids that wait.
+  it at once can hold up other requests. Completing an upload also holds a
+  connection while the object storage checks and copies the file. When the storage
+  does not answer, each call to it ends after about a minute.
+- **Database restart or failover.** Requests that are using a connection at that
+  moment fail. The first later request that finds a closed connection makes its
+  worker replace all idle ones, so the requests after it do not fail. While the
+  database is away, a request waits up to 10 seconds and then fails; once it is
+  back, the API connects again within a few seconds. The API needs no restart.
+- **Silently dropped connections.** When the database host disappears or a
+  firewall forgets a connection, the API notices after 5 seconds without an
+  answer from the network, or after about 20 seconds while it waits for a query.
+  To change this, set `connect_timeout` (seconds), `tcp_user_timeout`
+  (milliseconds), `keepalives_idle` or `keepalives_interval` (seconds) in
+  `DATABASE_URL`, for example `?tcp_user_timeout=15000`.
 
 `--set api.databasePoolSize=0` returns to a new connection for every request.
 
