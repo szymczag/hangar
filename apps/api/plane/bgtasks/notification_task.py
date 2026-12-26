@@ -50,7 +50,9 @@ def update_mentions_for_issue(issue, project, new_mentions, removed_mention):
             )
         )
 
-    IssueMention.objects.bulk_create(aggregated_issue_mentions, batch_size=100)
+    # Fork (see FORK.md): a row can outlive its mention, when an edit removed it without running this task
+    # or the tasks of two edits ran out of order. Mentioning the person again keeps that row.
+    IssueMention.objects.bulk_create(aggregated_issue_mentions, batch_size=100, ignore_conflicts=True)
     IssueMention.objects.filter(issue=issue, mention__in=removed_mention).delete()
 
 
@@ -69,8 +71,25 @@ def get_new_mentions(requested_instance, current_instance):
     return new_mentions
 
 
+# Fork (see FORK.md): the request keys that replace the description. The markdown one
+# comes from the public API and never renders a mention.
+DESCRIPTION_REQUEST_KEYS = ("description_html", "description_markdown")
+
+
+def has_any_key(instance, keys):
+    try:
+        data = json.loads(instance)
+    except (TypeError, ValueError):
+        return False
+    return isinstance(data, dict) and any(key in data for key in keys)
+
+
 # Get Removed Mention
 def get_removed_mentions(requested_instance, current_instance):
+    # An edit that leaves the description alone removes no mention
+    if not has_any_key(requested_instance, DESCRIPTION_REQUEST_KEYS):
+        return []
+
     # requested_data is the newer instance of the current issue
     # current_instance is the older instance of the current issue, saved in the database
 
@@ -254,6 +273,11 @@ def notifications(
             # Get new mentions from the newer instance
             new_mentions = get_new_mentions(requested_instance=requested_data, current_instance=current_instance)
             new_mentions = list(set(new_mentions) & {str(member) for member in project_members})
+            # Fork (see FORK.md): epics send no previous description, so every mention looks new on each
+            # edit. Only there the recorded rows tell which ones are; elsewhere a row can be out of date.
+            if new_mentions and not has_any_key(current_instance, ("description_html",)):
+                recorded = IssueMention.objects.filter(issue_id=issue_id).values_list("mention_id", flat=True)
+                new_mentions = list(set(new_mentions) - {str(mention_id) for mention_id in recorded})
             removed_mention = get_removed_mentions(requested_instance=requested_data, current_instance=current_instance)
 
             comment_mentions = []

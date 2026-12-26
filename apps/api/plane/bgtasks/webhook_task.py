@@ -17,7 +17,7 @@ from celery.exceptions import SoftTimeLimitExceeded
 
 # Django imports
 from django.conf import settings
-from django.db.models import Prefetch
+from django.db.models import Prefetch, QuerySet
 from django.core.serializers.json import DjangoJSONEncoder
 from django.template.loader import render_to_string
 from django.core.exceptions import ObjectDoesNotExist
@@ -399,6 +399,28 @@ def webhook_send_task(
         return
 
 
+def get_active_webhooks(event: str, slug: str) -> QuerySet[Webhook]:
+    """The workspace's active webhooks that subscribe to the event."""
+    webhooks = Webhook.objects.filter(workspace__slug=slug, is_active=True)
+
+    if event == "project":
+        webhooks = webhooks.filter(project=True)
+
+    if event == "issue":
+        webhooks = webhooks.filter(issue=True)
+
+    if event == "module" or event == "module_issue":
+        webhooks = webhooks.filter(module=True)
+
+    if event == "cycle" or event == "cycle_issue":
+        webhooks = webhooks.filter(cycle=True)
+
+    if event == "issue_comment":
+        webhooks = webhooks.filter(issue_comment=True)
+
+    return webhooks
+
+
 @shared_task
 def webhook_activity(
     event: str,
@@ -440,36 +462,27 @@ def webhook_activity(
         race conditions where objects might have been deleted.
     """
     try:
-        webhooks = Webhook.objects.filter(workspace__slug=slug, is_active=True)
+        # Fork (see FORK.md): the payload is the same for every webhook, so it is built once.
+        webhooks = list(get_active_webhooks(event, slug))
+        if not webhooks:
+            return
 
-        if event == "project":
-            webhooks = webhooks.filter(project=True)
-
-        if event == "issue":
-            webhooks = webhooks.filter(issue=True)
-
-        if event == "module" or event == "module_issue":
-            webhooks = webhooks.filter(module=True)
-
-        if event == "cycle" or event == "cycle_issue":
-            webhooks = webhooks.filter(cycle=True)
-
-        if event == "issue_comment":
-            webhooks = webhooks.filter(issue_comment=True)
+        event_data = {"id": event_id} if verb == "deleted" else get_model_data(event=event, event_id=event_id)
+        actor = get_model_data(event="user", event_id=actor_id)
 
         for webhook in webhooks:
             webhook_send_task.delay(
                 webhook_id=webhook.id,
                 slug=slug,
                 event=event,
-                event_data=({"id": event_id} if verb == "deleted" else get_model_data(event=event, event_id=event_id)),
+                event_data=event_data,
                 action=verb,
                 current_site=current_site,
                 activity={
                     "field": field,
                     "new_value": new_value,
                     "old_value": old_value,
-                    "actor": get_model_data(event="user", event_id=actor_id),
+                    "actor": actor,
                     "old_identifier": old_identifier,
                     "new_identifier": new_identifier,
                 },
@@ -486,6 +499,11 @@ def webhook_activity(
 @shared_task
 def model_activity(model_name, model_id, requested_data, current_instance, actor_id, slug, origin=None):
     """Function takes in two json and computes differences between keys of both the json"""
+    # Fork (see FORK.md): without a webhook for this event there is nothing to compare or queue.
+    # webhook_activity looks again, so one switched off in between gets nothing.
+    if not get_active_webhooks(model_name, slug).exists():
+        return
+
     # Fork (see FORK.md): an empty current_instance is a creation, like None.
     if not current_instance:
         webhook_activity.delay(

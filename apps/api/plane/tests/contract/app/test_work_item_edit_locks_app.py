@@ -391,18 +391,20 @@ class TestPublishAfterCommit:
 
     def test_app_edit(self, app_client, project, tasks, django_capture_on_commit_callbacks):
         issue = _issue(project)
+        # The description version task is queued only for an edit of the description.
+        body = {"name": "Renamed", "description_html": "<p>New</p>"}
 
         sent = self._capture(
             django_capture_on_commit_callbacks,
             tasks,
-            lambda: app_client.patch(_app_url(issue), {"name": "Renamed"}, format="json"),
+            lambda: app_client.patch(_app_url(issue), body, format="json"),
             ["issue_activity", "model_activity", "issue_description_version_task"],
         )
 
-        assert json.loads(sent[0]["requested_data"]) == {"name": "Renamed"}
+        assert json.loads(sent[0]["requested_data"]) == body
         assert json.loads(sent[0]["current_instance"])["name"] == "Item"
-        assert sent[1]["requested_data"] == {"name": "Renamed"}
-        assert json.loads(sent[2]["updated_issue"])["name"] == "Item"
+        assert sent[1]["requested_data"] == body
+        assert json.loads(sent[2]["updated_issue"])["description_html"] == "<p></p>"
 
     def test_public_edit(self, public_client, project, tasks, django_capture_on_commit_callbacks):
         issue = _issue(project)

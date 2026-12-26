@@ -714,7 +714,13 @@ class IssueViewSet(BaseViewSet):
         if not issue:
             return Response({"error": "Issue not found"}, status=status.HTTP_404_NOT_FOUND)
 
-        current_instance = json.dumps(IssueDetailSerializer(issue).data, cls=DjangoJSONEncoder)
+        # Fork (see FORK.md): three task messages carry this snapshot, so it holds the description
+        # only when the request changes it; no task compares it otherwise.
+        changes_description = "description_html" in request.data
+        snapshot = IssueDetailSerializer(issue).data
+        if not changes_description:
+            snapshot.pop("description_html")
+        current_instance = json.dumps(snapshot, cls=DjangoJSONEncoder)
 
         serializer = IssueCreateSerializer(
             issue,
@@ -757,14 +763,15 @@ class IssueViewSet(BaseViewSet):
                     )
                 )
                 # updated issue description version
-                transaction.on_commit(
-                    partial(
-                        issue_description_version_task.delay,
-                        updated_issue=current_instance,
-                        issue_id=str(serializer.data.get("id", None)),
-                        user_id=request.user.id,
+                if changes_description:
+                    transaction.on_commit(
+                        partial(
+                            issue_description_version_task.delay,
+                            updated_issue=current_instance,
+                            issue_id=str(serializer.data.get("id", None)),
+                            user_id=request.user.id,
+                        )
                     )
-                )
             return Response(status=status.HTTP_204_NO_CONTENT)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
