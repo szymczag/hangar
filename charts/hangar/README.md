@@ -7,8 +7,10 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.9.14` (`appVersion: v0.9.14`). The release
-candidate `0.9.14-rc.1` is superseded by it, and so are the
+The latest stable chart is `0.9.14` (`appVersion: v0.9.14`). Release
+candidate `0.9.15-rc.1` is also published; Helm installs it only when you name
+its version. The release candidate `0.9.14-rc.1` is superseded by `0.9.14`,
+and so are the
 release candidates `0.9.13-rc.1`, `0.9.12-rc.1`, `0.9.11-rc.1`, `0.9.10-rc.1`, `0.9.9-rc.1`, `0.9.8-rc.1`, `0.9.7-rc.1`, `0.9.6-rc.1`, `0.9.6-rc.2`, `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
 `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
 `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
@@ -56,7 +58,21 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.14`. Compared with `0.9.13`, it adds no migration and no background
+Use `0.9.14`, or name `0.9.15-rc.1` to test the release candidate. The
+candidate adds no migration and no background task, and its Secrets are those of
+`0.9.14`. Two values are new: `application.anonRateLimit` (default `30/minute`)
+and `application.instanceRateLimit` (default `300/minute`), which the API
+ConfigMap gets as `ANON_RATE_LIMIT` and `INSTANCE_RATE_LIMIT`; see
+[Limits per client address](#limits-per-client-address). Upgrade from `0.9.14`
+with `helm upgrade` and `--version 0.9.15-rc.1` without stopping the workers and
+without changing the values. The
+[release notes](../../docs/releases/hangar-v0.9.15-rc.1.md) list every change.
+Rolling back from `0.9.15-rc.1` to `0.9.14` needs no schema change and no queue
+drain: run `helm upgrade` with `--version 0.9.14`. That chart refuses the two new
+values, so remove them from your values file first and do not use
+`--reuse-values`, which carries them over.
+
+`0.9.14` compared with `0.9.13` adds no migration and no background
 task, and its Secrets are those of `0.9.13`. One value is new:
 `api.databasePoolSize` (default `20`) limits the database connections that each
 API worker keeps open and reuses, and the API Deployment gets it as
@@ -69,7 +85,7 @@ connections, which it can reach during an upgrade, or lower the value; see
 `0.9.13` itself, the old Pod still opens a connection for every request, without
 a limit, so upgrade at a quiet time. The
 [release notes](../../docs/releases/hangar-v0.9.14.md) list every change.
-`0.9.13` is the previous stable release and the supported rollback target;
+`0.9.13` is the stable release before it and a supported rollback target;
 rolling back from `0.9.14` to it needs no schema change, no queue drain and no
 change to the values: run `helm upgrade` with `--version 0.9.13`, which ignores
 `api.databasePoolSize`. `0.9.14-rc.1` is not a rollback target.
@@ -568,7 +584,7 @@ and the import worker. Follow the
 
 ## Limits per client address
 
-In charts after `0.9.14`, `application.anonRateLimit` (default `30/minute`)
+From chart `0.9.15-rc.1`, `application.anonRateLimit` (default `30/minute`)
 limits API requests without a session, and `application.instanceRateLimit`
 (default `300/minute`) separately what every page load reads. Both count per
 client address, which `application.numProxies` selects, and render as

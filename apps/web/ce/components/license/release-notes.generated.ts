@@ -11,13 +11,13 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.14",
+  version: "0.9.15-rc.1",
   highlights: [
-    "Project invitations check the workspace membership.",
-    "The API answers faster and limits its database connections.",
-    "New installations run two API processes.",
-    "Replacing an API process no longer interrupts requests.",
-    "Workspace invitations can be sent again.",
+    "More mentions notify people.",
+    "Project invitations work from the email.",
+    "Work items that match several filter values are counted once.",
+    "Page loads have their own rate limit.",
+    "Edits of long descriptions put less load on the server.",
   ],
   upstream: {
     version: "1.5.3",

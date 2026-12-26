@@ -479,14 +479,13 @@ Accepting a project invitation also adds somebody new to the workspace. So:
   is computed from `created_at`, so it also covers invitations stored earlier.
   There is no resend: to renew an invitation, withdraw it and invite the address
   again.
-- **The link.** Only the email carries the token, in a link to
-  `/project-invitations/`. API responses contain neither the token nor the text of
-  the email. The read endpoint of the link needs no session and returns the project
-  and workspace names, the role, the state and the expiry, but not the invited
-  address. To somebody signed in it also says whether the invitation is for their
-  account (`is_invitee`).
+- **The link.** The email links to `/project-invitations/`. API responses return
+  only the fields that the pages use. The read endpoint of the link needs no
+  session and returns the project and workspace names, the role, the state and the
+  expiry, but not the invited address. To somebody signed in it also says whether
+  the invitation is for their account (`is_invitee`).
 
-Links sent before this carry no token and cannot be accepted; invite those
+Links in project invitation emails sent before `0.9.15` do not work; invite those
 addresses again. A project invitation does not authorize a sign-up: with
 `ENABLE_SIGNUP=0`, invite a person without an account to the workspace first.
 `test_project_invitation_link_app.py` pins these rules.
