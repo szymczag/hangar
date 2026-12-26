@@ -60,7 +60,12 @@ def workspace_invitation(email, workspace_id, token, current_site, inviter):
             subject=subject,
             text_body=text_content,
             html_body=html_content,
-            idempotency_key=f"workspace-invitation:{workspace_member_invite.id}",
+            # Fork (see FORK.md): one email per sending. Resending moves the
+            # expiry; a retry of this task does not.
+            idempotency_key=(
+                f"workspace-invitation:{workspace_member_invite.id}"
+                f":{int(workspace_member_invite.expires_at.timestamp())}"
+            ),
         )
         return
     except (Workspace.DoesNotExist, WorkspaceMemberInvite.DoesNotExist):

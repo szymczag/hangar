@@ -3,21 +3,19 @@
 # See the LICENSE file for details.
 
 # Python imports
-from datetime import datetime, timedelta
-
-import jwt
+from datetime import timedelta
 
 # Django imports
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 # Third party modules
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 
 # Module imports
 from plane.utils.constant_time import secret_equals
@@ -28,6 +26,14 @@ from plane.app.serializers import (
     WorkSpaceMemberSerializer,
 )
 from plane.app.views.base import BaseAPIView
+from plane.authentication.services.invitations import (
+    INVITATION_LIFETIME,
+    InvitationsPending,
+    create_workspace_invitations,
+    is_unanswered,
+    pending_invitations,
+    renew_invitation,
+)
 from plane.authentication.utils.sso_domain_policy import (
     invitation_policy_snapshot,
     invitation_rejection_reason,
@@ -39,6 +45,16 @@ from plane.utils.cache import invalidate_cache, invalidate_cache_directly
 from plane.utils.host import base_host
 from plane.utils.invite_payload import normalized_invite_entries
 from .. import BaseViewSet
+
+# How long one invitation waits before it can be emailed again.
+RESEND_COOLDOWN = timedelta(minutes=1)
+
+
+class InvitationResendThrottle(UserRateThrottle):
+    """How many invitations one person may resend, whichever they are."""
+
+    rate = "60/hour"
+    scope = "invitation_resend"
 
 
 class WorkspaceInvitationPolicyEndpoint(BaseAPIView):
@@ -108,13 +124,22 @@ class WorkspaceInvitationsViewset(BaseViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # Addresses are stored and compared in lower case.
+        emails = [{**email, "email": email["email"].strip().lower()} for email in emails]
+        addresses = [email["email"] for email in emails]
+        if len(set(addresses)) != len(addresses):
+            return Response(
+                {"error": "Each email address can be invited only once"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         # Get the workspace object
         workspace = Workspace.objects.get(slug=slug)
 
         # Check if user is already a member of workspace
         workspace_members = WorkspaceMember.objects.filter(
             workspace_id=workspace.id,
-            member__email__in=[email.get("email") for email in emails],
+            member__email__in=addresses,
             is_active=True,
         ).select_related("member", "member__avatar_asset")
 
@@ -127,58 +152,110 @@ class WorkspaceInvitationsViewset(BaseViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        workspace_invitations = []
-        for email in emails:
+        for address in addresses:
             try:
-                validate_email(email.get("email"))
-                # The domain policy is enforced at sign-in, so without this an
-                # address it will refuse can still be invited: the row is
-                # written and an outsider is emailed the workspace name.
-                rejection = invitation_rejection_reason(email.get("email"))
-                if rejection:
-                    return Response({"error": rejection}, status=status.HTTP_400_BAD_REQUEST)
-                workspace_invitations.append(
-                    WorkspaceMemberInvite(
-                        email=email.get("email").strip().lower(),
-                        workspace_id=workspace.id,
-                        token=jwt.encode(
-                            {"email": email, "timestamp": datetime.now().timestamp()},
-                            settings.SECRET_KEY,
-                            algorithm="HS256",
-                        ),
-                        role=email["role"],
-                        expires_at=timezone.now() + timedelta(days=7),
-                        created_by=request.user,
-                    )
-                )
+                validate_email(address)
             except ValidationError:
                 return Response(
-                    {
-                        "error": f"Invalid email - {email} provided a valid email address is required to send the invite"  # noqa: E501
-                    },
+                    {"error": f"Invalid email - {address}. A valid email address is required to send the invite"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-        # Create workspace member invite
-        workspace_invitations = WorkspaceMemberInvite.objects.bulk_create(
-            workspace_invitations, batch_size=10, ignore_conflicts=True
-        )
+            # The domain policy is enforced at sign-in, so without this an
+            # address it will refuse can still be invited: the row is
+            # written and an outsider is emailed the workspace name.
+            rejection = invitation_rejection_reason(address)
+            if rejection:
+                return Response({"error": rejection}, status=status.HTTP_400_BAD_REQUEST)
 
-        current_site = base_host(request=request, is_app=True)
+        # Fork (see FORK.md): all or none, and never "sent" for an address whose
+        # existing invitation kept the new one from being written.
+        try:
+            workspace_invitations = create_workspace_invitations(workspace, emails, request.user)
+        except InvitationsPending as exc:
+            return Response(
+                {
+                    "error": f"Already invited: {', '.join(exc.emails)}. Its sender or an admin can resend it",
+                    "emails": exc.emails,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except IntegrityError:
+            return Response(
+                {"error": "Some of these addresses were just invited by someone else"},
+                status=status.HTTP_409_CONFLICT,
+            )
 
         # Send invitations
         for invitation in workspace_invitations:
-            workspace_invitation.delay(
-                invitation.email,
-                workspace.id,
-                invitation.token,
-                current_site,
-                request.user.email,
-            )
+            self._send(invitation, workspace)
 
         return Response({"message": "Emails sent successfully"}, status=status.HTTP_200_OK)
 
+    def _send(self, invitation, workspace):
+        workspace_invitation.delay(
+            invitation.email,
+            workspace.id,
+            invitation.token,
+            base_host(request=self.request, is_app=True),
+            self.request.user.email,
+        )
+
+    def resend(self, request, slug, pk):
+        """Renew an unanswered invitation, expired or not, and email the new link."""
+        # Asked here so that the answer carries a reason the panel can show.
+        if not InvitationResendThrottle().allow_request(request, self):
+            return Response(
+                {"error": "You have resent too many invitations. Try again later"},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        now = timezone.now()
+        with transaction.atomic():
+            # ``of``: the queryset joins the nullable sender, which cannot be locked.
+            invitation = self.get_queryset().select_for_update(of=("self",)).get(pk=pk)
+            # A member may resend only an invitation they sent.
+            self.check_object_permissions(request, invitation)
+
+            if not is_unanswered(invitation):
+                return Response(
+                    {"error": "This invitation was already answered. Send a new one instead"},
+                    status=status.HTTP_409_CONFLICT,
+                )
+
+            # The rules of create(), asked again: any of them may have changed.
+            requesting_user = WorkspaceMember.objects.get(workspace__slug=slug, member=request.user, is_active=True)
+            if invitation.role > requesting_user.role:
+                return Response(
+                    {"error": "You cannot invite a user with higher role"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if WorkspaceMember.objects.filter(
+                workspace_id=invitation.workspace_id, member__email__iexact=invitation.email, is_active=True
+            ).exists():
+                return Response(
+                    {"error": "This person is already a member of the workspace"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            rejection = invitation_rejection_reason(invitation.email)
+            if rejection:
+                return Response({"error": rejection}, status=status.HTTP_400_BAD_REQUEST)
+
+            # Every send sets the expiry, so the expiry tells when the last one was.
+            if invitation.expires_at and invitation.expires_at - INVITATION_LIFETIME > now - RESEND_COOLDOWN:
+                return Response(
+                    {"error": "This invitation was sent less than a minute ago"},
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+
+            renew_invitation(invitation, now)
+
+        self._send(invitation, invitation.workspace)
+        return Response(WorkSpaceMemberInviteSerializer(invitation).data, status=status.HTTP_200_OK)
+
+    @transaction.atomic
     def partial_update(self, request, slug, pk):
-        workspace_member_invite = self.get_queryset().get(pk=pk)
+        # Locked: saving a stale copy would undo an acceptance made meanwhile.
+        workspace_member_invite = self.get_queryset().select_for_update(of=("self",)).get(pk=pk)
         # A member may change only an invitation they sent.
         self.check_object_permissions(request, workspace_member_invite)
 
@@ -278,9 +355,11 @@ class WorkspaceJoinEndpoint(BaseAPIView):
                 member=request.user,
             ).first()
             if workspace_member is not None:
-                workspace_member.is_active = True
-                workspace_member.role = workspace_invite.role
-                workspace_member.save(update_fields=["is_active", "role", "updated_at"])
+                # Somebody already in the workspace keeps the role they have.
+                if not workspace_member.is_active:
+                    workspace_member.is_active = True
+                    workspace_member.role = workspace_invite.role
+                    workspace_member.save(update_fields=["is_active", "role", "updated_at"])
             else:
                 WorkspaceMember.objects.create(
                     workspace=workspace_invite.workspace,
@@ -315,9 +394,8 @@ class UserWorkspaceInvitationsViewSet(BaseViewSet):
     model = WorkspaceMemberInvite
 
     def get_queryset(self):
-        return self.filter_queryset(
-            super().get_queryset().filter(email=self.request.user.email).select_related("workspace")
-        )
+        # Only what can still be accepted is offered.
+        return self.filter_queryset(pending_invitations(self.request.user.email).select_related("workspace"))
 
     def list(self, request):
         # Self-service route with no `slug`, so the role decorators do not
@@ -367,11 +445,15 @@ class UserWorkspaceInvitationsViewSet(BaseViewSet):
                 )
 
             for invitation in workspace_invitations:
-                WorkspaceMember.objects.update_or_create(
+                workspace_member, created = WorkspaceMember.objects.get_or_create(
                     workspace_id=invitation.workspace_id,
                     member=request.user,
                     defaults={"is_active": True, "role": invitation.role},
                 )
+                if not created and not workspace_member.is_active:
+                    workspace_member.is_active = True
+                    workspace_member.role = invitation.role
+                    workspace_member.save(update_fields=["is_active", "role", "updated_at"])
                 cache_kwargs = {
                     "path": f"/api/workspaces/{invitation.workspace.slug}/members/",
                     "user": False,
