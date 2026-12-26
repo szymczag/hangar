@@ -414,5 +414,31 @@
         }
       }
     }
+  },
+  "project_invitation": {
+    "title": "{project} に招待されました",
+    "description": "承認すると、ワークスペース「{workspace}」のこのプロジェクトに参加できます。招待の有効期限は {date} です。",
+    "accept": "承認",
+    "ignore": "無視",
+    "expired_title": "{project} への招待の有効期限が切れました",
+    "expired_description": "招待は 7 日間有効です。招待した方に、招待を取り消してもう一度招待するよう依頼してください。",
+    "wrong_account_title": "この招待は別のアカウント宛てです",
+    "wrong_account_description": "{email} としてサインインしています。サインアウトしてからリンクをもう一度開き、招待が送信されたアドレスでサインインしてください。",
+    "answered_title": "この招待にはすでに回答済みです",
+    "answered_description": "引き続きプロジェクトへのアクセスが必要な場合は、招待した方に新しい招待を依頼してください。",
+    "accepted_title": "{project} への招待はすでに承認済みです",
+    "inactive_title": "この招待リンクは無効になりました",
+    "inactive_description": "招待が取り消されたか、リンクが不完全です。最新のメールのリンクを使用するか、新しい招待を依頼してください。",
+    "former_member_title": "先にワークスペース「{workspace}」への招待が必要です",
+    "former_member_description": "以前このワークスペースのメンバーでした。ワークスペースの管理者に招待を依頼してから、このリンクをもう一度開いてください。",
+    "not_allowed_title": "この招待ではワークスペース「{workspace}」に参加できません",
+    "not_allowed_description": "招待した方には、新しいメンバーを追加する権限がありません。ワークスペースの管理者に招待を依頼してから、このリンクをもう一度開いてください。",
+    "load_failed_title": "招待を読み込めませんでした",
+    "load_failed_description": "サーバーから応答がありませんでした。招待の内容は変わっていません。",
+    "try_again": "もう一度試す",
+    "go_home": "ホームに進む",
+    "sign_in": "サインインして続行",
+    "answer_failed": "回答を保存できませんでした。もう一度お試しください。",
+    "sign_out_failed": "サインアウトできませんでした。もう一度お試しください。"
   }
 }

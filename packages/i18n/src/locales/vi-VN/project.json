@@ -414,5 +414,31 @@
         }
       }
     }
+  },
+  "project_invitation": {
+    "title": "Bạn đã được mời vào {project}",
+    "description": "Chấp nhận để tham gia dự án này trong không gian làm việc {workspace}. Lời mời có hiệu lực đến {date}.",
+    "accept": "Chấp nhận",
+    "ignore": "Bỏ qua",
+    "expired_title": "Lời mời vào {project} của bạn đã hết hạn",
+    "expired_description": "Lời mời có hiệu lực trong bảy ngày. Hãy nhờ người đã mời bạn thu hồi lời mời và mời lại.",
+    "wrong_account_title": "Lời mời này dành cho một tài khoản khác",
+    "wrong_account_description": "Bạn đang đăng nhập bằng {email}. Hãy đăng xuất, mở lại liên kết và đăng nhập bằng địa chỉ đã nhận lời mời.",
+    "answered_title": "Lời mời này đã được trả lời",
+    "answered_description": "Nếu bạn vẫn cần truy cập dự án, hãy yêu cầu người đã mời bạn gửi lời mời mới.",
+    "accepted_title": "Bạn đã chấp nhận lời mời vào {project}",
+    "inactive_title": "Liên kết mời này không còn hoạt động",
+    "inactive_description": "Lời mời đã bị thu hồi hoặc liên kết không đầy đủ. Hãy dùng liên kết trong email mới nhất hoặc yêu cầu lời mời mới.",
+    "former_member_title": "Trước tiên bạn cần được mời vào không gian làm việc {workspace}",
+    "former_member_description": "Bạn từng là thành viên của không gian làm việc này. Hãy nhờ quản trị viên không gian làm việc mời bạn, sau đó mở lại liên kết này.",
+    "not_allowed_title": "Lời mời này không thể thêm bạn vào không gian làm việc {workspace}",
+    "not_allowed_description": "Người đã mời bạn không thể thêm người mới vào đó. Hãy nhờ quản trị viên không gian làm việc mời bạn, sau đó mở lại liên kết này.",
+    "load_failed_title": "Không thể tải lời mời này",
+    "load_failed_description": "Máy chủ không phản hồi. Lời mời của bạn không thay đổi.",
+    "try_again": "Thử lại",
+    "go_home": "Tiếp tục đến trang chủ",
+    "sign_in": "Đăng nhập để tiếp tục",
+    "answer_failed": "Không thể lưu câu trả lời của bạn. Vui lòng thử lại.",
+    "sign_out_failed": "Đăng xuất thất bại. Vui lòng thử lại."
   }
 }

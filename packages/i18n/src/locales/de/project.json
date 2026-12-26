@@ -414,5 +414,31 @@
         }
       }
     }
+  },
+  "project_invitation": {
+    "title": "Sie wurden zu {project} eingeladen",
+    "description": "Nehmen Sie die Einladung an, um diesem Projekt im Arbeitsbereich {workspace} beizutreten. Die Einladung ist bis {date} gültig.",
+    "accept": "Annehmen",
+    "ignore": "Ignorieren",
+    "expired_title": "Ihre Einladung zu {project} ist abgelaufen",
+    "expired_description": "Eine Einladung ist sieben Tage gültig. Bitten Sie die Person, die Sie eingeladen hat, sie zurückzuziehen und Sie erneut einzuladen.",
+    "wrong_account_title": "Diese Einladung gilt für ein anderes Konto",
+    "wrong_account_description": "Sie sind als {email} angemeldet. Melden Sie sich ab, öffnen Sie den Link erneut und melden Sie sich mit der Adresse an, an die die Einladung gesendet wurde.",
+    "answered_title": "Diese Einladung wurde bereits beantwortet",
+    "answered_description": "Wenn Sie weiterhin Zugriff auf das Projekt benötigen, bitten Sie die Person, die Sie eingeladen hat, um eine neue Einladung.",
+    "accepted_title": "Sie haben die Einladung zu {project} bereits angenommen",
+    "inactive_title": "Dieser Einladungslink ist nicht mehr aktiv",
+    "inactive_description": "Die Einladung wurde zurückgezogen oder der Link ist unvollständig. Verwenden Sie den Link in der neuesten E-Mail oder bitten Sie um eine neue Einladung.",
+    "former_member_title": "Sie benötigen zuerst eine Einladung zum Arbeitsbereich {workspace}",
+    "former_member_description": "Sie waren früher Mitglied dieses Arbeitsbereichs. Bitten Sie einen Administrator des Arbeitsbereichs um eine Einladung und öffnen Sie dann diesen Link erneut.",
+    "not_allowed_title": "Diese Einladung kann Sie nicht zum Arbeitsbereich {workspace} hinzufügen",
+    "not_allowed_description": "Die Person, die Sie eingeladen hat, kann dort keine neuen Personen hinzufügen. Bitten Sie einen Administrator des Arbeitsbereichs um eine Einladung und öffnen Sie dann diesen Link erneut.",
+    "load_failed_title": "Diese Einladung konnte nicht geladen werden",
+    "load_failed_description": "Der Server hat nicht geantwortet. Ihre Einladung ist unverändert.",
+    "try_again": "Erneut versuchen",
+    "go_home": "Weiter zur Startseite",
+    "sign_in": "Anmelden, um fortzufahren",
+    "answer_failed": "Ihre Antwort konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+    "sign_out_failed": "Abmeldung fehlgeschlagen. Bitte versuchen Sie es erneut."
   }
 }

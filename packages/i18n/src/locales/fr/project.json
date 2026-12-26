@@ -414,5 +414,31 @@
         }
       }
     }
+  },
+  "project_invitation": {
+    "title": "Vous avez été invité à rejoindre {project}",
+    "description": "Acceptez pour rejoindre ce projet dans l’espace de travail {workspace}. L’invitation est valable jusqu’au {date}.",
+    "accept": "Accepter",
+    "ignore": "Ignorer",
+    "expired_title": "Votre invitation à {project} a expiré",
+    "expired_description": "Une invitation est valable sept jours. Demandez à la personne qui vous a invité de la retirer et de vous inviter à nouveau.",
+    "wrong_account_title": "Cette invitation est destinée à un autre compte",
+    "wrong_account_description": "Vous êtes connecté en tant que {email}. Déconnectez-vous, ouvrez à nouveau le lien et connectez-vous avec l’adresse à laquelle l’invitation a été envoyée.",
+    "answered_title": "Cette invitation a déjà reçu une réponse",
+    "answered_description": "Si vous avez encore besoin d’accéder au projet, demandez une nouvelle invitation à la personne qui vous a invité.",
+    "accepted_title": "Vous avez déjà accepté l’invitation à {project}",
+    "inactive_title": "Ce lien d’invitation n’est plus actif",
+    "inactive_description": "L’invitation a été retirée ou le lien est incomplet. Utilisez le lien de l’e-mail le plus récent ou demandez une nouvelle invitation.",
+    "former_member_title": "Vous devez d’abord être invité dans l’espace de travail {workspace}",
+    "former_member_description": "Vous étiez auparavant membre de cet espace de travail. Demandez à un administrateur de l’espace de travail de vous y inviter, puis ouvrez à nouveau ce lien.",
+    "not_allowed_title": "Cette invitation ne peut pas vous ajouter à l’espace de travail {workspace}",
+    "not_allowed_description": "La personne qui vous a invité ne peut pas y ajouter de nouvelles personnes. Demandez à un administrateur de l’espace de travail de vous y inviter, puis ouvrez à nouveau ce lien.",
+    "load_failed_title": "Impossible de charger cette invitation",
+    "load_failed_description": "Le serveur n’a pas répondu. Votre invitation n’a pas changé.",
+    "try_again": "Réessayer",
+    "go_home": "Continuer vers l’accueil",
+    "sign_in": "Se connecter pour continuer",
+    "answer_failed": "Votre réponse n’a pas pu être enregistrée. Veuillez réessayer.",
+    "sign_out_failed": "Échec de la déconnexion. Veuillez réessayer."
   }
 }

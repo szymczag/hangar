@@ -414,5 +414,31 @@
         }
       }
     }
+  },
+  "project_invitation": {
+    "title": "您已受邀加入 {project}",
+    "description": "接受邀請即可加入工作區 {workspace} 中的此專案。邀請有效期限至 {date}。",
+    "accept": "接受",
+    "ignore": "忽略",
+    "expired_title": "您加入 {project} 的邀請已過期",
+    "expired_description": "邀請的有效期限為七天。請讓邀請您的人撤回邀請並重新邀請您。",
+    "wrong_account_title": "此邀請屬於另一個帳戶",
+    "wrong_account_description": "您目前以 {email} 登入。請登出，重新開啟連結，然後使用收到邀請的地址登入。",
+    "answered_title": "此邀請已獲回覆",
+    "answered_description": "如果您仍需要存取該專案，請向邀請您的人索取新的邀請。",
+    "accepted_title": "您已接受加入 {project} 的邀請",
+    "inactive_title": "此邀請連結已失效",
+    "inactive_description": "邀請已被撤回或連結不完整。請使用最新郵件中的連結，或索取新的邀請。",
+    "former_member_title": "您需要先取得工作區 {workspace} 的邀請",
+    "former_member_description": "您曾是此工作區的成員。請讓工作區管理員邀請您，然後重新開啟此連結。",
+    "not_allowed_title": "此邀請無法將您加入工作區 {workspace}",
+    "not_allowed_description": "邀請您的人無法在該工作區新增成員。請讓工作區管理員邀請您，然後重新開啟此連結。",
+    "load_failed_title": "無法載入此邀請",
+    "load_failed_description": "伺服器沒有回應。您的邀請沒有變更。",
+    "try_again": "重試",
+    "go_home": "繼續前往首頁",
+    "sign_in": "登入以繼續",
+    "answer_failed": "無法儲存您的回覆。請再試一次。",
+    "sign_out_failed": "登出失敗。請再試一次。"
   }
 }

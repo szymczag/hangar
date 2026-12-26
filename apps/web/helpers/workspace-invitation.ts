@@ -5,7 +5,6 @@
  */
 
 import { validate as uuidValidate } from "uuid";
-import type { IWorkspaceMemberInvitation } from "@plane/types";
 import { SLUG_REGEX } from "@plane/utils";
 
 // The invitation link the API mails: <web>/workspace-invitations/?invitation_id=…&slug=…&token=….
@@ -32,7 +31,7 @@ export type TInvitationState = "pending" | "expired" | "declined";
  * answered one is over, and one without an expiry date counts as expired.
  */
 export const getInvitationState = (
-  invitation: Pick<IWorkspaceMemberInvitation, "responded_at" | "expires_at">,
+  invitation: { responded_at: Date | string | null; expires_at: string | null },
   now: Date
 ): TInvitationState => {
   if (invitation.responded_at) return "declined";

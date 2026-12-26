@@ -414,5 +414,31 @@
         }
       }
     }
+  },
+  "project_invitation": {
+    "title": "您已受邀加入 {project}",
+    "description": "接受邀请即可加入工作区 {workspace} 中的此项目。邀请有效期至 {date}。",
+    "accept": "接受",
+    "ignore": "忽略",
+    "expired_title": "您加入 {project} 的邀请已过期",
+    "expired_description": "邀请的有效期为七天。请让邀请您的人撤回邀请并重新邀请您。",
+    "wrong_account_title": "此邀请属于另一个账户",
+    "wrong_account_description": "您当前以 {email} 登录。请退出登录，重新打开链接，然后使用接收邀请的地址登录。",
+    "answered_title": "此邀请已得到答复",
+    "answered_description": "如果您仍需要访问该项目，请向邀请您的人索取新的邀请。",
+    "accepted_title": "您已接受加入 {project} 的邀请",
+    "inactive_title": "此邀请链接已失效",
+    "inactive_description": "邀请已被撤回或链接不完整。请使用最新邮件中的链接，或索取新的邀请。",
+    "former_member_title": "您需要先获得工作区 {workspace} 的邀请",
+    "former_member_description": "您曾是此工作区的成员。请让工作区管理员邀请您，然后重新打开此链接。",
+    "not_allowed_title": "此邀请无法将您加入工作区 {workspace}",
+    "not_allowed_description": "邀请您的人无法向该工作区添加新成员。请让工作区管理员邀请您，然后重新打开此链接。",
+    "load_failed_title": "无法加载此邀请",
+    "load_failed_description": "服务器没有响应。您的邀请没有变化。",
+    "try_again": "重试",
+    "go_home": "继续前往首页",
+    "sign_in": "登录以继续",
+    "answer_failed": "无法保存您的答复。请重试。",
+    "sign_out_failed": "退出登录失败。请重试。"
   }
 }

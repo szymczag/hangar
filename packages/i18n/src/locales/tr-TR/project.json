@@ -414,5 +414,31 @@
         }
       }
     }
+  },
+  "project_invitation": {
+    "title": "{project} projesine davet edildiniz",
+    "description": "{workspace} çalışma alanındaki bu projeye katılmak için kabul edin. Davetin son geçerlilik tarihi: {date}.",
+    "accept": "Kabul et",
+    "ignore": "Yok say",
+    "expired_title": "{project} projesine davetinizin süresi doldu",
+    "expired_description": "Davetler yedi gün geçerlidir. Sizi davet eden kişiden daveti geri çekip sizi yeniden davet etmesini isteyin.",
+    "wrong_account_title": "Bu davet başka bir hesap için",
+    "wrong_account_description": "{email} olarak oturum açtınız. Oturumu kapatın, bağlantıyı yeniden açın ve davetin gönderildiği adresle oturum açın.",
+    "answered_title": "Bu davet zaten yanıtlandı",
+    "answered_description": "Projeye hâlâ erişmeniz gerekiyorsa sizi davet eden kişiden yeni bir davet isteyin.",
+    "accepted_title": "{project} projesine daveti zaten kabul ettiniz",
+    "inactive_title": "Bu davet bağlantısı artık etkin değil",
+    "inactive_description": "Davet geri çekildi veya bağlantı eksik. En son e-postadaki bağlantıyı kullanın ya da yeni bir davet isteyin.",
+    "former_member_title": "Önce {workspace} çalışma alanına davet edilmeniz gerekiyor",
+    "former_member_description": "Daha önce bu çalışma alanının üyesiydiniz. Bir çalışma alanı yöneticisinden sizi davet etmesini isteyin, ardından bu bağlantıyı yeniden açın.",
+    "not_allowed_title": "Bu davet sizi {workspace} çalışma alanına ekleyemez",
+    "not_allowed_description": "Sizi davet eden kişi buraya yeni kişiler ekleyemez. Bir çalışma alanı yöneticisinden sizi davet etmesini isteyin, ardından bu bağlantıyı yeniden açın.",
+    "load_failed_title": "Bu davet yüklenemedi",
+    "load_failed_description": "Sunucu yanıt vermedi. Davetiniz değişmedi.",
+    "try_again": "Tekrar dene",
+    "go_home": "Ana sayfaya devam et",
+    "sign_in": "Devam etmek için oturum açın",
+    "answer_failed": "Yanıtınız kaydedilemedi. Lütfen tekrar deneyin.",
+    "sign_out_failed": "Oturum kapatılamadı. Lütfen tekrar deneyin."
   }
 }

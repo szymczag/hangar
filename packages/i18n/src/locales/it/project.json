@@ -414,5 +414,31 @@
         }
       }
     }
+  },
+  "project_invitation": {
+    "title": "Ha ricevuto un invito a {project}",
+    "description": "Accetti per unirsi a questo progetto nello spazio di lavoro {workspace}. L’invito è valido fino al {date}.",
+    "accept": "Accetta",
+    "ignore": "Ignora",
+    "expired_title": "Il Suo invito a {project} è scaduto",
+    "expired_description": "Un invito è valido per sette giorni. Chieda alla persona che L’ha invitata di ritirarlo e di inviarne uno nuovo.",
+    "wrong_account_title": "Questo invito è per un altro account",
+    "wrong_account_description": "Ha effettuato l’accesso come {email}. Esca, apra di nuovo il link e acceda con l’indirizzo a cui è stato inviato l’invito.",
+    "answered_title": "A questo invito è già stata data una risposta",
+    "answered_description": "Se ha ancora bisogno di accedere al progetto, chieda un nuovo invito alla persona che L’ha invitata.",
+    "accepted_title": "Ha già accettato l’invito a {project}",
+    "inactive_title": "Questo link di invito non è più attivo",
+    "inactive_description": "L’invito è stato ritirato o il link è incompleto. Usi il link nell’email più recente o chieda un nuovo invito.",
+    "former_member_title": "Prima Le serve un invito allo spazio di lavoro {workspace}",
+    "former_member_description": "In passato faceva parte di questo spazio di lavoro. Chieda a un amministratore dello spazio di lavoro di invitarLa, poi apra di nuovo questo link.",
+    "not_allowed_title": "Questo invito non può aggiungerLa allo spazio di lavoro {workspace}",
+    "not_allowed_description": "La persona che L’ha invitata non può aggiungere nuove persone. Chieda a un amministratore dello spazio di lavoro di invitarLa, poi apra di nuovo questo link.",
+    "load_failed_title": "Impossibile caricare questo invito",
+    "load_failed_description": "Il server non ha risposto. Il Suo invito non è cambiato.",
+    "try_again": "Riprova",
+    "go_home": "Vai alla home",
+    "sign_in": "Accedi per continuare",
+    "answer_failed": "Impossibile salvare la risposta. Riprovi.",
+    "sign_out_failed": "Disconnessione non riuscita. Riprovi."
   }
 }

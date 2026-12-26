@@ -414,5 +414,31 @@
         }
       }
     }
+  },
+  "project_invitation": {
+    "title": "Byli jste pozváni do projektu {project}",
+    "description": "Přijetím se připojíte k tomuto projektu v pracovním prostoru {workspace}. Pozvánka platí do {date}.",
+    "accept": "Přijmout",
+    "ignore": "Ignorovat",
+    "expired_title": "Platnost vaší pozvánky do projektu {project} vypršela",
+    "expired_description": "Pozvánka platí sedm dní. Požádejte osobu, která vás pozvala, aby ji stáhla a pozvala vás znovu.",
+    "wrong_account_title": "Tato pozvánka je pro jiný účet",
+    "wrong_account_description": "Jste přihlášeni jako {email}. Odhlaste se, znovu otevřete odkaz a přihlaste se adresou, na kterou byla pozvánka odeslána.",
+    "answered_title": "Na tuto pozvánku již bylo odpovězeno",
+    "answered_description": "Pokud přístup k projektu stále potřebujete, požádejte osobu, která vás pozvala, o novou pozvánku.",
+    "accepted_title": "Pozvánku do projektu {project} jste již přijali",
+    "inactive_title": "Tento odkaz s pozvánkou již není aktivní",
+    "inactive_description": "Pozvánka byla stažena nebo je odkaz neúplný. Použijte odkaz v nejnovějším e-mailu nebo požádejte o novou pozvánku.",
+    "former_member_title": "Nejprve potřebujete pozvánku do pracovního prostoru {workspace}",
+    "former_member_description": "Dříve jste byli členem tohoto pracovního prostoru. Požádejte jeho administrátora o pozvání a poté tento odkaz otevřete znovu.",
+    "not_allowed_title": "Tato pozvánka vás nemůže přidat do pracovního prostoru {workspace}",
+    "not_allowed_description": "Osoba, která vás pozvala, do něj nemůže přidávat nové lidi. Požádejte administrátora pracovního prostoru o pozvání a poté tento odkaz otevřete znovu.",
+    "load_failed_title": "Pozvánku se nepodařilo načíst",
+    "load_failed_description": "Server neodpověděl. Vaše pozvánka se nezměnila.",
+    "try_again": "Zkusit znovu",
+    "go_home": "Pokračovat na domovskou stránku",
+    "sign_in": "Pokračovat přihlášením",
+    "answer_failed": "Vaši odpověď se nepodařilo uložit. Zkuste to prosím znovu.",
+    "sign_out_failed": "Odhlášení se nezdařilo. Zkuste to prosím znovu."
   }
 }

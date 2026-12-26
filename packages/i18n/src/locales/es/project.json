@@ -414,5 +414,31 @@
         }
       }
     }
+  },
+  "project_invitation": {
+    "title": "Tiene una invitación a {project}",
+    "description": "Acéptela para unirse a este proyecto en el espacio de trabajo {workspace}. La invitación es válida hasta el {date}.",
+    "accept": "Aceptar",
+    "ignore": "Ignorar",
+    "expired_title": "Su invitación a {project} ha caducado",
+    "expired_description": "Una invitación es válida durante siete días. Pida a la persona que le invitó que la retire y le invite de nuevo.",
+    "wrong_account_title": "Esta invitación es para otra cuenta",
+    "wrong_account_description": "Ha iniciado sesión como {email}. Cierre la sesión, vuelva a abrir el enlace e inicie sesión con la dirección a la que se envió la invitación.",
+    "answered_title": "Esta invitación ya fue respondida",
+    "answered_description": "Si todavía necesita acceso al proyecto, pida una nueva invitación a la persona que le invitó.",
+    "accepted_title": "Ya aceptó la invitación a {project}",
+    "inactive_title": "Este enlace de invitación ya no está activo",
+    "inactive_description": "La invitación se retiró o el enlace está incompleto. Use el enlace del correo más reciente o pida una nueva invitación.",
+    "former_member_title": "Primero necesita una invitación al espacio de trabajo {workspace}",
+    "former_member_description": "Usted fue miembro de este espacio de trabajo. Pida a un administrador del espacio de trabajo que le invite y luego vuelva a abrir este enlace.",
+    "not_allowed_title": "Esta invitación no puede añadirle al espacio de trabajo {workspace}",
+    "not_allowed_description": "La persona que le invitó no puede añadir a personas nuevas. Pida a un administrador del espacio de trabajo que le invite y luego vuelva a abrir este enlace.",
+    "load_failed_title": "No pudimos cargar esta invitación",
+    "load_failed_description": "El servidor no respondió. Su invitación no ha cambiado.",
+    "try_again": "Intentar de nuevo",
+    "go_home": "Continuar al inicio",
+    "sign_in": "Iniciar sesión para continuar",
+    "answer_failed": "No se pudo guardar su respuesta. Inténtelo de nuevo.",
+    "sign_out_failed": "No se pudo cerrar la sesión. Inténtelo de nuevo."
   }
 }

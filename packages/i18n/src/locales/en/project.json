@@ -414,5 +414,31 @@
         }
       }
     }
+  },
+  "project_invitation": {
+    "title": "You have been invited to {project}",
+    "description": "Accept to join this project in the {workspace} workspace. The invitation is valid until {date}.",
+    "accept": "Accept",
+    "ignore": "Ignore",
+    "expired_title": "Your invitation to {project} has expired",
+    "expired_description": "An invitation is valid for seven days. Ask the person who invited you to withdraw it and invite you again.",
+    "wrong_account_title": "This invitation is for another account",
+    "wrong_account_description": "You are signed in as {email}. Sign out, then open the link again and sign in with the address the invitation was sent to.",
+    "answered_title": "This invitation has already been answered",
+    "answered_description": "If you still need access to the project, ask the person who invited you for a new invitation.",
+    "accepted_title": "You have already accepted the invitation to {project}",
+    "inactive_title": "This invitation link is not active anymore",
+    "inactive_description": "The invitation was withdrawn or the link is incomplete. Use the link in the newest email or ask for a new invitation.",
+    "former_member_title": "You need an invitation to the {workspace} workspace first",
+    "former_member_description": "You used to be a member of this workspace. Ask a workspace admin to invite you to it, then open this link again.",
+    "not_allowed_title": "This invitation cannot add you to the {workspace} workspace",
+    "not_allowed_description": "The person who invited you cannot add new people to it. Ask a workspace admin to invite you to the workspace, then open this link again.",
+    "load_failed_title": "We could not load this invitation",
+    "load_failed_description": "The server did not answer. Your invitation has not changed.",
+    "try_again": "Try again",
+    "go_home": "Continue to home",
+    "sign_in": "Sign in to continue",
+    "answer_failed": "Your answer could not be saved. Please try again.",
+    "sign_out_failed": "Failed to sign out. Please try again."
   }
 }

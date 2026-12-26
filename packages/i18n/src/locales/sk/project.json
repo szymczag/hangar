@@ -414,5 +414,31 @@
         }
       }
     }
+  },
+  "project_invitation": {
+    "title": "Boli ste pozvaní do projektu {project}",
+    "description": "Prijatím sa pripojíte k tomuto projektu v pracovnom priestore {workspace}. Pozvánka platí do {date}.",
+    "accept": "Prijať",
+    "ignore": "Ignorovať",
+    "expired_title": "Platnosť vašej pozvánky do projektu {project} vypršala",
+    "expired_description": "Pozvánka platí sedem dní. Požiadajte osobu, ktorá vás pozvala, aby ju stiahla a pozvala vás znova.",
+    "wrong_account_title": "Táto pozvánka je pre iný účet",
+    "wrong_account_description": "Ste prihlásení ako {email}. Odhláste sa, znova otvorte odkaz a prihláste sa adresou, na ktorú bola pozvánka odoslaná.",
+    "answered_title": "Na túto pozvánku už bolo odpovedané",
+    "answered_description": "Ak prístup k projektu stále potrebujete, požiadajte osobu, ktorá vás pozvala, o novú pozvánku.",
+    "accepted_title": "Pozvánku do projektu {project} ste už prijali",
+    "inactive_title": "Tento odkaz s pozvánkou už nie je aktívny",
+    "inactive_description": "Pozvánka bola stiahnutá alebo je odkaz neúplný. Použite odkaz v najnovšom e-maile alebo požiadajte o novú pozvánku.",
+    "former_member_title": "Najprv potrebujete pozvánku do pracovného priestoru {workspace}",
+    "former_member_description": "V minulosti ste boli členom tohto pracovného priestoru. Požiadajte jeho administrátora o pozvanie a potom tento odkaz otvorte znova.",
+    "not_allowed_title": "Táto pozvánka vás nemôže pridať do pracovného priestoru {workspace}",
+    "not_allowed_description": "Osoba, ktorá vás pozvala, doň nemôže pridávať nových ľudí. Požiadajte administrátora pracovného priestoru o pozvanie a potom tento odkaz otvorte znova.",
+    "load_failed_title": "Pozvánku sa nepodarilo načítať",
+    "load_failed_description": "Server neodpovedal. Vaša pozvánka sa nezmenila.",
+    "try_again": "Skúsiť znova",
+    "go_home": "Pokračovať na domovskú stránku",
+    "sign_in": "Pokračovať prihlásením",
+    "answer_failed": "Vašu odpoveď sa nepodarilo uložiť. Skúste to znova.",
+    "sign_out_failed": "Odhlásenie zlyhalo. Skúste to znova."
   }
 }

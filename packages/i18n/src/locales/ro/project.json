@@ -414,5 +414,31 @@
         }
       }
     }
+  },
+  "project_invitation": {
+    "title": "Ați fost invitat la {project}",
+    "description": "Acceptați pentru a vă alătura acestui proiect din spațiul de lucru {workspace}. Invitația este valabilă până la {date}.",
+    "accept": "Acceptă",
+    "ignore": "Ignoră",
+    "expired_title": "Invitația dumneavoastră la {project} a expirat",
+    "expired_description": "O invitație este valabilă șapte zile. Rugați persoana care v-a invitat să o retragă și să vă invite din nou.",
+    "wrong_account_title": "Această invitație este pentru alt cont",
+    "wrong_account_description": "Sunteți autentificat ca {email}. Deconectați-vă, deschideți din nou linkul și autentificați-vă cu adresa la care a fost trimisă invitația.",
+    "answered_title": "La această invitație s-a răspuns deja",
+    "answered_description": "Dacă aveți în continuare nevoie de acces la proiect, cereți o invitație nouă persoanei care v-a invitat.",
+    "accepted_title": "Ați acceptat deja invitația la {project}",
+    "inactive_title": "Acest link de invitație nu mai este activ",
+    "inactive_description": "Invitația a fost retrasă sau linkul este incomplet. Folosiți linkul din cel mai recent e-mail sau cereți o invitație nouă.",
+    "former_member_title": "Aveți nevoie mai întâi de o invitație la spațiul de lucru {workspace}",
+    "former_member_description": "Ați fost membru al acestui spațiu de lucru. Rugați un administrator al spațiului de lucru să vă invite, apoi deschideți din nou acest link.",
+    "not_allowed_title": "Această invitație nu vă poate adăuga la spațiul de lucru {workspace}",
+    "not_allowed_description": "Persoana care v-a invitat nu poate adăuga persoane noi. Rugați un administrator al spațiului de lucru să vă invite, apoi deschideți din nou acest link.",
+    "load_failed_title": "Invitația nu a putut fi încărcată",
+    "load_failed_description": "Serverul nu a răspuns. Invitația dumneavoastră nu s-a modificat.",
+    "try_again": "Încearcă din nou",
+    "go_home": "Continuă la pagina principală",
+    "sign_in": "Autentificați-vă pentru a continua",
+    "answer_failed": "Răspunsul dumneavoastră nu a putut fi salvat. Încercați din nou.",
+    "sign_out_failed": "Deconectarea a eșuat. Încercați din nou."
   }
 }
