@@ -63,6 +63,8 @@ spec:
             {{- include "hangar.celerySecretEnv" $root | nindent 12 }}
             {{- if eq $worker.name "worker" }}
             {{- include "hangar.liveSecretEnv" $root | nindent 12 }}
+            - name: CELERY_WORKER_CONCURRENCY
+              value: {{ $worker.values.concurrency | default "" | quote }}
             {{- end }}
             {{- if or (eq $worker.name "worker") (eq $worker.name "import-worker") }}
             {{- include "hangar.objectStorageSecretEnv" $root | nindent 12 }}
@@ -71,6 +73,8 @@ spec:
             {{- include "hangar.mailAWSSecretEnv" $root | nindent 12 }}
             - name: HANGAR_WORKER_QUEUE
               value: email
+            - name: EMAIL_WORKER_CONCURRENCY
+              value: {{ $worker.values.concurrency | default "" | quote }}
             {{- end }}
             {{- if eq $worker.name "import-worker" }}
             - name: HANGAR_WORKER_QUEUE

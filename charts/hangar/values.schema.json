@@ -185,6 +185,7 @@
           "required": ["replicas", "resources"],
           "properties": {
             "replicas": { "type": "integer", "minimum": 1 },
+            "concurrency": { "type": ["integer", "null"], "minimum": 1 },
             "resources": { "$ref": "#/definitions/resources" }
           }
         }
@@ -478,7 +479,16 @@
         }
       ]
     },
-    "worker": { "$ref": "#/definitions/workerComponent" },
+    "worker": {
+      "allOf": [
+        { "$ref": "#/definitions/workerComponent" },
+        {
+          "properties": {
+            "concurrency": { "type": ["integer", "null"], "minimum": 1 }
+          }
+        }
+      ]
+    },
     "beatWorker": {
       "allOf": [
         { "$ref": "#/definitions/workerComponent" },

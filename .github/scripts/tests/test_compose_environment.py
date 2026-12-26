@@ -130,6 +130,8 @@ class ComposeEnvironmentTests(unittest.TestCase):
         for name in (
             "GUNICORN_WORKERS",
             "API_DATABASE_POOL_SIZE",
+            "CELERY_WORKER_CONCURRENCY",
+            "EMAIL_WORKER_CONCURRENCY",
             "AUTHENTICATION_RATE_LIMIT",
             "ANON_RATE_LIMIT",
             "INSTANCE_RATE_LIMIT",

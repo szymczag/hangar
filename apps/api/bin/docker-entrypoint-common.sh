@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-validate_timeout() {
+validate_positive_integer() {
     local value="$1"
     local name="$2"
 
@@ -14,13 +14,13 @@ validate_timeout() {
 
 wait_for_database() {
     local timeout_seconds="${DEPENDENCY_WAIT_TIMEOUT_SECONDS:-300}"
-    validate_timeout "$timeout_seconds" "DEPENDENCY_WAIT_TIMEOUT_SECONDS"
+    validate_positive_integer "$timeout_seconds" "DEPENDENCY_WAIT_TIMEOUT_SECONDS"
     timeout "$timeout_seconds" python manage.py wait_for_db "$@"
 }
 
 wait_for_migrations() {
     local timeout_seconds="${MIGRATION_WAIT_TIMEOUT_SECONDS:-600}"
-    validate_timeout "$timeout_seconds" "MIGRATION_WAIT_TIMEOUT_SECONDS"
+    validate_positive_integer "$timeout_seconds" "MIGRATION_WAIT_TIMEOUT_SECONDS"
     timeout "$timeout_seconds" python manage.py wait_for_migrations
 }
 

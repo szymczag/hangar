@@ -342,6 +342,29 @@ for address_rate in application.anonRateLimit:ANON_RATE_LIMIT application.instan
     done
 done
 
+# Worker processes. Empty, also for a values file without the value, leaves the
+# number to docker-entrypoint-worker.sh. Each worker gets only its own setting.
+assert_worker_concurrency() {
+    local expected_worker="$1" expected_mail="$2"
+    shift 2
+    local render="$tmp_dir/worker-concurrency.yaml"
+    local setting
+
+    helm template hangar "$chart_dir" --namespace hangar --kube-version "$kube_version" "$@" >"$render"
+    for setting in "CELERY_WORKER_CONCURRENCY=$expected_worker" "EMAIL_WORKER_CONCURRENCY=$expected_mail"; do
+        [[ "$(grep -A1 -E "^[[:space:]]+- name: ${setting%%=*}$" "$render" | sed -nE 's/^[[:space:]]+value: "(.*)"$/\1/p' | tr '\n' '|')" == "${setting#*=}|" ]] ||
+            fail "${setting%%=*} must render once as '${setting#*=}' with $*"
+    done
+}
+
+mail_values=(--set mail.enabled=true --set mail.serviceAccount.create=true
+    --set-string mail.ses.accountId=123456789012
+    --set-string mail.ses.eventsQueueUrl=https://sqs.eu-west-1.amazonaws.com/123456789012/hangar
+    --set-string mail.ses.eventsTopicArn=arn:aws:sns:eu-west-1:123456789012:hangar)
+assert_worker_concurrency "" "" "${mail_values[@]}"
+assert_worker_concurrency "" "" "${mail_values[@]}" --set worker.concurrency=null --set mail.worker.concurrency=null
+assert_worker_concurrency 8 3 "${mail_values[@]}" --set worker.concurrency=8 --set mail.worker.concurrency=3
+
 # Every rate the API reads is capped at a count of 999999 (_rate_setting): a
 # larger count would all but switch the throttle off, and one past Python's
 # 4300-digit integer limit stopped the API with a ValueError at import.
@@ -446,6 +469,11 @@ assert_invalid "preset mixed with a custom selector" \
 assert_invalid "multiple API replicas" --set api.replicas=2
 assert_invalid "zero API workers" --set api.gunicornWorkers=0
 assert_invalid "negative API database pool size" --set api.databasePoolSize=-1
+for concurrency_key in worker.concurrency mail.worker.concurrency; do
+    for invalid_concurrency in 0 -1 2.5 four; do
+        assert_invalid "$concurrency_key '$invalid_concurrency'" "${mail_values[@]}" --set "$concurrency_key=$invalid_concurrency"
+    done
+done
 assert_invalid "invalid Todoist preview rate" --set-string todoistImports.previewUserRate=unlimited
 assert_invalid "zero Todoist active-user limit" --set todoistImports.maxActivePerUser=0
 assert_invalid "excessive Todoist import worker concurrency" --set todoistImports.worker.concurrency=33
