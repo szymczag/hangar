@@ -479,8 +479,9 @@ Docker Swarm deploys the same file and reads the same values.
 
 The default was `1` up to Hangar 0.9.13, and `./setup.sh upgrade` keeps the value
 in your `plane.env`. To get the second worker on an existing installation, set
-`GUNICORN_WORKERS=2` there and restart. It takes about 90 MB of memory more and
-lets the API answer two requests at the same time.
+`GUNICORN_WORKERS=2` there and run `./setup.sh restart` (Swarm:
+`./setup.sh redeploy`). It takes about 90 MB of memory more and lets the API
+answer two requests at the same time.
 
 #### API database connections
 

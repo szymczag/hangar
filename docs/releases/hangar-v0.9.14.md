@@ -68,10 +68,11 @@ Read these notes before you upgrade from `0.9.13`:
 1. **Compose and Swarm keep one API process.** The upgrade keeps your
    `GUNICORN_WORKERS` in `plane.env`, `1` unless you changed it. Single requests
    get faster, but most of the gain for people working at the same time needs a
-   second process: set `GUNICORN_WORKERS=2` in `plane.env` and restart. The API
-   used up to about 200 MB before and about 270 MB with one process now, in both
-   tests, and 358 MB with two in the earlier one, so the second takes about
-   90 MB. The all-in-one image moves to two by itself, unless you mount your own
+   second process: set `GUNICORN_WORKERS=2` in `plane.env` and run
+   `./setup.sh restart` (Swarm: `./swarm.sh redeploy`). The API used up to about
+   200 MB before (earlier test) and about 270 MB with one process now (both
+   tests), and 358 MB with two (earlier test), so the second takes about 90 MB.
+   The all-in-one image moves to two by itself, unless you mount your own
    `/app/plane.env`.
 2. **Check the connection limit of your own PostgreSQL.** The API opens at most
    20 connections per process: 40 with two, and up to 80 during a Kubernetes
@@ -82,11 +83,13 @@ Read these notes before you upgrade from `0.9.13`:
    pool. On the Kubernetes evaluation profile, set `api.databasePoolSize` to
    `10` on nodes with more than 16 CPU cores.
 3. **The pool can be changed or switched off.** `API_DATABASE_POOL_SIZE` (chart:
-   `api.databasePoolSize`) sets the connections per process. To switch
-   the pool off, set it to `0`: every request then opens a new connection again,
-   without a limit. On Compose and Swarm the setting is in `plane.env`; restart
-   after a change. Do not set it to only a few: some requests hold a connection
-   while Google or the object storage answers.
+   `api.databasePoolSize`) sets the connections per process. To switch the pool
+   off, set it to `0`: every request then opens a new connection again, without a
+   limit. On Compose and Swarm, change it in `plane.env`, then run
+   `./setup.sh restart` or `./swarm.sh redeploy`. The all-in-one image ignores it
+   when passed with `-e`: mount your own `/app/plane.env`. On Kubernetes, change
+   the value with `helm upgrade`. Do not set it to only a few: some requests hold
+   a connection while Google or the object storage answers.
 4. **Requests wait while the database is away.** They used to fail at once. Now
    they usually fail after 10 s; the longest took about 20 s in the earlier test,
    and the limits add up to about 25 s. When the database is back, the API
@@ -161,7 +164,9 @@ installers pick `0.9.14` on their own as the latest stable release, but the
    before `./setup.sh upgrade`. If you skip it, the upgrade refuses and tells
    you what to run.
 
-On Swarm, use `./swarm.sh` in place of `./setup.sh` in steps 1, 3 and 5.
+On Swarm, use `./swarm.sh` in place of `./setup.sh` in steps 1, 3 and 5. If you
+saved the Swarm script as `setup.sh`, as the install guide does, run it under
+that name wherever these notes say `./swarm.sh`.
 
 Use the `v0.9.14` all-in-one image, which the `stable` tag now also points to,
 or on Kubernetes run `helm upgrade` with `--version 0.9.14`; the values need no
@@ -200,9 +205,11 @@ regression was found. The test started from `0.9.13-rc.1`, which has the code of
   database indexes passed amcheck.
 
 **Tested only on the earlier preview images**, whose API code is the same: two
-API processes, a database outage of 75 seconds, and frequent replacement of the
-API processes. The Helm end-to-end test on Kubernetes 1.36 also ran on preview
-images, built from the commit of the candidate.
+API processes on Compose, a database outage of 75 seconds, and frequent
+replacement of the API processes.
+
+**On Kubernetes**, the chart and images of the candidate passed the Helm
+end-to-end test on Kubernetes 1.36.
 
 **Not tested:** Swarm, the all-in-one image, HTTPS, an external PostgreSQL,
 PgBouncer, a real read replica, failover to another database server, a real mail
@@ -228,14 +235,15 @@ Known behaviour in this release:
   no longer works. Resend it once RabbitMQ is back.
 - On Kubernetes, a worker of the old release may skip the email of an invitation
   resent while `helm upgrade` runs. Resend it once the upgrade is done.
-- Not new: more than 30 page loads a minute from one address can end in an error
-  page. Every full page load reads the instance settings, and that request counts
-  against the limit for anonymous requests, 30 a minute per address, for signed-in
-  people too. In the candidate test, the 31st load within a minute was refused
-  for somebody signed in, and the 16th on the sign-in page. The page then says
-  "Hangar didn't start correctly" for up to about a minute, although every service
-  is running. Moving between pages inside the app does not count. Several people
-  behind one address probably share the limit; that was not measured. See
+- Not new: about 30 page loads a minute from one address, or 15 of the sign-in
+  page, use up a limit, and the next one shows an error page. Every full page
+  load reads the instance settings, and that request counts against the limit
+  for anonymous requests, 30 a minute per address, for signed-in people too. In
+  the candidate test, the 31st load within a minute was refused for somebody
+  signed in, and the 16th on the sign-in page. The page then says "Hangar didn't
+  start correctly" for up to about a minute, although every service is running.
+  Moving between pages inside the app does not count. Several people behind one
+  address probably share the limit; that was not measured. See
   [#751](https://github.com/szymczag/hangar/issues/751).
 - Not new: a project invitation created through the API cannot be accepted from
   its email, because the link leads to no page. The web app does not send project
@@ -282,8 +290,8 @@ script never refuses an older release. A rollback changes no data. It removes
 `API_DATABASE_POOL_SIZE` from `plane.env` and keeps your `GUNICORN_WORKERS`. If
 you changed the pool size, set it again after the next upgrade. The rollback
 brings back a new database connection for every request, without a limit, and the
-earlier invitation rules. If only the pool causes trouble, set
-`API_DATABASE_POOL_SIZE=0` and restart instead.
+earlier invitation rules. If only the pool causes trouble, you need not roll
+back: switch it off as note 3 describes.
 
 Rolling back further, to `0.9.12`, works as the
 [`0.9.13` notes](hangar-v0.9.13.md#known-limitations-and-rollback) describe.
