@@ -460,7 +460,7 @@ worker closes one a minute, down to one.
   moment fail. The first later request that finds a closed connection makes its
   worker replace all idle ones, so the requests after it do not fail. While the
   database is away, a request waits up to 10 seconds and then fails; once it is
-  back, the API connects again within a few seconds. The API needs no restart.
+  back, the API answers again within about 10 seconds. It needs no restart.
 - **Silently dropped connections.** When the database host disappears or a
   firewall forgets a connection, the API notices after 5 seconds without an
   answer from the network, or after about 20 seconds while it waits for a query.
