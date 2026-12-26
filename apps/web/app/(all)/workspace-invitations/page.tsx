@@ -49,7 +49,9 @@ function WorkspaceInvitationPage() {
   // states
   const [isSubmitting, setIsSubmitting] = useState(false);
   // store hooks
-  const { data: currentUser, signOut } = useUser();
+  const { data: userData, signOut } = useUser();
+  // signed out, the store holds the body of the 401 answer: only an id makes a user
+  const currentUser = userData?.id ? userData : undefined;
   const { workspaces, fetchWorkspaces } = useWorkspace();
 
   const {
