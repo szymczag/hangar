@@ -33,7 +33,7 @@ from plane.utils.order_queryset import order_issue_queryset
 from plane.utils.paginator import GroupedOffsetPaginator, SubGroupedOffsetPaginator
 from plane.app.permissions import allow_permission, guest_visible_issues_q, ROLE
 from plane.utils.host import base_host
-from plane.utils.filters import ComplexFilterBackend
+from plane.utils.filters import ComplexFilterBackend, filter_once
 from plane.utils.filters import IssueFilterSet
 
 
@@ -123,7 +123,7 @@ class CycleIssueViewSet(BaseViewSet):
         issue_queryset = self.filter_queryset(issue_queryset)
 
         # Apply legacy filters
-        issue_queryset = issue_queryset.filter(**filters)
+        issue_queryset = filter_once(issue_queryset, Q(**filters))
 
         # Total count queryset
         total_issue_queryset = copy.deepcopy(issue_queryset)

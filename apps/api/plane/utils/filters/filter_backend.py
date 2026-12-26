@@ -17,6 +17,8 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 from plane.utils import json_depth
 from plane.utils.exception_logger import log_exception
 
+from .once import filter_once
+
 
 class ComplexFilterBackend(filters.BaseFilterBackend):
     """
@@ -97,7 +99,8 @@ class ComplexFilterBackend(filters.BaseFilterBackend):
             return queryset
 
         # Apply the combined Q object to the queryset once
-        return queryset.filter(combined_q)
+        # Fork (see FORK.md row 313): an item matching several values is returned once
+        return filter_once(queryset, combined_q)
 
     def _validate_fields(self, filter_data, view):
         """Validate that filtered fields are defined in the view's FilterSet."""
@@ -276,8 +279,8 @@ class ComplexFilterBackend(filters.BaseFilterBackend):
                     )
                 qd[key] = ",".join(str(v) for v in value)
             elif isinstance(value, list):
-                # Repeat key for list values (e.g., __in)
-                qd.setlist(key, [str(v) for v in value])
+                # Fork (see FORK.md row 313): the filters read one comma-separated value
+                qd[key] = ",".join(str(v) for v in value)
             else:
                 qd[key] = "" if value is None else str(value)
 

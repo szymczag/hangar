@@ -64,7 +64,7 @@ from plane.utils.issue_filters import issue_filters
 from plane.utils.issue_history import with_history_relations
 from plane.utils.order_queryset import ACTIVITY_ORDER_BY_ALLOWLIST, order_issue_queryset, sanitize_order_by
 from plane.utils.paginator import GroupedOffsetPaginator, SubGroupedOffsetPaginator
-from plane.utils.filters import ComplexFilterBackend
+from plane.utils.filters import ComplexFilterBackend, filter_once
 from plane.utils.filters import IssueFilterSet
 
 
@@ -153,7 +153,7 @@ class WorkspaceUserProfileIssuesEndpoint(BaseAPIView):
         issue_queryset = self.filter_queryset(issue_queryset)
 
         # Apply legacy filters
-        issue_queryset = issue_queryset.filter(**filters)
+        issue_queryset = filter_once(issue_queryset, Q(**filters))
 
         # Total count queryset
         total_issue_queryset = copy.deepcopy(issue_queryset)

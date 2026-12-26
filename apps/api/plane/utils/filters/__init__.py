@@ -8,7 +8,8 @@
 from .filter_backend import ComplexFilterBackend
 from .converters import LegacyToRichFiltersConverter
 from .filterset import BaseFilterSet, IssueFilterSet
+from .once import filter_once
 
 
 # Public API exports
-__all__ = ["ComplexFilterBackend", "LegacyToRichFiltersConverter", "BaseFilterSet", "IssueFilterSet"]
+__all__ = ["ComplexFilterBackend", "LegacyToRichFiltersConverter", "BaseFilterSet", "IssueFilterSet", "filter_once"]
