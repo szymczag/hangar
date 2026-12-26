@@ -105,9 +105,12 @@ def webhook(workspace, create_user):
 
 @pytest.fixture
 def run_edit(django_capture_on_commit_callbacks):
-    """Send a request, run the tasks it queues, and return every message as (task, bytes, kwargs)."""
+    """Send a request, run the tasks it queues, and return every message as (task, bytes, kwargs).
 
-    def run(method, url, data):
+    With `before_tasks`, that is called between the request and its tasks.
+    """
+
+    def run(method, url, data, before_tasks=None):
         messages, queue = [], []
 
         def publish(task, args=None, kwargs=None, **options):
@@ -119,6 +122,8 @@ def run_edit(django_capture_on_commit_callbacks):
             with django_capture_on_commit_callbacks(execute=True):
                 response = method(url, data, format="json")
             assert response.status_code in (200, 204), response.data
+            if before_tasks:
+                before_tasks()
             while queue:
                 task, body = queue.pop(0)
                 if task.name.rsplit(".", 1)[-1] in EDIT_TASKS:
@@ -135,6 +140,10 @@ def app_url(issue):
 
 def names(messages):
     return [name for name, _, _ in messages]
+
+
+def mention_notifications(user):
+    return Notification.objects.filter(receiver=user, sender="in_app:issue_activities:mentioned").count()
 
 
 def mentioned(issue):
@@ -221,7 +230,7 @@ class TestDescriptionEdit:
         run_edit(session_client.patch, app_url(issue), {"description_html": f"<p>Hi {mention(member)}</p>"})
 
         assert mentioned(issue) == {member.id}
-        assert Notification.objects.filter(receiver=member, sender="in_app:issue_activities:mentioned").count() == 1
+        assert mention_notifications(member) == 1
 
     def test_an_epic_reports_a_mention_once(self, session_client, project, member, create_user, run_edit):
         # Epic edits send no previous description, so every mention looks new.
@@ -229,11 +238,40 @@ class TestDescriptionEdit:
         epic = Issue(name="Epic", project=project, workspace=project.workspace, type=epic_type)
         epic.save(created_by_id=create_user.id)
         url = f"/api/workspaces/{project.workspace.slug}/projects/{project.id}/epics/{epic.id}/"
+        # The new name gives each edit an activity of its own; what is under test is the second mention row.
         for text in ("one", "two"):
-            run_edit(session_client.patch, url, {"description_html": f"<p>{text} {mention(member)}</p>"})
+            run_edit(session_client.patch, url, {"name": text, "description_html": f"<p>{mention(member)}</p>"})
 
         assert mentioned(epic) == {member.id}
-        assert Notification.objects.filter(receiver=member, sender="in_app:issue_activities:mentioned").count() == 1
+        assert mention_notifications(member) == 1
+
+    def test_a_mention_added_again_after_a_silent_removal_is_notified(
+        self, session_client, api_key_client, issue, member, project, run_edit
+    ):
+        # The public intake edit runs no notifications task, so the row stays.
+        Project.objects.filter(pk=project.pk).update(intake_view=True)
+        scope = {"project": project, "workspace": project.workspace}
+        IntakeIssue.objects.create(intake=Intake.objects.create(name="Intake", **scope), issue=issue, **scope)
+        intake_url = f"/api/v1/workspaces/{project.workspace.slug}/projects/{project.id}/intake-issues/{issue.id}/"
+
+        run_edit(session_client.patch, app_url(issue), {"priority": "high"})
+        run_edit(api_key_client.patch, intake_url, {"issue": {"description_html": "<p>Nobody</p>"}})
+        assert mention_notifications(member) == 0
+        run_edit(session_client.patch, app_url(issue), {"name": "New", "description_html": f"<p>{mention(member)}</p>"})
+
+        assert mention_notifications(member) == 1
+        assert mentioned(issue) == {member.id}
+
+    def test_a_mention_added_again_is_notified_when_its_task_runs_first(self, session_client, issue, member, run_edit):
+        def add_again():
+            run_edit(
+                session_client.patch, app_url(issue), {"name": "New", "description_html": f"<p>{mention(member)}</p>"}
+            )
+
+        run_edit(session_client.patch, app_url(issue), {"priority": "high"})
+        run_edit(session_client.patch, app_url(issue), {"description_html": "<p>Nobody</p>"}, before_tasks=add_again)
+
+        assert mention_notifications(member) == 1
 
 
 class TestWebhookTasks:
