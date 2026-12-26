@@ -43,6 +43,17 @@ export type TNotificationContentMap = {
   [key: string]: TNotificationContentHandler;
 };
 
+// Fork (see FORK.md): a cleared estimate names the value it had. The API writes a missing value as "None".
+const getEstimateContent: TNotificationContentHandler = ({ field, newValue, oldValue, verb }) => {
+  const isRemoved = verb === "removed";
+  const value = isRemoved ? oldValue : newValue;
+  if (!value || value === "None") return { value: null, showConnector: false };
+  return {
+    value: field === "estimate_time" ? convertMinutesToHoursMinutesString(Number(value)).trim() : value,
+    showConnector: !isRemoved,
+  };
+};
+
 // Base notification content map for core fields
 export const BASE_NOTIFICATION_CONTENT_MAP: TNotificationContentMap = {
   duplicate: ({ verb }) => ({
@@ -108,13 +119,10 @@ export const BASE_NOTIFICATION_CONTENT_MAP: TNotificationContentMap = {
     value: stripAndTruncateHTML(newValue || "", 55),
     showConnector: true,
   }),
-  estimate_time: ({ newValue, oldValue }) => ({
-    value:
-      newValue !== ""
-        ? convertMinutesToHoursMinutesString(Number(newValue))
-        : convertMinutesToHoursMinutesString(Number(oldValue)),
-    showConnector: true,
-  }),
+  estimate_point: getEstimateContent,
+  estimate_points: getEstimateContent,
+  estimate_categories: getEstimateContent,
+  estimate_time: getEstimateContent,
 };
 
 // Helper to get content details from maps
