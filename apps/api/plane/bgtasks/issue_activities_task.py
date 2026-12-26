@@ -515,7 +515,8 @@ def track_estimate_points(
 ):
     if current_instance.get("estimate_point") != requested_data.get("estimate_point"):
         old_estimate = (
-            EstimatePoint.objects.filter(pk=current_instance.get("estimate_point"), project_id=project_id).first()
+            # Fork (see FORK.md): deleting an estimate value clears it, and may do so before this task runs
+            EstimatePoint.all_objects.filter(pk=current_instance.get("estimate_point"), project_id=project_id).first()
             if current_instance.get("estimate_point") is not None
             else None
         )
@@ -526,6 +527,8 @@ def track_estimate_points(
         )
         if requested_data.get("estimate_point") is not None and new_estimate is None:
             return
+        # Fork (see FORK.md): a cleared estimate has only the old value to take the type from
+        estimate_point = new_estimate or old_estimate
         issue_activities.append(
             IssueActivity(
                 issue_id=issue_id,
@@ -541,7 +544,7 @@ def track_estimate_points(
                 ),
                 old_value=old_estimate.value if old_estimate else None,
                 new_value=new_estimate.value if new_estimate else None,
-                field="estimate_" + new_estimate.estimate.type,
+                field=f"estimate_{estimate_point.estimate.type}" if estimate_point else "estimate_point",
                 project_id=project_id,
                 workspace_id=workspace_id,
                 comment="updated the estimate point to ",
