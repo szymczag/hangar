@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-from plane.db.models import Profile, Workspace, WorkspaceMemberInvite
+from plane.authentication.services.invitations import pending_invitations
+from plane.db.models import Profile, Workspace
 
 
 def get_redirection_path(user):
@@ -39,7 +40,7 @@ def get_redirection_path(user):
         return f"{fallback_workspace.slug}"
 
     # Redirect to invitations if the user has unaccepted invitations
-    if WorkspaceMemberInvite.objects.filter(email=user.email).count():
+    if pending_invitations(user.email).exists():
         return "invitations"
 
     # Redirect the user to create workspace

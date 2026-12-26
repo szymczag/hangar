@@ -48,8 +48,10 @@ value is immutable and never reassigned.
 
 - New federated sign-up requires the instance sign-up policy or one active
   invitation for the asserted email.
-- Invitations expire, can be revoked, and authorize sign-up and membership only
-  once. The migration gives legacy pending invitations a seven-day expiry.
+- Invitations expire after seven days, can be revoked, and authorize sign-up and
+  membership only once. Resending one replaces its token, so the earlier link
+  stops working, and starts a new seven days. The migration gives legacy pending
+  invitations a seven-day expiry.
 - Deactivated users and bot users cannot authenticate through federated SSO.
 - Conflicting bindings and concurrent unique-key races fail closed and roll back
   user, invitation, token, and identity changes together.
@@ -145,6 +147,12 @@ rather than guessed. An existing membership is never modified, so a role an
 administrator lowered by hand is not restored at the next sign-in and a deactivated
 member is not silently reactivated.
 
+A pending invitation to the same workspace, sent by somebody who is an admin of it,
+decides the role instead of the configured one, higher or lower. An invitation sent
+by a member, where members may invite, does not. For an account whose email is not
+verified an invitation can only lower the role.
+An expired, declined or withdrawn invitation changes nothing.
+
 Auto-join only applies to domains that `SSO_ENFORCED_DOMAINS` pins. Membership is
 granted on the strength of an email domain, so that domain must first belong to a
 designated provider; without the pin, any other enabled sign-in method would become
@@ -156,7 +164,7 @@ It requires the matching workspace entry: a project membership without a workspa
 membership is a state the rest of the model does not expect, so an entry whose
 workspace the user has not joined is skipped rather than manufacturing the workspace
 seat. Archived projects are skipped, and as with workspaces an existing membership is
-never modified.
+never modified. The project role is never higher than the role held in the workspace.
 
 ```
 SSO_ENFORCED_DOMAINS=corp.com=google

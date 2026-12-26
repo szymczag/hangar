@@ -23,10 +23,13 @@ import os
 from django.db import transaction
 
 # Module imports
+from plane.app.permissions.base import ROLE
+from plane.authentication.services.invitations import pending_invitations
 from plane.authentication.utils.sso_domain_policy import (
     _normalize_domain,
     allowed_providers_for_email,
 )
+from plane.authentication.utils.workspace_project_join import can_claim_invites_by_email
 from plane.db.models import Project, ProjectMember, Workspace, WorkspaceMember
 from plane.license.utils.instance_value import get_configuration_value
 from plane.utils.exception_logger import log_exception
@@ -173,12 +176,32 @@ def _configured_auto_join():
     return parse_auto_join(raw)
 
 
+def _joining_role(user, workspace, configured):
+    # Only an admin's invitation counts: a member allowed to invite must not
+    # decide a role the instance administrator configured.
+    admins = WorkspaceMember.objects.filter(workspace=workspace, role=ROLE.ADMIN.value, is_active=True)
+    invited = (
+        pending_invitations(user.email)
+        .filter(workspace=workspace, created_by__in=admins.values("member"))
+        .values_list("role", flat=True)
+        .first()
+    )
+    if invited is None:
+        return configured
+    # An address nobody proved may be somebody else's: their invitation can
+    # narrow what auto-join grants, never raise it.
+    return invited if can_claim_invites_by_email(user) else min(configured, invited)
+
+
 def auto_join_workspaces(user, provider=None):
     """Add ``user`` to every workspace configured for their email domain.
 
     Idempotent: an existing membership is never modified, so a role an admin
     lowered by hand is not restored on the next sign-in, and a member who was
     deactivated is not silently reactivated.
+
+    Somebody with a pending invitation from a workspace admin joins with the
+    role that admin chose, higher or lower than the configured one.
     """
     targets = _targets_for(_configured_auto_join(), user, provider)
     joined = []
@@ -188,13 +211,13 @@ def auto_join_workspaces(user, provider=None):
                 workspace = Workspace.objects.filter(slug=slug).first()
                 if workspace is None:
                     continue
-                _, created = WorkspaceMember.objects.get_or_create(
+                membership, created = WorkspaceMember.objects.get_or_create(
                     workspace=workspace,
                     member=user,
-                    defaults={"role": role, "is_active": True},
+                    defaults={"role": _joining_role(user, workspace, role), "is_active": True},
                 )
                 if created:
-                    joined.append((slug, role))
+                    joined.append((slug, membership.role))
         except Exception as exc:  # noqa: BLE001 - never block a valid sign-in
             log_exception(exc)
     return joined
@@ -225,10 +248,15 @@ def auto_join_projects(user, provider=None):
                 if project is None:
                     continue
 
-                if not WorkspaceMember.objects.filter(
-                    workspace_id=project.workspace_id, member=user, is_active=True
-                ).exists():
+                workspace_role = (
+                    WorkspaceMember.objects.filter(workspace_id=project.workspace_id, member=user, is_active=True)
+                    .values_list("role", flat=True)
+                    .first()
+                )
+                if workspace_role is None:
                     continue
+                # Nobody holds more in a project than in its workspace.
+                role = min(role, workspace_role)
 
                 # objects.create through get_or_create, never bulk_create:
                 # ProjectMember.save() also creates the ProjectUserProperty row

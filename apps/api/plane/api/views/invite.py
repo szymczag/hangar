@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+# Django imports
+from django.db import transaction
+
 # Third party imports
 from rest_framework.response import Response
 from rest_framework import status
@@ -15,8 +18,12 @@ from drf_spectacular.utils import (
 
 # Module imports
 from plane.api.views.base import BaseViewSet
+from plane.app.permissions.base import ROLE
+from plane.authentication.services.invitations import InvitationsPending, create_workspace_invitations
+from plane.bgtasks.workspace_invitation_task import workspace_invitation
 from plane.db.models import WorkspaceMemberInvite, Workspace
 from plane.api.serializers import WorkspaceInviteSerializer
+from plane.utils.host import base_host
 from plane.utils.permissions import WorkspaceOwnerPermission
 from plane.utils.openapi.parameters import WORKSPACE_SLUG_PARAMETER
 
@@ -90,8 +97,24 @@ class WorkspaceInvitationsViewset(BaseViewSet):
         workspace = Workspace.objects.get(slug=slug)
         serializer = WorkspaceInviteSerializer(data=request.data, context={"slug": slug})
         serializer.is_valid(raise_exception=True)
-        serializer.save(workspace=workspace, created_by=request.user)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        # Fork (see FORK.md): the same invitation the app sends, token, expiry
+        # and email included.
+        try:
+            (invite,) = create_workspace_invitations(
+                workspace,
+                [{"role": ROLE.GUEST.value, **serializer.validated_data}],
+                request.user,
+            )
+        except InvitationsPending:
+            return Response({"error": "Email already invited"}, status=status.HTTP_400_BAD_REQUEST)
+        workspace_invitation.delay(
+            invite.email,
+            workspace.id,
+            invite.token,
+            base_host(request=request, is_app=True),
+            request.user.email,
+        )
+        return Response(WorkspaceInviteSerializer(invite).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
         summary="Update workspace invite",
@@ -109,8 +132,10 @@ class WorkspaceInvitationsViewset(BaseViewSet):
             ),
         ],
     )
+    @transaction.atomic
     def partial_update(self, request, slug, pk):
-        workspace_member_invite = self.get_object()
+        # Locked: saving a stale copy would undo an acceptance made meanwhile.
+        workspace_member_invite = self.get_queryset().select_for_update().get(pk=pk)
         if request.data.get("email"):
             return Response(
                 status=status.HTTP_400_BAD_REQUEST,

@@ -6,8 +6,9 @@
 from rest_framework import serializers
 
 # Module import
+from plane.authentication.services.invitations import pending_invitations
 from plane.authentication.utils.password import PASSWORD_MIN_LENGTH
-from plane.db.models import Account, FileAsset, Profile, User, Workspace, WorkspaceMemberInvite
+from plane.db.models import Account, FileAsset, Profile, User, Workspace
 from plane.utils.url import contains_url
 
 from .base import BaseSerializer
@@ -129,7 +130,7 @@ class UserMeSettingsSerializer(BaseSerializer):
         read_only_fields = fields
 
     def get_workspace(self, obj):
-        workspace_invites = WorkspaceMemberInvite.objects.filter(email=obj.email).count()
+        workspace_invites = pending_invitations(obj.email).count()
 
         # profile
         profile = Profile.objects.get(user=obj)
