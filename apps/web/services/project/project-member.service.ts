@@ -6,9 +6,13 @@
 
 // types
 import { API_BASE_URL } from "@plane/constants";
-import type { IProjectBulkAddFormData, TProjectMembership } from "@plane/types";
+import type { IProjectBulkAddFormData, IProjectInvitation, TProjectMembership } from "@plane/types";
 // services
+import type { TProjectInvitationPathParams } from "@/helpers/project-invitation";
 import { APIService } from "@/services/api.service";
+
+const getInvitationURL = (slug: string, projectId: string, invitationId: string) =>
+  `/api/workspaces/${encodeURIComponent(slug)}/projects/${encodeURIComponent(projectId)}/join/${encodeURIComponent(invitationId)}/`;
 
 export class ProjectMemberService extends APIService {
   constructor() {
@@ -58,6 +62,27 @@ export class ProjectMemberService extends APIService {
     data: Partial<TProjectMembership>
   ): Promise<TProjectMembership> {
     return this.patch(`/api/workspaces/${workspaceSlug}/projects/${projectId}/members/${memberId}/`, data)
+      .then((response) => response?.data)
+      .catch((error) => {
+        throw error?.response?.data;
+      });
+  }
+
+  // Rejects with the request error: the page tells a missing invitation from a
+  // server that did not answer.
+  async getProjectInvitation({
+    slug,
+    projectId,
+    invitationId,
+  }: TProjectInvitationPathParams): Promise<IProjectInvitation> {
+    return this.get(getInvitationURL(slug, projectId, invitationId)).then((response) => response?.data);
+  }
+
+  async answerProjectInvitation(
+    { slug, projectId, invitationId }: TProjectInvitationPathParams,
+    data: { accepted: boolean; token: string }
+  ): Promise<void> {
+    return this.post(getInvitationURL(slug, projectId, invitationId), data)
       .then((response) => response?.data)
       .catch((error) => {
         throw error?.response?.data;

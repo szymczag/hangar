@@ -18,6 +18,6 @@ def test_restricted_workspace_slugs_have_no_duplicates():
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("slug", ["config", "mobile", "monitor"])
-def test_deduplicated_slugs_stay_reserved(slug):
+@pytest.mark.parametrize("slug", ["config", "mobile", "monitor", "project-invitations"])
+def test_slugs_stay_reserved(slug):
     assert slug in RESTRICTED_WORKSPACE_SLUGS

@@ -414,5 +414,31 @@
         }
       }
     }
+  },
+  "project_invitation": {
+    "title": "Anda diundang ke {project}",
+    "description": "Terima untuk bergabung dengan proyek ini di ruang kerja {workspace}. Undangan berlaku hingga {date}.",
+    "accept": "Terima",
+    "ignore": "Abaikan",
+    "expired_title": "Undangan Anda ke {project} telah kedaluwarsa",
+    "expired_description": "Undangan berlaku selama tujuh hari. Minta orang yang mengundang Anda untuk menariknya dan mengundang Anda lagi.",
+    "wrong_account_title": "Undangan ini untuk akun lain",
+    "wrong_account_description": "Anda masuk sebagai {email}. Keluar, buka kembali tautannya, lalu masuk dengan alamat tujuan undangan.",
+    "answered_title": "Undangan ini sudah dijawab",
+    "answered_description": "Jika Anda masih memerlukan akses ke proyek, minta undangan baru kepada orang yang mengundang Anda.",
+    "accepted_title": "Anda sudah menerima undangan ke {project}",
+    "inactive_title": "Tautan undangan ini tidak aktif lagi",
+    "inactive_description": "Undangan telah ditarik atau tautannya tidak lengkap. Gunakan tautan di email terbaru atau minta undangan baru.",
+    "former_member_title": "Anda memerlukan undangan ke ruang kerja {workspace} terlebih dahulu",
+    "former_member_description": "Anda pernah menjadi anggota ruang kerja ini. Minta admin ruang kerja untuk mengundang Anda, lalu buka kembali tautan ini.",
+    "not_allowed_title": "Undangan ini tidak dapat diterima saat ini",
+    "not_allowed_description": "Orang yang mengundang Anda tidak dapat menambahkan Anda ke proyek ini. Minta admin proyek atau ruang kerja untuk mengundang Anda.",
+    "load_failed_title": "Undangan ini tidak dapat dimuat",
+    "load_failed_description": "Server tidak merespons. Undangan Anda tidak berubah.",
+    "try_again": "Coba lagi",
+    "go_home": "Lanjutkan ke beranda",
+    "sign_in": "Masuk untuk melanjutkan",
+    "answer_failed": "Jawaban Anda tidak dapat disimpan. Silakan coba lagi.",
+    "sign_out_failed": "Gagal keluar. Silakan coba lagi."
   }
 }
