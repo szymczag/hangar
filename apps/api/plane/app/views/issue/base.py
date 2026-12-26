@@ -69,7 +69,7 @@ from plane.db.models import (
 )
 from plane.ext.services import APP_PROJECT_LOCK_KEYS, lock_work_item_edit, sends_any_key
 from plane.ext.services.workshop_checklist import mark_due_dates_manual
-from plane.utils.filters import ComplexFilterBackend, IssueFilterSet
+from plane.utils.filters import ComplexFilterBackend, IssueFilterSet, filter_once
 from plane.utils.global_paginator import paginate
 from plane.utils.grouper import (
     issue_group_values,
@@ -117,7 +117,7 @@ class IssueListEndpoint(BaseAPIView):
 
         # Apply legacy filters
         filters = issue_filters(request.query_params, "GET")
-        issue_queryset = queryset.filter(**filters)
+        issue_queryset = filter_once(queryset, Q(**filters))
         issue_queryset = issue_queryset.filter(state__deleted_at__isnull=True)
 
         # Add select_related, prefetch_related if fields or expand is not None
@@ -296,7 +296,7 @@ class IssueViewSet(BaseViewSet):
         issue_queryset = self.filter_queryset(issue_queryset)
 
         # Apply legacy filters
-        issue_queryset = issue_queryset.filter(**filters, **extra_filters)
+        issue_queryset = filter_once(issue_queryset, Q(**filters, **extra_filters))
 
         # Keeping a copy of the queryset before applying annotations
         filtered_issue_queryset = copy.deepcopy(issue_queryset)
@@ -1095,7 +1095,7 @@ class IssueDetailEndpoint(BaseAPIView):
         issue = self.filter_queryset(issue)
 
         # Apply legacy filters
-        issue = issue.filter(**filters)
+        issue = filter_once(issue, Q(**filters))
 
         # Total count queryset
         total_issue_queryset = copy.deepcopy(issue)
