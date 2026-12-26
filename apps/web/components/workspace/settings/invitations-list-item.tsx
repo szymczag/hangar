@@ -10,9 +10,16 @@ import { useParams } from "next/navigation";
 // plane imports
 import { ROLE, EUserPermissions } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
-import { ChevronDownOutline, DeleteOutline, LinkOutline, MoreHorizontalOutline } from "@makeplane/propel/icons";
+import {
+  ChevronDownOutline,
+  DeleteOutline,
+  LinkOutline,
+  MailOutline,
+  MoreHorizontalOutline,
+} from "@makeplane/propel/icons";
 import { Avatar } from "@makeplane/propel/components/avatar";
 import { Badge } from "@makeplane/propel/components/badge";
+import { Button } from "@makeplane/propel/components/button";
 import { Icon } from "@makeplane/propel/components/icon";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/components/menu";
@@ -20,11 +27,12 @@ import type { TContextMenuItem } from "@plane/blocks/context-menu";
 import { getRenderableItems, resolveItemVariant } from "@plane/blocks/context-menu";
 import { Select, SelectDropdownPlacementContext } from "@plane/blocks/select";
 import { setToast, useCopyWithToast } from "@plane/blocks/toast";
-import { copyTextToClipboard } from "@plane/utils";
+import { copyTextToClipboard, renderFormattedDate } from "@plane/utils";
 // components
 import { ConfirmWorkspaceMemberRemove } from "@/components/workspace/confirm-workspace-member-remove";
 // helpers
 import { canManageWorkspaceInvitation } from "@/helpers/workspace-invite-access";
+import { getInvitationState } from "@/helpers/workspace-invitation";
 // hooks
 import { useInstance } from "@/hooks/store/use-instance";
 import { useMember } from "@/hooks/store/use-member";
@@ -45,6 +53,7 @@ export const WorkspaceInvitationsListItem = observer(function WorkspaceInvitatio
   const { workspaceSlug } = useParams();
   // states
   const [removeMemberModal, setRemoveMemberModal] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   // plane hooks
   const { t } = useTranslation();
   const copyWithToast = useCopyWithToast();
@@ -53,7 +62,12 @@ export const WorkspaceInvitationsListItem = observer(function WorkspaceInvitatio
   const { data: currentUser } = useUser();
   const { config } = useInstance();
   const {
-    workspace: { updateMemberInvitation, deleteMemberInvitation, getWorkspaceInvitationDetails },
+    workspace: {
+      updateMemberInvitation,
+      resendMemberInvitation,
+      deleteMemberInvitation,
+      getWorkspaceInvitationDetails,
+    },
   } = useMember();
   // derived values
   const invitationDetails = getWorkspaceInvitationDetails(invitationId);
@@ -99,6 +113,31 @@ export const WorkspaceInvitationsListItem = observer(function WorkspaceInvitatio
 
   if (!invitationDetails || !currentWorkspaceMemberInfo) return null;
 
+  const invitationState = getInvitationState(invitationDetails, new Date());
+  const expiryDate = invitationDetails.expires_at
+    ? renderFormattedDate(new Date(invitationDetails.expires_at))
+    : undefined;
+
+  const handleResend = async () => {
+    setIsResending(true);
+    try {
+      await resendMemberInvitation(workspaceSlug.toString(), invitationDetails.id);
+      setToast({
+        type: "success",
+        title: "Success!",
+        message: t("workspace_settings.settings.members.invitation.resent", { email: invitationDetails.email }),
+      });
+    } catch (err: unknown) {
+      setToast({
+        type: "error",
+        title: "Error!",
+        message: (err as { error?: string } | undefined)?.error || t("something_went_wrong_please_try_again"),
+      });
+    } finally {
+      setIsResending(false);
+    }
+  };
+
   const handleCopyText = async () => {
     // new URL() throws on a malformed invite link; that is a failed copy too, inside the callback.
     await copyWithToast(
@@ -116,7 +155,15 @@ export const WorkspaceInvitationsListItem = observer(function WorkspaceInvitatio
       action: () => void handleCopyText(),
       title: t("common.actions.copy_link"),
       icon: LinkOutline,
-      shouldRender: !!invitationDetails.invite_link,
+      shouldRender: invitationState === "pending" && !!invitationDetails.invite_link,
+    },
+    {
+      key: "resend",
+      action: () => void handleResend(),
+      title: t("common.resend"),
+      icon: MailOutline,
+      disabled: isResending,
+      shouldRender: canManageInvitation && invitationState === "pending",
     },
     {
       key: "remove",
@@ -150,10 +197,31 @@ export const WorkspaceInvitationsListItem = observer(function WorkspaceInvitatio
           />
           <div>
             <h4 className="cursor-default text-body-xs-regular">{invitationDetails.email}</h4>
+            {expiryDate && invitationState !== "declined" && (
+              <p className="text-caption-sm-regular text-tertiary">
+                {invitationState === "pending"
+                  ? t("workspace_settings.settings.members.invitation.expires_on", { date: expiryDate })
+                  : t("workspace_settings.settings.members.invitation.expired_on", { date: expiryDate })}
+              </p>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-2 text-caption-sm-regular">
-          <Badge variant="warning" size="sm" label={t("common.pending")} />
+          {canManageInvitation && invitationState === "expired" && (
+            <Button
+              variant="secondary"
+              size="sm"
+              stretch="auto"
+              label={t("common.resend")}
+              loading={isResending}
+              onClick={() => void handleResend()}
+            />
+          )}
+          {invitationState === "pending" && <Badge variant="warning" size="sm" label={t("common.pending")} />}
+          {invitationState === "expired" && (
+            <Badge variant="danger" size="sm" label={t("workspace_settings.settings.members.invitation.expired")} />
+          )}
+          {invitationState === "declined" && <Badge variant="neutral" size="sm" label={t("declined")} />}
           <SelectDropdownPlacementContext.Provider value={ROLE_DROPDOWN_PLACEMENT}>
             <Select<TRoleOption>
               value={roleOptions.find((role) => role.key === invitationDetails.role) ?? null}

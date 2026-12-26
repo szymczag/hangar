@@ -46,6 +46,12 @@
         "add_member": "Adicionar membro",
         "pending_invites": "Convites pendentes",
         "invitations_sent_successfully": "Convites enviados com sucesso",
+        "invitation": {
+          "expired": "Expirado",
+          "expires_on": "Expira em {date}",
+          "expired_on": "Expirou em {date}",
+          "resent": "Convite reenviado para {email}"
+        },
         "leave_confirmation": "Tem certeza de que deseja sair do espaço de trabalho? Você não terá mais acesso a este espaço de trabalho. Esta ação não pode ser desfeita.",
         "details": {
           "full_name": "Nome completo",

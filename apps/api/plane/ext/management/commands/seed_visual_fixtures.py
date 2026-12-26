@@ -1214,10 +1214,12 @@ class Command(BaseCommand):
             # row order is otherwise whatever the insert happened to produce.
             ImportJob.objects.filter(pk=job.pk).update(created_at=stamped, updated_at=stamped)
 
-    # Invitations that have been sent and not yet answered. "Pending" is not a
-    # stored state: the endpoint returns every invite that has not been revoked
-    # and the interface labels each row unconditionally.
+    # Invitations that have been sent and not yet answered. Neither "Pending"
+    # nor "Expired" is a stored state: the interface reads both off the expiry.
+    EXPIRED_INVITATION = "invited-long-ago@hangar.test"
+    # The expired one first: the photograph ends below the second row.
     INVITATIONS = (
+        (EXPIRED_INVITATION, MEMBER),
         ("invited-admin@hangar.test", ADMIN),
         ("invited-member@hangar.test", MEMBER),
     )
@@ -1235,7 +1237,7 @@ class Command(BaseCommand):
                     # Fixed rather than random: it is not rendered, but a seed
                     # that mints a value per run invites somebody to render it.
                     "token": f"vr-invite-token-{index:02d}",
-                    "expires_at": CLOCK + timedelta(days=7),
+                    "expires_at": CLOCK + timedelta(days=-7 if email == self.EXPIRED_INVITATION else 7),
                     "created_by": actor,
                 },
             )

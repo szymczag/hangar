@@ -46,6 +46,12 @@
         "add_member": "Dodaj członka",
         "pending_invites": "Oczekujące zaproszenia",
         "invitations_sent_successfully": "Zaproszenia wysłano pomyślnie",
+        "invitation": {
+          "expired": "Wygasło",
+          "expires_on": "Wygasa {date}",
+          "expired_on": "Wygasło {date}",
+          "resent": "Zaproszenie wysłano ponownie na adres {email}"
+        },
         "leave_confirmation": "Czy na pewno chcesz opuścić przestrzeń? Stracisz dostęp. Ta akcja jest nieodwracalna.",
         "details": {
           "full_name": "Imię i nazwisko",

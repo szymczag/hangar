@@ -46,6 +46,12 @@
         "add_member": "Agregar miembro",
         "pending_invites": "Invitaciones pendientes",
         "invitations_sent_successfully": "Invitaciones enviadas exitosamente",
+        "invitation": {
+          "expired": "Caducada",
+          "expires_on": "Caduca el {date}",
+          "expired_on": "Caducó el {date}",
+          "resent": "Invitación reenviada a {email}"
+        },
         "leave_confirmation": "¿Estás seguro de que quieres abandonar el espacio de trabajo? Ya no tendrás acceso a este espacio de trabajo. Esta acción no se puede deshacer.",
         "details": {
           "full_name": "Nombre completo",

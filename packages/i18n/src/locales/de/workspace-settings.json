@@ -46,6 +46,12 @@
         "add_member": "Mitglied hinzufügen",
         "pending_invites": "Ausstehende Einladungen",
         "invitations_sent_successfully": "Einladungen erfolgreich versendet",
+        "invitation": {
+          "expired": "Abgelaufen",
+          "expires_on": "Läuft am {date} ab",
+          "expired_on": "Abgelaufen am {date}",
+          "resent": "Einladung erneut an {email} gesendet"
+        },
         "leave_confirmation": "Möchten Sie diesen Arbeitsbereich wirklich verlassen? Sie verlieren den Zugriff. Diese Aktion ist nicht umkehrbar.",
         "details": {
           "full_name": "Vollständiger Name",
