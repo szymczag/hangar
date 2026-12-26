@@ -14,10 +14,10 @@ export const RELEASE_NOTES: TBuildIdentity = {
   version: "0.9.15-rc.1",
   highlights: [
     "More mentions notify people.",
+    "Project invitations work from the email.",
     "Work items that match several filter values are counted once.",
     "Page loads have their own rate limit.",
     "Edits of long descriptions put less load on the server.",
-    "A cleared estimate appears in the history.",
   ],
   upstream: {
     version: "1.5.3",

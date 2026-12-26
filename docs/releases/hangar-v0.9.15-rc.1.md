@@ -1,10 +1,12 @@
 ## Security and privacy
 
-`0.9.15` notifies people who are mentioned, counts filtered work items once and
-gives page loads their own rate limit. These notes cover everything it brings
-compared with `0.9.14`. This is its first release candidate.
+`0.9.15` notifies people who are mentioned, lets people join a project from the
+invitation email, counts filtered work items once and gives page loads their own
+rate limit. These notes cover everything it brings compared with `0.9.14`. This is
+its first release candidate.
 
-No security or privacy changes identified.
+Project invitations have new rules about who may invite whom, how long an
+invitation is valid and which role it gives. Note 2 lists them.
 
 ## Migrations and compatibility
 
@@ -23,17 +25,24 @@ person has emails about mentions switched on:
 An edit that does not touch the description no longer drops the item from the
 "mentions" filter. See note 1 for who gets messages they did not get before.
 
+**Project invitations work from the email.** The link opens a page where the
+invited person accepts or ignores the invitation, also when they are signed out or
+have no account yet. After accepting, the page opens the project. This concerns
+project invitations created through the internal API (`/api/`). In the web app, the
+"Add members" dialog of a project adds workspace members directly, as before. See
+note 2.
+
 **Work items that match several filter values are counted once.** With a filter
 on several labels, assignees, modules, cycles, mentions or subscribers, an item
 that matched two of them came back twice. Now it is listed and counted once on
 boards, Gantt charts, spreadsheets, and cycle, archived, workspace and profile
-lists. Totals can therefore be lower than before; see note 2.
+lists. Totals can therefore be lower than before; see note 3.
 
 **Page loads have their own rate limit.** More than 30 page loads a minute from
 one address ended in "Hangar didn't start correctly". Page loads now have a
 separate limit of 300 requests a minute per address (`INSTANCE_RATE_LIMIT`). Over
 it, the web app says "Too many requests right now" and opens by itself, usually
-within a minute. See note 3.
+within a minute. See note 4.
 
 **Edits of long descriptions put less load on the server.** An edit sent the
 whole previous description to the background tasks several times, even when only
@@ -42,9 +51,9 @@ priority change sent 5 KB to RabbitMQ instead of 418 KB, and the worker used 17
 instead of 29 ms of CPU time. With a webhook it was 213 KB instead of 626 KB. An
 edit of the description itself gains little.
 
-**A cleared estimate appears in the history.** Choosing "No estimate" left no
-entry, and every other change in the same request was missing too. Now both are
-recorded and subscribers are notified. Time estimates also appear in the history.
+Choosing "No estimate" now leaves an entry in the history and notifies
+subscribers. Before, the entry was missing, together with every other change in the
+same request. Time estimates also appear in the history.
 
 The "subscribed" notification filter no longer shows work items you are assigned
 to. They are under "assigned", and return to "subscribed" if you are unassigned
@@ -66,7 +75,32 @@ Read these notes before you upgrade from `0.9.14`:
      the message about the mention.
    - Mentions that were lost before the upgrade do not come back by themselves,
      and nobody is notified about them later. Remove the mention and add it again.
-2. **Filtered lists can look different.** The items found are the same.
+2. **Project invitations sent before the upgrade have to be sent again.** Their
+   links do not work. These rules apply now:
+   - **Who may invite.** A project admin may invite active members of the
+     workspace. Inviting anybody else also takes the right to invite to the
+     workspace: a workspace admin has it, and a member if the instance lets members
+     invite. If one address in a request may not be invited, nobody is invited.
+   - **How long it is valid.** Seven days from its creation. There is no resend: to
+     renew an invitation, withdraw it and invite the address again. An invitation
+     also cannot be accepted while its sender no longer has the right to send it.
+   - **Which role it gives.** The workspace role on the day of accepting counts:
+     workspace guests and admins get that role in the project, workspace members
+     the role in the invitation. Somebody who is already in the project keeps their
+     role.
+   - **When it is withdrawn.** When the person leaves the project or the workspace
+     or is removed from it, and when they change the email address of their account
+     or deactivate it.
+   - **With sign-up switched off** (`ENABLE_SIGNUP=0`), invite a person without an
+     account to the workspace first.
+   - **API clients.** The invitation responses contain only the fields that the
+     pages use, so check which ones your client reads; `expires_at` is new.
+     Inviting an active member of the project, or the same address twice in one
+     request, answers 400, and an address the sender may not invite 403.
+
+   See [project invitations](../authorization-model.md#project-invitations).
+
+3. **Filtered lists can look different.** The items found are the same.
    - Totals drop where an item was counted several times.
    - A list filtered and sorted by the same relation, for example by label, can
      have another order: it now sorts by the item's first label, as an unfiltered
@@ -78,7 +112,7 @@ Read these notes before you upgrade from `0.9.14`:
    - In the internal API (`/api/`), a JSON array in a filter now means all its
      values; before, only the last one counted. For `label_id`, `priority` and
      dates, which take one value, an array of several now answers 400.
-3. **Check `ANON_RATE_LIMIT` before you upgrade.** It limits the other API
+4. **Check `ANON_RATE_LIMIT` before you upgrade.** It limits the other API
    requests without a session, 30 a minute per address by default. Compose and
    Swarm did not pass it to the API before. If your `plane.env` contains it, the
    value applies from now on, and a malformed one, such as `30` or `0/minute`,
@@ -91,7 +125,7 @@ Read these notes before you upgrade from `0.9.14`:
    - People behind one address share both limits. If the message about too many
      requests appears in normal use, check `NUM_PROXIES` first, then raise
      `INSTANCE_RATE_LIMIT`.
-4. **A webhook gets only edits made while it is on.** One that is switched on right
+5. **A webhook gets only edits made while it is on.** One that is switched on right
    after an edit no longer receives that edit. Before, it sometimes did.
 
 No migration. This release adds no database, `ext` or license migration
@@ -102,12 +136,16 @@ before the API, and the queue need not be drained before the upgrade or before a
 rollback to `0.9.14`. While old workers still run, they handle mentions the old
 way.
 
+On Kubernetes, a project invitation created while `helm upgrade` runs can still get
+a link that does not work: create it after the upgrade.
+
 Two new settings: on Compose and Swarm the upgrade adds
 `ANON_RATE_LIMIT=30/minute`, unless you set it, and
 `INSTANCE_RATE_LIMIT=300/minute` to `plane.env`. The chart gains the two values
-named in note 3. The other values, the Secrets and the installers' questions are
-those of `0.9.14`. The new message about too many requests is translated into all
-languages; native speakers have not reviewed the translations.
+named in note 4. The other values, the Secrets and the installers' questions are
+those of `0.9.14`. The new texts, for the invitation page and for too many
+requests, are translated into all languages; native speakers have not reviewed the
+translations.
 
 Each release builds all seven Hangar images afresh with refreshed Alpine
 packages, so every image digest changes. Of the application code, `api` and `web`
@@ -179,6 +217,9 @@ automated tests in a development environment and synthetic data:
   same edits, in order and with the tasks shuffled, and side by side as during an
   upgrade. No notification, email or webhook request of the old code was missing.
   The changes to mentions and estimates came later and have their own tests.
+- **Project invitations.** In a browser, from the link in the email text, with new
+  and existing accounts and starting signed out, on an earlier state of the change.
+  No real email was sent, and sign-in through an identity provider was not tried.
 - **Page loads.** Through the bundled proxy, on an empty instance, the 151st load
   of the sign-in page within a minute was the first one refused; before, it was
   the 16th. A load of that page counts as two requests.
@@ -210,9 +251,6 @@ Known problems, none of them new in this release:
 - Assignees of a work item created through the public API are not notified, and
   somebody assigned and mentioned in one request is told only about the mention
   ([#772](https://github.com/szymczag/hangar/issues/772)).
-- A project invitation created through the API cannot be accepted from its email,
-  because the link leads to no page. Workspace invitations are not affected
-  ([#752](https://github.com/szymczag/hangar/issues/752)).
 
 Known behaviour in this release:
 
@@ -222,9 +260,9 @@ Known behaviour in this release:
   requests. The [`0.9.14` notes](hangar-v0.9.14.md) describe how to run a second
   one.
 - Requests that use a connection at the moment the database restarts can fail.
-- Somebody who opens a workspace invitation link signed out and presses Accept or
-  Ignore is sent to sign in and then back to the invitation. They have to press
-  Accept or Ignore a second time.
+- Somebody who opens an invitation link signed out and presses Accept or Ignore is
+  sent to sign in and then back to the invitation. They have to press Accept or
+  Ignore a second time.
 - While RabbitMQ is down, opening or editing a work item answers with an error,
   as on `0.9.14`; the edit is stored.
 - While RabbitMQ is down, inviting or resending answers with an error. The
@@ -271,7 +309,8 @@ The release check in this release's script never refuses an older release.
 
 A rollback changes no data. It removes `ANON_RATE_LIMIT` and
 `INSTANCE_RATE_LIMIT` from `plane.env`; if you changed them, set them again after
-the next upgrade. It brings back the lost mentions, the repeated work items in
+the next upgrade. Links in project invitation emails stop working until the next
+upgrade. The rollback brings back the lost mentions, the repeated work items in
 filtered lists and the limit of 30 page loads a minute.
 
 Rolling back further, to `0.9.13`, works as the

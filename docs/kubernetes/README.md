@@ -602,7 +602,8 @@ resent while the upgrade runs; resend it once the upgrade is done.
 workers of `0.9.14` and `0.9.15-rc.1` understand each other's messages. So the
 workers need not be stopped for an upgrade from `0.9.14`, and the queue need not
 be drained before a rollback to `0.9.14`. While workers of `0.9.14` still run,
-they handle mentions the old way.
+they handle mentions the old way, and an invitation to a project can get a link
+that does not work; create project invitations after the upgrade.
 
 ## Live shutdown
 
@@ -707,7 +708,8 @@ from your values file first and do not use `--reuse-values`, which carries them
 over. The images and the version change, and the API ConfigMap loses
 `ANON_RATE_LIMIT` and `INSTANCE_RATE_LIMIT`. A rollback changes no data; it
 brings back the lost mentions, the repeated work items in filtered lists and the
-limit of 30 page loads a minute.
+limit of 30 page loads a minute, and links in project invitation emails stop
+working.
 Rolling back further, to `0.9.13`, needs no schema change, no worker stop, no queue
 drain and no change to the values, because `0.9.14` adds no migration
 and adds and changes no background task. Run `helm upgrade` with
@@ -1328,8 +1330,11 @@ too many requests and opens by itself. Work items that match several values of o
 filter are listed and counted once, so totals can be lower than before. Mentions
 in new work items, and mentions added while somebody keeps editing a description,
 now send notifications and emails; this includes work items that scripts create
-through the public API with an HTML description. Edits of work items with long
-descriptions send far less data through the message broker. Every image digest
+through the public API with an HTML description. The link in a project invitation
+email opens a page where the invited person joins the project; project invitations
+sent before the upgrade have to be sent again, and new rules say who may invite
+whom, see [project invitations](../authorization-model.md#project-invitations).
+Edits of work items with long descriptions send far less data through the message broker. Every image digest
 changes because every release rebuilds all its images. The `api` and `web` code
 changes, `admin`, `space` and `live` are built with a newer axios, and the `proxy`
 code is unchanged. The
