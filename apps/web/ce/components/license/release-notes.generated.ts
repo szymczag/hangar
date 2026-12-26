@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.13-rc.1",
+  version: "0.9.13",
   highlights: [
     "Lists and Gantt charts of large projects open faster.",
     "The web app and God Mode load faster on a first visit.",
