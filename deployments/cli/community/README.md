@@ -312,6 +312,15 @@ Below are the most import keys you must refer to. _<span style="color: #fcba03">
 > HTTPS - The bundled proxy can issue certificates. Set `SITE_ADDRESS` to your domain (default `:80`, plain HTTP), `CERT_EMAIL` for the ACME account, optionally `CERT_ACME_DNS` for a DNS challenge, and keep `LISTEN_HTTPS_PORT` (default `443`) free.
 
 > External services - To use your own Postgres, Redis, RabbitMQ or S3 instead of the bundled containers, set `DATABASE_URL`, `REDIS_URL`, `AMQP_URL`, and `USE_MINIO=0` with the `AWS_*` values in `plane.env`.
+>
+> The user in `AMQP_URL` must be allowed to configure, write and read Hangar's queues
+> and exchanges `celery`, `email` and `imports`, from Hangar 0.9.16-rc.1 also `external`
+> and `bulk`, and to write to the default exchange (`amq.default`). Full rights (`.*`) on
+> a virtual host of Hangar's own are the simplest choice, because Celery also uses
+> control queues of its own. Check with
+> `rabbitmqctl list_permissions -p <virtual host>`: the three patterns (configure, write,
+> read) must match these names. Without the rights to `external` and `bulk`, RabbitMQ
+> answers `ACCESS_REFUSED`, and webhooks and exports do not run.
 
 > Database error logging - The bundled Postgres (`plane-db`) logs a failed
 > statement without its text or the values of the rejected row, either of which

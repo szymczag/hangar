@@ -1452,8 +1452,10 @@ CPU core. The chart's NetworkPolicy covers the new Pods, and
   `app.kubernetes.io/component: worker`;
 - on the evaluation profile, set `api.databasePoolSize` to `10`, as the example values
   now do, so that the API and all workers fit the bundled PostgreSQL;
-- with a RabbitMQ of your own, check that its user may create and use the queues
-  `external` and `bulk`.
+- with a RabbitMQ of your own, check that its user may configure, write and read the
+  queues and exchanges `external` and `bulk`, and write to the default exchange
+  (`amq.default`), as [the production guide](production-install.md#2-provision-external-services)
+  describes.
 
 Upgrade from 0.9.15 with `helm upgrade` and `--version 0.9.16-rc.1` without stopping
 the workers; Helm does not select a release candidate otherwise. `--reuse-values`

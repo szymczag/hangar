@@ -13,9 +13,9 @@ export type TBuildIdentity = {
 export const RELEASE_NOTES: TBuildIdentity = {
   version: "0.9.16-rc.1",
   highlights: [
-    "Slow webhooks and exports no longer hold up everything else.",
+    "Slow webhooks and exports have a worker of their own.",
     "Waiting background tasks survive a restart on Compose.",
-    "The workers no longer start one process per CPU core.",
+    "Large hosts need less memory, small hosts more.",
   ],
   upstream: {
     version: "1.5.3",

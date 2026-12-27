@@ -2,7 +2,9 @@
 
 `0.9.16` gives webhooks, exports and other slow background work a worker of its
 own, limits how many processes the workers start, and keeps waiting background
-tasks when RabbitMQ restarts on Compose. These notes cover everything it brings
+tasks when RabbitMQ restarts on Compose. Slow webhook receivers no longer hold up the
+rest. Hosts with few CPU cores notice this most, but need more memory; for hosts with
+many cores the gain is mainly less memory. These notes cover everything it brings
 compared with `0.9.15`. This is its first release candidate.
 
 Sign-in, permissions and the interface do not change. Two things concern access:
@@ -16,18 +18,23 @@ Sign-in, permissions and the interface do not change. Two things concern access:
 
 ## Migrations and compatibility
 
-**Slow webhooks and exports no longer hold up everything else.** Webhook requests,
-link titles, Google Calendar, exports, project copies and the scheduled deletes now
-run in a new worker, `external-worker`. Before, they shared the processes of
-`worker`, so a webhook receiver that answered slowly could delay history entries,
-notifications and mail such as sign-in codes for everybody. There is one exception:
-a task that has waited for six hours moves to `worker`.
+**Slow webhooks and exports have a worker of their own.** Webhook requests, link
+titles, Google Calendar, exports, project copies and the scheduled deletes now run in
+a new worker, `external-worker`. Before, they shared the processes of `worker`. When a
+webhook receiver answered slowly, history entries, notifications and mail such as
+sign-in codes could wait for it. This hit hosts with few CPU cores most,
+because they had few processes. There is one exception: a task that has waited for six
+hours moves to `worker` and can delay the rest there.
 
-These figures come from a test of this change alone, compared with `0.9.14-rc.1`.
-They are not a test of this candidate. The test used synthetic data with 5,000 work
-items on a shared machine with 16 cores: two webhooks, two edits a second for 30
-seconds, two exports and a sign-in code every two seconds, one run per row. The
-figures say how late things arrived, in seconds, median / longest:
+These figures come from a test of this change alone, not of this candidate. They
+compare the same code with and without the new worker, both with 4 processes in
+`worker`. `0.9.15` has 4 only on a host with 4 cores. With more cores it starts more,
+and delays are shorter or absent there: in an earlier test with 16 processes, one
+webhook and one export, there were almost none.
+
+The test used synthetic data with 5,000 work items on a shared machine: two webhooks,
+two edits a second for 30 seconds, two exports and a sign-in code every two seconds,
+one run per row. The figures say how late things arrived, in seconds, median / longest:
 
 | Receivers        | Processes: `worker` + `external-worker` | History     | Notifications | Sign-in codes |
 | ---------------- | --------------------------------------- | ----------- | ------------- | ------------- |
@@ -43,9 +50,9 @@ compare these two directly.
 ([#778](https://github.com/szymczag/hangar/issues/778)). The upgrade from `0.9.15`
 still loses them; see note 1.
 
-**The workers no longer start one process per CPU core.** `worker` starts one per
-core up to 4, and `mail-worker` up to 2. On hosts with many cores this frees memory.
-On small hosts the new worker needs more than this saves; see note 2.
+**Large hosts need less memory, small hosts more.** `worker` no longer starts one
+process per CPU core without a limit, but at most 4, and `mail-worker` at most 2. On
+small hosts this saves nothing, and the new worker needs memory of its own; see note 2.
 
 Deliveries that are still queued for a webhook that is off are skipped. They are not
 sent later, and only the worker's log shows them, as `delivery skipped`. Hangar turns
@@ -63,7 +70,8 @@ Read these notes before you upgrade from `0.9.15`:
 1. **On Compose, let the background tasks finish before this upgrade.** `0.9.15`
    loses the tasks that still wait when its RabbitMQ container is removed. History
    entries, notifications, emails or webhook requests can then be missing; the edits
-   themselves are saved. This is the last upgrade that loses them.
+   themselves are saved. On Compose, this is the last
+   upgrade that loses them.
    - At a quiet time, wait for running exports to finish: the numbers below do not
      count them. Then run this in the folder that contains `plane-app/`, as its owner
      or as root, with `docker-compose` where only that is installed:
@@ -83,12 +91,14 @@ Read these notes before you upgrade from `0.9.15`:
      does not answer is tried again up to five times, up to ten minutes apart.
    - Swarm uses the same Compose file but was not tested for this, so take the same
      care there: run the `rabbitmqctl` command with `docker exec` in the `plane-mq`
-     container on the node that runs it.
+     container on the node that runs it. The volume belongs to that node, so also after
+     this upgrade the tasks are kept only while `plane-mq` stays there.
    - Your own RabbitMQ (`AMQP_URL`), the all-in-one image, which always uses one, and
      Kubernetes do not lose these tasks.
 
 2. **Check the memory.** The new worker takes about 250 MB with 2 processes and 390
-   MB with 4 when idle. For all idle workers together, that means:
+   MB with 4 when idle. For all idle workers on Compose, where all four of them run,
+   that means:
 
    | Host     | `0.9.15`       | This release   |
    | -------- | -------------- | -------------- |
@@ -110,8 +120,15 @@ Read these notes before you upgrade from `0.9.15`:
      memory. The chart's own network policy covers it. If you added network, egress
      or firewall rules for `app.kubernetes.io/component: worker`, for example to
      reach a webhook receiver, add `external-worker` to them.
-   - **With a RabbitMQ of your own**, its user must be allowed to create and use two
-     new queues, `external` and `bulk`.
+   - **With a RabbitMQ of your own, check the rights of its user before you upgrade.**
+     It must be allowed to configure, write and read the queues and exchanges
+     `external` and `bulk`, and to write to the default exchange (`amq.default`).
+     `0.9.15` needs the last one too. A user with full rights on the virtual host needs
+     no change. To check, run `rabbitmqctl list_permissions -p <virtual host>` on the
+     broker: the three patterns (configure, write, read) must match these names, and
+     `.*` matches all. Without these rights, RabbitMQ answers `ACCESS_REFUSED`:
+     webhook requests and exports are not queued, and `external-worker` cannot read
+     them.
    - If you watch the queues, add these two. While tasks wait there and no worker
      reads them, the log of `worker` says so every five minutes.
 4. **Hosts with more than 4 cores run fewer background tasks at the same time.**
@@ -139,18 +156,21 @@ Read these notes before you upgrade from `0.9.15`:
      or password resets come late, raise `CELERY_WORKER_CONCURRENCY`.
    - Each busy process holds one database connection. With the defaults, all workers
      and the scheduler need up to 13, and up to twice that while Kubernetes replaces
-     the Pods. The database of the chart's evaluation profile accepts 97 for Hangar,
-     and the API can use 80 of them during an upgrade, so set `api.databasePoolSize`
-     to `10` there; the chart's evaluation example now does. The bundled database on
-     Compose accepts 1,000.
+     the Pods. During the upgrade from `0.9.15`, the old `worker` and `mail-worker` still
+     open up to one connection per CPU core each. The database of the chart's
+     evaluation profile accepts 97 for Hangar, and the API can use 80 of them during an
+     upgrade, so set `api.databasePoolSize` to `10` there; the chart's evaluation example
+     now does. The bundled database on Compose accepts 1,000.
 
-5. **On Compose and Swarm, the bundled RabbitMQ now keeps its data.**
+5. **On Compose, the bundled RabbitMQ now keeps its data.** This was not tested on
+   Swarm. There it holds only while `plane-mq` stays on the same node.
    - **Password.** Change `RABBITMQ_PASSWORD` only with
      [the rotation procedure](../../deployments/cli/community/README.md#rotating-the-database-and-rabbitmq-passwords).
      It also has the command for a password that was changed only in `plane.env`: the
      API and the workers then log `ACCESS_REFUSED`.
    - **User and virtual host.** `RABBITMQ_USER` and `RABBITMQ_VHOST` are read only at
-     the first start. Do not change them on an existing installation.
+     the first start. Do not change them on an existing installation. If you did change
+     them later, put the old values back in `plane.env` and run `./setup.sh restart`.
    - **Backups.** Tasks that were waiting when a backup was taken run after you
      restore it. An email or a webhook request can then go out a second time.
    - **Old folders** of RabbitMQ stay in the volume. They are small, and
@@ -256,19 +276,21 @@ automated tests in a development environment and synthetic data:
   queues, only the removal was tried. A changed password, the way back to a broker
   without the fix and forward again, emptying the queues and restoring a copy behaved
   as the guide says.
-- **Installer.** With Docker, an automated test installed `0.9.15`, upgraded it with
-  `setup.sh` to the state of the RabbitMQ change and restored its backup. No tasks
-  were waiting in that test.
+- **Installer.** With Docker, an automated test installed `0.9.15`, replaced its
+  installer and Compose file with the new ones and restored its backup. It kept the
+  images of `0.9.15`, so it did not run the new workers. No tasks were waiting in that
+  test.
 - **Chart.** The rendered chart has the setting and the worker together or neither,
   and refuses wrong numbers of processes.
 
 The figures in these notes come from the same tests, on a shared machine. They are
 measurements, not a promise: yours depend on your data and hardware.
 
-**Not tested yet:** these changes together on a complete installation; waiting tasks
-with Docker itself, only with Podman; Swarm; a running all-in-one image; a running
-Kubernetes cluster; a real Google Calendar; and a project copy in the new worker
-under load. The stack test of this published candidate goes into the `0.9.16` notes.
+**Not tested yet:** these changes together on a complete installation; an upgrade to
+the new images with `setup.sh`; waiting tasks with Docker itself, only with Podman;
+Swarm; a running all-in-one image; a running Kubernetes cluster; a real Google
+Calendar; and a project copy in the new worker under load. The stack
+test of this published candidate goes into the `0.9.16` notes.
 
 Known problems, not new in this release:
 
@@ -293,6 +315,14 @@ Known problems, not new in this release:
   connections ([#776](https://github.com/szymczag/hangar/issues/776)). This also holds
   for `external-worker`: if an export or a project copy does not finish, its log may not
   say why. The webhook's own log shows failed webhook requests.
+- A Google Calendar event of a workshop that could not be written 100 times is tried
+  again every minute instead of every six hours. That takes about 22 days of failures,
+  and an edit of the workshop starts over
+  ([#777](https://github.com/szymczag/hangar/issues/777)).
+- If somebody joins a project at the moment their account is deactivated, that project
+  membership can stay active. It matters only if the account and the workspace
+  membership are both restored later
+  ([#774](https://github.com/szymczag/hangar/issues/774)).
 
 Known behaviour in this release:
 

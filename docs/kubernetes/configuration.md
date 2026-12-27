@@ -635,7 +635,9 @@ connection. Mail such as sign-in codes and password resets runs in `worker`, so
 `externalWorker.enabled` (default `true`) runs webhooks, exports, project copies and
 other slow tasks in `external-worker`, so that they do not delay the
 rest, unless they have waited there for six hours. See
-[Background worker processes](README.md#background-worker-processes).
+[Background worker processes](README.md#background-worker-processes). The user of an
+external RabbitMQ needs rights to the queues `external` and `bulk`; see
+[Provision external services](production-install.md#2-provision-external-services).
 
 ## Scheduling
 
