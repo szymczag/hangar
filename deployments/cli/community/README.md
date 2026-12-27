@@ -653,8 +653,9 @@ the three cases above, those tasks do not run.
 
 **Going back to 0.9.15 or older and upgrading again.** Tasks that were still waiting
 when you went back stay in the volume and run after the second upgrade, however old
-they are: people can get late emails with expired codes, and webhook receivers late
-requests. If you also put back an older database, such a task can delete data that
+they are. A webhook receiver can then get old data after newer data. People can get
+late emails: codes for signing in or changing an email address have expired by then,
+but a password reset email has a new link that works. If you also put back an older database, such a task can delete data that
 exists again there. If you did not let the queues run empty before going back, throw
 the old tasks away after the second `./setup.sh upgrade`, before `./setup.sh start`:
 
@@ -676,12 +677,15 @@ A queue that was never used answers `not_found`; ignore that. If you changed
 **Old folders.** Up to 0.9.15, RabbitMQ made a new folder in the `rabbitmq_data`
 volume each time its container was created. Hangar neither reads nor deletes the old
 ones, and they are small. To remove them for good, together with the lost tasks in
-them, run this while the services are running. It keeps the folder in use,
-`rabbit@plane-mq`, and does nothing if that one does not exist:
+them, run this while the services are running. It keeps only `rabbit@plane-mq`, the
+folder that releases after 0.9.15 use. On 0.9.15 or older another folder is in use,
+and the command does nothing. Do not run it if you set `RABBITMQ_NODENAME` yourself:
+your RabbitMQ then uses a folder that this command would delete.
 
 ```bash
 docker compose -f plane-app/docker-compose.yaml --env-file plane-app/plane.env \
-  exec plane-mq sh -c 'cd /var/lib/rabbitmq/mnesia && test -d rabbit@plane-mq &&
+  exec plane-mq sh -c 'test "$(hostname)" = plane-mq &&
+  cd /var/lib/rabbitmq/mnesia && test -d rabbit@plane-mq &&
   find . -mindepth 1 -maxdepth 1 ! -name "rabbit@plane-mq*" -exec rm -rf {} +'
 ```
 
@@ -801,7 +805,9 @@ It is always advised to keep Hangar up to date with the latest release.
 > images back does not undo them**: the previous release may refuse to start on the
 > migrated database, or run on a schema it does not know. To go back, restore that
 > backup with its `plane.env` (see [Restore Data](#restore-data-docker-compose)) and
-> start the previous release. Anything written after the backup is lost.
+> start the previous release. Anything written after the backup is lost. Before you go
+> back, [let the background tasks finish](#let-the-background-tasks-finish-first):
+> those still waiting are lost, or run late once you upgrade again.
 >
 > Each stable release is tested on this path before it is published: the previous
 > stable release is installed from its release assets, filled with data, backed up,
@@ -1124,8 +1130,12 @@ docker compose -f plane-app/docker-compose.yaml --env-file plane-app/plane.env \
   exec plane-mq rabbitmqctl change_password plane '<RABBITMQ_PASSWORD from plane.env>'
 ```
 
+If `RABBITMQ_USER` was set to another name when Hangar was installed, use that name
+instead of `plane`.
+
 `RABBITMQ_USER` and `RABBITMQ_VHOST` are read only at the first start, too. Do not
-change them on an existing installation.
+change them on an existing installation. If you did, put the old values back in
+`plane.env` and run `./setup.sh restart`.
 
 ---
 
@@ -1387,7 +1397,9 @@ When you want to restore the previously backed-up data, follow the instructions 
 
    Background tasks that were waiting when the backup was taken run after the
    start, so an email or a webhook request sent since then can go out a second
-   time. Tasks in a backup taken on 0.9.15 or older do not run.
+   time. Tasks that were waiting on 0.9.15 or older do not run. If that
+   installation had gone back from a newer release, its backup can still hold tasks
+   from the newer one, and these run when you restore onto a newer release.
 
    A backup taken before the move to SeaweedFS contains `uploads.tar.gz` (MinIO
    format). It restores into `plane-app_uploads`; run
