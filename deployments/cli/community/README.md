@@ -66,7 +66,7 @@ Installing Hangar is a very easy and minimal step process.
 
 Download the script from the newest release on the
 [Releases page](https://github.com/szymczag/hangar/releases); the commands below
-use `hangar-v0.9.14`. Whichever copy you run, `install` and `upgrade` look
+use `hangar-v0.9.15`. Whichever copy you run, `install` and `upgrade` look
 up the release themselves and fetch that release's compose file and settings,
 but never a newer copy of the script itself. A script from a release after
 hangar-v0.3.0 knows its own release and refuses to install or upgrade to a newer
@@ -85,7 +85,7 @@ cd plane-selfhost
 #### For _Docker Compose_ based setup
 
 ```
-curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.14/setup.sh
+curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.15/setup.sh
 
 chmod +x setup.sh
 ```
@@ -93,7 +93,7 @@ chmod +x setup.sh
 #### For _Docker Swarm_ based setup
 
 ```
-curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.14/swarm.sh
+curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.15/swarm.sh
 
 chmod +x setup.sh
 ```
@@ -440,15 +440,18 @@ Two limits cover the other API requests without a session, per client address:
   signed-in people too, the second only for signed-out ones, whose open tabs
   repeat it every minute. Both answers are cached.
 
-The address is the one `NUM_PROXIES` selects, so people behind one public
-address, such as an office, share both budgets. When page loads go over the
-limit, the web app says that there were too many requests and opens by itself
-once the limit allows it, usually within a minute; raise `INSTANCE_RATE_LIMIT`
-if that happens in normal use. An empty value of either means its default, not
-"no limit". Up to Hangar 0.9.14 page loads spent `ANON_RATE_LIMIT`, and the
-Compose file did not pass that variable on. A value you added to `plane.env`
-earlier had no effect and applies now: check it before you upgrade, because a
-malformed one, such as `30` or `0/minute`, stops the API at startup.
+The address is the one `NUM_PROXIES` selects, so people behind one public address,
+such as an office, share both budgets. When page loads go over the limit, the web
+app says that there were too many requests and opens by itself once the limit
+allows it, usually within a minute; if that happens in normal use, raise
+`INSTANCE_RATE_LIMIT` in `plane.env` and run `./setup.sh restart` (Swarm:
+`./setup.sh redeploy`), after you [let the background tasks
+finish](#let-the-background-tasks-finish-first). An empty value of either means
+its default, not "no limit". Up to Hangar 0.9.14 page loads spent
+`ANON_RATE_LIMIT`, and the Compose file did not pass that variable on. A value you
+added to `plane.env` earlier had no effect and applies now: check it before you
+upgrade, because a malformed one, such as `30` or `0/minute`, stops the API at
+startup.
 
 Three budgets limit sign-in per submitted email, on top of the per-IP limit and
 whichever address the attempts come from: `ACCOUNT_SIGNIN_RATE_LIMIT` (default
@@ -500,8 +503,9 @@ Docker Swarm deploys the same file and reads the same values.
 The default was `1` up to Hangar 0.9.13, and `./setup.sh upgrade` keeps the value
 in your `plane.env`. To get the second worker on an existing installation, set
 `GUNICORN_WORKERS=2` there and run `./setup.sh restart` (Swarm:
-`./setup.sh redeploy`). It takes about 90 MB of memory more and lets the API
-answer two requests at the same time.
+`./setup.sh redeploy`), after you [let the background tasks
+finish](#let-the-background-tasks-finish-first). It takes about 90 MB of memory
+more and lets the API answer two requests at the same time.
 
 #### Background worker processes
 
@@ -515,18 +519,18 @@ is how many tasks it runs at the same time:
 | `mail-worker`     | Encrypted mail and repeated deliveries (`EMAIL_DELIVERY_V2_ENABLED=1`)             | `EMAIL_WORKER_CONCURRENCY`          | One per CPU core, up to 2     |
 | `import-worker`   | Todoist imports                                                                    | `TODOIST_IMPORT_WORKER_CONCURRENCY` | 2                             |
 
-Up to Hangar 0.9.14, `worker` and `mail-worker` each started one process per CPU
+Up to Hangar 0.9.15, `worker` and `mail-worker` each started one process per CPU
 core of the host, 32 on a host with 16 cores. A process takes about 70 MB of
 memory when idle and up to one database connection while it runs a task. The first
 three settings are empty in `plane.env`, which means the default, and
-`./setup.sh upgrade` keeps a value you set. Going back to 0.9.14 drops these lines
+`./setup.sh upgrade` keeps a value you set. Going back to 0.9.15 drops these lines
 from `plane.env`, so note your values first. A set value is used as it is.
 Anything but a whole number from 1 to 64 stops that worker at startup, and its
 log names the setting. The default counts the cores the container may use, so
 `cpuset` lowers it. A CPU quota (`cpus`) does not.
 
 `external-worker` does the slow work, so that activity, notifications and mail
-such as sign-in codes do not wait for it. Up to Hangar 0.9.14 `worker` did it
+such as sign-in codes do not wait for it. Up to Hangar 0.9.15 `worker` did it
 too. There is one exception: a task that has waited for six hours moves to
 `worker`, also while `external-worker` runs. If `external-worker` falls that far
 behind, `worker` gets slow tasks again and the rest can wait for them. A webhook delivery occupies a process of `external-worker` until the
@@ -558,7 +562,7 @@ Compose file of your own, add both or neither:
   queue. After six hours RabbitMQ moves each waiting task to `worker`, so none
   is lost.
 
-The same happens after you go back to 0.9.14: `worker` gets what was still
+The same happens after you go back to 0.9.15: `worker` gets what was still
 waiting in these queues six hours after it was queued. To have it done before,
 stop `api` and `beat-worker` first and wait until `external-worker` has no more
 work: `rabbitmqctl list_queues -p plane name messages` in `plane-mq` then shows
@@ -674,6 +678,35 @@ You have successfully self hosted `Hangar` instance. Access the application by g
 
 In case you want to make changes to `plane.env` variables, we suggest you to stop the services before doing that.
 
+#### Let the background tasks finish first
+
+`./setup.sh stop`, `restart` and `upgrade` remove the containers, and background
+tasks still waiting in the bundled RabbitMQ are then lost: notifications, emails,
+history entries or webhook requests can be missing
+([#778](https://github.com/szymczag/hangar/issues/778)). The edits themselves are
+saved. Before each of these commands, at a quiet time, wait for running exports to
+finish: the numbers below do not count them, because most tasks leave the queue when
+they start. Then run this in the folder that contains `plane-app/`, as its owner or
+as root, with `docker-compose` where only that is installed:
+
+```bash
+docker compose -f plane-app/docker-compose.yaml --env-file plane-app/plane.env \
+  exec plane-mq rabbitmqctl -q list_queues -p plane \
+  name messages_ready messages_unacknowledged
+```
+
+Go on when both numbers are 0 for `celery`, `email` and `imports`, and ignore the
+other queues. If you changed `RABBITMQ_VHOST`, use it in place of `plane`. The
+second number counts running imports and tasks that a worker holds until a set
+time: the cleanup after an upload waits 11 minutes, and for some images from old
+releases about an hour. A webhook request that its receiver does not answer is
+tried again up to five times, up to ten minutes apart. If you do not wait, those
+tasks never run.
+
+Docker Swarm uses the same Compose file but was not tested for this. Take the same
+care before you remove, redeploy or upgrade the stack: run the `rabbitmqctl` command
+with `docker exec` in the `plane-mq` container on the node that runs it.
+
 #### Docker Compose
 
 Lets again run the `./setup.sh` command. You will again be prompted with the below options. This time select `3` to stop the services
@@ -720,7 +753,7 @@ If all goes well, you will see the confirmation from docker cli
 
 ### Restarting the Server / Redeploy Stack
 
-In case you want to make changes to `plane.env` variables, without stopping the server or you noticed some abnormalies in services, you can restart the services with `RESTART` / `REDEPLOY` option.
+In case you want to make changes to `plane.env` variables, without stopping the server or you noticed some abnormalies in services, you can restart the services with `RESTART` / `REDEPLOY` option. [Let the background tasks finish first](#let-the-background-tasks-finish-first).
 
 Lets again run the `./setup.sh` command. You will again be prompted with the below options. This time select `4` to restart the services
 
@@ -825,7 +858,8 @@ It is always advised to keep Hangar up to date with the latest release.
 >    and take a `pg_dump` as [Backup Data](#backup-data-docker-compose) shows.
 >    The upgrade does not take a backup for you, and nothing else brings the
 >    previous database back once the new release has migrated it.
-> 3. Run `./setup.sh upgrade`. It checks the new release before it stops
+> 3. [Let the background tasks finish](#let-the-background-tasks-finish-first), then
+>    run `./setup.sh upgrade`. It checks the new release before it stops
 >    anything. On Docker Compose it then stops the services, installs the new
 >    release's files and **leaves every service stopped**: it ends with
 >    `PLEASE VALIDATE AND START SERVICES` (scripts from releases after
@@ -864,7 +898,9 @@ It is always advised to keep Hangar up to date with the latest release.
 > ./setup.sh start # Docker Compose: the upgrade leaves the services stopped
 > ```
 >
-> Run them in the folder that holds `setup.sh` and `plane-app/`. If
+> Run them in the folder that holds `setup.sh` and `plane-app/`, and
+> [let the background tasks finish](#let-the-background-tasks-finish-first) before
+> `./setup.sh upgrade`. If
 > `cosign verify-blob` or `sha256sum --check` fails, stop there: the old
 > `setup.sh` has not been touched. For Swarm the script asset is `swarm.sh`
 > (`curl ... -O .../hangar-vX.Y.Z/swarm.sh`, then
@@ -1084,11 +1120,13 @@ cd ..
 ./setup.sh restart
 ```
 
-On macOS use `sed -i ''`. Between steps 2 and 4 the running containers keep
-their open connections; new connections fail until the restart, so do it in one
-go. For Docker Swarm, run step 2 with `docker exec` in the `plane-db` and
-`plane-mq` containers on the node that runs them
-(`docker ps -q -f name=<stack>_plane-db`), then redeploy the stack after step 3.
+[Let the background tasks finish](#let-the-background-tasks-finish-first) before
+step 1, because the restart loses those still waiting. On macOS use `sed -i ''`.
+Between steps 2 and 4 the running containers keep their open connections; new
+connections fail until the restart, so do it in one go. For Docker Swarm, run step
+2 with `docker exec` in the `plane-db` and `plane-mq` containers on the node that
+runs them (`docker ps -q -f name=<stack>_plane-db`), then redeploy the stack after
+step 3.
 
 ---
 
@@ -1301,7 +1339,7 @@ When you want to restore the previously backed-up data, follow the instructions 
 1. Download the restore script using the command below. We suggest downloading it in the same folder as `setup.sh`.
 
    ```bash
-   curl -fsSL -o restore.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.14/restore.sh
+   curl -fsSL -o restore.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.15/restore.sh
    chmod +x restore.sh
    ```
 

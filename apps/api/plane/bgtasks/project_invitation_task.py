@@ -3,6 +3,8 @@
 # See the LICENSE file for details.
 
 # Python imports
+from urllib.parse import urlencode
+
 # Third party imports
 from celery import shared_task
 from django.db import OperationalError
@@ -25,8 +27,16 @@ def project_invitation(email, project_id, token, current_site, invitor):
         project = Project.objects.get(pk=project_id)
         project_member_invite = ProjectMemberInvite.objects.get(token=token, email=email)
 
-        relativelink = f"/project-invitations/?invitation_id={project_member_invite.id}&email={email}&slug={project.workspace.slug}&project_id={str(project_id)}"  # noqa: E501
-        abs_url = current_site + relativelink
+        # The page accepts with the token. It is only ever sent to the invited mailbox.
+        query = urlencode(
+            {
+                "invitation_id": project_member_invite.id,
+                "slug": project.workspace.slug,
+                "project_id": project_id,
+                "token": token,
+            }
+        )
+        abs_url = f"{current_site}/project-invitations/?{query}"
 
         subject = "You have a Hangar project invitation"
 
@@ -43,7 +53,10 @@ def project_invitation(email, project_id, token, current_site, invitor):
         text_content = generate_plain_text_from_html(html_content)
 
         project_member_invite.message = text_content
-        project_member_invite.save()
+        # Fork (see FORK.md): the worker has no current user, so a plain save()
+        # would reset created_by to NULL (BaseModel.save), and the sender decides
+        # whether accepting may add somebody to the workspace.
+        project_member_invite.save(update_fields=["message", "updated_at"], disable_auto_set_user=True)
 
         recipient = User.objects.filter(email__iexact=email).first()
         enqueue_rendered_email(

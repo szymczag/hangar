@@ -7,13 +7,13 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.9.14` (`appVersion: v0.9.14`). The release
-candidate `0.9.14-rc.1` is superseded by it, and so are the
-release candidates `0.9.13-rc.1`, `0.9.12-rc.1`, `0.9.11-rc.1`, `0.9.10-rc.1`, `0.9.9-rc.1`, `0.9.8-rc.1`, `0.9.7-rc.1`, `0.9.6-rc.1`, `0.9.6-rc.2`, `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
+The latest stable chart is `0.9.15` (`appVersion: v0.9.15`). The release
+candidate `0.9.15-rc.1` is superseded by it, and so are the
+release candidates `0.9.14-rc.1`, `0.9.13-rc.1`, `0.9.12-rc.1`, `0.9.11-rc.1`, `0.9.10-rc.1`, `0.9.9-rc.1`, `0.9.8-rc.1`, `0.9.7-rc.1`, `0.9.6-rc.1`, `0.9.6-rc.2`, `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
 `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
 `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
 `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do
-not install those, and upgrade an installation on any of them to `0.9.14`.
+not install those, and upgrade an installation on any of them to `0.9.15`.
 There is no chart `0.6.0-rc.1`: that publication stopped before the chart was
 pushed because its `live` image does not start, so do not deploy its images. The chart's evaluation profile is live-qualified on AMD64. The
 chart is qualified for evaluation only and is not yet supported for production. Release packaging stages these versions and immutable
@@ -43,7 +43,7 @@ Inspect the published chart without registry credentials:
 
 ```bash
 helm show chart oci://ghcr.io/szymczag/charts/hangar \
-  --version 0.9.14
+  --version 0.9.15
 ```
 
 Do not use `0.1.0-rc.1`, `0.1.0-rc.2`, `0.1.0-rc.20`, `0.1.0-rc.24`,
@@ -56,7 +56,23 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.14`. Compared with `0.9.13`, it adds no migration and no background
+Use `0.9.15`. Compared with `0.9.14`, it adds no migration and no background task,
+and its Secrets are those of `0.9.14`. Two values are new:
+`application.anonRateLimit` (default `30/minute`) and
+`application.instanceRateLimit` (default `300/minute`), which the API ConfigMap
+gets as `ANON_RATE_LIMIT` and `INSTANCE_RATE_LIMIT`; see [Limits per client
+address](#limits-per-client-address). Upgrade from `0.9.14` or `0.9.15-rc.1` with
+`helm upgrade` and `--version 0.9.15` without stopping the workers and without
+changing the values. Compared with `0.9.15-rc.1`, only the release notes and the
+in-app release notes change. The [release
+notes](../../docs/releases/hangar-v0.9.15.md) list every change. `0.9.14` is the
+previous stable release and the supported rollback target; rolling back from
+`0.9.15` to it needs no schema change and no queue drain: run `helm upgrade` with
+`--version 0.9.14`. That chart refuses the two new values, so remove them from
+your values file first and do not use `--reuse-values`, which carries them over.
+`0.9.15-rc.1` is not a rollback target.
+
+`0.9.14` compared with `0.9.13` adds no migration and no background
 task, and its Secrets are those of `0.9.13`. One value is new:
 `api.databasePoolSize` (default `20`) limits the database connections that each
 API worker keeps open and reuses, and the API Deployment gets it as
@@ -69,7 +85,7 @@ connections, which it can reach during an upgrade, or lower the value; see
 `0.9.13` itself, the old Pod still opens a connection for every request, without
 a limit, so upgrade at a quiet time. The
 [release notes](../../docs/releases/hangar-v0.9.14.md) list every change.
-`0.9.13` is the previous stable release and the supported rollback target;
+`0.9.13` is the stable release before it and a supported rollback target;
 rolling back from `0.9.14` to it needs no schema change, no queue drain and no
 change to the values: run `helm upgrade` with `--version 0.9.13`, which ignores
 `api.databasePoolSize`. `0.9.14-rc.1` is not a rollback target.
@@ -334,7 +350,7 @@ and in the stored error texts of failed project copies, exports and email
 notifications.
 After the rollback the `0.9.2` scheduler keeps sending `delete_unbound_images`
 every day at 04:30 UTC, because it never removes a schedule entry; a `0.9.2`
-worker discards it and logs that it did, which is harmless and stops after
+worker discards it, which is harmless and stops after
 the next upgrade. `0.9.3-rc.1` is not a rollback target.
 `0.9.2` adds no migration and changes nothing in the chart compared with
 `0.9.1`: its templates, values, schema and Secrets are those of `0.9.1`. It adds
@@ -568,7 +584,7 @@ and the import worker. Follow the
 
 ## Limits per client address
 
-In charts after `0.9.14`, `application.anonRateLimit` (default `30/minute`)
+From chart `0.9.15`, `application.anonRateLimit` (default `30/minute`)
 limits API requests without a session, and `application.instanceRateLimit`
 (default `300/minute`) separately what every page load reads. Both count per
 client address, which `application.numProxies` selects, and render as
@@ -599,7 +615,7 @@ database needs the same settings; see
 
 ## Background worker processes
 
-In charts after `0.9.14`, webhooks, exports, project copies and other slow tasks run
+In charts after `0.9.15`, webhooks, exports, project copies and other slow tasks run
 in a Deployment of their own, `external-worker`, so that activity, notifications and
 sign-in codes do not wait for them. Only a task that has waited there for six hours
 moves to `worker` and can delay it. `externalWorker.enabled` (default `true`) renders
@@ -609,7 +625,7 @@ these tasks to `worker`.
 `worker.concurrency`, `externalWorker.concurrency` and `mail.worker.concurrency` set
 the processes of each Pod. The default, `null`, means one per CPU core of the node,
 up to 4 and 2, for `worker` and `mail-worker`, and one per two cores, from 2 to 4, for
-`external-worker`; charts up to `0.9.14` always started one per core. The values
+`external-worker`; charts up to `0.9.15` always started one per core. The values
 render as `CELERY_WORKER_CONCURRENCY`, `EXTERNAL_WORKER_CONCURRENCY` and
 `EMAIL_WORKER_CONCURRENCY` in the Deployment that reads them. See
 [Background worker processes](../../docs/kubernetes/README.md#background-worker-processes).

@@ -307,7 +307,8 @@ class IntakeIssueViewSet(BaseViewSet):
             # Create an Issue Activity
             issue_activity.delay(
                 type="issue.activity.created",
-                requested_data=json.dumps(request.data, cls=DjangoJSONEncoder),
+                # Fork (see FORK.md): the task reads the mentions from here; the request nests the work item.
+                requested_data=json.dumps({"description_html": request.data["issue"].get("description_html")}),
                 actor_id=str(request.user.id),
                 issue_id=str(serializer.data["id"]),
                 project_id=str(project_id),

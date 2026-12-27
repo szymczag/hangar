@@ -575,15 +575,16 @@ def notifications(
                             )
                         bulk_notifications.append(notification)
 
-            # Fork (see FORK.md): the description activity of this edit. A person's consecutive description
-            # edits share one, which keeps the texts of the first, so the texts come from the edit itself.
-            description_activity = None
+            # Fork (see FORK.md): the activity that describes the new mentions. A new item has only its "created"
+            # one. A person's consecutive description edits share one, which keeps the texts of the first. So the
+            # texts come from the request itself.
+            mention_activity = None
             if new_mentions:
-                description_activity = (
-                    IssueActivity.objects.filter(issue_id=issue_id, field="description", actor_id=actor_id)
-                    .order_by("-created_at")
-                    .first()
-                )
+                activities = IssueActivity.objects.filter(issue_id=issue_id).order_by("-created_at")
+                if type == "issue.activity.created":
+                    mention_activity = activities.filter(verb="created", field=None).first()
+                else:
+                    mention_activity = activities.filter(field="description", actor_id=actor_id).first()
                 new_description = json.loads(requested_data).get("description_html")
                 old_description = json.loads(current_instance or "{}").get("description_html")
 
@@ -591,7 +592,7 @@ def notifications(
             for mention_id in new_mentions:
                 if mention_id != actor_id and not hidden_from(mention_id, project_id, issue_id):
                     preference = UserNotificationPreference.objects.get(user_id=mention_id)
-                    if description_activity is not None:
+                    if mention_activity is not None:
                         bulk_notifications.append(
                             Notification(
                                 workspace=project.workspace,
@@ -614,10 +615,10 @@ def notifications(
                                         "workspace_slug": str(issue.project.workspace.slug),
                                     },
                                     "issue_activity": {
-                                        "id": str(description_activity.id),
-                                        "verb": str(description_activity.verb),
-                                        "field": str(description_activity.field),
-                                        "actor": str(description_activity.actor_id),
+                                        "id": str(mention_activity.id),
+                                        "verb": str(mention_activity.verb),
+                                        "field": "description",
+                                        "actor": str(mention_activity.actor_id),
                                         "new_value": str(new_description),
                                         "old_value": str(old_description),
                                         "old_identifier": None,
@@ -643,69 +644,19 @@ def notifications(
                                             "state_group": issue.state.group,
                                         },
                                         "issue_activity": {
-                                            "id": str(description_activity.id),
-                                            "verb": str(description_activity.verb),
+                                            "id": str(mention_activity.id),
+                                            "verb": str(mention_activity.verb),
                                             "field": "mention",
-                                            "actor": str(description_activity.actor_id),
+                                            "actor": str(mention_activity.actor_id),
                                             "new_value": str(new_description),
                                             "old_value": str(old_description),
                                             "old_identifier": None,
                                             "new_identifier": None,
-                                            "activity_time": str(description_activity.created_at),
+                                            "activity_time": str(mention_activity.created_at),
                                         },
                                     },
                                 )
                             )
-                    else:
-                        for issue_activity in issue_activities_created:
-                            notification = create_mention_notification(
-                                project=project,
-                                issue=issue,
-                                notification_comment=f"You have been mentioned in the issue {issue.name}",
-                                actor_id=actor_id,
-                                mention_id=mention_id,
-                                issue_id=issue_id,
-                                activity=issue_activity,
-                            )
-                            if preference.mention:
-                                bulk_email_logs.append(
-                                    EmailNotificationLog(
-                                        triggered_by_id=actor_id,
-                                        receiver_id=mention_id,
-                                        entity_identifier=issue_id,
-                                        entity_name="issue",
-                                        data={
-                                            "issue": {
-                                                "id": str(issue_id),
-                                                "name": str(issue.name),
-                                                "identifier": str(issue.project.identifier),
-                                                "sequence_id": issue.sequence_id,
-                                                "state_name": issue.state.name,
-                                                "state_group": issue.state.group,
-                                            },
-                                            "issue_activity": {
-                                                "id": str(issue_activity.get("id")),
-                                                "verb": str(issue_activity.get("verb")),
-                                                "field": str("mention"),
-                                                "actor": str(issue_activity.get("actor_id")),
-                                                "new_value": str(issue_activity.get("new_value")),
-                                                "old_value": str(issue_activity.get("old_value")),
-                                                "old_identifier": (
-                                                    str(issue_activity.get("old_identifier"))
-                                                    if issue_activity.get("old_identifier")
-                                                    else None
-                                                ),
-                                                "new_identifier": (
-                                                    str(issue_activity.get("new_identifier"))
-                                                    if issue_activity.get("new_identifier")
-                                                    else None
-                                                ),
-                                                "activity_time": issue_activity.get("created_at"),
-                                            },
-                                        },
-                                    )
-                                )
-                            bulk_notifications.append(notification)
 
             # save new mentions for the particular issue and remove the mentions that has been deleted from the description # noqa: E501
             update_mentions_for_issue(

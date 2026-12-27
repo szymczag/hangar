@@ -172,9 +172,9 @@ not register is deployed workers first, then the API: no worker of the previous
 release may consume from the queue once the new API serves requests. The
 release that introduces `send_password_reset_email` is one. A worker older than
 the API discards a message for a task it does not know, so a reset request
-handled during that window sends no email, and the older worker writes the whole
-message, including the email, to its error log, because its consumer lines are
-not yet redacted.
+handled during that window sends no email, and a worker of `0.8.0` or earlier
+writes the whole message, including the email, to its error log, because its
+consumer lines are not yet redacted.
 
 The safe sequence is to stop the old workers, then upgrade: messages wait in the
 broker, and the new workers consume them once they start. Background work is
@@ -189,14 +189,14 @@ delayed for the length of the upgrade, not lost.
   [Workers before the API](kubernetes/operations.md#workers-before-the-api).
 
 Rolling back from such a release has the reverse problem: the queue can still
-hold messages for the added task, which the older worker discards and logs
-whole. Before rolling back, stop the API and let the newer workers drain the
-queue. If messages for the added task remain, keep the older workers stopped
-until they have drained; older workers never drain them. Drain them with a
-worker of the newer release, or purge that task's messages; otherwise roll
-forward instead. The same applies after an automatic rollback of a failed
-upgrade if new API pods served requests before it: check the queue before the
-older workers run. For Kubernetes, see
+hold messages for the added task, which the older worker discards; a worker of
+`0.8.0` or earlier also logs them whole. Before rolling back, stop the API and
+let the newer workers drain the queue. If messages for the added task remain,
+keep the older workers stopped until they have drained; older workers never
+drain them. Drain them with a worker of the newer release, or purge that task's
+messages; otherwise roll forward instead. The same applies after an automatic
+rollback of a failed upgrade if new API pods served requests before it: check
+the queue before the older workers run. For Kubernetes, see
 [Rolling back from a release that added a background task](kubernetes/operations.md#rolling-back-from-a-release-that-added-a-background-task).
 
 The earlier task, `forgot_password`, stays registered so that messages already

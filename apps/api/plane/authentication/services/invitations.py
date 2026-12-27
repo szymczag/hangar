@@ -9,7 +9,7 @@ from django.db import transaction
 from django.db.models.functions import Coalesce, Lower
 from django.utils import timezone
 
-from plane.db.models import WorkspaceMemberInvite
+from plane.db.models import ProjectMemberInvite, WorkspaceMemberInvite
 
 INVITATION_LIFETIME = timedelta(days=7)
 
@@ -68,7 +68,7 @@ def create_workspace_invitations(workspace, entries, sender):
                     email=entry["email"],
                     workspace=workspace,
                     role=entry["role"],
-                    token=_new_token(),
+                    token=new_invitation_token(),
                     expires_at=now + INVITATION_LIFETIME,
                     created_by=sender,
                 )
@@ -90,13 +90,34 @@ def is_unanswered(invite):
 
 def renew_invitation(invite, now):
     """Give a locked, unanswered invitation a new token and a new week. The old link stops working."""
-    invite.token = _new_token()
+    invite.token = new_invitation_token()
     invite.expires_at = now + INVITATION_LIFETIME
     invite.signup_authorized_at = None
     invite.save(update_fields=["token", "expires_at", "signup_authorized_at", "updated_at", "updated_by"])
 
 
-def _new_token():
+def project_invitation_expires_at(invite):
+    """A project invitation stores no expiry: it lasts as long as a workspace one, from its creation."""
+    return invite.created_at + INVITATION_LIFETIME
+
+
+def withdraw_project_invitations(user, **scope):
+    """Withdraw the user's unanswered project invitations: to one project, a workspace, or all of them.
+
+    Every path that ends a project membership calls this, so that a link sent
+    earlier does not undo the removal. So does a change of the account's address,
+    after which this would no longer find them.
+
+    Call it before a membership is written. Rows are locked in the order accepting
+    takes them: invitation, workspace membership, project membership.
+    """
+    now = timezone.now()
+    return ProjectMemberInvite.objects.filter(email__iexact=user.email, responded_at__isnull=True, **scope).update(
+        deleted_at=now, updated_at=now
+    )
+
+
+def new_invitation_token():
     return secrets.token_urlsafe(32)
 
 

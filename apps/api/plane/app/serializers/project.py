@@ -25,6 +25,7 @@ from plane.db.models import (
     FileAsset,
     WorkspaceMember,
 )
+from plane.authentication.services.invitations import project_invitation_expires_at
 from plane.utils.content_validator import (
     validate_html_content,
 )
@@ -256,12 +257,18 @@ class ProjectMemberRoleSerializer(DynamicBaseSerializer):
 
 
 class ProjectMemberInviteSerializer(BaseSerializer):
+    """What a project admin sees. Only the email carries the token, and ``message`` is the text of that email."""
+
     project = ProjectLiteSerializer(read_only=True)
     workspace = WorkspaceLiteSerializer(read_only=True)
+    expires_at = serializers.SerializerMethodField()
 
     class Meta:
         model = ProjectMemberInvite
-        fields = "__all__"
+        exclude = ["token", "message"]
+
+    def get_expires_at(self, obj):
+        return serializers.DateTimeField().to_representation(project_invitation_expires_at(obj))
 
 
 class ProjectMemberInvitePublicSerializer(BaseSerializer):
@@ -269,11 +276,16 @@ class ProjectMemberInvitePublicSerializer(BaseSerializer):
 
     Intentionally excludes ``email`` and ``token`` so that an unauthenticated
     caller cannot retrieve the invitee's email address or the acceptance token
-    (GHSA-2r58-hgv7-635q).
+    (GHSA-2r58-hgv7-635q). ``message`` stays out because it is the text of the
+    invitation email, link included, and of the project only the name is shown.
+    ``is_invitee`` tells somebody signed in whether the invitation is theirs,
+    without naming the address; it is null without a session.
     """
 
-    project = ProjectLiteSerializer(read_only=True)
+    project = serializers.SerializerMethodField()
     workspace = WorkspaceLiteSerializer(read_only=True)
+    expires_at = serializers.SerializerMethodField()
+    is_invitee = serializers.SerializerMethodField()
 
     class Meta:
         model = ProjectMemberInvite
@@ -282,11 +294,22 @@ class ProjectMemberInvitePublicSerializer(BaseSerializer):
             "project",
             "workspace",
             "role",
-            "message",
             "accepted",
             "responded_at",
+            "expires_at",
+            "is_invitee",
         ]
         read_only_fields = fields
+
+    def get_project(self, obj):
+        return {"id": str(obj.project_id), "name": obj.project.name}
+
+    def get_expires_at(self, obj):
+        return serializers.DateTimeField().to_representation(project_invitation_expires_at(obj))
+
+    def get_is_invitee(self, obj):
+        user = self.context["request"].user
+        return user.email.lower() == obj.email.lower() if user.is_authenticated else None
 
 
 class ProjectIdentifierSerializer(BaseSerializer):
