@@ -49,12 +49,12 @@ You must provide these environment variables:
 - `REDIS_URL`: Redis connection string
 - `AMQP_URL`: RabbitMQ connection string. Its user must be allowed to configure, write
   and read the queues and exchanges `celery`, `email` and `imports`, from Hangar
-  0.9.16-rc.1 also `external` and `bulk`, and to write to the default exchange (`amq.default`). Full rights (`.*`) on a
-  virtual host of Hangar's own are the simplest choice, because Celery also uses control
-  queues of its own. Check with
-  `rabbitmqctl list_permissions -p <virtual host>`: the three patterns (configure, write,
-  read) must match these names. Without the rights to `external` and `bulk`, RabbitMQ
-  answers `ACCESS_REFUSED`, and webhooks and exports do not run
+  0.9.16 also `external` and `bulk`, and to write to the default exchange
+  (`amq.default`). Full rights (`.*`) on a virtual host of Hangar's own are the
+  simplest choice, because Celery also uses control queues of its own. Check with
+  `rabbitmqctl list_permissions -p <virtual host>`: the three patterns (configure,
+  write, read) must match these names. Without the rights to `external` and `bulk`,
+  RabbitMQ answers `ACCESS_REFUSED`, and webhooks and exports do not run
 
 #### Storage Configuration
 
@@ -207,7 +207,8 @@ too; a value with a quote, backslash, backtick or brace stops the container.
   does the slow work: webhooks, link titles, Google Calendar, exports, project
   copies and scheduled deletes. Default: one per two CPU cores, from 2 to 4. It
   takes about 250 MB of memory with two processes and 70 MB for each further one.
-  Raise it when slow webhook receivers delay other webhooks or exports. A task
+  Raise it when slow webhook receivers delay other webhooks or exports: fewer webhooks
+  run at the same time than up to 0.9.15, also on hosts with 4 cores. A task
   that has waited for six hours moves to the first worker and can delay it.
 
   Neither variable is in `/app/plane.env`, so `-e` applies them. An empty value
