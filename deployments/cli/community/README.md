@@ -614,6 +614,32 @@ You have successfully self hosted `Hangar` instance. Access the application by g
 
 In case you want to make changes to `plane.env` variables, we suggest you to stop the services before doing that.
 
+#### Let the background tasks finish first
+
+`./setup.sh stop`, `restart` and `upgrade` remove the containers, and background
+tasks still waiting in the bundled RabbitMQ are then lost: notifications, emails,
+history entries or webhook requests can be missing
+([#778](https://github.com/szymczag/hangar/issues/778)). The edits themselves are
+saved. Before each of these commands, at a quiet time, run this in the folder that
+contains `plane-app/`:
+
+```bash
+docker compose -f plane-app/docker-compose.yaml --env-file plane-app/plane.env \
+  exec plane-mq rabbitmqctl -q list_queues -p plane \
+  name messages_ready messages_unacknowledged
+```
+
+Go on when both numbers are 0 for `celery`, `email` and `imports`, and ignore the
+other queues. If you changed `RABBITMQ_VHOST`, use it in place of `plane`. The second
+number includes tasks that a worker holds until a set time: the cleanup after an
+upload waits 11 minutes, and a webhook request that its receiver does not answer is
+tried again up to five times, up to ten minutes apart. If you do not wait, those
+tasks never run.
+
+Docker Swarm uses the same Compose file but was not tested for this. Take the same
+care before you remove, redeploy or upgrade the stack: run the `rabbitmqctl` command
+with `docker exec` in the `plane-mq` container on the node that runs it.
+
 #### Docker Compose
 
 Lets again run the `./setup.sh` command. You will again be prompted with the below options. This time select `3` to stop the services
@@ -660,7 +686,7 @@ If all goes well, you will see the confirmation from docker cli
 
 ### Restarting the Server / Redeploy Stack
 
-In case you want to make changes to `plane.env` variables, without stopping the server or you noticed some abnormalies in services, you can restart the services with `RESTART` / `REDEPLOY` option.
+In case you want to make changes to `plane.env` variables, without stopping the server or you noticed some abnormalies in services, you can restart the services with `RESTART` / `REDEPLOY` option. [Let the background tasks finish first](#let-the-background-tasks-finish-first).
 
 Lets again run the `./setup.sh` command. You will again be prompted with the below options. This time select `4` to restart the services
 
@@ -765,7 +791,8 @@ It is always advised to keep Hangar up to date with the latest release.
 >    and take a `pg_dump` as [Backup Data](#backup-data-docker-compose) shows.
 >    The upgrade does not take a backup for you, and nothing else brings the
 >    previous database back once the new release has migrated it.
-> 3. Run `./setup.sh upgrade`. It checks the new release before it stops
+> 3. [Let the background tasks finish](#let-the-background-tasks-finish-first), then
+>    run `./setup.sh upgrade`. It checks the new release before it stops
 >    anything. On Docker Compose it then stops the services, installs the new
 >    release's files and **leaves every service stopped**: it ends with
 >    `PLEASE VALIDATE AND START SERVICES` (scripts from releases after

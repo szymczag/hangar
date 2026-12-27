@@ -46,10 +46,11 @@ within a minute. See note 4.
 
 **Edits of long descriptions put less load on the server.** An edit sent the
 whole previous description to the background tasks several times, even when only
-the priority changed. In a test with a 100 KB description and no webhook, a
-priority change sent 5 KB to RabbitMQ instead of 418 KB, and the worker used 17
-instead of 29 ms of CPU time. With a webhook it was 213 KB instead of 626 KB. An
-edit of the description itself gains little.
+the priority changed. In a test of this change alone, with a 100 KB description and
+no webhook, a priority change sent 5 KB to RabbitMQ instead of 418 KB, and the
+worker used 17 instead of 29 ms of CPU time. With a webhook it was 213 KB instead
+of 626 KB. In the test of the release candidate, with a webhook, the worker used 72
+to 80 instead of 104 to 113 ms. An edit of the description itself gains little.
 
 Choosing "No estimate" now leaves an entry in the history and notifies
 subscribers. Before, the entry was missing, together with every other change in the
@@ -109,10 +110,15 @@ Read these notes before you upgrade from `0.9.14`:
    - A list filtered and sorted by the same relation, for example by label, can
      have another order: it now sorts by the item's first label, as an unfiltered
      list does, not only by the labels in the filter.
-   - Gantt charts with such a filter took 18 to 65 ms longer in a test with a
-     project of 10,000 work items, for example 168 instead of 121 ms. Lists and
-     boards mostly stayed level or got faster; the largest increase was 100 ms,
-     in a workspace list.
+   - Lists with such a filter can take longer, because each item is counted once.
+     In the test of the release candidate, in a project of 10,000 work items, the
+     list filtered by two labels took about 125 instead of about 100 ms, and the
+     board about 450 instead of about 380 ms, in repeated runs. The Gantt chart with
+     that filter, and the list and the board without one, stayed level or got
+     slightly faster.
+   - In an earlier test of this change alone, also with 10,000 work items, Gantt
+     charts took 18 to 65 ms longer. Lists and boards mostly stayed level or got
+     faster there; the largest increase was 100 ms, in a workspace list.
    - In the internal API (`/api/`), a JSON array in a filter now means all its
      values; before, only the last one counted. Where a filter takes one value, an
      array of several now answers 400, for example for `label_id`, `priority` and
@@ -121,25 +127,54 @@ Read these notes before you upgrade from `0.9.14`:
    requests without a session, 30 a minute per address by default. Compose and
    Swarm did not pass it to the API before. If your `plane.env` contains it, the
    value applies from now on, and a malformed one, such as `30` or `0/minute`,
-   stops the API at startup. An empty value means the default. The same rules
-   hold for `INSTANCE_RATE_LIMIT`, which covers signed-in people too.
+   stops the API and the workers at startup; their log names the variable. An empty
+   value means the default. The same rules hold for `INSTANCE_RATE_LIMIT`, which
+   covers signed-in people too.
    - On Compose and Swarm, change either one in `plane.env`, then run
-     `./setup.sh restart` or `./swarm.sh redeploy`. The all-in-one image takes
-     both with `-e`. In the chart they are `application.anonRateLimit` and
-     `application.instanceRateLimit`.
+     `./setup.sh restart` or `./swarm.sh redeploy`; see note 6 first. The
+     all-in-one image takes both with `-e`. In the chart they are
+     `application.anonRateLimit` and `application.instanceRateLimit`.
    - People behind one address share both limits. If the message about too many
      requests appears in normal use, check `NUM_PROXIES` first, then raise
      `INSTANCE_RATE_LIMIT`.
 5. **A webhook gets only edits made while it is on.** One that is switched on right
    after an edit no longer receives that edit. Before, it sometimes did.
+6. **On Compose, let the background tasks finish before you upgrade.** The
+   `upgrade`, `stop` and `restart` commands of `setup.sh` remove the containers, and
+   tasks still waiting in the bundled RabbitMQ are then lost. History entries,
+   notifications, emails or webhook requests can be missing; the edits themselves
+   are saved. A rollback loses them too. This is older than this release, which does
+   not fix it ([#778](https://github.com/szymczag/hangar/issues/778)).
+   - Before each of these commands, at a quiet time, run this in the folder that
+     contains `plane-app/`:
+
+     ```bash
+     docker compose -f plane-app/docker-compose.yaml --env-file plane-app/plane.env \
+       exec plane-mq rabbitmqctl -q list_queues -p plane \
+       name messages_ready messages_unacknowledged
+     ```
+
+     Go on when both numbers are 0 for `celery`, `email` and `imports`, and ignore
+     the other queues. If you changed `RABBITMQ_VHOST`, use it in place of `plane`.
+     The second number matters because a worker holds the tasks that wait for a set
+     time.
+
+   - This can take a while. Each upload leaves a cleanup task that waits 11 minutes.
+     A webhook request that its receiver does not answer is tried again up to five
+     times, up to ten minutes apart, so it can stay in the queue for most of an
+     hour, and new edits add more. If you do not wait, those requests are never sent.
+   - Swarm uses the same Compose file but was not tested for this, so take the same
+     care there. Your own RabbitMQ (`AMQP_URL`) is not removed by these commands.
+   - The `0.9.15-rc.1` notes say that the queue need not be drained. For Compose,
+     that was wrong.
 
 No migration. This release adds no database, `ext` or license migration
 compared with `0.9.14`. It adds no background task and changes no task's
 arguments. Some task messages are smaller, and the workers of `0.9.14` and of
 this release understand each other's messages. So the workers need not be stopped
-before the API, and the queue need not be drained before the upgrade or before a
-rollback to `0.9.14`. While old workers still run, they handle mentions the old
-way.
+before the API, and neither the upgrade nor a rollback to `0.9.14` needs an empty
+queue for the sake of compatibility. On Compose, waiting tasks are lost for another
+reason; see note 6. While old workers still run, they handle mentions the old way.
 
 On Kubernetes, a project invitation created while `helm upgrade` runs can still get
 a link that does not work: create it after the upgrade.
@@ -179,8 +214,9 @@ installers pick `0.9.15` on their own as the latest stable release, but the
    [Backup Data](../../deployments/cli/community/README.md#backup-data-docker-compose)
    shows. Swarm has no backup action; back up the volumes on the node that
    holds them.
-3. Run `./setup.sh upgrade`, as the owner of `plane-app/` or as root. It picks
-   `0.9.15`, the latest stable release.
+3. Let the background tasks finish, as note 6 describes. Then run
+   `./setup.sh upgrade`, as the owner of `plane-app/` or as root. It picks `0.9.15`,
+   the latest stable release.
 4. On Compose, the upgrade leaves every service stopped. It ends with
    `PLEASE VALIDATE AND START SERVICES` and the command that starts them:
    check `plane-app/plane.env`, then run `./setup.sh start`. Hangar stays down
@@ -200,9 +236,9 @@ or on Kubernetes run `helm upgrade` with `--version 0.9.15`; the values need no
 change.
 
 From `0.9.15-rc.1`, take the same steps. Only the release notes and the in-app
-release notes change, so the numbered notes above already apply to you: on Compose
-and Swarm both settings are in `plane.env`, and project invitations sent from the
-candidate keep working.
+release notes change, so notes 1 to 5 already apply to you: on Compose and Swarm
+both settings are in `plane.env`, and project invitations sent from the candidate
+keep working.
 
 Upgrading from a release older than `0.9.14`, including `0.9.14-rc.1`, also
 brings what the [`0.9.14` notes](hangar-v0.9.14.md) and the releases before it
@@ -213,6 +249,38 @@ Product version is `v0.9.15`, Git tag `hangar-v0.9.15`, Helm chart version
 `0.9.15`, and OCI chart `ghcr.io/szymczag/charts/hangar:0.9.15`.
 
 ## Known limitations and rollback
+
+**Tested on the release candidate.** The published `0.9.15-rc.1`, which has this
+release's code, passed a test on one Docker Compose installation with one API
+process and synthetic data. The test started from `0.9.14-rc.1`, which has the code
+of `0.9.14`; the rollbacks went to `0.9.14` itself, and two more upgrades started
+from there.
+
+- **Upgrade and rollback.** The checksums of the release assets matched, Cosign
+  verified the signature, and the containers ran the published images. With
+  `setup.sh`, three upgrades and two rollbacks worked without a migration; the four
+  that were timed took 64 to 87 s until Hangar was ready. In the first upgrade,
+  the content of all 163 database tables stayed the same, apart from bookkeeping
+  tables. `plane.env` changed only in `APP_RELEASE` and the two limits, and a value
+  of `ANON_RATE_LIMIT` that was already there was kept and applied. Data created on
+  the candidate could be read and edited after the rollback.
+- **Project invitations.** The link page, accepting and ignoring, on wide and
+  narrow screens, with new, existing and guest accounts, and the rules in note 2
+  worked as described. Project invitations sent before the upgrade had to be
+  withdrawn and sent again.
+- **Mentions, estimates and webhooks.** Each person mentioned got one notification
+  and one email, and the people that note 1 excludes got none. "No estimate"
+  appeared in the history. For 18 kinds of action, webhooks got the same requests
+  as before.
+- **Filters.** No item was repeated on any list, board, Gantt chart or
+  spreadsheet, and the totals matched.
+- **Page loads.** 70 page loads by one signed-in person were not refused. Over the
+  limit, the web app showed the message and opened by itself after about a minute.
+- **Regression scripts.** 163 checks passed and 5 failed: the same counts, in the
+  same scripts, as in the previous test, on `0.9.14-rc.1`. The database indexes
+  were intact.
+- **Worker log.** It showed one error, in a notification; the code at that place is
+  the same in `0.9.14`.
 
 **Tested before the release candidate.** Each change was tested on its own, with
 automated tests in a development environment and synthetic data:
@@ -230,17 +298,20 @@ automated tests in a development environment and synthetic data:
   of the sign-in page within a minute was the first one refused; before, it was
   the 16th. A load of that page counts as two requests.
 
-The figures in these notes come from the same tests, on a shared machine. They are
+The figures in these notes come from these tests of the single changes, unless they
+name the test of the release candidate. Both ran on shared machines. They are
 measurements, not a promise: yours depend on your data and hardware.
 
 **On Kubernetes**, the chart and images of the release candidate passed the Helm
 end-to-end test on Kubernetes 1.36. It installs the evaluation profile, checks the
 network rules, upgrades to the same chart with a changed value and uninstalls it.
 
-**Not tested:** these changes together on a complete Docker Compose installation,
-the upgrade and the rollback with `setup.sh`, Swarm, a running all-in-one image
-and a real mail server. On Kubernetes, the upgrade from `0.9.14`, the rollback to
-it and the changes themselves were not tested.
+**Not tested:** Swarm, the all-in-one image, HTTPS, an external PostgreSQL, a real
+mail server, sign-in through Google, OIDC or SAML (also from an invitation link),
+and restoring a backup. The test of the release candidate also left out two API
+processes, 80 clients at once, a database restart under load, inviting while
+RabbitMQ is down and `EMAIL_DELIVERY_V2_ENABLED=1`. On Kubernetes, the upgrade
+from `0.9.14`, the rollback to it and the changes themselves were not tested.
 
 Known problems, not new in this release except where it says so:
 
@@ -312,15 +383,16 @@ apply:
   production profile has still not completed qualification, so do not run the
   chart in production yet.
 
-**Rolling back to `0.9.14`** needs no schema change, no queue drain and no worker
-stop. On Compose run `HANGAR_RELEASE=v0.9.14 ./setup.sh upgrade` and then
-`./setup.sh start`; on Swarm run `HANGAR_RELEASE=v0.9.14 ./swarm.sh upgrade`; name
-the `v0.9.14` all-in-one image, because the `stable` tag now points to `0.9.15`;
-on Kubernetes run `helm upgrade` with `--version 0.9.14`. The chart `0.9.14`
-refuses `application.anonRateLimit` and `application.instanceRateLimit`: remove
-them from your values file first, and do not use `--reuse-values`, which carries
-them over. The release check in this release's script never refuses an older
-release.
+**Rolling back to `0.9.14`** needs no schema change and no worker stop, and
+`0.9.14` understands the tasks that this release queued. On Compose, those tasks
+are lost if they still wait, so let them finish first, as note 6 describes. Then
+run `HANGAR_RELEASE=v0.9.14 ./setup.sh upgrade` and `./setup.sh start`; on Swarm
+run `HANGAR_RELEASE=v0.9.14 ./swarm.sh upgrade`; name the `v0.9.14` all-in-one
+image, because the `stable` tag now points to `0.9.15`; on Kubernetes run
+`helm upgrade` with `--version 0.9.14`. The chart `0.9.14` refuses
+`application.anonRateLimit` and `application.instanceRateLimit`: remove them from
+your values file first, and do not use `--reuse-values`, which carries them over.
+The release check in this release's script never refuses an older release.
 
 A rollback changes no data. It removes `ANON_RATE_LIMIT` and
 `INSTANCE_RATE_LIMIT` from `plane.env`; if you changed them, set them again after
