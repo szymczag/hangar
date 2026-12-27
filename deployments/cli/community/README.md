@@ -66,7 +66,7 @@ Installing Hangar is a very easy and minimal step process.
 
 Download the script from the newest release on the
 [Releases page](https://github.com/szymczag/hangar/releases); the commands below
-use `hangar-v0.9.14`. Whichever copy you run, `install` and `upgrade` look
+use `hangar-v0.9.15`. Whichever copy you run, `install` and `upgrade` look
 up the release themselves and fetch that release's compose file and settings,
 but never a newer copy of the script itself. A script from a release after
 hangar-v0.3.0 knows its own release and refuses to install or upgrade to a newer
@@ -85,7 +85,7 @@ cd plane-selfhost
 #### For _Docker Compose_ based setup
 
 ```
-curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.14/setup.sh
+curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.15/setup.sh
 
 chmod +x setup.sh
 ```
@@ -93,7 +93,7 @@ chmod +x setup.sh
 #### For _Docker Swarm_ based setup
 
 ```
-curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.14/swarm.sh
+curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.15/swarm.sh
 
 chmod +x setup.sh
 ```
@@ -443,8 +443,9 @@ Two limits cover the other API requests without a session, per client address:
 The address is the one `NUM_PROXIES` selects, so people behind one public
 address, such as an office, share both budgets. When page loads go over the
 limit, the web app says that there were too many requests and opens by itself
-once the limit allows it, usually within a minute; raise `INSTANCE_RATE_LIMIT`
-if that happens in normal use. An empty value of either means its default, not
+once the limit allows it, usually within a minute; if that happens in normal use,
+raise `INSTANCE_RATE_LIMIT` in `plane.env` and run `./setup.sh restart` (Swarm:
+`./setup.sh redeploy`). An empty value of either means its default, not
 "no limit". Up to Hangar 0.9.14 page loads spent `ANON_RATE_LIMIT`, and the
 Compose file did not pass that variable on. A value you added to `plane.env`
 earlier had no effect and applies now: check it before you upgrade, because a
@@ -1240,7 +1241,7 @@ When you want to restore the previously backed-up data, follow the instructions 
 1. Download the restore script using the command below. We suggest downloading it in the same folder as `setup.sh`.
 
    ```bash
-   curl -fsSL -o restore.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.14/restore.sh
+   curl -fsSL -o restore.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.15/restore.sh
    chmod +x restore.sh
    ```
 

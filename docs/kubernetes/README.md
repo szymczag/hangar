@@ -6,11 +6,9 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.15-rc.1`. It is a release candidate for
-`0.9.15`; the current stable Hangar release for Docker Compose, Docker Swarm
-and the all-in-one image remains `0.9.14`. Helm installs a release candidate
-only when you name its version. On Kubernetes, both are qualified for
-evaluation on AMD64 clusters only and are not yet a supported production
+The current release is `0.9.15`. It is a stable Hangar release for Docker
+Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
+for evaluation on AMD64 clusters only and is not yet a supported production
 release.
 
 > [!IMPORTANT]
@@ -56,7 +54,7 @@ Start with the [evaluation installation tutorial](evaluation-install.md) to
 exercise the released chart. Use the [production installation guide](production-install.md)
 only to review and help qualify the production profile.
 
-The tutorial installs stable `0.9.14`; the [chart
+The tutorial installs stable `0.9.15`; the [chart
 README](../../charts/hangar/README.md) names the same versions and rollback
 targets. Each guide renders the chart with `helm template` before installing it
 and passes the target cluster's version with `--kube-version`: without a cluster
@@ -66,7 +64,7 @@ outside that range.
 
 ## Compatibility
 
-The `0.9.15-rc.1` qualification boundary is:
+The `0.9.15` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -274,7 +272,7 @@ the client identity; behind a proxy that appends to a client-supplied header, a
 client can then change its throttle identity by sending its own `X-Forwarded-For`. See the
 [configuration reference](configuration.md#client-ip-for-rate-limits).
 
-From chart `0.9.15-rc.1`, two values exist for requests without a session:
+From chart `0.9.15`, two values exist for requests without a session:
 
 ```yaml
 application:
@@ -521,8 +519,8 @@ workers are stopped before `helm upgrade`, and the new ones start on the target
 image. `0.9.0`, the release that introduces `send_password_reset_email`, the
 forgotten-password email, is such a release, as were its candidates
 `0.9.0-rc.1` and `0.9.0-rc.2`, so stop the workers for any upgrade from `0.8.0`
-or earlier to it or a later release. A worker older than the API
-discards the new task and logs the whole message, including the email address.
+or earlier to it or a later release. A worker of `0.8.0` or earlier discards the
+new task and logs the whole message, including the email address.
 [Workers before the API](operations.md#workers-before-the-api) gives the
 commands. A rollback from such a release has the reverse problem; see
 [Rolling back from a release that added a background task](operations.md#rolling-back-from-a-release-that-added-a-background-task). The compatibility task `forgot_password` stays registered until Hangar
@@ -538,7 +536,7 @@ and this task needs no queue drain before a rollback to `0.9.2`, `0.9.1` or
 [Rolling back from a release that added a background task](operations.md#rolling-back-from-a-release-that-added-a-background-task)
 describes. The scheduler keeps its schedule in the database and never removes an entry,
 so after a rollback the older scheduler still sends `delete_unbound_images`
-every day at 04:30 UTC, and an older worker discards it and logs that it did.
+every day at 04:30 UTC, and an older worker discards it.
 This is harmless, and it stops after the next upgrade.
 
 `0.9.4`, like its candidates `0.9.4-rc.1` and `0.9.4-rc.2`, adds no background
@@ -598,12 +596,12 @@ from `0.9.13`, and the queue need not be drained before a rollback to
 `0.9.13`. A worker of `0.9.13` may skip the email of an invitation that is
 resent while the upgrade runs; resend it once the upgrade is done.
 
-`0.9.15-rc.1` adds no background task and changes no task's arguments, and
-workers of `0.9.14` and `0.9.15-rc.1` understand each other's messages. So the
-workers need not be stopped for an upgrade from `0.9.14`, and the queue need not
-be drained before a rollback to `0.9.14`. While workers of `0.9.14` still run,
-they handle mentions the old way, and an invitation to a project can get a link
-that does not work; create project invitations after the upgrade.
+`0.9.15`, like its candidate `0.9.15-rc.1`, adds no background task and changes
+no task's arguments, and workers of `0.9.14` and `0.9.15` understand each other's
+messages. So the workers need not be stopped for an upgrade from `0.9.14`, and the
+queue need not be drained before a rollback to `0.9.14`. While workers of `0.9.14`
+still run, they handle mentions the old way, and an invitation to a project can
+get a link that does not work; create project invitations after the upgrade.
 
 ## Live shutdown
 
@@ -634,12 +632,12 @@ after about 3 s. No values change is needed: the chart sets
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                                |
-| ------------------ | -------------------------------------------- |
-| Product version    | `v0.9.15-rc.1`                               |
-| Helm chart version | `0.9.15-rc.1`                                |
-| Git tag            | `hangar-v0.9.15-rc.1`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.15-rc.1` |
+| Identifier         | Current value                           |
+| ------------------ | --------------------------------------- |
+| Product version    | `v0.9.15`                               |
+| Helm chart version | `0.9.15`                                |
+| Git tag            | `hangar-v0.9.15`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.15` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -699,24 +697,28 @@ The `0.9.13` release candidate, `0.9.13-rc.1`, is superseded by `0.9.13` and
 is not a rollback target.
 The `0.9.14` release candidate, `0.9.14-rc.1`, is superseded by `0.9.14` and
 is not a rollback target.
-`0.9.14` is the current stable release and the supported rollback target for
+The `0.9.15` release candidate, `0.9.15-rc.1`, is superseded by `0.9.15` and
+is not a rollback target.
+`0.9.14` is the previous stable release and the supported rollback target for
 this one; rolling back to it needs no schema change, no worker stop and no queue
-drain, because `0.9.15-rc.1` adds no migration and adds and changes no
+drain, because `0.9.15` adds no migration and adds and changes no
 background task. Run `helm upgrade` with `--version 0.9.14`. Its chart refuses
 `application.anonRateLimit` and `application.instanceRateLimit`, so remove them
 from your values file first and do not use `--reuse-values`, which carries them
 over. The images and the version change, and the API ConfigMap loses
-`ANON_RATE_LIMIT` and `INSTANCE_RATE_LIMIT`. A rollback changes no data; it
-brings back the lost mentions, the repeated work items in filtered lists, the
-limit of 30 page loads a minute and the earlier rules for project invitations, and
-links in project invitation emails stop working.
+`ANON_RATE_LIMIT` and `INSTANCE_RATE_LIMIT`. An all-in-one installation that
+follows the `stable` tag has to name `v0.9.14` to roll back, because `stable` now
+points to `0.9.15`. A rollback changes no data; it brings back the lost mentions,
+the repeated work items in filtered lists, the limit of 30 page loads a minute and
+the earlier rules for project invitations, and links in project invitation emails
+stop working.
 Rolling back further, to `0.9.13`, needs no schema change, no worker stop, no queue
 drain and no change to the values, because `0.9.14` adds no migration
 and adds and changes no background task. Run `helm upgrade` with
 `--version 0.9.13`. The images and the version change, and the chart no longer
 passes `API_DATABASE_POOL_SIZE` to the API; it ignores an `api.databasePoolSize`
 left in your values. An all-in-one installation that follows the `stable` tag
-has to name `v0.9.13` to roll back that far, because `stable` points to `0.9.14`.
+has to name `v0.9.13` to roll back that far, because `stable` points to `0.9.15`.
 That rollback changes no data; it brings back a new database
 connection for every API request, without a limit on how many are open, and the
 earlier invitation rules.
@@ -727,7 +729,7 @@ are those of `0.9.12`. Run `helm upgrade` with `--version 0.9.12`. The images
 and the version change, and the chart drops `jit=off` from the default of
 `evaluation-postgresql.args`, so the evaluation PostgreSQL restarts once with
 JIT on. An all-in-one installation that follows the `stable` tag has to name
-`v0.9.12` to roll back that far, because `stable` points to `0.9.14`. That
+`v0.9.12` to roll back that far, because `stable` points to `0.9.15`. That
 rollback changes no data; it brings back the slower lists, Gantt
 charts and work item history of large projects, the uncompressed web and God
 Mode files, and edits that make the rest of the workspace wait.
@@ -736,7 +738,7 @@ queue drain and no change to the values, because `0.9.12` adds no migration and
 adds and changes no background task, and its chart's templates, schema and
 values are those of `0.9.11`. Run `helm upgrade` with `--version 0.9.11`. An
 all-in-one installation that follows the `stable` tag has to name `v0.9.11` to
-roll back that far, because `stable` points to `0.9.14`. That rollback changes
+roll back that far, because `stable` points to `0.9.15`. That rollback changes
 no data; it brings back dates in the browser's language on the capacity screens
 and on Workshops, and the Workshop summary that cuts off its dates at 1440
 pixels.
@@ -746,7 +748,7 @@ and adds and changes no background task, and its chart's templates, schema
 and values are those of `0.9.10`. Run `helm upgrade` with `--version 0.9.10`;
 only the images and the version change. An all-in-one installation that
 follows the `stable` tag has to name `v0.9.10` to roll back that far, because
-`stable` points to `0.9.14`. That rollback changes no data; it brings back the
+`stable` points to `0.9.15`. That rollback changes no data; it brings back the
 earlier axios, domutils, sanitize-html and postcss-selector-parser, which the
 advisories this release addresses do not affect either, and the `live` and
 `space` images that the image scan flags for axios 1.20.0 and domutils 4.0.2.
@@ -758,7 +760,7 @@ with both migrations applied; `0.9.10` adds and changes no background task;
 and its chart's templates, schema and values are those of `0.9.9`. Run
 `helm upgrade` with `--version 0.9.9`; only the images and the version
 change. An all-in-one installation that follows the `stable` tag has to name
-`v0.9.9` to roll back that far, because `stable` points to `0.9.14`. That
+`v0.9.9` to roll back that far, because `stable` points to `0.9.15`. That
 rollback changes no other data: Workshop schedule history entries
 stay stored, and the `0.9.9` web app does not show them, and calendar
 invitations that were withdrawn or sent again stay so. The rollback brings
@@ -775,7 +777,7 @@ queue drain and no change to the values, because `0.9.9` adds and changes no
 background task and its chart's templates, schema and values are those of
 `0.9.8`. Run `helm upgrade` with `--version 0.9.8`; only the images and the
 version change. An all-in-one installation that follows the `stable` tag has
-to name `v0.9.8` to roll back that far, because `stable` points to `0.9.14`.
+to name `v0.9.8` to roll back that far, because `stable` points to `0.9.15`.
 That rollback changes no data: activity entries, notifications and
 subscriptions recorded on `0.9.9` stay in place. The rollback brings
 back the `0.9.8` API: activity and webhook values built from the request body,
@@ -790,7 +792,7 @@ changes no background task and its chart's templates, schema and values are
 those of `0.9.7`. Run `helm upgrade` with `--version 0.9.7`; only the images
 and the version change. An all-in-one installation that follows the `stable`
 tag has to name `v0.9.7` to roll back that far, because `stable` points to
-`0.9.14`. That rollback changes no data: providers switched on in God Mode
+`0.9.15`. That rollback changes no data: providers switched on in God Mode
 stay switched on, which `0.9.7` ignores for GitHub, GitLab and Gitea. The
 rollback brings back the `0.9.7` API: GitHub, GitLab and Gitea sign-in through
 a provider switched off in God Mode while its credentials are stored, points
@@ -805,7 +807,7 @@ changes no background task, and the `0.9.6` chart accepts and ignores
 `helm upgrade` with `--version 0.9.6`; the images and the version change, and
 the Live ConfigMap loses `LIVE_SHUTDOWN_TIMEOUT_SECONDS`. An all-in-one
 installation that follows the `stable` tag has to name `v0.9.6` to roll back
-that far, because `stable` points to `0.9.14`. That rollback does not
+that far, because `stable` points to `0.9.15`. That rollback does not
 undo what `0.9.7` did to data: sub-work items that a delete detached stay
 without a parent. The rollback brings back the `0.9.6` API: the
 restricted-guest rule only where `0.9.6` applied it, so analytics, epics,
@@ -838,7 +840,7 @@ queue drain and no change to the values either, because `0.9.6` adds and
 changes no background task and its chart's templates, schema and values are
 those of `0.9.5`. Run `helm upgrade` with `--version 0.9.5`. An all-in-one
 installation that follows the `stable` tag has to name `v0.9.5` to roll back
-that far, because `stable` points to `0.9.14`. That rollback does not undo what
+that far, because `stable` points to `0.9.15`. That rollback does not undo what
 `0.9.6` did to accounts:
 email addresses it marked as verified stay verified, which `0.9.5` ignores for
 invitations; personal API tokens it deactivated stay inactive; passwords it
@@ -863,7 +865,7 @@ queue drain and no change to the values either, because `0.9.5` adds and
 changes no background task and its chart's templates, schema and values are
 those of `0.9.4`. Run `helm upgrade` with `--version 0.9.4`. An all-in-one
 installation that follows the `stable` tag has to name `v0.9.4` to roll back
-that far, because `stable` points to `0.9.14`. That rollback brings back the
+that far, because `stable` points to `0.9.15`. That rollback brings back the
 `0.9.4` page editor after a limit close: one automatic save attempt that the API
 refuses before the limit banner shows, and a reconnect after such a close, when
 the tab regains focus or the network comes back, that repeats the close and
@@ -874,7 +876,7 @@ not affect a running deployment. Rolling back further, to `0.9.3`, needs no
 schema change, no worker stop and no queue drain either, because `0.9.4` adds
 and changes no background task. An all-in-one installation that follows the
 `stable` tag has to name `v0.9.3` to roll back that far, because `stable` points
-to `0.9.14`. The images change, and the chart drops
+to `0.9.15`. The images change, and the chart drops
 `application.unboundImageSweep` and `application.issueExportRateLimit`. If your
 values set `application.unboundImageSweep` or
 `application.issueExportRateLimit`, remove them first, because the `0.9.3`
@@ -894,7 +896,7 @@ Rolling back further, to `0.9.2`, needs no schema change either. Every chart
 before `0.9.4-rc.1` refuses the two new values, so if your values set them,
 remove them first for this and every older target. An all-in-one
 installation that follows the `stable` tag has to name `v0.9.2` to roll back
-that far, because `stable` points to `0.9.14`. The images change, and
+that far, because `stable` points to `0.9.15`. The images change, and
 the chart drops `evaluation-postgresql.args`, so the evaluation PostgreSQL
 restarts with the PostgreSQL defaults for `log_min_error_statement` and
 `log_error_verbosity`; the production profile's values need no change.
@@ -918,7 +920,7 @@ sweep deleted stay deleted.
 Rolling back further, to `0.9.1`, needs no schema change either; as for
 `0.9.2`, the images change and the chart drops `evaluation-postgresql.args`.
 An all-in-one installation that follows the `stable` tag has to name `v0.9.1`
-to roll back that far, because `stable` points to `0.9.14`. `0.9.2` adds no
+to roll back that far, because `stable` points to `0.9.15`. `0.9.2` adds no
 background task, and a `0.9.1` worker discards `delete_unbound_images` like a
 `0.9.2` one, so the queue need not be drained first. Rolling back to `0.9.1`
 also brings back
@@ -928,7 +930,7 @@ project member endpoints.
 Rolling back further, to `0.9.0`, needs no schema change either; as for
 `0.9.2`, the images change and the chart drops `evaluation-postgresql.args`.
 An all-in-one installation that follows the `stable` tag has to name `v0.9.0`
-to roll back that far, because `stable` points to `0.9.14`. Neither `0.9.1` nor
+to roll back that far, because `stable` points to `0.9.15`. Neither `0.9.1` nor
 `0.9.2` adds a background task, and a `0.9.0` worker discards
 `delete_unbound_images` like a `0.9.2` one, so the queue need not be drained
 first. Rolling back to `0.9.0` also
@@ -951,7 +953,7 @@ Rolling back further, to `0.8.0`, needs no schema change either; as for
 `0.9.2`, the images change and the chart drops `evaluation-postgresql.args`.
 An all-in-one installation that
 follows the `stable` tag has to name `v0.8.0` to roll back that far, because
-`stable` points to `0.9.14`. Before rolling back to `0.8.0`, stop the API (scale
+`stable` points to `0.9.15`. Before rolling back to `0.8.0`, stop the API (scale
 it to 0) and let the current workers drain the queue: a `0.8.0` worker
 discards a forgotten-password message and logs it whole, email included, and
 fails a page copy that a `0.9.0` or later API queued. If such messages remain,
@@ -981,7 +983,7 @@ either, and only the images change: every
 `contentSecurityPolicy.spaceFrameAncestors` value that `0.8.0` accepts,
 `0.7.0` accepts too. An all-in-one installation that follows the `stable` tag
 has to name `v0.7.0` to roll back that far, because `stable` points to
-`0.9.14`. Rolling back to `0.7.0` also brings back
+`0.9.15`. Rolling back to `0.7.0` also brings back
 the Spaces start page without `X-Content-Type-Options` and `Referrer-Policy`,
 the board pages' older header set (`Referrer-Policy: origin-when-cross-origin`,
 HSTS with `preload`, no `X-Frame-Options`), an embedding list that the `space`
@@ -1002,7 +1004,7 @@ does not apply there. Images bound on `0.8.0` or `0.8.0-rc.1` stay bound.
 Rolling back further, to `0.6.0`, needs no schema change or values change
 either, and only the images change. An all-in-one installation that follows
 the `stable` tag has to name `v0.6.0` to roll back that far, because `stable`
-points to `0.9.14`. Rolling back to `0.6.0` also brings back the editor's
+points to `0.9.15`. Rolling back to `0.6.0` also brings back the editor's
 toolbar, menus, popovers, tables, image controls, code block and callout colour
 picker on the `v1.4` components, editor links with any scheme that parses, the
 inline handler attributes written on link hover, the error on Escape in the
@@ -1021,7 +1023,7 @@ back.
 Rolling back further, to `0.5.0`, needs no schema change or values change
 either, and only the images change. An all-in-one installation that follows
 the `stable` tag has to name `v0.5.0` to roll back that far, because `stable`
-points to `0.9.14`. Rolling back to `0.5.0` also brings back the visual test
+points to `0.9.15`. Rolling back to `0.5.0` also brings back the visual test
 seed command that runs without an opt-in, the callout logo that the editor's
 Markdown serializer writes unchecked, the active cycles upsell page, the old
 callout logo picker, profile activity rows that do not say what a worklog entry
@@ -1088,7 +1090,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.15-rc.1` notes](../releases/hangar-v0.9.15-rc.1.md) — review
+- [Release `v0.9.15` notes](../releases/hangar-v0.9.15.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -1120,12 +1122,14 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.14`, tag `hangar-v0.9.14`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.14`, which is also the current stable
-release and the rollback target. The stable release before it is `0.9.13`, tag
-`hangar-v0.9.13`, and chart `ghcr.io/szymczag/charts/hangar:0.9.13`. The
-`0.9.14` release candidate, `0.9.14-rc.1`, is superseded by `0.9.14` and is
-not a rollback target. Anybody
+The previous release is `0.9.15-rc.1`, tag `hangar-v0.9.15-rc.1`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.15-rc.1`, the release candidate for
+`0.9.15`, which `0.9.15` supersedes and which is not a rollback target. The
+previous stable release and the rollback target is `0.9.14`, tag
+`hangar-v0.9.14`, and chart `ghcr.io/szymczag/charts/hangar:0.9.14`. The stable
+release before it is `0.9.13`, tag `hangar-v0.9.13`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.13`. The `0.9.14` release candidate,
+`0.9.14-rc.1`, is superseded by `0.9.14` and is not a rollback target. Anybody
 still on rc.62 with calendar capacity enabled should leave it immediately:
 every Google request fails on that release.
 
@@ -1317,14 +1321,21 @@ values, runs no migration and needs no worker stop; only the images and the
 version change. `0.9.14` is built from the `0.9.14-rc.1` source plus the
 release notes and the in-app release notes.
 
-Release 0.9.15-rc.1 adds no migration and no background task compared with
+Chart `0.9.15-rc.1` was the release candidate for `0.9.15` and is superseded
+by it; do not install it, and upgrade an installation on it to `0.9.15` with
+`helm upgrade` and `--version 0.9.15`. The upgrade needs no change to the
+values, runs no migration and needs no worker stop; only the images and the
+version change. `0.9.15` is built from the `0.9.15-rc.1` source plus the
+release notes and the in-app release notes.
+
+Release 0.9.15 adds no migration and no background task compared with
 0.9.14, and its Secrets are those of 0.9.14. Two values are new:
 `application.anonRateLimit` (default `30/minute`) and
 `application.instanceRateLimit` (default `300/minute`), which the API ConfigMap
 gets as `ANON_RATE_LIMIT` and `INSTANCE_RATE_LIMIT`; see
 [Client IP and rate limiting](#client-ip-and-rate-limiting). Upgrade from 0.9.14
-with `helm upgrade` and `--version 0.9.15-rc.1` without stopping the workers and
-without changing the values; Helm does not select a release candidate otherwise.
+with `helm upgrade` and `--version 0.9.15` without stopping the workers and
+without changing the values.
 Page loads now have their own limit, and over it the web app says that there were
 too many requests and opens by itself. Work items that match several values of one
 filter are listed and counted once, so totals can be lower than before. Mentions
@@ -1339,7 +1350,7 @@ broker. Every image digest changes because every release rebuilds all its images
 The `api` and `web` code changes, and `admin` refuses one more reserved workspace
 address, `project-invitations`. `web`, `admin`, `space` and `live` are built with a
 newer axios, and the `proxy` code is unchanged. The
-[release notes](../releases/hangar-v0.9.15-rc.1.md) list every change. From a
+[release notes](../releases/hangar-v0.9.15.md) list every change. From a
 release older than 0.9.14, including 0.9.14-rc.1, read the 0.9.14 paragraph below
 first. Rolling back to 0.9.14 needs no schema change and no queue drain, but the
 two new values have to be removed first;
