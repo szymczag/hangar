@@ -145,8 +145,10 @@ Read these notes before you upgrade from `0.9.14`:
    notifications, emails or webhook requests can be missing; the edits themselves
    are saved. A rollback loses them too. This is older than this release, which does
    not fix it ([#778](https://github.com/szymczag/hangar/issues/778)).
-   - Before each of these commands, at a quiet time, run this in the folder that
-     contains `plane-app/`:
+   - Before each of these commands, at a quiet time, wait for running exports to
+     finish: the numbers below do not count them. Then run this in the folder that
+     contains `plane-app/`, as its owner or as root, with `docker-compose` where only
+     that is installed:
 
      ```bash
      docker compose -f plane-app/docker-compose.yaml --env-file plane-app/plane.env \
@@ -156,17 +158,16 @@ Read these notes before you upgrade from `0.9.14`:
 
      Go on when both numbers are 0 for `celery`, `email` and `imports`, and ignore
      the other queues. If you changed `RABBITMQ_VHOST`, use it in place of `plane`.
-     The second number matters because a worker holds the tasks that wait for a set
-     time.
+     The second number counts running imports and tasks that wait for a set time.
 
-   - This can take a while. Each upload leaves a cleanup task that waits 11 minutes.
-     A webhook request that its receiver does not answer is tried again up to five
-     times, up to ten minutes apart, so it can stay in the queue for most of an
-     hour, and new edits add more. If you do not wait, those requests are never sent.
+   - This can take a while. The cleanup after an upload waits 11 minutes, and for
+     some images from old releases about an hour. A webhook request that its receiver
+     does not answer is tried again up to five times, up to ten minutes apart, and
+     new edits add more. If you do not wait, those requests are never sent.
    - Swarm uses the same Compose file but was not tested for this, so take the same
      care there. Your own RabbitMQ (`AMQP_URL`) is not removed by these commands.
-   - The `0.9.15-rc.1` notes say that the queue need not be drained. For Compose,
-     that was wrong.
+   - The notes of `0.9.15-rc.1` and of earlier releases say that the queue need not
+     be drained. For Compose, that was wrong.
 
 No migration. This release adds no database, `ext` or license migration
 compared with `0.9.14`. It adds no background task and changes no task's
@@ -265,15 +266,21 @@ from there.
   of `ANON_RATE_LIMIT` that was already there was kept and applied. Data created on
   the candidate could be read and edited after the rollback.
 - **Project invitations.** The link page, accepting and ignoring, on wide and
-  narrow screens, with new, existing and guest accounts, and the rules in note 2
-  worked as described. Project invitations sent before the upgrade had to be
-  withdrawn and sent again.
+  narrow screens, with new, existing and guest accounts, worked as described. So did
+  the rules in note 2 about who may invite, expiry, a sender who lost the right, and
+  withdrawal after leaving, removal or deactivation. Not tried on this installation:
+  changing the email address of an account, `ENABLE_SIGNUP=0`, and a workspace role
+  that differs from the invited one. Project invitations sent before the upgrade had
+  to be withdrawn and sent again.
 - **Mentions, estimates and webhooks.** Each person mentioned got one notification
-  and one email, and the people that note 1 excludes got none. "No estimate"
-  appeared in the history. For 18 kinds of action, webhooks got the same requests
-  as before.
-- **Filters.** No item was repeated on any list, board, Gantt chart or
-  spreadsheet, and the totals matched.
+  and one email. The author, people outside the project and guests without access
+  got none, and neither did anybody for Markdown descriptions and the public intake
+  API. Not tried: the published intake form, imports and copies of a whole project.
+  "No estimate" appeared in the history. For 18 kinds of action, webhooks got the
+  same number of requests, with the same events and fields, as before.
+- **Filters.** With two labels, assignees, modules, cycles, mentions or subscribers,
+  no item was repeated on the lists, boards, Gantt charts and spreadsheets, and the
+  totals matched.
 - **Page loads.** 70 page loads by one signed-in person were not refused. Over the
   limit, the web app showed the message and opened by itself after about a minute.
 - **Regression scripts.** 163 checks passed and 5 failed: the same counts, in the
