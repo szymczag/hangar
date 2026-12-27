@@ -65,6 +65,10 @@ class SizedTimedRotatingFileHandler(handlers.TimedRotatingFileHandler):
 # frame, so those are named by their first word only.
 BROKER_REPLIES = (320, 403, 404, 405, 406, 530)
 BROKER_REPLY = re.compile(r"([A-Z_]+) - .*", re.DOTALL)
+# billiard's and Celery's own texts for a lost process; Celery also wraps any other error's text.
+LOST_PROCESS = re.compile(
+    r"Worker exited prematurely: (signal \d+( \(\w+\))?|exitcode \w+) Job: \d+\.|Could not start worker processes"
+)
 SAFE_NAME = re.compile(r"[\w.:-]{1,200}")
 REDACTED = "[redacted]"
 
@@ -72,14 +76,14 @@ REDACTED = "[redacted]"
 def _error_reason(exc):
     """The part of an exception's text that cannot hold a value from a task, or ""."""
     if isinstance(exc, WorkerLostError):
-        return str(exc)
+        return str(exc) if LOST_PROCESS.fullmatch(str(exc)) else ""
     if isinstance(exc, AMQPError):
         reply = BROKER_REPLY.fullmatch(str(exc.reply_text))
         if not reply or not exc.method_sig:
             return ""
         return exc.reply_text if exc.reply_code in BROKER_REPLIES else reply[1]
     if isinstance(exc, socket.gaierror):
-        return exc.strerror or ""
+        return next((name for name in dir(socket) if name[:4] == "EAI_" and getattr(socket, name) == exc.errno), "")
     if isinstance(exc, OSError) and isinstance(exc.errno, int):
         return os.strerror(exc.errno)
     return ""
@@ -95,7 +99,7 @@ def _describe_one(exc):
 def _error_chain(exc):
     """``exc`` and what it was raised from, without billiard's text copies of a traceback."""
     chain = []
-    while exc is not None and exc not in chain:
+    while exc is not None and not any(item is exc for item in chain):
         if isinstance(exc, (ExceptionWithTraceback, ExceptionInfo)):
             exc = exc.exc if isinstance(exc, ExceptionWithTraceback) else exc.exception
             continue
@@ -269,14 +273,14 @@ class RedactTaskArgumentsFilter(logging.Filter):
             record.msg, record.args = "Exception raised outside body of a task; its text is redacted.", ()
 
     def filter(self, record):
-        # At a hard time limit Celery has already written a line that names the task.
-        if (
-            record.msg == "Task handler raised error: %r"
-            and record.exc_info
-            and record.exc_info[0] is TimeLimitExceeded
-        ):
-            return False
         try:
+            # At a hard time limit Celery has already written a line that names the task.
+            if (
+                record.msg == "Task handler raised error: %r"
+                and record.exc_info
+                and record.exc_info[0] is TimeLimitExceeded
+            ):
+                return False
             self._redact(record)
         except Exception as error:  # noqa: BLE001 - a log filter must never raise, nor let the line through
             record.msg, record.args = "A log line was left out: redaction failed with %s", (type(error).__name__,)
@@ -285,11 +289,42 @@ class RedactTaskArgumentsFilter(logging.Filter):
         return True
 
 
+class RepeatedLineFilter(logging.Filter):
+    """Write the same retry line of the consumer at most once a minute.
+
+    When RabbitMQ refuses the virtual host, the consumer tries again several times
+    a second. Lines of attempts with a wait between them ("Trying again in ...")
+    all pass. On the logger, not a handler, so that every format has the same lines.
+    """
+
+    SECONDS = 60
+    REMEMBERED = 20
+
+    def __init__(self):
+        super().__init__()
+        self.written = {}
+
+    def filter(self, record):
+        if not str(record.msg).startswith(("consumer: Cannot connect", "Frequent restarts detected")):
+            return True
+        text = record.getMessage()
+        if "Trying again in" in text:
+            return True
+        now = time.monotonic()
+        if text in self.written and now - self.written[text] < self.SECONDS:
+            return False
+        self.written.pop(text, None)
+        if len(self.written) >= self.REMEMBERED:
+            del self.written[next(iter(self.written))]  # the oldest
+        self.written[text] = now
+        return True
+
+
 CONSUMER_LOGGER = "celery.worker.consumer.consumer"
 
 
 def install_consumer_redaction():
-    """Put the redaction filter on the logger the worker consumer writes to.
+    """Put the redaction and repetition filters on the logger the worker consumer writes to.
 
     A logger filter runs before any handler sees the record, so Celery's own
     console handler gets the redacted line too. Idempotent.
@@ -297,6 +332,8 @@ def install_consumer_redaction():
     consumer_logger = logging.getLogger(CONSUMER_LOGGER)
     if not any(isinstance(existing, RedactTaskArgumentsFilter) for existing in consumer_logger.filters):
         consumer_logger.addFilter(RedactTaskArgumentsFilter())
+        # After the redaction, so that it only compares and keeps redacted lines.
+        consumer_logger.addFilter(RepeatedLineFilter())
     return consumer_logger
 
 

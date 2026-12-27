@@ -16,14 +16,16 @@ import json
 import logging
 import os
 import re
+import socket
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 from amqp.exceptions import AccessRefused, FrameSyntaxError, NotFound
+from billiard.exceptions import WorkerLostError
 
-from plane.utils.logging import RedactTaskArgumentsFilter, describe_error
+from plane.utils.logging import RedactTaskArgumentsFilter, RepeatedLineFilter, describe_error
 
 API_ROOT = Path(__file__).resolve().parents[4]
 ARGUMENT = "argument-marker-51c0"
@@ -123,10 +125,11 @@ import logging, os
 from unittest.mock import MagicMock
 
 import celery.bin.celery
-from amqp.exceptions import AccessRefused, ConnectionForced
+from amqp.exceptions import AccessRefused, ConnectionForced, NotAllowed
+from billiard.exceptions import RestartFreqExceeded
 from plane.celery import app
 from celery.beat import SchedulingError, Service
-from celery.worker.consumer.consumer import Consumer
+from celery.worker.consumer.consumer import Consumer, crit
 from celery.worker.worker import WorkController
 
 app.loader.import_default_modules()
@@ -147,6 +150,19 @@ try:
                            reply_code=320)
 except ConnectionForced as exc:
     Consumer.on_connection_error_after_connected(consumer, exc)
+
+# Without the virtual host the consumer tries again without a pause.
+not_allowed = NotAllowed("NOT_ALLOWED - vhost hangar not found", (10, 40), reply_code=530)
+for _ in range(20):
+    Consumer.on_connection_error_before_connected(consumer, not_allowed)
+    crit("Frequent restarts detected: %r", RestartFreqExceeded("5 in 1s"))
+
+# A stopped broker: Celery waits between the attempts, in the end always for as long.
+connection = MagicMock(alt=None, as_uri=app.connection_for_read().as_uri)
+connection.ensure_connection.side_effect = lambda on_error, *args, **kwargs: [
+    on_error(ConnectionRefusedError(111, "refused"), 30) for _ in range(3)
+]
+Consumer.ensure_connected(consumer, connection)
 
 scheduler = Service(app, scheduler_cls="celery.beat:Scheduler").get_scheduler(lazy=True)
 entry = MagicMock(task="probe.scheduled")
@@ -253,7 +269,7 @@ class TestBroker:
         [
             "Unrecoverable error: AccessRefused (ACCESS_REFUSED - Login was refused",
             "consumer: Cannot connect to amqp://hangar:**@broker.invalid:5672/hangar: "
-            "ConnectionRefusedError (Connection refused).",
+            "ConnectionRefusedError (Connection refused).\nTrying to reconnect...",
             "consumer: Connection to broker lost.",
             "Message Error: SchedulingError from AccessRefused (ACCESS_REFUSED - Login was refused",
         ],
@@ -265,6 +281,17 @@ class TestBroker:
         (line,) = _named(broker_output, "Connection to broker lost")
         assert "CONNECTION_FORCED - broker forced connection closure with reason 'shutdown'" in line["message"]
         assert "exc_info" not in line
+
+    @pytest.mark.parametrize(
+        "message", ["NotAllowed (NOT_ALLOWED - vhost hangar not found)", "Frequent restarts detected"]
+    )
+    def test_attempts_without_a_pause_are_logged_once_in_each_format(self, broker_output, message):
+        assert len(_named(broker_output, message)) == 1
+        plain = [line for line in broker_output.splitlines() if message in line and '{"levelname' not in line]
+        assert len(plain) == 1
+
+    def test_every_attempt_against_a_stopped_broker_is_logged(self, broker_output):
+        assert len(_named(broker_output, "ConnectionRefusedError", "Trying again in 30.00 seconds")) == 3
 
     def test_the_scheduler_does_not_log_every_task_it_sends(self, broker_output):
         assert not _named(broker_output, "Sending due task")
@@ -282,6 +309,18 @@ class TestDescribeError:
             (ValueError(ERROR_TEXT), "ValueError"),
             (OSError(2, ERROR_TEXT, ERROR_TEXT), "FileNotFoundError (No such file or directory)"),
             (OSError(ERROR_TEXT), "OSError"),
+            (socket.gaierror(socket.EAI_NONAME, ERROR_TEXT), "gaierror (EAI_NONAME)"),
+            (socket.gaierror(ERROR_TEXT), "gaierror"),
+            (WorkerLostError(ERROR_TEXT), "WorkerLostError"),
+            (WorkerLostError(f"Worker exited prematurely: {ERROR_TEXT} Job: 1."), "WorkerLostError"),
+            (
+                WorkerLostError("Worker exited prematurely: exitcode 1 Job: 12."),
+                "WorkerLostError (Worker exited prematurely: exitcode 1 Job: 12.)",
+            ),
+            (
+                WorkerLostError("Could not start worker processes"),
+                "WorkerLostError (Could not start worker processes)",
+            ),
             (NotFound("NOT_FOUND - no queue 'x'", (50, 10), reply_code=404), "NotFound (NOT_FOUND - no queue 'x')"),
             # Raised by the client, not sent by the broker.
             (AccessRefused(f"ACCESS_REFUSED - {ERROR_TEXT}"), "AccessRefused"),
@@ -291,6 +330,42 @@ class TestDescribeError:
     )
     def test_only_a_known_reason_is_kept(self, error, expected):
         assert describe_error(error) == expected
+
+    def test_errors_that_cannot_be_compared_are_told_apart(self):
+        class Odd(Exception):
+            def __eq__(self, other):
+                raise RuntimeError(ERROR_TEXT)
+
+        outer = Odd()
+        outer.__cause__ = Odd()
+        assert describe_error(outer) == "Odd from Odd"
+
+
+@pytest.mark.unit
+class TestRepeatedLines:
+    RETRY = "consumer: Cannot connect to %s: %s.\n%s\n"
+
+    def _written(self, line_filter, host, next_step="Trying to reconnect..."):
+        record = logging.LogRecord("c", logging.ERROR, __file__, 1, self.RETRY, (host, "NotAllowed", next_step), None)
+        return line_filter.filter(record)
+
+    def test_a_repeated_line_returns_after_a_minute(self, monkeypatch):
+        now = 1000.0
+        monkeypatch.setattr("plane.utils.logging.time.monotonic", lambda: now)
+        line_filter = RepeatedLineFilter()
+        assert self._written(line_filter, "a")
+        assert not self._written(line_filter, "a")
+        assert self._written(line_filter, "b")
+        now += 59
+        assert not self._written(line_filter, "a")
+        now += 1
+        assert self._written(line_filter, "a")
+
+    def test_it_remembers_a_limited_number_of_lines(self):
+        line_filter = RepeatedLineFilter()
+        for number in range(1000):
+            assert self._written(line_filter, str(number))
+        assert len(line_filter.written) <= RepeatedLineFilter.REMEMBERED
 
 
 @pytest.mark.unit
@@ -328,6 +403,16 @@ class TestFilter:
     def test_a_failure_of_the_filter_leaves_the_content_out(self, monkeypatch):
         monkeypatch.setattr(RedactTaskArgumentsFilter, "_redact", lambda self, record: 1 / 0)
         assert self._filtered("celery.app.trace", ERROR_TEXT).startswith("A log line was left out")
+
+    def test_a_message_that_cannot_be_compared_does_not_raise(self):
+        class Odd:
+            def __eq__(self, other):
+                raise RuntimeError(ERROR_TEXT)
+
+            def __str__(self):
+                raise RuntimeError(ERROR_TEXT)
+
+        assert self._filtered("celery.worker.request", Odd()).startswith("A log line was left out")
 
     def test_other_loggers_keep_their_exceptions(self):
         assert ERROR_TEXT in self._filtered("plane.worker", "Failed: %s", (ValueError(ERROR_TEXT),))

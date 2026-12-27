@@ -723,8 +723,9 @@ What a worker logs about a task that does not run or fails depends on its releas
   `ACCESS_REFUSED`, and never the password. The number of lines for a task that
   succeeds stays the same. An attempt that will be repeated is not logged this way, only
   the last one. A message that `external-worker` discards appears a second time in
-  the log of `worker`, because RabbitMQ passes it on. While the virtual
-  host is missing, a worker tries again several times a second and logs each attempt.
+  the log of `worker`, because RabbitMQ passes it on. A worker that
+  starts while its virtual host is missing tries again several times a second and logs
+  this once a minute.
 
 ## Live shutdown
 
