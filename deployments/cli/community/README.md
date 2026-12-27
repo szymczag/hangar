@@ -724,6 +724,10 @@ docker compose -f plane-app/docker-compose.yaml --env-file plane-app/plane.env \
   name messages_ready messages_unacknowledged
 ```
 
+With podman-compose 1.3.0, and seen only there, commands with
+`-f plane-app/docker-compose.yaml` fail with "No such file or directory": run them
+inside `plane-app/` with `-f docker-compose.yaml --env-file plane.env`.
+
 Go on when both numbers are 0 for `celery`, `external`, `bulk`, `email` and
 `imports`, and ignore the other queues. Hangar 0.9.15 and older have no `external`
 and `bulk`. If you changed `RABBITMQ_VHOST`, use it in place of `plane`. The
@@ -1210,8 +1214,10 @@ step 3.
 
 Up to 0.9.15, a `RABBITMQ_PASSWORD` changed only in `plane.env` took effect at the
 next `./setup.sh restart`. Now RabbitMQ keeps the password, and the API and workers
-cannot log in. Look for `ACCESS_REFUSED` in the log of `beat-worker`; the other logs
-may not show it. This also happens if you change it after going back to 0.9.15 or older and then upgrade again. Give RabbitMQ the
+cannot log in: opening the work item list, creating and editing fail with error 500.
+Look for `ACCESS_REFUSED` in the log of `beat-worker`. The log of `api` shows it only
+once somebody uses Hangar. `worker`, `external-worker`, `mail-worker` and
+`import-worker` stop with exit code 1 and do not log the reason. This also happens if you change it after going back to 0.9.15 or older and then upgrade again. Give RabbitMQ the
 password that is in `plane.env`, then run `./setup.sh restart`:
 
 ```bash

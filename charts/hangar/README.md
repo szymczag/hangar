@@ -644,7 +644,9 @@ the processes of each Pod. The default, `null`, means one per CPU core of the no
 up to 4 and 2, for `worker` and `mail-worker`, and one per two cores, from 2 to 4, for
 `external-worker`; charts up to `0.9.15` always started one per core. The values
 render as `CELERY_WORKER_CONCURRENCY`, `EXTERNAL_WORKER_CONCURRENCY` and
-`EMAIL_WORKER_CONCURRENCY` in the Deployment that reads them. See
+`EMAIL_WORKER_CONCURRENCY` in the Deployment that reads them. If you raise
+`externalWorker.concurrency`, raise `externalWorker.resources.limits.memory` too: the
+default of `2Gi` is too low for 16 processes under load. See
 [Background worker processes](../../docs/kubernetes/README.md#background-worker-processes).
 
 ## API database connections

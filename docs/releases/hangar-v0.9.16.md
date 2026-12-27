@@ -56,7 +56,13 @@ With two receivers that never answer, they were up to 27 seconds late on `0.9.15
 with 16 processes. No webhook request was lost, but slow receivers delay other webhooks more
 than before; see note 4.
 
-<!-- GAP 0.9.16 (speed): result of the speed table of the candidate against 0.9.15 (lists, board, single edit, edits per second). -->
+The speed of the interface is that of `0.9.15` within a few percent. Each release was
+measured twice with one API process: small requests, work item lists, boards, the
+Gantt view, single edits and eight people editing at once. Views filtered by two
+labels and the eight parallel editors were 2 to 6% slower on the candidate, and saving
+a long description took 60 and 64 ms instead of 57 and 59. The machine was shared with
+other work, which can cause differences of this size. An earlier pair of runs of the
+candidate was disturbed by that work, so it was discarded and repeated.
 
 **Waiting background tasks survive a restart on Compose.** `./setup.sh stop`,
 `restart` and `upgrade` no longer lose the tasks that wait in the bundled RabbitMQ
@@ -96,7 +102,9 @@ Read these notes before you upgrade from `0.9.15`:
 
      Go on when both numbers are 0 for `celery`, `email` and `imports`, the queues of
      `0.9.15`, and ignore the others. If you changed `RABBITMQ_VHOST`, use it in place
-     of `plane`.
+     of `plane`. With podman-compose 1.3.0, and seen only there, this form fails with "No
+     such file or directory": run it inside `plane-app/` with
+     `-f docker-compose.yaml --env-file plane.env`.
 
    - This can take a while. The cleanup after an upload waits 11 minutes, and for
      some images from old releases about an hour. A webhook request that its receiver
@@ -203,9 +211,10 @@ Read these notes before you upgrade from `0.9.15`:
    - **Password.** Change `RABBITMQ_PASSWORD` only with [the rotation
      procedure](../../deployments/cli/community/README.md#rotating-the-database-and-rabbitmq-passwords).
      It also has the command for a password that was changed only in `plane.env`: the
-     API and the workers then cannot log in. Look for `ACCESS_REFUSED` in the log of
-     `beat-worker`. In the test, only that log showed it; the workers had stopped
-     without that word in their log.
+     API and the workers then cannot log in, and opening the work item list, creating and
+     editing fail with error 500. Look for `ACCESS_REFUSED` in the log of `beat-worker`.
+     The log of `api` shows it only once somebody uses Hangar. The other four workers
+     stop with exit code 1 and do not log the reason.
    - **User and virtual host.** `RABBITMQ_USER` and `RABBITMQ_VHOST` are read only at
      the first start. Do not change them on an existing installation. If you did change
      them later, put the old values back in `plane.env` and run `./setup.sh restart`.
@@ -286,9 +295,8 @@ missing and `worker` does everything. Use `--reset-then-reuse-values` to get it.
 From `0.9.16-rc.1`, take the same steps. Only the release notes, the in-app release
 notes and the guides change, so notes 2 to 5 already apply to you. The bundled RabbitMQ
 of the candidate already keeps waiting tasks over a stop and start, so you need not wait
-for them; only let running exports finish.
-
-<!-- GAP 0.9.16 (rc to rc upgrade): confirm the last sentence above with the test of an upgrade from the candidate with waiting tasks; until then see "Not tested". -->
+for them; only let running exports finish. An upgrade from the candidate with waiting
+tasks was tested; see "Waiting tasks" below.
 
 Upgrading from a release older than `0.9.15`, including `0.9.15-rc.1`, also brings
 what the [`0.9.15` notes](hangar-v0.9.15.md) and the releases before it describe;
@@ -317,26 +325,34 @@ again.
   candidate, tasks that waited in `celery`, `external` and `bulk` were all done once each
   after `stop` and `start` and after `restart`: history, notifications, mails, a sign-in
   code, a link title, an export and a project copy. A webhook request that waited for
-  another attempt arrived after the restart. One waiting task each in `email` and
-  `imports` was handed to the right worker; that it succeeded was not checked.
+  another attempt arrived after the restart. The same tasks were all done once each after
+  an upgrade that started from the candidate: it removed the services and installed the
+  files of the candidate again. A Todoist import that waited in `imports` and an
+  encrypted email that waited in `email` were finished after that upgrade as well.
 - **Going back and upgrading again.** `0.9.15` did not see the waiting tasks, and they ran
   after the second upgrade, as described below. Late webhook requests were not part of
-  this.
+  this. The commands in the guide that empty the queues were tested after the upgrade
+  that started from the candidate, and worked as written: all five queues were empty, none
+  of the old tasks ran later, and new work was done at once.
 - **The new worker.** Link titles, exports, an analytics export, a project copy, the
   scheduled deletes and the calendar tasks, without Google, ran in `external-worker`.
   While it was stopped, history, notifications and mail went on, the log of `worker`
   named both queues, and the waiting tasks ran after the start. With
   `EXTERNAL_QUEUE_ENABLED: "0"` and without the new worker, `worker` did everything.
 - **Webhooks.** The sixth failed attempt turned a webhook off and sent one email.
-  Requests still queued for it were skipped.
+  Of 30 requests that were due when a webhook was turned off, 8 were sent and 22 skipped,
+  each with a `delivery skipped` line in the log.
 - **Settings.** Wrong numbers of processes were refused with the name of the setting, and
   correct ones gave that many processes.
 - **RabbitMQ.** After a password change only in `plane.env`, the command in the guide
   repaired the login. The rotation of the database and RabbitMQ passwords worked as
   written, and the command for the old folders removed only those.
-
-<!-- GAP 0.9.16 (regression suite): number of checks passed and failed, compared with the previous test; browser pass, public board and uploads. -->
-<!-- GAP 0.9.16 (purge block): result of the documented commands that empty the queues after a second upgrade. -->
+- **Regression scripts.** 163 checks passed and 5 failed, the same five as in the test for
+  `0.9.15`. Three concern live collaboration: the merged text after a guest reloads the
+  page, and two checks of how a forced close of the connection is answered. Two concern
+  published boards: a signed-in upvote and an emoji reaction. Separate checks passed: a
+  pass through the interface in a browser, a public board, where an upvote by click
+  worked, 16 uploads at once, and an export with its signed download link.
 
 **Tested before the release candidate.** Each change was tested on its own, with
 automated tests in a development environment and synthetic data:
@@ -373,13 +389,9 @@ uninstalls it.
 **Not tested:** Docker, except in the installer test above; Swarm; the all-in-one image;
 a real Google Calendar; a host that really has 2 or 4 cores; and restoring a backup that
 contains waiting tasks. On Kubernetes, the upgrade from `0.9.15`, the rollback to it and
-slow webhooks were not tested.
-
-<!-- GAP 0.9.16 (not tested): shorten or remove the next paragraph when the results are in. -->
-
-Not tested on the release candidate either: its speed compared with `0.9.15`, the
-regression scripts, the commands that empty the queues, and an upgrade from the
-candidate with waiting tasks.
+slow webhooks were not tested. Two more things are open on Compose: late webhook
+requests after going back to `0.9.15` and upgrading again, and a comparison of all
+database tables before and after an upgrade during which nobody works.
 
 Known problems, not new in this release:
 
@@ -404,6 +416,13 @@ Known problems, not new in this release:
   connections ([#776](https://github.com/szymczag/hangar/issues/776)). This also holds
   for `external-worker`: if an export or a project copy does not finish, its log may not
   say why. The webhook's own log shows failed webhook requests.
+- If the name of the mail server cannot be resolved when Hangar sends a sign-in code, a
+  password reset or an invitation, that email is not tried again. The worker's log can
+  then say "SMTP destination is not allowed by deployment policy". The code for this is the
+  same in `0.9.15`. It matters more now, because waiting emails survive a restart and are
+  sent right after the start: if you run the mail server beside Hangar, start it first.
+  Request a new code or reset, or resend a workspace invitation. Withdraw a project
+  invitation and invite the address again.
 - A Google Calendar event of a workshop that could not be written 100 times is tried
   again every minute instead of every six hours. That takes about 22 days of failures,
   and an edit of the workshop starts over
