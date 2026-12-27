@@ -726,17 +726,19 @@ queues run empty before going back, throw the old tasks away after the second
 from `external` and `bulk` move there after six hours:
 
 ```bash
-cd plane-app
+(
+cd plane-app || exit
 compose() { docker compose -f docker-compose.yaml --env-file plane.env "$@"; }
 compose up -d plane-mq
-compose ps plane-mq   # repeat until it says "healthy"
+until compose exec plane-mq rabbitmqctl -q await_startup; do sleep 2; done
 for queue in external bulk email imports celery; do
   compose exec plane-mq rabbitmqctl purge_queue -p plane "$queue"
 done
-cd ..
+)
 ```
 
-A queue that was never used answers `not_found`; ignore that. If you changed
+Error lines can appear while it waits for RabbitMQ to start. For a queue that was
+never used, the message says that it "was not found"; ignore that. If you changed
 `RABBITMQ_PASSWORD` in between, see
 [the rotation procedure](#rotating-the-database-and-rabbitmq-passwords).
 
