@@ -112,9 +112,9 @@ If the upgrade fails and Helm rolls back (`--rollback-on-failure`), the rollback
 restores the previous workers and their replica counts. If new API pods served
 requests before the rollback, the queue can hold messages for the added task,
 which the previous workers do not register: those messages are not delayed but
-discarded, and logged whole. Before the previous workers run, check the queue
-and follow
-[Rolling back from a release that added a background task](#rolling-back-from-a-release-that-added-a-background-task).
+discarded, and a worker of `0.8.0` or earlier logs them whole. Before the previous
+workers run, check the queue and follow [Rolling back from a release that added a
+background task](#rolling-back-from-a-release-that-added-a-background-task).
 
 ### Upgrade from `rc.47` to `rc.51`
 
@@ -1282,7 +1282,8 @@ Always repeat application-flow tests after rollback.
 A rollback has the reverse of the
 [workers before the API](#workers-before-the-api) problem: messages the newer
 API queued for a task the older workers do not register are still in the
-broker, and an older worker discards each one and logs it whole. The release
+broker, and an older worker discards each one. A worker of `0.8.0` or earlier also
+logs it whole; from `0.9.0` on, a worker leaves no line about it. The release
 notes say which releases add a task; `0.9.0`, the release that introduces
 `send_password_reset_email`, is one, as are its candidates `0.9.0-rc.1` and
 `0.9.0-rc.2`, so a rollback to `0.8.0` or earlier from any of them or from a

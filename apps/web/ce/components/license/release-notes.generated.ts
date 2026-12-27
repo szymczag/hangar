@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.15-rc.1",
+  version: "0.9.15",
   highlights: [
     "More mentions notify people.",
     "Project invitations work from the email.",
