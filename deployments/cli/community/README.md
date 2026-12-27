@@ -542,7 +542,8 @@ rule, you need more processes than deliveries per second times the seconds the
 receiver takes: one delivery a second to a receiver that takes 2 seconds needs
 3, two a second to one that takes 5 seconds need 11. If webhooks or exports come
 late, raise `EXTERNAL_WORKER_CONCURRENCY` and run `./setup.sh restart` (Swarm:
-`./setup.sh redeploy`).
+`./setup.sh redeploy`), after you [let the background tasks
+finish](#let-the-background-tasks-finish-first).
 
 A receiver that does not answer is the usual cause of a long queue. Hangar turns
 a webhook off when a delivery has failed six times. Deliveries that are still
@@ -559,14 +560,14 @@ Compose file of your own, add both or neither:
 - With the setting but without a running `external-worker` (removed, stopped, or
   `EXTERNAL_WORKER_REPLICAS=0`), webhooks and exports wait. Every five minutes
   the log of `worker` then says how many wait and that no worker reads their
-  queue. After six hours RabbitMQ moves each waiting task to `worker`, so none
-  is lost.
+  queue. After six hours RabbitMQ moves each waiting task to `worker`, which
+  runs it. This only works while the RabbitMQ container stays: `./setup.sh stop`,
+  `restart` and `upgrade` remove it, and the waiting tasks are lost.
 
-The same happens after you go back to 0.9.15: `worker` gets what was still
-waiting in these queues six hours after it was queued. To have it done before,
-stop `api` and `beat-worker` first and wait until `external-worker` has no more
-work: `rabbitmqctl list_queues -p plane name messages` in `plane-mq` then shows
-0 for `external` and `bulk`.
+Going back to 0.9.15 with `./setup.sh upgrade` loses them too, so [let the
+background tasks finish](#let-the-background-tasks-finish-first) before. With a
+RabbitMQ of your own (`AMQP_URL`), `worker` gets what was still waiting in these
+queues six hours after it was queued.
 
 #### API database connections
 
@@ -695,8 +696,9 @@ docker compose -f plane-app/docker-compose.yaml --env-file plane-app/plane.env \
   name messages_ready messages_unacknowledged
 ```
 
-Go on when both numbers are 0 for `celery`, `email` and `imports`, and ignore the
-other queues. If you changed `RABBITMQ_VHOST`, use it in place of `plane`. The
+Go on when both numbers are 0 for `celery`, `external`, `bulk`, `email` and
+`imports`, and ignore the other queues. Hangar 0.9.15 and older have no `external`
+and `bulk`. If you changed `RABBITMQ_VHOST`, use it in place of `plane`. The
 second number counts running imports and tasks that a worker holds until a set
 time: the cleanup after an upload waits 11 minutes, and for some images from old
 releases about an hour. A webhook request that its receiver does not answer is
