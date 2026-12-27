@@ -507,6 +507,41 @@ in your `plane.env`. To get the second worker on an existing installation, set
 finish](#let-the-background-tasks-finish-first). It takes about 90 MB of memory
 more and lets the API answer two requests at the same time.
 
+#### Background worker processes
+
+Background tasks run in three services, each with a number of processes, which
+is how many tasks it runs at the same time:
+
+| Service         | Runs                                                                   | Setting                             | Default                   |
+| --------------- | ---------------------------------------------------------------------- | ----------------------------------- | ------------------------- |
+| `worker`        | Activity, notifications, mail, webhooks, exports, copies               | `CELERY_WORKER_CONCURRENCY`         | One per CPU core, up to 4 |
+| `mail-worker`   | Encrypted mail and repeated deliveries (`EMAIL_DELIVERY_V2_ENABLED=1`) | `EMAIL_WORKER_CONCURRENCY`          | One per CPU core, up to 2 |
+| `import-worker` | Todoist imports                                                        | `TODOIST_IMPORT_WORKER_CONCURRENCY` | 2                         |
+
+Up to Hangar 0.9.15, `worker` and `mail-worker` each started one process per CPU
+core of the host, 32 on a host with 16 cores. A process takes about 70 MB of
+memory when idle and up to one database connection while it runs a task. Both
+settings are empty in `plane.env`, which means the default, and
+`./setup.sh upgrade` keeps a value you set. Going back to 0.9.15 drops both lines
+from `plane.env`, so note your values first. A set value is used as it is.
+Anything but a whole number from 1 to 64 stops that worker at startup, and its
+log names the setting. The default counts the cores the container may use, so
+`cpuset` lowers it. A CPU quota (`cpus`) does not.
+
+A webhook delivery occupies a process of `worker` until the receiver answers,
+for up to 90 seconds. Each changed field of a work item is one delivery per
+webhook. While all processes wait, everything else `worker` does waits too:
+activity, notifications and mail, including sign-in codes, password resets,
+invitations and codes for a new email address. `mail-worker` does not send
+these, so raising `EMAIL_WORKER_CONCURRENCY` does not help them. As a rule, you
+need more processes than deliveries per second times the seconds the receiver
+takes: one delivery a second to a receiver that takes 2 seconds needs 3, two a
+second to one that takes 5 seconds need 11. If activity or sign-in codes come
+late on a host that used to have more processes, raise
+`CELERY_WORKER_CONCURRENCY` and run `./setup.sh restart` (Swarm:
+`./setup.sh redeploy`), after you [let the background tasks
+finish](#let-the-background-tasks-finish-first).
+
 #### API database connections
 
 `API_DATABASE_POOL_SIZE` (default `20`) is the most database connections one API

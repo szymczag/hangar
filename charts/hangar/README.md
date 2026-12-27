@@ -613,6 +613,16 @@ database needs the same settings; see
 [Database error logging](../../docs/kubernetes/README.md#database-error-logging) and
 [PostgreSQL JIT compilation](../../docs/kubernetes/README.md#postgresql-jit-compilation).
 
+## Background worker processes
+
+In charts after `0.9.15`, `worker.concurrency` and `mail.worker.concurrency` set
+the processes of each `worker` and `mail-worker` Pod. The default, `null`, means
+one per CPU core of the node, up to 4 and 2; charts up to `0.9.15` always started
+one per core. Mail such as sign-in codes and password resets runs in `worker`, so
+the second value does not speed it up. They render as `CELERY_WORKER_CONCURRENCY` and
+`EMAIL_WORKER_CONCURRENCY` in the Deployment that reads them. See
+[Background worker processes](../../docs/kubernetes/README.md#background-worker-processes).
+
 ## API database connections
 
 From chart `0.9.14`, `api.databasePoolSize` (default `20`, `0` for none)

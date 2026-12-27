@@ -427,6 +427,15 @@ class EnvFileQuotingTests(unittest.TestCase):
         )
         self.assertIn("INSTANCE_RATE_LIMIT=600/minute", result.stdout.splitlines())
 
+    def test_the_worker_processes_can_be_set_with_e(self):
+        """The same for CELERY_WORKER_CONCURRENCY; its mail counterpart has no worker here."""
+        self.assertNotIn("CELERY_WORKER_CONCURRENCY", _env(AIO / "variables.env"))
+        result = self.run_functions(
+            (AIO / "variables.env").read_text(),
+            "CELERY_WORKER_CONCURRENCY=6\nexport CELERY_WORKER_CONCURRENCY\nexport_env_file\nenv",
+        )
+        self.assertIn("CELERY_WORKER_CONCURRENCY=6", result.stdout.splitlines())
+
     def test_update_env_value_writes_special_characters_verbatim(self):
         value = r"a&b|c\d e/f"
         result = self.run_functions(

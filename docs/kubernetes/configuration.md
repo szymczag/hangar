@@ -623,6 +623,14 @@ connections each of them keeps open. Their product, doubled during an upgrade,
 must fit the database; `0` turns the pool off. See
 [API database connections](README.md#api-database-connections).
 
+`worker.concurrency` and `mail.worker.concurrency` set the processes of each
+`worker` and `mail-worker` Pod in charts after `0.9.15`, from 1 to 64. `null`, the
+default, means one per CPU core of the node, up to 4 and 2. Each busy process
+holds one database connection. Mail such as sign-in codes and password resets runs
+in `worker` and waits there behind slow webhook receivers, so
+`mail.worker.concurrency` does not help it. See
+[Background worker processes](README.md#background-worker-processes).
+
 ## Scheduling
 
 `podDefaults` supplies shared node selectors, tolerations, affinity, topology

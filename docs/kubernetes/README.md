@@ -468,8 +468,14 @@ connections are opened as requests need them. While some of them stay unused, a
 worker closes one a minute, down to one.
 
 - **Evaluation profile.** The bundled PostgreSQL accepts 100 connections, 3 of
-  them reserved for administrators. The default Celery worker opens up to one
-  connection per CPU core of its node, so on a node with more than 16 cores set
+  them reserved for administrators. In charts after `0.9.15` the workers and the
+  scheduler open up to 9 with the defaults: 4 for `worker`, 2 for `mail-worker`
+  and 2 for `import-worker` where these are enabled, and 1 for the scheduler.
+  During an upgrade the old and the new Pods can reach twice that, 18, next to
+  the 80 of the API. That is one more than the database accepts, if all of them
+  are busy at once. Up to `0.9.15` `worker` and `mail-worker` each open up to one
+  per CPU core of their node, also while you upgrade from it. For more room, or on
+  a node with more than 16 cores up to and including that upgrade, set
   `api.databasePoolSize` to `10`.
 - **Production profile.** Compare the sum with the `max_connections` of your
   database and with the connection limit of the role, and leave room for the
@@ -510,6 +516,49 @@ replaces a worker after 10,000 to 12,000 requests instead of 1,200 to 2,200. A
 worker about to be replaced asks its clients to close their connections and
 answers them for another 2.5 seconds, so stopping an API Pod takes that much
 longer.
+
+## Background worker processes
+
+A worker Pod runs as many background tasks at the same time as it has processes.
+Charts after `0.9.15` limit them:
+
+```yaml
+worker:
+  concurrency: null # one per CPU core of the node, up to 4
+mail:
+  worker:
+    concurrency: null # one per CPU core of the node, up to 2
+```
+
+Before, both workers started one process per CPU core of the node, whatever
+their resource limits. A process takes about 70 MB of memory when idle and up to
+one database connection while it runs a task. `todoistImports.worker.concurrency`
+stays at `2`.
+
+- **A set number is used as it is**, per Pod. The chart renders it as
+  `CELERY_WORKER_CONCURRENCY` or `EMAIL_WORKER_CONCURRENCY` for that worker only,
+  and refuses anything but a whole number from 1 to 64.
+- **CPU limits do not lower the default.** It counts the cores the container may
+  run on: a CPU limit is a quota and does not change that number, an exclusive
+  CPU set from the static CPU manager policy does.
+- **Slow webhook receivers.** A delivery occupies a process of `worker` until the
+  receiver answers, for up to 90 seconds. While all processes are busy,
+  everything else this worker does waits: activity, notifications and mail,
+  including sign-in codes, password resets, invitations and codes for a new email
+  address. `mail-worker` sends only encrypted mail and repeated deliveries, so
+  raising `mail.worker.concurrency` does not help them. Each changed field of a work item is one delivery
+  per webhook. You need more processes than deliveries per second times the
+  seconds the receiver takes. Raise `worker.concurrency`, or `worker.replicas` to
+  spread them over nodes.
+- **Memory.** With a higher number, compare about 150 MB plus 100 MB per process
+  with the memory limit of the worker. The default of `2Gi` fits about 16. Exports and copies of
+  large projects need more.
+
+The upgrade needs no change to the values, also with `--reuse-values`. Nodes with
+more than 4 cores get fewer processes than before; set `worker.concurrency` to
+keep the earlier number. A chart up to `0.9.15` refuses `mail.worker.concurrency`
+and ignores `worker.concurrency`, so remove the first from your values file
+before you go back to one.
 
 ## Background tasks across an upgrade
 
