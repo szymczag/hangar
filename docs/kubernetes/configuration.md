@@ -625,8 +625,8 @@ must fit the database; `0` turns the pool off. See
 [API database connections](README.md#api-database-connections).
 
 `worker.concurrency`, `externalWorker.concurrency` and `mail.worker.concurrency` set
-the processes of each `worker`, `external-worker` and `mail-worker` Pod in charts
-after `0.9.15`, from 1 to 64. `null`, the default, means one per CPU core of the
+the processes of each `worker`, `external-worker` and `mail-worker` Pod from chart
+`0.9.16-rc.1`, from 1 to 64. `null`, the default, means one per CPU core of the
 node, up to 4, for `worker`; one per two cores, from 2 to 4, for `external-worker`; and
 one per core, up to 2, for `mail-worker`. Each busy process holds one database
 connection. Mail such as sign-in codes and password resets runs in `worker`, so
