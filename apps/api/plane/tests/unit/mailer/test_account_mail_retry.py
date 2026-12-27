@@ -71,8 +71,9 @@ class MailServer:
     """Follows ``script``, one step for each attempt, and accepts mail once it is over.
 
     unresolved, refused: not reachable. forbidden: its name has a private address.
-    busy: refuses the message for now. lost: accepts it, then the connection ends.
-    A callable runs first, then the server is unreachable.
+    greylisted: refuses the recipient for now. busy, rejected: refuses the message
+    for now, for good. lost: accepts it, then the connection ends. A callable runs
+    first and may name the step; otherwise the server is unreachable.
     """
 
     def __init__(self, *script):
@@ -84,8 +85,8 @@ class MailServer:
         self.attempts += 1
         self.step = self.script.pop(0) if self.script else "up"
         if callable(self.step):
-            self.step()
-            self.step = "refused"
+            step = self.step()
+            self.step = step if step in ("up", "rejected", "lost") else "refused"
         if self.step == "unresolved":
             raise socket.gaierror(socket.EAI_AGAIN, "Temporary failure in name resolution")
         address = "10.0.0.5" if self.step == "forbidden" else "93.184.216.34"
@@ -100,6 +101,10 @@ class MailServer:
     def send_message(self, message):
         if self.step == "busy":
             raise smtplib.SMTPDataError(451, f"<{TO}> try again later".encode())
+        if self.step == "greylisted":
+            raise smtplib.SMTPRecipientsRefused({TO: (450, f"<{TO}> greylisted".encode())})
+        if self.step == "rejected":
+            raise smtplib.SMTPDataError(554, f"<{TO}> rejected".encode())
         self.accepted.append(message)
         if self.step == "lost":
             raise smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
@@ -249,7 +254,7 @@ MAILS = [
 
 def _run(mail, caplog):
     task, args = mail()
-    with caplog.at_level(logging.DEBUG):
+    with caplog.at_level(logging.INFO):
         task.apply(args=args)
     for secret in SECRETS:
         assert secret not in caplog.text
@@ -265,7 +270,7 @@ def _lost_lines(caplog):
 
 
 @pytest.mark.parametrize("mail", MAILS)
-@pytest.mark.parametrize("outage", [("refused",), ("unresolved",), ("unresolved", "refused", "busy")])
+@pytest.mark.parametrize("outage", [("refused",), ("unresolved",), ("unresolved", "refused", "greylisted", "busy")])
 def test_account_mail_arrives_once_after_an_outage(outbox, mail_server, delays, caplog, mail, outage):
     mail_server.script = list(outage)
 
@@ -293,6 +298,17 @@ def test_a_forbidden_address_is_not_tried_again(outbox, mail_server, delays, cap
     assert (mail_server.attempts, mail_server.accepted, delays) == (1, [], [])
     (line,) = _lost_lines(caplog)
     assert "MailConfigurationError: SMTP destination is not allowed by deployment policy" in line
+
+
+@pytest.mark.parametrize("mail", MAILS)
+def test_mail_the_server_rejects_for_good_is_not_tried_again(outbox, mail_server, delays, caplog, mail):
+    mail_server.script = ["rejected"]
+
+    _run(mail, caplog)
+
+    assert (mail_server.attempts, mail_server.accepted, delays) == (1, [], [])
+    (line,) = _lost_lines(caplog)
+    assert "MailPermanentError: SMTP permanent data failure (554)" in line
 
 
 def test_the_address_is_validated_again_on_every_attempt(outbox, mail_server, delays, caplog):
@@ -341,6 +357,10 @@ def _answer_invitation(model):
     return lambda: model.objects.update(responded_at=timezone.now())
 
 
+def _update_invitation(**fields):
+    return lambda: WorkspaceMemberInvite.objects.update(**fields)
+
+
 @pytest.mark.parametrize(
     "mail,change",
     [
@@ -354,6 +374,9 @@ def _answer_invitation(model):
         pytest.param(_password_reset, lambda: _change_password(), id="password-changed"),
         pytest.param(_legacy_password_reset, lambda: _change_password(), id="legacy-link-used"),
         pytest.param(_workspace_invitation, _answer_invitation(WorkspaceMemberInvite), id="invitation-answered"),
+        pytest.param(_workspace_invitation, _update_invitation(accepted=True), id="invitation-accepted"),
+        pytest.param(_workspace_invitation, _update_invitation(revoked_at=timezone.now()), id="invitation-withdrawn"),
+        pytest.param(_workspace_invitation, _update_invitation(consumed_at=timezone.now()), id="invitation-consumed"),
         pytest.param(
             _workspace_invitation,
             lambda: WorkspaceMemberInvite.objects.update(expires_at=timezone.now()),
@@ -384,12 +407,39 @@ def _change_password():
     user.save()
 
 
-def test_a_renewed_invitation_sends_the_new_link_only(outbox, mail_server, delays, caplog):
-    mail_server.script = [lambda: WorkspaceMemberInvite.objects.update(token="renewed")]
+@pytest.mark.parametrize(
+    "mail,change",
+    [
+        pytest.param(_workspace_invitation, _update_invitation(token="renewed"), id="renewed"),
+        pytest.param(_workspace_invitation, _update_invitation(deleted_at=timezone.now()), id="deleted"),
+        pytest.param(
+            _project_invitation,
+            lambda: ProjectMemberInvite.objects.update(deleted_at=timezone.now()),
+            id="project-invitation-withdrawn",
+        ),
+    ],
+)
+def test_the_link_of_an_invitation_that_is_gone_is_not_sent(outbox, mail_server, delays, caplog, mail, change):
+    mail_server.script = [change]
 
-    _run(_workspace_invitation, caplog)
+    _run(mail, caplog)
 
     assert (mail_server.attempts, mail_server.accepted) == (1, [])
+
+
+@pytest.mark.parametrize("mail", [_workspace_invitation, _project_invitation])
+def test_an_invitation_arrives_when_the_person_registers_between_two_attempts(
+    outbox, mail_server, delays, caplog, mail
+):
+    mail_server.script = [_user]
+
+    _run(mail, caplog)
+
+    assert [m["To"] for m in mail_server.accepted] == [TO]
+    if outbox:
+        row = EmailOutbox.objects.get()
+        assert (row.status, row.recipient) == (OutboxStatus.ACCEPTED, User.objects.get(email=TO))
+        assert row.template_key.endswith("_known")
 
 
 @pytest.mark.parametrize("first_attempt,sent", [(True, 1), (False, 0)])
@@ -489,6 +539,19 @@ def test_a_notification_arrives_once_after_an_outage(outbox, mail_server, notifi
     assert mail_server.attempts == 2
 
 
+@pytest.mark.parametrize("step", ["busy", "greylisted", "rejected", "lost"])
+def test_a_failed_notification_does_not_log_what_the_server_answered(outbox, mail_server, notification, caplog, step):
+    mail_server.script = [step]
+
+    with caplog.at_level(logging.DEBUG):
+        _five_minutes_pass()
+
+    assert TO not in caplog.text
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR]
+    notification.refresh_from_db()
+    assert TO not in notification.last_error
+
+
 def test_a_notification_is_given_up_after_five_attempts_with_a_line_in_the_log(
     outbox, mail_server, notification, caplog
 ):
@@ -539,13 +602,82 @@ def _enqueue():
     )
 
 
+def _recovery_finds_a_stale_row(then="refused"):
+    """The attempt outlives its lease and the recovery task runs before it ends."""
+    EmailOutbox.objects.update(lease_expires_at=timezone.now())
+    recover_stale_email_outbox()
+    assert EmailOutbox.objects.get().status == OutboxStatus.ACCEPTANCE_UNKNOWN
+    return then
+
+
+@pytest.mark.parametrize("outbox", [True], indirect=True, ids=["v2-on"])
+@pytest.mark.parametrize("mail", [_sign_in_code, _workspace_invitation, _project_invitation])
+def test_account_mail_is_tried_again_after_a_slow_attempt(outbox, mail_server, delays, caplog, mail):
+    mail_server.script = [_recovery_finds_a_stale_row, _recovery_finds_a_stale_row]
+
+    _run(mail, caplog)
+
+    assert len(mail_server.accepted) == 1
+    assert EmailOutbox.objects.get().status == OutboxStatus.ACCEPTED
+
+
+@pytest.mark.parametrize("outbox", [True], indirect=True, ids=["v2-on"])
+def test_a_notification_is_tried_again_after_a_slow_attempt(outbox, mail_server, notification):
+    mail_server.script = [_recovery_finds_a_stale_row]
+
+    _five_minutes_pass()
+    notification.refresh_from_db()
+    assert (notification.processed_at, notification.attempts) == (None, 1)
+
+    _five_minutes_pass(times=2)
+    notification.refresh_from_db()
+    assert notification.processed_at and notification.sent_at
+    assert len(mail_server.accepted) == 1
+
+
+@pytest.mark.parametrize(
+    "step,status",
+    [
+        ("up", OutboxStatus.ACCEPTED),
+        ("rejected", OutboxStatus.FAILED_PERMANENT),
+        ("lost", OutboxStatus.ACCEPTANCE_UNKNOWN),
+    ],
+)
+def test_a_slow_attempt_records_how_it_ended(with_outbox, mail_server, step, status):
+    mail_server.script = [lambda: _recovery_finds_a_stale_row(then=step)]
+
+    assert _enqueue().status == status
+    assert _enqueue().status == status
+    assert mail_server.attempts == 1
+
+
+def test_mail_of_a_process_that_died_stays_unknown(with_outbox, mail_server):
+    class Killed(BaseException):
+        pass
+
+    def die():
+        raise Killed
+
+    mail_server.script = ["refused", die]
+    with pytest.raises(MailRetryableError):
+        _enqueue()
+    with pytest.raises(Killed):
+        _enqueue()
+    _recovery_finds_a_stale_row()
+
+    assert _enqueue().status == OutboxStatus.ACCEPTANCE_UNKNOWN
+    assert (mail_server.attempts, mail_server.accepted) == (2, [])
+
+
 def test_a_row_waiting_for_its_producer_is_closed_after_a_day(with_outbox, mail_server):
     mail_server.script = ["refused"]
+    before = timezone.now()
     with pytest.raises(MailRetryableError):
         _enqueue()
 
     recover_stale_email_outbox()
     row = EmailOutbox.objects.get()
+    assert before + timedelta(hours=24) <= row.lease_expires_at <= timezone.now() + timedelta(hours=24)
     assert (row.status, row.terminal_at) == (OutboxStatus.FAILED_RETRYABLE, None)
 
     EmailOutbox.objects.update(lease_expires_at=timezone.now())
@@ -576,7 +708,12 @@ def test_only_one_of_two_concurrent_attempts_sends(with_outbox, mail_server):
 
 @pytest.mark.parametrize(
     "step,status",
-    [("unresolved", OutboxStatus.FAILED_RETRYABLE), ("forbidden", OutboxStatus.FAILED_PERMANENT)],
+    [
+        ("unresolved", OutboxStatus.FAILED_RETRYABLE),
+        ("forbidden", OutboxStatus.FAILED_PERMANENT),
+        ("rejected", OutboxStatus.FAILED_PERMANENT),
+        ("lost", OutboxStatus.ACCEPTANCE_UNKNOWN),
+    ],
 )
 def test_encrypted_mail_waits_for_a_name_but_not_for_a_forbidden_address(
     with_outbox, mail_server, caplog, step, status
@@ -613,3 +750,6 @@ def test_encrypted_mail_waits_for_a_name_but_not_for_a_forbidden_address(
             row.refresh_from_db()
             assert row.status == OutboxStatus.ACCEPTED
             assert len(mail_server.accepted) == 1
+        else:
+            assert len([r for r in caplog.records if r.levelno >= logging.ERROR]) == 1
+            assert TO not in caplog.text

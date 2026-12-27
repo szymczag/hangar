@@ -22,7 +22,7 @@ from ..exceptions import (
     MailPermanentError,
     MailRetryableError,
 )
-from .base import TransportReceipt
+from .base import TransportReceipt, without_provider_answer
 
 
 def _connect_pinned(addresses, port, timeout):
@@ -68,6 +68,10 @@ class _PinnedSMTPSSL(smtplib.SMTP_SSL):
             raise
 
 
+def _is_temporary(code):
+    return 400 <= code < 500
+
+
 def _smtp_client(host, port, *, timeout, ssl_enabled):
     normalized_host = host.strip().rstrip(".").lower()
     if (
@@ -103,6 +107,7 @@ def _smtp_client(host, port, *, timeout, ssl_enabled):
 
 
 class SMTPTransport:
+    @without_provider_answer
     def send(
         self,
         message: Message,
@@ -157,15 +162,26 @@ class SMTPTransport:
             stage = "accepted"
             return TransportReceipt()
         except smtplib.SMTPAuthenticationError as exc:
+            if _is_temporary(exc.smtp_code):
+                raise MailRetryableError(f"SMTP temporary authentication failure ({exc.smtp_code})") from exc
             raise MailPermanentError("SMTP authentication failed") from exc
-        except (smtplib.SMTPSenderRefused, smtplib.SMTPRecipientsRefused) as exc:
-            raise MailPermanentError("SMTP sender or recipient was refused") from exc
+        except smtplib.SMTPSenderRefused as exc:
+            if _is_temporary(exc.smtp_code):
+                raise MailRetryableError(f"SMTP sender temporarily refused ({exc.smtp_code})") from exc
+            raise MailPermanentError(f"SMTP sender was refused ({exc.smtp_code})") from exc
+        except smtplib.SMTPRecipientsRefused as exc:
+            # Raised only when every recipient was refused, before the message
+            # itself was sent. Hangar sends each message to one recipient.
+            codes = sorted({code for code, _answer in exc.recipients.values()})
+            if codes and all(_is_temporary(code) for code in codes):
+                raise MailRetryableError(f"SMTP recipient temporarily refused ({codes[0]})") from exc
+            raise MailPermanentError(f"SMTP recipient was refused ({codes[-1] if codes else 'no code'})") from exc
         except smtplib.SMTPDataError as exc:
-            if 400 <= exc.smtp_code < 500:
+            if _is_temporary(exc.smtp_code):
                 raise MailRetryableError(f"SMTP temporary data failure ({exc.smtp_code})") from exc
             raise MailPermanentError(f"SMTP permanent data failure ({exc.smtp_code})") from exc
         except smtplib.SMTPResponseException as exc:
-            if 400 <= exc.smtp_code < 500:
+            if _is_temporary(exc.smtp_code):
                 raise MailRetryableError(f"SMTP temporary failure ({exc.smtp_code})") from exc
             raise MailPermanentError(f"SMTP permanent failure ({exc.smtp_code})") from exc
         except smtplib.SMTPServerDisconnected as exc:
@@ -175,7 +191,9 @@ class SMTPTransport:
         except (OSError, TimeoutError, smtplib.SMTPException) as exc:
             if stage == "submit":
                 raise MailAcceptanceUnknownError("SMTP submission ended without a definitive response") from exc
-            raise MailRetryableError("SMTP connection failed before message submission") from exc
+            # The kind of failure, for example refused, timed out or a bad certificate.
+            reason = type(exc.__cause__ or exc).__name__
+            raise MailRetryableError(f"SMTP connection failed before message submission ({reason})") from exc
         finally:
             if client is not None and stage != "connect":
                 try:

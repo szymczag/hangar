@@ -13,6 +13,7 @@ from rest_framework.test import APIClient
 
 from plane.authentication.provider.credentials.magic_code import MagicCodeProvider
 from plane.authentication.rate_limit import AuthenticationThrottle
+from plane.bgtasks.user_email_update_task import send_email_update_magic_code
 from plane.db.models import User
 
 NEW_EMAIL = "changed@plane.so"
@@ -48,6 +49,14 @@ def _generate_code(client, send_code):
     return send_code.call_args.args[1]
 
 
+def _mails_sent_by_a_later_attempt(send_code, code):
+    """How many mails the task sends when it runs again with the message the API queued for ``code``."""
+    (args,) = [call.args for call in send_code.call_args_list if call.args[1] == code]
+    with patch("plane.bgtasks.user_email_update_task.enqueue_rendered_email") as enqueue:
+        send_email_update_magic_code.apply(args=args, retries=1)
+    return enqueue.call_count
+
+
 def _wrong_code(code):
     return "100000" if code != "100000" else "100001"
 
@@ -59,6 +68,22 @@ class TestUserEmailChangeVerification:
     @pytest.mark.django_db
     def test_generated_code_is_eight_digits(self, session_client, create_user, mock_email_tasks):
         assert re.fullmatch(r"[1-9]\d{7}", _generate_code(session_client, mock_email_tasks))
+
+    @pytest.mark.django_db
+    def test_a_later_attempt_mails_only_a_code_that_still_works(self, session_client, create_user, mock_email_tasks):
+        """The API leaves the task a way to see that a code was replaced or used."""
+        first = _generate_code(session_client, mock_email_tasks)
+        assert _mails_sent_by_a_later_attempt(mock_email_tasks, first) == 1
+
+        second = _generate_code(session_client, mock_email_tasks)
+        assert _mails_sent_by_a_later_attempt(mock_email_tasks, first) == 0
+        assert _mails_sent_by_a_later_attempt(mock_email_tasks, second) == 1
+
+        response = session_client.patch(
+            reverse("user-email-update"), {"email": NEW_EMAIL, "code": second}, format="json"
+        )
+        assert response.status_code == status.HTTP_200_OK
+        assert _mails_sent_by_a_later_attempt(mock_email_tasks, second) == 0
 
     @pytest.mark.django_db
     def test_code_invalidated_after_max_wrong_attempts(self, session_client, create_user, mock_email_tasks):

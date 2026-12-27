@@ -195,14 +195,15 @@ Public certificates are stored as validated public material. Access remains limi
 
 - A missed publication for an already encrypted notification is recovered from the database by the due-row dispatcher.
 - A temporary provider error for an encrypted notification is retried with a bounded lease and backoff.
-- Clear account mail (sign-in codes, password resets, invitations, account notices) is never durably queued. Its task runs again up to five times, after 10, 30, 60, 120 and 240 seconds, but only when the mail server certainly did not accept the message: it could not be reached, its name could not be resolved, or it refused the message for the moment. This holds with and without `EMAIL_DELIVERY_V2_ENABLED`.
+- Clear account mail (sign-in codes, password resets, invitations, account notices) is never durably queued. Its task runs again up to five times, after 10, 30, 60, 120 and 240 seconds, but only when the mail server certainly did not accept the message: it could not be reached, its name could not be resolved, or it refused the login, the sender, the recipient (greylisting) or the message with a temporary (4xx) code. A permanent refusal (5xx, for example a wrong password) is not tried again. This holds with and without `EMAIL_DELIVERY_V2_ENABLED`.
 - A code or link that expired, was used or was replaced in the meantime is not sent. A password reset gets a new link on every attempt, unless the password, the last sign-in or the address of the account changed.
-- An interruption or a lost response becomes `acceptance_unknown` and is never retried, so a live token cannot be duplicated.
+- When the response to a sent message is lost, the message may have arrived. Account mail is then not sent again, so a live token cannot be duplicated. With `EMAIL_DELIVERY_V2_ENABLED=1` this holds for every email, and the row becomes `acceptance_unknown`. Without it, a work item notification is tried again in this case and can arrive twice.
+- A clear message whose worker stopped during the attempt also becomes `acceptance_unknown`. If the attempt was only slow and ends after all, its real outcome replaces that status.
 - An SMTP server whose address is forbidden by policy is not tried again. The name is resolved and its addresses are checked anew on every attempt.
 - A work item notification that is not encrypted is tried again by the five-minute notification run, up to five attempts.
 - Until its producer tries again, a clear message has the status `failed_retryable`. If nobody does within 24 hours, for example because the code expired, the row becomes `failed_permanent`.
 - When account mail is given up, the worker log has one line that starts with `Account email not sent` or `Clear email`. It names the task or the outbox row and the kind of error, never the address, the code or the link.
-- A response lost after SES submission becomes `acceptance_unknown` and is not blindly resent.
+- Each attempt makes one request to the SES API. A lost response, a closed connection or a 5xx answer becomes `acceptance_unknown` and is not blindly resent, also for encrypted mail. Throttling is a definite refusal and is tried again.
 - A provider event can reconcile accepted, delivered, bounced, complained, rejected, delayed, or rendering-failure state.
 - An older provider event cannot regress a newer state.
 - A hard bounce or complaint activates local suppression immediately.
