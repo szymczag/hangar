@@ -188,6 +188,12 @@ delayed for the length of the upgrade, not lost.
 - Kubernetes: see
   [Workers before the API](kubernetes/operations.md#workers-before-the-api).
 
+On Docker Compose, the messages survive a new RabbitMQ container only if both
+releases are newer than 0.9.15. Otherwise let the queues run empty before you stop
+the workers, as
+[the Compose guide](../deployments/cli/community/README.md#let-the-background-tasks-finish-first)
+describes.
+
 Rolling back from such a release has the reverse problem: the queue can still
 hold messages for the added task, which the older worker discards; a worker of
 `0.8.0` or earlier also logs them whole. Before rolling back, stop the API and

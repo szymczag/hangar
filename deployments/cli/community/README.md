@@ -619,14 +619,23 @@ In case you want to make changes to `plane.env` variables, we suggest you to sto
 
 #### Let the background tasks finish first
 
-`./setup.sh stop`, `restart` and `upgrade` remove the containers, and background
-tasks still waiting in the bundled RabbitMQ are then lost: notifications, emails,
-history entries or webhook requests can be missing
-([#778](https://github.com/szymczag/hangar/issues/778)). The edits themselves are
-saved. Before each of these commands, at a quiet time, wait for running exports to
-finish: the numbers below do not count them, because most tasks leave the queue when
-they start. Then run this in the folder that contains `plane-app/`, as its owner or
-as root, with `docker-compose` where only that is installed:
+`./setup.sh stop`, `restart` and `upgrade` remove the containers. Background tasks
+still waiting in the bundled RabbitMQ stay in its volume and run after the next
+start. A task that is already running is cut off if it does not end within about ten
+seconds, so choose a quiet time and wait for running exports to finish.
+
+**Up to Hangar 0.9.15 the waiting tasks are lost**
+([#778](https://github.com/szymczag/hangar/issues/778)): notifications, emails,
+history entries or webhook requests can be missing, while the edits themselves are
+saved. Let the queues run empty first when you
+
+- upgrade from 0.9.15 or older, also to a release that keeps the tasks;
+- go back to 0.9.15 or older;
+- stop or restart 0.9.15 or older.
+
+Run this in the folder that contains `plane-app/`, as its owner or as root, with
+`docker-compose` where only that is installed. Running exports are not in these
+numbers, because most tasks leave the queue when they start:
 
 ```bash
 docker compose -f plane-app/docker-compose.yaml --env-file plane-app/plane.env \
@@ -639,12 +648,48 @@ other queues. If you changed `RABBITMQ_VHOST`, use it in place of `plane`. The
 second number counts running imports and tasks that a worker holds until a set
 time: the cleanup after an upload waits 11 minutes, and for some images from old
 releases about an hour. A webhook request that its receiver does not answer is
-tried again up to five times, up to ten minutes apart. If you do not wait, those
-tasks never run.
+tried again up to five times, up to ten minutes apart. If you do not wait in one of
+the three cases above, those tasks do not run.
 
-Docker Swarm uses the same Compose file but was not tested for this. Take the same
-care before you remove, redeploy or upgrade the stack: run the `rabbitmqctl` command
-with `docker exec` in the `plane-mq` container on the node that runs it.
+**Going back to 0.9.15 or older and upgrading again.** Tasks that were still waiting
+when you went back stay in the volume and run after the second upgrade, however old
+they are: people can get late emails with expired codes, and webhook receivers late
+requests. If you also put back an older database, such a task can delete data that
+exists again there. If you did not let the queues run empty before going back, throw
+the old tasks away after the second `./setup.sh upgrade`, before `./setup.sh start`:
+
+```bash
+cd plane-app
+compose() { docker compose -f docker-compose.yaml --env-file plane.env "$@"; }
+compose up -d plane-mq
+compose ps plane-mq   # repeat until it says "healthy"
+for queue in celery email imports; do
+  compose exec plane-mq rabbitmqctl purge_queue -p plane "$queue"
+done
+cd ..
+```
+
+A queue that was never used answers `not_found`; ignore that. If you changed
+`RABBITMQ_PASSWORD` in between, see
+[the rotation procedure](#rotating-the-database-and-rabbitmq-passwords).
+
+**Old folders.** Up to 0.9.15, RabbitMQ made a new folder in the `rabbitmq_data`
+volume each time its container was created. Hangar neither reads nor deletes the old
+ones, and they are small. To remove them for good, together with the lost tasks in
+them, run this while the services are running. It keeps the folder in use,
+`rabbit@plane-mq`, and does nothing if that one does not exist:
+
+```bash
+docker compose -f plane-app/docker-compose.yaml --env-file plane-app/plane.env \
+  exec plane-mq sh -c 'cd /var/lib/rabbitmq/mnesia && test -d rabbit@plane-mq &&
+  find . -mindepth 1 -maxdepth 1 ! -name "rabbit@plane-mq*" -exec rm -rf {} +'
+```
+
+Docker Swarm uses the same Compose file, but was not tested for this. Let the queues
+run empty before you remove, redeploy or upgrade the stack: run the `rabbitmqctl`
+command with `docker exec` in the `plane-mq` container on the node that runs it. The
+volume belongs to that node, so if `plane-mq` moves to another one, it starts there
+without the waiting tasks.
 
 #### Docker Compose
 
@@ -1059,13 +1104,28 @@ cd ..
 ./setup.sh restart
 ```
 
-[Let the background tasks finish](#let-the-background-tasks-finish-first) before
-step 1, because the restart loses those still waiting. On macOS use `sed -i ''`.
+On 0.9.15 or older, [let the background tasks
+finish](#let-the-background-tasks-finish-first) before step 1, because the restart
+loses those still waiting. On macOS use `sed -i ''`.
 Between steps 2 and 4 the running containers keep their open connections; new
 connections fail until the restart, so do it in one go. For Docker Swarm, run step
 2 with `docker exec` in the `plane-db` and `plane-mq` containers on the node that
 runs them (`docker ps -q -f name=<stack>_plane-db`), then redeploy the stack after
 step 3.
+
+Up to 0.9.15, a `RABBITMQ_PASSWORD` changed only in `plane.env` took effect at the
+next `./setup.sh restart`. Now RabbitMQ keeps the password, and the API and workers
+cannot log in (`ACCESS_REFUSED` in their log). This also happens if you change it
+after going back to 0.9.15 or older and then upgrade again. Give RabbitMQ the
+password that is in `plane.env`, then run `./setup.sh restart`:
+
+```bash
+docker compose -f plane-app/docker-compose.yaml --env-file plane-app/plane.env \
+  exec plane-mq rabbitmqctl change_password plane '<RABBITMQ_PASSWORD from plane.env>'
+```
+
+`RABBITMQ_USER` and `RABBITMQ_VHOST` are read only at the first start, too. Do not
+change them on an existing installation.
 
 ---
 
@@ -1324,6 +1384,10 @@ When you want to restore the previously backed-up data, follow the instructions 
    owned by whoever took the backup, so `restore.sh` gives the object-storage
    volume to `1000:1000`, the user SeaweedFS runs as; the database, Valkey and
    RabbitMQ take their files back themselves when they start.
+
+   Background tasks that were waiting when the backup was taken run after the
+   start, so an email or a webhook request sent since then can go out a second
+   time. Tasks in a backup taken on 0.9.15 or older do not run.
 
    A backup taken before the move to SeaweedFS contains `uploads.tar.gz` (MinIO
    format). It restores into `plane-app_uploads`; run
