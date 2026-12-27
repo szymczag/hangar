@@ -442,6 +442,7 @@ for workload in \
   deployment/hangar-hangar-admin \
   deployment/hangar-hangar-api \
   deployment/hangar-hangar-beat-worker \
+  deployment/hangar-hangar-external-worker \
   deployment/hangar-hangar-live \
   deployment/hangar-hangar-space \
   deployment/hangar-hangar-web \

@@ -507,6 +507,69 @@ in your `plane.env`. To get the second worker on an existing installation, set
 finish](#let-the-background-tasks-finish-first). It takes about 90 MB of memory
 more and lets the API answer two requests at the same time.
 
+#### Background worker processes
+
+Background tasks run in four services, each with a number of processes, which
+is how many tasks it runs at the same time:
+
+| Service           | Runs                                                                               | Setting                             | Default                       |
+| ----------------- | ---------------------------------------------------------------------------------- | ----------------------------------- | ----------------------------- |
+| `worker`          | Activity, notifications, mail, page versions                                       | `CELERY_WORKER_CONCURRENCY`         | One per CPU core, up to 4     |
+| `external-worker` | Webhooks, link titles, Google Calendar, exports, project copies, scheduled deletes | `EXTERNAL_WORKER_CONCURRENCY`       | One per two CPU cores, 2 to 4 |
+| `mail-worker`     | Encrypted mail and repeated deliveries (`EMAIL_DELIVERY_V2_ENABLED=1`)             | `EMAIL_WORKER_CONCURRENCY`          | One per CPU core, up to 2     |
+| `import-worker`   | Todoist imports                                                                    | `TODOIST_IMPORT_WORKER_CONCURRENCY` | 2                             |
+
+Up to Hangar 0.9.15, `worker` and `mail-worker` each started one process per CPU
+core of the host, 32 on a host with 16 cores. A process takes about 70 MB of
+memory when idle and up to one database connection while it runs a task. The first
+three settings are empty in `plane.env`, which means the default, and
+`./setup.sh upgrade` keeps a value you set. Going back to 0.9.15 drops these lines
+from `plane.env`, so note your values first. A set value is used as it is.
+Anything but a whole number from 1 to 64 stops that worker at startup, and its
+log names the setting. The default counts the cores the container may use, so
+`cpuset` lowers it. A CPU quota (`cpus`) does not.
+
+`external-worker` does the slow work, so that activity, notifications and mail
+such as sign-in codes do not wait for it. Up to Hangar 0.9.15 `worker` did it
+too. There is one exception: a task that has waited for six hours moves to
+`worker`, also while `external-worker` runs. If `external-worker` falls that far
+behind, `worker` gets slow tasks again and the rest can wait for them. A webhook delivery occupies a process of `external-worker` until the
+receiver answers, for up to 90 seconds, and each changed field of a work item is
+one delivery per webhook. While all its processes wait, further deliveries wait
+too. Exports and project copies have a queue of their own in the same worker and
+get the next free process in turn, so they start within a minute or two. As a
+rule, you need more processes than deliveries per second times the seconds the
+receiver takes: one delivery a second to a receiver that takes 2 seconds needs
+3, two a second to one that takes 5 seconds need 11. If webhooks or exports come
+late, raise `EXTERNAL_WORKER_CONCURRENCY` and run `./setup.sh restart` (Swarm:
+`./setup.sh redeploy`). On Compose the waiting tasks run after the restart; only
+running ones are cut off. For Swarm, see [Let the background tasks finish
+first](#let-the-background-tasks-finish-first).
+
+A receiver that does not answer is the usual cause of a long queue. Hangar turns
+a webhook off when a delivery has failed six times. Deliveries that are still
+queued for a webhook that is off are skipped: they are not sent later and do not
+appear in the webhook's log, only as `delivery skipped` in the log of the worker.
+
+`EXTERNAL_QUEUE_ENABLED: "1"` in the Compose file sends the slow tasks to the
+queues `external` and `bulk`, which `external-worker` reads. If you keep a
+Compose file of your own, add both or neither:
+
+- With neither, `worker` does everything, as before. A new image alone changes
+  nothing. If the two queues never existed, a check that `worker` runs every five
+  minutes leaves two harmless `not_found` lines in the RabbitMQ log.
+- With the setting but without a running `external-worker` (removed, stopped, or
+  `EXTERNAL_WORKER_REPLICAS=0`), webhooks and exports wait. Every five minutes
+  the log of `worker` then says how many wait and that no worker reads their
+  queue. After six hours RabbitMQ moves each waiting task to `worker`, which
+  runs it. `./setup.sh stop`, `restart` and `upgrade` keep the waiting tasks, and
+  the six hours go on while Hangar is stopped.
+
+Hangar 0.9.15 and older do not see these tasks, so [let the background tasks
+finish](#let-the-background-tasks-finish-first) before you go back. With a
+RabbitMQ of your own (`AMQP_URL`), `worker` gets what was still waiting in these
+queues six hours after it was queued.
+
 #### API database connections
 
 `API_DATABASE_POOL_SIZE` (default `20`) is the most database connections one API
@@ -643,8 +706,9 @@ docker compose -f plane-app/docker-compose.yaml --env-file plane-app/plane.env \
   name messages_ready messages_unacknowledged
 ```
 
-Go on when both numbers are 0 for `celery`, `email` and `imports`, and ignore the
-other queues. If you changed `RABBITMQ_VHOST`, use it in place of `plane`. The
+Go on when both numbers are 0 for `celery`, `external`, `bulk`, `email` and
+`imports`, and ignore the other queues. Hangar 0.9.15 and older have no `external`
+and `bulk`. If you changed `RABBITMQ_VHOST`, use it in place of `plane`. The
 second number counts running imports and tasks that a worker holds until a set
 time: the cleanup after an upload waits 11 minutes, and for some images from old
 releases about an hour. A webhook request that its receiver does not answer is
@@ -655,16 +719,18 @@ the three cases above, those tasks do not run.
 when you went back stay in the volume and run after the second upgrade, however old
 they are. A webhook receiver can then get old data after newer data. People can get
 late emails: codes for signing in or changing an email address have expired by then,
-but a password reset email has a new link that works. If you also put back an older database, such a task can delete data that
-exists again there. If you did not let the queues run empty before going back, throw
-the old tasks away after the second `./setup.sh upgrade`, before `./setup.sh start`:
+but a password reset email has a new link that works. If you also put back an older
+database, such a task can delete data that exists again there. If you did not let the
+queues run empty before going back, throw the old tasks away after the second
+`./setup.sh upgrade`, before `./setup.sh start`. Keep `celery` last, because tasks
+from `external` and `bulk` move there after six hours:
 
 ```bash
 cd plane-app
 compose() { docker compose -f docker-compose.yaml --env-file plane.env "$@"; }
 compose up -d plane-mq
 compose ps plane-mq   # repeat until it says "healthy"
-for queue in celery email imports; do
+for queue in external bulk email imports celery; do
   compose exec plane-mq rabbitmqctl purge_queue -p plane "$queue"
 done
 cd ..
@@ -1323,7 +1389,7 @@ Unattended: `./setup.sh backup`.
 > ```bash
 > cd plane-app
 > compose() { docker compose -f docker-compose.yaml --env-file plane.env "$@"; }
-> compose stop proxy web space admin live api worker import-worker mail-worker beat-worker
+> compose stop proxy web space admin live api worker external-worker import-worker mail-worker beat-worker
 > cd .. && ./setup.sh backup && cd plane-app
 > # Over the local socket, which needs no password; the users are POSTGRES_USER
 > # and POSTGRES_DB from plane.env (plane by default).

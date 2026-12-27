@@ -7,6 +7,11 @@ publicUrl:
 evaluation:
   enabled: true
 
+# The bundled PostgreSQL accepts 100 connections. With the default of 20 per API
+# process, the old and the new Pods could together need more during an upgrade.
+api:
+  databasePoolSize: 10
+
 # This example targets the community ingress-nginx controller. Change the class,
 # annotations, and NetworkPolicy selectors together when using another controller.
 ingress:

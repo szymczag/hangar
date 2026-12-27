@@ -157,12 +157,28 @@ def claim_sweeps(now, *, limit=None, lease_seconds=None):
             .order_by("available_at", "id")[:limit]
         )
         for row in rows:
-            row.lease_token = uuid4()
+            # Kept when the lease ran out: the message that carries this token may
+            # still wait in the queue, and must find that the calendar is its own.
+            row.lease_token = row.lease_token or uuid4()
             row.lease_expires_at = expires_at
             claimed.append((str(row.rule_id), row.lease_token, wants_full_scan(row.last_full_scan_at, now)))
         if rows:
             TrainingCalendarSyncState.objects.bulk_update(rows, ["lease_token", "lease_expires_at", "updated_at"])
     return claimed
+
+
+def start_sweep(rule_id, lease_token):
+    """Take over the calendar for one pass and return the new token, or None.
+
+    Changing the token makes every other message for the calendar a no-op, such
+    as those the dispatcher sent again while the first one waited in the queue.
+    """
+    token = uuid4()
+    expires_at = django_timezone.now() + timedelta(seconds=settings.GOOGLE_TRAINING_SWEEP_LEASE_SECONDS)
+    taken = TrainingCalendarSyncState.objects.filter(rule_id=rule_id, lease_token=lease_token).update(
+        lease_token=token, lease_expires_at=expires_at
+    )
+    return token if taken else None
 
 
 def release_sweep(rule_id, lease_token):

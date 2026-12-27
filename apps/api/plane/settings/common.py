@@ -834,6 +834,10 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_ACCEPT_CONTENT = ["application/json"]
 
+# Slow tasks go to the queues "external" and "bulk" (plane/celery.py). Off by default: without
+# a worker with HANGAR_WORKER_QUEUE=external they would wait for hours. The
+# deployments in this repository that run that worker also turn this on.
+EXTERNAL_QUEUE_ENABLED = os.environ.get("EXTERNAL_QUEUE_ENABLED", "0") == "1"
 
 CELERY_IMPORTS = (
     # scheduled tasks

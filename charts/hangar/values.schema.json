@@ -185,6 +185,7 @@
           "required": ["replicas", "resources"],
           "properties": {
             "replicas": { "type": "integer", "minimum": 1 },
+            "concurrency": { "type": ["integer", "null"], "minimum": 1, "maximum": 64 },
             "resources": { "$ref": "#/definitions/resources" }
           }
         }
@@ -478,7 +479,28 @@
         }
       ]
     },
-    "worker": { "$ref": "#/definitions/workerComponent" },
+    "worker": {
+      "allOf": [
+        { "$ref": "#/definitions/workerComponent" },
+        {
+          "properties": {
+            "concurrency": { "type": ["integer", "null"], "minimum": 1, "maximum": 64 }
+          }
+        }
+      ]
+    },
+    "externalWorker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "replicas", "resources", "pdb"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "replicas": { "type": "integer", "minimum": 1 },
+        "concurrency": { "type": ["integer", "null"], "minimum": 1, "maximum": 64 },
+        "resources": { "$ref": "#/definitions/resources" },
+        "pdb": { "$ref": "#/definitions/pdb" }
+      }
+    },
     "beatWorker": {
       "allOf": [
         { "$ref": "#/definitions/workerComponent" },

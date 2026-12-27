@@ -192,6 +192,24 @@ too; a value with a quote, backslash, backtick or brace stops the container.
   reports too many requests in normal use, for example in a large office behind
   one address. Neither variable is in `/app/plane.env`, so `-e` applies them. An
   empty value means the default.
+- `CELERY_WORKER_CONCURRENCY`: processes of the background worker, which is how
+  many tasks (activity, notifications, mail) it runs at the same time. Default: one
+  per CPU core the container may use, up to 4; a CPU quota (`--cpus`) does not
+  lower it. Up to Hangar 0.9.15 it was one per core of the host.
+- `EXTERNAL_WORKER_CONCURRENCY`: the same for the second background worker, which
+  does the slow work: webhooks, link titles, Google Calendar, exports, project
+  copies and scheduled deletes. Default: one per two CPU cores, from 2 to 4. It
+  takes about 250 MB of memory with two processes and 70 MB for each further one.
+  Raise it when slow webhook receivers delay other webhooks or exports. A task
+  that has waited for six hours moves to the first worker and can delay it.
+
+  Neither variable is in `/app/plane.env`, so `-e` applies them. An empty value
+  means the default; anything but a whole number from 1 to 64 keeps that worker
+  from starting, and `/app/logs/error/worker.err.log` or
+  `/app/logs/error/external-worker.err.log` says so. This image has no mail or
+  import worker. After a return to 0.9.15, webhooks and exports that still waited
+  for the second worker run six hours after they were queued.
+
 - `ACCOUNT_SIGNIN_RATE_LIMIT`, `ACCOUNT_MAGIC_RATE_LIMIT`, `ADMIN_SIGNIN_RATE_LIMIT`: password, magic-code and God Mode sign-in attempts per submitted email, on top of the per-address `AUTHENTICATION_RATE_LIMIT` (defaults: `20/hour`, `30/hour`, `10/hour`; set them in `/app/plane.env`, see below). A successful sign-in or a password reset does not reset them. To clear one email's budgets, for example an administrator locked out of God Mode, run `python manage.py clear_signin_budget <email> --scope admin` in `/app/backend` inside the container, with the API's environment (`/app/plane.env` and the generated `/app/data/secrets.env`) exported, so it uses the same `SECRET_KEY` and Redis. Clearing is temporary relief while someone keeps trying; to keep a God Mode lockout from returning, allow only your administrators' networks to reach `/god-mode/` and `/api/instances/admins/` in front of the container, matching the TCP peer address (or a forwarded address only when the proxy trusts exactly the real proxies in front of it, as `TRUSTED_PROXIES` does for the bundled Caddy) and the decoded, normalised path prefix. See [docs/sign-in-rate-limits.md](../../../docs/sign-in-rate-limits.md).
 - `ACCOUNT_RESET_RATE_LIMIT`, `PASSWORD_RESET_RATE_LIMIT`, `SESSION_PASSWORD_RATE_LIMIT`: forgotten-password requests per submitted email (default `5/hour`; `--scope reset` of `clear_signin_budget` clears it), new passwords set from a reset link per client address (default `10/minute`), and current-password confirmations per signed-in account, such as a password change (default `10/hour`; a reset link is not limited by it and ends the account's other sessions, and `--scope session` clears it). Set them in `/app/plane.env`, like the sign-in budgets.
 - `NUM_PROXIES`: HTTP proxies in front of the API that append to

@@ -48,6 +48,7 @@ APPLICATION_SERVICES = {
     "live",
     "api",
     "worker",
+    "external-worker",
     "import-worker",
     "mail-worker",
     "beat-worker",
@@ -139,7 +140,7 @@ class CommunityComposeHardeningTests(unittest.TestCase):
                 self.assertIn(probe, block)
 
     def test_the_api_waits_for_healthy_data_services(self):
-        for name in ("api", "worker", "import-worker", "mail-worker", "beat-worker"):
+        for name in ("api", "worker", "external-worker", "import-worker", "mail-worker", "beat-worker"):
             for dependency in DATA_SERVICES:
                 with self.subTest(service=name, dependency=dependency):
                     self.assertRegex(

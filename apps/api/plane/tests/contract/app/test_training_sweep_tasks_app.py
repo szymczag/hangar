@@ -3,6 +3,7 @@
 # See the LICENSE file for details.
 
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 import pytest
 from cryptography.fernet import Fernet
@@ -21,7 +22,11 @@ from plane.ext.models import (
     TrainingCalendarSyncState,
     TrainingEventOccurrence,
 )
-from plane.ext.tasks import dispatch_training_calendar_sweeps, prune_training_event_occurrences
+from plane.ext.tasks import (
+    dispatch_training_calendar_sweeps,
+    prune_training_event_occurrences,
+    sweep_training_calendar,
+)
 
 NOW = datetime(2026, 10, 15, 9, 0, tzinfo=timezone.utc)
 
@@ -193,3 +198,28 @@ def test_a_recently_retired_occurrence_is_kept_for_its_grace_period(keys, worksp
 
     assert prune_training_event_occurrences() == 0
     assert TrainingEventOccurrence.objects.count() == 1
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_a_calendar_queued_again_while_it_waited_is_swept_once(keys, workspace):
+    """The first message sweeps, however long it waited. No other does, neither during nor after."""
+    _rule(workspace)
+    ensure_sync_states(NOW)
+    messages = [claim_sweeps(NOW + timedelta(minutes=minutes))[0] for minutes in (0, 15, 30)]
+    swept = []
+
+    def sweep(client, rule, *, full):
+        swept.append(full)
+        sweep_training_calendar(*messages[1])
+        return {}
+
+    with (
+        patch("plane.ext.capacity.calculation._google_client"),
+        patch("plane.ext.capacity.training_sync.sweep_rule", side_effect=sweep),
+    ):
+        for message in messages:
+            sweep_training_calendar(*message)
+
+    assert swept == [True]
+    assert TrainingCalendarSyncState.objects.get().lease_token is None

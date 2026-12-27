@@ -30,15 +30,16 @@ NetworkPolicy is defense in depth. It does not replace service-side TLS, cloud
 firewalls, restrictive IAM, node isolation, or egress controls outside the CNI.
 
 When Todoist imports are enabled, the chart renders a dedicated non-root,
-read-only `import-worker` for the isolated `imports` queue. Only API and
-import-capable workers receive the object-storage credential interface; the
-private import bucket is never routed publicly. User/workspace throttles limit
-request abuse with atomic Valkey/Redis counters shared by API replicas, while
-PostgreSQL row-locked budgets enforce concurrent jobs, active source bytes, and
-rolling rows independently of cache correctness. A throttle-store outage fails
-closed before CSV parsing or source retention.
-Append-only audit events record safe admission and transition metadata without
-CSV rows, filenames, mappings, object keys, source digests, or raw exceptions.
+read-only `import-worker` for the isolated `imports` queue. Only API, the
+general and the external worker, and the import worker receive the
+object-storage credential interface; the private import bucket is never routed
+publicly. User/workspace throttles limit request abuse with atomic Valkey/Redis
+counters shared by API replicas, while PostgreSQL row-locked budgets enforce
+concurrent jobs, active source bytes, and rolling rows independently of cache
+correctness. A throttle-store outage fails closed before CSV parsing or source
+retention. Append-only audit events record safe admission and transition
+metadata without CSV rows, filenames, mappings, object keys, source digests, or
+raw exceptions.
 
 These controls do not make imported data trusted. Per-row authorization,
 manifest drift checks, lease fencing, database idempotency constraints, bounded
@@ -56,9 +57,9 @@ The chart receives only resource and key names in ordinary values. Workloads use
 `secretKeyRef` or mounted Secret volumes. The chart does not request permission
 to read Secrets through the Kubernetes API.
 
-`LIVE_SERVER_SECRET_KEY` is shared only with Live and the general worker. It
-authenticates the worker's document-conversion call; API, Beat, mail, import,
-frontend, and migration workloads do not receive it.
+`LIVE_SERVER_SECRET_KEY` is shared only with Live, the general worker and the
+external worker. It authenticates the workers' document-conversion call; API,
+Beat, mail, import, frontend, and migration workloads do not receive it.
 
 Kubernetes Secrets are not encrypted by default in every cluster. Enable and
 govern control-plane encryption at rest, restrict API access, audit reads, and

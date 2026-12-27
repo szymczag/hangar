@@ -9,6 +9,8 @@ from datetime import timedelta
 
 # Third party imports
 from celery import Celery
+from django.conf import settings
+from kombu import Exchange, Queue
 from pythonjsonlogger.json import JsonFormatter
 from celery.signals import after_setup_logger, after_setup_task_logger
 from celery.schedules import crontab, schedule
@@ -60,12 +62,61 @@ app.conf.broker_transport_options = {
     "confirm_publish": True,
 }
 
-# Mail delivery and provider feedback use a dedicated queue so production can
-# attach a narrowly scoped AWS identity only to the mail worker.
-app.conf.task_routes = {
-    "plane.bgtasks.email_delivery_task.*": {"queue": "email"},
-    "plane.ext.tasks.run_todoist_import": {"queue": "imports"},
+# Fork (FORK.md row 321): tasks that wait for other people's servers ("external")
+# or run for minutes ("bulk") have a worker of their own, so that activity,
+# notifications and sign-in codes do not wait for them. That worker reads both
+# queues in turn, so an export does not wait behind every webhook. The broker
+# itself moves a message that waited for six hours to the default queue: this
+# works without this code, so also after a rollback or without that worker, as
+# long as the broker keeps its data. The Compose broker does, thanks to its fixed
+# host name; 0.9.15 and older start it with empty queues (#778). The move also
+# happens while the worker runs but is more than six hours behind; the default
+# worker then does slow tasks again and what it runs can wait. The broker refuses
+# a queue declared again with other arguments, and the queues outlive an upgrade,
+# so do not change them; use another queue name instead.
+SLOW_QUEUES = tuple(
+    Queue(
+        name,
+        Exchange(name),
+        routing_key=name,
+        message_ttl=6 * 60 * 60,
+        queue_arguments={"x-dead-letter-exchange": "", "x-dead-letter-routing-key": "celery"},
+    )
+    for name in ("external", "bulk")
+)
+SLOW_TASKS = {
+    # Requests to other servers
+    "plane.bgtasks.webhook_task.webhook_send_task": "external",
+    "plane.bgtasks.work_item_link_task.crawl_work_item_link_title": "external",
+    "plane.bgtasks.file_asset_task.download_oauth_avatar": "external",
+    "plane.ext.tasks.sweep_training_calendar": "external",
+    "plane.ext.tasks.sync_workshop_calendar_events": "external",
+    # Exports, copies and scheduled deletes
+    "plane.bgtasks.export_task.issue_export_task": "bulk",
+    "plane.bgtasks.analytic_plot_export.analytic_export_task": "bulk",
+    "plane.ext.tasks.copy_project_work_items": "bulk",
+    "plane.bgtasks.deletion_task.hard_delete": "bulk",
+    "plane.bgtasks.file_asset_task.delete_unbound_images": "bulk",
+    "plane.bgtasks.file_asset_task.delete_unuploaded_file_asset": "bulk",
+    "plane.bgtasks.exporter_expired_task.delete_old_s3_link": "bulk",
+    "plane.bgtasks.cleanup_task.*": "bulk",
 }
+app.conf.task_queues = (Queue("celery", Exchange("celery"), routing_key="celery"), *SLOW_QUEUES)
+
+
+def task_routes(external_queue: bool) -> dict:
+    # Mail delivery and provider feedback use a dedicated queue so production can
+    # attach a narrowly scoped AWS identity only to the mail worker.
+    routes = {
+        "plane.bgtasks.email_delivery_task.*": {"queue": "email"},
+        "plane.ext.tasks.run_todoist_import": {"queue": "imports"},
+    }
+    if external_queue:
+        routes.update({task: {"queue": queue} for task, queue in SLOW_TASKS.items()})
+    return routes
+
+
+app.conf.task_routes = task_routes(settings.EXTERNAL_QUEUE_ENABLED)
 
 app.conf.beat_schedule = {
     # Intra day recurring jobs

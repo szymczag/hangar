@@ -37,8 +37,9 @@ storage hostname in presigned URLs, list that exact hostname under
 `live.pdfAssetAllowedHosts`; do not use broad domain or network exceptions.
 
 The Live shared secret is also consumed by the general worker for the
-authenticated `/convert-document/` server-to-server call. Rotating it therefore
-requires a coordinated restart of Live and the general worker deployment.
+authenticated `/convert-document/` server-to-server call, and by the external
+worker for the descriptions of copied projects. Rotating it therefore requires a
+coordinated restart of Live and both worker Deployments.
 
 The web frontend receives the Live origin and `VITE_LIVE_BASE_PATH=/live`
 through its generated, non-cacheable runtime `config.js`. The published images
@@ -468,9 +469,16 @@ connections are opened as requests need them. While some of them stay unused, a
 worker closes one a minute, down to one.
 
 - **Evaluation profile.** The bundled PostgreSQL accepts 100 connections, 3 of
-  them reserved for administrators. The default Celery worker opens up to one
-  connection per CPU core of its node, so on a node with more than 16 cores set
-  `api.databasePoolSize` to `10`.
+  them reserved for administrators. In charts after `0.9.15` the workers and the
+  scheduler open up to 13 with the defaults: 4 for `worker`, 4 for
+  `external-worker`, 2 for `mail-worker` and 2 for `import-worker` where these
+  are enabled, and 1 for the scheduler. During an upgrade the old and the new
+  Pods can reach twice that, 26, next to the 80 of the API. That is 9 more than
+  the database accepts, if all of them are busy at once. Up to `0.9.15` `worker`
+  and `mail-worker` each open up to one per CPU core of their node, also while
+  you upgrade from it. `examples/evaluation-values.yaml` in the chart therefore
+  sets `api.databasePoolSize` to `10`: the API then uses 20, and up to 40 during an
+  upgrade, which fits. Set it in your own evaluation values too.
 - **Production profile.** Compare the sum with the `max_connections` of your
   database and with the connection limit of the role, and leave room for the
   workers, the scheduler and administrators.
@@ -510,6 +518,85 @@ replaces a worker after 10,000 to 12,000 requests instead of 1,200 to 2,200. A
 worker about to be replaced asks its clients to close their connections and
 answers them for another 2.5 seconds, so stopping an API Pod takes that much
 longer.
+
+## Background worker processes
+
+A worker Pod runs as many background tasks at the same time as it has processes.
+Charts after `0.9.15` limit them:
+
+```yaml
+worker:
+  concurrency: null # one per CPU core of the node, up to 4
+externalWorker:
+  enabled: true
+  concurrency: null # one per two CPU cores of the node, from 2 to 4
+mail:
+  worker:
+    concurrency: null # one per CPU core of the node, up to 2
+```
+
+Before, `worker` and `mail-worker` each started one process per CPU core of the
+node, whatever their resource limits. A process takes about 70 MB of memory when
+idle and up to one database connection while it runs a task.
+`todoistImports.worker.concurrency` stays at `2`.
+
+- **A set number is used as it is**, per Pod. The chart renders it as
+  `CELERY_WORKER_CONCURRENCY`, `EXTERNAL_WORKER_CONCURRENCY` or
+  `EMAIL_WORKER_CONCURRENCY` for that worker only,
+  and refuses anything but a whole number from 1 to 64.
+- **CPU limits do not lower the default.** It counts the cores the container may
+  run on: a CPU limit is a quota and does not change that number, an exclusive
+  CPU set from the static CPU manager policy does.
+- **Slow work has a worker of its own.** `external-worker` delivers webhooks, reads
+  link titles, talks to Google Calendar, writes exports, copies projects and runs
+  the scheduled deletes. Before, `worker` did this too, and activity, notifications
+  and mail such as sign-in codes waited while its processes were busy.
+- **Slow webhook receivers** now delay only other webhooks. Exports and copies
+  have a queue of their own in the same worker and get the next free process in
+  turn, so they start within a minute or two. The default is at least 2 processes,
+  so one long export does not hold up webhooks. A delivery occupies a process of
+  `external-worker` until the receiver answers, for up to 90 seconds, and each
+  changed field of a work item is one delivery per webhook. You need more
+  processes than deliveries per second times the seconds the receiver takes.
+  Raise `externalWorker.concurrency`, or `externalWorker.replicas` to spread
+  them over nodes.
+- **More than six hours behind.** RabbitMQ moves a task that has waited for six
+  hours to `worker`, also while `external-worker` runs. Then `worker` does slow
+  tasks again, and activity, notifications and sign-in codes can wait for them.
+  The usual cause is a webhook receiver that does not answer. Hangar turns a
+  webhook off when a delivery has failed six times, and skips what is still queued
+  for a webhook that is off: these deliveries are not sent later and do not appear
+  in the webhook's log, only as `delivery skipped` in the log of the worker.
+- **One value turns it on and off.** `externalWorker.enabled` renders the
+  Deployment and `EXTERNAL_QUEUE_ENABLED` in the API ConfigMap, which fills its
+  queues, `external` and `bulk`. With `false`, `worker` does everything, as
+  before.
+- **If no Pod reads the queue**, for example after `kubectl scale --replicas 0`,
+  webhooks and exports wait. Every five minutes the log of `worker` then says how
+  many wait and that no worker reads their queue. After six hours RabbitMQ
+  moves each waiting task to `worker`, so none is lost. With
+  `externalWorker.enabled: false` from the start the queues do not exist, and this
+  check then leaves two harmless `not_found` lines in the RabbitMQ log every five
+  minutes.
+- **Network policies of your own.** The chart's egress policy covers the new
+  Pods. If you added a policy, an egress gateway rule or a firewall rule for
+  `app.kubernetes.io/component: worker`, for example to reach a webhook
+  receiver, add `external-worker` to it: webhooks now leave from there.
+- **Memory.** With a higher number, compare about 150 MB plus 100 MB per process
+  with the memory limit of the worker. The default of `2Gi` fits about 16. Exports
+  and copies of large projects, which run in `external-worker`, need more.
+
+The upgrade needs no change to the values and adds one Deployment, which requests
+100m CPU and 512Mi of memory. `--reuse-values` keeps the values of the old chart,
+which know no `externalWorker`: the release then runs without the new worker, and
+`worker` does everything. Use `--reset-then-reuse-values` to get it.
+
+Going back to a chart up to `0.9.15` needs no step for the queue: `worker` gets
+what was still waiting for `external-worker` six hours after it was queued. To
+have it done before, scale `api` and `beat-worker` to 0 and wait until the
+queues `external` and `bulk` are empty. Such a chart refuses
+`mail.worker.concurrency` and ignores `worker.concurrency` and `externalWorker`,
+so remove the first from your values file.
 
 ## Background tasks across an upgrade
 
