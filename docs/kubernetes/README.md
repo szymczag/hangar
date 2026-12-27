@@ -709,6 +709,23 @@ until `external-worker` runs. A rollback to `0.9.15` needs no queue drain: its
 they were queued. See [Background worker processes](#background-worker-processes)
 for doing them earlier.
 
+What a worker logs about a task that does not run or fails depends on its release:
+
+- `0.8.0` and earlier log a message they discard whole, as said above.
+- `0.9.0` to `0.9.16` log nothing about a message they discard, about an error that a
+  task does not catch itself, a time limit, a lost connection to RabbitMQ, or the
+  reason why a worker stops at the start.
+- Later releases log one event for each of these, in every worker, as plain text and
+  as JSON: the task's name and id where the message has them, and the type of the error
+  with its stack frames. They leave out what can hold personal data or
+  secrets: the task's arguments, the body of the message and the text of the error.
+  When RabbitMQ refuses the connection, the line has its answer, for example
+  `ACCESS_REFUSED`, and never the password. The number of lines for a task that
+  succeeds stays the same. An attempt that will be repeated is not logged this way, only
+  the last one. A message that `external-worker` discards appears a second time in
+  the log of `worker`, because RabbitMQ passes it on. While the virtual
+  host is missing, a worker tries again several times a second and logs each attempt.
+
 ## Live shutdown
 
 On SIGTERM, Live stops accepting connections. It closes every collaboration

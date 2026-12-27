@@ -67,6 +67,8 @@ LOGGING = {
     # Fork (see FORK.md): database errors are logged by type and object names;
     # their message and DETAIL quote row values (plane/utils/db_error_redaction.py).
     "filters": {
+        # Task arguments and exception texts in Celery's own lines (plane/utils/logging.py).
+        "redact_task_arguments": {"()": "plane.utils.logging.RedactTaskArgumentsFilter"},
         "redact_database_errors": {"()": "plane.utils.db_error_redaction.RedactDatabaseErrorFilter"},
     },
     "handlers": {
@@ -74,7 +76,7 @@ LOGGING = {
             "class": "logging.StreamHandler",
             "formatter": "json",
             "level": "INFO",
-            "filters": ["redact_database_errors"],
+            "filters": ["redact_task_arguments", "redact_database_errors"],
         },
         "file": {
             "class": "plane.utils.logging.SizedTimedRotatingFileHandler",
@@ -89,7 +91,7 @@ LOGGING = {
             "backupCount": 5,
             "formatter": "json",
             "level": "DEBUG" if DEBUG else "ERROR",
-            "filters": ["redact_database_errors"],
+            "filters": ["redact_task_arguments", "redact_database_errors"],
         },
     },
     # Fork (see FORK.md): every logger not named below (a module's
@@ -149,6 +151,17 @@ LOGGING = {
             "handlers": ["console"],
             "propagate": False,
         },
+        # Celery's own messages: a task that failed or ran out of time, a lost
+        # worker process or broker connection, a message no worker can run, the
+        # reason why a worker stops. Naming "celery" keeps the loggers below it on,
+        # which disable_existing_loggers would otherwise silence. They write through
+        # the root logger. INFO also keeps out the pool's DEBUG lines, which
+        # contain task arguments.
+        "celery": {"level": "INFO"},
+        # Without a "succeeded" line for every task and "Sending due task" for every
+        # scheduled one.
+        "celery.app.trace": {"level": "WARNING"},
+        "celery.beat": {"level": "WARNING"},
         # Access logs are off. Their lines carry the full request target, query
         # string included (tokens, invitation and sign-in codes, search text);
         # plane.api.request logs each request without it. Naming the loggers
