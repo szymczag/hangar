@@ -9,9 +9,13 @@ from django.db import OperationalError
 
 # Django imports
 from django.template.loader import render_to_string
+from django.utils import timezone
 
 # Module imports
+from plane.authentication.services.invitations import is_unanswered
 from plane.db.models import User, Workspace, WorkspaceMemberInvite
+from plane.mailer.exceptions import MailerError
+from plane.mailer.retry import log_outdated_mail, retry_account_mail
 from plane.mailer.service import enqueue_rendered_email
 from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
@@ -24,6 +28,10 @@ def workspace_invitation(email, workspace_id, token, current_site, inviter):
 
         workspace = Workspace.objects.get(pk=workspace_id)
         workspace_member_invite = WorkspaceMemberInvite.objects.get(token=token, email=email)
+        expires_at = workspace_member_invite.expires_at
+        if not is_unanswered(workspace_member_invite) or (expires_at and expires_at <= timezone.now()):
+            log_outdated_mail(workspace_invitation)
+            return
 
         # Relative link
         relative_link = (
@@ -70,6 +78,8 @@ def workspace_invitation(email, workspace_id, token, current_site, inviter):
         return
     except (Workspace.DoesNotExist, WorkspaceMemberInvite.DoesNotExist):
         return
+    except MailerError as e:
+        retry_account_mail(workspace_invitation, e)
     except Exception as e:
         log_exception(e)
         if isinstance(e, OperationalError):

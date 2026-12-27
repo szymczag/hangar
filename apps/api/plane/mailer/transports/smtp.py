@@ -14,7 +14,7 @@ from email.message import Message
 from django.conf import settings
 
 from plane.license.utils.instance_value import get_email_configuration
-from plane.utils.ip_address import resolve_and_validate
+from plane.utils.ip_address import HostnameResolutionError, resolve_and_validate
 
 from ..exceptions import (
     MailAcceptanceUnknownError,
@@ -86,6 +86,8 @@ def _smtp_client(host, port, *, timeout, ssl_enabled):
             allowed_ips=settings.SMTP_ALLOWED_IPS,
             require_safe=not trusted_host,
         )
+    except HostnameResolutionError as exc:
+        raise MailRetryableError("SMTP host name could not be resolved") from exc
     except ValueError as exc:
         raise MailConfigurationError("SMTP destination is not allowed by deployment policy") from exc
 

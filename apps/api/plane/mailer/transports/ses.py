@@ -86,9 +86,9 @@ class SESAPITransport:
 
         try:
             response = _client().send_email(**request)
-        except ReadTimeoutError as exc:
+        except (ReadTimeoutError, ConnectionClosedError) as exc:
             raise MailAcceptanceUnknownError("SES API response was lost after request submission") from exc
-        except (ConnectTimeoutError, ConnectionClosedError, EndpointConnectionError) as exc:
+        except (ConnectTimeoutError, EndpointConnectionError) as exc:
             raise MailRetryableError("SES API endpoint was unavailable before submission") from exc
         except ClientError as exc:
             error = exc.response.get("Error", {})

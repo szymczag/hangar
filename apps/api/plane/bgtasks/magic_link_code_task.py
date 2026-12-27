@@ -3,6 +3,7 @@
 # See the LICENSE file for details.
 
 # Python imports
+import json
 from datetime import timedelta
 
 # Third party imports
@@ -15,8 +16,11 @@ from django.template.loader import render_to_string
 
 # Module imports
 from plane.db.models import User
+from plane.mailer.exceptions import MailerError
+from plane.mailer.retry import code_store, log_outdated_mail, retry_account_mail
 from plane.mailer.service import enqueue_rendered_email
 from plane.mailer.tokens import email_idempotency_token
+from plane.settings.redis import redis_instance
 from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
 
@@ -24,6 +28,13 @@ from plane.utils.exception_logger import log_exception
 @shared_task(autoretry_for=(OperationalError,), retry_backoff=True, retry_jitter=True, max_retries=5)
 def magic_link(email, key, token):
     try:
+        # Fork (see FORK.md): a code that expired, was used or was replaced by a
+        # newer one is not sent, however long this task waited.
+        record = code_store(redis_instance().get, key)
+        if record is None or json.loads(record).get("token") != token:
+            log_outdated_mail(magic_link)
+            return
+
         subject = "Your Hangar login code"
         context = {"code": token, "email": email}
 
@@ -42,6 +53,8 @@ def magic_link(email, key, token):
             idempotency_key=f"magic-signin:{email_idempotency_token('magic-signin', key, token)}",
         )
         return
+    except MailerError as e:
+        retry_account_mail(magic_link, e)
     except Exception as e:
         log_exception(e)
         if isinstance(e, OperationalError):

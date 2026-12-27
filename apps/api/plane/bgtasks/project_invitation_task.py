@@ -12,9 +12,13 @@ from django.db import OperationalError
 # Django imports
 # Third party imports
 from django.template.loader import render_to_string
+from django.utils import timezone
 
 # Module imports
+from plane.authentication.services.invitations import project_invitation_expires_at
 from plane.db.models import Project, ProjectMemberInvite, User
+from plane.mailer.exceptions import MailerError
+from plane.mailer.retry import log_outdated_mail, retry_account_mail
 from plane.mailer.service import enqueue_rendered_email
 from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
@@ -26,6 +30,9 @@ def project_invitation(email, project_id, token, current_site, invitor):
         user = User.objects.get(email=invitor)
         project = Project.objects.get(pk=project_id)
         project_member_invite = ProjectMemberInvite.objects.get(token=token, email=email)
+        if project_member_invite.responded_at or project_invitation_expires_at(project_member_invite) <= timezone.now():
+            log_outdated_mail(project_invitation)
+            return
 
         # The page accepts with the token. It is only ever sent to the invited mailbox.
         query = urlencode(
@@ -71,6 +78,8 @@ def project_invitation(email, project_id, token, current_site, invitor):
         return
     except (Project.DoesNotExist, ProjectMemberInvite.DoesNotExist):
         return
+    except MailerError as e:
+        retry_account_mail(project_invitation, e)
     except Exception as e:
         log_exception(e)
         if isinstance(e, OperationalError):

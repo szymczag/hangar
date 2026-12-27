@@ -195,7 +195,13 @@ Public certificates are stored as validated public material. Access remains limi
 
 - A missed publication for an already encrypted notification is recovered from the database by the due-row dispatcher.
 - A temporary provider error for an encrypted notification is retried with a bounded lease and backoff.
-- Clear account mail is never durably queued or automatically retried; interruption becomes `acceptance_unknown` so a live token cannot be duplicated.
+- Clear account mail (sign-in codes, password resets, invitations, account notices) is never durably queued. Its task runs again up to five times, after 10, 30, 60, 120 and 240 seconds, but only when the mail server certainly did not accept the message: it could not be reached, its name could not be resolved, or it refused the message for the moment. This holds with and without `EMAIL_DELIVERY_V2_ENABLED`.
+- A code or link that expired, was used or was replaced in the meantime is not sent. A password reset gets a new link on every attempt, unless the password, the last sign-in or the address of the account changed.
+- An interruption or a lost response becomes `acceptance_unknown` and is never retried, so a live token cannot be duplicated.
+- An SMTP server whose address is forbidden by policy is not tried again. The name is resolved and its addresses are checked anew on every attempt.
+- A work item notification that is not encrypted is tried again by the five-minute notification run, up to five attempts.
+- Until its producer tries again, a clear message has the status `failed_retryable`. If nobody does within 24 hours, for example because the code expired, the row becomes `failed_permanent`.
+- When account mail is given up, the worker log has one line that starts with `Account email not sent` or `Clear email`. It names the task or the outbox row and the kind of error, never the address, the code or the link.
 - A response lost after SES submission becomes `acceptance_unknown` and is not blindly resent.
 - A provider event can reconcile accepted, delivered, bounced, complained, rejected, delayed, or rendering-failure state.
 - An older provider event cannot regress a newer state.

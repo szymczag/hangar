@@ -133,6 +133,7 @@ def deliver_email_outbox(outbox_id: str):
                 terminal_at=now,
                 encrypted_message=b"",
             )
+            logger.error("Encrypted email not sent: retries exhausted", extra={"outbox_id": str(outbox.id)})
             return
         delay = _retry_delay(outbox.attempts)
         EmailOutbox.objects.filter(pk=outbox.id, status=OutboxStatus.PROCESSING).update(
@@ -157,6 +158,7 @@ def deliver_email_outbox(outbox_id: str):
             terminal_at=timezone.now(),
             encrypted_message=b"",
         )
+        logger.error("Encrypted email not sent: %s", exc, extra={"outbox_id": str(outbox.id)})
         return
     except Exception as exc:
         logger.exception(
@@ -202,6 +204,16 @@ def recover_stale_email_outbox():
         next_attempt_at=None,
         last_error_code="clear_delivery_interrupted",
         last_error_detail="Clear account delivery was interrupted and will not be retried",
+    )
+    # Nobody tried this clear message again: its producer gave up, logged that and stored nothing.
+    EmailOutbox.objects.filter(
+        delivery_mode=DeliveryMode.CLEAR,
+        status=OutboxStatus.FAILED_RETRYABLE,
+        lease_expires_at__lte=now,
+    ).update(
+        status=OutboxStatus.FAILED_PERMANENT,
+        lease_expires_at=None,
+        terminal_at=now,
     )
     stale_ids = list(
         EmailOutbox.objects.filter(

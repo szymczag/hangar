@@ -17,13 +17,14 @@ from functools import partial
 from django.conf import settings
 from django.core.validators import validate_email
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from plane.db.models import EmailOutbox, EmailSuppression, UserOpenPGPKey
 from plane.license.utils.instance_value import get_email_configuration
 
 from .enums import DeliveryMode, MailDecision, OpenPGPKeyStatus, OutboxStatus, SuppressionReason
-from .exceptions import MailAcceptanceUnknownError, MailPolicyError, MailerError
+from .exceptions import MailAcceptanceUnknownError, MailPolicyError, MailRetryableError, MailerError
 from .mime import GENERIC_ENCRYPTED_SUBJECT, build_clear_message, build_encrypted_message, sanitize_email_html
 from .policy import resolve_mail_policy
 from .registry import MailTemplateDefinition, get_template_definition
@@ -31,6 +32,10 @@ from .tokens import email_receipt_code
 from .transports import get_transport
 
 logger = logging.getLogger("plane.worker")
+
+# How long the producer of a clear message may try it again after a retryable
+# failure. recover_stale_email_outbox closes the row afterwards.
+CLEAR_RETRY_WINDOW = timedelta(hours=24)
 
 
 @dataclass(frozen=True)
@@ -134,7 +139,12 @@ def _same_idempotent_intent(
 
 
 def _send_clear_message(outbox: EmailOutbox, message) -> EnqueueResult:
-    """Submit clear account mail once without placing its content in durable storage."""
+    """Submit clear mail once without placing its content in durable storage.
+
+    Raises MailRetryableError when the provider did not accept the message, as the
+    path without the outbox does: only the producer can render it again. The row
+    then lets the same idempotency key through once more.
+    """
 
     try:
         receipt = get_transport(settings.EMAIL_PROVIDER).send(
@@ -142,14 +152,29 @@ def _send_clear_message(outbox: EmailOutbox, message) -> EnqueueResult:
             configuration_set=outbox.configuration_set,
             message_tags={"outbox_id": str(outbox.id), "mail_class": outbox.policy_class},
         )
-    except MailAcceptanceUnknownError:
+    except MailAcceptanceUnknownError as exc:
+        logger.error(
+            "Clear email may not have been sent and is not tried again: %s",
+            type(exc).__name__,
+            extra={"outbox_id": str(outbox.id)},
+        )
         EmailOutbox.objects.filter(pk=outbox.id, status=OutboxStatus.PROCESSING).update(
             status=OutboxStatus.ACCEPTANCE_UNKNOWN,
             lease_expires_at=None,
             last_error_code="acceptance_unknown",
             last_error_detail="The provider response was lost; clear account mail will not be retried",
         )
+    except MailRetryableError as exc:
+        EmailOutbox.objects.filter(pk=outbox.id, status=OutboxStatus.PROCESSING).update(
+            status=OutboxStatus.FAILED_RETRYABLE,
+            lease_expires_at=timezone.now() + CLEAR_RETRY_WINDOW,
+            last_error_code=type(exc).__name__[:64],
+            last_error_detail=str(exc)[:255],
+        )
+        # The cause can quote what the provider answered, with the address in it.
+        raise MailRetryableError(str(exc)) from None
     except MailerError as exc:
+        logger.error("Clear email not sent: %s: %s", type(exc).__name__, exc, extra={"outbox_id": str(outbox.id)})
         EmailOutbox.objects.filter(pk=outbox.id, status=OutboxStatus.PROCESSING).update(
             status=OutboxStatus.FAILED_PERMANENT,
             lease_expires_at=None,
@@ -315,12 +340,13 @@ def enqueue_rendered_email(
             definition=definition,
         ):
             raise MailPolicyError("The idempotency key was already used for a different email intent")
-        return EnqueueResult(existing.id, existing.status)
+        if existing.delivery_mode != DeliveryMode.CLEAR or existing.status != OutboxStatus.FAILED_RETRYABLE:
+            return EnqueueResult(existing.id, existing.status)
 
     # A descriptive outer subject leaks the work item to the provider, so it is
     # only ever what the producer asked for -- never derived here.
     resolved_outer_subject = outer_subject or GENERIC_ENCRYPTED_SUBJECT
-    outbox_id = uuid.uuid4()
+    outbox_id = existing.id if existing else uuid.uuid4()
     now = timezone.now()
     sender = _configured_sender()
     message_id = f"<{outbox_id}@{settings.EMAIL_MESSAGE_ID_DOMAIN}>"
@@ -392,10 +418,21 @@ def enqueue_rendered_email(
         "terminal_at": now if delivery_mode == DeliveryMode.SUPPRESSED else None,
     }
     with transaction.atomic():
-        outbox, created = EmailOutbox.objects.get_or_create(
-            idempotency_key=idempotency_value,
-            defaults=defaults,
-        )
+        if existing is not None:
+            # A clear message the provider did not accept, sent again by its
+            # producer. The policy above was applied anew, so the row takes all
+            # of its outcome; only one caller gets to send.
+            del defaults["id"], defaults["expires_at"]
+            defaults.update(attempts=F("attempts") + 1, last_error_code="", last_error_detail="")
+            created = EmailOutbox.objects.filter(
+                pk=existing.id, delivery_mode=DeliveryMode.CLEAR, status=OutboxStatus.FAILED_RETRYABLE
+            ).update(**defaults)
+            outbox = EmailOutbox.objects.get(pk=existing.id)
+        else:
+            outbox, created = EmailOutbox.objects.get_or_create(
+                idempotency_key=idempotency_value,
+                defaults=defaults,
+            )
         if not created and not _same_idempotent_intent(
             outbox,
             recipient_email=recipient_email,

@@ -6,7 +6,7 @@ from email.message import EmailMessage
 from unittest.mock import MagicMock, patch
 
 import pytest
-from botocore.exceptions import ReadTimeoutError
+from botocore.exceptions import ConnectionClosedError, ReadTimeoutError
 from django.test import override_settings
 
 from plane.mailer.exceptions import MailAcceptanceUnknownError, MailConfigurationError
@@ -47,15 +47,16 @@ def test_ses_api_uses_structured_configuration_and_returns_provider_id():
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("error", [ReadTimeoutError, ConnectionClosedError])
 @override_settings(
     EMAIL_SES_REGION="eu-central-1",
     EMAIL_SES_AWS_ACCESS_KEY_ID="",
     EMAIL_SES_AWS_SECRET_ACCESS_KEY="",
     EMAIL_SES_AWS_SESSION_TOKEN="",
 )
-def test_ses_api_read_timeout_is_acceptance_unknown():
+def test_ses_api_lost_response_is_acceptance_unknown(error):
     client = MagicMock()
-    client.send_email.side_effect = ReadTimeoutError(endpoint_url="https://email.eu-central-1.amazonaws.com")
+    client.send_email.side_effect = error(endpoint_url="https://email.eu-central-1.amazonaws.com")
     with patch("plane.mailer.transports.ses._client", return_value=client):
         with pytest.raises(MailAcceptanceUnknownError):
             SESAPITransport().send(_message())

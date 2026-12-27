@@ -79,12 +79,12 @@ The account-access path intentionally stays cleartext because a magic link, pass
 An outbox row is both a delivery state machine and a privacy-minimized receipt. Important invariants are:
 
 - `idempotency_key` uniquely identifies the domain intent;
-- an idempotency key is bound to its first committed recipient and template; a replay never replaces or resends it;
+- an idempotency key is bound to its first committed recipient and template; a replay never replaces or resends it, except a clear message in `failed_retryable`, which the provider did not accept: its producer renders and sends it again under the same row;
 - producers turn live authentication-token inputs into purpose-separated, opaque HMAC identifiers before persistence;
 - a protected message is converted to complete PGP/MIME before its outbox row is inserted;
 - clear account-message content exists only in process memory during immediate submission and is never stored in the outbox;
 - public certificates and normalized routing addresses are stored directly as public and operational data;
-- the sender, policy, template label, configuration set, delivery mode, Message-ID, and receipt code are immutable snapshots;
+- the sender, policy, template label, configuration set, delivery mode, Message-ID, and receipt code are immutable snapshots of the message handed to the provider;
 - the receipt code is an independent random 80-bit value and is scoped to the user in the API;
 - suppressed rows never contain a message payload;
 - a delivered or permanently failed row has no encrypted message; and
@@ -108,7 +108,7 @@ suppressed_no_key | suppressed_bounce | suppressed_complaint |
 suppressed_preference | failed_permanent | delivered
 ```
 
-Only OpenPGP rows in `queued`, `failed_retryable`, or expired `processing` state can be leased. Their delivery attempts are bounded and back off with jitter. Clear account mail is submitted once in the producer process; an interruption or lost provider response becomes `acceptance_unknown` and is never automatically retried because doing so could duplicate a live authentication token. A subsequent SES event can reconcile that state.
+Only OpenPGP rows in `queued`, `failed_retryable`, or expired `processing` state can be leased. Their delivery attempts are bounded and back off with jitter. Clear account mail is submitted in the producer process. A failure before acceptance leaves the row in `failed_retryable`, and only the producer task, which can render the message again, sends it later; if it does not within 24 hours, the row becomes `failed_permanent`. An interruption or lost provider response becomes `acceptance_unknown` and is never automatically retried because doing so could duplicate a live authentication token. A subsequent SES event can reconcile that state.
 
 The producer uses an on-commit Celery publication. RabbitMQ publisher confirms and bounded publish retries surface an initial publication failure. Independently, the minute dispatcher republishes due database rows, so a committed outbox row is not lost when a broker publication is missed.
 

@@ -7,8 +7,9 @@ from unittest.mock import patch
 import pytest
 from django.test import override_settings
 
-from plane.mailer.exceptions import MailConfigurationError
+from plane.mailer.exceptions import MailConfigurationError, MailRetryableError
 from plane.mailer.transports.smtp import SMTPTransport, _smtp_client
+from plane.utils.ip_address import HostnameResolutionError
 
 
 @override_settings(SMTP_ALLOWED_PORTS={25, 465, 587}, SMTP_ALLOWED_HOSTS=[], SMTP_ALLOWED_IPS=[])
@@ -19,6 +20,16 @@ def test_smtp_destination_policy_rejects_private_resolution():
     ):
         with pytest.raises(MailConfigurationError, match="destination"):
             _smtp_client("smtp.internal", 587, timeout=5, ssl_enabled=False)
+
+
+@override_settings(SMTP_ALLOWED_PORTS={25, 465, 587}, SMTP_ALLOWED_HOSTS=[], SMTP_ALLOWED_IPS=[])
+def test_smtp_name_without_an_address_can_be_tried_again():
+    with patch(
+        "plane.mailer.transports.smtp.resolve_and_validate",
+        side_effect=HostnameResolutionError("Hostname could not be resolved"),
+    ):
+        with pytest.raises(MailRetryableError, match="resolved"):
+            _smtp_client("smtp.example.com", 587, timeout=5, ssl_enabled=False)
 
 
 @override_settings(SMTP_ALLOWED_PORTS={25, 465, 587}, SMTP_ALLOWED_HOSTS=[], SMTP_ALLOWED_IPS=[])

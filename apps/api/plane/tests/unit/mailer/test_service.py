@@ -10,7 +10,7 @@ from django.test import override_settings
 
 from plane.db.models import EmailOutbox, UserOpenPGPKey
 from plane.mailer.enums import DeliveryMode, OpenPGPKeyStatus, OutboxStatus
-from plane.mailer.exceptions import MailAcceptanceUnknownError, MailPolicyError, MailRetryableError
+from plane.mailer.exceptions import MailAcceptanceUnknownError, MailPermanentError, MailPolicyError
 from plane.mailer.service import enqueue_rendered_email, render_outbox_message
 from plane.mailer.transports import TransportReceipt
 from plane.tests.factories import UserFactory
@@ -63,7 +63,7 @@ def test_clear_account_mail_creates_a_receipted_outbox_row():
 @pytest.mark.parametrize(
     ("transport_error", "expected_status"),
     [
-        (MailRetryableError("endpoint unavailable"), OutboxStatus.FAILED_PERMANENT),
+        (MailPermanentError("message rejected"), OutboxStatus.FAILED_PERMANENT),
         (MailAcceptanceUnknownError("response lost"), OutboxStatus.ACCEPTANCE_UNKNOWN),
     ],
 )
