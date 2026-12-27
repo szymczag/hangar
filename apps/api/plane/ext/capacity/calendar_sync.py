@@ -295,9 +295,11 @@ def _mark_absent(row, now):
     row.available_at = now
     # Deliberately not reset to PENDING when there is nothing to withdraw: a row
     # that never reached Google has no event to remove, so it is already done.
+    # An attempt counts as reaching it: the worker may have died before it could
+    # record the event that Google created.
     row.state = (
         WorkshopSessionCalendarEvent.State.SYNCED
-        if not row.google_event_id or row.synced_revision == 0
+        if not row.google_event_id or (row.synced_revision == 0 and row.last_attempt_at is None)
         else WorkshopSessionCalendarEvent.State.PENDING
     )
     if row.state == WorkshopSessionCalendarEvent.State.SYNCED:
@@ -365,12 +367,32 @@ def claim_rows(now, *, limit=None, lease_seconds=None):
             .order_by("available_at", "id")[:limit]
         )
         for row in rows:
-            row.lease_token = uuid4()
+            # Kept when the lease ran out: the message that carries this token may
+            # still wait in the queue, and must find that the row is its own.
+            row.lease_token = row.lease_token or uuid4()
             row.lease_expires_at = expires_at
             claimed.append((row.id, row.lease_token))
         if rows:
             WorkshopSessionCalendarEvent.objects.bulk_update(rows, ["lease_token", "lease_expires_at", "updated_at"])
     return claimed
+
+
+def start_row(row_id, lease_token=None):
+    """Take over the row for one write and return the new token, or None.
+
+    Changing the token makes every other message for the row a no-op: those the
+    dispatcher sent again while the first one waited, and one read by a second
+    process at the same time. A caller without a token gets a row nobody holds.
+    """
+    now = timezone.now()
+    rows = WorkshopSessionCalendarEvent.objects.filter(id=row_id).exclude(synced_revision=F("revision"))
+    if lease_token:
+        rows = rows.filter(lease_token=lease_token)
+    else:
+        rows = rows.filter(Q(lease_expires_at__isnull=True) | Q(lease_expires_at__lt=now))
+    token = uuid4()
+    expires_at = now + timedelta(seconds=settings.GOOGLE_CALENDAR_WRITE_LEASE_SECONDS)
+    return token if rows.update(lease_token=token, lease_expires_at=expires_at) else None
 
 
 def release_row(row_id, lease_token):
@@ -394,12 +416,11 @@ def sync_row(client, row, *, now=None):
     would multiply exactly the requests that caused a rate limit.
     """
     now = now or timezone.now()
-    row.last_attempt_at = now
 
     credential = row.credential
     if credential is None:
         row.state = WorkshopSessionCalendarEvent.State.BLOCKED_NO_WRITER
-        row.save(update_fields=["state", "last_attempt_at", "updated_at"])
+        row.save(update_fields=["state", "updated_at"])
         return {"result": "blocked_no_writer"}
 
     # The identity gate. A rule whose writing account changed between planning
@@ -409,13 +430,13 @@ def sync_row(client, row, *, now=None):
     if row.credential_subject and credential.google_subject != row.credential_subject:
         row.state = WorkshopSessionCalendarEvent.State.BLOCKED
         row.last_error_code = "writer_changed"
-        row.save(update_fields=["state", "last_error_code", "last_attempt_at", "updated_at"])
+        row.save(update_fields=["state", "last_error_code", "updated_at"])
         return {"result": "blocked"}
 
     if row.rule is None:
         row.state = WorkshopSessionCalendarEvent.State.BLOCKED
         row.last_error_code = "rule_removed"
-        row.save(update_fields=["state", "last_error_code", "last_attempt_at", "updated_at"])
+        row.save(update_fields=["state", "last_error_code", "updated_at"])
         return {"result": "blocked"}
 
     calendar_id = decrypt_value(row.rule.encrypted_calendar_id, row.rule.encryption_key_id)
@@ -423,6 +444,7 @@ def sync_row(client, row, *, now=None):
 
     try:
         if row.intent == WorkshopSessionCalendarEvent.Intent.ABSENT:
+            row.last_attempt_at = now
             client.delete_event(credential, calendar_id, row.google_event_id)
         else:
             attendee = attendee_for(trainer_credential(row.trainer))
@@ -432,7 +454,7 @@ def sync_row(client, row, *, now=None):
                 # rather than failed: retrying cannot fix it, connecting can.
                 row.state = WorkshopSessionCalendarEvent.State.BLOCKED
                 row.last_error_code = "trainer_not_connected"
-                row.save(update_fields=["state", "last_error_code", "last_attempt_at", "updated_at"])
+                row.save(update_fields=["state", "last_error_code", "updated_at"])
                 return {"result": "blocked"}
             payload = event_payload(
                 event_id=row.google_event_id,
@@ -444,6 +466,10 @@ def sync_row(client, row, *, now=None):
                 session_id=row.source_session_id,
                 workspace_id=row.workspace_id,
             )
+            # Saved before the call, and not for a row that is blocked above:
+            # `_mark_absent` reads it as "Google may hold this event".
+            row.last_attempt_at = now
+            row.save(update_fields=["last_attempt_at", "updated_at"])
             try:
                 created = client.insert_event(credential, calendar_id, payload)
             except GoogleCalendarError as exc:
@@ -461,16 +487,20 @@ def sync_row(client, row, *, now=None):
             row.last_error_code = code
             row.save(update_fields=["state", "last_error_code", "last_attempt_at", "updated_at"])
             return {"result": "blocked_no_writer", "error": code}
-        row.attempts += 1
-        row.last_error_code = code
-        row.available_at = backoff_until(now, row.attempts)
-        row.state = (
-            WorkshopSessionCalendarEvent.State.FAILED
-            if row.attempts >= 12
-            else WorkshopSessionCalendarEvent.State.PENDING
-        )
-        row.save(
-            update_fields=["attempts", "last_error_code", "available_at", "state", "last_attempt_at", "updated_at"]
+        attempts = row.attempts + 1
+        # Not after an edit made during the call: it starts over, without this
+        # failure's backoff.
+        WorkshopSessionCalendarEvent.objects.filter(pk=row.pk, revision=target_revision).update(
+            attempts=attempts,
+            last_error_code=code,
+            available_at=backoff_until(now, attempts),
+            state=(
+                WorkshopSessionCalendarEvent.State.FAILED
+                if attempts >= 12
+                else WorkshopSessionCalendarEvent.State.PENDING
+            ),
+            last_attempt_at=now,
+            updated_at=timezone.now(),
         )
         return {"result": "error", "error": code}
 
@@ -479,7 +509,19 @@ def sync_row(client, row, *, now=None):
     row.state = WorkshopSessionCalendarEvent.State.SYNCED
     row.attempts = 0
     row.last_error_code = ""
-    row.save()
+    # Not the whole row: an edit made while Google answered must stay owed.
+    row.save(
+        update_fields=[
+            "google_ical_uid",
+            "synced_revision",
+            "synced_at",
+            "state",
+            "attempts",
+            "last_error_code",
+            "last_attempt_at",
+            "updated_at",
+        ]
+    )
     return {"result": "synced"}
 
 

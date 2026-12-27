@@ -54,6 +54,11 @@ class WorkerConcurrencyTests(unittest.TestCase):
             ("email", 1, "1"),
             ("email", 2, "2"),
             ("email", 16, "2"),
+            ("external", 1, "2"),
+            ("external", 2, "2"),
+            ("external", 4, "2"),
+            ("external", 5, "3"),
+            ("external", 16, "4"),
             ("imports", 1, "2"),
             ("imports", 16, "2"),
         ):
@@ -64,6 +69,7 @@ class WorkerConcurrencyTests(unittest.TestCase):
         for queue, name in (
             ("default", "CELERY_WORKER_CONCURRENCY"),
             ("email", "EMAIL_WORKER_CONCURRENCY"),
+            ("external", "EXTERNAL_WORKER_CONCURRENCY"),
             ("imports", "TODOIST_IMPORT_WORKER_CONCURRENCY"),
         ):
             with self.subTest(queue=queue):
@@ -80,10 +86,26 @@ class WorkerConcurrencyTests(unittest.TestCase):
         """Celery's command line reads CELERY_WORKER_CONCURRENCY too, for every worker without the option."""
         others = {"CELERY_WORKER_CONCURRENCY": "9", "TODOIST_IMPORT_WORKER_CONCURRENCY": "7"}
         self.assertEqual(self.concurrency(HANGAR_WORKER_QUEUE="email", **others), "2")
+        self.assertEqual(self.concurrency(HANGAR_WORKER_QUEUE="external", **others), "4")
         self.assertEqual(self.concurrency(EMAIL_WORKER_CONCURRENCY="9"), "4")
 
+    def test_each_worker_reads_only_its_own_queue(self):
+        for queue, expected in (
+            ("default", "celery"),
+            ("email", "email"),
+            ("external", "external,bulk"),
+            ("imports", "imports"),
+        ):
+            with self.subTest(queue=queue):
+                arguments = self.start(HANGAR_WORKER_QUEUE=queue).stdout.splitlines()[-1].split()
+                self.assertEqual(arguments[arguments.index("-Q") + 1], expected)
+
     def test_anything_but_a_whole_number_up_to_64_stops_the_start(self):
-        for queue, name in (("default", "CELERY_WORKER_CONCURRENCY"), ("email", "EMAIL_WORKER_CONCURRENCY")):
+        for queue, name in (
+            ("default", "CELERY_WORKER_CONCURRENCY"),
+            ("email", "EMAIL_WORKER_CONCURRENCY"),
+            ("external", "EXTERNAL_WORKER_CONCURRENCY"),
+        ):
             for value in ("0", "-1", "2.5", "four", "4 ", "4,2", "65", "1000000", "9" * 30):
                 with self.subTest(name=name, value=value):
                     result = self.start(HANGAR_WORKER_QUEUE=queue, **{name: value})

@@ -615,11 +615,18 @@ database needs the same settings; see
 
 ## Background worker processes
 
-In charts after `0.9.15`, `worker.concurrency` and `mail.worker.concurrency` set
-the processes of each `worker` and `mail-worker` Pod. The default, `null`, means
-one per CPU core of the node, up to 4 and 2; charts up to `0.9.15` always started
-one per core. Mail such as sign-in codes and password resets runs in `worker`, so
-the second value does not speed it up. They render as `CELERY_WORKER_CONCURRENCY` and
+In charts after `0.9.15`, webhooks, exports, project copies and other slow tasks run
+in a Deployment of their own, `external-worker`, so that activity, notifications and
+sign-in codes do not wait for them. Only a task that has waited there for six hours
+moves to `worker` and can delay it. `externalWorker.enabled` (default `true`) renders
+the Deployment and `EXTERNAL_QUEUE_ENABLED`, which fills its queues; `false` leaves
+these tasks to `worker`.
+
+`worker.concurrency`, `externalWorker.concurrency` and `mail.worker.concurrency` set
+the processes of each Pod. The default, `null`, means one per CPU core of the node,
+up to 4 and 2, for `worker` and `mail-worker`, and one per two cores, from 2 to 4, for
+`external-worker`; charts up to `0.9.15` always started one per core. The values
+render as `CELERY_WORKER_CONCURRENCY`, `EXTERNAL_WORKER_CONCURRENCY` and
 `EMAIL_WORKER_CONCURRENCY` in the Deployment that reads them. See
 [Background worker processes](../../docs/kubernetes/README.md#background-worker-processes).
 

@@ -37,7 +37,7 @@ configurations.
 | `networkPolicy`                           | Ingress-controller/DNS selectors and private egress exceptions                                          |
 | `podDefaults`                             | Scheduling and termination defaults shared by application Pods                                          |
 | `web`, `admin`, `space`, `live`, `api`    | Images, replicas, resources, and PDBs for application services                                          |
-| `worker`, `beatWorker`                    | Worker replicas, resources, and PDBs                                                                    |
+| `worker`, `externalWorker`, `beatWorker`  | Worker replicas, resources, and PDBs                                                                    |
 | `migrator`                                | Migration timeouts, retries, retention, and resources                                                   |
 | `evaluation-*`, `evaluationObjectStorage` | Bundled dependency settings for evaluation only                                                         |
 
@@ -243,15 +243,15 @@ under `podDefaults` below.
 
 The chart stores only Secret names and key names in the Helm release.
 
-| Value                           | Default resource        | Default key                                           |
-| ------------------------------- | ----------------------- | ----------------------------------------------------- |
-| `existingSecrets.application`   | `hangar-application`    | `SECRET_KEY`, `CALENDAR_TOKEN_ENCRYPTION_KEYS`        |
-| `existingSecrets.live`          | `hangar-live`           | `LIVE_SERVER_SECRET_KEY` (Live and general worker)    |
-| `existingSecrets.database`      | `hangar-database`       | `DATABASE_URL`                                        |
-| `existingSecrets.cache`         | `hangar-cache`          | `REDIS_URL`                                           |
-| `existingSecrets.queue`         | `hangar-queue`          | `AMQP_URL`                                            |
-| `existingSecrets.objectStorage` | `hangar-object-storage` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`          |
-| `existingSecrets.mail`          | `hangar-mail`           | Optional dedicated SES and SQS static credential keys |
+| Value                           | Default resource        | Default key                                                  |
+| ------------------------------- | ----------------------- | ------------------------------------------------------------ |
+| `existingSecrets.application`   | `hangar-application`    | `SECRET_KEY`, `CALENDAR_TOKEN_ENCRYPTION_KEYS`               |
+| `existingSecrets.live`          | `hangar-live`           | `LIVE_SERVER_SECRET_KEY` (Live, general and external worker) |
+| `existingSecrets.database`      | `hangar-database`       | `DATABASE_URL`                                               |
+| `existingSecrets.cache`         | `hangar-cache`          | `REDIS_URL`                                                  |
+| `existingSecrets.queue`         | `hangar-queue`          | `AMQP_URL`                                                   |
+| `existingSecrets.objectStorage` | `hangar-object-storage` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`                 |
+| `existingSecrets.mail`          | `hangar-mail`           | Optional dedicated SES and SQS static credential keys        |
 
 Evaluation adds dependency keys to the same resources:
 
@@ -606,6 +606,7 @@ required for `0.1.0`.
 | Web, admin, space, Live | One or more               | Defaults to two; PDB enabled by default                                       |
 | API                     | Exactly one               | Startup side effects must be removed before horizontal scaling is supported   |
 | Task worker             | One or more               | Scale only after queue and database capacity review                           |
+| External worker         | One or more when enabled  | Webhooks, exports and other slow tasks; queues `external` and `bulk`          |
 | Todoist import worker   | One or more when enabled  | Dedicated `imports` queue; concurrency and prefetch are independently bounded |
 | Beat worker             | Exactly one               | No scheduler leader election                                                  |
 | Migrator                | One Job per Helm revision | Bounded by deadline and retry values                                          |
@@ -623,12 +624,17 @@ connections each of them keeps open. Their product, doubled during an upgrade,
 must fit the database; `0` turns the pool off. See
 [API database connections](README.md#api-database-connections).
 
-`worker.concurrency` and `mail.worker.concurrency` set the processes of each
-`worker` and `mail-worker` Pod in charts after `0.9.15`, from 1 to 64. `null`, the
-default, means one per CPU core of the node, up to 4 and 2. Each busy process
-holds one database connection. Mail such as sign-in codes and password resets runs
-in `worker` and waits there behind slow webhook receivers, so
-`mail.worker.concurrency` does not help it. See
+`worker.concurrency`, `externalWorker.concurrency` and `mail.worker.concurrency` set
+the processes of each `worker`, `external-worker` and `mail-worker` Pod in charts
+after `0.9.15`, from 1 to 64. `null`, the default, means one per CPU core of the
+node, up to 4, for `worker`; one per two cores, from 2 to 4, for `external-worker`; and
+one per core, up to 2, for `mail-worker`. Each busy process holds one database
+connection. Mail such as sign-in codes and password resets runs in `worker`, so
+`mail.worker.concurrency` does not speed it up.
+
+`externalWorker.enabled` (default `true`) runs webhooks, exports, project copies and
+other slow tasks in `external-worker`, so that they do not delay the
+rest, unless they have waited there for six hours. See
 [Background worker processes](README.md#background-worker-processes).
 
 ## Scheduling

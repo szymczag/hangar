@@ -266,6 +266,11 @@ def webhook_send_task(
     """
     try:
         webhook = Webhook.objects.get(id=webhook_id, workspace__slug=slug)
+        # Fork (FORK.md row 321): turned off while this delivery was queued. Without
+        # this, each delivery left for a dead receiver runs into the timeout again.
+        if not webhook.is_active:
+            logger.info(f"Webhook {webhook.id} is not active, delivery skipped")
+            return
 
         headers = {
             "Content-Type": "application/json",

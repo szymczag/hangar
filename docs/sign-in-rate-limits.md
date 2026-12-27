@@ -180,7 +180,8 @@ The safe sequence is to stop the old workers, then upgrade: messages wait in the
 broker, and the new workers consume them once they start. Background work is
 delayed for the length of the upgrade, not lost.
 
-- Docker Compose: `docker compose stop worker mail-worker import-worker` (the
+- Docker Compose:
+  `docker compose stop worker external-worker mail-worker import-worker` (the
   ones that run), then pull and `docker compose up -d` as usual. The migrator
   runs first and the workers start on the new image.
 - The all-in-one image runs the API and the workers in one container, so

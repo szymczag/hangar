@@ -30,6 +30,7 @@ data:
   AWS_S3_PUBLIC_ENDPOINT_URL: {{ $objectStoragePublicEndpoint | quote }}
   AWS_S3_BUCKET_NAME: {{ .Values.externalServices.objectStorage.bucket | quote }}
   IMPORT_S3_BUCKET_NAME: {{ .Values.externalServices.objectStorage.importBucket | quote }}
+  EXTERNAL_QUEUE_ENABLED: {{ ternary "1" "0" (default false (.Values.externalWorker).enabled) | quote }}
   TODOIST_IMPORTS_ENABLED: {{ ternary "1" "0" .Values.todoistImports.enabled | quote }}
   ENABLE_GOOGLE_CALENDAR_CAPACITY: {{ ternary "1" "0" .Values.googleCalendarCapacity.enabled | quote }}
   CALENDAR_CAPACITY_USER_RATE: {{ .Values.googleCalendarCapacity.limits.userRate | quote }}
