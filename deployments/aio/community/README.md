@@ -47,7 +47,14 @@ You must provide these environment variables:
   (`?options=-c%20jit%3Doff`) behind PgBouncer, which then refuses every
   connection
 - `REDIS_URL`: Redis connection string
-- `AMQP_URL`: RabbitMQ connection string
+- `AMQP_URL`: RabbitMQ connection string. Its user must be allowed to configure, write
+  and read the queues and exchanges `celery`, `email` and `imports`, from Hangar
+  0.9.16-rc.1 also `external` and `bulk`, and to write to the default exchange (`amq.default`). Full rights (`.*`) on a
+  virtual host of Hangar's own are the simplest choice, because Celery also uses control
+  queues of its own. Check with
+  `rabbitmqctl list_permissions -p <virtual host>`: the three patterns (configure, write,
+  read) must match these names. Without the rights to `external` and `bulk`, RabbitMQ
+  answers `ACCESS_REFUSED`, and webhooks and exports do not run
 
 #### Storage Configuration
 

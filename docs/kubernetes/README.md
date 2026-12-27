@@ -6,9 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.15`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
+The current release is `0.9.16-rc.1`. It is a release candidate for
+`0.9.16`; the current stable Hangar release for Docker Compose, Docker Swarm
+and the all-in-one image remains `0.9.15`. Helm installs a release candidate
+only when you name its version. On Kubernetes, both are qualified for
+evaluation on AMD64 clusters only and are not yet a supported production
 release.
 
 > [!IMPORTANT]
@@ -65,7 +67,7 @@ outside that range.
 
 ## Compatibility
 
-The `0.9.15` qualification boundary is:
+The `0.9.16-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -469,7 +471,7 @@ connections are opened as requests need them. While some of them stay unused, a
 worker closes one a minute, down to one.
 
 - **Evaluation profile.** The bundled PostgreSQL accepts 100 connections, 3 of
-  them reserved for administrators. In charts after `0.9.15` the workers and the
+  them reserved for administrators. From chart `0.9.16-rc.1` the workers and the
   scheduler open up to 13 with the defaults: 4 for `worker`, 4 for
   `external-worker`, 2 for `mail-worker` and 2 for `import-worker` where these
   are enabled, and 1 for the scheduler. During an upgrade the old and the new
@@ -522,7 +524,7 @@ longer.
 ## Background worker processes
 
 A worker Pod runs as many background tasks at the same time as it has processes.
-Charts after `0.9.15` limit them:
+From chart `0.9.16-rc.1`, these values limit them:
 
 ```yaml
 worker:
@@ -574,7 +576,8 @@ idle and up to one database connection while it runs a task.
 - **If no Pod reads the queue**, for example after `kubectl scale --replicas 0`,
   webhooks and exports wait. Every five minutes the log of `worker` then says how
   many wait and that no worker reads their queue. After six hours RabbitMQ
-  moves each waiting task to `worker`, so none is lost. With
+  moves each waiting task to `worker`. None is lost as long as RabbitMQ keeps its
+  data, which the evaluation profile's does in its volume. With
   `externalWorker.enabled: false` from the start the queues do not exist, and this
   check then leaves two harmless `not_found` lines in the RabbitMQ log every five
   minutes.
@@ -594,7 +597,8 @@ which know no `externalWorker`: the release then runs without the new worker, an
 Going back to a chart up to `0.9.15` needs no step for the queue: `worker` gets
 what was still waiting for `external-worker` six hours after it was queued. To
 have it done before, scale `api` and `beat-worker` to 0 and wait until the
-queues `external` and `bulk` are empty. Such a chart refuses
+queues `celery`, `external` and `bulk` are empty; tasks in `celery` can still add
+webhooks to `external`. Such a chart refuses
 `mail.worker.concurrency` and ignores `worker.concurrency` and `externalWorker`,
 so remove the first from your values file.
 
@@ -690,6 +694,16 @@ queue need not be drained before a rollback to `0.9.14`. While workers of `0.9.1
 still run, they handle mentions the old way, and an invitation to a project can
 get a link that does not work; create project invitations after the upgrade.
 
+`0.9.16-rc.1` adds no background task and changes no task's arguments, but it
+sends the slow ones to two new queues, `external` and `bulk`, which only
+`external-worker` reads. The API and the workers can be replaced in any order, so
+the workers need not be stopped for an upgrade from `0.9.15`: the new `worker`
+still does the slow tasks that the old API queued, and tasks in the new queues wait
+until `external-worker` runs. A rollback to `0.9.15` needs no queue drain: its
+`worker` understands these tasks and gets those that still wait six hours after
+they were queued. See [Background worker processes](#background-worker-processes)
+for doing them earlier.
+
 ## Live shutdown
 
 On SIGTERM, Live stops accepting connections. It closes every collaboration
@@ -719,12 +733,12 @@ after about 3 s. No values change is needed: the chart sets
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                           |
-| ------------------ | --------------------------------------- |
-| Product version    | `v0.9.15`                               |
-| Helm chart version | `0.9.15`                                |
-| Git tag            | `hangar-v0.9.15`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.15` |
+| Identifier         | Current value                                |
+| ------------------ | -------------------------------------------- |
+| Product version    | `v0.9.16-rc.1`                               |
+| Helm chart version | `0.9.16-rc.1`                                |
+| Git tag            | `hangar-v0.9.16-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.16-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -786,16 +800,27 @@ The `0.9.14` release candidate, `0.9.14-rc.1`, is superseded by `0.9.14` and
 is not a rollback target.
 The `0.9.15` release candidate, `0.9.15-rc.1`, is superseded by `0.9.15` and
 is not a rollback target.
-`0.9.14` is the previous stable release and the supported rollback target for
+`0.9.15` is the current stable release and the supported rollback target for
 this one; rolling back to it needs no schema change, no worker stop and no queue
+drain. Run `helm upgrade` with `--version 0.9.15`. Its chart refuses
+`mail.worker.concurrency`, so remove it from your values file first and do not use
+`--reuse-values`, which carries it over; it ignores `worker.concurrency` and
+`externalWorker`. The images and the version change, the `external-worker`
+Deployment is removed, and the API ConfigMap loses `EXTERNAL_QUEUE_ENABLED`.
+Webhooks, exports and other slow tasks that still wait run six hours after they
+were queued; see [Background worker processes](#background-worker-processes). A
+rollback changes no data in the database; it brings back one worker process per CPU
+core, and slow webhooks and exports that delay history, notifications and sign-in
+codes.
+Rolling back further, to `0.9.14`, needs no schema change, no worker stop and no queue
 drain, because `0.9.15` adds no migration and adds and changes no
 background task. Run `helm upgrade` with `--version 0.9.14`. Its chart refuses
 `application.anonRateLimit` and `application.instanceRateLimit`, so remove them
 from your values file first and do not use `--reuse-values`, which carries them
 over. The images and the version change, and the API ConfigMap loses
 `ANON_RATE_LIMIT` and `INSTANCE_RATE_LIMIT`. An all-in-one installation that
-follows the `stable` tag has to name `v0.9.14` to roll back, because `stable` now
-points to `0.9.15`. A rollback changes no data; it brings back the lost mentions,
+follows the `stable` tag has to name `v0.9.14` to roll back that far, because `stable`
+points to `0.9.15`. That rollback changes no data; it brings back the lost mentions,
 the repeated work items in filtered lists, the limit of 30 page loads a minute and
 the earlier rules for project invitations, and links in project invitation emails
 stop working.
@@ -1177,7 +1202,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.15` notes](../releases/hangar-v0.9.15.md) — review
+- [Release `v0.9.16-rc.1` notes](../releases/hangar-v0.9.16-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -1209,14 +1234,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.15-rc.1`, tag `hangar-v0.9.15-rc.1`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.15-rc.1`, the release candidate for
-`0.9.15`, which `0.9.15` supersedes and which is not a rollback target. The
-previous stable release and the rollback target is `0.9.14`, tag
-`hangar-v0.9.14`, and chart `ghcr.io/szymczag/charts/hangar:0.9.14`. The stable
-release before it is `0.9.13`, tag `hangar-v0.9.13`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.13`. The `0.9.14` release candidate,
-`0.9.14-rc.1`, is superseded by `0.9.14` and is not a rollback target. Anybody
+The previous release is `0.9.15`, tag `hangar-v0.9.15`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.15`, which is also the current stable
+release and the rollback target. The stable release before it is `0.9.14`, tag
+`hangar-v0.9.14`, and chart `ghcr.io/szymczag/charts/hangar:0.9.14`. The
+`0.9.15` release candidate, `0.9.15-rc.1`, is superseded by `0.9.15` and is
+not a rollback target. Anybody
 still on rc.62 with calendar capacity enabled should leave it immediately:
 every Google request fails on that release.
 
@@ -1414,6 +1437,36 @@ by it; do not install it, and upgrade an installation on it to `0.9.15` with
 values, runs no migration and needs no worker stop; only the images and the
 version change. `0.9.15` is built from the `0.9.15-rc.1` source plus the
 release notes and the in-app release notes.
+
+Release 0.9.16-rc.1 adds no migration and no background task compared with
+0.9.15, and its Secrets are those of 0.9.15. It adds one Deployment,
+`external-worker`, which requests 100m CPU and 512Mi of memory and runs webhooks,
+exports, project copies and other slow tasks, so that history, notifications and
+sign-in codes do not wait for them. The new values are the section `externalWorker`,
+with `enabled` (default `true`), and `worker.concurrency` and
+`mail.worker.concurrency`; `worker` and `mail-worker` no longer start one process per
+CPU core. The chart's NetworkPolicy covers the new Pods, and
+`externalWorker.pdb.enabled` adds a PodDisruptionBudget. Before the upgrade:
+
+- add `external-worker` to network, egress or firewall rules of your own that name
+  `app.kubernetes.io/component: worker`;
+- on the evaluation profile, set `api.databasePoolSize` to `10`, as the example values
+  now do, so that the API and all workers fit the bundled PostgreSQL;
+- with a RabbitMQ of your own, check that its user may configure, write and read the
+  queues and exchanges `external` and `bulk`, and write to the default exchange
+  (`amq.default`), as [the production guide](production-install.md#2-provision-external-services)
+  describes.
+
+Upgrade from 0.9.15 with `helm upgrade` and `--version 0.9.16-rc.1` without stopping
+the workers; Helm does not select a release candidate otherwise. `--reuse-values`
+leaves the new worker out, `--reset-then-reuse-values` includes it. See
+[Background worker processes](#background-worker-processes). Every image digest
+changes because every release rebuilds all its images; of the application code, only
+`api` changes. The [release notes](../releases/hangar-v0.9.16-rc.1.md) list every
+change. From a release older than 0.9.15, including 0.9.15-rc.1, read the 0.9.15
+paragraph below first. Rolling back to 0.9.15 needs no schema change and no queue
+drain, but `mail.worker.concurrency` has to be removed first;
+[Release identity](#release-identity) describes it.
 
 Release 0.9.15 adds no migration and no background task compared with
 0.9.14, and its Secrets are those of 0.9.14. Two values are new:

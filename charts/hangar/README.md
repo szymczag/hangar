@@ -7,8 +7,10 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.9.15` (`appVersion: v0.9.15`). The release
-candidate `0.9.15-rc.1` is superseded by it, and so are the
+The latest stable chart is `0.9.15` (`appVersion: v0.9.15`). Release
+candidate `0.9.16-rc.1` is also published; Helm installs it only when you name
+its version. The release candidate `0.9.15-rc.1` is superseded by `0.9.15`,
+and so are the
 release candidates `0.9.14-rc.1`, `0.9.13-rc.1`, `0.9.12-rc.1`, `0.9.11-rc.1`, `0.9.10-rc.1`, `0.9.9-rc.1`, `0.9.8-rc.1`, `0.9.7-rc.1`, `0.9.6-rc.1`, `0.9.6-rc.2`, `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
 `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
 `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
@@ -56,7 +58,23 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.15`. Compared with `0.9.14`, it adds no migration and no background task,
+Use `0.9.15`, or name `0.9.16-rc.1` to test the release candidate. The candidate
+adds no migration and no background task, and its Secrets are those of `0.9.15`. It
+adds the Deployment `external-worker` for webhooks, exports and other slow tasks, with
+the values `externalWorker.*`, and limits the worker processes with
+`worker.concurrency` and `mail.worker.concurrency`; see
+[Background worker processes](#background-worker-processes). Upgrade from `0.9.15`
+with `helm upgrade` and `--version 0.9.16-rc.1` without stopping the workers. Do not
+use `--reuse-values`, which leaves the new worker out, and add `external-worker` to
+network rules of your own that name `worker`. The
+[release notes](../../docs/releases/hangar-v0.9.16-rc.1.md) list every change.
+Rolling back from `0.9.16-rc.1` to `0.9.15` needs no schema change and no queue
+drain: run `helm upgrade` with `--version 0.9.15`. That chart refuses
+`mail.worker.concurrency`, so remove it from your values file first and do not use
+`--reuse-values`, which carries it over. Slow tasks that still wait then run six hours
+after they were queued.
+
+`0.9.15` compared with `0.9.14` adds no migration and no background task,
 and its Secrets are those of `0.9.14`. Two values are new:
 `application.anonRateLimit` (default `30/minute`) and
 `application.instanceRateLimit` (default `300/minute`), which the API ConfigMap
@@ -66,7 +84,7 @@ address](#limits-per-client-address). Upgrade from `0.9.14` or `0.9.15-rc.1` wit
 changing the values. Compared with `0.9.15-rc.1`, only the release notes and the
 in-app release notes change. The [release
 notes](../../docs/releases/hangar-v0.9.15.md) list every change. `0.9.14` is the
-previous stable release and the supported rollback target; rolling back from
+stable release before it and a supported rollback target; rolling back from
 `0.9.15` to it needs no schema change and no queue drain: run `helm upgrade` with
 `--version 0.9.14`. That chart refuses the two new values, so remove them from
 your values file first and do not use `--reuse-values`, which carries them over.
@@ -615,7 +633,7 @@ database needs the same settings; see
 
 ## Background worker processes
 
-In charts after `0.9.15`, webhooks, exports, project copies and other slow tasks run
+From chart `0.9.16-rc.1`, webhooks, exports, project copies and other slow tasks run
 in a Deployment of their own, `external-worker`, so that activity, notifications and
 sign-in codes do not wait for them. Only a task that has waited there for six hours
 moves to `worker` and can delay it. `externalWorker.enabled` (default `true`) renders

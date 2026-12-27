@@ -63,6 +63,15 @@ queues. Verify compatibility with your RabbitMQ release. RabbitMQ 4.x may requir
 the `transient_nonexcl_queues` deprecated feature to be permitted until the
 application stack no longer declares those queues.
 
+The RabbitMQ user needs the rights to configure, write and read the queues and
+exchanges `celery`, `email` and `imports`, from chart `0.9.16-rc.1` also `external` and
+`bulk`, and to write to the default exchange (`amq.default`). Celery also uses its own
+control queues, so full rights (`.*`) on a virtual host of Hangar's own are the simplest
+choice. To check, run `rabbitmqctl list_permissions -p <virtual host>`: the three
+patterns, for configure, write and read, must match these names. Without the rights to
+`external` and `bulk`, RabbitMQ answers `ACCESS_REFUSED`, webhooks and exports are not
+queued, and `external-worker` cannot read them.
+
 Configure PostgreSQL to log failed statements without their text or row
 values: set `log_min_error_statement = panic` and `log_error_verbosity = terse`
 in the server configuration or the managed service's parameters. Either value

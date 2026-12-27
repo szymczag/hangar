@@ -11,13 +11,11 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.15",
+  version: "0.9.16-rc.1",
   highlights: [
-    "More mentions notify people.",
-    "Project invitations work from the email.",
-    "Work items that match several filter values are counted once.",
-    "Page loads have their own rate limit.",
-    "Edits of long descriptions put less load on the server.",
+    "Slow webhooks and exports have a worker of their own.",
+    "Waiting background tasks survive a restart on Compose.",
+    "Large hosts need less memory, small hosts more.",
   ],
   upstream: {
     version: "1.5.3",
