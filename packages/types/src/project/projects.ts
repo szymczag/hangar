@@ -8,7 +8,7 @@ import type { TLogoProps } from "../common";
 import type { TUserPermissions } from "../enums";
 import type { TStateGroups } from "../state";
 import type { IUser, IUserLite } from "../users";
-import type { IWorkspace } from "../workspace";
+import type { IWorkspace, IWorkspaceLite } from "../workspace";
 
 export enum EUserProjectRoles {
   ADMIN = 20,
@@ -173,6 +173,19 @@ export interface ISearchIssueResponse {
   state__name: string;
   workspace__slug: string;
   type_id: string;
+}
+
+/** A project invitation as its page reads it, with or without a session. */
+export interface IProjectInvitation {
+  id: string;
+  project: { id: string; name: string };
+  workspace: IWorkspaceLite;
+  role: TUserPermissions;
+  accepted: boolean;
+  responded_at: string | null;
+  expires_at: string;
+  /** Whether it was sent to the address of the signed-in account; null without a session. */
+  is_invitee: boolean | null;
 }
 
 export type TPartialProject = IPartialProject;

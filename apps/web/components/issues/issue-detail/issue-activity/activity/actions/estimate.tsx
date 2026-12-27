@@ -6,6 +6,8 @@
 
 import { observer } from "mobx-react";
 import { EstimateOutline } from "@makeplane/propel/icons";
+// plane imports
+import { convertMinutesToHoursMinutesString } from "@plane/utils";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // components
@@ -24,6 +26,10 @@ export const IssueEstimateActivity = observer(function IssueEstimateActivity(pro
 
   if (!activity) return <></>;
 
+  const value = activity.new_value || activity.old_value;
+  const label =
+    value && activity.field === "estimate_time" ? convertMinutesToHoursMinutesString(Number(value)).trim() : value;
+
   return (
     <IssueActivityBlockComponent
       icon={<EstimateOutline className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />}
@@ -31,8 +37,8 @@ export const IssueEstimateActivity = observer(function IssueEstimateActivity(pro
       ends={ends}
     >
       <>
-        {activity.new_value ? `set the estimate point to ` : `removed the estimate point`}
-        {activity.new_value ? activity.new_value : activity?.old_value}
+        {activity.new_value ? `set the estimate point to` : `removed the estimate point`}
+        {label && ` ${label}`}
         {showIssue && (activity.new_value ? ` to ` : ` from `)}
         {showIssue && <IssueLink activityId={activityId} />}.
       </>

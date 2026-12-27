@@ -24,28 +24,36 @@ ADMIN = 20
 MEMBER = 15
 
 
-def _workspace_role(request, view):
-    if request.user.is_anonymous:
-        return None
+def _role_in(user, slug):
     return (
-        WorkspaceMember.objects.filter(
-            member=request.user,
-            workspace__slug=view.workspace_slug,
-            is_active=True,
-        )
+        WorkspaceMember.objects.filter(member=user, workspace__slug=slug, is_active=True)
         .values_list("role", flat=True)
         .first()
     )
+
+
+def _workspace_role(request, view):
+    if request.user.is_anonymous:
+        return None
+    return _role_in(request.user, view.workspace_slug)
+
+
+def _role_can_invite(role):
+    return role == ADMIN or (role == MEMBER and members_can_invite())
+
+
+def can_invite_to_workspace(user, slug):
+    """Whether ``user`` may invite somebody new to the workspace: an admin, or a member where members may."""
+    if user is None or user.is_anonymous or not user.is_active:
+        return False
+    return _role_can_invite(_role_in(user, slug))
 
 
 class WorkspaceInvitePermission(BasePermission):
     message = "Only workspace admins can manage invitations on this instance."
 
     def has_permission(self, request, view):
-        role = _workspace_role(request, view)
-        if role == ADMIN:
-            return True
-        return role == MEMBER and members_can_invite()
+        return _role_can_invite(_workspace_role(request, view))
 
     def has_object_permission(self, request, view, obj):
         role = _workspace_role(request, view)

@@ -19,6 +19,8 @@ from plane.app.serializers import IssueActivitySerializer
 from plane.bgtasks.email_notification_task import send_email_notification
 from plane.bgtasks.issue_activities_task import NotificationActivitySerializer
 from plane.db.models import (
+    DeployBoard,
+    DraftIssue,
     EmailNotificationLog,
     Intake,
     IntakeIssue,
@@ -90,6 +92,14 @@ def member(project):
 
 
 @pytest.fixture
+def second_member(project):
+    user = User.objects.create(email="second@example.com", username="second", display_name="second")
+    WorkspaceMember.objects.create(workspace=project.workspace, member=user, role=15)
+    ProjectMember.objects.create(project=project, member=user, workspace=project.workspace, role=15)
+    return user
+
+
+@pytest.fixture
 def issue(project, member, create_user):
     """A work item with a long description that mentions a member, and that mention on record."""
     issue = Issue(
@@ -147,6 +157,15 @@ def names(messages):
 
 def mention_notifications(user):
     return Notification.objects.filter(receiver=user, sender="in_app:issue_activities:mentioned").count()
+
+
+def notified(user):
+    """The activity in the one notification and the one email log a mention gives."""
+    notification = Notification.objects.get(receiver=user)
+    email = EmailNotificationLog.objects.get(receiver=user)
+    assert notification.sender == "in_app:issue_activities:mentioned"
+    assert email.data["issue_activity"]["field"] == "mention"
+    return notification.data["issue_activity"], email.data["issue_activity"]
 
 
 def mentioned(issue):
@@ -286,22 +305,6 @@ class TestMentionWhileEditing:
         item.save(created_by_id=create_user.id)
         return item
 
-    @pytest.fixture
-    def second_member(self, project):
-        user = User.objects.create(email="second@example.com", username="second", display_name="second")
-        WorkspaceMember.objects.create(workspace=project.workspace, member=user, role=15)
-        ProjectMember.objects.create(project=project, member=user, workspace=project.workspace, role=15)
-        return user
-
-    @staticmethod
-    def notified(user):
-        """The activity in the one notification and the one email log a mention gives."""
-        notification = Notification.objects.get(receiver=user)
-        email = EmailNotificationLog.objects.get(receiver=user)
-        assert notification.sender == "in_app:issue_activities:mentioned"
-        assert email.data["issue_activity"]["field"] == "mention"
-        return notification.data["issue_activity"], email.data["issue_activity"]
-
     def test_the_second_edit_notifies_everyone_it_mentions(
         self, session_client, item, member, second_member, create_user, run_edit
     ):
@@ -312,7 +315,7 @@ class TestMentionWhileEditing:
         activity = IssueActivity.objects.get(issue=item)
         assert mentioned(item) == {member.id, second_member.id}
         for user in (member, second_member):
-            in_app, email = self.notified(user)
+            in_app, email = notified(user)
             assert in_app["field"] == "description"
             for data in (in_app, email):
                 assert (data["id"], data["verb"], data["actor"]) == (str(activity.id), "updated", str(create_user.id))
@@ -343,7 +346,7 @@ class TestMentionWhileEditing:
         run_edit(session_client.patch, app_url(item), {"description_html": f"<p>{mention(member)}</p>"})
 
         assert mentioned(item) == {member.id}
-        for data in self.notified(member):
+        for data in notified(member):
             assert data["id"] == str(IssueActivity.objects.get(issue=item).id)
             assert data["old_value"] == "<p>Start</p>"
             assert str(member.id) in data["new_value"]
@@ -353,7 +356,7 @@ class TestMentionWhileEditing:
         for text in ("hello", mention(member)):
             run_edit(session_client.patch, app_url(item), {"description_html": f"<p>{text}</p>"})
 
-        self.notified(member)
+        notified(member)
         assert IssueSubscriber.objects.filter(issue=item, subscriber=member).count() == 1
 
     @pytest.mark.parametrize("description_first", [True, False])
@@ -368,7 +371,7 @@ class TestMentionWhileEditing:
             data = dict(reversed(data.items()))
         run_edit(session_client.patch, app_url(item), data)
 
-        for activity in self.notified(member):
+        for activity in notified(member):
             assert activity["id"] == str(IssueActivity.objects.get(issue=item, field="description").id)
             assert str(member.id) in activity["new_value"]
             assert activity["old_value"].startswith("<p>Start")
@@ -382,19 +385,200 @@ class TestMentionWhileEditing:
             run_edit(session_client.patch, url, {"description_html": f"<p>{text}</p>"})
 
         assert mentioned(epic) == {member.id}
-        assert "two" in self.notified(member)[0]["new_value"]
+        assert "two" in notified(member)[0]["new_value"]
 
     def test_a_comment_mention_is_unchanged(self, session_client, item, member, run_edit):
         run_edit(session_client.patch, app_url(item), {"description_html": "<p>hello</p>"})
         text = f"<p>look {mention(member)}</p>"
         run_edit(session_client.post, f"{app_url(item)}comments/", {"comment_html": text})
 
-        in_app, email = self.notified(member)
+        in_app, email = notified(member)
         comment = IssueActivity.objects.get(issue=item, field="comment")
         assert in_app["field"] == "comment"
         for data in (in_app, email):
             assert (data["id"], data["new_value"]) == (str(comment.id), comment.new_value)
         assert mentioned(item) == set()
+
+
+class TestMentionInANewItem:
+    """Creating an item records no description activity; its mentions refer to the "created" one (#769)."""
+
+    @staticmethod
+    def items_url(project, api=False):
+        if api:
+            return f"/api/v1/workspaces/{project.workspace.slug}/projects/{project.id}/work-items/"
+        return f"/api/workspaces/{project.workspace.slug}/projects/{project.id}/issues/"
+
+    @staticmethod
+    def check(user, issue, author):
+        """The user has one notification and one email, and both show the description of the new item."""
+        activity = IssueActivity.objects.get(issue=issue, verb="created", field=None)
+        in_app, email = notified(user)
+        assert in_app["field"] == "description"
+        for data in (in_app, email):
+            assert (data["id"], data["verb"], data["actor"]) == (str(activity.id), "created", str(author.id))
+            assert data["new_value"] == issue.description_html
+            assert (data["old_value"], data["old_identifier"], data["new_identifier"]) == ("None", None, None)
+
+    @pytest.fixture
+    def intake(self, project):
+        Project.objects.filter(pk=project.pk).update(intake_view=True)
+        return Intake.objects.create(name="Intake", project=project, workspace=project.workspace)
+
+    @pytest.mark.parametrize("assigned", [[], ["second"], ["mentioned"], ["mentioned", "second"]])
+    def test_everyone_mentioned_is_notified_once(
+        self, session_client, project, member, second_member, create_user, run_edit, assigned
+    ):
+        assignees = User.objects.filter(username__in=assigned).values_list("id", flat=True)
+        data = {
+            "name": "New",
+            "priority": "high",
+            "description_html": f"<p>hi {mention(member)} {mention(create_user)}</p>",
+            "assignee_ids": [str(pk) for pk in assignees],
+        }
+        run_edit(session_client.post, self.items_url(project), data)
+
+        issue = Issue.objects.get(name="New")
+        self.check(member, issue, create_user)
+        assert mentioned(issue) == {member.id, create_user.id}
+        assert not Notification.objects.filter(receiver=create_user).exists()
+        assert not EmailNotificationLog.objects.filter(receiver=create_user).exists()
+        assert mention_notifications(second_member) == 0
+
+    def test_two_people_in_a_sub_item(self, session_client, issue, member, second_member, create_user, run_edit):
+        text = f"<p>{mention(member)} {mention(second_member)}</p>"
+        data = {"name": "Child", "parent_id": str(issue.id), "description_html": text}
+        run_edit(session_client.post, self.items_url(issue.project), data)
+
+        for user in (member, second_member):
+            self.check(user, Issue.objects.get(name="Child"), create_user)
+
+    def test_the_email_shows_the_description(self, session_client, project, member, create_user, run_edit):
+        data = {"name": "New", "description_html": f"<p>see this {mention(member)}</p>"}
+        run_edit(session_client.post, self.items_url(project), data)
+
+        log = EmailNotificationLog.objects.get(receiver=member)
+        with mock.patch("plane.bgtasks.email_notification_task.enqueue_rendered_email") as enqueue:
+            send_email_notification(
+                log.entity_identifier, {str(create_user.id): [log.data]}, str(member.id), [str(log.id)]
+            )
+        assert "see this @mentioned" in enqueue.call_args.kwargs["html_body"]
+
+    def test_without_the_email_preference_only_the_app_notifies(self, session_client, project, member, run_edit):
+        UserNotificationPreference.objects.filter(user=member).update(mention=False)
+        run_edit(
+            session_client.post,
+            self.items_url(project),
+            {"name": "New", "description_html": f"<p>{mention(member)}</p>"},
+        )
+
+        assert mention_notifications(member) == 1
+        assert not EmailNotificationLog.objects.filter(receiver=member).exists()
+
+    @pytest.mark.parametrize("who", ["guest", "outsider"])
+    def test_nobody_who_may_not_see_the_item_is_notified(
+        self, session_client, project, member, second_member, run_edit, who
+    ):
+        membership = ProjectMember.objects.filter(project=project, member=second_member)
+        if who == "guest":
+            membership.update(role=5)
+            Project.objects.filter(pk=project.pk).update(guest_view_all_features=False)
+        else:
+            membership.delete()
+        text = f"<p>{mention(member)} {mention(second_member)}</p>"
+        run_edit(session_client.post, self.items_url(project), {"name": "New", "description_html": text})
+
+        assert mention_notifications(member) == 1
+        assert not Notification.objects.filter(receiver=second_member).exists()
+        assert not EmailNotificationLog.objects.filter(receiver=second_member).exists()
+        assert not IssueSubscriber.objects.filter(subscriber=second_member).exists()
+
+    def test_the_next_edit_notifies_only_who_is_new(
+        self, session_client, project, member, second_member, create_user, run_edit
+    ):
+        text = f"<p>one {mention(member)}</p>"
+        run_edit(session_client.post, self.items_url(project), {"name": "New", "description_html": text})
+        issue = Issue.objects.get(name="New")
+        text = f"<p>two {mention(member)} {mention(second_member)}</p>"
+        run_edit(session_client.patch, app_url(issue), {"description_html": text})
+
+        self.check(member, issue, create_user)
+        assert notified(second_member)[0]["verb"] == "updated"
+
+    def test_an_edit_whose_tasks_run_first(self, session_client, project, member, create_user, run_edit):
+        text = f"<p>one {mention(member)}</p>"
+
+        def edit():
+            issue = Issue.objects.get(name="New")
+            run_edit(session_client.patch, app_url(issue), {"description_html": text.replace("one", "two")})
+
+        data = {"name": "New", "description_html": text}
+        run_edit(session_client.post, self.items_url(project), data, before_tasks=edit)
+
+        activity = IssueActivity.objects.get(verb="created", field=None)
+        for data in notified(member):
+            assert (data["id"], data["new_value"]) == (str(activity.id), text)
+
+    def test_the_public_api(self, api_key_client, project, member, create_user, run_edit):
+        data = {"name": "New", "description_html": f"<p>hi {mention(member)}</p>"}
+        run_edit(api_key_client.post, self.items_url(project, api=True), data)
+
+        self.check(member, Issue.objects.get(name="New"), create_user)
+
+    def test_public_api_markdown_mentions_nobody(self, api_key_client, project, member, run_edit):
+        data = {"name": "New", "description_markdown": f"hi {mention(member)} @mentioned"}
+        run_edit(api_key_client.post, self.items_url(project, api=True), data)
+
+        assert not mentioned(Issue.objects.get(name="New"))
+        assert not Notification.objects.exists()
+
+    def test_an_epic_and_its_next_edit(self, session_client, project, member, create_user, run_edit):
+        url = f"/api/workspaces/{project.workspace.slug}/projects/{project.id}/epics/"
+        run_edit(session_client.post, url, {"name": "New", "description_html": f"<p>one {mention(member)}</p>"})
+        epic = Issue.objects.get(name="New")
+        run_edit(session_client.patch, f"{url}{epic.id}/", {"description_html": f"<p>two {mention(member)}</p>"})
+
+        self.check(member, epic, create_user)
+
+    def test_a_draft_notifies_when_it_becomes_an_item(self, session_client, project, member, create_user, run_edit):
+        base = f"/api/workspaces/{project.workspace.slug}"
+        data = {"name": "New", "project_id": str(project.id), "description_html": f"<p>hi {mention(member)}</p>"}
+        run_edit(session_client.post, f"{base}/draft-issues/", data)
+        assert not Notification.objects.exists()
+        run_edit(session_client.post, f"{base}/draft-to-issue/{DraftIssue.objects.get().id}/", data)
+
+        self.check(member, Issue.objects.get(name="New"), create_user)
+
+    def test_intake_in_the_app_and_its_next_edit(self, session_client, project, intake, member, create_user, run_edit):
+        url = f"/api/workspaces/{project.workspace.slug}/projects/{project.id}/intake-issues/"
+        run_edit(session_client.post, url, {"issue": {"name": "New", "description_html": f"<p>{mention(member)}</p>"}})
+
+        issue = Issue.objects.get(name="New")
+        self.check(member, issue, create_user)
+        assert mentioned(issue) == {member.id}
+        run_edit(
+            session_client.patch, f"{url}{issue.id}/", {"issue": {"description_html": f"<p>two {mention(member)}</p>"}}
+        )
+        assert mention_notifications(member) == 1
+
+    def test_public_intake_notifies_nobody(self, session_client, api_key_client, project, intake, member, run_edit):
+        # Neither asks for notifications, whatever the item contains.
+        data = {"issue": {"name": "New", "description_html": f"<p>{mention(member)}</p>"}}
+        url = f"/api/v1/workspaces/{project.workspace.slug}/projects/{project.id}/intake-issues/"
+        run_edit(api_key_client.post, url, data)
+        board = DeployBoard.objects.create(
+            entity_name="project",
+            entity_identifier=project.id,
+            project=project,
+            workspace=project.workspace,
+            intake=intake,
+        )
+        url = f"/api/public/anchor/{board.anchor}/intakes/{intake.id}/intake-issues/"
+        run_edit(session_client.post, url, data)
+
+        assert Issue.objects.filter(name="New").count() == 2
+        assert not Notification.objects.exists()
+        assert not EmailNotificationLog.objects.exists()
 
 
 class TestWebhookTasks:

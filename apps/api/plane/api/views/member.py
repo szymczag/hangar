@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+# Django imports
+from django.db import transaction
+
 # Third Party imports
 from rest_framework.response import Response
 from rest_framework import status
@@ -19,6 +22,7 @@ from plane.api.serializers import (
     WorkspaceMemberLiteAPISerializer,
     ProjectMemberLiteAPISerializer,
 )
+from plane.authentication.services.invitations import withdraw_project_invitations
 from plane.db.models import User, Workspace, WorkspaceMember, Project, ProjectMember
 from plane.utils.permissions import ProjectMemberPermission, WorkSpaceAdminPermission, ProjectAdminPermission
 from plane.utils.openapi import (
@@ -225,7 +229,11 @@ class ProjectMemberDetailAPIEndpoint(ProjectMemberListCreateAPIEndpoint):
             return Response({"member": ["Member not found in workspace"]}, status=status.HTTP_400_BAD_REQUEST)
         serializer = ProjectMemberSerializer(project_member, data=request.data, partial=True, context={"slug": slug})
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        with transaction.atomic():
+            # Handing the membership to somebody else removes the person who had it.
+            if serializer.validated_data.get("member", project_member.member) != project_member.member:
+                withdraw_project_invitations(project_member.member, project_id=project_id)
+            serializer.save()
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(
@@ -238,8 +246,10 @@ class ProjectMemberDetailAPIEndpoint(ProjectMemberListCreateAPIEndpoint):
     )
     def delete(self, request, slug, project_id, pk):
         project_member = ProjectMember.objects.get(project_id=project_id, workspace__slug=slug, pk=pk)
-        project_member.is_active = False
-        project_member.save()
+        with transaction.atomic():
+            withdraw_project_invitations(project_member.member, project_id=project_id)
+            project_member.is_active = False
+            project_member.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
