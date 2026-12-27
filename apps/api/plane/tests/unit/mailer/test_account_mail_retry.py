@@ -258,6 +258,8 @@ def _run(mail, caplog):
         task.apply(args=args)
     for secret in SECRETS:
         assert secret not in caplog.text
+    # The task ends normally, so Celery does not report a failure of its own as well.
+    assert not [r for r in caplog.records if r.name.startswith("celery") and r.levelno >= logging.WARNING]
     return task
 
 
