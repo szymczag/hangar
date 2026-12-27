@@ -195,7 +195,7 @@ too; a value with a quote, backslash, backtick or brace stops the container.
 - `CELERY_WORKER_CONCURRENCY`: processes of the background worker, which is how
   many tasks (activity, notifications, mail, webhooks, exports) it runs at the
   same time. Default: one per CPU core the container may use, up to 4; a CPU quota
-  (`--cpus`) does not lower it. Up to Hangar 0.9.14 it was one per core of the
+  (`--cpus`) does not lower it. Up to Hangar 0.9.15 it was one per core of the
   host. Raise it when slow webhook receivers delay activity, notifications or
   mail, which includes sign-in codes and password resets. It is not in `/app/plane.env`, so `-e` applies it. An empty value means the
   default; anything but a whole number from 1 to 64 keeps the worker from starting,

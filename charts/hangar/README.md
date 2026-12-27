@@ -615,9 +615,9 @@ database needs the same settings; see
 
 ## Background worker processes
 
-In charts after `0.9.14`, `worker.concurrency` and `mail.worker.concurrency` set
+In charts after `0.9.15`, `worker.concurrency` and `mail.worker.concurrency` set
 the processes of each `worker` and `mail-worker` Pod. The default, `null`, means
-one per CPU core of the node, up to 4 and 2; charts up to `0.9.14` always started
+one per CPU core of the node, up to 4 and 2; charts up to `0.9.15` always started
 one per core. Mail such as sign-in codes and password resets runs in `worker`, so
 the second value does not speed it up. They render as `CELERY_WORKER_CONCURRENCY` and
 `EMAIL_WORKER_CONCURRENCY` in the Deployment that reads them. See

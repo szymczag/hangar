@@ -468,12 +468,12 @@ connections are opened as requests need them. While some of them stay unused, a
 worker closes one a minute, down to one.
 
 - **Evaluation profile.** The bundled PostgreSQL accepts 100 connections, 3 of
-  them reserved for administrators. In charts after `0.9.14` the workers and the
+  them reserved for administrators. In charts after `0.9.15` the workers and the
   scheduler open up to 9 with the defaults: 4 for `worker`, 2 for `mail-worker`
   and 2 for `import-worker` where these are enabled, and 1 for the scheduler.
   During an upgrade the old and the new Pods can reach twice that, 18, next to
   the 80 of the API. That is one more than the database accepts, if all of them
-  are busy at once. Up to `0.9.14` `worker` and `mail-worker` each open up to one
+  are busy at once. Up to `0.9.15` `worker` and `mail-worker` each open up to one
   per CPU core of their node, also while you upgrade from it. For more room, or on
   a node with more than 16 cores up to and including that upgrade, set
   `api.databasePoolSize` to `10`.
@@ -520,7 +520,7 @@ longer.
 ## Background worker processes
 
 A worker Pod runs as many background tasks at the same time as it has processes.
-Charts after `0.9.14` limit them:
+Charts after `0.9.15` limit them:
 
 ```yaml
 worker:
@@ -556,7 +556,7 @@ stays at `2`.
 
 The upgrade needs no change to the values, also with `--reuse-values`. Nodes with
 more than 4 cores get fewer processes than before; set `worker.concurrency` to
-keep the earlier number. A chart up to `0.9.14` refuses `mail.worker.concurrency`
+keep the earlier number. A chart up to `0.9.15` refuses `mail.worker.concurrency`
 and ignores `worker.concurrency`, so remove the first from your values file
 before you go back to one.
 
