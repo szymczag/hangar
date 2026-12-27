@@ -198,6 +198,9 @@ services:
 
   plane-mq:
     container_name: plane-mq
+    # RabbitMQ names its data folder after the host name. Without a fixed one, a
+    # recreated container starts with an empty folder and loses waiting tasks.
+    hostname: plane-mq
     security_opt:
       - no-new-privileges:true
     image: docker.io/library/rabbitmq:3.13.6-management-alpine

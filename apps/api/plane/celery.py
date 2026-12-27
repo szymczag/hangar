@@ -68,11 +68,12 @@ app.conf.broker_transport_options = {
 # queues in turn, so an export does not wait behind every webhook. The broker
 # itself moves a message that waited for six hours to the default queue: this
 # works without this code, so also after a rollback or without that worker, as
-# long as the broker keeps its data. setup.sh recreates the Compose broker with
-# empty queues (#778). It also happens while the worker runs but is more than six
-# hours behind; the default worker then does slow tasks again and what it runs
-# can wait. The broker refuses a queue declared again with other arguments, so do
-# not change them; use another queue name instead.
+# long as the broker keeps its data. The Compose broker does, thanks to its fixed
+# host name; 0.9.15 and older start it with empty queues (#778). The move also
+# happens while the worker runs but is more than six hours behind; the default
+# worker then does slow tasks again and what it runs can wait. The broker refuses
+# a queue declared again with other arguments, and the queues outlive an upgrade,
+# so do not change them; use another queue name instead.
 SLOW_QUEUES = tuple(
     Queue(
         name,

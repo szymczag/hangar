@@ -240,5 +240,22 @@ class PostgresJitTests(unittest.TestCase):
                 self.assertIn("-c 'jit=off'", command(blocks["plane-db"]))
 
 
+class RabbitmqHostnameTests(unittest.TestCase):
+    """RabbitMQ keeps its queues in a folder named after the host name.
+
+    A recreated container gets a random host name unless the file fixes one, and
+    then starts with an empty folder: the tasks still waiting are lost (#778).
+    Another fixed name would lose them once more, so the value is pinned too.
+    """
+
+    def test_every_bundled_rabbitmq_has_the_same_fixed_hostname(self):
+        for path in (COMMUNITY_COMPOSE, ROOT_COMPOSE, LOCAL_COMPOSE):
+            with self.subTest(file=path.name, directory=path.parent.name):
+                # The local file has nothing before `services:`.
+                block = services_from_text("\n" + path.read_text())["plane-mq"]
+                self.assertEqual(re.findall(r"^    hostname: (.*)$", block, re.MULTILINE), ["plane-mq"])
+                self.assertIn("rabbitmq_data:/var/lib/rabbitmq", key_list(block, "volumes"))
+
+
 if __name__ == "__main__":
     unittest.main()
