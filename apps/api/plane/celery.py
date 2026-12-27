@@ -18,7 +18,7 @@ from celery.schedules import crontab, schedule
 # Module imports
 from plane.settings.redis import redis_instance
 from plane.utils.db_error_redaction import TRACE_LOGGER, RedactDatabaseErrorFilter, install_database_error_redaction
-from plane.utils.logging import RedactTaskArgumentsFilter, install_consumer_redaction
+from plane.utils.logging import RedactTaskArgumentsFilter, install_consumer_redaction, install_task_redaction
 
 # Set the default Django settings module for the 'celery' program.
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "plane.settings.production")
@@ -46,6 +46,9 @@ app = Celery("plane")
 # Using a string here means the worker will not have to
 # pickle the object when using Windows.
 app.config_from_object("django.conf:settings", namespace="CELERY")
+
+# Fork (FORK.md row 324): lets the log name the task whose worker process died.
+app.Task.Request = "plane.utils.celery_request:Request"
 
 # Producer tasks must be confirmed by RabbitMQ or fail back to their caller.
 # Once an EmailOutbox row exists, the database dispatcher is the durable
@@ -265,13 +268,15 @@ def setup_loggers(logger, *args, **kwargs):
     install_consumer_redaction()
     # Celery's own (colour) handler sits on this logger too and formats a
     # record before the JSON handler's filters run, so every handler and the
-    # task trace logger get the database-error filter.
+    # task trace logger get both filters. The pool's logger has its own handler.
+    install_task_redaction(logger, logging.getLogger("multiprocessing"))
     install_database_error_redaction(logger, logging.getLogger(TRACE_LOGGER))
 
 
 @after_setup_task_logger.connect
 def setup_task_loggers(logger, *args, **kwargs):
     logger.addHandler(_json_handler())
+    install_task_redaction(logger)
     install_database_error_redaction(logger)
 
 
@@ -279,7 +284,9 @@ def setup_task_loggers(logger, *args, **kwargs):
 # body; redact those lines for every handler, before the worker consumes.
 install_consumer_redaction()
 # A task failure line carries the exception and its traceback; database errors
-# in it are reduced to their type and object names for every handler.
+# in it are reduced to their type and object names for every handler. The task
+# filter comes first, because it needs the exception itself.
+install_task_redaction(logging.getLogger(TRACE_LOGGER))
 install_database_error_redaction(logging.getLogger(TRACE_LOGGER))
 
 # Load task modules from all registered Django app configs.
