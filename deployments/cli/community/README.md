@@ -771,8 +771,9 @@ never used, the message says that it "was not found"; ignore that. If you change
 volume each time its container was created. Hangar neither reads nor deletes the old
 ones. They can add up: after many upgrades they took about 270 MB on a test
 installation. To remove them for good, together with the lost tasks in them, run this
-while the services are running. It keeps only `rabbit@plane-mq`, the folder that Hangar uses from 0.9.16 on. On 0.9.15 or older another folder is in use,
-and the command does nothing. Do not run it if you set `RABBITMQ_NODENAME` yourself:
+while the services are running. It keeps only `rabbit@plane-mq`, the folder that Hangar
+uses from 0.9.16 on. On 0.9.15 or older another folder is in use, and the command does
+nothing. Do not run it if you set `RABBITMQ_NODENAME` yourself:
 your RabbitMQ then uses a folder that this command would delete.
 
 ```bash
@@ -1217,8 +1218,11 @@ next `./setup.sh restart`. Now RabbitMQ keeps the password, and the API and work
 cannot log in: opening the work item list, creating and editing fail with error 500.
 Look for `ACCESS_REFUSED` in the log of `beat-worker`. The log of `api` shows it only
 once somebody uses Hangar. `worker`, `external-worker`, `mail-worker` and
-`import-worker` stop with exit code 1 and do not log the reason. This also happens if you change it after going back to 0.9.15 or older and then upgrade again. Give RabbitMQ the
-password that is in `plane.env`, then run `./setup.sh restart`:
+`import-worker` stop with exit code 1 and do not log the reason. This also
+happens if you change it after going back to 0.9.15 or older and then upgrade again.
+Give RabbitMQ the password that is in `plane.env`, then run `./setup.sh restart`. With
+podman-compose 1.3.0, run the command inside `plane-app/` with
+`-f docker-compose.yaml --env-file plane.env`:
 
 ```bash
 docker compose -f plane-app/docker-compose.yaml --env-file plane-app/plane.env \

@@ -111,8 +111,8 @@ Read these notes before you upgrade from `0.9.15`:
      does not answer is tried again up to five times, up to ten minutes apart.
    - If you do not wait, an export that is lost stays "queued" in the list for good:
      start it again. A lost project copy starts again by itself, normally within about 10
-     minutes once Hangar runs again. Until it is finished, other copies with work items in that workspace are
-     refused.
+     minutes once Hangar runs again. Until it is finished, other copies with work items
+     in that workspace are refused.
    - Swarm uses the same Compose file but was not tested for this, so take the same
      care there: run the `rabbitmqctl` command with `docker exec` in the `plane-mq`
      container on the node that runs it. The volume belongs to that node, so also after
@@ -132,8 +132,10 @@ Read these notes before you upgrade from `0.9.15`:
    So a small host needs about 250 MB **more**. The row for 16 cores was measured with
    the release candidate. The row for 2 cores is added up from earlier measurements of
    the single workers. Busy workers need more: under the load above, all workers on 16
-   cores together reached about 4,300 MB on `0.9.15` and 2,770 MB now. Large exports and
-   project copies now use memory in `external-worker`.
+   cores together reached about 4,300 MB on `0.9.15` and 2,770 MB now. The figures under
+   load leave out memory that processes share, the idle ones include it, so do not
+   subtract one from the other. Large exports and project copies now use memory in
+   `external-worker`.
 
 3. **There is one more service to run.**
    - **Compose and Swarm** get the service `external-worker` with the upgrade. If you
@@ -416,13 +418,14 @@ Known problems, not new in this release:
   connections ([#776](https://github.com/szymczag/hangar/issues/776)). This also holds
   for `external-worker`: if an export or a project copy does not finish, its log may not
   say why. The webhook's own log shows failed webhook requests.
-- If the name of the mail server cannot be resolved when Hangar sends a sign-in code, a
-  password reset or an invitation, that email is not tried again. The worker's log can
-  then say "SMTP destination is not allowed by deployment policy". The code for this is the
-  same in `0.9.15`. It matters more now, because waiting emails survive a restart and are
-  sent right after the start: if you run the mail server beside Hangar, start it first.
-  Request a new code or reset, or resend a workspace invitation. Withdraw a project
-  invitation and invite the address again.
+- If the mail server cannot be reached, or its name cannot be resolved, when Hangar sends
+  a sign-in code, a password reset, an invitation or another account email, that email is
+  not tried again ([#784](https://github.com/szymczag/hangar/issues/784)). With
+  `EMAIL_DELIVERY_V2_ENABLED=1`, which the chart sets, the same holds for unencrypted
+  emails about work items. The code for this is the same in `0.9.15`. It matters more now,
+  because waiting emails survive a restart and are sent right after the start: if you run
+  the mail server beside Hangar, start it first. Request a new code or reset, or resend a
+  workspace invitation. Withdraw a project invitation and invite the address again.
 - A Google Calendar event of a workshop that could not be written 100 times is tried
   again every minute instead of every six hours. That takes about 22 days of failures,
   and an edit of the workshop starts over
