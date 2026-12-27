@@ -158,7 +158,7 @@ class TestHandlerFilter:
         for name, uses in (("production.py", 2), ("local.py", 2)):
             text = (SETTINGS_DIR / name).read_text()
             assert '"()": "plane.utils.db_error_redaction.RedactDatabaseErrorFilter"' in text, name
-            assert len(re.findall(r'"filters": \["redact_database_errors"\]', text)) == uses, name
+            assert len(re.findall(r'"filters": \[[^]]*"redact_database_errors"\]', text)) == uses, name
 
     def test_worker_json_handler_carries_the_filter(self):
         handler = plane_celery._json_handler()
@@ -209,7 +209,7 @@ class TestCeleryTaskFailure:
 
     def test_without_the_filters_the_failure_line_carries_the_row(self, worker_logging):
         _, trace, plain_stream, _ = worker_logging
-        trace.filters = [f for f in trace.filters if not isinstance(f, RedactDatabaseErrorFilter)]
+        trace.filters = []
         user, hash_prefix = self._user()
 
         _run_failing_task(user.id)

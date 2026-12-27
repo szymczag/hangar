@@ -165,8 +165,9 @@ lines it writes for a task it runs, and rewrites the lines its consumer writes
 for a message it cannot run -- an unregistered task name, an invalid or
 undecodable message, or one with no known destination -- to name only the task
 or the error type, without the message body, headers or delivery information.
-These redactions are in the worker of this release; an older worker does not
-have the second one.
+From the release after `0.9.16` on, the lines for a task that fails also leave out
+the text of the error and keep its type and stack frames. These redactions
+are in the worker of this release; an older worker does not have the later ones.
 
 ### Upgrading: workers before the API
 
