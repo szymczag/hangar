@@ -64,7 +64,7 @@ the `transient_nonexcl_queues` deprecated feature to be permitted until the
 application stack no longer declares those queues.
 
 The RabbitMQ user needs the rights to configure, write and read the queues and
-exchanges `celery`, `email` and `imports`, from chart `0.9.16-rc.1` also `external` and
+exchanges `celery`, `email` and `imports`, from chart `0.9.16` also `external` and
 `bulk`, and to write to the default exchange (`amq.default`). Celery also uses its own
 control queues, so full rights (`.*`) on a virtual host of Hangar's own are the simplest
 choice. To check, run `rabbitmqctl list_permissions -p <virtual host>`: the three

@@ -66,7 +66,7 @@ Installing Hangar is a very easy and minimal step process.
 
 Download the script from the newest release on the
 [Releases page](https://github.com/szymczag/hangar/releases); the commands below
-use `hangar-v0.9.15`. Whichever copy you run, `install` and `upgrade` look
+use `hangar-v0.9.16`. Whichever copy you run, `install` and `upgrade` look
 up the release themselves and fetch that release's compose file and settings,
 but never a newer copy of the script itself. A script from a release after
 hangar-v0.3.0 knows its own release and refuses to install or upgrade to a newer
@@ -85,7 +85,7 @@ cd plane-selfhost
 #### For _Docker Compose_ based setup
 
 ```
-curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.15/setup.sh
+curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.16/setup.sh
 
 chmod +x setup.sh
 ```
@@ -93,7 +93,7 @@ chmod +x setup.sh
 #### For _Docker Swarm_ based setup
 
 ```
-curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.15/swarm.sh
+curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.16/swarm.sh
 
 chmod +x setup.sh
 ```
@@ -314,7 +314,7 @@ Below are the most import keys you must refer to. _<span style="color: #fcba03">
 > External services - To use your own Postgres, Redis, RabbitMQ or S3 instead of the bundled containers, set `DATABASE_URL`, `REDIS_URL`, `AMQP_URL`, and `USE_MINIO=0` with the `AWS_*` values in `plane.env`.
 >
 > The user in `AMQP_URL` must be allowed to configure, write and read Hangar's queues
-> and exchanges `celery`, `email` and `imports`, from Hangar 0.9.16-rc.1 also `external`
+> and exchanges `celery`, `email` and `imports`, from Hangar 0.9.16 also `external`
 > and `bulk`, and to write to the default exchange (`amq.default`). Full rights (`.*`) on
 > a virtual host of Hangar's own are the simplest choice, because Celery also uses
 > control queues of its own. Check with
@@ -536,27 +536,36 @@ three settings are empty in `plane.env`, which means the default, and
 from `plane.env`, so note your values first. A set value is used as it is.
 Anything but a whole number from 1 to 64 stops that worker at startup, and its
 log names the setting. The default counts the cores the container may use, so
-`cpuset` lowers it. A CPU quota (`cpus`) does not.
+`cpuset` lowers it. A CPU quota (`cpus`) does not. Check a changed
+`CELERY_WORKER_CONCURRENCY` before you restart: with podman-compose 1.3.0, a wrong
+value kept the whole site down, because `web` waits for `worker`. This was not tested
+with Docker.
 
 `external-worker` does the slow work, so that activity, notifications and mail
 such as sign-in codes do not wait for it. Up to Hangar 0.9.15 `worker` did it
 too. There is one exception: a task that has waited for six hours moves to
 `worker`, also while `external-worker` runs. If `external-worker` falls that far
-behind, `worker` gets slow tasks again and the rest can wait for them. A webhook delivery occupies a process of `external-worker` until the
-receiver answers, for up to 90 seconds, and each changed field of a work item is
-one delivery per webhook. While all its processes wait, further deliveries wait
-too. Exports and project copies have a queue of their own in the same worker and
-get the next free process in turn, so they start within a minute or two. As a
-rule, you need more processes than deliveries per second times the seconds the
-receiver takes: one delivery a second to a receiver that takes 2 seconds needs
-3, two a second to one that takes 5 seconds need 11. If webhooks or exports come
-late, raise `EXTERNAL_WORKER_CONCURRENCY` and run `./setup.sh restart` (Swarm:
-`./setup.sh redeploy`). On Compose the waiting tasks run after the restart; only
-running ones are cut off. For Swarm, see [Let the background tasks finish
+behind, `worker` gets slow tasks again and the rest can wait for them.
+
+**Webhooks can arrive later than up to 0.9.15**, also on hosts with 4 cores, because
+fewer of them run at the same time. The [`0.9.16`
+notes](../../../docs/releases/hangar-v0.9.16.md) give measured delays. A webhook
+delivery occupies a process of `external-worker` until the receiver answers, for up to
+90 seconds, and each changed field of a work item is one delivery per webhook. While
+all its processes wait, further deliveries wait too. Exports and project copies have a
+queue of their own in the same worker and get the next free process in turn, so they
+start within a minute or two. As a rule, you need more processes than deliveries per
+second times the seconds the receiver takes: one delivery a second to a receiver that
+takes 2 seconds needs 3, two a second to one that takes 5 seconds need 11. If webhooks
+or exports come late, raise `EXTERNAL_WORKER_CONCURRENCY`, which takes about 70 MB of
+memory for each process when idle and more under load, and run `./setup.sh restart`
+(Swarm: `./setup.sh redeploy`). On Compose the waiting tasks run after the restart;
+only running ones are cut off. For Swarm, see [Let the background tasks finish
 first](#let-the-background-tasks-finish-first).
 
-A receiver that does not answer is the usual cause of a long queue. Hangar turns
-a webhook off when a delivery has failed six times. Deliveries that are still
+A receiver that does not answer is the usual cause of a long queue. Under load it can
+delay all other webhooks by minutes, until Hangar turns its webhook off, when a
+delivery has failed six times. Deliveries that are still
 queued for a webhook that is off are skipped: they are not sent later and do not
 appear in the webhook's log, only as `delivery skipped` in the log of the worker.
 
@@ -722,7 +731,10 @@ second number counts running imports and tasks that a worker holds until a set
 time: the cleanup after an upload waits 11 minutes, and for some images from old
 releases about an hour. A webhook request that its receiver does not answer is
 tried again up to five times, up to ten minutes apart. If you do not wait in one of
-the three cases above, those tasks do not run.
+the three cases above, those tasks do not run. A lost export then stays "queued" in
+the list for good: start it again. A lost project copy starts again by itself, normally
+within about 10 minutes once Hangar runs again. Until it is finished, other copies with
+work items in that workspace are refused.
 
 **Going back to 0.9.15 or older and upgrading again.** Tasks that were still waiting
 when you went back stay in the volume and run after the second upgrade, however old
@@ -753,9 +765,9 @@ never used, the message says that it "was not found"; ignore that. If you change
 
 **Old folders.** Up to 0.9.15, RabbitMQ made a new folder in the `rabbitmq_data`
 volume each time its container was created. Hangar neither reads nor deletes the old
-ones, and they are small. To remove them for good, together with the lost tasks in
-them, run this while the services are running. It keeps only `rabbit@plane-mq`, the
-folder that releases after 0.9.15 use. On 0.9.15 or older another folder is in use,
+ones. They can add up: after many upgrades they took about 270 MB on a test
+installation. To remove them for good, together with the lost tasks in them, run this
+while the services are running. It keeps only `rabbit@plane-mq`, the folder that Hangar uses from 0.9.16 on. On 0.9.15 or older another folder is in use,
 and the command does nothing. Do not run it if you set `RABBITMQ_NODENAME` yourself:
 your RabbitMQ then uses a folder that this command would delete.
 
@@ -1198,8 +1210,8 @@ step 3.
 
 Up to 0.9.15, a `RABBITMQ_PASSWORD` changed only in `plane.env` took effect at the
 next `./setup.sh restart`. Now RabbitMQ keeps the password, and the API and workers
-cannot log in (`ACCESS_REFUSED` in their log). This also happens if you change it
-after going back to 0.9.15 or older and then upgrade again. Give RabbitMQ the
+cannot log in. Look for `ACCESS_REFUSED` in the log of `beat-worker`; the other logs
+may not show it. This also happens if you change it after going back to 0.9.15 or older and then upgrade again. Give RabbitMQ the
 password that is in `plane.env`, then run `./setup.sh restart`:
 
 ```bash
@@ -1425,7 +1437,7 @@ When you want to restore the previously backed-up data, follow the instructions 
 1. Download the restore script using the command below. We suggest downloading it in the same folder as `setup.sh`.
 
    ```bash
-   curl -fsSL -o restore.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.15/restore.sh
+   curl -fsSL -o restore.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.16/restore.sh
    chmod +x restore.sh
    ```
 
