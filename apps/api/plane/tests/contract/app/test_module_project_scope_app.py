@@ -12,6 +12,7 @@ and write nothing when the path module or issue belongs to another project.
 from unittest import mock
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 
 from plane.db.models import Issue, Module, ModuleIssue, ModuleLink, Project, ProjectMember
@@ -96,3 +97,15 @@ def test_module_link_requires_module_in_url_project(session_client, workspace, s
     response = session_client.post(url.format(s["module"].id), body, format="json")
     assert response.status_code == status.HTTP_201_CREATED
     assert ModuleLink.objects.filter(module=s["module"]).exists()
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_module_list_returns_archived_at(session_client, workspace, setup):
+    """A client that saw the module archived learns from the list that it is restored."""
+    s = setup
+    Module.objects.create(name="Archived", project=s["project"], workspace=workspace, archived_at=timezone.now())
+
+    response = session_client.get(f"{base(workspace, s['project'])}/modules/")
+    assert response.status_code == status.HTTP_200_OK
+    assert [(module["name"], module["archived_at"]) for module in response.json()] == [("MA", None)]
