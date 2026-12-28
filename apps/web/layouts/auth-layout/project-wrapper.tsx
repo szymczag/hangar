@@ -45,6 +45,13 @@ interface IProjectAuthWrapper {
   isLoading?: boolean;
 }
 
+// Fork (see FORK.md row 325): the cycle, module and view stores catch a failed request and return nothing, as they do
+// after a successful one. Fail when the project's list never loaded, so that SWR tries again.
+const failUnlessLoaded = async (request: Promise<unknown>, fetchedMap: Record<string, boolean>, projectId: string) => {
+  await request;
+  if (!fetchedMap[projectId]) throw new Error("The project's data could not be loaded");
+};
+
 export const ProjectAuthWrapper = observer(function ProjectAuthWrapper(props: IProjectAuthWrapper) {
   const { workspaceSlug, projectId, children, isLoading: isParentLoading = false } = props;
   // states
@@ -53,10 +60,10 @@ export const ProjectAuthWrapper = observer(function ProjectAuthWrapper(props: IP
   const { fetchUserProjectInfo, allowPermissions, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   const { fetchProjectDetails } = useProject();
   const { joinProject } = useUserPermissions();
-  const { fetchAllCycles } = useCycle();
-  const { fetchModules } = useModule();
+  const { fetchAllCycles, fetchedMap: fetchedCycles } = useCycle();
+  const { fetchModules, fetchedMap: fetchedModules } = useModule();
   const { initGantt } = useTimeLineChart(GANTT_TIMELINE_TYPE.MODULE);
-  const { fetchViews } = useProjectView();
+  const { fetchViews, fetchedMap: fetchedViews } = useProjectView();
   const {
     project: { fetchProjectMembers, fetchProjectUserProperties },
   } = useMember();
@@ -122,20 +129,32 @@ export const ProjectAuthWrapper = observer(function ProjectAuthWrapper(props: IP
     revalidateOnFocus: false,
   });
   // fetching project cycles
-  useSWR(roleKey(PROJECT_ALL_CYCLES), () => fetchAllCycles(workspaceSlug, projectId), {
-    revalidateIfStale: false,
-    revalidateOnFocus: false,
-  });
+  useSWR(
+    roleKey(PROJECT_ALL_CYCLES),
+    () => failUnlessLoaded(fetchAllCycles(workspaceSlug, projectId), fetchedCycles, projectId),
+    {
+      revalidateIfStale: false,
+      revalidateOnFocus: false,
+    }
+  );
   // fetching project modules
-  useSWR(roleKey(PROJECT_MODULES), () => fetchModules(workspaceSlug, projectId), {
-    revalidateIfStale: false,
-    revalidateOnFocus: false,
-  });
+  useSWR(
+    roleKey(PROJECT_MODULES),
+    () => failUnlessLoaded(fetchModules(workspaceSlug, projectId), fetchedModules, projectId),
+    {
+      revalidateIfStale: false,
+      revalidateOnFocus: false,
+    }
+  );
   // fetching project views
-  useSWR(roleKey(PROJECT_VIEWS), () => fetchViews(workspaceSlug, projectId), {
-    revalidateIfStale: false,
-    revalidateOnFocus: false,
-  });
+  useSWR(
+    roleKey(PROJECT_VIEWS),
+    () => failUnlessLoaded(fetchViews(workspaceSlug, projectId), fetchedViews, projectId),
+    {
+      revalidateIfStale: false,
+      revalidateOnFocus: false,
+    }
+  );
 
   // handle join project
   const handleJoinProject = () => {

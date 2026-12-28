@@ -26,15 +26,21 @@ const requests = vi.hoisted(() => ({
   states: vi.fn(async () => undefined),
   intakeState: vi.fn(async () => undefined),
   estimates: vi.fn(async () => undefined),
-  cycles: vi.fn(async () => undefined),
-  modules: vi.fn(async () => undefined),
-  views: vi.fn(async () => undefined),
+  cycles: vi.fn(async (): Promise<unknown[]> => []),
+  modules: vi.fn(async (): Promise<unknown[]> => []),
+  views: vi.fn(async (): Promise<unknown[]> => []),
 }));
 const fetchProjectDetails = vi.hoisted(() => vi.fn());
 const projectMemberMe = vi.hoisted(() => vi.fn());
 const getWorkspaceUserProjectsRole = vi.hoisted(() => vi.fn());
 const joinProject = vi.hoisted(() => vi.fn());
-const permissions = vi.hoisted(() => ({ store: undefined as unknown }));
+// The real stores: permissions, and the three that catch a failed request.
+const stores = vi.hoisted(() => ({
+  permissions: undefined as unknown,
+  cycle: undefined as unknown,
+  module: undefined as unknown,
+  view: undefined as unknown,
+}));
 
 vi.mock("@/components/auth-screens/project/project-access-restriction", () => ({
   ProjectAccessRestriction: (props: { errorStatusCode?: number; handleJoinProject: () => void }) => (
@@ -51,27 +57,40 @@ vi.mock("@/components/auth-screens/project/project-access-restriction", () => ({
 vi.mock("@/hooks/store/estimates", () => ({
   useProjectEstimates: () => ({ getProjectEstimates: requests.estimates }),
 }));
-vi.mock("@/hooks/store/use-cycle", () => ({ useCycle: () => ({ fetchAllCycles: requests.cycles }) }));
+vi.mock("@/hooks/store/use-cycle", () => ({ useCycle: () => stores.cycle }));
 vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => ({ fetchProjectLabels: requests.labels }) }));
 vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({
     project: { fetchProjectMembers: requests.members, fetchProjectUserProperties: requests.preferences },
   }),
 }));
-vi.mock("@/hooks/store/use-module", () => ({
-  useModule: () => ({ fetchModules: requests.modules }),
-}));
+vi.mock("@/hooks/store/use-module", () => ({ useModule: () => stores.module }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ fetchProjectDetails }) }));
 vi.mock("@/hooks/store/use-project-state", () => ({
   useProjectState: () => ({ fetchProjectStates: requests.states, fetchProjectIntakeState: requests.intakeState }),
 }));
-vi.mock("@/hooks/store/use-project-view", () => ({ useProjectView: () => ({ fetchViews: requests.views }) }));
+vi.mock("@/hooks/store/use-project-view", () => ({ useProjectView: () => stores.view }));
 vi.mock("@/hooks/store/user", () => ({
   useUser: () => ({ data: { id: "user-1" } }),
-  useUserPermissions: () => permissions.store,
+  useUserPermissions: () => stores.permissions,
 }));
 vi.mock("@/hooks/use-timeline-chart", () => ({ useTimeLineChart: () => ({ initGantt: () => undefined }) }));
-// The requests behind the real permissions store.
+// The requests behind the real stores.
+vi.mock("@/services/cycle.service", () => ({
+  CycleService: class {
+    getCyclesWithParams = requests.cycles;
+  },
+}));
+vi.mock("@/services/module.service", () => ({
+  ModuleService: class {
+    getModules = requests.modules;
+  },
+}));
+vi.mock("@/services/view.service", () => ({
+  ViewService: class {
+    getViews = requests.views;
+  },
+}));
 vi.mock("@/services/workspace.service", () => ({
   WorkspaceService: class {
     getWorkspaceUserProjectsRole = getWorkspaceUserProjectsRole;
@@ -82,6 +101,9 @@ vi.mock("@/services/user.service", () => ({ default: { joinProject } }));
 
 import { runInAction } from "mobx";
 import type { IWorkspaceMemberMe } from "@plane/types";
+import { CycleStore } from "@/store/cycle.store";
+import { ModulesStore } from "@/store/module.store";
+import { ProjectViewStore } from "@/store/project-view.store";
 import type { RootStore } from "@/store/root.store";
 import { BaseUserPermissionStore } from "@/store/user/base-permissions.store";
 import { ProjectAuthWrapper } from "./project-wrapper";
@@ -108,6 +130,7 @@ describe("ProjectAuthWrapper", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.values(requests).forEach((request) => request.mockReset());
     fetchProjectDetails.mockReset().mockResolvedValue({ id: "project-1" });
     projectMemberMe.mockReset().mockReturnValue(NEVER);
     getWorkspaceUserProjectsRole.mockReset();
@@ -118,7 +141,11 @@ describe("ProjectAuthWrapper", () => {
       router: { workspaceSlug: "acme" },
       projectRoot: { project: { fetchProjectDetails } },
     } as unknown as RootStore);
-    permissions.store = store;
+    stores.permissions = store;
+    const root = { router: { workspaceSlug: "acme", projectId: "project-1" } } as unknown as RootStore;
+    stores.cycle = new CycleStore(root);
+    stores.module = new ModulesStore(root);
+    stores.view = new ProjectViewStore(root);
     runInAction(() => {
       store.workspaceUserInfo.acme = { id: "member-1", role: 15 } as unknown as IWorkspaceMemberMe;
     });
@@ -223,5 +250,50 @@ describe("ProjectAuthWrapper", () => {
     await wait();
     expect(sent()).toEqual(each(2));
     expect(requests.labels).toHaveBeenLastCalledWith("acme", "project-2");
+  });
+
+  it.each(["cycles", "modules", "views"] as const)("asks for the %s again after a failed request", async (name) => {
+    requests[name].mockRejectedValueOnce({ error: "failed" });
+    render(page("project-1", cache));
+    await answerRoles({ "project-1": 15 });
+    await wait(400);
+
+    // The empty list that follows is an answer, so it is not asked for again.
+    expect(sent()).toEqual({ ...each(1), [name]: 2 });
+  });
+
+  it("stops asking for the cycles, modules and views after three more failures", async () => {
+    for (const name of ["cycles", "modules", "views"] as const) requests[name].mockRejectedValue({ error: "refused" });
+    render(page("project-1", cache));
+    await answerRoles({ "project-1": 15 });
+    await wait(600);
+
+    expect(sent()).toEqual({ ...each(1), cycles: 4, modules: 4, views: 4 });
+  });
+
+  it("gives a workspace admin the admin role from the start, whatever the project role is", async () => {
+    runInAction(() => {
+      store.workspaceUserInfo.acme = { id: "member-1", role: 20 } as unknown as IWorkspaceMemberMe;
+    });
+    const view = render(page("project-1", cache));
+    await answerRoles({ "project-1": 5 });
+    expect(store.getProjectRoleByWorkspaceSlugAndProjectId("acme", "project-1")).toBe(20);
+    expect(view.queryByTestId("content")).not.toBeNull();
+    expect(sent()).toEqual(each(1));
+
+    // Another project role leaves the admin role, and so the data, as it is.
+    await answerRoles({ "project-1": 15 });
+    expect(sent()).toEqual(each(1));
+  });
+
+  it("closes the page of a user removed from the project, without asking for data", async () => {
+    const view = render(page("project-1", cache));
+    await answerRoles({ "project-1": 15 });
+    expect(view.queryByTestId("content")).not.toBeNull();
+
+    await answerRoles({});
+    expect(view.queryByTestId("content")).toBeNull();
+    expect(view.queryByTestId("restriction")).not.toBeNull();
+    expect(sent()).toEqual(each(1));
   });
 });
