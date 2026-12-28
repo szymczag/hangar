@@ -320,7 +320,9 @@ Below are the most import keys you must refer to. _<span style="color: #fcba03">
 > control queues of its own. Check with
 > `rabbitmqctl list_permissions -p <virtual host>`: the three patterns (configure, write,
 > read) must match these names. Without the rights to `external` and `bulk`, RabbitMQ
-> answers `ACCESS_REFUSED`, and webhooks and exports do not run.
+> answers `ACCESS_REFUSED`, and webhooks and exports do not run. In releases after
+> 0.9.16, and with RabbitMQ 4.2.7, 4.3.1 or later, the log of `worker` then names every
+> five minutes each of the two queues to which the user has no rights at all.
 
 > Database error logging - The bundled Postgres (`plane-db`) logs a failed
 > statement without its text or the values of the rejected row, either of which
