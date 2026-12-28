@@ -421,11 +421,12 @@ Known problems, not new in this release:
 - If the mail server cannot be reached, or its name cannot be resolved, when Hangar sends
   a sign-in code, a password reset, an invitation or another account email, that email is
   not tried again ([#784](https://github.com/szymczag/hangar/issues/784)). With
-  `EMAIL_DELIVERY_V2_ENABLED=1`, which the chart sets, the same holds for unencrypted
-  emails about work items. The code for this is the same in `0.9.15`. It matters more now,
-  because waiting emails survive a restart and are sent right after the start: if you run
-  the mail server beside Hangar, start it first. Request a new code or reset, or resend a
-  workspace invitation. Withdraw a project invitation and invite the address again.
+  `EMAIL_DELIVERY_V2_ENABLED=1`, which the chart sets when `mail.enabled` is `true`, the
+  same holds for unencrypted emails about work items. The code for this is the same in
+  `0.9.15`. It matters more now, because waiting emails survive a restart and are sent
+  right after the start: if you run the mail server beside Hangar, start it first. Request
+  a new code or reset, or resend a workspace invitation. Withdraw a project invitation
+  and invite the address again.
 - A Google Calendar event of a workshop that could not be written 100 times is tried
   again every minute instead of every six hours. That takes about 22 days of failures,
   and an edit of the workshop starts over
