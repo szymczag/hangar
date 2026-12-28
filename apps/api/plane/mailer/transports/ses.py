@@ -43,6 +43,10 @@ _RETRYABLE_CODES = {
     "ThrottlingException",
     "TooManyRequestsException",
 }
+# The request did not arrive in full, too many of them, or the service did not take
+# it. AWS gives no absolute promise for a 503, but without another attempt a short
+# outage of SES would lose the mail.
+_RETRYABLE_STATUSES = {408, 429, 503}
 _CONFIGURATION_SET_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _TAG_RE = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
 
@@ -109,7 +113,7 @@ class SESAPITransport:
             error = exc.response.get("Error", {})
             code = str(error.get("Code", "SESClientError"))
             http_status = int(exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode", 0) or 0)
-            if code in _RETRYABLE_CODES or http_status == 429:
+            if code in _RETRYABLE_CODES or http_status in _RETRYABLE_STATUSES:
                 raise MailRetryableError(f"SES API temporary failure ({code})") from exc
             if http_status >= 500:
                 # SES does not say that a request it answers this way had no effect.

@@ -194,8 +194,11 @@ def ses_endpoint(monkeypatch):
     [
         (None, MailAcceptanceUnknownError),
         ((500, "InternalFailure"), MailAcceptanceUnknownError),
-        ((503, "ServiceUnavailable"), MailAcceptanceUnknownError),
+        ((502, ""), MailAcceptanceUnknownError),
         ((504, ""), MailAcceptanceUnknownError),
+        ((503, "ServiceUnavailable"), MailRetryableError),
+        ((503, ""), MailRetryableError),
+        ((408, "RequestTimeoutException"), MailRetryableError),
         ((429, "TooManyRequestsException"), MailRetryableError),
         ((400, "ThrottlingException"), MailRetryableError),
         ((400, "MessageRejected"), MailPermanentError),

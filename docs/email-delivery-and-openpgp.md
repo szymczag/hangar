@@ -203,7 +203,7 @@ Public certificates are stored as validated public material. Access remains limi
 - A work item notification that is not encrypted is tried again by the five-minute notification run, up to five attempts.
 - Until its producer tries again, a clear message has the status `failed_retryable`. If nobody does within 24 hours, for example because the code expired, the row becomes `failed_permanent`.
 - When account mail is given up, the worker log has one line that starts with `Account email not sent` or `Clear email`. It names the task or the outbox row and the kind of error, never the address, the code or the link.
-- Each attempt makes one request to the SES API. A lost response, a closed connection or a 5xx answer becomes `acceptance_unknown` and is not blindly resent, also for encrypted mail. Throttling is a definite refusal and is tried again.
+- Each attempt makes one request to the SES API. A lost response, a closed connection or a 5xx answer other than 503 becomes `acceptance_unknown` and is not blindly resent, also for encrypted mail. Throttling, 408 (the request did not arrive in full) and 503 (service unavailable) are tried again. AWS does not promise that a request answered with 503 had no effect, so a second copy is then possible but unlikely.
 - A provider event can reconcile accepted, delivered, bounced, complained, rejected, delayed, or rendering-failure state.
 - An older provider event cannot regress a newer state.
 - A hard bounce or complaint activates local suppression immediately.

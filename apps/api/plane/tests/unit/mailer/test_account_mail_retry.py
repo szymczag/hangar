@@ -49,9 +49,9 @@ from plane.db.models import (
     WorkspaceMemberInvite,
 )
 from plane.mailer.enums import DeliveryMode, MailPolicyClass, OutboxStatus
-from plane.mailer.exceptions import MailRetryableError
+from plane.mailer.exceptions import MailPolicyError, MailRetryableError
 from plane.mailer.retry import RETRY_DELAYS
-from plane.mailer.service import enqueue_rendered_email
+from plane.mailer.service import CLEAR_INTERRUPTED, enqueue_rendered_email
 from plane.settings.redis import redis_instance
 from plane.tests.factories import ProjectFactory, ProjectMemberFactory, UserFactory, WorkspaceFactory
 
@@ -593,10 +593,10 @@ def with_outbox():
         yield
 
 
-def _enqueue():
+def _enqueue(to=TO, template_key="auth.magic_signin"):
     return enqueue_rendered_email(
-        recipient_email=TO,
-        template_key="auth.magic_signin",
+        recipient_email=to,
+        template_key=template_key,
         subject="Login code",
         text_body=f"Code {CODE}",
         idempotency_key="test:one-intent",
@@ -651,6 +651,47 @@ def test_a_slow_attempt_records_how_it_ended(with_outbox, mail_server, step, sta
     assert _enqueue().status == status
     assert _enqueue().status == status
     assert mail_server.attempts == 1
+
+
+@pytest.mark.parametrize("other", [{"to": "other@example.com"}, {"template_key": "account.email_updated"}])
+def test_a_row_that_may_be_tried_again_takes_no_other_mail(with_outbox, mail_server, other):
+    mail_server.script = ["refused"]
+    with pytest.raises(MailRetryableError):
+        _enqueue()
+
+    with pytest.raises(MailPolicyError):
+        _enqueue(**other)
+
+    row = EmailOutbox.objects.get()
+    assert (row.recipient_email, row.template_key, row.attempts) == (TO, "auth.magic_signin", 1)
+    assert (mail_server.attempts, mail_server.accepted) == (1, [])
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        pytest.param({"attempts": 2}, id="a-later-attempt-runs"),
+        pytest.param(
+            {"attempts": 2, "status": OutboxStatus.ACCEPTANCE_UNKNOWN, "last_error_code": CLEAR_INTERRUPTED},
+            id="a-later-attempt-was-interrupted",
+        ),
+        pytest.param(
+            {"status": OutboxStatus.ACCEPTANCE_UNKNOWN, "last_error_code": "acceptance_unknown"},
+            id="the-outcome-is-unknown-for-another-reason",
+        ),
+    ],
+)
+def test_an_attempt_does_not_overwrite_what_others_wrote(with_outbox, mail_server, written):
+    def write():
+        EmailOutbox.objects.update(**written)
+
+    mail_server.script = [write]
+    with pytest.raises(MailRetryableError):
+        _enqueue()
+
+    row = EmailOutbox.objects.get()
+    assert row.status == written.get("status", OutboxStatus.PROCESSING)
+    assert row.last_error_code == written.get("last_error_code", "")
 
 
 def test_mail_of_a_process_that_died_stays_unknown(with_outbox, mail_server):
