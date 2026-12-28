@@ -11,11 +11,11 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.16",
+  version: "0.9.17-rc.1",
   highlights: [
-    "Slow webhooks and exports have a worker of their own.",
-    "Waiting background tasks survive a restart on Compose.",
-    "Large hosts need less memory, small hosts more.",
+    "Email is tried again when the mail server is unreachable.",
+    "Workers log why a task failed or why they stopped.",
+    "Opening a project sends fewer requests.",
   ],
   upstream: {
     version: "1.5.3",

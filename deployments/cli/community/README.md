@@ -734,7 +734,9 @@ and `bulk`. If you changed `RABBITMQ_VHOST`, use it in place of `plane`. The
 second number counts running imports and tasks that a worker holds until a set
 time: the cleanup after an upload waits 11 minutes, and for some images from old
 releases about an hour. A webhook request that its receiver does not answer is
-tried again up to five times, up to ten minutes apart. If you do not wait in one of
+tried again up to five times, up to ten minutes apart. From 0.9.17-rc.1, an invitation
+or account notice waits there too while the mail server is unreachable, for up to about
+three hours and 20 minutes. If you do not wait in one of
 the three cases above, those tasks do not run. A lost export then stays "queued" in
 the list for good: start it again. A lost project copy starts again by itself, normally
 within about 10 minutes once Hangar runs again. Until it is finished, other copies with
@@ -1218,8 +1220,8 @@ next `./setup.sh restart`. Now RabbitMQ keeps the password, and the API and work
 cannot log in: opening the work item list, creating and editing fail with error 500.
 Look for `ACCESS_REFUSED` in the log of `beat-worker`. The log of `api` shows it only
 once somebody uses Hangar. `worker`, `external-worker`, `mail-worker` and
-`import-worker` stop with exit code 1. In 0.9.16 they do not log the reason; later
-releases log it as `Unrecoverable error: AccessRefused (ACCESS_REFUSED ...)`. This also
+`import-worker` stop with exit code 1. From 0.9.17-rc.1 they log the reason, as
+`Unrecoverable error: AccessRefused (ACCESS_REFUSED ...)`; in 0.9.16 they do not. This also
 happens if you change it after going back to 0.9.15 or older and then upgrade again.
 Give RabbitMQ the password that is in `plane.env`, then run `./setup.sh restart`. With
 podman-compose 1.3.0, run the command inside `plane-app/` with
