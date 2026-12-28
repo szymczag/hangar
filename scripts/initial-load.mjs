@@ -32,8 +32,14 @@ export function builtApp(app) {
   const files = readdirSync(assets).filter((file) => file.endsWith(".js"));
   const sources = new Map(files.map((file) => [file, readFileSync(new URL(file, assets), "utf8")]));
 
-  const manifestFile = files.find((file) => file.startsWith("manifest-"));
-  assert.ok(manifestFile, `the ${app} build has no route manifest`);
+  // A cached build restored over an older one leaves both in the directory, and the older one could be read.
+  const manifests = files.filter((file) => file.startsWith("manifest-"));
+  assert.equal(
+    manifests.length,
+    1,
+    `apps/${app}/build must hold one route manifest, found ${manifests.length}: remove apps/${app}/build and build again`
+  );
+  const [manifestFile] = manifests;
   const { entry, routes } = JSON.parse(
     sources
       .get(manifestFile)
