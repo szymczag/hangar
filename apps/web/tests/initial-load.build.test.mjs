@@ -12,7 +12,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { builtApp } from "../../../scripts/bundle/initial-load.mjs";
+import { builtApp } from "../../../scripts/initial-load.mjs";
 
 const web = builtApp("web");
 
