@@ -84,23 +84,28 @@ a page, compressed with gzip:
 | Page                | Before   | Now      |
 | ------------------- | -------- | -------- |
 | Published board     | 1107 KiB | 545 KiB  |
-| Project work items  | 1779 KiB | 1103 KiB |
-| Cycle               | 1793 KiB | 1118 KiB |
-| Members in settings | 1517 KiB | 987 KiB  |
+| Project work items  | 1780 KiB | 1104 KiB |
+| Cycle               | 1793 KiB | 1119 KiB |
+| Members in settings | 1517 KiB | 988 KiB  |
 
-- In a test with 10 Mbit/s and 40 ms per request, the work items showed after 4.9 instead
-  of 5.4 seconds, a cycle after 4.4 instead of 5.4, the members after 3.9 instead of 4.4,
-  and a published board after 1.3 instead of 1.9. The home page and the sign-in page
-  download less too, but showed at the same time as before.
+- In a test with 10 Mbit/s, 40 ms per request and an empty browser cache, the work items
+  showed after 5.0 instead of 5.3 seconds, a cycle after 4.6 instead of 5.4, the members
+  after 4.5 instead of 4.8, and a published board after 1.3 instead of 1.9. The home page
+  and the sign-in page download less too, but showed at the same time as before in an
+  earlier test.
 - **The price: the first editor takes longer if you open it right after the page.** In the
   same test, the description in the create dialog was there after about 0.9 seconds instead
   of 0.1, and the content of the first work item opened beside the list after 0.9 instead
-  of 0.3. Until then you see a placeholder. The title can be typed and the work item saved
-  at once. Hangar loads the editor by itself five seconds after the page, and from then on
-  both open as fast as before.
+  of 0.4. Until then you see a placeholder. The title can be typed and the work item saved
+  at once.
+- Hangar loads the editor by itself five seconds after the page. From then on the dialog
+  opens as fast as before. The first work item opened beside the list still needs a small
+  download, in this test 0.8 instead of 0.4 seconds; the next ones open as before.
 - On a published board, the editor is not loaded ahead. The first work item that a visitor
-  opens shows its content after about 0.9 seconds instead of 0.1, the next ones at once.
-- With a processor four times slower, these first openings took 1.2 to 2.0 seconds.
+  opens shows its content after about 0.9 seconds instead of 0.2, the next ones as fast as
+  before.
+- In an earlier test with a processor four times slower, these first openings took 1.2 to
+  2.0 seconds.
 - Pages that show an editor at once, such as the full page of a work item and the
   notifications, download about as much as before.
 
@@ -120,7 +125,7 @@ Read these notes before you upgrade from `0.9.16`:
    `0.9.16` keeps them in the volume of the bundled RabbitMQ when `setup.sh` removes the
    containers, and they run after the start. So you need not wait until the queues are
    empty. A task that is already running is cut off after about ten seconds: let running
-   exports finish and choose a quiet time. In a test, edits, emails, an
+   exports finish and choose a quiet time. In tests, edits, emails, an
    export, a project copy, an import and a webhook request that waited were all done after
    the upgrade, once each. Swarm was not tested for this; take the care
    that [the
@@ -149,8 +154,12 @@ Read these notes before you upgrade from `0.9.16`:
      ([#782](https://github.com/szymczag/hangar/issues/782)). Webhooks and exports do not
      run then. Until now, a scheduled task failed instead. Only RabbitMQ 4.2.7, 4.3.1 and
      later refuse this check. With older ones, such as the bundled 3.13.6, the line does
-     not appear; the [`0.9.16` notes](hangar-v0.9.16.md#migrations-and-compatibility) say
-     how to check the rights.
+     not appear. There `external-worker` stops at its next start with
+     `Unrecoverable error: AccessRefused`, which names the queue. If tasks wait in the
+     queue, `worker` writes that no worker reads it and advises to start the external
+     worker. That does not help here: give the user the rights first. The
+     [`0.9.16` notes](hangar-v0.9.16.md#migrations-and-compatibility) say how to check
+     them.
    - After a wrong `RABBITMQ_PASSWORD`, every worker that stops now names the reason, for
      example `Unrecoverable error: AccessRefused (ACCESS_REFUSED ...)`. The advice of the
      `0.9.16` notes to look only in the log of `beat-worker` applies to `0.9.16`.
@@ -293,25 +302,42 @@ version `0.9.17`, and OCI chart
 
 ## Known limitations and rollback
 
-**Tested on the release candidates.** The published `0.9.17-rc.1` was tested on one
-complete Compose installation with 16 cores, one API process and synthetic data. It ran
-with Podman and podman-compose 1.3.0, not with Docker. The installation went from `0.9.16`
-to the candidate and back to `0.9.16` twice, and then to the candidate again.
+**Tested on the release candidates.** The published `0.9.17-rc.1` and `0.9.17-rc.2`, which
+has this release's code, were tested on one complete Compose installation with 16 cores,
+one API process and synthetic data. It ran with Podman and podman-compose 1.3.0, not with
+Docker. The installation went from `0.9.16` to each candidate and back to `0.9.16`, and
+also from the first candidate to the second. The email tests below ran on `0.9.17-rc.1`
+unless they say otherwise.
 
 - **Upgrade and rollback.** With `setup.sh`, all upgrades and rollbacks worked without a
   migration, and the containers ran the published images. From the start of the command
   until Hangar was ready it took 56 to 72 seconds. In `plane.env`, only `APP_RELEASE`
   changed, and lines that the template does not list were removed
   ([#795](https://github.com/szymczag/hangar/issues/795)).
-- **Waiting tasks.** Tasks of every kind waited during two upgrades, one with
-  `EMAIL_DELIVERY_V2_ENABLED` off and one with it on. All were done once each, among them a
-  Todoist import and an encrypted email in the second one.
+- **Waiting tasks.** Tasks of every kind waited during three upgrades from `0.9.16`, one
+  with `EMAIL_DELIVERY_V2_ENABLED` off and two with it on, and during the rollback from
+  `0.9.17-rc.2`. All were done once each, among them a Todoist import and an encrypted email
+  in the upgrades with the setting on.
+- **Loading the editor and the charts later**, on `0.9.17-rc.2`. While the editor's file was
+  held back or missing, no typed text was lost, and a work item could be saved. When the
+  file was missing, the message appeared without a reload, and in Chromium and Firefox
+  Refresh brought the editor back. Creating and editing with tables, pictures and mentions,
+  comments, stickies, charts, a page typed by two people, a guest and a published board
+  worked in Chromium as on `0.9.17-rc.1`. In Firefox this pass was not completed.
+- **Missing pictures and old tabs.** With the picture missing, `0.9.17-rc.2` kept the page
+  and the typed comment. A tab of `0.9.17-rc.1`, whose code for this is that of `0.9.16`,
+  reloaded and lost it. Tabs that stayed open over an upgrade or the rollback kept a typed
+  comment and could send it, as long as the page did not reload.
+- **Refused queues.** With RabbitMQ 4.3.1, the log named each queue to which the user had no
+  rights, and no error came when the rights were there. With the bundled 3.13.6 it was as
+  note 2 says.
 - **Email.** Nine kinds of account email arrived exactly once after the mail server had
   refused connections or refused for the moment, its name had not resolved, or it had
   dropped connections or stayed silent. With `EMAIL_DELIVERY_V2_ENABLED=1`, not every fault
   was tried with every kind. After a final refusal, none was tried again.
   Withdrawn, accepted and expired invitations, a replaced code, a reset after a password
-  change and notices that were no longer true were not sent.
+  change and notices that were no longer true were not sent. On `0.9.17-rc.2`, all nine kinds
+  arrived once after refused connections and after 85 seconds of silence.
 - **Many waiting emails.** 300 invitations waited, and `worker` was restarted in the middle.
   240 more waited through a silent server, a stop of RabbitMQ and a rollback to `0.9.16`
   with `EMAIL_DELIVERY_V2_ENABLED` off. All of them arrived, none twice.
@@ -319,29 +345,18 @@ to the candidate and back to `0.9.16` twice, and then to the candidate again.
   attempts. The long one was followed for about 45 minutes, not to its end.
 - **Worker log.** Failed and unknown tasks, a broken message, both time limits, a lost
   process, a stopped RabbitMQ, a wrong password and a missing virtual host each left the
-  lines that these notes describe. More than 340 values of the test, such as addresses,
+  lines that these notes describe. More than 340 values of each test, such as addresses,
   codes and message texts, did not appear in the logs of the API and the workers.
 - **Opening a project** took 32 API requests in every load, instead of 33 or 43.
-- **Speed and memory** were at the level of `0.9.16`: lists, boards, edits, delays under load
-  and the memory of the workers.
-- **Regression scripts.** 163 checks passed and 5 failed, the same five as on `0.9.16`.
-  Three concern live collaboration: the merged text after a guest reloads the page, and two
-  checks of how a forced close of the connection is answered. Two concern published boards:
-  a signed-in upvote and an emoji reaction. Separate checks passed: a pass through the
-  interface in a browser, a public board, 16 uploads at once, and an export with its signed
-  download link.
-
-**Loading the editor and the charts later, missing pictures and refused queues** came with
-`0.9.17-rc.2`. They were tested on their own in a development environment:
-
-- **Loading later.** Automated tests of the build keep the editor and the charts out of the
-  first load of 16 pages of the web app and of the published boards. In a browser with a
-  real API and the editor's file held back or missing: typing and saving in the create
-  dialog, work items opened quickly one after the other, and pasting an image. Firefox,
-  Safari and a screen reader were not tried.
-- **A missing picture.** With the file missing, the page stayed and a typed comment was kept;
-  a missing file of a page still reloads it.
-- **Refused queues**, with RabbitMQ 4.3.1 and 3.13.6 and a user without the rights.
+- **Speed and memory** of the server: `0.9.17-rc.1` was at the level of `0.9.16`, and
+  `0.9.17-rc.2` at that of `0.9.17-rc.1`, for lists, boards, edits, delays under load and the
+  memory of the workers.
+- **Regression scripts.** On both candidates 163 checks passed and 5 failed, the same five as
+  on `0.9.16`. Three concern live collaboration: the merged text after a guest reloads the
+  page, and two checks of how a forced close of the connection is answered. Two concern
+  published boards: a signed-in upvote and an emoji reaction. Separate checks passed: a pass
+  through the interface in a browser, a public board, 16 uploads at once, and an export with
+  its signed download link.
 
 **Tested only in a development environment**, with synthetic data:
 
@@ -360,12 +375,19 @@ rules, upgrades to the same chart with a changed value and uninstalls it.
 The figures in these notes come from these tests, on shared machines, mostly once per case.
 They are measurements, not a promise: yours depend on your data and hardware.
 
-**Not tested yet:** what came with `0.9.17-rc.2`, on a complete installation; the long
-schedule to its 19th attempt in real time; more than 300 waiting emails; a mail server
-that needs a login or TLS, and a wrong password for it; an email whose connection breaks
-after it was handed over, and a mail server that answers only some connections, on a
-complete installation; the real SES API; Docker, Swarm and a running all-in-one image; and
-on Kubernetes, the upgrade from `0.9.16` and the rollback to it.
+**Not tested yet:** Safari itself and a screen reader with the parts that load later; the
+long schedule to its 19th attempt in real time; more than 300 waiting emails; a mail
+server that needs a login or TLS, and a wrong password for it; an email whose connection
+breaks after it was handed over, and a mail server that answers only some connections, on
+a complete installation; the real SES API; Docker, Swarm and a running all-in-one image;
+and on Kubernetes, the upgrade from `0.9.16` and the rollback to it.
+
+Known problem, new in this release:
+
+- In WebKit, and so possibly in Safari, Refresh may not bring back a part of the page that
+  could not be loaded, even when its file is there again. If the message comes back after
+  Refresh, open the page in a new tab. Other browsers in the test, Chromium and Firefox,
+  recovered with Refresh.
 
 Known problems, not new in this release:
 

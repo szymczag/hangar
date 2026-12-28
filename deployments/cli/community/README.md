@@ -323,6 +323,10 @@ Below are the most import keys you must refer to. _<span style="color: #fcba03">
 > answers `ACCESS_REFUSED`, and webhooks and exports do not run. From
 > 0.9.17, and with RabbitMQ 4.2.7, 4.3.1 or later, the log of `worker` then names
 > every five minutes each of the two queues to which the user has no rights at all.
+> Older RabbitMQ releases do not refuse this check. There, `external-worker` stops at
+> its next start with `Unrecoverable error: AccessRefused`, which names the queue. If
+> tasks wait in the queue, `worker` advises to start the external worker; that does not
+> help until the user has the rights.
 
 > Database error logging - The bundled Postgres (`plane-db`) logs a failed
 > statement without its text or the values of the rejected row, either of which
@@ -581,8 +585,9 @@ Compose file of your own, add both or neither:
 - With the setting but without a running `external-worker` (removed, stopped, or
   `EXTERNAL_WORKER_REPLICAS=0`), webhooks and exports wait. Every five minutes
   the log of `worker` then says how many wait and that no worker reads their
-  queue. After six hours RabbitMQ moves each waiting task to `worker`, which
-  runs it. `./setup.sh stop`, `restart` and `upgrade` keep the waiting tasks, and
+  queue. If `external-worker` stops again after you start it, its own log has the
+  reason, for example missing rights in RabbitMQ (`AccessRefused`). After six hours
+  RabbitMQ moves each waiting task to `worker`, which runs it. `./setup.sh stop`, `restart` and `upgrade` keep the waiting tasks, and
   the six hours go on while Hangar is stopped.
 
 Hangar 0.9.15 and older do not see these tasks, so [let the background tasks

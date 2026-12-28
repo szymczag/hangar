@@ -577,7 +577,9 @@ idle and up to one database connection while it runs a task.
   before.
 - **If no Pod reads the queue**, for example after `kubectl scale --replicas 0`,
   webhooks and exports wait. Every five minutes the log of `worker` then says how
-  many wait and that no worker reads their queue. After six hours RabbitMQ
+  many wait and that no worker reads their queue. If the Pod runs but stops again,
+  its own log has the reason, for example missing rights in RabbitMQ
+  (`AccessRefused`). After six hours RabbitMQ
   moves each waiting task to `worker`. None is lost as long as RabbitMQ keeps its
   data, which the evaluation profile's does in its volume. With
   `externalWorker.enabled: false` from the start the queues do not exist, and this

@@ -73,7 +73,9 @@ patterns, for configure, write and read, must match these names. Without the rig
 queued, and `external-worker` cannot read them. From `0.9.17`, and with
 RabbitMQ 4.2.7, 4.3.1 or later, the log of `worker` then names every five minutes each of
 the two queues to which the user has no rights at all. Older RabbitMQ releases do not
-refuse this check.
+refuse this check. There, `external-worker` stops at its next start with
+`Unrecoverable error: AccessRefused`, which names the queue. If tasks wait in the queue, `worker` advises
+to start the external worker; that does not help until the user has the rights.
 
 Configure PostgreSQL to log failed statements without their text or row
 values: set `log_min_error_statement = panic` and `log_error_verbosity = terse`

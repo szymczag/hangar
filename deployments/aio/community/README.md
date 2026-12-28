@@ -56,7 +56,11 @@ You must provide these environment variables:
   write, read) must match these names. Without the rights to `external` and `bulk`,
   RabbitMQ answers `ACCESS_REFUSED`, and webhooks and exports do not run. From
   0.9.17, and with RabbitMQ 4.2.7, 4.3.1 or later, the log of the worker then
-  names every five minutes each of the two queues to which the user has no rights at all
+  names every five minutes each of the two queues to which the user has no rights at all.
+  Older RabbitMQ releases do not refuse this check. There, the second worker stops at its
+  next start with `Unrecoverable error: AccessRefused`, which names the queue. If tasks
+  wait in the queue, the first worker advises to start the external worker; that does not
+  help until the user has the rights
 
 #### Storage Configuration
 
