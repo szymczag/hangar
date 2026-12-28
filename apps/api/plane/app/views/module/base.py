@@ -393,6 +393,8 @@ class ModuleViewSet(BaseViewSet):
                 "backlog_issues",
                 "created_at",
                 "updated_at",
+                # Fork: null here; it clears the date a client kept from before the module was restored
+                "archived_at",
             )
             datetime_fields = ["created_at", "updated_at"]
             modules = user_timezone_converter(modules, datetime_fields, request.user.user_timezone)

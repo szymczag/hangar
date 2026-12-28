@@ -45,6 +45,13 @@ interface IProjectAuthWrapper {
   isLoading?: boolean;
 }
 
+// Fork (see FORK.md row 325): the cycle, module and view stores catch a failed request and return nothing, as they do
+// after a successful one. Fail when the project's list never loaded, so that SWR tries again.
+const failUnlessLoaded = async (request: Promise<unknown>, fetchedMap: Record<string, boolean>, projectId: string) => {
+  await request;
+  if (!fetchedMap[projectId]) throw new Error("The project's data could not be loaded");
+};
+
 export const ProjectAuthWrapper = observer(function ProjectAuthWrapper(props: IProjectAuthWrapper) {
   const { workspaceSlug, projectId, children, isLoading: isParentLoading = false } = props;
   // states
@@ -53,10 +60,10 @@ export const ProjectAuthWrapper = observer(function ProjectAuthWrapper(props: IP
   const { fetchUserProjectInfo, allowPermissions, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   const { fetchProjectDetails } = useProject();
   const { joinProject } = useUserPermissions();
-  const { fetchAllCycles } = useCycle();
-  const { fetchModulesSlim, fetchModules } = useModule();
+  const { fetchAllCycles, fetchedMap: fetchedCycles } = useCycle();
+  const { fetchModules, fetchedMap: fetchedModules } = useModule();
   const { initGantt } = useTimeLineChart(GANTT_TIMELINE_TYPE.MODULE);
-  const { fetchViews } = useProjectView();
+  const { fetchViews, fetchedMap: fetchedViews } = useProjectView();
   const {
     project: { fetchProjectMembers, fetchProjectUserProperties },
   } = useMember();
@@ -72,6 +79,10 @@ export const ProjectAuthWrapper = observer(function ProjectAuthWrapper(props: IP
     projectId
   );
   const currentProjectRole = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
+  // Fork (see FORK.md row 325): the keys below hold the role, so they wait for it; otherwise each request is sent
+  // once without the role and once more with it. Without a role the page is not shown, so nothing needs its data.
+  const roleKey = (key: (projectId: string, projectRole: EUserPermissions | undefined) => string) =>
+    currentProjectRole === undefined ? null : key(projectId, currentProjectRole);
   const isWorkspaceAdmin = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.WORKSPACE, workspaceSlug);
   // Initialize module timeline chart
   useEffect(() => {
@@ -88,53 +99,62 @@ export const ProjectAuthWrapper = observer(function ProjectAuthWrapper(props: IP
   useSWR(PROJECT_ME_INFORMATION(workspaceSlug, projectId), () => fetchUserProjectInfo(workspaceSlug, projectId));
   // fetching project member preferences
   useSWR(
-    currentUserData?.id ? PROJECT_MEMBER_PREFERENCES(projectId, currentProjectRole) : null,
+    currentUserData?.id ? roleKey(PROJECT_MEMBER_PREFERENCES) : null,
     currentUserData?.id ? () => fetchProjectUserProperties(workspaceSlug, projectId) : null,
     { revalidateIfStale: false, revalidateOnFocus: false }
   );
   // fetching project labels
-  useSWR(PROJECT_LABELS(projectId, currentProjectRole), () => fetchProjectLabels(workspaceSlug, projectId), {
+  useSWR(roleKey(PROJECT_LABELS), () => fetchProjectLabels(workspaceSlug, projectId), {
     revalidateIfStale: false,
     revalidateOnFocus: false,
   });
   // fetching project members
-  useSWR(PROJECT_MEMBERS(projectId, currentProjectRole), () => fetchProjectMembers(workspaceSlug, projectId), {
+  useSWR(roleKey(PROJECT_MEMBERS), () => fetchProjectMembers(workspaceSlug, projectId), {
     revalidateIfStale: false,
     revalidateOnFocus: false,
   });
   // fetching project states
-  useSWR(PROJECT_STATES(projectId, currentProjectRole), () => fetchProjectStates(workspaceSlug, projectId), {
+  useSWR(roleKey(PROJECT_STATES), () => fetchProjectStates(workspaceSlug, projectId), {
     revalidateIfStale: false,
     revalidateOnFocus: false,
   });
   // fetching project intake state
-  useSWR(PROJECT_INTAKE_STATE(projectId, currentProjectRole), () => fetchProjectIntakeState(workspaceSlug, projectId), {
+  useSWR(roleKey(PROJECT_INTAKE_STATE), () => fetchProjectIntakeState(workspaceSlug, projectId), {
     revalidateIfStale: false,
     revalidateOnFocus: false,
   });
   // fetching project estimates
-  useSWR(PROJECT_ESTIMATES(projectId, currentProjectRole), () => getProjectEstimates(workspaceSlug, projectId), {
+  useSWR(roleKey(PROJECT_ESTIMATES), () => getProjectEstimates(workspaceSlug, projectId), {
     revalidateIfStale: false,
     revalidateOnFocus: false,
   });
   // fetching project cycles
-  useSWR(PROJECT_ALL_CYCLES(projectId, currentProjectRole), () => fetchAllCycles(workspaceSlug, projectId), {
-    revalidateIfStale: false,
-    revalidateOnFocus: false,
-  });
+  useSWR(
+    roleKey(PROJECT_ALL_CYCLES),
+    () => failUnlessLoaded(fetchAllCycles(workspaceSlug, projectId), fetchedCycles, projectId),
+    {
+      revalidateIfStale: false,
+      revalidateOnFocus: false,
+    }
+  );
   // fetching project modules
   useSWR(
-    PROJECT_MODULES(projectId, currentProjectRole),
-    async () => {
-      await Promise.all([fetchModulesSlim(workspaceSlug, projectId), fetchModules(workspaceSlug, projectId)]);
-    },
-    { revalidateIfStale: false, revalidateOnFocus: false }
+    roleKey(PROJECT_MODULES),
+    () => failUnlessLoaded(fetchModules(workspaceSlug, projectId), fetchedModules, projectId),
+    {
+      revalidateIfStale: false,
+      revalidateOnFocus: false,
+    }
   );
   // fetching project views
-  useSWR(PROJECT_VIEWS(projectId, currentProjectRole), () => fetchViews(workspaceSlug, projectId), {
-    revalidateIfStale: false,
-    revalidateOnFocus: false,
-  });
+  useSWR(
+    roleKey(PROJECT_VIEWS),
+    () => failUnlessLoaded(fetchViews(workspaceSlug, projectId), fetchedViews, projectId),
+    {
+      revalidateIfStale: false,
+      revalidateOnFocus: false,
+    }
+  );
 
   // handle join project
   const handleJoinProject = () => {
