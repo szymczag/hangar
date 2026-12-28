@@ -3,6 +3,7 @@
 # See the LICENSE file for details.
 
 # Python imports
+import json
 from datetime import timedelta
 
 # Third party imports
@@ -10,19 +11,45 @@ from celery import shared_task
 from django.db import OperationalError
 
 # Django imports
+from django.core.cache import cache
 from django.template.loader import render_to_string
 
 # Module imports
 from plane.db.models import User
+from plane.mailer.exceptions import MailerError
+from plane.mailer.retry import code_store, log_outdated_mail, retry_account_mail
 from plane.mailer.service import enqueue_rendered_email
 from plane.mailer.tokens import email_idempotency_token
 from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
 
 
+def email_update_code_pointer(email, token):
+    """Cache key under which the API notes where it keeps this code.
+
+    Fork (see FORK.md): that place depends on the user, whom the task's message
+    does not name. The key holds neither the address nor the code.
+    """
+    return f"email_update_code:{email_idempotency_token('email-update-code', email.lower(), token)}"
+
+
+def _is_current_code(email, token, first_attempt):
+    code_key = code_store(cache.get, email_update_code_pointer(email, token))
+    if code_key is None:
+        # Expired, or issued by an API older than the pointer: the first attempt
+        # sends as before, a later one cannot tell and does not.
+        return first_attempt
+    record = code_store(cache.get, code_key)
+    return record is not None and json.loads(record).get("token") == token
+
+
 @shared_task(autoretry_for=(OperationalError,), retry_backoff=True, retry_jitter=True, max_retries=5)
 def send_email_update_magic_code(email, token):
     try:
+        if not _is_current_code(email, token, first_attempt=not send_email_update_magic_code.request.retries):
+            log_outdated_mail(send_email_update_magic_code)
+            return
+
         subject = "Verify your new email address"
         context = {"code": token, "email": email}
 
@@ -41,6 +68,8 @@ def send_email_update_magic_code(email, token):
             idempotency_key=f"email-update-code:{email_idempotency_token('email-update-code', email.lower(), token)}",
         )
         return
+    except MailerError as e:
+        retry_account_mail(send_email_update_magic_code, e)
     except Exception as e:
         log_exception(e)
         if isinstance(e, OperationalError):
@@ -77,6 +106,8 @@ def send_email_update_confirmation(email, event_id):
             ),
         )
         return
+    except MailerError as e:
+        retry_account_mail(send_email_update_confirmation, e)
     except Exception as e:
         log_exception(e)
         if isinstance(e, OperationalError):

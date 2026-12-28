@@ -102,6 +102,14 @@ def _is_allowed_ip(ip, allowed_ips):
     )
 
 
+class HostnameResolutionError(ValueError):
+    """The hostname has no address right now, which says nothing about whether it is allowed.
+
+    Fork (see FORK.md): a ValueError like every other refusal here, so a caller
+    that does not tell them apart behaves as before.
+    """
+
+
 def resolve_and_validate(hostname, allowed_ips=None, require_safe=True):
     """
     Resolve ``hostname`` and (when ``require_safe``) ensure every resolved
@@ -129,13 +137,16 @@ def resolve_and_validate(hostname, allowed_ips=None, require_safe=True):
         pinned.
 
     Raises:
-        ValueError: If the hostname cannot be resolved or (when
-        ``require_safe``) any resolved address is a blocked/internal target not
-        covered by ``allowed_ips``.
+        HostnameResolutionError: If the lookup of the hostname fails.
+        ValueError: If the hostname is malformed or (when ``require_safe``)
+        any resolved address is a blocked/internal target not covered by
+        ``allowed_ips``.
     """
     try:
         addr_info = socket.getaddrinfo(hostname, None)
-    except (socket.gaierror, UnicodeError):
+    except socket.gaierror:
+        raise HostnameResolutionError("Hostname could not be resolved")
+    except UnicodeError:
         # UnicodeError covers IDNA encoding/normalisation failures, which
         # getaddrinfo raises before the address lookup for malformed hostnames.
         raise ValueError("Hostname could not be resolved")

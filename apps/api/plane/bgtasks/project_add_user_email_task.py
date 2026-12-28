@@ -12,6 +12,8 @@ from django.template.loader import render_to_string
 
 
 # Module imports
+from plane.mailer.exceptions import MailerError
+from plane.mailer.retry import retry_account_mail
 from plane.mailer.service import enqueue_rendered_email
 from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
@@ -57,6 +59,8 @@ def project_add_user_email(current_site, project_member_id, invitor_id):
             idempotency_key=f"project-member-added:{project_member.id}",
         )
         return
+    except MailerError as e:
+        retry_account_mail(project_add_user_email, e)
     except Exception as e:
         log_exception(e)
         if isinstance(e, OperationalError):

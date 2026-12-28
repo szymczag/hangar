@@ -10,6 +10,7 @@ from email.message import Message
 from email.utils import parseaddr
 
 import boto3
+from botocore.config import Config
 from botocore.exceptions import (
     ClientError,
     ConnectTimeoutError,
@@ -25,8 +26,10 @@ from ..exceptions import (
     MailPermanentError,
     MailRetryableError,
 )
-from .base import TransportReceipt
+from .base import TransportReceipt, without_provider_answer
 
+CONNECT_TIMEOUT_SECONDS = 10
+READ_TIMEOUT_SECONDS = 30
 _PERMANENT_CODES = {
     "BadRequestException",
     "MailFromDomainNotVerifiedException",
@@ -36,14 +39,29 @@ _PERMANENT_CODES = {
 _RETRYABLE_CODES = {
     "AccountSuspendedException",
     "LimitExceededException",
+    "Throttling",
+    "ThrottlingException",
     "TooManyRequestsException",
 }
+# The request did not arrive in full, too many of them, or the service did not take
+# it. AWS gives no absolute promise for a 503, but without another attempt a short
+# outage of SES would lose the mail.
+_RETRYABLE_STATUSES = {408, 429, 503}
 _CONFIGURATION_SET_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _TAG_RE = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
 
 
 def _client():
-    kwargs = {"region_name": settings.EMAIL_SES_REGION}
+    kwargs = {
+        "region_name": settings.EMAIL_SES_REGION,
+        # One request for each send: by default boto3 repeats it up to four times,
+        # also after a lost answer, when SES may already have the message.
+        "config": Config(
+            connect_timeout=CONNECT_TIMEOUT_SECONDS,
+            read_timeout=READ_TIMEOUT_SECONDS,
+            retries={"total_max_attempts": 1},
+        ),
+    }
     if settings.EMAIL_SES_AWS_ACCESS_KEY_ID:
         kwargs.update(
             {
@@ -56,6 +74,7 @@ def _client():
 
 
 class SESAPITransport:
+    @without_provider_answer
     def send(
         self,
         message: Message,
@@ -86,16 +105,19 @@ class SESAPITransport:
 
         try:
             response = _client().send_email(**request)
-        except ReadTimeoutError as exc:
+        except (ReadTimeoutError, ConnectionClosedError) as exc:
             raise MailAcceptanceUnknownError("SES API response was lost after request submission") from exc
-        except (ConnectTimeoutError, ConnectionClosedError, EndpointConnectionError) as exc:
+        except (ConnectTimeoutError, EndpointConnectionError) as exc:
             raise MailRetryableError("SES API endpoint was unavailable before submission") from exc
         except ClientError as exc:
             error = exc.response.get("Error", {})
             code = str(error.get("Code", "SESClientError"))
             http_status = int(exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode", 0) or 0)
-            if code in _RETRYABLE_CODES or http_status >= 500:
+            if code in _RETRYABLE_CODES or http_status in _RETRYABLE_STATUSES:
                 raise MailRetryableError(f"SES API temporary failure ({code})") from exc
+            if http_status >= 500:
+                # SES does not say that a request it answers this way had no effect.
+                raise MailAcceptanceUnknownError(f"SES API failed without confirming the outcome ({code})") from exc
             if code in _PERMANENT_CODES or 400 <= http_status < 500:
                 raise MailPermanentError(f"SES API rejected the message ({code})") from exc
             raise MailRetryableError(f"SES API request failed ({code})") from exc

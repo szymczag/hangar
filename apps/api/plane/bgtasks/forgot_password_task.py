@@ -12,6 +12,9 @@ from celery import shared_task
 from django.db import OperationalError
 
 # Django imports
+from django.conf import settings
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.template.loader import render_to_string
 from django.utils.encoding import smart_str
@@ -28,6 +31,8 @@ from plane.authentication.utils.password_reset import (
     reset_site,
 )
 from plane.db.models import User
+from plane.mailer.exceptions import MailerError, MailRetryableError
+from plane.mailer.retry import code_store, log_outdated_mail, retry_account_mail
 from plane.mailer.service import enqueue_rendered_email
 from plane.mailer.tokens import email_idempotency_token
 from plane.utils.email import generate_plain_text_from_html
@@ -88,6 +93,10 @@ def send_password_reset_email(self, email, surface):
 
     The mail's idempotency key is bound to this task's id and the account, so
     a retry of one request (the token differs each time) sends one mail.
+
+    When the mail server could not be reached, a later attempt sends a new link
+    only if one from the first attempt would still work: not after the password
+    or the address changed.
     """
     try:
         if not is_reset_surface(surface):
@@ -103,15 +112,29 @@ def send_password_reset_email(self, email, surface):
         user = User.objects.filter(email=email).first()
         if not may_reset_password(user):
             return
-        uidb64, token = generate_password_token(user)
         request_id = self.request.id or uuid.uuid4().hex
-        _send_reset_link(
-            user,
-            uidb64,
-            token,
-            site,
-            email_idempotency_token("forgot-password", "task", request_id, user.id),
-        )
+        # What a reset token is bound to (PasswordResetTokenGenerator), as an opaque digest.
+        state = email_idempotency_token("password-reset-state", user.id, user.password, user.last_login, user.email)
+        state_key = f"password_reset_mail:{request_id}"
+        if self.request.retries:
+            # Nothing is stored when the earlier attempt failed before it could send.
+            if code_store(cache.get, state_key) not in (None, state):
+                log_outdated_mail(self)
+                return
+        uidb64, token = generate_password_token(user)
+        try:
+            _send_reset_link(
+                user,
+                uidb64,
+                token,
+                site,
+                email_idempotency_token("forgot-password", "task", request_id, user.id),
+            )
+        except MailRetryableError:
+            code_store(cache.add, state_key, state, timeout=settings.PASSWORD_RESET_TIMEOUT)
+            raise
+    except MailerError as e:
+        retry_account_mail(self, e)
     except Exception as e:
         _log_failure(e)
         if isinstance(e, OperationalError):
@@ -152,6 +175,9 @@ def forgot_password(first_name, email, uidb64, token, current_site):
         user = _legacy_user(uidb64, email)
         if not may_reset_password(user):
             return
+        if not PasswordResetTokenGenerator().check_token(user, token):
+            log_outdated_mail(forgot_password)
+            return
         _send_reset_link(
             user,
             uidb64,
@@ -159,6 +185,8 @@ def forgot_password(first_name, email, uidb64, token, current_site):
             site,
             email_idempotency_token("forgot-password", uidb64, token),
         )
+    except MailerError as e:
+        retry_account_mail(forgot_password, e)
     except Exception as e:
         _log_failure(e)
         if isinstance(e, OperationalError):

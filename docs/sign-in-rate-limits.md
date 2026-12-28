@@ -147,6 +147,9 @@ a link and using one follow the same rule:
 - A retried task sends one email: the email's idempotency key is derived from
   the task id and the account, not from the token, so a retry finds the
   message the first attempt recorded.
+- If the mail server cannot be reached, the task runs again up to five times
+  within eight minutes. Each attempt creates a new link, and none is sent once
+  the password, the last sign-in or the email of the account changed.
 
 If the task cannot be enqueued, for example because the message broker is down,
 the request still answers `200` with the same body, for every email, and logs

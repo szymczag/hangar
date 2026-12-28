@@ -54,7 +54,11 @@ from plane.authentication.services.invitations import withdraw_project_invitatio
 from plane.authentication.utils.host import user_ip
 from plane.bgtasks.user_deactivation_email_task import user_deactivation_email
 from plane.utils.host import base_host
-from plane.bgtasks.user_email_update_task import send_email_update_magic_code, send_email_update_confirmation
+from plane.bgtasks.user_email_update_task import (
+    email_update_code_pointer,
+    send_email_update_confirmation,
+    send_email_update_magic_code,
+)
 from plane.authentication.rate_limit import AuthenticationThrottle, EmailVerificationThrottle
 from plane.authentication.provider.credentials.magic_code import MagicCodeProvider
 from plane.utils.db_error_redaction import loggable_error
@@ -197,6 +201,8 @@ class UserEndpoint(BaseViewSet):
             # Store in cache with 10 minute expiration
             cache_data = json.dumps({"token": token})
             cache.set(cache_key, cache_data, timeout=600)
+            # Fork (see FORK.md): lets the task see that the code was used or replaced.
+            cache.set(email_update_code_pointer(new_email, token), cache_key, timeout=600)
             # Each newly issued code starts with a fresh verify-attempt budget.
             cache.delete(f"{cache_key}:verify_attempts")
 
