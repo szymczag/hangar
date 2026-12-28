@@ -714,28 +714,25 @@ for doing them earlier.
 `0.9.17-rc.1` adds no background task and changes no task's arguments, and it uses the
 queues of `0.9.16`. So the workers need not be stopped for an upgrade from `0.9.16`, and
 the queue need not be drained before a rollback to it. Email that waits for another
-attempt because the mail server was unreachable is the exception. With `mail.enabled`, a
-worker of `0.9.16` takes it for finished and does not send it. Without it, that worker
-sends it once, without checking that a code or an invitation is still valid. Go back when
-that email is out, or send the invitations again afterwards.
+attempt because the mail server was unreachable is the exception, both after a rollback
+and while workers of `0.9.16` still run during the upgrade. With `mail.enabled`, a worker
+of `0.9.16` that gets the next attempt takes the email for finished, and it is lost; this
+includes unencrypted work item notifications. Without `mail.enabled`, that worker sends it
+once, without checking that a code or an invitation is still valid. So upgrade and go back
+while the mail server is reachable and no email waits, or send the invitations again
+afterwards.
 
-What a worker logs about a task that does not run or fails depends on its release:
-
-- `0.8.0` and earlier log a message they discard whole, as said above.
-- `0.9.0` to `0.9.16` log nothing about a message they discard, about an error that a
-  task does not catch itself, a time limit, a lost connection to RabbitMQ, or the
-  reason why a worker stops at the start.
-- From `0.9.17-rc.1`, every worker logs one event for each of these, as plain text and
-  as JSON: the task's name and id where the message has them, and the type of the error
-  with its stack frames. The lines leave out what can hold personal data or
-  secrets: the task's arguments, the body of the message and the text of the error.
-  When RabbitMQ refuses the connection, the line has its answer, for example
-  `ACCESS_REFUSED`, and never the password. The number of lines for a task that
-  succeeds stays the same. An attempt that will be repeated is not logged this way, only
-  the last one. A message that `external-worker` discards appears a second time in
-  the log of `worker`, because RabbitMQ passes it on. A worker that
-  starts while its virtual host is missing tries again several times a second and logs
-  this once a minute.
+From `0.9.17-rc.1`, every worker logs one event for a message it discards, an error that a
+task does not catch itself, a time limit, a lost connection to RabbitMQ, and the reason
+why it stops at the start. Each event appears as plain text and as JSON. It has the task's
+name and id where the message has them, and the type of the error with its stack frames.
+The lines leave out what can hold personal data or secrets: the task's arguments, the body
+of the message and the text of the error. When RabbitMQ refuses the connection, the line
+has its answer, for example `ACCESS_REFUSED`, and never the password. A task that succeeds
+adds no line for this. An attempt that will be repeated is not logged this way, only the
+last one. A message that `external-worker` discards appears a second time in the log of
+`worker`, because RabbitMQ passes it on. A worker that starts while its virtual host is
+missing tries again several times a second and logs this once a minute.
 
 ## Live shutdown
 

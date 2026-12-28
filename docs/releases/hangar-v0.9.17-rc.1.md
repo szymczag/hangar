@@ -14,7 +14,9 @@ access:
   never the password.
 - **Codes and links that no longer work are not sent.** Before every attempt, also the
   first, Hangar checks that a code is still the current one, or that an invitation is
-  still open. A forbidden mail server address is still refused at once.
+  still open. There is one exception: a code for a changed address that expired before its
+  first attempt is still sent, but does not work. A forbidden mail server address is
+  still refused at once.
 - **The notice about a changed email address is now true for both addresses.** It goes to
   the old and the new one, and told both that they can be used to log in. The old address
   now reads that it can no longer be used to log in to this account. If Hangar no longer
@@ -37,6 +39,9 @@ for example greylisting). How long depends on the email:
 | Invitation, "added to a project", notice about a changed address or a deactivated account      | 19       | 2 h 40 min to 3 h 20 min |
 | Work item notification that is not encrypted, with `EMAIL_DELIVERY_V2_ENABLED=1` as without it | 5        | 20 minutes               |
 
+- Two emails are not tried again: the unencrypted email with an analytics export, and the
+  unencrypted notice that a webhook was turned off
+  ([#801](https://github.com/szymczag/hangar/issues/801)).
 - A final refusal (5xx), such as a wrong password, is not tried again.
 - If the connection breaks after the email was handed over, it may have arrived. Account
   email is then not sent again, so nobody gets a code twice.
@@ -46,9 +51,10 @@ for example greylisting). How long depends on the email:
   the account is active again.
 - After six attempts, invitations and notices wait 10 minutes and then up to 15 minutes
   each time. These waits differ at random, so that many emails do not come due together.
-- Email that is given up leaves one line in the worker log. It starts with
-  `Account email not sent` or `Clear email` and names the task or the outbox row and the
-  kind of error.
+- Account email that is given up leaves one line in the worker log. It starts with
+  `Account email not sent` and names the task and the kind of error. With
+  `EMAIL_DELIVERY_V2_ENABLED=1` there are also lines that start with `Clear email` or
+  `Encrypted email` and name the outbox row.
 
 **Workers log why a task failed or why they stopped.** `worker`, `external-worker`,
 `mail-worker`, `import-worker` and `beat-worker` now log errors that a task does not catch
@@ -105,7 +111,11 @@ Read these notes before you upgrade from `0.9.16`:
      until an email gets through. Account email that comes due in that time goes to its next
      wait. In a test 15 times faster than normal, with a time-out of 2 seconds, 120 waiting
      emails and 4 processes, another task was at most 2.7 seconds late, instead of 61
-     seconds without this rule. The 61 seconds are about 15 minutes at normal speed.
+     seconds without this rule, which is about 15 minutes converted to normal speed. The
+     longest delay measured in these tests was 7.4 seconds: 240 emails,
+     `EMAIL_DELIVERY_V2_ENABLED=1` and a server that stayed silent until all of them were
+     given up. That run was made before the last change to this code. The delays in seconds
+     are as measured in the faster test, not converted.
    - **Some email still keeps a process busy during such a silence:** the first two and the
      last attempt of a sign-in code, a code for a changed address, a password reset or an
      activation notice, because somebody waits for it, and every attempt of an unencrypted
@@ -114,9 +124,10 @@ Read these notes before you upgrade from `0.9.16`:
      one time-out.
    - **A server that answers only some connections delays large batches of invitations.** In
      a test with one in five connections silent, half of 240 invitations arrived within
-     about 70 minutes and the slowest after about three hours. Five were given up; send
-     such invitations again when the server is healthy. An invitation whose last attempt
-     falls into a silence is given up too.
+     about 70 minutes and the slowest after about three hours. These times are converted to
+     normal speed from a test that ran 15 times faster. Five were given up; send such
+     invitations again when the server is healthy. An invitation whose last attempt falls
+     into a silence is given up too.
    - On Compose and Swarm you can add a lower `EMAIL_SMTP_TIMEOUT_SECONDS` to `plane.env`.
      An upgrade removes that line, so add it again after each one
      ([#795](https://github.com/szymczag/hangar/issues/795)).
@@ -144,6 +155,10 @@ workers can be replaced in any order and need not be stopped first. While old wo
 still run:
 
 - email they handle is still lost when the mail server is unreachable;
+- with `EMAIL_DELIVERY_V2_ENABLED=1`, unencrypted email that a new worker tried and that
+  waits for its next attempt is lost if an old worker gets that attempt: it takes the row
+  in `failed_retryable` for finished. This includes work item notifications. So upgrade
+  while the mail server is reachable;
 - a code for a changed address that the API of `0.9.16` created is sent by the first
   attempt only, because a later one cannot check it;
 - the notice about an address that was changed through the API of `0.9.16` does not say
@@ -229,7 +244,8 @@ tests in a development environment and synthetic data:
   times faster than normal. 240 emails waited while the server refused connections and then
   went silent: another task was at most 3.1 seconds late, and every email arrived exactly
   once when the server was back. With one in five connections silent, all of 60 invitations
-  and 543 sign-in codes arrived, 95% of the codes within 7 seconds.
+  and 543 sign-in codes arrived, 95% of the codes within 7 seconds. The seconds are as
+  measured, not converted to normal speed.
 - **SES API**, against a local test server that closed the connection, answered late or
   answered with errors: one request each time.
 - **Worker log.** All five workers with the production settings and RabbitMQ, with a
@@ -264,6 +280,10 @@ Known problems, not new in this release:
   list, such as `EMAIL_SMTP_TIMEOUT_SECONDS` or `TODOIST_IMPORT_WORKER_CONCURRENCY`. Their
   defaults then apply. The old file stays as `plane.env.bak`; add the lines again before
   the start ([#795](https://github.com/szymczag/hangar/issues/795)).
+- An unencrypted email with an analytics export, and the unencrypted notice that a webhook
+  was turned off, are lost if the mail server cannot be reached when Hangar sends them.
+  Start the export again, and look in the workspace settings for webhooks that are off
+  ([#801](https://github.com/szymczag/hangar/issues/801)).
 - "Mark all as read" can also mark notifications that the active filter or tab
   does not show ([#755](https://github.com/szymczag/hangar/issues/755)).
 - Analytics, profile statistics, drafts and the intake list still count a work
