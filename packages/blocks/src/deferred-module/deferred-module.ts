@@ -13,14 +13,24 @@ export type TDeferredModule<TModule> = {
   load: () => Promise<TModule>;
 };
 
-let modulesLoading = 0;
+const failuresInPlace = new WeakSet<object>();
 
 /**
- * Whether a deferred module is on its way. Its failure is shown where the module was needed, so the
- * page-wide recovery from missing chunks, which reloads the page and with it any unsaved text, must
- * leave it alone.
+ * Imports a file whose absence the caller handles itself, by showing or leaving out something in its
+ * place. The page-wide recovery from missing files reloads the page, and with it any unsaved text, so
+ * it leaves these failures alone.
  */
-export const isDeferredModuleLoading = () => modulesLoading > 0;
+export async function importInPlace<TModule>(importModule: () => Promise<TModule>): Promise<TModule> {
+  try {
+    return await importModule();
+  } catch (error) {
+    if (error instanceof Error) failuresInPlace.add(error);
+    throw error;
+  }
+}
+
+/** Whether the error comes from an import made with `importInPlace`. */
+export const hasFailedInPlace = (error: unknown) => error instanceof Error && failuresInPlace.has(error);
 
 /**
  * Defers a module that a page needs only later: `deferModule(() => import("./editor"))`.
@@ -33,13 +43,8 @@ export function deferModule<TModule>(importModule: () => Promise<TModule>): TDef
   let request: Promise<TModule> | undefined;
 
   const requestModule = async () => {
-    modulesLoading += 1;
-    try {
-      loaded = await importModule();
-      return loaded;
-    } finally {
-      modulesLoading -= 1;
-    }
+    loaded = await importInPlace(importModule);
+    return loaded;
   };
 
   return {

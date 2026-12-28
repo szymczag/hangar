@@ -4,6 +4,6 @@
  * See the LICENSE file for details.
  */
 
-export { deferModule, isDeferredModuleLoading, useDeferredModule } from "./deferred-module";
+export { deferModule, hasFailedInPlace, importInPlace, useDeferredModule } from "./deferred-module";
 export type { TDeferredModule } from "./deferred-module";
 export { DeferredModuleError } from "./deferred-module-error";

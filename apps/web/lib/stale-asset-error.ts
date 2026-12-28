@@ -4,6 +4,8 @@
  * See the LICENSE file for details.
  */
 
+import { hasFailedInPlace } from "@plane/blocks/deferred-module";
+
 // Error signatures produced when a deploy removes hashed assets that an open tab
 // still references (stale-tab version skew).
 const STALE_ASSET_ERROR_SIGNATURES = [
@@ -63,4 +65,15 @@ export const recoverFromStaleAsset = (): boolean => {
   }
   window.location.reload();
   return true;
+};
+
+/**
+ * Recovers from a file that Vite could not import, unless the part of the page that asked for it copes
+ * without it (FORK.md row 329). Vite dispatches the event before the import rejects, so whether the
+ * failure is handled is known only after the promises have settled.
+ */
+export const recoverFromPreloadError = (event: Event & { payload?: unknown }) => {
+  setTimeout(() => {
+    if (!hasFailedInPlace(event.payload)) recoverFromStaleAsset();
+  });
 };

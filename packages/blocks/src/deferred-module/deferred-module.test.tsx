@@ -4,9 +4,9 @@
  * See the LICENSE file for details.
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deferModule, DeferredModuleError, isDeferredModuleLoading, useDeferredModule } from ".";
+import { deferModule, DeferredModuleError, hasFailedInPlace, useDeferredModule } from ".";
 import type { TDeferredModule } from ".";
 
 type TWidgetModule = { Widget: () => React.ReactNode };
@@ -55,16 +55,12 @@ describe("useDeferredModule", () => {
   });
 });
 
-describe("isDeferredModuleLoading", () => {
-  it("is true until the load ends, also when it fails", async () => {
-    let rejectImport: (error: Error) => void = () => {};
-    const deferred = deferModule(() => new Promise<TWidgetModule>((_resolve, reject) => (rejectImport = reject)));
-    expect(isDeferredModuleLoading()).toBe(false);
-
-    const load = deferred.load();
-    expect(isDeferredModuleLoading()).toBe(true);
-    rejectImport(new Error("gone"));
-    await expect(load).rejects.toThrow("gone");
-    await waitFor(() => expect(isDeferredModuleLoading()).toBe(false));
+describe("hasFailedInPlace", () => {
+  it("knows the failure of a deferred module from any other", async () => {
+    const gone = new Error("gone");
+    const deferred = deferModule<TWidgetModule>(() => Promise.reject(gone));
+    await expect(deferred.load()).rejects.toBe(gone);
+    expect(hasFailedInPlace(gone)).toBe(true);
+    expect(hasFailedInPlace(new Error("gone"))).toBe(false);
   });
 });
