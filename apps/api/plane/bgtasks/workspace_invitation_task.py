@@ -15,13 +15,15 @@ from django.utils import timezone
 from plane.authentication.services.invitations import is_unanswered
 from plane.db.models import User, Workspace, WorkspaceMemberInvite
 from plane.mailer.exceptions import MailerError
-from plane.mailer.retry import log_outdated_mail, retry_account_mail
+from plane.mailer.retry import LONG_RETRY_DELAYS, log_outdated_mail, retry_account_mail, wait_for_mail_server
 from plane.mailer.service import enqueue_rendered_email
 from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
 
 
-@shared_task(autoretry_for=(OperationalError,), retry_backoff=True, retry_jitter=True, max_retries=5)
+@shared_task(
+    autoretry_for=(OperationalError,), retry_backoff=True, retry_jitter=True, max_retries=len(LONG_RETRY_DELAYS)
+)
 def workspace_invitation(email, workspace_id, token, current_site, inviter):
     try:
         user = User.objects.get(email=inviter)
@@ -61,6 +63,7 @@ def workspace_invitation(email, workspace_id, token, current_site, inviter):
         workspace_member_invite.save(update_fields=["message", "updated_at"], disable_auto_set_user=True)
 
         recipient = User.objects.filter(email__iexact=email).first()
+        wait_for_mail_server(workspace_invitation, LONG_RETRY_DELAYS)
         enqueue_rendered_email(
             recipient_email=email,
             recipient_user=recipient,
@@ -79,7 +82,7 @@ def workspace_invitation(email, workspace_id, token, current_site, inviter):
     except (Workspace.DoesNotExist, WorkspaceMemberInvite.DoesNotExist):
         return
     except MailerError as e:
-        retry_account_mail(workspace_invitation, e)
+        retry_account_mail(workspace_invitation, e, LONG_RETRY_DELAYS)
     except Exception as e:
         log_exception(e)
         if isinstance(e, OperationalError):

@@ -28,6 +28,7 @@ from .exceptions import MailAcceptanceUnknownError, MailPolicyError, MailRetryab
 from .mime import GENERIC_ENCRYPTED_SUBJECT, build_clear_message, build_encrypted_message, sanitize_email_html
 from .policy import resolve_mail_policy
 from .registry import MailTemplateDefinition, get_template_definition
+from .retry import end_silence
 from .tokens import email_receipt_code
 from .transports import get_transport
 
@@ -219,6 +220,7 @@ def _send_clear_message(outbox: EmailOutbox, message) -> EnqueueResult:
             last_error_code="",
             last_error_detail="",
         )
+        end_silence()
     outbox.refresh_from_db()
     return EnqueueResult(outbox.id, outbox.status)
 
@@ -320,6 +322,7 @@ def enqueue_rendered_email(
             message,
             configuration_set=_configuration_set(definition.configuration_set_kind),
         )
+        end_silence()
         return EnqueueResult(None, OutboxStatus.ACCEPTED)
 
     active_key = encryption_key or _active_key_for_user(recipient_user)
