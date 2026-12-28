@@ -51,13 +51,16 @@ def wait_for_mail_server(task, delays=RETRY_DELAYS):
     An attempt at a server that takes the connection and never answers holds a
     worker process until the time-out. With hundreds of waiting mails nothing else
     would run, and RabbitMQ would take messages back that wait too long. So one
-    attempt finds out and the others go straight to their next wait.
+    attempt finds out and the others go straight to their next wait, until the time
+    is up or a mail gets through (``end_silence``).
 
-    Somebody waits for mail with the short schedule: its first and its last attempt
-    are always made. The last attempts with the long one would all come together.
+    Somebody waits for mail with the short schedule: its first two attempts and the
+    last one are always made. One slow answer of a healthy server then costs a code
+    seconds, not minutes. The last attempts with the long schedule would all come
+    together, so they are not exempt.
     """
     retries = task.request.retries
-    if task.request.called_directly or (delays == RETRY_DELAYS and retries in (0, len(delays))):
+    if task.request.called_directly or (delays == RETRY_DELAYS and retries in (0, 1, len(delays))):
         return
     try:
         silent = cache.get(_silence_key())
@@ -72,6 +75,18 @@ def _remember_silence():
         cache.set(_silence_key(), 1, timeout=SILENCE_SECONDS)
     except (RedisError, ConnectionInterrupted):
         pass
+
+
+def end_silence():
+    """The server took a mail. Never raises: an error now would send that mail again.
+
+    Only a sent mail counts. A refusal does not hold a process, and "try again later"
+    is what an overloaded server says between its silences.
+    """
+    try:
+        cache.delete(_silence_key())
+    except Exception as exc:  # noqa: BLE001 - see above; the note ends by itself after SILENCE_SECONDS
+        logger.warning("Email sent, but the note about a silent mail server stays for now: %s", type(exc).__name__)
 
 
 def _wait(seconds):

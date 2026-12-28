@@ -337,3 +337,53 @@ def test_a_slow_name_server_holds_a_process_like_a_silent_mail_server(seconds, e
         _smtp_client("smtp.example.com", 587, timeout=5, ssl_enabled=False)
 
     assert type(raised.value) is expected
+
+
+class _SilentAfter:
+    """Answers like a mail server until it has read ``command``, then says nothing more."""
+
+    def __init__(self, command):
+        self.command = command
+        self.received = []
+
+    def __call__(self, connection):
+        connection.sendall(b"220 mail.example.com\r\n")
+        in_message = False
+        with connection.makefile("rb") as lines:
+            for raw in lines:
+                line = raw.strip().decode()
+                self.received.append(line)
+                if (in_message and line == "." and self.command == ".") or (
+                    not in_message and line.upper().startswith(self.command)
+                ):
+                    return
+                if in_message:
+                    continue
+                in_message = line.upper() == "DATA"
+                connection.sendall(b"354 go ahead\r\n" if in_message else b"250 ok\r\n")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("command", ["MAIL", "RCPT", "DATA", "."])
+def test_a_server_that_falls_silent_during_the_message_leaves_acceptance_unknown(smtp_listener, command):
+    """Trying again could send the message twice."""
+    server = _SilentAfter(command)
+    port = smtp_listener(server)
+    with (
+        override_settings(
+            EMAIL_PROVIDER="smtp",
+            EMAIL_SMTP_TIMEOUT_SECONDS=0.3,
+            SMTP_ALLOWED_HOSTS=["localhost"],
+            SMTP_ALLOWED_IPS=[],
+            SMTP_ALLOWED_PORTS={port},
+        ),
+        patch("plane.mailer.transports.smtp.resolve_and_validate", return_value=["127.0.0.1"]),
+        patch(
+            "plane.mailer.transports.smtp.get_email_configuration",
+            return_value=("localhost", "", "", port, "0", "0", "sender@example.com"),
+        ),
+        pytest.raises(MailAcceptanceUnknownError),
+    ):
+        SMTPTransport().send(_message())
+
+    assert server.received[-1].upper().startswith(command)
