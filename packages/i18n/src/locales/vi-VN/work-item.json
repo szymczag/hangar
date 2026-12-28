@@ -443,5 +443,14 @@
       "rescheduled": "đã đổi lịch workshop từ {from} sang {to}",
       "unscheduled": "đã xóa lịch workshop ({sessions})"
     }
+  },
+  "work_item_copy": {
+    "sub_items": {
+      "label": "Sao chép cả các mục công việc con ({count})",
+      "hint": "Sao chép các mục công việc con trực tiếp. Trạng thái và ngày được đặt lại từ đầu.",
+      "too_many": "Một bản sao có thể gồm tối đa {max} mục công việc con.",
+      "skipped_assignees": "Số phân công không được sao chép vì người đó không còn có thể làm việc trong dự án này: {count}.",
+      "rate_limited": "Có quá nhiều lượt sao chép kèm mục công việc con trong một giờ. Vui lòng thử lại sau {minutes, plural, one {# phút} other {# phút}} hoặc lưu mà không kèm mục công việc con."
+    }
   }
 }

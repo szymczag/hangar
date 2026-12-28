@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+from collections.abc import Mapping
+
 from rest_framework.exceptions import NotAuthenticated, Throttled
 from rest_framework.throttling import SimpleRateThrottle
 
@@ -123,6 +125,25 @@ class IssueExportRateThrottle(SimpleRateThrottle):
 
     def get_cache_key(self, request, view):
         if not request.user or not request.user.is_authenticated:
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": request.user.pk}
+
+
+class IssueCopyRateThrottle(SimpleRateThrottle):
+    """Per-user limit on copies with sub-work items (``ISSUE_COPY_RATE_LIMIT``).
+
+    One such request creates up to 100 work items and stores up to 50 image
+    files, which are not charged to the upload budget. Only a request that
+    carries ``copy_sub_items_from`` spends the limit; every other request to
+    the view, ordinary creation included, is neither counted nor refused.
+    """
+
+    scope = "issue_copy"
+
+    def get_cache_key(self, request, view):
+        if request.method != "POST" or not request.user or not request.user.is_authenticated:
+            return None
+        if not isinstance(request.data, Mapping) or not request.data.get("copy_sub_items_from"):
             return None
         return self.cache_format % {"scope": self.scope, "ident": request.user.pk}
 

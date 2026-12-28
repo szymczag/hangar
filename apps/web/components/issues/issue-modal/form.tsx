@@ -37,12 +37,14 @@ import {
 } from "@plane/utils";
 // components
 import {
+  IssueCopySubItems,
   IssueDefaultProperties,
   IssueDescriptionEditor,
   IssueParentTag,
   IssueProjectSelect,
   IssueTitleInput,
 } from "@/components/issues/issue-modal/components";
+import type { TCopySubItemsOption } from "@/components/issues/issue-modal/components";
 // helpers
 import { replaceEditorAssetSources } from "@/helpers/pending-editor-asset";
 import { getPropertyValuesErrorMessage } from "@/helpers/work-item-property-values";
@@ -72,6 +74,8 @@ export interface IssueFormProps {
     toProjectId: string
   ) => Promise<{ replacements: Record<string, string | null>; apply: () => void }>;
   onCreateMoreToggleChange: (value: boolean) => void;
+  /** Set for a copy of a work item that has sub-work items. */
+  copySubItems?: TCopySubItemsOption;
   onChange?: (formData: Partial<TIssue> | null) => void;
   onClose: () => void;
   onSubmit: (values: Partial<TIssue>, is_draft_issue?: boolean) => Promise<void>;
@@ -104,6 +108,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     projectId: defaultProjectId,
     isCreateMoreToggleEnabled,
     onCreateMoreToggleChange,
+    copySubItems,
     isDraft,
     moveToIssue = false,
     modalTitle = `${data?.id ? t("update") : isDraft ? t("create_a_draft") : t("create_new_issue")}`,
@@ -523,6 +528,13 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                 handleFormChange={handleFormChange}
                 setSelectedParentIssue={setSelectedParentIssue}
               />
+              {copySubItems && copySubItems.projectId === projectId && (
+                <IssueCopySubItems
+                  count={copySubItems.count}
+                  isEnabled={copySubItems.isEnabled}
+                  onChange={copySubItems.onChange}
+                />
+              )}
             </div>
           </DialogMain>
           {showActionButtons && (

@@ -443,5 +443,14 @@
       "rescheduled": "ha riprogrammato il workshop da {from} a {to}",
       "unscheduled": "ha rimosso la programmazione del workshop ({sessions})"
     }
+  },
+  "work_item_copy": {
+    "sub_items": {
+      "label": "Copia anche i sotto-elementi di lavoro ({count})",
+      "hint": "Copia i sotto-elementi di lavoro diretti. Lo stato e le date ripartono da zero.",
+      "too_many": "Una copia può includere al massimo {max} sotto-elementi di lavoro.",
+      "skipped_assignees": "Assegnazioni non copiate perché la persona non può più lavorare in questo progetto: {count}.",
+      "rate_limited": "Troppe copie con sotto-elementi di lavoro in un'ora. Riprovi tra {minutes, plural, one {# minuto} many {# minuti} other {# minuti}} oppure salvi senza sotto-elementi di lavoro."
+    }
   }
 }

@@ -248,7 +248,8 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
             />
           }
         />
-        <MenuContent {...toSideAndAlign(placements)} onClick={stopQuickActionPropagation}>
+        {/* Rendered outside the peek, which would close on the press and take the action's dialog with it. */}
+        <MenuContent {...toSideAndAlign(placements)} onClick={stopQuickActionPropagation} data-prevent-outside-click>
           {getRenderableItems(MENU_ITEMS).map((item) => {
             const nestedItems = getRenderableItems(item.nestedMenuItems);
             if (nestedItems.length > 0) {

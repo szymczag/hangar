@@ -19,6 +19,7 @@ import type {
   TIssueSubIssues,
 } from "@plane/types";
 // services
+import { toUploadServiceError } from "@/helpers/upload-rate-limit";
 import { APIService } from "@/services/api.service";
 
 export class IssueService extends APIService {
@@ -33,7 +34,8 @@ export class IssueService extends APIService {
     return this.post(`/api/workspaces/${workspaceSlug}/projects/${projectId}/${this.serviceType}/`, data)
       .then((response) => response?.data)
       .catch((error) => {
-        throw error?.response?.data;
+        // Only a copy with sub-work items has a rate limit; its 429 says how long to wait.
+        throw "copy_sub_items_from" in data ? toUploadServiceError(error) : error?.response?.data;
       });
   }
 

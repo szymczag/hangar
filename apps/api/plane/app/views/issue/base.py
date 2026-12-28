@@ -32,6 +32,7 @@ from django.views.decorators.gzip import gzip_page
 # Third Party imports
 from rest_framework import status
 from rest_framework.response import Response
+from rest_framework.settings import api_settings
 
 # Module imports
 from plane.app.permissions import ROLE, allow_permission, guest_visible_issues_q
@@ -68,7 +69,9 @@ from plane.db.models import (
     UserRecentVisit,
 )
 from plane.ext.services import APP_PROJECT_LOCK_KEYS, lock_work_item_edit, sends_any_key
+from plane.ext.services.sub_item_copy import announce_sub_items
 from plane.ext.services.workshop_checklist import mark_due_dates_manual
+from plane.throttles.asset import IssueCopyRateThrottle
 from plane.utils.filters import ComplexFilterBackend, IssueFilterSet, filter_once
 from plane.utils.global_paginator import paginate
 from plane.utils.grouper import (
@@ -221,6 +224,8 @@ class IssueViewSet(BaseViewSet):
     search_fields = ["name"]
     filter_backends = (ComplexFilterBackend,)
     filterset_class = IssueFilterSet
+    # Fork (see FORK.md): counts only requests that copy sub-work items.
+    throttle_classes = [*api_settings.DEFAULT_THROTTLE_CLASSES, IssueCopyRateThrottle]
 
     def get_serializer_class(self):
         return IssueCreateSerializer if self.action in ["create", "update", "partial_update"] else IssueSerializer
@@ -422,6 +427,8 @@ class IssueViewSet(BaseViewSet):
                 # Fork (see FORK.md): accept custom property values inline; the
                 # role check above matches the property-values endpoint.
                 "property_values_actor": request.user,
+                # Fork (see FORK.md): accept copy_sub_items_from, same role check.
+                "sub_items_actor": request.user,
             },
         )
 
@@ -499,6 +506,15 @@ class IssueViewSet(BaseViewSet):
                 user_id=request.user.id,
                 is_creating=True,
             )
+            if serializer.copied_sub_items is not None:
+                announce_sub_items(
+                    parent=serializer.instance,
+                    result=serializer.copied_sub_items,
+                    actor=request.user,
+                    slug=slug,
+                    origin=base_host(request=request, is_app=True),
+                )
+                issue["skipped_assignees"] = serializer.copied_sub_items["skipped_assignees"]
             return Response(issue, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 

@@ -24,6 +24,7 @@ import { useModule } from "@/hooks/store/use-module";
 import { useProject } from "@/hooks/store/use-project";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
+import { useSubItemsCopy } from "@/hooks/use-sub-items-copy";
 // services
 import { FileService } from "@/services/file.service";
 const fileService = new FileService();
@@ -34,7 +35,8 @@ import {
   relocatePendingEditorAssets,
 } from "@/helpers/pending-editor-asset";
 import type { TPendingEditorAsset } from "@/helpers/pending-editor-asset";
-import { getPropertyValuesErrorMessage, withInlinePropertyValues } from "@/helpers/work-item-property-values";
+import { getWorkItemCreateErrorMessage } from "@/helpers/work-item-copy";
+import { withInlinePropertyValues } from "@/helpers/work-item-property-values";
 import type { TWorkItemCreatePayload } from "@/helpers/work-item-property-values";
 import { hasEnteredPropertyValues } from "@/helpers/workspace-draft-move";
 // local imports
@@ -88,6 +90,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const { issues: projectIssues } = useIssues(EIssuesStoreType.PROJECT);
   const { issues: draftIssues } = useIssues(EIssuesStoreType.WORKSPACE_DRAFT);
   const { fetchIssue } = useIssueDetail();
+  const subItemsCopy = useSubItemsCopy(data);
   const {
     allowedProjectIds,
     getPropertyValuesBundle,
@@ -245,15 +248,19 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       // values inline, so the server writes both in one transaction and refuses
       // the create when a required value is missing. A draft keeps no values.
       const createsWorkItem = !is_draft_issue && !isDraft;
+      // The sub-work items of a copy travel the same way, saved with it or not at all.
       const createPayload: TWorkItemCreatePayload = createsWorkItem
-        ? withInlinePropertyValues(
-            payload,
-            await getPropertyValuesBundle({
-              projectId: payload.project_id,
-              workspaceSlug: workspaceSlug.toString(),
-              issueTypeId: payload.type_id,
-            })
-          )
+        ? {
+            ...withInlinePropertyValues(
+              payload,
+              await getPropertyValuesBundle({
+                projectId: payload.project_id,
+                workspaceSlug: workspaceSlug.toString(),
+                issueTypeId: payload.type_id,
+              })
+            ),
+            ...subItemsCopy.getPayload(payload.project_id),
+          }
         : payload;
       // if draft issue, use draft issue store to create issue
       if (is_draft_issue) {
@@ -315,6 +322,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
             ? buildCreateIssueToastActions({ workspaceSlug: workspaceSlug.toString(), issueId: response.id })
             : undefined,
       });
+      subItemsCopy.finish(response, createMore);
       if (!createMore) handleClose();
       if (createMore && issueTitleRef) issueTitleRef?.current?.focus();
       setDescription("<p></p>");
@@ -324,10 +332,11 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       setToast({
         type: "error",
         title: t("error"),
-        message:
-          error?.error ??
-          getPropertyValuesErrorMessage(error) ??
-          t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed"),
+        message: getWorkItemCreateErrorMessage(
+          error,
+          t,
+          t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed")
+        ),
       });
       throw error;
     }
@@ -486,6 +495,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     projectId: activeProjectId,
     isCreateMoreToggleEnabled: createMore,
     onCreateMoreToggleChange: handleCreateMoreToggleChange,
+    copySubItems: subItemsCopy.option,
     isDraft: isDraft,
     moveToIssue: moveToIssue,
     modalTitle: modalTitle,
