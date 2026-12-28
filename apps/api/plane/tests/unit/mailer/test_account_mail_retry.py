@@ -36,6 +36,7 @@ from plane.bgtasks.project_invitation_task import project_invitation
 from plane.bgtasks.user_activation_email_task import user_activation_email
 from plane.bgtasks.user_deactivation_email_task import user_deactivation_email
 from plane.bgtasks.user_email_update_task import (
+    email_change_account_key,
     email_update_code_pointer,
     send_email_update_confirmation,
     send_email_update_magic_code,
@@ -53,7 +54,7 @@ from plane.db.models import (
 )
 from plane.mailer.enums import DeliveryMode, MailPolicyClass, OutboxStatus
 from plane.mailer.exceptions import MailPolicyError, MailRetryableError
-from plane.mailer.retry import LONG_RETRY_DELAYS, RETRY_DELAYS
+from plane.mailer.retry import LONG_RETRY_DELAYS, RETRY_DELAYS, SILENCE_SECONDS, _silence_key
 from plane.mailer.service import CLEAR_INTERRUPTED, CLEAR_RETRY_WINDOW, enqueue_rendered_email
 from plane.settings.redis import redis_instance
 from plane.tests.factories import ProjectFactory, ProjectMemberFactory, UserFactory, WorkspaceFactory
@@ -73,7 +74,8 @@ SECRETS = (TO, CODE, TOKEN, "uidb64")
 class MailServer:
     """Follows ``script``, one step for each attempt, and accepts mail once it is over.
 
-    unresolved, refused: not reachable. forbidden: its name has a private address.
+    unresolved, refused: not reachable. silent: takes the connection, but does not
+    answer before the time-out. forbidden: its name has a private address.
     greylisted: refuses the recipient for now. busy, rejected: refuses the message
     for now, for good. lost: accepts it, then the connection ends. A callable runs
     first and may name the step; otherwise the server is unreachable.
@@ -89,7 +91,7 @@ class MailServer:
         self.step = self.script.pop(0) if self.script else "up"
         if callable(self.step):
             step = self.step()
-            self.step = step if step in ("up", "rejected", "lost") else "refused"
+            self.step = step if step in ("up", "rejected", "lost", "silent") else "refused"
         if self.step == "unresolved":
             raise socket.gaierror(socket.EAI_AGAIN, "Temporary failure in name resolution")
         address = "10.0.0.5" if self.step == "forbidden" else "93.184.216.34"
@@ -99,6 +101,11 @@ class MailServer:
         assert addresses == ["93.184.216.34"], "connected to an address that was not validated"
         if self.step == "refused":
             raise ConnectionRefusedError("Connection refused")
+        if self.step == "silent":
+            try:
+                raise TimeoutError("timed out")
+            except OSError as exc:  # as smtplib does while it waits for the greeting
+                raise smtplib.SMTPServerDisconnected(f"Connection unexpectedly closed: {exc}")
         return self
 
     def send_message(self, message):
@@ -146,8 +153,10 @@ def mail_server():
         patch("plane.mailer.transports.smtp._PinnedSMTP", server.connect),
         patch("plane.mailer.transports.smtp.get_email_configuration", return_value=MAIL_CONFIGURATION),
         patch("plane.mailer.service.get_email_configuration", return_value=MAIL_CONFIGURATION),
+        patch("plane.mailer.retry.get_email_configuration", return_value=MAIL_CONFIGURATION),
     ):
         yield server
+        cache.delete(_silence_key())
 
 
 @pytest.fixture
@@ -156,6 +165,13 @@ def delays():
 
     def record(reason=None, **kwargs):
         seen.append(reason.when)
+        # The wait passes at once; let what is kept in Valkey grow older by it.
+        key = _silence_key()
+        if remaining := cache.ttl(key):
+            if remaining > reason.when:
+                cache.expire(key, timeout=remaining - reason.when)
+            else:
+                cache.delete(key)
 
     task_retry.connect(record)
     yield seen
@@ -263,6 +279,14 @@ def _schedule(mail):
     return list(LONG_RETRY_DELAYS if mail in LASTING else RETRY_DELAYS)
 
 
+def _follow(delays, schedule):
+    """Long waits are up to a fifth shorter, so that waiting mails do not all come due together."""
+    return len(delays) == len(schedule) and all(
+        0.8 * planned <= wait <= planned if planned >= 600 else wait == planned
+        for wait, planned in zip(delays, schedule)
+    )
+
+
 def _run(mail, caplog):
     task, args = mail()
     with caplog.at_level(logging.INFO):
@@ -290,7 +314,7 @@ def test_account_mail_arrives_once_after_an_outage(outbox, mail_server, delays, 
     _run(mail, caplog)
 
     assert [m["To"] for m in mail_server.accepted] == [TO]
-    assert delays == _schedule(mail)[: len(outage)]
+    assert _follow(delays, _schedule(mail)[: len(outage)])
     assert _lost_lines(caplog) == []
     if outbox:
         row = EmailOutbox.objects.get()
@@ -354,7 +378,7 @@ def test_the_attempts_are_bounded_and_the_last_failure_is_logged(outbox, mail_se
 
     attempts = 19 if mail in LASTING else 6
     assert mail_server.attempts == attempts
-    assert delays == _schedule(mail)
+    assert _follow(delays, _schedule(mail))
     assert mail_server.accepted == []
     (line,) = _lost_lines(caplog)
     assert line.startswith(f"Account email not sent: {task.name}, attempt {attempts}, MailRetryableError: SMTP temp")
@@ -369,7 +393,8 @@ def test_the_waits_fit_the_life_of_a_code_and_the_broker():
     assert list(LONG_RETRY_DELAYS) == sorted(LONG_RETRY_DELAYS)
     # RabbitMQ takes a message back that a worker holds for 30 minutes.
     assert max(LONG_RETRY_DELAYS) <= 15 * 60
-    assert timedelta(hours=2) <= timedelta(seconds=sum(LONG_RETRY_DELAYS)) <= timedelta(hours=4) < CLEAR_RETRY_WINDOW
+    assert timedelta(hours=2) <= timedelta(seconds=0.8 * sum(LONG_RETRY_DELAYS))
+    assert timedelta(seconds=sum(LONG_RETRY_DELAYS)) <= timedelta(hours=4) < CLEAR_RETRY_WINDOW
     for task in (
         workspace_invitation,
         project_invitation,
@@ -394,6 +419,114 @@ def test_lasting_mail_arrives_once_when_the_server_returns_after_an_hour(outbox,
     assert 3600 <= sum(delays) <= 3600 + 2 * 900
     assert [m["To"] for m in mail_server.accepted] == [TO]
     assert _lost_lines(caplog) == []
+
+
+@pytest.mark.parametrize("mail", MAILS)
+def test_a_silent_server_is_not_asked_again_by_every_attempt(outbox, mail_server, delays, caplog, mail):
+    """Each attempt would hold a worker process until the time-out."""
+    mail_server.script = ["silent"] * 30
+
+    task = _run(mail, caplog)
+
+    schedule = _schedule(mail)
+    assert _follow(delays, schedule)
+    assert mail_server.accepted == []
+    if mail in LASTING:
+        assert mail_server.attempts == 16  # alone; several waiting mails share what one of them found out
+    else:
+        assert mail_server.attempts == 3  # the first, the one after 220 seconds and the last
+    (line,) = _lost_lines(caplog)
+    assert f"{task.name}, attempt {len(schedule) + 1}, " in line
+    if outbox:
+        row = EmailOutbox.objects.get()
+        assert (row.status, row.attempts) == (OutboxStatus.FAILED_RETRYABLE, mail_server.attempts)
+
+
+@pytest.mark.parametrize("mail", MAILS)
+def test_mail_arrives_once_after_a_silence(outbox, mail_server, delays, caplog, mail):
+    mail_server.script = ["refused", "silent"]
+
+    _run(mail, caplog)
+
+    assert [m["To"] for m in mail_server.accepted] == [TO]
+    assert mail_server.attempts == 3
+    assert _lost_lines(caplog) == []
+    if outbox:
+        row = EmailOutbox.objects.get()
+        assert (row.status, row.attempts) == (OutboxStatus.ACCEPTED, 3)
+        assert row.message_id == mail_server.accepted[0]["Message-ID"]
+
+
+def _note_silence():
+    cache.set(_silence_key(), 1, timeout=SILENCE_SECONDS)
+
+
+@pytest.mark.parametrize("mail", MAILS)
+def test_the_first_attempt_waits_only_when_nobody_waits_for_the_mail(outbox, mail_server, delays, caplog, mail):
+    """Hundreds of new invitations must not each wait for a silent server; a sign-in code goes out at once."""
+    _note_silence()
+
+    _run(mail, caplog)
+
+    assert len(mail_server.accepted) == mail_server.attempts == 1
+    assert (delays != []) is (mail in LASTING)
+    assert sum(delays) <= 220
+
+
+@pytest.mark.parametrize("mail", [m for m in MAILS if m.values[0] not in LASTING])
+def test_the_last_attempt_for_a_code_is_made_in_any_case(outbox, mail_server, caplog, mail):
+    task, args = mail()
+    _note_silence()
+
+    task.apply(args=args, retries=len(RETRY_DELAYS))
+
+    assert len(mail_server.accepted) == 1
+
+
+@pytest.mark.parametrize("mail", LASTING)
+def test_the_last_attempt_of_waiting_mail_does_not_block_the_worker(outbox, mail_server, caplog, mail):
+    """After hours of silence the last attempts of all waiting mails would come together."""
+    task, args = mail()
+    _note_silence()
+
+    task.apply(args=args, retries=len(LONG_RETRY_DELAYS))
+
+    assert mail_server.attempts == 0
+    assert _lost_lines(caplog) == [
+        f"Account email not sent: {task.name}, attempt 19, MailRetryableError: "
+        "The mail server did not answer another attempt a moment ago"
+    ]
+
+
+def test_another_mail_server_is_not_held_back(outbox, mail_server, delays):
+    _note_silence()
+    task, args = _workspace_invitation()
+
+    with patch("plane.mailer.retry.get_email_configuration", return_value=("new.example.com", *MAIL_CONFIGURATION[1:])):
+        task.apply(args=args)
+
+    assert (len(mail_server.accepted), delays) == (1, [])
+
+
+@pytest.mark.parametrize("step", ["refused", "unresolved", "busy", "greylisted"])
+def test_an_answer_is_not_taken_for_silence(outbox, mail_server, delays, step):
+    mail_server.script = [step]
+    task, args = _workspace_invitation()
+
+    task.apply(args=args)
+
+    assert (mail_server.attempts, delays) == (2, [RETRY_DELAYS[0]])
+
+
+def test_mail_is_tried_when_valkey_is_not_there(outbox, mail_server, delays):
+    mail_server.script = ["silent"]
+    task, args = _workspace_invitation()
+
+    with patch("plane.mailer.retry.cache") as store:
+        store.get.side_effect = store.set.side_effect = ValkeyConnectionError("refused")
+        task.apply(args=args)
+
+    assert (mail_server.attempts, len(mail_server.accepted)) == (2, 1)
 
 
 @pytest.mark.parametrize("mail", LASTING)
@@ -515,28 +648,47 @@ def _text(message):
     return " ".join(message.get_body(("plain",)).get_content().split())
 
 
+def _sign_up_with_the_old_address():
+    UserFactory(email=TO, username=uuid4().hex)
+
+
 @pytest.mark.parametrize(
-    "account,change,current",
+    "account,change,says",
     [
-        pytest.param(TO, lambda: None, True, id="the-new-address"),
-        pytest.param("new@example.com", lambda: None, False, id="the-old-address"),
-        pytest.param(TO, lambda: User.objects.update(email="third@example.com"), False, id="changed-again-meanwhile"),
-        pytest.param("new@example.com", lambda: User.objects.update(email=TO), True, id="changed-back-meanwhile"),
-        pytest.param(TO, lambda: User.objects.update(is_active=False), False, id="deactivated-meanwhile"),
+        pytest.param(TO, lambda: None, "log in", id="the-new-address"),
+        pytest.param("new@example.com", lambda: None, "gone", id="the-old-address"),
+        pytest.param("new@example.com", _sign_up_with_the_old_address, "gone", id="another-account-has-the-old-one"),
+        pytest.param(TO, lambda: User.objects.update(email="third@example.com"), "gone", id="changed-again-meanwhile"),
+        pytest.param("new@example.com", lambda: User.objects.update(email=TO), "log in", id="changed-back-meanwhile"),
+        pytest.param(TO, lambda: User.objects.update(is_active=False), "gone", id="deactivated-meanwhile"),
+        pytest.param(TO, cache.clear, "changed", id="account-unknown"),
     ],
 )
 def test_the_notice_about_a_changed_address_is_true_when_it_is_sent(
-    outbox, mail_server, delays, caplog, account, change, current
+    outbox, mail_server, delays, caplog, account, change, says
 ):
-    _user(account)
+    event_id = uuid4().hex
+    cache.set(email_change_account_key(event_id), str(_user(account).id), timeout=600)
     mail_server.script = [change]
 
-    _run(_email_updated, caplog)
+    _run(lambda: (send_email_update_confirmation, (TO, event_id)), caplog)
 
     (message,) = mail_server.accepted
+    text = _text(message)
     assert message["To"] == TO
-    assert ("You can now log in using this email address" in _text(message)) is current
-    assert ("can no longer be used to log in" in _text(message)) is not current
+    assert ("You can now log in to this account using this email address" in text) is (says == "log in")
+    assert ("can no longer be used to log in to this account" in text) is (says == "gone")
+    assert ("The email address of your Hangar account was changed" in text) is (says != "log in")
+    assert ("sent to its old and its new address" in text) is (says == "changed")
+
+
+def test_the_notice_goes_out_when_valkey_is_not_there(outbox, mail_server):
+    with patch("plane.bgtasks.user_email_update_task.cache") as store:
+        store.get.side_effect = ValkeyConnectionError("refused")
+        send_email_update_confirmation.apply(args=(TO, uuid4().hex))
+
+    (message,) = mail_server.accepted
+    assert "sent to its old and its new address" in _text(message)
 
 
 @pytest.mark.parametrize("mail", [_workspace_invitation, _project_invitation])

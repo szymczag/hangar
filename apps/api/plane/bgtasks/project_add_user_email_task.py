@@ -13,7 +13,7 @@ from django.template.loader import render_to_string
 
 # Module imports
 from plane.mailer.exceptions import MailerError
-from plane.mailer.retry import LONG_RETRY_DELAYS, log_outdated_mail, retry_account_mail
+from plane.mailer.retry import LONG_RETRY_DELAYS, log_outdated_mail, retry_account_mail, wait_for_mail_server
 from plane.mailer.service import enqueue_rendered_email
 from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
@@ -54,6 +54,7 @@ def project_add_user_email(current_site, project_member_id, invitor_id):
         # Render the email template
         html_content = render_to_string("emails/notifications/project_addition.html", context)
         text_content = generate_plain_text_from_html(html_content)
+        wait_for_mail_server(project_add_user_email, LONG_RETRY_DELAYS)
         enqueue_rendered_email(
             recipient_email=member_email,
             recipient_user=project_member.member,

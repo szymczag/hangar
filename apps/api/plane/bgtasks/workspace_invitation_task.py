@@ -15,7 +15,7 @@ from django.utils import timezone
 from plane.authentication.services.invitations import is_unanswered
 from plane.db.models import User, Workspace, WorkspaceMemberInvite
 from plane.mailer.exceptions import MailerError
-from plane.mailer.retry import LONG_RETRY_DELAYS, log_outdated_mail, retry_account_mail
+from plane.mailer.retry import LONG_RETRY_DELAYS, log_outdated_mail, retry_account_mail, wait_for_mail_server
 from plane.mailer.service import enqueue_rendered_email
 from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
@@ -63,6 +63,7 @@ def workspace_invitation(email, workspace_id, token, current_site, inviter):
         workspace_member_invite.save(update_fields=["message", "updated_at"], disable_auto_set_user=True)
 
         recipient = User.objects.filter(email__iexact=email).first()
+        wait_for_mail_server(workspace_invitation, LONG_RETRY_DELAYS)
         enqueue_rendered_email(
             recipient_email=email,
             recipient_user=recipient,
