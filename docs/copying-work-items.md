@@ -1,0 +1,67 @@
+<!--
+Copyright (c) 2026-present Maciej Szymczak and contributors
+SPDX-License-Identifier: AGPL-3.0-only
+See the LICENSE file for details.
+-->
+
+# Copying a work item with its sub-work items
+
+**Make a copy** in a work item's menu opens the create dialog filled in from
+that work item. When the work item has sub-work items, the dialog also shows
+**Copy sub-work items too**, with their number. The switch is on; turn it off to
+copy only the work item itself.
+
+This makes any work item usable as a model: keep one onboarding or release
+checklist in the project and copy it whenever the work starts again.
+
+It is on for every instance. There is nothing to configure.
+
+## What a copied sub-work item contains
+
+| Copied                                                                   | Starts fresh                      | Not copied                                         |
+| ------------------------------------------------------------------------ | --------------------------------- | -------------------------------------------------- |
+| Title and description, with its images                                   | State: the project's default      | Cycle and modules                                  |
+| Priority, labels, estimate                                               | Start and due date: empty         | Links, attachments, comments, reactions, work logs |
+| Work item type and custom property values                                | Number, creation date and creator | Relations to other work items                      |
+| Assignees who can still hold work in the project (role Member or higher) | History                           | Its own sub-work items                             |
+
+- The order stays as in the original.
+- Only the sub-work items the original lists are copied: archived and deleted
+  ones, drafts and items of other projects are left out.
+- People who can no longer hold work in the project are left out. A message says
+  how many assignments that concerns.
+- A type that the project no longer offers becomes the project's default type.
+- A copy can include at most 100 sub-work items. With more, the switch is
+  disabled and only the work item itself can be copied.
+- The copy stays in the same project.
+
+The copy and its sub-work items are saved together. If something fails, nothing
+is saved, and the dialog keeps what was entered.
+
+Each assignee is notified about each sub-work item, and history and webhooks
+work as for a work item created by hand. People mentioned in a copied
+description are not notified again.
+
+## Images
+
+Every copy gets its own files, so deleting the original does not affect them.
+The files are copied in the background, at most 50 for one copy. A work item
+whose images would exceed that number keeps showing the files of the original.
+Copied files do not count against the upload limit of the person copying.
+
+## Workshops
+
+The copied sub-work items take the place of the workspace's default checklist,
+so nothing appears twice. The due dates of checklist items are filled in again
+when the new Workshop is scheduled. With the switch off, or when there is
+nothing to copy, the new Workshop starts with the default checklist as usual.
+
+A copied sub-work item that is itself a Workshop stays one if all its assignees
+are active trainers, and starts with the default checklist. Otherwise it gets
+the project's default type.
+
+## The API
+
+The web application sends `copy_sub_items_from`, the id of a work item in the
+same project, when it creates the work item. The public API (`/api/v1/`) ignores
+the field.

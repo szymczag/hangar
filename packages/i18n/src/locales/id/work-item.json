@@ -443,5 +443,13 @@
       "rescheduled": "menjadwalkan ulang workshop dari {from} ke {to}",
       "unscheduled": "menghapus jadwal workshop ({sessions})"
     }
+  },
+  "work_item_copy": {
+    "sub_items": {
+      "label": "Salin juga sub-item kerja ({count})",
+      "hint": "Menyalin sub-item kerja langsung. Status dan tanggal dimulai dari awal.",
+      "too_many": "Satu salinan dapat memuat paling banyak {max} sub-item kerja.",
+      "skipped_assignees": "Penugasan yang tidak disalin karena orang tersebut tidak dapat lagi bekerja di proyek ini: {count}."
+    }
   }
 }

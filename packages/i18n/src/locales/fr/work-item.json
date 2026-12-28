@@ -443,5 +443,13 @@
       "rescheduled": "a replanifié l’atelier de {from} à {to}",
       "unscheduled": "a supprimé la planification de l’atelier ({sessions})"
     }
+  },
+  "work_item_copy": {
+    "sub_items": {
+      "label": "Copier aussi les sous-éléments de travail ({count})",
+      "hint": "Copie les sous-éléments de travail directs. L’état et les dates repartent de zéro.",
+      "too_many": "Une copie peut inclure au maximum {max} sous-éléments de travail.",
+      "skipped_assignees": "Attributions non copiées, car la personne ne peut plus travailler dans ce projet : {count}."
+    }
   }
 }

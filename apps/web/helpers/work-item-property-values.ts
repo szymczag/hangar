@@ -12,7 +12,13 @@ import type { TIssue, TIssuePropertyValues } from "@plane/types";
  * refuse the whole request when a required value is missing, so a work item is
  * never left without its required values.
  */
-export type TWorkItemCreatePayload = Partial<TIssue> & { property_values?: TIssuePropertyValues };
+export type TWorkItemCreatePayload = Partial<TIssue> & {
+  property_values?: TIssuePropertyValues;
+  copy_sub_items_from?: string;
+};
+
+/** The create response; the count comes only with `copy_sub_items_from`. */
+export type TWorkItemCreateResponse = TIssue & { skipped_assignees?: number };
 
 /**
  * The bundle for a work item of one type: every active property of that type

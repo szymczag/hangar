@@ -443,5 +443,13 @@
       "rescheduled": "將工作坊從 {from} 改期至 {to}",
       "unscheduled": "移除了工作坊安排（{sessions}）"
     }
+  },
+  "work_item_copy": {
+    "sub_items": {
+      "label": "同時複製子工作事項（{count}）",
+      "hint": "複製直接的子工作事項。狀態和日期重新開始。",
+      "too_many": "一個副本最多可包含 {max} 個子工作事項。",
+      "skipped_assignees": "因相關人員無法再於此專案中工作而未複製的指派：{count} 項。"
+    }
   }
 }

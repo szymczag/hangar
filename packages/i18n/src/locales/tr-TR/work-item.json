@@ -443,5 +443,13 @@
       "rescheduled": "atölyeyi {from} tarihinden {to} tarihine taşıdı",
       "unscheduled": "atölye planını kaldırdı ({sessions})"
     }
+  },
+  "work_item_copy": {
+    "sub_items": {
+      "label": "Alt iş öğelerini de kopyala ({count})",
+      "hint": "Doğrudan alt iş öğelerini kopyalar. Durum ve tarihler sıfırdan başlar.",
+      "too_many": "Bir kopya en fazla {max} alt iş öğesi içerebilir.",
+      "skipped_assignees": "Kişi artık bu projede çalışamadığı için kopyalanmayan atamalar: {count}."
+    }
   }
 }

@@ -443,5 +443,13 @@
       "rescheduled": "preplánovanie workshopu z {from} na {to}",
       "unscheduled": "odstránenie plánu workshopu ({sessions})"
     }
+  },
+  "work_item_copy": {
+    "sub_items": {
+      "label": "Kopírovať aj podriadené pracovné položky ({count})",
+      "hint": "Skopíruje priamo podriadené pracovné položky. Stav a dátumy začínajú odznova.",
+      "too_many": "Maximálny počet podriadených pracovných položiek v jednej kópii: {max}.",
+      "skipped_assignees": "Priradenia, ktoré sa neskopírovali, pretože daná osoba už v tomto projekte nemôže pracovať: {count}."
+    }
   }
 }

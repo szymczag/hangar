@@ -443,5 +443,13 @@
       "rescheduled": "reagendou o workshop de {from} para {to}",
       "unscheduled": "removeu o agendamento do workshop ({sessions})"
     }
+  },
+  "work_item_copy": {
+    "sub_items": {
+      "label": "Copiar também os sub-itens de trabalho ({count})",
+      "hint": "Copia os sub-itens de trabalho diretos. O estado e as datas recomeçam do zero.",
+      "too_many": "Uma cópia pode incluir no máximo {max} sub-itens de trabalho.",
+      "skipped_assignees": "Atribuições não copiadas porque a pessoa não pode mais trabalhar neste projeto: {count}."
+    }
   }
 }

@@ -34,8 +34,9 @@ import {
   relocatePendingEditorAssets,
 } from "@/helpers/pending-editor-asset";
 import type { TPendingEditorAsset } from "@/helpers/pending-editor-asset";
+import { offersSubItemsCopy, subItemsCopyPayload } from "@/helpers/work-item-copy";
 import { getPropertyValuesErrorMessage, withInlinePropertyValues } from "@/helpers/work-item-property-values";
-import type { TWorkItemCreatePayload } from "@/helpers/work-item-property-values";
+import type { TWorkItemCreatePayload, TWorkItemCreateResponse } from "@/helpers/work-item-property-values";
 import { hasEnteredPropertyValues } from "@/helpers/workspace-draft-move";
 // local imports
 import { useCreateIssueToastActions } from "../create-issue-toast-action-items";
@@ -78,6 +79,10 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const [uploadedAssets, setUploadedAssets] = useState<TPendingEditorAsset[]>([]);
   const [relocationsInFlight, setRelocationsInFlight] = useState(0);
   const [isDuplicateModalOpen, setIsDuplicateModalOpen] = useState(false);
+  // The copied work item. Kept here because submitting removes it from `data`,
+  // and a second try after a failed save still has to name it.
+  const [copySourceId] = useState(data?.sourceIssueId);
+  const [copiesSubItems, setCopiesSubItems] = useState(true);
   // store hooks
   const { t } = useTranslation();
   const { workspaceSlug, projectId: routerProjectId, cycleId, moduleId, workItem } = useParams();
@@ -87,7 +92,10 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const { issues } = useIssues(storeType);
   const { issues: projectIssues } = useIssues(EIssuesStoreType.PROJECT);
   const { issues: draftIssues } = useIssues(EIssuesStoreType.WORKSPACE_DRAFT);
-  const { fetchIssue } = useIssueDetail();
+  const {
+    fetchIssue,
+    issue: { getIssueById },
+  } = useIssueDetail();
   const {
     allowedProjectIds,
     getPropertyValuesBundle,
@@ -105,6 +113,11 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const routerProjectIdentifier = workItem?.toString().split("-")[0];
   const projectIdFromRouter = getProjectByIdentifier(routerProjectIdentifier)?.id;
   const projectId = data?.project_id ?? routerProjectId?.toString() ?? projectIdFromRouter;
+  const copySource = {
+    issueId: copySourceId,
+    projectId: data?.project_id,
+    count: (copySourceId && getIssueById(copySourceId)?.sub_issues_count) || 0,
+  };
 
   const fetchIssueDetail = async (issueId: string | undefined) => {
     setDescription(undefined);
@@ -245,15 +258,19 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       // values inline, so the server writes both in one transaction and refuses
       // the create when a required value is missing. A draft keeps no values.
       const createsWorkItem = !is_draft_issue && !isDraft;
+      // The sub-work items of a copy travel the same way, saved with it or not at all.
       const createPayload: TWorkItemCreatePayload = createsWorkItem
-        ? withInlinePropertyValues(
-            payload,
-            await getPropertyValuesBundle({
-              projectId: payload.project_id,
-              workspaceSlug: workspaceSlug.toString(),
-              issueTypeId: payload.type_id,
-            })
-          )
+        ? {
+            ...withInlinePropertyValues(
+              payload,
+              await getPropertyValuesBundle({
+                projectId: payload.project_id,
+                workspaceSlug: workspaceSlug.toString(),
+                issueTypeId: payload.type_id,
+              })
+            ),
+            ...subItemsCopyPayload(copySource, payload.project_id, copiesSubItems),
+          }
         : payload;
       // if draft issue, use draft issue store to create issue
       if (is_draft_issue) {
@@ -315,6 +332,13 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
             ? buildCreateIssueToastActions({ workspaceSlug: workspaceSlug.toString(), issueId: response.id })
             : undefined,
       });
+      const skippedAssignees = (response as TWorkItemCreateResponse).skipped_assignees ?? 0;
+      if (skippedAssignees > 0)
+        setToast({
+          type: "warning",
+          title: t("warning"),
+          message: t("work_item_copy.sub_items.skipped_assignees", { count: skippedAssignees }),
+        });
       if (!createMore) handleClose();
       if (createMore && issueTitleRef) issueTitleRef?.current?.focus();
       setDescription("<p></p>");
@@ -486,6 +510,14 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     projectId: activeProjectId,
     isCreateMoreToggleEnabled: createMore,
     onCreateMoreToggleChange: handleCreateMoreToggleChange,
+    copySubItems: offersSubItemsCopy(copySource, copySource.projectId)
+      ? {
+          projectId: copySource.projectId,
+          count: copySource.count,
+          isEnabled: copiesSubItems,
+          onChange: setCopiesSubItems,
+        }
+      : undefined,
     isDraft: isDraft,
     moveToIssue: moveToIssue,
     modalTitle: modalTitle,

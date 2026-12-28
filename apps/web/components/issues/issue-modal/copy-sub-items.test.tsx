@@ -1,0 +1,181 @@
+// @vitest-environment jsdom
+/**
+ * Copyright (c) 2026-present Maciej Szymczak and contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * See the LICENSE file for details.
+ */
+
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TIssue } from "@plane/types";
+import { CreateUpdateIssueModalBase } from "./base";
+import { IssueCopySubItems } from "./components/copy-sub-items";
+import type { IssueFormProps } from "./form";
+
+/**
+ * "Make a copy" with the sub-work items of the source: when the dialog offers
+ * it and what it sends. The form itself is replaced by one that hands out its
+ * props.
+ */
+
+const mocks = vi.hoisted(() => ({
+  form: undefined as unknown,
+  create: vi.fn(),
+  setToast: vi.fn(),
+  source: { id: "source", sub_issues_count: 3 } as { id: string; sub_issues_count: number } | undefined,
+}));
+
+vi.mock("./draft-issue-layout", () => ({
+  DraftIssueLayout: (props: unknown) => {
+    mocks.form = props;
+    return null;
+  },
+}));
+vi.mock("./form", () => ({ IssueFormRoot: () => null }));
+vi.mock("@makeplane/propel/components/dialog", () => ({
+  Dialog: ({ children }: { children: React.ReactNode }) => children,
+  DialogContent: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@plane/i18n", () => ({
+  useTranslation: () => ({
+    t: (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key),
+  }),
+}));
+vi.mock("@plane/blocks/toast", () => ({ setToast: mocks.setToast }));
+vi.mock("next/navigation", () => ({ useParams: () => ({ workspaceSlug: "acme", projectId: "project" }) }));
+vi.mock("@/hooks/context/use-issue-modal", () => ({
+  useIssueModal: () => ({
+    allowedProjectIds: ["project", "other"],
+    getPropertyValuesBundle: () => Promise.resolve({ size: ["L"] }),
+    handleCreateSubWorkItem: () => Promise.resolve(),
+    setIssuePropertyValues: () => {},
+  }),
+}));
+vi.mock("@/hooks/store/use-cycle", () => ({ useCycle: () => ({}) }));
+vi.mock("@/hooks/store/use-editor-asset", () => ({ useEditorAsset: () => ({}) }));
+vi.mock("@/hooks/store/use-issue-detail", () => ({
+  useIssueDetail: () => ({ fetchIssue: () => Promise.resolve({}), issue: { getIssueById: () => mocks.source } }),
+}));
+vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: { createIssue: mocks.create } }) }));
+vi.mock("@/hooks/store/use-module", () => ({ useModule: () => ({}) }));
+vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectByIdentifier: () => undefined }) }));
+vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => "PROJECT" }));
+vi.mock("@/hooks/use-issues-actions", () => ({ useIssuesActions: () => ({ createIssue: mocks.create }) }));
+vi.mock("@/helpers/pending-editor-asset", () => ({
+  bindPendingEditorAssets: () => Promise.resolve(),
+  pendingAssetIdsInProject: () => [],
+  relocatePendingEditorAssets: vi.fn(),
+}));
+vi.mock("@/services/file.service", () => ({ FileService: vi.fn() }));
+vi.mock("../create-issue-toast-action-items", () => ({ useCreateIssueToastActions: () => () => undefined }));
+
+const form = () => mocks.form as IssueFormProps;
+
+const openCopy = async (data: Partial<TIssue> = { project_id: "project", sourceIssueId: "source" }) => {
+  await act(async () => {
+    render(<CreateUpdateIssueModalBase isOpen onClose={() => {}} data={data} />);
+  });
+};
+
+const save = (payload: Partial<TIssue> = {}) =>
+  act(async () => {
+    await form()
+      .onSubmit({ name: "Copy", project_id: "project", ...payload })
+      .catch(() => {});
+  });
+
+const sent = (call = 0) => mocks.create.mock.calls[call][1];
+
+beforeEach(() => {
+  mocks.source = { id: "source", sub_issues_count: 3 };
+  mocks.create.mockResolvedValue({ id: "new", project_id: "project" });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("Make a copy of a work item with sub-work items", () => {
+  it("offers them, switched on, and sends the source with the custom properties", async () => {
+    await openCopy();
+    expect(form().copySubItems).toMatchObject({ projectId: "project", count: 3, isEnabled: true });
+    await save();
+    expect(sent()).toMatchObject({ name: "Copy", copy_sub_items_from: "source", property_values: { size: ["L"] } });
+  });
+
+  it("sends nothing about them when switched off", async () => {
+    await openCopy();
+    act(() => form().copySubItems?.onChange(false));
+    expect(form().copySubItems?.isEnabled).toBe(false);
+    await save();
+    expect(sent()).not.toHaveProperty("copy_sub_items_from");
+  });
+
+  it("still sends the source, and keeps the choice, on a second try after a failed save", async () => {
+    mocks.create.mockRejectedValueOnce({ error: "No" });
+    await openCopy();
+    await save();
+    expect(mocks.setToast).toHaveBeenCalledWith(expect.objectContaining({ type: "error", message: "No" }));
+    expect(form().copySubItems).toMatchObject({ count: 3, isEnabled: true });
+    await save();
+    expect(sent(1)).toMatchObject({ copy_sub_items_from: "source" });
+  });
+
+  it("offers nothing without sub-work items, and nothing for a new work item", async () => {
+    mocks.source = { id: "source", sub_issues_count: 0 };
+    await openCopy();
+    expect(form().copySubItems).toBeUndefined();
+    await save();
+    expect(sent()).not.toHaveProperty("copy_sub_items_from");
+    cleanup();
+    mocks.source = { id: "source", sub_issues_count: 3 };
+    await openCopy({ project_id: "project" });
+    expect(form().copySubItems).toBeUndefined();
+  });
+
+  it("does not send them into another project, nor more than the limit", async () => {
+    await openCopy();
+    await save({ project_id: "other" });
+    expect(sent()).not.toHaveProperty("copy_sub_items_from");
+    mocks.source = { id: "source", sub_issues_count: 101 };
+    cleanup();
+    await openCopy();
+    await save();
+    expect(sent(1)).not.toHaveProperty("copy_sub_items_from");
+  });
+
+  it("does not depend on the type chosen in the form", async () => {
+    await openCopy();
+    await save({ type_id: "another" });
+    expect(sent()).toMatchObject({ type_id: "another", copy_sub_items_from: "source" });
+  });
+
+  it("says how many assignments were left out", async () => {
+    mocks.create.mockResolvedValue({ id: "new", project_id: "project", skipped_assignees: 2 });
+    await openCopy();
+    await save();
+    expect(mocks.setToast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "warning", message: expect.stringContaining('"count":2') })
+    );
+  });
+});
+
+describe("IssueCopySubItems", () => {
+  it("names the count and reports the change", () => {
+    const onChange = vi.fn();
+    render(<IssueCopySubItems count={3} isEnabled onChange={onChange} />);
+    const control = screen.getByRole("switch", { name: /"count":3/ });
+    expect(control.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(control);
+    expect(onChange).toHaveBeenCalledWith(false);
+  });
+
+  it("is off and disabled above the limit, with the reason", () => {
+    render(<IssueCopySubItems count={101} isEnabled onChange={() => {}} />);
+    const control = screen.getByRole("switch");
+    expect(control.getAttribute("aria-checked")).toBe("false");
+    expect(control.getAttribute("aria-disabled") ?? control.getAttribute("disabled")).not.toBeNull();
+    screen.getByText(/too_many {"max":100}/);
+  });
+});

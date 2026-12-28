@@ -443,5 +443,13 @@
       "rescheduled": "rescheduled the workshop from {from} to {to}",
       "unscheduled": "removed the workshop schedule ({sessions})"
     }
+  },
+  "work_item_copy": {
+    "sub_items": {
+      "label": "Copy sub-work items too ({count})",
+      "hint": "Copies direct sub-work items. State and dates start fresh.",
+      "too_many": "A copy can include at most {max} sub-work items.",
+      "skipped_assignees": "Assignments not copied, because those people can no longer work in this project: {count}."
+    }
   }
 }
