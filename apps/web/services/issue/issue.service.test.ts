@@ -19,11 +19,9 @@ const refused = () => {
 
 describe("IssueService.createIssue", () => {
   it("keeps the wait of a refused copy with sub-work items", async () => {
+    const copy = { name: "Copy", copy_sub_items_from: "source" };
     const error: unknown = await refused()
-      .createIssue("acme", "project", ({
-	name: 'Copy',
-	copy_sub_items_from: 'source'
-}))
+      .createIssue("acme", "project", copy)
       .catch((reason: unknown) => reason);
     expect(error).toBeInstanceOf(UploadRateLimitError);
     expect(error).toMatchObject({ retryAfter: "1741", data: body });
