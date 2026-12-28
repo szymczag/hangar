@@ -12,17 +12,22 @@ from django.db import OperationalError
 # Module imports
 from plane.db.models import User
 from plane.mailer.exceptions import MailerError
-from plane.mailer.retry import retry_account_mail
+from plane.mailer.retry import LONG_RETRY_DELAYS, log_outdated_mail, retry_account_mail
 from plane.mailer.service import enqueue_rendered_email
 from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
 
 
-@shared_task(autoretry_for=(OperationalError,), retry_backoff=True, retry_jitter=True, max_retries=5)
+@shared_task(
+    autoretry_for=(OperationalError,), retry_backoff=True, retry_jitter=True, max_retries=len(LONG_RETRY_DELAYS)
+)
 def user_deactivation_email(current_site, user_id):
     try:
         # Send email to user when account is deactivated
         user = User.objects.get(id=user_id)
+        if user.is_active:
+            log_outdated_mail(user_deactivation_email)
+            return
         subject = "Your Hangar account has been deactivated"
 
         context = {"email": str(user.email), "login_url": current_site + "/login"}
@@ -42,7 +47,7 @@ def user_deactivation_email(current_site, user_id):
         )
         return
     except MailerError as e:
-        retry_account_mail(user_deactivation_email, e)
+        retry_account_mail(user_deactivation_email, e, LONG_RETRY_DELAYS)
     except Exception as e:
         log_exception(e)
         if isinstance(e, OperationalError):

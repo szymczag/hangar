@@ -18,13 +18,15 @@ from django.utils import timezone
 from plane.authentication.services.invitations import project_invitation_expires_at
 from plane.db.models import Project, ProjectMemberInvite, User
 from plane.mailer.exceptions import MailerError
-from plane.mailer.retry import log_outdated_mail, retry_account_mail
+from plane.mailer.retry import LONG_RETRY_DELAYS, log_outdated_mail, retry_account_mail
 from plane.mailer.service import enqueue_rendered_email
 from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
 
 
-@shared_task(autoretry_for=(OperationalError,), retry_backoff=True, retry_jitter=True, max_retries=5)
+@shared_task(
+    autoretry_for=(OperationalError,), retry_backoff=True, retry_jitter=True, max_retries=len(LONG_RETRY_DELAYS)
+)
 def project_invitation(email, project_id, token, current_site, invitor):
     try:
         user = User.objects.get(email=invitor)
@@ -79,7 +81,7 @@ def project_invitation(email, project_id, token, current_site, invitor):
     except (Project.DoesNotExist, ProjectMemberInvite.DoesNotExist):
         return
     except MailerError as e:
-        retry_account_mail(project_invitation, e)
+        retry_account_mail(project_invitation, e, LONG_RETRY_DELAYS)
     except Exception as e:
         log_exception(e)
         if isinstance(e, OperationalError):

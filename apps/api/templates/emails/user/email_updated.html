@@ -454,6 +454,7 @@
                                               "
                                             >
                                               <div>
+                                                {% if is_current %}
                                                 <p style="margin: 0">
                                                   You have successfully updated your email address with Hangar to
                                                   <strong>{{email}}</strong>.
@@ -461,6 +462,14 @@
                                                 <p style="margin: 0; margin-top: 15px">
                                                   You can now log in using this email address.
                                                 </p>
+                                                {% else %}
+                                                <p style="margin: 0">
+                                                  The email address of your Hangar account was changed.
+                                                </p>
+                                                <p style="margin: 0; margin-top: 15px">
+                                                  <strong>{{email}}</strong> can no longer be used to log in.
+                                                </p>
+                                                {% endif %}
                                               </div>
                                             </td>
                                           </tr>

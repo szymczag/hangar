@@ -17,7 +17,7 @@ from django.template.loader import render_to_string
 # Module imports
 from plane.db.models import User
 from plane.mailer.exceptions import MailerError
-from plane.mailer.retry import code_store, log_outdated_mail, retry_account_mail
+from plane.mailer.retry import LONG_RETRY_DELAYS, code_store, log_outdated_mail, retry_account_mail
 from plane.mailer.service import enqueue_rendered_email
 from plane.mailer.tokens import email_idempotency_token
 from plane.utils.email import generate_plain_text_from_html
@@ -77,18 +77,23 @@ def send_email_update_magic_code(email, token):
         return
 
 
-@shared_task(autoretry_for=(OperationalError,), retry_backoff=True, retry_jitter=True, max_retries=5)
+@shared_task(
+    autoretry_for=(OperationalError,), retry_backoff=True, retry_jitter=True, max_retries=len(LONG_RETRY_DELAYS)
+)
 def send_email_update_confirmation(email, event_id):
     """
-    Send a confirmation email to the user after their email address has been successfully updated.
+    Tell an address that the email address of an account has changed.
 
     Args:
-        email: The new email address that was successfully updated
+        email: The new or the old address; the API queues one task for each
     """
     try:
         # Send the confirmation email
         subject = "Hangar email address successfully updated"
-        context = {"email": email}
+        # Fork (see FORK.md): asked on every attempt. The old address is told that it
+        # no longer works, and so is a new one that was replaced in the meantime.
+        is_current = User.objects.filter(email__iexact=email, is_active=True).exists()
+        context = {"email": email, "is_current": is_current}
 
         html_content = render_to_string("emails/user/email_updated.html", context)
         text_content = generate_plain_text_from_html(html_content)
@@ -107,7 +112,7 @@ def send_email_update_confirmation(email, event_id):
         )
         return
     except MailerError as e:
-        retry_account_mail(send_email_update_confirmation, e)
+        retry_account_mail(send_email_update_confirmation, e, LONG_RETRY_DELAYS)
     except Exception as e:
         log_exception(e)
         if isinstance(e, OperationalError):

@@ -25,6 +25,7 @@ from django.test import override_settings
 from django.utils import timezone
 from redis.exceptions import ConnectionError as ValkeyConnectionError
 
+from plane.authentication.services.invitations import renew_invitation
 from plane.authentication.utils.password_reset import generate_password_token
 from plane.bgtasks import email_notification_task
 from plane.bgtasks.email_delivery_task import deliver_email_outbox, recover_stale_email_outbox
@@ -44,14 +45,16 @@ from plane.db.models import (
     EmailNotificationLog,
     EmailOutbox,
     Issue,
+    Project,
+    ProjectMember,
     ProjectMemberInvite,
     User,
     WorkspaceMemberInvite,
 )
 from plane.mailer.enums import DeliveryMode, MailPolicyClass, OutboxStatus
 from plane.mailer.exceptions import MailPolicyError, MailRetryableError
-from plane.mailer.retry import RETRY_DELAYS
-from plane.mailer.service import CLEAR_INTERRUPTED, enqueue_rendered_email
+from plane.mailer.retry import LONG_RETRY_DELAYS, RETRY_DELAYS
+from plane.mailer.service import CLEAR_INTERRUPTED, CLEAR_RETRY_WINDOW, enqueue_rendered_email
 from plane.settings.redis import redis_instance
 from plane.tests.factories import ProjectFactory, ProjectMemberFactory, UserFactory, WorkspaceFactory
 
@@ -223,7 +226,9 @@ def _activation():
 
 
 def _deactivation():
-    return user_deactivation_email, (SITE, _user().id)
+    user = _user()
+    User.objects.filter(pk=user.pk).update(is_active=False)
+    return user_deactivation_email, (SITE, user.id)
 
 
 def _email_update_code():
@@ -250,6 +255,12 @@ MAILS = [
         _email_updated,
     )
 ]
+# No code in it, and still worth having hours later.
+LASTING = (_workspace_invitation, _project_invitation, _added_to_project, _deactivation, _email_updated)
+
+
+def _schedule(mail):
+    return list(LONG_RETRY_DELAYS if mail in LASTING else RETRY_DELAYS)
 
 
 def _run(mail, caplog):
@@ -279,7 +290,7 @@ def test_account_mail_arrives_once_after_an_outage(outbox, mail_server, delays, 
     _run(mail, caplog)
 
     assert [m["To"] for m in mail_server.accepted] == [TO]
-    assert delays == list(RETRY_DELAYS[: len(outage)])
+    assert delays == _schedule(mail)[: len(outage)]
     assert _lost_lines(caplog) == []
     if outbox:
         row = EmailOutbox.objects.get()
@@ -337,22 +348,69 @@ def test_mail_the_server_may_have_accepted_is_not_sent_twice(outbox, mail_server
 
 @pytest.mark.parametrize("mail", MAILS)
 def test_the_attempts_are_bounded_and_the_last_failure_is_logged(outbox, mail_server, delays, caplog, mail):
-    mail_server.script = ["unresolved", "busy"] * 10
+    mail_server.script = ["busy"] * 30
 
     task = _run(mail, caplog)
 
-    assert mail_server.attempts == len(RETRY_DELAYS) + 1 == 6
-    assert delays == list(RETRY_DELAYS)
+    attempts = 19 if mail in LASTING else 6
+    assert mail_server.attempts == attempts
+    assert delays == _schedule(mail)
     assert mail_server.accepted == []
-    assert _lost_lines(caplog) == [
-        f"Account email not sent: {task.name}, attempt 6, MailRetryableError: SMTP temporary data failure (451)"
-    ]
+    (line,) = _lost_lines(caplog)
+    assert line.startswith(f"Account email not sent: {task.name}, attempt {attempts}, MailRetryableError: SMTP temp")
 
 
 def test_the_waits_fit_the_life_of_a_code_and_the_broker():
     assert list(RETRY_DELAYS) == sorted(RETRY_DELAYS)
     assert sum(RETRY_DELAYS) < 600
     assert len(RETRY_DELAYS) <= magic_link.max_retries
+
+    assert LONG_RETRY_DELAYS[: len(RETRY_DELAYS)] == RETRY_DELAYS
+    assert list(LONG_RETRY_DELAYS) == sorted(LONG_RETRY_DELAYS)
+    # RabbitMQ takes a message back that a worker holds for 30 minutes.
+    assert max(LONG_RETRY_DELAYS) <= 15 * 60
+    assert timedelta(hours=2) <= timedelta(seconds=sum(LONG_RETRY_DELAYS)) <= timedelta(hours=4) < CLEAR_RETRY_WINDOW
+    for task in (
+        workspace_invitation,
+        project_invitation,
+        project_add_user_email,
+        user_deactivation_email,
+        send_email_update_confirmation,
+    ):
+        assert task.max_retries == len(LONG_RETRY_DELAYS)
+
+
+@pytest.mark.parametrize("mail", LASTING)
+def test_lasting_mail_arrives_once_when_the_server_returns_after_an_hour(outbox, mail_server, delays, caplog, mail):
+    def the_server_is_down():
+        recover_stale_email_outbox()  # runs all the time
+        if sum(delays) < 3600:
+            mail_server.script.append(the_server_is_down)
+
+    mail_server.script = [the_server_is_down]
+
+    _run(mail, caplog)
+
+    assert 3600 <= sum(delays) <= 3600 + 2 * 900
+    assert [m["To"] for m in mail_server.accepted] == [TO]
+    assert _lost_lines(caplog) == []
+
+
+@pytest.mark.parametrize("mail", LASTING)
+def test_a_database_error_late_in_the_schedule_does_not_lose_the_mail(outbox, mail_server, mail):
+    task, args = mail()
+    calls = []
+
+    def enqueue(**kwargs):
+        calls.append(kwargs)
+        if len(calls) == 1:
+            raise OperationalError("server closed the connection")
+        return enqueue_rendered_email(**kwargs)
+
+    with patch(f"{task.run.__module__}.enqueue_rendered_email", side_effect=enqueue):
+        task.apply(args=args, retries=len(RETRY_DELAYS) + 3)
+
+    assert len(mail_server.accepted) == 1
 
 
 def _answer_invitation(model):
@@ -390,17 +448,22 @@ def _update_invitation(**fields):
             lambda: ProjectMemberInvite.objects.update(created_at=timezone.now() - timedelta(days=8)),
             id="project-invitation-expired",
         ),
+        pytest.param(
+            _added_to_project, lambda: ProjectMember.objects.update(is_active=False), id="removed-from-the-project"
+        ),
+        pytest.param(
+            _added_to_project, lambda: Project.objects.update(deleted_at=timezone.now()), id="project-deleted"
+        ),
+        pytest.param(_deactivation, lambda: User.objects.update(is_active=True), id="active-again"),
     ],
 )
-def test_a_code_or_link_that_stopped_working_is_not_sent(outbox, mail_server, delays, caplog, mail, change):
+def test_mail_that_is_no_longer_true_is_not_sent(outbox, mail_server, delays, caplog, mail, change):
     mail_server.script = [change]
 
     task = _run(mail, caplog)
 
     assert (mail_server.attempts, mail_server.accepted) == (1, [])
-    assert _lost_lines(caplog) == [
-        f"Account email not sent: {task.name}, attempt 2, its code or link is no longer valid"
-    ]
+    assert _lost_lines(caplog) == [f"Account email not sent: {task.name}, attempt 2, it is no longer valid"]
 
 
 def _change_password():
@@ -427,6 +490,53 @@ def test_the_link_of_an_invitation_that_is_gone_is_not_sent(outbox, mail_server,
     _run(mail, caplog)
 
     assert (mail_server.attempts, mail_server.accepted) == (1, [])
+
+
+def test_an_invitation_sent_again_while_the_first_one_waits_arrives_once(outbox, mail_server, delays):
+    """Sending again makes a new link, so the mail that waits is no longer sent."""
+    task, args = _workspace_invitation()
+
+    def the_admin_sends_it_again():
+        invitation = WorkspaceMemberInvite.objects.get()
+        renew_invitation(invitation, timezone.now() + timedelta(minutes=30))
+        mail_server.script = ["up"]
+        task.apply(args=(TO, args[1], invitation.token, *args[3:]))
+        mail_server.script = []
+
+    mail_server.script = ["refused"] * 7 + [the_admin_sends_it_again]
+    task.apply(args=args)
+
+    (message,) = mail_server.accepted
+    assert WorkspaceMemberInvite.objects.get().token in message.get_body(("plain",)).get_content()
+    assert TOKEN not in str(message)
+
+
+def _text(message):
+    return " ".join(message.get_body(("plain",)).get_content().split())
+
+
+@pytest.mark.parametrize(
+    "account,change,current",
+    [
+        pytest.param(TO, lambda: None, True, id="the-new-address"),
+        pytest.param("new@example.com", lambda: None, False, id="the-old-address"),
+        pytest.param(TO, lambda: User.objects.update(email="third@example.com"), False, id="changed-again-meanwhile"),
+        pytest.param("new@example.com", lambda: User.objects.update(email=TO), True, id="changed-back-meanwhile"),
+        pytest.param(TO, lambda: User.objects.update(is_active=False), False, id="deactivated-meanwhile"),
+    ],
+)
+def test_the_notice_about_a_changed_address_is_true_when_it_is_sent(
+    outbox, mail_server, delays, caplog, account, change, current
+):
+    _user(account)
+    mail_server.script = [change]
+
+    _run(_email_updated, caplog)
+
+    (message,) = mail_server.accepted
+    assert message["To"] == TO
+    assert ("You can now log in using this email address" in _text(message)) is current
+    assert ("can no longer be used to log in" in _text(message)) is not current
 
 
 @pytest.mark.parametrize("mail", [_workspace_invitation, _project_invitation])

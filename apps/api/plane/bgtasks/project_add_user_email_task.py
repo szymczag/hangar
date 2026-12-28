@@ -13,7 +13,7 @@ from django.template.loader import render_to_string
 
 # Module imports
 from plane.mailer.exceptions import MailerError
-from plane.mailer.retry import retry_account_mail
+from plane.mailer.retry import LONG_RETRY_DELAYS, log_outdated_mail, retry_account_mail
 from plane.mailer.service import enqueue_rendered_email
 from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
@@ -21,7 +21,9 @@ from plane.db.models import ProjectMember
 from plane.db.models import User
 
 
-@shared_task(autoretry_for=(OperationalError,), retry_backoff=True, retry_jitter=True, max_retries=5)
+@shared_task(
+    autoretry_for=(OperationalError,), retry_backoff=True, retry_jitter=True, max_retries=len(LONG_RETRY_DELAYS)
+)
 def project_add_user_email(current_site, project_member_id, invitor_id):
     try:
         # Get the invitor
@@ -29,6 +31,9 @@ def project_add_user_email(current_site, project_member_id, invitor_id):
         inviter_first_name = invitor.first_name
         # Get the project member
         project_member = ProjectMember.objects.get(pk=project_member_id)
+        if not project_member.is_active or project_member.project.deleted_at:
+            log_outdated_mail(project_add_user_email)
+            return
         # Get the project member details
         project_name = project_member.project.name
         workspace_name = project_member.workspace.name
@@ -60,7 +65,7 @@ def project_add_user_email(current_site, project_member_id, invitor_id):
         )
         return
     except MailerError as e:
-        retry_account_mail(project_add_user_email, e)
+        retry_account_mail(project_add_user_email, e, LONG_RETRY_DELAYS)
     except Exception as e:
         log_exception(e)
         if isinstance(e, OperationalError):
