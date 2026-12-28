@@ -442,6 +442,10 @@
       "scheduled": "menjadwalkan workshop: {sessions}",
       "rescheduled": "menjadwalkan ulang workshop dari {from} ke {to}",
       "unscheduled": "menghapus jadwal workshop ({sessions})"
+    },
+    "notification": {
+      "tasks_assigned": "menugaskan {count, plural, one {# tugas} other {# tugas}} dari daftar periksa workshop kepada Anda",
+      "due_dates_changed": "mengubah tanggal jatuh tempo {count, plural, one {# tugas} other {# tugas}} di daftar periksa"
     }
   },
   "work_item_copy": {

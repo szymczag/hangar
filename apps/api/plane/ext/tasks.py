@@ -569,3 +569,12 @@ def prune_training_event_occurrences() -> int:
     from plane.ext.capacity.training_sync import prune_retired_occurrences
 
     return prune_retired_occurrences(timezone.now())
+
+
+@shared_task
+def notify_checklist_people(field, workshop_id, task_ids, actor_id) -> int:
+    """One notification per person for checklist tasks created or re-dated together."""
+    # Imported late: the notification task imports the services this module is loaded with.
+    from plane.ext.services.checklist_notices import send_checklist_notices
+
+    return send_checklist_notices(field=field, workshop_id=workshop_id, task_ids=task_ids, actor_id=actor_id)

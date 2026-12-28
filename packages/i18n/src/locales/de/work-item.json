@@ -442,6 +442,10 @@
       "scheduled": "hat den Workshop geplant: {sessions}",
       "rescheduled": "hat den Workshop von {from} auf {to} verschoben",
       "unscheduled": "hat den Workshop-Termin entfernt ({sessions})"
+    },
+    "notification": {
+      "tasks_assigned": "hat Ihnen {count, plural, one {# Aufgabe} other {# Aufgaben}} aus der Workshop-Checkliste zugewiesen",
+      "due_dates_changed": "hat {count, plural, one {das Fälligkeitsdatum von # Checklistenaufgabe} other {die Fälligkeitsdaten von # Checklistenaufgaben}} geändert"
     }
   },
   "work_item_copy": {

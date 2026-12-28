@@ -442,6 +442,10 @@
       "scheduled": "zaplanowanie warsztatu: {sessions}",
       "rescheduled": "zmiana terminu warsztatu z {from} na {to}",
       "unscheduled": "usunięcie terminu warsztatu ({sessions})"
+    },
+    "notification": {
+      "tasks_assigned": "przydzielenie {count, plural, one {# zadania} few {# zadań} many {# zadań} other {# zadania}} z listy kontrolnej warsztatu",
+      "due_dates_changed": "zmiana {count, plural, one {terminu # zadania} few {terminów # zadań} many {terminów # zadań} other {terminów # zadania}} z listy kontrolnej"
     }
   },
   "work_item_copy": {

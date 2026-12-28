@@ -208,6 +208,40 @@
                   </td>
                 </tr>
               </table>
+              {% endif %} {% if update.changes.checklist_tasks_assigned %}
+              <table role="presentation" style="max-width: 100%; padding-bottom: 15px">
+                <tr>
+                  <td style="vertical-align: top; white-space: nowrap">
+                    <p style="padding: 0px; margin: 0px; font-size: 0.8rem; font-weight: 500; color: #525252">
+                      Tasks assigned to you:
+                    </p>
+                  </td>
+                  <td>
+                    {% for tasks in update.changes.checklist_tasks_assigned.new_value %}
+                    <p style="font-size: 0.8rem; font-weight: 500; color: #171717; margin: 0px 0px 0px 5px; padding: 0px">
+                      {{ tasks|linebreaksbr }}
+                    </p>
+                    {% endfor %}
+                  </td>
+                </tr>
+              </table>
+              {% endif %} {% if update.changes.checklist_due_dates %}
+              <table role="presentation" style="max-width: 100%; padding-bottom: 15px">
+                <tr>
+                  <td style="vertical-align: top; white-space: nowrap">
+                    <p style="padding: 0px; margin: 0px; font-size: 0.8rem; font-weight: 500; color: #525252">
+                      New due dates:
+                    </p>
+                  </td>
+                  <td>
+                    {% for tasks in update.changes.checklist_due_dates.new_value %}
+                    <p style="font-size: 0.8rem; font-weight: 500; color: #171717; margin: 0px 0px 0px 5px; padding: 0px">
+                      {{ tasks|linebreaksbr }}
+                    </p>
+                    {% endfor %}
+                  </td>
+                </tr>
+              </table>
               {% endif %} {% if update.changes.duplicate %}
               <!-- duplicate changed -->
               <table role="presentation" style="max-width: 100%; padding-bottom: 15px">

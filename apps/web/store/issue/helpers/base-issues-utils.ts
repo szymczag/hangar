@@ -294,6 +294,12 @@ export const getOrderedWorkItems = (workItems: TIssue[], orderByKey: TIssueOrder
         )
       );
 
+    // Fork (see FORK.md): the earliest due date first, work items without one last.
+    case "target_date":
+      return getIssueIds(
+        orderBy(workItems, [getSortOrderToFilterEmptyValues.bind(null, "target_date"), "target_date"])
+      );
+
     case "-priority": {
       const sortArray = ISSUE_PRIORITIES.map((i) => i.key);
       return getIssueIds(

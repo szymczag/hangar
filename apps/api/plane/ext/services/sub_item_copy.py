@@ -32,7 +32,7 @@ from plane.ext.services.work_items import (
     project_default_issue_type,
     validate_work_item_assignment,
 )
-from plane.ext.services.workshop_checklist import ASSIGNABLE_ROLE
+from plane.ext.services.workshop_checklist import ASSIGNABLE_ROLE, set_manual_order
 from plane.utils.content_validator import validate_html_content
 
 MAX_COPIED_SUB_ITEMS = 100
@@ -145,6 +145,8 @@ def copy_sub_items(*, source_id, parent, actor):
             updated_by=actor,
         )
         kept_assignees[child.id] = kept
+    # Under "Manual" too the copies stand as their sources do.
+    set_manual_order([copies[source.id] for source in sorted(sources, key=lambda source: source.sort_order)])
 
     scope = {
         "project_id": project_id,
@@ -209,51 +211,59 @@ def _copy_property_values(copies, members, scope):
     )
 
 
-def announce_sub_items(*, parent, result, actor, slug, origin):
-    """After the commit, queue for every copy what creating it by hand queues.
+def queue_created_sub_items(*, parent, result, actor, slug, origin, notification=True):
+    """Queue for every created sub-work item what creating it by hand queues.
 
-    ``assignee_ids`` is what records, subscribes and notifies the assignees. The
-    description stays out of the payload, so its old mentions notify nobody again.
+    Call after the commit. ``assignee_ids`` is what records and subscribes the
+    assignees, and with ``notification`` notifies them. The description stays out
+    of the payload, so its old mentions notify nobody again.
     """
     # Imported here: these tasks import the serializers, which import this module.
-    from plane.bgtasks.copy_s3_object import copy_s3_objects_of_description_and_assets, extract_asset_ids
     from plane.bgtasks.issue_activities_task import issue_activity
     from plane.bgtasks.issue_description_version_task import issue_description_version_task
     from plane.bgtasks.webhook_task import model_activity
 
-    if not result["created"]:
-        return
     epoch = int(timezone.now().timestamp())
     actor_id, project_id = str(actor.id), str(parent.project_id)
+    for child in result["created"]:
+        payload = {"name": child.name, "parent_id": str(parent.id)}
+        if result["assignee_ids"][child.id]:
+            payload["assignee_ids"] = [str(user_id) for user_id in result["assignee_ids"][child.id]]
+        issue_activity.delay(
+            type="issue.activity.created",
+            requested_data=json.dumps(payload),
+            actor_id=actor_id,
+            issue_id=str(child.id),
+            project_id=project_id,
+            current_instance=None,
+            epoch=epoch,
+            notification=notification,
+            origin=origin,
+        )
+        model_activity.delay(
+            model_name="issue",
+            model_id=str(child.id),
+            requested_data=payload,
+            current_instance=None,
+            actor_id=actor_id,
+            slug=slug,
+            origin=origin,
+        )
+        issue_description_version_task.delay(
+            updated_issue=json.dumps(payload), issue_id=str(child.id), user_id=actor_id, is_creating=True
+        )
+
+
+def announce_sub_items(*, parent, result, actor, slug, origin):
+    """After the commit, queue what creating every copy by hand queues, and its images."""
+    # Imported here: this task imports the serializers, which import this module.
+    from plane.bgtasks.copy_s3_object import copy_s3_objects_of_description_and_assets, extract_asset_ids
+
+    if not result["created"]:
+        return
 
     def queue():
-        for child in result["created"]:
-            payload = {"name": child.name, "parent_id": str(parent.id)}
-            if result["assignee_ids"][child.id]:
-                payload["assignee_ids"] = [str(user_id) for user_id in result["assignee_ids"][child.id]]
-            issue_activity.delay(
-                type="issue.activity.created",
-                requested_data=json.dumps(payload),
-                actor_id=actor_id,
-                issue_id=str(child.id),
-                project_id=project_id,
-                current_instance=None,
-                epoch=epoch,
-                notification=True,
-                origin=origin,
-            )
-            model_activity.delay(
-                model_name="issue",
-                model_id=str(child.id),
-                requested_data=payload,
-                current_instance=None,
-                actor_id=actor_id,
-                slug=slug,
-                origin=origin,
-            )
-            issue_description_version_task.delay(
-                updated_issue=json.dumps(payload), issue_id=str(child.id), user_id=actor_id, is_creating=True
-            )
+        queue_created_sub_items(parent=parent, result=result, actor=actor, slug=slug, origin=origin)
         # The copies embed the source's image files, which are deleted with the
         # source. Each gets its own; the parent's description was copied too.
         left = MAX_COPIED_IMAGES
@@ -265,9 +275,9 @@ def announce_sub_items(*, parent, result, actor, slug, origin):
             copy_s3_objects_of_description_and_assets.delay(
                 entity_name="ISSUE",
                 entity_identifier=str(issue.id),
-                project_id=project_id,
+                project_id=str(parent.project_id),
                 slug=slug,
-                user_id=actor_id,
+                user_id=str(actor.id),
                 max_copies=images,
             )
 

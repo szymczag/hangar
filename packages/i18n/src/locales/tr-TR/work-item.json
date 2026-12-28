@@ -442,6 +442,10 @@
       "scheduled": "atölyeyi planladı: {sessions}",
       "rescheduled": "atölyeyi {from} tarihinden {to} tarihine taşıdı",
       "unscheduled": "atölye planını kaldırdı ({sessions})"
+    },
+    "notification": {
+      "tasks_assigned": "size atölye kontrol listesinden {count, plural, one {# görev} other {# görev}} atadı",
+      "due_dates_changed": "kontrol listesindeki {count, plural, one {# görevin son tarihini} other {# görevin son tarihini}} değiştirdi"
     }
   },
   "work_item_copy": {

@@ -442,6 +442,10 @@
       "scheduled": "programó el taller: {sessions}",
       "rescheduled": "reprogramó el taller de {from} a {to}",
       "unscheduled": "eliminó la programación del taller ({sessions})"
+    },
+    "notification": {
+      "tasks_assigned": "le asignó {count, plural, one {# tarea} other {# tareas}} de la lista de comprobación del taller",
+      "due_dates_changed": "cambió {count, plural, one {la fecha de vencimiento de # tarea} other {las fechas de vencimiento de # tareas}} de la lista de comprobación"
     }
   },
   "work_item_copy": {
