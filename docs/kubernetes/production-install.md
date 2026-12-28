@@ -70,7 +70,7 @@ control queues, so full rights (`.*`) on a virtual host of Hangar's own are the 
 choice. To check, run `rabbitmqctl list_permissions -p <virtual host>`: the three
 patterns, for configure, write and read, must match these names. Without the rights to
 `external` and `bulk`, RabbitMQ answers `ACCESS_REFUSED`, webhooks and exports are not
-queued, and `external-worker` cannot read them. From `0.9.17-rc.2`, and with
+queued, and `external-worker` cannot read them. From `0.9.17`, and with
 RabbitMQ 4.2.7, 4.3.1 or later, the log of `worker` then names every five minutes each of
 the two queues to which the user has no rights at all. Older RabbitMQ releases do not
 refuse this check.

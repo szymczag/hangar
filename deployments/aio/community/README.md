@@ -55,7 +55,7 @@ You must provide these environment variables:
   `rabbitmqctl list_permissions -p <virtual host>`: the three patterns (configure,
   write, read) must match these names. Without the rights to `external` and `bulk`,
   RabbitMQ answers `ACCESS_REFUSED`, and webhooks and exports do not run. From
-  0.9.17-rc.2, and with RabbitMQ 4.2.7, 4.3.1 or later, the log of the worker then
+  0.9.17, and with RabbitMQ 4.2.7, 4.3.1 or later, the log of the worker then
   names every five minutes each of the two queues to which the user has no rights at all
 
 #### Storage Configuration

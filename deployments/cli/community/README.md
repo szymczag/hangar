@@ -66,7 +66,7 @@ Installing Hangar is a very easy and minimal step process.
 
 Download the script from the newest release on the
 [Releases page](https://github.com/szymczag/hangar/releases); the commands below
-use `hangar-v0.9.16`. Whichever copy you run, `install` and `upgrade` look
+use `hangar-v0.9.17`. Whichever copy you run, `install` and `upgrade` look
 up the release themselves and fetch that release's compose file and settings,
 but never a newer copy of the script itself. A script from a release after
 hangar-v0.3.0 knows its own release and refuses to install or upgrade to a newer
@@ -85,7 +85,7 @@ cd plane-selfhost
 #### For _Docker Compose_ based setup
 
 ```
-curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.16/setup.sh
+curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.17/setup.sh
 
 chmod +x setup.sh
 ```
@@ -93,7 +93,7 @@ chmod +x setup.sh
 #### For _Docker Swarm_ based setup
 
 ```
-curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.16/swarm.sh
+curl -fsSL -o setup.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.17/swarm.sh
 
 chmod +x setup.sh
 ```
@@ -321,7 +321,7 @@ Below are the most import keys you must refer to. _<span style="color: #fcba03">
 > `rabbitmqctl list_permissions -p <virtual host>`: the three patterns (configure, write,
 > read) must match these names. Without the rights to `external` and `bulk`, RabbitMQ
 > answers `ACCESS_REFUSED`, and webhooks and exports do not run. From
-> 0.9.17-rc.2, and with RabbitMQ 4.2.7, 4.3.1 or later, the log of `worker` then names
+> 0.9.17, and with RabbitMQ 4.2.7, 4.3.1 or later, the log of `worker` then names
 > every five minutes each of the two queues to which the user has no rights at all.
 
 > Database error logging - The bundled Postgres (`plane-db`) logs a failed
@@ -736,7 +736,7 @@ and `bulk`. If you changed `RABBITMQ_VHOST`, use it in place of `plane`. The
 second number counts running imports and tasks that a worker holds until a set
 time: the cleanup after an upload waits 11 minutes, and for some images from old
 releases about an hour. A webhook request that its receiver does not answer is
-tried again up to five times, up to ten minutes apart. From 0.9.17-rc.1, an invitation
+tried again up to five times, up to ten minutes apart. From 0.9.17, an invitation
 or account notice waits there too while the mail server is unreachable, for up to about
 three hours and 20 minutes. If you do not wait in one of
 the three cases above, those tasks do not run. A lost export then stays "queued" in
@@ -1222,7 +1222,7 @@ next `./setup.sh restart`. Now RabbitMQ keeps the password, and the API and work
 cannot log in: opening the work item list, creating and editing fail with error 500.
 Look for `ACCESS_REFUSED` in the log of `beat-worker`. The log of `api` shows it only
 once somebody uses Hangar. `worker`, `external-worker`, `mail-worker` and
-`import-worker` stop with exit code 1. From 0.9.17-rc.1 they log the reason, as
+`import-worker` stop with exit code 1. From 0.9.17 they log the reason, as
 `Unrecoverable error: AccessRefused (ACCESS_REFUSED ...)`; in 0.9.16 they do not. This also
 happens if you change it after going back to 0.9.15 or older and then upgrade again.
 Give RabbitMQ the password that is in `plane.env`, then run `./setup.sh restart`. With
@@ -1452,7 +1452,7 @@ When you want to restore the previously backed-up data, follow the instructions 
 1. Download the restore script using the command below. We suggest downloading it in the same folder as `setup.sh`.
 
    ```bash
-   curl -fsSL -o restore.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.16/restore.sh
+   curl -fsSL -o restore.sh https://github.com/szymczag/hangar/releases/download/hangar-v0.9.17/restore.sh
    chmod +x restore.sh
    ```
 
