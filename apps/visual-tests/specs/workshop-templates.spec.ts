@@ -108,7 +108,7 @@ test("workspace settings: a workshop checklist template", async ({ asUser }) => 
     .click();
 
   // The last subtask's title is filled in only once the editor took the template.
-  const lastItem = templates.getByRole("textbox", { name: "Subtask" }).nth(2);
+  const lastItem = templates.getByRole("textbox", { name: "Subtask 3", exact: true });
   await expect(lastItem).toHaveValue(TEMPLATE.items[2].title);
 
   await capture(page, "workspace-workshop-template", { ready: lastItem, target: templates });

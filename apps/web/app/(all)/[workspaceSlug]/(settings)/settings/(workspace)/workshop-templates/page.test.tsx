@@ -6,6 +6,7 @@
  */
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import WorkshopTemplatesSettingsPage from "./page";
 
@@ -83,6 +84,26 @@ const template = {
   ],
 };
 
+const withOffsets = (...offsets: number[]) => ({
+  ...template,
+  items: offsets.map((offset_days, position) =>
+    Object.assign({}, template.items[0], { id: `item-${position}`, position, offset_days })
+  ),
+});
+
+const T = "workshop_planner.templates";
+const field = (label: string, index: number) =>
+  `${T}.subtask_field ${JSON.stringify({ label: `${T}.${label}`, index })}`;
+const daysInput = (index = 1) =>
+  screen.queryByRole("spinbutton", { name: field("offset_days", index) }) as HTMLInputElement | null;
+const direction = (index = 1) => screen.getByRole("combobox", { name: field("offset_direction", index) });
+const openTemplate = () =>
+  fireEvent.click(screen.getByRole("button", { name: `${T}.default_label {"name":"Standard"}` }));
+const savedOffsets = () =>
+  (state.service.updateChecklistTemplate.mock.calls[0][2] as { items: { offset_days: number }[] }).items.map(
+    (item) => item.offset_days
+  );
+
 const nameInput = () => screen.getByLabelText(/workshop_planner\.templates\.name\b/) as HTMLInputElement;
 const saveButton = () => screen.getByRole("button", { name: "workshop_planner.templates.save" }) as HTMLButtonElement;
 
@@ -123,14 +144,6 @@ describe("workshop checklist templates", () => {
     );
   });
 
-  it("counts a subtask's due date from the workshop in translated words", () => {
-    render(<WorkshopTemplatesSettingsPage />);
-    fireEvent.click(
-      screen.getByRole("button", { name: 'workshop_planner.templates.default_label {"name":"Standard"}' })
-    );
-    expect(screen.getByText('workshop_planner.templates.offset_before {"count":7}')).toBeTruthy();
-  });
-
   it("closes the editor when the open template is deleted", async () => {
     state.service.deleteChecklistTemplate.mockResolvedValue(undefined);
     render(<WorkshopTemplatesSettingsPage />);
@@ -146,5 +159,106 @@ describe("workshop checklist templates", () => {
     expect(state.service.deleteChecklistTemplate).toHaveBeenCalledWith("acme", "t1");
     expect(screen.queryByLabelText(/workshop_planner\.templates\.name\b/)).toBeNull();
     expect(screen.queryByRole("button", { name: "workshop_planner.templates.save" })).toBeNull();
+  });
+});
+
+describe("a subtask's due date", () => {
+  beforeEach(() => {
+    state.service.updateChecklistTemplate.mockResolvedValue({ id: "t1" });
+    state.service.createChecklistTemplate.mockResolvedValue({ id: "t2" });
+  });
+
+  it("never turns a typed minus into days after the workshop", async () => {
+    const user = userEvent.setup();
+    render(<WorkshopTemplatesSettingsPage />);
+    openTemplate();
+    const days = screen.getAllByRole("spinbutton")[0];
+    await user.clear(days);
+    await user.type(days, "-10");
+    await user.click(saveButton());
+    for (const [, , payload] of state.service.updateChecklistTemplate.mock.calls)
+      expect(payload.items[0].offset_days).toBe(-10);
+  });
+
+  it("starts as days before, and saves a typed number as such", async () => {
+    const user = userEvent.setup();
+    render(<WorkshopTemplatesSettingsPage />);
+    await user.click(screen.getByRole("button", { name: `${T}.new` }));
+    expect(daysInput()?.value).toBe("7");
+    expect(direction().textContent).toContain(`${T}.offset_before {"count":7}`);
+
+    await user.clear(daysInput()!);
+    expect(daysInput()?.value).toBe("");
+    await user.type(daysInput()!, "14");
+    await user.type(nameInput(), "Short");
+    await user.click(saveButton());
+    expect(state.service.createChecklistTemplate.mock.calls[0][1].items[0]).toEqual({
+      position: 0,
+      title: "",
+      description: "",
+      assignee_id: null,
+      assignee_mode: "unassigned",
+      role_id: null,
+      offset_days: -14,
+    });
+  });
+
+  it("saves days after and the day itself, which has no number", async () => {
+    const user = userEvent.setup();
+    state.templates = [withOffsets(-7, -7)];
+    render(<WorkshopTemplatesSettingsPage />);
+    openTemplate();
+    await user.click(direction(1));
+    await user.click(await screen.findByRole("option", { name: `${T}.offset_after {"count":7}` }));
+    await user.click(direction(2));
+    await user.click(await screen.findByRole("option", { name: /offset_same_day/ }));
+    expect(daysInput(1)?.value).toBe("7");
+    expect(daysInput(2)).toBeNull();
+    await user.click(saveButton());
+    expect(savedOffsets()).toEqual([7, 0]);
+  });
+
+  it("opens and saves existing templates unchanged", async () => {
+    const user = userEvent.setup();
+    state.templates = [withOffsets(-365, -1, 0, 1, 365)];
+    render(<WorkshopTemplatesSettingsPage />);
+    openTemplate();
+    expect([1, 2, 3, 4, 5].map((index) => daysInput(index)?.value)).toEqual(["365", "1", undefined, "1", "365"]);
+    await user.click(saveButton());
+    expect(savedOffsets()).toEqual([-365, -1, 0, 1, 365]);
+  });
+
+  it.each(["", "0", "366", "1.5", "-7"])("does not save %j as a number of days, and says why", async (typed) => {
+    const user = userEvent.setup();
+    state.templates = [withOffsets(-3, -7)];
+    render(<WorkshopTemplatesSettingsPage />);
+    openTemplate();
+    await user.clear(daysInput(2)!);
+    expect(screen.queryByText(`${T}.offset_days_invalid`)).toBeNull();
+    if (typed) await user.type(daysInput(2)!, typed);
+    await user.click(saveButton());
+
+    expect(state.service.updateChecklistTemplate).not.toHaveBeenCalled();
+    expect(screen.getAllByText(`${T}.offset_days_invalid`)).toHaveLength(1);
+    expect(daysInput(2)?.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(daysInput(2));
+
+    await user.clear(daysInput(2)!);
+    await user.type(daysInput(2)!, "8");
+    expect(screen.queryByText(`${T}.offset_days_invalid`)).toBeNull();
+    await user.click(saveButton());
+    expect(savedOffsets()).toEqual([-3, -8]);
+  });
+
+  it("names each row's fields after the row", () => {
+    state.templates = [withOffsets(-3, -7)];
+    render(<WorkshopTemplatesSettingsPage />);
+    openTemplate();
+    for (const index of [1, 2]) {
+      screen.getByRole("textbox", { name: `${T}.subtask_number {"index":${index}}` });
+      screen.getByRole("combobox", { name: field("assigned_to", index) });
+      expect(daysInput(index)).not.toBeNull();
+      direction(index);
+    }
   });
 });
