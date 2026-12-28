@@ -56,7 +56,14 @@ async function copyDialog(page: Page, from: "row" | "peek"): Promise<Locator> {
   } else {
     await row.getByText(seed.workItems[0]).click();
     const peek = page.locator("#full-screen-portal");
-    await peek.getByRole("button", { name: "Options", exact: true }).click();
+    // Each comment has an "Options" menu too. The header is the innermost block with this one and the close button.
+    const options = page.getByRole("button", { name: "Options", exact: true });
+    const header = peek
+      .locator("div")
+      .filter({ has: page.getByRole("button", { name: "Close the peek view" }) })
+      .filter({ has: options })
+      .last();
+    await header.locator(options).click();
   }
   await page.getByRole("menuitem", { name: "Make a copy" }).click();
   const dialog = page.getByRole("dialog");
