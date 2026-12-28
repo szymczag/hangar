@@ -449,7 +449,8 @@
       "label": "Copiar também os sub-itens de trabalho ({count})",
       "hint": "Copia os sub-itens de trabalho diretos. O estado e as datas recomeçam do zero.",
       "too_many": "Uma cópia pode incluir no máximo {max} sub-itens de trabalho.",
-      "skipped_assignees": "Atribuições não copiadas porque a pessoa não pode mais trabalhar neste projeto: {count}."
+      "skipped_assignees": "Atribuições não copiadas porque a pessoa não pode mais trabalhar neste projeto: {count}.",
+      "rate_limited": "Muitas cópias com sub-itens de trabalho em uma hora. Tente novamente em {minutes, plural, one {# minuto} many {# minutos} other {# minutos}} ou salve sem os sub-itens de trabalho."
     }
   }
 }

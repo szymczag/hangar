@@ -449,7 +449,8 @@
       "label": "Kopírovat i podřízené pracovní položky ({count})",
       "hint": "Zkopíruje přímo podřízené pracovní položky. Stav a data začínají znovu.",
       "too_many": "Maximální počet podřízených pracovních položek v jedné kopii: {max}.",
-      "skipped_assignees": "Přiřazení, která nebyla zkopírována, protože daná osoba už v tomto projektu nemůže pracovat: {count}."
+      "skipped_assignees": "Přiřazení, která nebyla zkopírována, protože daná osoba už v tomto projektu nemůže pracovat: {count}.",
+      "rate_limited": "Příliš mnoho kopií s podřízenými pracovními položkami během jedné hodiny. Zkuste to znovu za {minutes, plural, one {# minutu} few {# minuty} many {# minuty} other {# minut}}, nebo uložte kopii bez nich."
     }
   }
 }

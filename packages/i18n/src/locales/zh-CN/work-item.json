@@ -449,7 +449,8 @@
       "label": "同时复制子工作项（{count}）",
       "hint": "复制直接的子工作项。状态和日期重新开始。",
       "too_many": "一个副本最多可包含 {max} 个子工作项。",
-      "skipped_assignees": "因相关人员无法再在此项目中工作而未复制的指派：{count} 项。"
+      "skipped_assignees": "因相关人员无法再在此项目中工作而未复制的指派：{count} 项。",
+      "rate_limited": "一小时内包含子工作项的复制次数过多。请在 {minutes, plural, one {# 分钟} other {# 分钟}}后重试，或不复制子工作项直接保存。"
     }
   }
 }

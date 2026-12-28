@@ -449,7 +449,8 @@
       "label": "Untergeordnete Arbeitselemente mitkopieren ({count})",
       "hint": "Kopiert direkt untergeordnete Arbeitselemente. Status und Daten beginnen neu.",
       "too_many": "Eine Kopie kann höchstens {max} untergeordnete Arbeitselemente enthalten.",
-      "skipped_assignees": "Nicht kopierte Zuweisungen, weil die Person in diesem Projekt nicht mehr arbeiten kann: {count}."
+      "skipped_assignees": "Nicht kopierte Zuweisungen, weil die Person in diesem Projekt nicht mehr arbeiten kann: {count}.",
+      "rate_limited": "Zu viele Kopien mit untergeordneten Arbeitselementen innerhalb einer Stunde. Versuchen Sie es in {minutes, plural, one {# Minute} other {# Minuten}} erneut oder speichern Sie ohne untergeordnete Arbeitselemente."
     }
   }
 }

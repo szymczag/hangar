@@ -16,6 +16,7 @@ from unittest import mock
 from uuid import uuid4
 
 import pytest
+from django.core.cache import cache
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -54,6 +55,7 @@ from plane.ext.models import (
     WorkshopChecklistTemplate,
 )
 from plane.ext.services.issue_types import ensure_project_system_types, ensure_project_workshop_type
+from plane.throttles.asset import IssueCopyRateThrottle
 
 pytestmark = [pytest.mark.contract, pytest.mark.django_db]
 
@@ -276,6 +278,21 @@ class TestFields:
         assert first.type_id == kept.id
         assert second.type.system_key == IssueType.SystemKey.TASK
 
+    def test_labels_and_estimates_of_another_project_stay_behind(self, copy, workspace, project, create_user):
+        other = _make_project(workspace, create_user, "OTH")
+        estimate = Estimate.objects.create(name="Points", project=other, workspace=workspace)
+        point = EstimatePoint.objects.create(estimate=estimate, key=1, value="3", project=other, workspace=workspace)
+        parent = _item(project)
+        source = _item(project, "a", parent=parent, estimate_point=point)
+        for home, name in ((project, "ours"), (other, "theirs")):
+            label = Label.objects.create(name=name, project=home, workspace=workspace)
+            IssueLabel.objects.create(issue=source, label=label, project=project, workspace=workspace)
+
+        (child,) = _children(copy(parent))
+
+        assert child.estimate_point_id is None
+        assert list(IssueLabel.objects.filter(issue=child).values_list("label__name", flat=True)) == ["ours"]
+
     def test_custom_property_values_follow_their_rules(self, copy, workspace, project):
         bug, other = (IssueType.objects.create(workspace=workspace, name=name) for name in ("Bug", "Other"))
         for issue_type in (bug, other):
@@ -290,6 +307,8 @@ class TestFields:
         person, required = prop("Person", "member"), prop("Must", "text", is_required=True)
         off, stale = prop("Off", "text", is_active=False), prop("Stale", "text", issue_type=other)
         choice = IssuePropertyOption.objects.create(workspace=workspace, property=option, name="A")
+        removed, removed_pick = prop("Removed", "text"), prop("Removed pick", "select")
+        gone = IssuePropertyOption.objects.create(workspace=workspace, property=removed_pick, name="B")
         former = _member(workspace, project, active=False)
         member = _member(workspace, project)
         parent = _item(project)
@@ -301,10 +320,15 @@ class TestFields:
             (person, {"value_member": member}),
             (off, {"value_text": "off"}),
             (stale, {"value_text": "stale"}),
+            (removed, {"value_text": "removed"}),
+            (removed_pick, {"value_option": gone}),
         ):
             IssuePropertyValue.objects.create(
                 workspace=workspace, project=project, issue=source, property=held, **value
             )
+        # Deleted rows whose values are still there: the cleanup runs later.
+        IssueProperty.objects.filter(pk=removed.pk).update(deleted_at=timezone.now())
+        IssuePropertyOption.objects.filter(pk=gone.pk).update(deleted_at=timezone.now())
 
         response = copy(parent)
 
@@ -377,6 +401,17 @@ class TestScope:
         assert response.status_code == status.HTTP_201_CREATED
         assert not Issue.objects.filter(parent_id=response.data["id"]).exists()
 
+    def test_the_epic_route_ignores_the_key(self, create_user, project, tasks):
+        parent, _ = _model(project)
+        url = f"/api/workspaces/{project.workspace.slug}/projects/{project.id}/epics/"
+        with mock.patch("plane.ext.views.epic.issue_activity.delay"):
+            response = _client(create_user).post(
+                url, {"name": "Epic", "copy_sub_items_from": str(parent.id)}, format="json"
+            )
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        assert not Issue.objects.filter(parent_id=response.data["id"]).exists()
+        tasks.images.assert_not_called()
+
     def test_an_edit_ignores_the_key(self, create_user, project):
         parent, _ = _model(project)
         target = _item(project)
@@ -397,6 +432,43 @@ class TestScope:
 
 
 # --- All or nothing ----------------------------------------------------------
+
+
+class TestRateLimit:
+    @pytest.fixture(autouse=True)
+    def _two_an_hour(self):
+        cache.clear()
+        with mock.patch.object(IssueCopyRateThrottle, "rate", "2/hour", create=True):
+            yield
+        cache.clear()
+
+    def test_a_copy_over_the_limit_is_refused_and_saves_nothing(self, copy, workspace, project, tasks):
+        parent, _ = _model(project, 1)
+        assert [copy(parent).status_code for _ in range(2)] == [status.HTTP_201_CREATED] * 2
+        before = Issue.objects.count()
+        tasks.activity.reset_mock()
+
+        refused = copy(parent)
+
+        assert refused.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert int(refused["Retry-After"]) > 0
+        assert Issue.objects.count() == before
+        tasks.activity.assert_not_called()
+        # Each person has their own limit.
+        assert copy(parent, user=_member(workspace, project)).status_code == status.HTTP_201_CREATED
+
+    def test_other_requests_neither_spend_the_limit_nor_are_refused_by_it(self, copy, create_user, project):
+        parent, _ = _model(project, 1)
+        client = _client(create_user)
+
+        def plain(**fields):
+            return client.post(_url(project), {"name": "Plain", **fields}, format="json").status_code
+
+        assert {plain(), plain(copy_sub_items_from=None), plain(copy_sub_items_from="")} <= {201, 400}
+        assert [plain() for _ in range(3)] == [status.HTTP_201_CREATED] * 3
+        assert [copy(parent).status_code for _ in range(3)] == [201, 201, 429]
+        assert plain() == status.HTTP_201_CREATED
+        assert client.get(_url(project)).status_code == status.HTTP_200_OK
 
 
 class TestAtomic:
@@ -612,7 +684,7 @@ class TestWorkshops:
         assert [child.name for child in children] == ["Step 0", "Step 1"]
 
     def test_a_workshop_under_an_epic(self, copy, workshop, workspace, project, create_user):
-        """With its trainer it stays a Workshop and starts with the checklist; without one it cannot."""
+        """With its trainer it stays a Workshop, without the default checklist; without one it cannot."""
         epic = ProjectIssueType.objects.get(project=project, issue_type__is_epic=True).issue_type
         programme = _item(project, type=epic)
         staffed = _item(project, "Staffed", parent=programme, type=workshop.parent.type)
@@ -624,5 +696,5 @@ class TestWorkshops:
         first, second, third = _children(copy(programme, type_id=str(epic.id)))
 
         assert first.type.system_key == IssueType.SystemKey.WORKSHOP
-        assert set(Issue.objects.filter(parent=first).values_list("name", flat=True)) == {"Prepare", "Feedback"}
+        assert not Issue.objects.filter(parent=first).exists()
         assert second.type.system_key == third.type.system_key == IssueType.SystemKey.TASK

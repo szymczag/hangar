@@ -32,6 +32,7 @@ from django.views.decorators.gzip import gzip_page
 # Third Party imports
 from rest_framework import status
 from rest_framework.response import Response
+from rest_framework.settings import api_settings
 
 # Module imports
 from plane.app.permissions import ROLE, allow_permission, guest_visible_issues_q
@@ -70,6 +71,7 @@ from plane.db.models import (
 from plane.ext.services import APP_PROJECT_LOCK_KEYS, lock_work_item_edit, sends_any_key
 from plane.ext.services.sub_item_copy import announce_sub_items
 from plane.ext.services.workshop_checklist import mark_due_dates_manual
+from plane.throttles.asset import IssueCopyRateThrottle
 from plane.utils.filters import ComplexFilterBackend, IssueFilterSet, filter_once
 from plane.utils.global_paginator import paginate
 from plane.utils.grouper import (
@@ -222,6 +224,8 @@ class IssueViewSet(BaseViewSet):
     search_fields = ["name"]
     filter_backends = (ComplexFilterBackend,)
     filterset_class = IssueFilterSet
+    # Fork (see FORK.md): counts only requests that copy sub-work items.
+    throttle_classes = [*api_settings.DEFAULT_THROTTLE_CLASSES, IssueCopyRateThrottle]
 
     def get_serializer_class(self):
         return IssueCreateSerializer if self.action in ["create", "update", "partial_update"] else IssueSerializer

@@ -27,13 +27,12 @@ from plane.db.models import (
     State,
 )
 from plane.ext.models import IssuePropertyValue, TrainerProfile, WorkshopChecklistOrigin
-from plane.ext.services.issue_types import ensure_project_system_types
 from plane.ext.services.work_items import (
     WorkItemInvariantError,
     project_default_issue_type,
     validate_work_item_assignment,
 )
-from plane.ext.services.workshop_checklist import ASSIGNABLE_ROLE, apply_default_checklist
+from plane.ext.services.workshop_checklist import ASSIGNABLE_ROLE
 from plane.utils.content_validator import validate_html_content
 
 MAX_COPIED_SUB_ITEMS = 100
@@ -113,11 +112,8 @@ def copy_sub_items(*, source_id, parent, actor):
             project_issue_types__project_id=project_id, is_active=True, is_epic=False
         )
     }
-    # For an item whose own type the copy cannot have. An Epic cannot be a
-    # sub-work item and a Workshop needs a trainer, so neither is a fallback.
+    # For an item whose own type the copy cannot have.
     fallback_type = project_default_issue_type(project_id)
-    if fallback_type.is_epic or _is_workshop(fallback_type):
-        fallback_type, _ = ensure_project_system_types(parent.project)
     points = set(EstimatePoint.objects.filter(project_id=project_id).values_list("id", flat=True))
     state = State.objects.filter(project_id=project_id, default=True).first()
     # One parent and types already limited to this project's active ones: asked once.
@@ -132,6 +128,7 @@ def copy_sub_items(*, source_id, parent, actor):
         skipped += len(wanted) - len(kept)
         issue_type = types.get(source.type_id, fallback_type)
         # A Workshop needs assignees who are all active trainers (validate_workshop_rules).
+        # It gets no default checklist: the copy has exactly the items it announced.
         if _is_workshop(issue_type) and (not kept or set(kept) - trainers):
             issue_type = fallback_type
         copies[source.id] = child = Issue.objects.create(
@@ -181,10 +178,6 @@ def copy_sub_items(*, source_id, parent, actor):
             for source in sources
             if hasattr(source, "checklist_origin")
         )
-    # As on every other route, a new Workshop starts with the default checklist.
-    for child in copies.values():
-        if _is_workshop(child.type):
-            apply_default_checklist(child, actor=actor)
 
     return {"created": list(copies.values()), "assignee_ids": kept_assignees, "skipped_assignees": skipped}
 

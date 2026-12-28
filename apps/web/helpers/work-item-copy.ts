@@ -4,6 +4,9 @@
  * See the LICENSE file for details.
  */
 
+import { getUploadRateLimit, getUploadRateLimitMessage, MAX_WAIT_IN_SECONDS } from "./upload-rate-limit";
+import { getPropertyValuesErrorMessage } from "./work-item-property-values";
+
 /** The most sub-work items one copy may include; the server refuses more. */
 export const MAX_COPIED_SUB_ITEMS = 100;
 
@@ -22,3 +25,14 @@ export const subItemsCopyPayload = (
   isEnabled && source.count <= MAX_COPIED_SUB_ITEMS && offersSubItemsCopy(source, projectId)
     ? { copy_sub_items_from: source.issueId }
     : {};
+
+type TTranslate = (key: string, params?: Record<string, unknown>) => string;
+
+/** What a refused create says, or `fallback`. A copy over the hourly limit says how long to wait. */
+export const getWorkItemCreateErrorMessage = (error: any, t: TTranslate, fallback: string): string => {
+  const limit = getUploadRateLimit(error);
+  if (limit?.kind === "retry_after" && limit.seconds <= MAX_WAIT_IN_SECONDS)
+    return t("work_item_copy.sub_items.rate_limited", { minutes: Math.ceil(limit.seconds / 60) });
+  if (limit) return getUploadRateLimitMessage(error, { t, fallback });
+  return error?.error ?? getPropertyValuesErrorMessage(error) ?? fallback;
+};

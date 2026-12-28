@@ -14,7 +14,7 @@ copy only the work item itself.
 This makes any work item usable as a model: keep one onboarding or release
 checklist in the project and copy it whenever the work starts again.
 
-It is on for every instance. There is nothing to configure.
+It is on for every instance. There is nothing to switch on.
 
 ## What a copied sub-work item contains
 
@@ -49,6 +49,14 @@ The files are copied in the background, at most 50 for one copy. A work item
 whose images would exceed that number keeps showing the files of the original.
 Copied files do not count against the upload limit of the person copying.
 
+## Limit per person
+
+One person can make 30 copies with sub-work items an hour. Above that nothing is
+saved, and the dialog keeps what was entered and says how long to wait. Copies
+without sub-work items and ordinary new work items are not counted. The operator
+can change the limit with `ISSUE_COPY_RATE_LIMIT`. The Helm chart does not set
+it, so Kubernetes installations use the default.
+
 ## Workshops
 
 The copied sub-work items take the place of the workspace's default checklist,
@@ -57,8 +65,9 @@ when the new Workshop is scheduled. With the switch off, or when there is
 nothing to copy, the new Workshop starts with the default checklist as usual.
 
 A copied sub-work item that is itself a Workshop stays one if all its assignees
-are active trainers, and starts with the default checklist. Otherwise it gets
-the project's default type.
+are active trainers; otherwise it gets the project's default type. It does not
+get the default checklist: a copy contains exactly the announced number of
+sub-work items.
 
 ## The API
 

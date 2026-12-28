@@ -449,7 +449,8 @@
       "label": "Salin juga sub-item kerja ({count})",
       "hint": "Menyalin sub-item kerja langsung. Status dan tanggal dimulai dari awal.",
       "too_many": "Satu salinan dapat memuat paling banyak {max} sub-item kerja.",
-      "skipped_assignees": "Penugasan yang tidak disalin karena orang tersebut tidak dapat lagi bekerja di proyek ini: {count}."
+      "skipped_assignees": "Penugasan yang tidak disalin karena orang tersebut tidak dapat lagi bekerja di proyek ini: {count}.",
+      "rate_limited": "Terlalu banyak salinan dengan sub-item kerja dalam satu jam. Coba lagi dalam {minutes, plural, one {# menit} other {# menit}}, atau simpan tanpa sub-item kerja."
     }
   }
 }

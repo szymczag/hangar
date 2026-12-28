@@ -449,7 +449,8 @@
       "label": "Copiază și sub-activitățile ({count})",
       "hint": "Copiază sub-activitățile directe. Starea și datele pornesc de la zero.",
       "too_many": "Numărul maxim de sub-activități dintr-o copie: {max}.",
-      "skipped_assignees": "Atribuiri care nu au fost copiate deoarece persoana nu mai poate lucra în acest proiect: {count}."
+      "skipped_assignees": "Atribuiri care nu au fost copiate deoarece persoana nu mai poate lucra în acest proiect: {count}.",
+      "rate_limited": "Prea multe copieri cu sub-activități într-o oră. Încercați din nou peste {minutes, plural, one {# minut} few {# minute} other {# de minute}} sau salvați fără sub-activități."
     }
   }
 }

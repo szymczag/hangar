@@ -8,6 +8,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TIssue } from "@plane/types";
+import { UploadRateLimitError } from "@/helpers/upload-rate-limit";
 import { CreateUpdateIssueModalBase } from "./base";
 import { IssueCopySubItems } from "./components/copy-sub-items";
 import type { IssueFormProps } from "./form";
@@ -71,9 +72,12 @@ vi.mock("../create-issue-toast-action-items", () => ({ useCreateIssueToastAction
 
 const form = () => mocks.form as IssueFormProps;
 
-const openCopy = async (data: Partial<TIssue> = { project_id: "project", sourceIssueId: "source" }) => {
+const openCopy = async (
+  data: Partial<TIssue> = { project_id: "project", sourceIssueId: "source" },
+  onClose: () => void = () => {}
+) => {
   await act(async () => {
-    render(<CreateUpdateIssueModalBase isOpen onClose={() => {}} data={data} />);
+    render(<CreateUpdateIssueModalBase isOpen onClose={onClose} data={data} />);
   });
 };
 
@@ -117,6 +121,30 @@ describe("Make a copy of a work item with sub-work items", () => {
     await openCopy();
     await save();
     expect(mocks.setToast).toHaveBeenCalledWith(expect.objectContaining({ type: "error", message: "No" }));
+    expect(form().copySubItems).toMatchObject({ count: 3, isEnabled: true });
+    await save();
+    expect(sent(1)).toMatchObject({ copy_sub_items_from: "source" });
+  });
+
+  it("leaves the next work item of Create more without them", async () => {
+    await openCopy();
+    act(() => form().onCreateMoreToggleChange(true));
+    await save();
+    expect(sent()).toMatchObject({ copy_sub_items_from: "source" });
+    expect(form().copySubItems).toBeUndefined();
+    await save({ name: "Unrelated" });
+    expect(sent(1)).not.toHaveProperty("copy_sub_items_from");
+  });
+
+  it("says how long to wait over the hourly limit, and keeps the dialog as it was", async () => {
+    mocks.create.mockRejectedValueOnce(new UploadRateLimitError("1741", { error_message: "RATE_LIMIT_EXCEEDED" }));
+    const onClose = vi.fn();
+    await openCopy(undefined, onClose);
+    await expect(form().onSubmit({ name: "Copy", project_id: "project" })).rejects.toBeInstanceOf(UploadRateLimitError);
+    expect(mocks.setToast).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "error", message: 'work_item_copy.sub_items.rate_limited {"minutes":30}' })
+    );
+    expect(onClose).not.toHaveBeenCalled();
     expect(form().copySubItems).toMatchObject({ count: 3, isEnabled: true });
     await save();
     expect(sent(1)).toMatchObject({ copy_sub_items_from: "source" });

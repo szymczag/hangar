@@ -449,7 +449,8 @@
       "label": "Alt iş öğelerini de kopyala ({count})",
       "hint": "Doğrudan alt iş öğelerini kopyalar. Durum ve tarihler sıfırdan başlar.",
       "too_many": "Bir kopya en fazla {max} alt iş öğesi içerebilir.",
-      "skipped_assignees": "Kişi artık bu projede çalışamadığı için kopyalanmayan atamalar: {count}."
+      "skipped_assignees": "Kişi artık bu projede çalışamadığı için kopyalanmayan atamalar: {count}.",
+      "rate_limited": "Bir saat içinde alt iş öğeleriyle çok fazla kopyalama yapıldı. {minutes, plural, one {# dakika} other {# dakika}} sonra tekrar deneyin veya alt iş öğeleri olmadan kaydedin."
     }
   }
 }

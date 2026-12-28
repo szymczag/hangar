@@ -449,7 +449,8 @@
       "label": "Copiar también los sub-elementos de trabajo ({count})",
       "hint": "Copia los sub-elementos de trabajo directos. El estado y las fechas empiezan de cero.",
       "too_many": "Una copia puede incluir como máximo {max} sub-elementos de trabajo.",
-      "skipped_assignees": "Asignaciones no copiadas porque la persona ya no puede trabajar en este proyecto: {count}."
+      "skipped_assignees": "Asignaciones no copiadas porque la persona ya no puede trabajar en este proyecto: {count}.",
+      "rate_limited": "Demasiadas copias con sub-elementos de trabajo en una hora. Inténtelo de nuevo en {minutes, plural, one {# minuto} other {# minutos}} o guarde sin sub-elementos de trabajo."
     }
   }
 }

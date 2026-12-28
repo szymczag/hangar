@@ -17,7 +17,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 export const useSubItemsCopy = (data: Partial<TIssue> | undefined) => {
   // Kept here because submitting removes it from `data`, and a second try after
   // a failed save still has to name it.
-  const [issueId] = useState(data?.sourceIssueId);
+  const [issueId, setIssueId] = useState(data?.sourceIssueId);
   const [isEnabled, setIsEnabled] = useState(true);
   const { t } = useTranslation();
   const {
@@ -34,7 +34,9 @@ export const useSubItemsCopy = (data: Partial<TIssue> | undefined) => {
   return {
     option,
     getPayload: (targetProjectId: string | null | undefined) => subItemsCopyPayload(source, targetProjectId, isEnabled),
-    reportSkippedAssignees: (response: TWorkItemCreateResponse) => {
+    /** After a save. With "Create more" the next work item is a new one, not another copy. */
+    finish: (response: TWorkItemCreateResponse, createsMore: boolean) => {
+      if (createsMore) setIssueId(undefined);
       const skipped = response.skipped_assignees ?? 0;
       if (skipped > 0)
         setToast({

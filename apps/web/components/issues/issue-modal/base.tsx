@@ -35,7 +35,8 @@ import {
   relocatePendingEditorAssets,
 } from "@/helpers/pending-editor-asset";
 import type { TPendingEditorAsset } from "@/helpers/pending-editor-asset";
-import { getPropertyValuesErrorMessage, withInlinePropertyValues } from "@/helpers/work-item-property-values";
+import { getWorkItemCreateErrorMessage } from "@/helpers/work-item-copy";
+import { withInlinePropertyValues } from "@/helpers/work-item-property-values";
 import type { TWorkItemCreatePayload } from "@/helpers/work-item-property-values";
 import { hasEnteredPropertyValues } from "@/helpers/workspace-draft-move";
 // local imports
@@ -321,7 +322,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
             ? buildCreateIssueToastActions({ workspaceSlug: workspaceSlug.toString(), issueId: response.id })
             : undefined,
       });
-      subItemsCopy.reportSkippedAssignees(response);
+      subItemsCopy.finish(response, createMore);
       if (!createMore) handleClose();
       if (createMore && issueTitleRef) issueTitleRef?.current?.focus();
       setDescription("<p></p>");
@@ -331,10 +332,11 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       setToast({
         type: "error",
         title: t("error"),
-        message:
-          error?.error ??
-          getPropertyValuesErrorMessage(error) ??
-          t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed"),
+        message: getWorkItemCreateErrorMessage(
+          error,
+          t,
+          t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed")
+        ),
       });
       throw error;
     }
