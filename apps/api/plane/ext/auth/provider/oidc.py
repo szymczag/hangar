@@ -259,7 +259,7 @@ class OIDCOAuthProvider(OauthAdapter):
 
     def __get_discovery_document(self):
         cache_key = f"ext:oidc:discovery:{self.issuer}"
-        discovery = cache.get(cache_key)
+        discovery = cached = cache.get(cache_key)
         if not discovery:
             try:
                 discovery_url = f"{self.issuer}/.well-known/openid-configuration"
@@ -286,7 +286,10 @@ class OIDCOAuthProvider(OauthAdapter):
             cache.delete(cache_key)
             raise
 
-        cache.set(cache_key, discovery, DISCOVERY_CACHE_TTL)
+        # Only a fetched document: storing a cached one again would prolong it at
+        # every sign-in, and a start of the API no longer removes it.
+        if not cached:
+            cache.set(cache_key, discovery, DISCOVERY_CACHE_TTL)
         return discovery
 
     def __validate_discovery_document(self, discovery):

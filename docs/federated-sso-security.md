@@ -359,6 +359,10 @@ narrow and restart the API after changing them.
 | `OIDC_CLIENT_SECRET` | Yes      | Client credential; keep in the deployment secret                    |
 | `OIDC_PROVIDER_NAME` | No       | User-facing label; defaults to `OIDC`                               |
 
+The discovery document is cached for up to 15 minutes, also across a restart of the
+API. To use a changed one at once, run
+`python manage.py clear_cache --key ext:oidc:discovery:<issuer>` in an API container.
+
 OIDC discovery, token, JWKS, and userinfo calls require certificate-verified TLS
 1.3, public destinations, DNS-to-connection pinning, bounded responses, and no
 redirects. The ID token must contain the expected issuer, audience, subject,

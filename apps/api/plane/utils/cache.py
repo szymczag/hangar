@@ -14,13 +14,25 @@ from django.core.cache import cache
 from rest_framework.response import Response
 
 
+# Fork (FORK.md row 330): the name of every cached response starts with this, so
+# that a start of the API can remove them (clear_cached_responses) and nothing
+# else. All other keys outlive a start and an upgrade: a release that changes what
+# one of them holds must change its name too.
+RESPONSE_KEY_PREFIX = "response:"
+
+
 def generate_cache_key(custom_path, auth_header=None):
     """Generate a cache key with the given params"""
     if auth_header:
         key_data = f"{custom_path}:{auth_header}"
     else:
         key_data = custom_path
-    return key_data
+    return f"{RESPONSE_KEY_PREFIX}{key_data}"
+
+
+def clear_cached_responses():
+    """Remove every cached response. SCAN, not KEYS, in steps larger than the default of 10."""
+    cache.delete_pattern(f"{RESPONSE_KEY_PREFIX}*", itersize=1000)
 
 
 def cache_response(timeout=60 * 60, path=None, user=True):
@@ -75,7 +87,8 @@ def invalidate_cache_directly(path=None, url_params=False, user=True, request=No
     if multiple:
         # SCAN (delete_pattern), never KEYS, which blocks Redis while it walks
         # the whole keyspace; the key itself matches literally.
-        cache.delete_pattern(f"*{_glob_escape(key)}*")
+        path_key = key.removeprefix(RESPONSE_KEY_PREFIX)
+        cache.delete_pattern(f"{RESPONSE_KEY_PREFIX}*{_glob_escape(path_key)}*")
     else:
         cache.delete(key)
 

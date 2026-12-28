@@ -713,11 +713,12 @@ still waiting in the bundled RabbitMQ stay in its volume and run after the next
 start. A task that is already running is cut off if it does not end within about ten
 seconds, so choose a quiet time and wait for running exports to finish.
 
-Sign-in codes and codes for a changed address that were requested before the API starts
-again stop working, also those already delivered, because the API empties the cache when
-it starts ([#723](https://github.com/szymczag/hangar/issues/723)). Request a new code.
-If the email with such a code was still waiting, it is normally not sent, and from 0.9.17
-the log of the worker says `it is no longer valid`.
+Sign-in codes and codes for a changed address keep working after a restart, until they
+expire after ten minutes. Limits, such as the number of sign-in attempts, go on as well.
+A restart does not lift one: wait, or use
+[`clear_signin_budget`](../../../docs/sign-in-rate-limits.md) for sign-in. Up to 0.9.17,
+and after a rollback to it, the API empties the cache when it starts, so codes requested
+before stop working, also those already delivered; request a new one.
 
 **Up to Hangar 0.9.15 the waiting tasks are lost**
 ([#778](https://github.com/szymczag/hangar/issues/778)): notifications, emails,
