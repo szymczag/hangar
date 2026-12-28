@@ -82,13 +82,13 @@ describe("IssueDescriptionEditor while the editor's code is on its way", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("closes on Escape: there is no text in the editor yet", () => {
+  it("closes on Escape pressed outside the fields: there is no text in the editor yet", () => {
     openDialog();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("says so in place when the code does not load, and still closes on Escape", async () => {
+  it("says so in place when the code does not load, and still closes on Escape pressed outside the fields", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const code = openDialog();
     await code.fails();

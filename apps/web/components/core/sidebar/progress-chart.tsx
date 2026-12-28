@@ -12,7 +12,7 @@ import { useTranslation } from "@plane/i18n";
 import type { TChartData, TModuleCompletionChartDistribution } from "@plane/types";
 import { renderFormattedDateWithoutYear } from "@plane/utils";
 
-// The chart library loads with the first chart on screen, not with every cycle and module page (FORK.md row 328).
+// The chart library loads with the first chart on screen, not with every cycle page (FORK.md row 328).
 const deferredAreaChart = deferModule(() => import("@plane/blocks/charts/area-chart"));
 
 type Props = {

@@ -12,7 +12,7 @@ import type { TIssue } from "@plane/types";
 import { EIssuesStoreType } from "@plane/types";
 // components
 import { BulkDeleteIssuesModal } from "@/components/core/modals/bulk-delete-issues-modal";
-import { deferredRichTextEditor } from "@/components/editor/rich-text/deferred";
+import { loadEditorAhead } from "@/components/editor/rich-text/deferred";
 import { DeleteIssueModal } from "@/components/issues/delete-issue-modal";
 import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
 // hooks
@@ -59,7 +59,7 @@ export const WorkItemLevelModals = observer(function WorkItemLevelModals(props: 
   // The create dialog's editor loads once the page has settled, so that the first opening does not wait for it.
   // A timer and not `requestIdleCallback`, which fires while the page still waits for its own requests.
   useEffect(() => {
-    const timer = setTimeout(() => void deferredRichTextEditor.load().catch(() => {}), EDITOR_PRELOAD_DELAY_MS);
+    const timer = setTimeout(loadEditorAhead, EDITOR_PRELOAD_DELAY_MS);
     return () => clearTimeout(timer);
   }, []);
 
