@@ -70,7 +70,10 @@ control queues, so full rights (`.*`) on a virtual host of Hangar's own are the 
 choice. To check, run `rabbitmqctl list_permissions -p <virtual host>`: the three
 patterns, for configure, write and read, must match these names. Without the rights to
 `external` and `bulk`, RabbitMQ answers `ACCESS_REFUSED`, webhooks and exports are not
-queued, and `external-worker` cannot read them.
+queued, and `external-worker` cannot read them. In releases after `0.9.16`, and with
+RabbitMQ 4.2.7, 4.3.1 or later, the log of `worker` then names every five minutes each of
+the two queues to which the user has no rights at all. Older RabbitMQ releases do not
+refuse this check.
 
 Configure PostgreSQL to log failed statements without their text or row
 values: set `log_min_error_statement = panic` and `log_error_verbosity = terse`

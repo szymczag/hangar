@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
-from amqp.exceptions import NotFound
+from amqp.exceptions import AccessRefused, NotFound
 from amqp.protocol import queue_declare_ok_t
 from celery.app.routes import MapRoute
 from django.conf import settings
@@ -126,6 +126,82 @@ class TestCheck:
 
     def test_a_queue_nobody_declared_yet_is_silent(self, caplog):
         assert self.run(caplog, side_effect=NotFound()) == ""
+
+    @pytest.fixture
+    def broker(self, caplog, settings):
+        """A broker that answers a passive declare by queue name; a refusal closes the channel."""
+        settings.EXTERNAL_QUEUE_ENABLED = True
+        answers = {}
+
+        def connect(*_):
+            channel = mock.Mock(is_open=True)
+
+            def declare(queue, passive):
+                assert passive and channel.is_open
+                if isinstance(answers[queue], Exception):
+                    channel.is_open = False
+                    raise answers[queue]
+                return answers[queue]
+
+            channel.queue_declare.side_effect = declare
+            connection = mock.MagicMock(default_channel=channel)
+            connection.__enter__.return_value = connection
+            return connection
+
+        with (
+            mock.patch.object(type(app), "connection_for_read", side_effect=connect),
+            mock.patch.object(logging.getLogger("plane.worker"), "propagate", True),
+            caplog.at_level(logging.INFO, logger="plane.worker"),
+        ):
+            yield answers
+
+    REFUSED = AccessRefused(
+        "ACCESS_REFUSED - configure access to queue 'external' in vhost 'secret-vhost' refused for user 'secret-user'",
+        (50, 10),
+    )
+
+    def test_a_refused_queue_is_named_and_the_other_is_still_checked(self, broker, caplog):
+        broker.update(external=self.REFUSED, bulk=queue_declare_ok_t("bulk", 7, 0))
+        check_external_queue()
+        refused, waiting = caplog.records
+        assert "no rights to the queue 'external'" in refused.getMessage()
+        assert "configure, write and read" in refused.getMessage()
+        assert refused.levelno == logging.ERROR and not refused.exc_info
+        assert "secret" not in caplog.text
+        assert "no worker reads the queue 'bulk'" in waiting.getMessage()
+
+    def test_each_refused_queue_has_one_line(self, broker, caplog):
+        broker.update(external=self.REFUSED, bulk=self.REFUSED)
+        check_external_queue()
+        external, bulk = caplog.messages
+        assert "'external'" in external and "'bulk'" in bulk
+
+    def test_the_calling_task_finishes_when_the_queues_are_refused(self, broker):
+        broker.update(external=self.REFUSED, bulk=self.REFUSED)
+        with (
+            mock.patch.object(ProjectCopyJob, "objects") as jobs,
+            mock.patch("plane.ext.tasks.copy_project_work_items") as copy,
+        ):
+            jobs.filter.return_value.values_list.return_value.__getitem__.return_value = ["job"]
+            assert reclaim_stalled_project_copies() == 1
+        copy.apply_async.assert_called_once_with(args=["job"])
+
+    def test_a_refused_queue_that_nothing_uses_is_silent(self, broker, caplog, settings):
+        settings.EXTERNAL_QUEUE_ENABLED = False
+        broker.update(external=self.REFUSED, bulk=self.REFUSED)
+        check_external_queue()
+        assert caplog.messages == []
+
+    def test_a_refused_login_is_not_reported_as_missing_queue_rights(self, caplog):
+        """It has the same code and type, but comes from the connection."""
+        login = AccessRefused("ACCESS_REFUSED - Login was refused")
+        connection = mock.MagicMock()
+        type(connection.__enter__.return_value).default_channel = mock.PropertyMock(side_effect=login)
+        with (
+            mock.patch.object(type(app), "connection_for_read", return_value=connection),
+            pytest.raises(AccessRefused),
+        ):
+            check_external_queue()
 
     def test_a_task_that_older_releases_know_runs_it(self):
         """Beat keeps its entries in the database, so an entry for a new task would outlive a rollback."""
