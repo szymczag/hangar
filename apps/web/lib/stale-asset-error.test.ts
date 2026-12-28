@@ -51,14 +51,15 @@ it("reloads once for any other missing file", async () => {
 });
 
 it("tells the two apart when they fail at the same time", async () => {
-  const held = Promise.withResolvers<void>();
-  const illustration = importInPlace(() => held.promise.then(() => missingFile("activity"))).catch(() => {});
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const illustration = importInPlace(() => held.then(() => missingFile("activity"))).catch(() => {});
 
   await missingFile("page").catch(() => {});
   await settled();
   expect(reload).toHaveBeenCalledTimes(1);
 
-  held.resolve();
+  release?.();
   await illustration;
   await settled();
   expect(reload).toHaveBeenCalledTimes(1);
