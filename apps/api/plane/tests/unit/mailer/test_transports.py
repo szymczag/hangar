@@ -3,6 +3,7 @@
 # See the LICENSE file for details.
 
 import smtplib
+import socket
 import threading
 import time
 from email.message import EmailMessage
@@ -10,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest.mock import MagicMock, patch
 
 import pytest
-from botocore.exceptions import ConnectionClosedError, ReadTimeoutError
+from botocore.exceptions import ConnectionClosedError, ConnectTimeoutError, ReadTimeoutError
 from django.test import override_settings
 
 from plane.mailer.exceptions import (
@@ -18,9 +19,11 @@ from plane.mailer.exceptions import (
     MailConfigurationError,
     MailPermanentError,
     MailRetryableError,
+    MailServerSilentError,
 )
 from plane.mailer.transports.ses import SESAPITransport
-from plane.mailer.transports.smtp import SMTPTransport
+from plane.mailer.transports.smtp import SMTPTransport, _connect_pinned, _smtp_client
+from plane.utils.ip_address import HostnameResolutionError
 
 
 def _message():
@@ -121,7 +124,7 @@ ADDRESS = "person@example.com"
         ("send_message", smtplib.SMTPServerDisconnected("closed"), MailAcceptanceUnknownError),
         ("send_message", TimeoutError("timed out"), MailAcceptanceUnknownError),
         ("login", smtplib.SMTPServerDisconnected("closed"), MailRetryableError),
-        ("login", TimeoutError("timed out"), MailRetryableError),
+        ("login", TimeoutError("timed out"), MailServerSilentError),
     ],
 )
 @override_settings(EMAIL_PROVIDER="smtp", EMAIL_SMTP_TIMEOUT_SECONDS=5)
@@ -234,3 +237,153 @@ def test_an_unreachable_ses_endpoint_can_be_tried_again(ses_endpoint, monkeypatc
 
     with pytest.raises(MailRetryableError):
         SESAPITransport().send(_message())
+
+
+@pytest.mark.unit
+def test_a_connect_timeout_to_ses_is_a_silent_server(monkeypatch):
+    client = MagicMock()
+    client.send_email.side_effect = ConnectTimeoutError(endpoint_url="https://email.example.com")
+    monkeypatch.setattr("plane.mailer.transports.ses._client", lambda: client)
+
+    with pytest.raises(MailServerSilentError):
+        SESAPITransport().send(_message())
+
+
+@pytest.fixture
+def smtp_listener():
+    """A local port for the real SMTP client. ``behaviour`` gets each accepted connection."""
+    listener = socket.create_server(("127.0.0.1", 0))
+    connections = []
+
+    def serve(behaviour):
+        def run():
+            connection, _peer = listener.accept()
+            connections.append(connection)
+            behaviour(connection)
+
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        return listener.getsockname()[1]
+
+    yield serve
+    for connection in connections:
+        connection.close()
+    listener.close()
+
+
+def _greets_then_is_silent(connection):
+    connection.sendall(b"220 mail.example.com\r\n")
+
+
+def _answers_that_it_is_busy(connection):
+    connection.sendall(b"421 busy\r\n")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "behaviour,silent",
+    [
+        pytest.param(lambda connection: None, True, id="no-greeting"),
+        pytest.param(_greets_then_is_silent, True, id="no-answer-to-ehlo"),
+        pytest.param(lambda connection: connection.close(), False, id="closes"),
+        pytest.param(_answers_that_it_is_busy, False, id="busy"),
+    ],
+)
+def test_a_silent_smtp_server_is_told_from_one_that_answers(smtp_listener, behaviour, silent):
+    port = smtp_listener(behaviour)
+    with (
+        override_settings(
+            EMAIL_PROVIDER="smtp",
+            EMAIL_SMTP_TIMEOUT_SECONDS=0.3,
+            SMTP_ALLOWED_HOSTS=["localhost"],
+            SMTP_ALLOWED_IPS=[],
+            SMTP_ALLOWED_PORTS={port},
+        ),
+        patch("plane.mailer.transports.smtp.resolve_and_validate", return_value=["127.0.0.1"]),
+        patch(
+            "plane.mailer.transports.smtp.get_email_configuration",
+            return_value=("localhost", "", "", port, "0", "0", "sender@example.com"),
+        ),
+        pytest.raises(MailRetryableError) as raised,
+    ):
+        SMTPTransport().send(_message())
+
+    assert (type(raised.value) is MailServerSilentError) is silent
+
+
+@pytest.mark.unit
+def test_one_silent_address_of_several_is_remembered():
+    sockets = [MagicMock(), MagicMock()]
+    sockets[0].connect.side_effect = TimeoutError("timed out")
+    sockets[1].connect.side_effect = ConnectionRefusedError("refused")
+    with (
+        patch("plane.mailer.transports.smtp.socket.socket", side_effect=sockets),
+        pytest.raises(OSError) as raised,
+    ):
+        _connect_pinned(["192.0.2.1", "192.0.2.2"], 25, 1)
+
+    assert isinstance(raised.value.__cause__, TimeoutError)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("seconds,expected", [(0.1, MailRetryableError), (12, MailServerSilentError)])
+@override_settings(SMTP_ALLOWED_PORTS={587}, SMTP_ALLOWED_HOSTS=[], SMTP_ALLOWED_IPS=[])
+def test_a_slow_name_server_holds_a_process_like_a_silent_mail_server(seconds, expected):
+    with (
+        patch("plane.mailer.transports.smtp.monotonic", side_effect=[100, 100 + seconds]),
+        patch("plane.mailer.transports.smtp.resolve_and_validate", side_effect=HostnameResolutionError("no answer")),
+        pytest.raises(MailRetryableError) as raised,
+    ):
+        _smtp_client("smtp.example.com", 587, timeout=5, ssl_enabled=False)
+
+    assert type(raised.value) is expected
+
+
+class _SilentAfter:
+    """Answers like a mail server until it has read ``command``, then says nothing more."""
+
+    def __init__(self, command):
+        self.command = command
+        self.received = []
+
+    def __call__(self, connection):
+        connection.sendall(b"220 mail.example.com\r\n")
+        in_message = False
+        with connection.makefile("rb") as lines:
+            for raw in lines:
+                line = raw.strip().decode()
+                self.received.append(line)
+                if (in_message and line == "." and self.command == ".") or (
+                    not in_message and line.upper().startswith(self.command)
+                ):
+                    return
+                if in_message:
+                    continue
+                in_message = line.upper() == "DATA"
+                connection.sendall(b"354 go ahead\r\n" if in_message else b"250 ok\r\n")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("command", ["MAIL", "RCPT", "DATA", "."])
+def test_a_server_that_falls_silent_during_the_message_leaves_acceptance_unknown(smtp_listener, command):
+    """Trying again could send the message twice."""
+    server = _SilentAfter(command)
+    port = smtp_listener(server)
+    with (
+        override_settings(
+            EMAIL_PROVIDER="smtp",
+            EMAIL_SMTP_TIMEOUT_SECONDS=0.3,
+            SMTP_ALLOWED_HOSTS=["localhost"],
+            SMTP_ALLOWED_IPS=[],
+            SMTP_ALLOWED_PORTS={port},
+        ),
+        patch("plane.mailer.transports.smtp.resolve_and_validate", return_value=["127.0.0.1"]),
+        patch(
+            "plane.mailer.transports.smtp.get_email_configuration",
+            return_value=("localhost", "", "", port, "0", "0", "sender@example.com"),
+        ),
+        pytest.raises(MailAcceptanceUnknownError),
+    ):
+        SMTPTransport().send(_message())
+
+    assert server.received[-1].upper().startswith(command)

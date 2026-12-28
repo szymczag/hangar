@@ -10,6 +10,7 @@ import smtplib
 import socket
 import ssl
 from email.message import Message
+from time import monotonic
 
 from django.conf import settings
 
@@ -21,8 +22,12 @@ from ..exceptions import (
     MailConfigurationError,
     MailPermanentError,
     MailRetryableError,
+    MailServerSilentError,
 )
 from .base import TransportReceipt, without_provider_answer
+
+# A failed name lookup that took this long waited for a name server that does not answer.
+SLOW_LOOKUP_SECONDS = 5
 
 
 def _connect_pinned(addresses, port, timeout):
@@ -40,7 +45,9 @@ def _connect_pinned(addresses, port, timeout):
                 raise OSError("SMTP connection peer does not match the validated address")
             return sock
         except OSError as exc:
-            last_error = exc
+            # A time-out says more than what the next address answers.
+            if not isinstance(last_error, TimeoutError):
+                last_error = exc
             sock.close()
     raise OSError("Unable to connect to the validated SMTP destination") from last_error
 
@@ -68,6 +75,13 @@ class _PinnedSMTPSSL(smtplib.SMTP_SSL):
             raise
 
 
+def _timed_out(exc):
+    """Whether a time-out is behind ``exc``: smtplib reports one as a closed connection."""
+    while exc is not None and not isinstance(exc, TimeoutError):
+        exc = exc.__cause__ or exc.__context__
+    return exc is not None
+
+
 def _is_temporary(code):
     return 400 <= code < 500
 
@@ -84,6 +98,7 @@ def _smtp_client(host, port, *, timeout, ssl_enabled):
         raise MailConfigurationError("SMTP port is not allowed by deployment policy")
 
     trusted_host = normalized_host in settings.SMTP_ALLOWED_HOSTS
+    started = monotonic()
     try:
         addresses = resolve_and_validate(
             normalized_host,
@@ -91,7 +106,8 @@ def _smtp_client(host, port, *, timeout, ssl_enabled):
             require_safe=not trusted_host,
         )
     except HostnameResolutionError as exc:
-        raise MailRetryableError("SMTP host name could not be resolved") from exc
+        error = MailServerSilentError if monotonic() - started >= SLOW_LOOKUP_SECONDS else MailRetryableError
+        raise error("SMTP host name could not be resolved") from exc
     except ValueError as exc:
         raise MailConfigurationError("SMTP destination is not allowed by deployment policy") from exc
 
@@ -187,13 +203,16 @@ class SMTPTransport:
         except smtplib.SMTPServerDisconnected as exc:
             if stage == "submit":
                 raise MailAcceptanceUnknownError("SMTP disconnected while message acceptance was unknown") from exc
+            if _timed_out(exc):
+                raise MailServerSilentError("SMTP server did not answer before message submission") from exc
             raise MailRetryableError("SMTP server disconnected before message submission") from exc
         except (OSError, TimeoutError, smtplib.SMTPException) as exc:
             if stage == "submit":
                 raise MailAcceptanceUnknownError("SMTP submission ended without a definitive response") from exc
             # The kind of failure, for example refused, timed out or a bad certificate.
             reason = type(exc.__cause__ or exc).__name__
-            raise MailRetryableError(f"SMTP connection failed before message submission ({reason})") from exc
+            error = MailServerSilentError if _timed_out(exc) else MailRetryableError
+            raise error(f"SMTP connection failed before message submission ({reason})") from exc
         finally:
             if client is not None and stage != "connect":
                 try:

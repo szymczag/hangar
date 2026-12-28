@@ -17,7 +17,7 @@ from django.template.loader import render_to_string
 # Module imports
 from plane.db.models import User
 from plane.mailer.exceptions import MailerError
-from plane.mailer.retry import code_store, log_outdated_mail, retry_account_mail
+from plane.mailer.retry import code_store, log_outdated_mail, retry_account_mail, wait_for_mail_server
 from plane.mailer.service import enqueue_rendered_email
 from plane.mailer.tokens import email_idempotency_token
 from plane.settings.redis import redis_instance
@@ -42,6 +42,7 @@ def magic_link(email, key, token):
         text_content = generate_plain_text_from_html(html_content)
 
         recipient = User.objects.filter(email__iexact=email).first()
+        wait_for_mail_server(magic_link)
         enqueue_rendered_email(
             recipient_email=email,
             recipient_user=recipient,

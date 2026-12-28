@@ -32,7 +32,7 @@ from plane.authentication.utils.password_reset import (
 )
 from plane.db.models import User
 from plane.mailer.exceptions import MailerError, MailRetryableError
-from plane.mailer.retry import code_store, log_outdated_mail, retry_account_mail
+from plane.mailer.retry import code_store, log_outdated_mail, retry_account_mail, wait_for_mail_server
 from plane.mailer.service import enqueue_rendered_email
 from plane.mailer.tokens import email_idempotency_token
 from plane.utils.email import generate_plain_text_from_html
@@ -121,6 +121,7 @@ def send_password_reset_email(self, email, surface):
             if code_store(cache.get, state_key) not in (None, state):
                 log_outdated_mail(self)
                 return
+        wait_for_mail_server(self)
         uidb64, token = generate_password_token(user)
         try:
             _send_reset_link(
@@ -178,6 +179,7 @@ def forgot_password(first_name, email, uidb64, token, current_site):
         if not PasswordResetTokenGenerator().check_token(user, token):
             log_outdated_mail(forgot_password)
             return
+        wait_for_mail_server(forgot_password)
         _send_reset_link(
             user,
             uidb64,

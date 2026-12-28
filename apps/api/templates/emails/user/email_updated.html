@@ -454,13 +454,27 @@
                                               "
                                             >
                                               <div>
+                                                {% if is_current %}
                                                 <p style="margin: 0">
                                                   You have successfully updated your email address with Hangar to
                                                   <strong>{{email}}</strong>.
                                                 </p>
                                                 <p style="margin: 0; margin-top: 15px">
-                                                  You can now log in using this email address.
+                                                  You can now log in to this account using this email address.
                                                 </p>
+                                                {% elif is_current is None %}
+                                                <p style="margin: 0">
+                                                  The email address of your Hangar account was changed. This message is
+                                                  sent to its old and its new address.
+                                                </p>
+                                                {% else %}
+                                                <p style="margin: 0">
+                                                  The email address of your Hangar account was changed.
+                                                </p>
+                                                <p style="margin: 0; margin-top: 15px">
+                                                  <strong>{{email}}</strong> can no longer be used to log in to this account.
+                                                </p>
+                                                {% endif %}
                                               </div>
                                             </td>
                                           </tr>

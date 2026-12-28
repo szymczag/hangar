@@ -12,7 +12,7 @@ from django.db import OperationalError
 # Module imports
 from plane.db.models import User
 from plane.mailer.exceptions import MailerError
-from plane.mailer.retry import retry_account_mail
+from plane.mailer.retry import retry_account_mail, wait_for_mail_server
 from plane.mailer.service import enqueue_rendered_email
 from plane.utils.email import generate_plain_text_from_html
 from plane.utils.exception_logger import log_exception
@@ -31,6 +31,7 @@ def user_activation_email(current_site, user_id):
         html_content = render_to_string("emails/user/user_activation.html", context)
 
         text_content = generate_plain_text_from_html(html_content)
+        wait_for_mail_server(user_activation_email)
         enqueue_rendered_email(
             recipient_email=user.email,
             recipient_user=user,
