@@ -8,16 +8,15 @@ import { useCallback, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 // plane imports
+import { DeferredModuleError, useDeferredModule } from "@plane/blocks/deferred-module";
+import { Loader } from "@plane/blocks/skeleton";
 import type { EditorRefApi } from "@plane/editor";
+import { useTranslation } from "@plane/i18n";
 import type { TSticky } from "@plane/types";
 import { cn, isCommentEmpty } from "@plane/utils";
-import { StickyEditor } from "@/components/editor/sticky-editor";
+import { deferredStickyEditor } from "@/components/editor/sticky-editor/deferred";
 // hooks
 import { useWorkspace } from "@/hooks/store/use-workspace";
-
-// const StickyEditor = dynamic(() => import("../../editor/sticky-editor").then((mod) => mod.StickyEditor), {
-//   ssr: false,
-// });
 
 type TProps = {
   stickyData: Partial<TSticky> | undefined;
@@ -31,6 +30,10 @@ type TProps = {
 
 export function StickyInput(props: TProps) {
   const { stickyData, workspaceSlug, handleUpdate, stickyId, handleDelete, handleChange, showToolbar } = props;
+  // i18n
+  const { t } = useTranslation();
+  // the editor's code
+  const { module: editor, hasFailed } = useDeferredModule(deferredStickyEditor);
   // refs
   const editorRef = useRef<EditorRefApi>(null);
   // navigation
@@ -64,13 +67,22 @@ export function StickyInput(props: TProps) {
     });
   }, [stickyData, stickyId, reset]);
 
+  if (!editor)
+    return hasFailed ? (
+      <DeferredModuleError />
+    ) : (
+      <Loader className="min-h-[256px]">
+        <span className="sr-only">{t("loading")}</span>
+      </Loader>
+    );
+
   return (
     <div className="flex-1">
       <Controller
         name="description_html"
         control={control}
         render={({ field: { onChange } }) => (
-          <StickyEditor
+          <editor.StickyEditor
             id={`description-${stickyId}`}
             initialValue={stickyData?.description_html ?? ""}
             value={null}

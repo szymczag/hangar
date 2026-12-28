@@ -366,6 +366,7 @@
   "leave": "Părăsește",
   "refresh": "Reîncarcă",
   "refreshing": "Se reîncarcă",
+  "page_part_not_loaded": "Această parte a paginii nu a putut fi încărcată. Salvați sau copiați textul nesalvat, apoi reîncărcați pagina.",
   "refresh_status": "Reîncarcă statusul",
   "prev": "Înapoi",
   "next": "Înainte",

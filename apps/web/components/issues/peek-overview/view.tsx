@@ -12,6 +12,7 @@ import { Banner } from "@makeplane/propel/components/banner";
 import { Button } from "@makeplane/propel/components/button";
 import { Icon } from "@makeplane/propel/components/icon";
 import { ArchiveOutline } from "@makeplane/propel/icons";
+import { DeferredModuleError, useDeferredModule } from "@plane/blocks/deferred-module";
 import type { EditorRefApi } from "@plane/editor";
 import { useTranslation } from "@plane/i18n";
 import type { TNameDescriptionLoader } from "@plane/types";
@@ -23,12 +24,11 @@ import useKeypress from "@/hooks/use-keypress";
 import usePeekOverviewOutsideClickDetector from "@/hooks/use-peek-overview-outside-click";
 // local imports
 import type { TIssueOperations } from "../issue-detail";
-import { IssueActivity } from "../issue-detail/issue-activity";
 import { IssueDetailWidgets } from "../issue-detail-widgets";
+import { deferredPeekContent } from "./deferred-content";
 import { IssuePeekOverviewError } from "./error";
 import type { TPeekModes } from "./header";
 import { IssuePeekOverviewHeader } from "./header";
-import { PeekOverviewIssueDetails } from "./issue-detail";
 import { IssuePeekOverviewLoader } from "./loader";
 import { PeekOverviewProperties } from "./properties";
 
@@ -60,6 +60,9 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
   } = props;
   // translation
   const { t } = useTranslation();
+  // the editor's code
+  const { module: parts, hasFailed } = useDeferredModule(deferredPeekContent);
+  const isPending = isLoading || (!parts && !hasFailed);
   // states
   const [peekMode, setPeekMode] = useState<TPeekModes>("side-peek");
   const [isSubmitting, setIsSubmitting] = useState<TNameDescriptionLoader>("saved");
@@ -159,9 +162,9 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
               <IssuePeekOverviewError removeRoutePeekId={removeRoutePeekId} />
             </div>
           ) : (
-            isLoading && <IssuePeekOverviewLoader removeRoutePeekId={removeRoutePeekId} />
+            isPending && <IssuePeekOverviewLoader removeRoutePeekId={removeRoutePeekId} />
           )}
-          {!isLoading && !isError && issue && (
+          {!isPending && !isError && issue && (
             <>
               {/* header */}
               <IssuePeekOverviewHeader
@@ -210,10 +213,12 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
                   }
                 )}
               >
-                {["side-peek", "modal"].includes(peekMode) ? (
+                {!parts ? (
+                  <DeferredModuleError />
+                ) : ["side-peek", "modal"].includes(peekMode) ? (
                   <div className="relative flex flex-col px-8 py-5">
                     <div className="pb-6">
-                      <PeekOverviewIssueDetails
+                      <parts.PeekOverviewIssueDetails
                         editorRef={editorRef}
                         workspaceSlug={workspaceSlug}
                         projectId={projectId}
@@ -242,7 +247,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
                       disabled={disabled || is_archived}
                     />
 
-                    <IssueActivity
+                    <parts.IssueActivity
                       workspaceSlug={workspaceSlug}
                       projectId={projectId}
                       issueId={issueId}
@@ -253,7 +258,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
                   <div className="vertical-scrollbar scrollbar-sm flex h-full w-full overflow-auto">
                     <div className="relative h-full min-w-0 flex-1 space-y-6 overflow-auto p-4 py-5">
                       <div className="space-y-3">
-                        <PeekOverviewIssueDetails
+                        <parts.PeekOverviewIssueDetails
                           editorRef={editorRef}
                           workspaceSlug={workspaceSlug}
                           projectId={projectId}
@@ -275,7 +280,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
                           />
                         </div>
 
-                        <IssueActivity
+                        <parts.IssueActivity
                           workspaceSlug={workspaceSlug}
                           projectId={projectId}
                           issueId={issueId}

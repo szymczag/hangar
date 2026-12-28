@@ -55,6 +55,7 @@ from plane.authentication.utils.host import user_ip
 from plane.bgtasks.user_deactivation_email_task import user_deactivation_email
 from plane.utils.host import base_host
 from plane.bgtasks.user_email_update_task import (
+    email_change_account_key,
     email_update_code_pointer,
     send_email_update_confirmation,
     send_email_update_magic_code,
@@ -307,6 +308,8 @@ class UserEndpoint(BaseViewSet):
 
         # Send confirmation email to the new email address
         email_change_event_id = uuid.uuid4().hex
+        # Fork (see FORK.md): lets the notices say what is true for this account.
+        cache.set(email_change_account_key(email_change_event_id), str(user.id), timeout=24 * 60 * 60)
         send_email_update_confirmation.delay(new_email, email_change_event_id)
         # send the email to the old email address
         send_email_update_confirmation.delay(old_email, email_change_event_id)

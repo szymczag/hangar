@@ -280,8 +280,9 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   }, [workItemTemplateId]);
 
   const handleFormSubmit = async (formData: Partial<TIssue>, is_draft_issue = false) => {
-    // Check if the editor is ready to discard
-    if (!editorRef.current?.isEditorReadyToDiscard()) {
+    // Check if the editor is ready to discard. While its code is still loading it holds nothing the form does
+    // not, so the form can be saved once the description itself is there.
+    if (!(editorRef.current?.isEditorReadyToDiscard() ?? data?.description_html !== undefined)) {
       setToast({
         type: "error",
         title: t("error"),
@@ -543,7 +544,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                   size="md"
                   stretch="auto"
                   onClick={() => {
-                    if (editorRef.current?.isEditorReadyToDiscard()) {
+                    if (editorRef.current?.isEditorReadyToDiscard() ?? true) {
                       onClose();
                     } else {
                       setToast({

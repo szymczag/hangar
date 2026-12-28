@@ -366,6 +366,7 @@
   "leave": "Verlassen",
   "refresh": "Aktualisieren",
   "refreshing": "Wird aktualisiert",
+  "page_part_not_loaded": "Dieser Teil der Seite konnte nicht geladen werden. Bitte speichern oder kopieren Sie nicht gespeicherten Text und aktualisieren Sie dann die Seite.",
   "refresh_status": "Status aktualisieren",
   "prev": "Zurück",
   "next": "Weiter",

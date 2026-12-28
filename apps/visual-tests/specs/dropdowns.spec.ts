@@ -80,6 +80,7 @@ test("the start date picker on the work item create modal", async ({ asUser }) =
 
   await dialog.getByTestId("create-work-item-start-date-select").click();
   const calendar = page.getByRole("grid");
+  await settled(page.getByRole("dialog").filter({ has: calendar }));
 
   await capture(page, "dropdowns-start-date", { ready: calendar });
 });

@@ -10,6 +10,7 @@ import { hydrateRoot } from "react-dom/client";
 import { HydratedRouter } from "react-router/dom";
 import { API_BASE_URL } from "@plane/constants";
 import { installTrustedTypesPolicies } from "@plane/csp/trusted-types";
+import { isDeferredModuleLoading } from "@plane/blocks/deferred-module";
 import { setEmojiDataUrl } from "@plane/blocks/emoji-icon-picker";
 
 import polyfills from "@/lib/polyfills";
@@ -21,6 +22,9 @@ void polyfills;
 // stale optimized deps) and auto-reloading would mask them.
 if (import.meta.env.PROD) {
   window.addEventListener("vite:preloadError", (event) => {
+    // A deferred part of a page says itself that it did not load. A reload would drop text the user is typing
+    // elsewhere on the page, also when the part was only being loaded ahead (FORK.md row 328).
+    if (isDeferredModuleLoading()) return;
     if (recoverFromStaleAsset()) event.preventDefault();
   });
 

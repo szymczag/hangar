@@ -366,6 +366,7 @@
   "leave": "Leave",
   "refresh": "Refresh",
   "refreshing": "Refreshing",
+  "page_part_not_loaded": "This part of the page could not be loaded. Save or copy any unsaved text, then refresh the page.",
   "refresh_status": "Refresh status",
   "prev": "Prev",
   "next": "Next",

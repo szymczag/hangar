@@ -366,6 +366,7 @@
   "leave": "Opuść",
   "refresh": "Odśwież",
   "refreshing": "Odświeżanie",
+  "page_part_not_loaded": "Nie udało się wczytać tej części strony. Należy zapisać lub skopiować niezapisany tekst, a następnie odświeżyć stronę.",
   "refresh_status": "Odśwież status",
   "prev": "Poprzedni",
   "next": "Następny",

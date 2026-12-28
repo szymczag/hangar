@@ -366,6 +366,7 @@
   "leave": "Ayrıl",
   "refresh": "Yenile",
   "refreshing": "Yenileniyor",
+  "page_part_not_loaded": "Sayfanın bu bölümü yüklenemedi. Kaydedilmemiş metinleri kaydedin veya kopyalayın, ardından sayfayı yenileyin.",
   "refresh_status": "Durumu yenile",
   "prev": "Önceki",
   "next": "Sonraki",

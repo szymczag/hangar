@@ -6,15 +6,16 @@
 
 import { observer } from "mobx-react";
 // plane imports
+import { DeferredModuleError, useDeferredModule } from "@plane/blocks/deferred-module";
 import { Loader } from "@plane/blocks/skeleton";
+import { useTranslation } from "@plane/i18n";
 // store hooks
 import { usePublish } from "@/hooks/store/publish";
 // types
 import type { IIssue } from "@/types/issue";
 // local imports
+import { peekContent } from "./deferred-content";
 import { PeekOverviewHeader } from "./header";
-import { PeekOverviewIssueActivity } from "./issue-activity";
-import { PeekOverviewIssueDetails } from "./issue-details";
 import { PeekOverviewIssueProperties } from "./issue-properties";
 
 type Props = {
@@ -25,6 +26,10 @@ type Props = {
 
 export const SidePeekView = observer(function SidePeekView(props: Props) {
   const { anchor, handleClose, issueDetails } = props;
+  // i18n
+  const { t } = useTranslation();
+  // the editor's code
+  const { module: content, hasFailed } = useDeferredModule(peekContent);
   // store hooks
   const { canComment } = usePublish(anchor);
 
@@ -33,11 +38,11 @@ export const SidePeekView = observer(function SidePeekView(props: Props) {
       <div className="w-full p-5">
         <PeekOverviewHeader handleClose={handleClose} issueDetails={issueDetails} />
       </div>
-      {issueDetails ? (
+      {issueDetails && content ? (
         <div className="size-full overflow-y-auto px-6">
           {/* issue title and description */}
           <div className="w-full">
-            <PeekOverviewIssueDetails anchor={anchor} issueDetails={issueDetails} />
+            <content.PeekOverviewIssueDetails anchor={anchor} issueDetails={issueDetails} />
           </div>
           {/* issue properties */}
           <div className="mt-6 w-full">
@@ -48,12 +53,15 @@ export const SidePeekView = observer(function SidePeekView(props: Props) {
           {/* issue activity/comments */}
           {canComment && (
             <div className="w-full pb-5">
-              <PeekOverviewIssueActivity anchor={anchor} issueDetails={issueDetails} />
+              <content.PeekOverviewIssueActivity anchor={anchor} issueDetails={issueDetails} />
             </div>
           )}
         </div>
+      ) : hasFailed ? (
+        <DeferredModuleError />
       ) : (
         <Loader className="px-6">
+          <span className="sr-only">{t("loading")}</span>
           <Loader.Item height="30px" />
           <div className="mt-3 space-y-2">
             <Loader.Item height="20px" width="70%" />

@@ -366,6 +366,7 @@
   "leave": "Esci",
   "refresh": "Aggiorna",
   "refreshing": "Aggiornamento in corso",
+  "page_part_not_loaded": "Impossibile caricare questa parte della pagina. Salvi o copi il testo non salvato, quindi aggiorni la pagina.",
   "refresh_status": "Stato dell'aggiornamento",
   "prev": "Precedente",
   "next": "Successivo",

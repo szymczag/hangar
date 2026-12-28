@@ -24,6 +24,7 @@ export function IssuePeekOverviewLoader(props: TIssuePeekOverviewLoader) {
 
   return (
     <Loader className="h-screen w-full space-y-6 overflow-hidden p-5">
+      <span className="sr-only">{t("loading")}</span>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <IconButton

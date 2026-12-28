@@ -127,6 +127,7 @@ temp/
 !scripts/community-billing-page.test.mjs
 !scripts/community-modal.test.mjs
 !scripts/generate-release-notes.mjs
+!scripts/initial-load.mjs
 !scripts/vr.mjs
 !scripts/propel/
 !packages/i18n/scripts/

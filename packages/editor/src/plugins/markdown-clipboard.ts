@@ -7,7 +7,7 @@
 import type { Editor } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 // plane imports
-import { convertHTMLToMarkdown } from "@plane/utils";
+import { convertHTMLToMarkdown } from "@plane/utils/markdown";
 import type { TCustomComponentsMetaData } from "@plane/utils";
 
 type TArgs = {

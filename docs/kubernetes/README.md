@@ -6,9 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.16`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
+The current release is `0.9.17-rc.1`. It is a release candidate for
+`0.9.17`; the current stable Hangar release for Docker Compose, Docker Swarm
+and the all-in-one image remains `0.9.16`. Helm installs a release candidate
+only when you name its version. On Kubernetes, both are qualified for
+evaluation on AMD64 clusters only and are not yet a supported production
 release.
 
 > [!IMPORTANT]
@@ -65,7 +67,7 @@ outside that range.
 
 ## Compatibility
 
-The `0.9.16` qualification boundary is:
+The `0.9.17-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -709,23 +711,28 @@ until `external-worker` runs. A rollback to `0.9.15` needs no queue drain: its
 they were queued. See [Background worker processes](#background-worker-processes)
 for doing them earlier.
 
-What a worker logs about a task that does not run or fails depends on its release:
+`0.9.17-rc.1` adds no background task and changes no task's arguments, and it uses the
+queues of `0.9.16`. So the workers need not be stopped for an upgrade from `0.9.16`, and
+the queue need not be drained before a rollback to it. Email that waits for another
+attempt because the mail server was unreachable is the exception, both after a rollback
+and while workers of `0.9.16` still run during the upgrade. With `mail.enabled`, a worker
+of `0.9.16` that gets the next attempt takes the email for finished, and it is lost; this
+includes unencrypted work item notifications. Without `mail.enabled`, that worker sends it
+once, without checking that a code or an invitation is still valid. So upgrade and go back
+while the mail server is reachable and no email waits, or send the invitations again
+afterwards.
 
-- `0.8.0` and earlier log a message they discard whole, as said above.
-- `0.9.0` to `0.9.16` log nothing about a message they discard, about an error that a
-  task does not catch itself, a time limit, a lost connection to RabbitMQ, or the
-  reason why a worker stops at the start.
-- Later releases log one event for each of these, in every worker, as plain text and
-  as JSON: the task's name and id where the message has them, and the type of the error
-  with its stack frames. They leave out what can hold personal data or
-  secrets: the task's arguments, the body of the message and the text of the error.
-  When RabbitMQ refuses the connection, the line has its answer, for example
-  `ACCESS_REFUSED`, and never the password. The number of lines for a task that
-  succeeds stays the same. An attempt that will be repeated is not logged this way, only
-  the last one. A message that `external-worker` discards appears a second time in
-  the log of `worker`, because RabbitMQ passes it on. A worker that
-  starts while its virtual host is missing tries again several times a second and logs
-  this once a minute.
+From `0.9.17-rc.1`, every worker logs one event for a message it discards, an error that a
+task does not catch itself, a time limit, a lost connection to RabbitMQ, and the reason
+why it stops at the start. Each event appears as plain text and as JSON. It has the task's
+name and id where the message has them, and the type of the error with its stack frames.
+The lines leave out what can hold personal data or secrets: the task's arguments, the body
+of the message and the text of the error. When RabbitMQ refuses the connection, the line
+has its answer, for example `ACCESS_REFUSED`, and never the password. A task that succeeds
+adds no line for this. An attempt that will be repeated is not logged this way, only the
+last one. A message that `external-worker` discards appears a second time in the log of
+`worker`, because RabbitMQ passes it on. A worker that starts while its virtual host is
+missing tries again several times a second and logs this once a minute.
 
 ## Live shutdown
 
@@ -756,12 +763,12 @@ after about 3 s. No values change is needed: the chart sets
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                           |
-| ------------------ | --------------------------------------- |
-| Product version    | `v0.9.16`                               |
-| Helm chart version | `0.9.16`                                |
-| Git tag            | `hangar-v0.9.16`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.16` |
+| Identifier         | Current value                                |
+| ------------------ | -------------------------------------------- |
+| Product version    | `v0.9.17-rc.1`                               |
+| Helm chart version | `0.9.17-rc.1`                                |
+| Git tag            | `hangar-v0.9.17-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.17-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -825,8 +832,14 @@ The `0.9.15` release candidate, `0.9.15-rc.1`, is superseded by `0.9.15` and
 is not a rollback target.
 The `0.9.16` release candidate, `0.9.16-rc.1`, is superseded by `0.9.16` and
 is not a rollback target.
-`0.9.15` is the previous stable release and the supported rollback target for
-this one; rolling back to it needs no schema change, no worker stop and no queue
+`0.9.16` is the current stable release and the supported rollback target for
+this one; rolling back to it needs no schema change, no worker stop, no queue
+drain and no change to the values. Run `helm upgrade` with `--version 0.9.16`. The
+images and the version change. A rollback changes no data in the database; it brings
+back email that is lost when the mail server is unreachable, and workers that do not
+log why a task failed. Email that waits for another attempt may not be sent; see
+[Background tasks across an upgrade](#background-tasks-across-an-upgrade).
+Rolling back further, to `0.9.15`, needs no schema change, no worker stop and no queue
 drain. Run `helm upgrade` with `--version 0.9.15`. Its chart refuses
 `mail.worker.concurrency`, so remove it from your values file first and do not use
 `--reuse-values`, which carries it over; it ignores `worker.concurrency` and
@@ -835,8 +848,8 @@ Deployment is removed, and the API ConfigMap loses `EXTERNAL_QUEUE_ENABLED`.
 Webhooks, exports and other slow tasks that still wait run six hours after they
 were queued; see [Background worker processes](#background-worker-processes). An
 all-in-one installation that follows the `stable` tag has to name `v0.9.15` to roll
-back, because `stable` now points to `0.9.16`.
-A rollback changes no data in the database; it brings back one worker process per CPU
+back that far, because `stable` points to `0.9.16`.
+That rollback changes no data in the database; it brings back one worker process per CPU
 core, and slow webhooks and exports that delay history, notifications and sign-in
 codes.
 Rolling back further, to `0.9.14`, needs no schema change, no worker stop and no queue
@@ -1229,7 +1242,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.16` notes](../releases/hangar-v0.9.16.md) — review
+- [Release `v0.9.17-rc.1` notes](../releases/hangar-v0.9.17-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -1261,14 +1274,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.16-rc.1`, tag `hangar-v0.9.16-rc.1`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.16-rc.1`, the release candidate for
-`0.9.16`, which `0.9.16` supersedes and which is not a rollback target. The
-previous stable release and the rollback target is `0.9.15`, tag
-`hangar-v0.9.15`, and chart `ghcr.io/szymczag/charts/hangar:0.9.15`. The stable
-release before it is `0.9.14`, tag `hangar-v0.9.14`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.14`. The `0.9.15` release candidate,
-`0.9.15-rc.1`, is superseded by `0.9.15` and is not a rollback target. Anybody
+The previous release is `0.9.16`, tag `hangar-v0.9.16`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.16`, which is also the current stable
+release and the rollback target. The stable release before it is `0.9.15`, tag
+`hangar-v0.9.15`, and chart `ghcr.io/szymczag/charts/hangar:0.9.15`. The
+`0.9.16` release candidate, `0.9.16-rc.1`, is superseded by `0.9.16` and is
+not a rollback target. Anybody
 still on rc.62 with calendar capacity enabled should leave it immediately:
 every Google request fails on that release.
 
@@ -1473,6 +1484,22 @@ by it; do not install it, and upgrade an installation on it to `0.9.16` with
 values, runs no migration and needs no worker stop; only the images and the
 version change. `0.9.16` is built from the `0.9.16-rc.1` source plus the
 release notes, the in-app release notes and corrected guides.
+
+Release 0.9.17-rc.1 adds no migration and no background task compared with
+0.9.16. Its values, Secrets and templates are those of 0.9.16. Email is tried again
+when the mail server is unreachable: sign-in codes and password resets for about 8
+minutes, invitations and account notices for about three hours. With
+`mail.enabled`, work item notifications that are not encrypted are tried again too, each
+attempt makes one request to the SES API, and the test email in God Mode answers with an
+error when the mail server cannot be reached. The workers log why a task failed or why
+they stopped; check alerts that count error lines. Upgrade from 0.9.16 with `helm
+upgrade` and `--version 0.9.17-rc.1` without stopping the workers and without changing
+the values; Helm does not select a release candidate otherwise. Every image digest
+changes because every release rebuilds all its images; of the application code, `api` and
+`web` change. The [release notes](../releases/hangar-v0.9.17-rc.1.md) list every change.
+From a release older than 0.9.16, including 0.9.16-rc.1, read the 0.9.16 paragraph below
+first. Rolling back to 0.9.16 needs no schema change;
+[Release identity](#release-identity) describes it.
 
 Release 0.9.16 adds no migration and no background task compared with
 0.9.15, and its Secrets are those of 0.9.15. It adds one Deployment,
