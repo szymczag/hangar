@@ -366,6 +366,7 @@
   "leave": "Sair",
   "refresh": "Atualizar",
   "refreshing": "Atualizando",
+  "page_part_not_loaded": "Não foi possível carregar esta parte da página. Salve ou copie o texto não salvo e, em seguida, atualize a página.",
   "refresh_status": "Status da atualização",
   "prev": "Anterior",
   "next": "Próximo",

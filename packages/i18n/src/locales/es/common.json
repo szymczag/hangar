@@ -366,6 +366,7 @@
   "leave": "Abandonar",
   "refresh": "Actualizar",
   "refreshing": "Actualizando",
+  "page_part_not_loaded": "No se pudo cargar esta parte de la página. Guarde o copie el texto sin guardar y, a continuación, actualice la página.",
   "refresh_status": "Actualizar estado",
   "prev": "Anterior",
   "next": "Siguiente",

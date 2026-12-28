@@ -5,4 +5,5 @@
  */
 
 export * from "./common";
-export * from "./markdown-parser";
+// Only the types: the parser is its own entry, `@plane/utils/markdown`, or every page would load it.
+export type * from "./markdown-parser/types";

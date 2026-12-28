@@ -366,6 +366,7 @@
   "leave": "Tinggalkan",
   "refresh": "Segarkan",
   "refreshing": "Menyegarkan",
+  "page_part_not_loaded": "Bagian halaman ini tidak dapat dimuat. Simpan atau salin teks yang belum disimpan, lalu segarkan halaman.",
   "refresh_status": "Status segar",
   "prev": "Sebelumnya",
   "next": "Selanjutnya",

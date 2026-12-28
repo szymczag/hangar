@@ -366,6 +366,7 @@
   "leave": "Rời",
   "refresh": "Làm mới",
   "refreshing": "Đang làm mới",
+  "page_part_not_loaded": "Không thể tải phần này của trang. Vui lòng lưu hoặc sao chép văn bản chưa lưu, sau đó làm mới trang.",
   "refresh_status": "Làm mới trạng thái",
   "prev": "Trước",
   "next": "Tiếp",

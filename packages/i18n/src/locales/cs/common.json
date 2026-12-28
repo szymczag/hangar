@@ -366,6 +366,7 @@
   "leave": "Opustit",
   "refresh": "Obnovit",
   "refreshing": "Obnovování",
+  "page_part_not_loaded": "Tuto část stránky se nepodařilo načíst. Uložte nebo zkopírujte neuložený text a poté stránku obnovte.",
   "refresh_status": "Obnovit stav",
   "prev": "Předchozí",
   "next": "Další",

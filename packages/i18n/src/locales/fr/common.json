@@ -366,6 +366,7 @@
   "leave": "Quitter",
   "refresh": "Actualiser",
   "refreshing": "Actualisation",
+  "page_part_not_loaded": "Cette partie de la page n’a pas pu être chargée. Enregistrez ou copiez le texte non enregistré, puis actualisez la page.",
   "refresh_status": "Actualiser l’état",
   "prev": "Précédent",
   "next": "Suivant",

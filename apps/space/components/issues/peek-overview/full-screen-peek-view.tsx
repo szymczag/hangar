@@ -6,13 +6,14 @@
 
 import { observer } from "mobx-react";
 // plane imports
+import { DeferredModuleError, useDeferredModule } from "@plane/blocks/deferred-module";
 import { Loader } from "@plane/blocks/skeleton";
+import { useTranslation } from "@plane/i18n";
 // types
 import type { IIssue } from "@/types/issue";
 // local imports
+import { peekContent } from "./deferred-content";
 import { PeekOverviewHeader } from "./header";
-import { PeekOverviewIssueActivity } from "./issue-activity";
-import { PeekOverviewIssueDetails } from "./issue-details";
 import { PeekOverviewIssueProperties } from "./issue-properties";
 
 type Props = {
@@ -23,6 +24,10 @@ type Props = {
 
 export const FullScreenPeekView = observer(function FullScreenPeekView(props: Props) {
   const { anchor, handleClose, issueDetails } = props;
+  // i18n
+  const { t } = useTranslation();
+  // the editor's code
+  const { module: content, hasFailed } = useDeferredModule(peekContent);
 
   return (
     <div className="grid h-full w-full grid-cols-10 divide-x divide-subtle-1 overflow-hidden">
@@ -30,21 +35,24 @@ export const FullScreenPeekView = observer(function FullScreenPeekView(props: Pr
         <div className="w-full p-5">
           <PeekOverviewHeader handleClose={handleClose} issueDetails={issueDetails} />
         </div>
-        {issueDetails ? (
+        {issueDetails && content ? (
           <div className="h-full w-full overflow-y-auto px-6">
             {/* issue title and description */}
             <div className="w-full">
-              <PeekOverviewIssueDetails anchor={anchor} issueDetails={issueDetails} />
+              <content.PeekOverviewIssueDetails anchor={anchor} issueDetails={issueDetails} />
             </div>
             {/* divider */}
             <div className="my-5 h-[1] w-full border-t border-subtle" />
             {/* issue activity/comments */}
             <div className="w-full pb-5">
-              <PeekOverviewIssueActivity anchor={anchor} issueDetails={issueDetails} />
+              <content.PeekOverviewIssueActivity anchor={anchor} issueDetails={issueDetails} />
             </div>
           </div>
+        ) : hasFailed ? (
+          <DeferredModuleError />
         ) : (
           <Loader className="px-6">
+            <span className="sr-only">{t("loading")}</span>
             <Loader.Item height="30px" />
             <div className="mt-3 space-y-2">
               <Loader.Item height="20px" width="70%" />

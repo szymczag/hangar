@@ -366,6 +366,7 @@
   "leave": "退出",
   "refresh": "更新",
   "refreshing": "更新中",
+  "page_part_not_loaded": "ページのこの部分を読み込めませんでした。未保存のテキストを保存またはコピーしてから、ページを更新してください。",
   "refresh_status": "状態を更新",
   "prev": "前へ",
   "next": "次へ",

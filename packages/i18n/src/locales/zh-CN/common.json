@@ -366,6 +366,7 @@
   "leave": "离开",
   "refresh": "刷新",
   "refreshing": "刷新中",
+  "page_part_not_loaded": "无法加载页面的这一部分。请先保存或复制未保存的文本，然后刷新页面。",
   "refresh_status": "刷新状态",
   "prev": "上一个",
   "next": "下一个",
