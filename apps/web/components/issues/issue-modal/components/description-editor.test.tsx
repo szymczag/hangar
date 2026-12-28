@@ -5,7 +5,7 @@
  * See the LICENSE file for details.
  */
 
-import { createRef } from "react";
+import { useRef } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useForm } from "react-hook-form";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -33,6 +33,8 @@ const onClose = vi.fn();
 
 function Dialog() {
   const { control } = useForm<TIssue>();
+  const editorRef = useRef<EditorRefApi | null>(null);
+  const submitBtnRef = useRef<HTMLButtonElement | null>(null);
   return (
     <IssueDescriptionEditor
       control={control}
@@ -40,8 +42,8 @@ function Dialog() {
       issueName=""
       issueId={undefined}
       descriptionHtmlData="<p></p>"
-      editorRef={createRef<EditorRefApi>() as React.MutableRefObject<EditorRefApi | null>}
-      submitBtnRef={createRef<HTMLButtonElement>() as React.MutableRefObject<HTMLButtonElement | null>}
+      editorRef={editorRef}
+      submitBtnRef={submitBtnRef}
       gptAssistantModal={false}
       workspaceSlug="acme"
       projectId="project"
