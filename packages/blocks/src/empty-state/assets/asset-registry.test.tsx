@@ -8,6 +8,7 @@ import React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { hasFailedInPlace } from "../../deferred-module";
 import { EmptyStateCompact } from "../compact-empty-state";
 import { EmptyStateDetailed } from "../detailed-empty-state";
 
@@ -87,6 +88,8 @@ describe("empty-state decorative illustration loading", () => {
           expect.any(Error)
         )
       );
+      // The page-wide recovery reloads the page for any failed import that is not marked as handled.
+      expect(hasFailedInPlace(diagnostic.mock.calls[0][1])).toBe(true);
       expect(screen.queryByRole("alert")).toBeNull();
       expect(screen.getByRole("heading", { name: "Document your project" })).toBeDefined();
       expect(screen.getByText("Capture notes and organize information.")).toBeDefined();

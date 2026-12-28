@@ -27,14 +27,6 @@ test("limits stale-asset recovery to one production reload window", () => {
   assert.match(helperSource, /sessionStorage\.setItem/);
   assert.match(helperSource, /window\.location\.reload\(\)/);
   assert.match(entrySource, /if \(import\.meta\.env\.PROD\)/);
-  assert.match(entrySource, /vite:preloadError/);
+  assert.match(entrySource, /addEventListener\("vite:preloadError", recoverFromPreloadError\)/);
   assert.match(rootSource, /isStaleAssetError\(error\)/);
-});
-
-test("leaves a deferred part of a page to show its own failure, without a reload", () => {
-  const listener = entrySource.slice(
-    entrySource.indexOf("vite:preloadError"),
-    entrySource.indexOf('addEventListener("error"')
-  );
-  assert.match(listener, /if \(isDeferredModuleLoading\(\)\) return;[\s\S]*recoverFromStaleAsset\(\)/);
 });

@@ -5,6 +5,7 @@
  */
 
 import React from "react";
+import { importInPlace } from "../../deferred-module";
 import type {
   CompactAssetType,
   DetailedAssetType,
@@ -24,6 +25,8 @@ type LazyIllustration = React.LazyExoticComponent<IllustrationComponent>;
  * empty-state component lands in, even though a given empty state renders exactly one. Lazily
  * importing each illustration keeps them in their own on-demand chunks so only the rendered asset
  * is fetched. The `loader` specifier MUST stay a string literal so the bundler can code-split it.
+ *
+ * A missing illustration is left out. `importInPlace` keeps the page from being reloaded for it.
  */
 const lazyIllustration = (
   loader: () => Promise<Record<string, IllustrationComponent>>,
@@ -32,7 +35,7 @@ const lazyIllustration = (
   React.lazy(async () => {
     let module: Record<string, IllustrationComponent>;
     try {
-      module = await loader();
+      module = await importInPlace(loader);
     } catch (error) {
       console.error(`[EmptyState] Illustration "${exportName}" failed to load its chunk.`, error);
       return { default: (() => null) as IllustrationComponent };
