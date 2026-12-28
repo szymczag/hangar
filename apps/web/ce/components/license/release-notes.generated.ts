@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.17-rc.2",
+  version: "0.9.17",
   highlights: [
     "Email is tried again when the mail server is unreachable.",
     "Workers log why a task failed or why they stopped.",

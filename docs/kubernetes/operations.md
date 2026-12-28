@@ -1286,7 +1286,7 @@ A rollback has the reverse of the
 [workers before the API](#workers-before-the-api) problem: messages the newer
 API queued for a task the older workers do not register are still in the
 broker, and an older worker discards each one. A worker of `0.8.0` or earlier also
-logs it whole. One of `0.9.0` to `0.9.16` leaves no line about it. From `0.9.17-rc.1`, it logs
+logs it whole. One of `0.9.0` to `0.9.16` leaves no line about it. From `0.9.17`, it logs
 only the task's name and id, as `Received unregistered task of type`. The release
 notes say which releases add a task; `0.9.0`, the release that introduces
 `send_password_reset_email`, is one, as are its candidates `0.9.0-rc.1` and
