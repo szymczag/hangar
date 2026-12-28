@@ -141,7 +141,8 @@ Read these notes before you upgrade from `0.9.16`:
    describes. An upgrade from `0.9.15` or older still loses waiting tasks.
 
 2. **Expect lines in the worker log that were not there before.** They do not mean that
-   something new is broken: such errors happened before without a line.
+   something new is broken: such errors happened before without a line, or without the
+   name of the task.
    - If you have alerts on the word `ERROR` or on the number of lines, check them after
      the upgrade.
    - A task that succeeds adds no line: 50 of them wrote 100 lines before and after. Each
@@ -177,10 +178,10 @@ Read these notes before you upgrade from `0.9.16`:
    - **Even a short silence of the mail server can delay a sign-in code by almost nine
      minutes.** In a test the server took connections but did not answer for 105 seconds.
      Codes requested at the start of that time arrived after 520 seconds, with their last
-     attempt, because the attempts before it were skipped. A code is valid for only 600
-     seconds. The way out: **request a new code** when the server answers again. It arrived
-     within seconds, and the old one was then not sent. Password resets, codes for a changed
-     address and activation notices have the same schedule.
+     attempt: the first two met the silent server, and the three after them were skipped. A
+     code is valid for only 600 seconds. The way out: **request a new code** when the server
+     answers again. It arrived within seconds, and the old one was then not sent. Password
+     resets, codes for a changed address and activation notices have the same schedule.
    - **A mail server that takes the connection and never answers** is worse than one that
      refuses: each attempt keeps a process of `worker` busy until the time-out, 30 seconds
      by default. After a time-out, Hangar now leaves that server alone for three minutes
@@ -384,8 +385,9 @@ They are measurements, not a promise: yours depend on your data and hardware.
 
 **Not tested yet:** the changes since `0.9.17-rc.1` on a complete installation; the long
 schedule to its 19th attempt in real time; more than 300 waiting emails; a mail server that
-needs a login or TLS, and a wrong password for it; the real SES API; Docker,
-Swarm and a running all-in-one image; and on Kubernetes, the upgrade from `0.9.16` and the
+needs a login or TLS, and a wrong password for it; an email whose connection breaks after
+it was handed over, and a mail server that answers only some connections, on a complete
+installation; the real SES API; Docker, Swarm and a running all-in-one image; and on Kubernetes, the upgrade from `0.9.16` and the
 rollback to it.
 
 Known problems, not new in this release:
@@ -409,8 +411,9 @@ Known problems, not new in this release:
   is reloaded. Reload the tab before you change a password after an upgrade
   ([#804](https://github.com/szymczag/hangar/issues/804)).
 - If the file of a page stays missing, for example because a cache or proxy keeps serving an
-  old `index.html` after an upgrade, the browser reloads that page again and again. Clear
-  that cache ([#805](https://github.com/szymczag/hangar/issues/805)).
+  old `index.html`, or because the file is missing on the server, the browser reloads that
+  page again and again. Clear that cache or restore the file
+  ([#805](https://github.com/szymczag/hangar/issues/805)).
 - Stickies cannot be reordered by dragging
   ([#798](https://github.com/szymczag/hangar/issues/798)).
 - "Mark all as read" can also mark notifications that the active filter or tab
