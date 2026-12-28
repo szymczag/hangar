@@ -20,7 +20,11 @@ export function DeferredModuleError() {
         size="sm"
         stretch="auto"
         label={t("refresh")}
-        onClick={() => window.location.reload()}
+        onClick={(event) => {
+          // The missing part can sit inside a link, as the active cycle's chart does.
+          event.preventDefault();
+          window.location.reload();
+        }}
       />
     </div>
   );

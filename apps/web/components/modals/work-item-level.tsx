@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { useEffect } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 // plane imports
@@ -11,6 +12,7 @@ import type { TIssue } from "@plane/types";
 import { EIssuesStoreType } from "@plane/types";
 // components
 import { BulkDeleteIssuesModal } from "@/components/core/modals/bulk-delete-issues-modal";
+import { loadEditorAhead } from "@/components/editor/rich-text/deferred";
 import { DeleteIssueModal } from "@/components/issues/delete-issue-modal";
 import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
 // hooks
@@ -19,6 +21,8 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useUser } from "@/hooks/store/user";
 import { useAppRouter } from "@/hooks/use-app-router";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
+
+const EDITOR_PRELOAD_DELAY_MS = 5000;
 
 export type TWorkItemLevelModalsProps = {
   workItemIdentifier: string | undefined;
@@ -51,6 +55,13 @@ export const WorkItemLevelModals = observer(function WorkItemLevelModals(props: 
   } = useCommandPalette();
   // derived values
   const { fetchSubIssues: fetchSubWorkItems } = useIssueDetail();
+
+  // The create dialog's editor loads once the page has settled, so that the first opening does not wait for it.
+  // A timer and not `requestIdleCallback`, which fires while the page still waits for its own requests.
+  useEffect(() => {
+    const timer = setTimeout(loadEditorAhead, EDITOR_PRELOAD_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   // oxlint-disable-next-line no-shadow
   const handleDeleteIssue = async (workspaceSlug: string, projectId: string, issueId: string) => {
