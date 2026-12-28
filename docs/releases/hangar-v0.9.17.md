@@ -100,7 +100,8 @@ a page, compressed with gzip:
   at once.
 - Hangar loads the editor by itself five seconds after the page. From then on the dialog
   opens as fast as before. The first work item opened beside the list still needs a small
-  download, in this test 0.8 instead of 0.4 seconds; the next ones open as before.
+  download, in this test 0.8 instead of 0.4 seconds; the next ones open as before
+  ([#809](https://github.com/szymczag/hangar/issues/809)).
 - On a published board, the editor is not loaded ahead. The first work item that a visitor
   opens shows its content after about 0.9 seconds instead of 0.2, the next ones as fast as
   before.
@@ -125,12 +126,18 @@ Read these notes before you upgrade from `0.9.16`:
    `0.9.16` keeps them in the volume of the bundled RabbitMQ when `setup.sh` removes the
    containers, and they run after the start. So you need not wait until the queues are
    empty. A task that is already running is cut off after about ten seconds: let running
-   exports finish and choose a quiet time. In tests, edits, emails, an
+   exports finish and choose a quiet time. In tests, edits, invitations, password resets, an
    export, a project copy, an import and a webhook request that waited were all done after
    the upgrade, once each. Swarm was not tested for this; take the care
    that [the
    guide](../../deployments/cli/community/README.md#let-the-background-tasks-finish-first)
    describes. An upgrade from `0.9.15` or older still loses waiting tasks.
+   - **Codes are the exception.** Sign-in codes and codes for a changed address that were
+     requested before the upgrade, or before any other restart of the API, stop working,
+     also those already delivered, because the API empties the cache when it starts
+     ([#723](https://github.com/szymczag/hangar/issues/723)). Request a new code. If
+     the email with such a code was still waiting, it is normally not sent, and the worker
+     log says `it is no longer valid`. `0.9.16` empties the cache in the same way.
 
 2. **Expect lines in the worker log that were not there before.** They do not mean that
    something new is broken: such errors happened before without a line, or without the
@@ -167,7 +174,7 @@ Read these notes before you upgrade from `0.9.16`:
 3. **Email that waits for its next attempt is a waiting task.** It is a message in
    RabbitMQ that `worker` already holds, so it counts under `messages_unacknowledged` for
    `celery`. It takes no worker process, does not hold up other tasks and survives a
-   restart.
+   restart. The codes themselves do not survive a restart of the API, see note 1.
    - Each waiting email takes a little memory. With 300 waiting invitations, `worker` used
      684 MB instead of 511 MB just before, and RabbitMQ 105 MB instead of 97 MB. Larger
      numbers were not tried.
@@ -317,7 +324,10 @@ unless they say otherwise.
 - **Waiting tasks.** Tasks of every kind waited during three upgrades from `0.9.16`, one
   with `EMAIL_DELIVERY_V2_ENABLED` off and two with it on, and during the rollback from
   `0.9.17-rc.2`. All were done once each, among them a Todoist import and an encrypted email
-  in the upgrades with the setting on.
+  in the upgrades with the setting on. A waiting sign-in code was sent in these tests
+  because a worker reached the mail server before the API had emptied the cache. In the
+  upgrade from the first candidate to the second, the mail server was not reachable at
+  first, and the codes were not sent, as note 1 says.
 - **Loading the editor and the charts later**, on `0.9.17-rc.2`. While the editor's file was
   held back or missing, no typed text was lost, and a work item could be saved. When the
   file was missing, the message appeared without a reload, and in Chromium and Firefox
@@ -337,7 +347,8 @@ unless they say otherwise.
   was tried with every kind. After a final refusal, none was tried again.
   Withdrawn, accepted and expired invitations, a replaced code, a reset after a password
   change and notices that were no longer true were not sent. On `0.9.17-rc.2`, all nine kinds
-  arrived once after refused connections and after 85 seconds of silence.
+  arrived once after refused connections and after 85 seconds of silence, without a restart
+  of the API in between.
 - **Many waiting emails.** 300 invitations waited, and `worker` was restarted in the middle.
   240 more waited through a silent server, a stop of RabbitMQ and a rollback to `0.9.16`
   with `EMAIL_DELIVERY_V2_ENABLED` off. All of them arrived, none twice.
@@ -387,7 +398,7 @@ Known problem, new in this release:
 - In WebKit, and so possibly in Safari, Refresh may not bring back a part of the page that
   could not be loaded, even when its file is there again. If the message comes back after
   Refresh, open the page in a new tab. Other browsers in the test, Chromium and Firefox,
-  recovered with Refresh.
+  recovered with Refresh ([#808](https://github.com/szymczag/hangar/issues/808)).
 
 Known problems, not new in this release:
 
@@ -466,7 +477,7 @@ Known behaviour in this release:
   click then has to be repeated.
 - If the connection breaks while the editor or a chart is loading, that part stays away
   until the page is reloaded, also when the connection is back. The message in its place
-  says so.
+  says so. In WebKit, a reload may not be enough, see above.
 - The separate epics endpoint (`/epics/<id>/`) takes no lock, as before, so of
   two edits of one Epic at the same moment one can be lost.
 
@@ -518,7 +529,8 @@ guide](../../deployments/cli/community/README.md#let-the-background-tasks-finish
 shows `messages_unacknowledged` for `celery`; that number also counts other tasks that
 wait for a set time, such as the cleanup after an upload. If you cannot wait, send open
 workspace invitations again afterwards, and withdraw project invitations and invite the
-addresses again. People can request a new code or password reset themselves.
+addresses again. People can request a new code or password reset themselves. Codes
+requested before the rollback stop working in any case, as in an upgrade.
 
 - **Compose:** run `HANGAR_RELEASE=v0.9.16 ./setup.sh upgrade` and `./setup.sh start`.
 - **Swarm:** run `HANGAR_RELEASE=v0.9.16 ./swarm.sh upgrade`.

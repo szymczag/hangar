@@ -1516,8 +1516,11 @@ reports success when the server refuses the email for good. The workers log why 
 failed or why they stopped, and `worker` names a queue that RabbitMQ refuses; check alerts
 that count error lines. Pages load the editor and the charts only when they need them.
 Upgrade from 0.9.16 with `helm upgrade` and `--version 0.9.17` without stopping the workers
-and without changing the values. Ask people to send unfinished comments before the upgrade
-and to reload open tabs after it, because an open tab still runs the old code. Every image
+and without changing the values. Sign-in codes and codes for a changed address requested
+before the upgrade, or before any other restart of the API Pod, stop working, also those
+already delivered, because the API empties the cache when it starts
+([#723](https://github.com/szymczag/hangar/issues/723)); request a new code. Ask
+people to send unfinished comments before the upgrade and to reload open tabs after it, because an open tab still runs the old code. Every image
 digest changes because every release rebuilds all its images; of the application code,
 `api`, `web` and `space` change. The [release notes](../releases/hangar-v0.9.17.md) list
 every change. From a release older than 0.9.16, including 0.9.16-rc.1, read the 0.9.16

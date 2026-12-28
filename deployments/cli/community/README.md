@@ -587,8 +587,9 @@ Compose file of your own, add both or neither:
   the log of `worker` then says how many wait and that no worker reads their
   queue. If `external-worker` stops again after you start it, its own log has the
   reason, for example missing rights in RabbitMQ (`AccessRefused`). After six hours
-  RabbitMQ moves each waiting task to `worker`, which runs it. `./setup.sh stop`, `restart` and `upgrade` keep the waiting tasks, and
-  the six hours go on while Hangar is stopped.
+  RabbitMQ moves each waiting task to `worker`, which runs it. `./setup.sh stop`,
+  `restart` and `upgrade` keep the waiting tasks, and the six hours go on while Hangar
+  is stopped.
 
 Hangar 0.9.15 and older do not see these tasks, so [let the background tasks
 finish](#let-the-background-tasks-finish-first) before you go back. With a
@@ -711,6 +712,12 @@ In case you want to make changes to `plane.env` variables, we suggest you to sto
 still waiting in the bundled RabbitMQ stay in its volume and run after the next
 start. A task that is already running is cut off if it does not end within about ten
 seconds, so choose a quiet time and wait for running exports to finish.
+
+Sign-in codes and codes for a changed address that were requested before the API starts
+again stop working, also those already delivered, because the API empties the cache when
+it starts ([#723](https://github.com/szymczag/hangar/issues/723)). Request a new code.
+If the email with such a code was still waiting, it is normally not sent, and from 0.9.17
+the log of the worker says `it is no longer valid`.
 
 **Up to Hangar 0.9.15 the waiting tasks are lost**
 ([#778](https://github.com/szymczag/hangar/issues/778)): notifications, emails,
