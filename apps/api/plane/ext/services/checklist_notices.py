@@ -140,6 +140,14 @@ def send_checklist_notices(*, field, workshop_id, task_ids, actor_id):
                     },
                 )
             )
+    if field == DUE_DATES_CHANGED:
+        # An email still waiting would list the dates of the previous move beside these.
+        EmailNotificationLog.objects.filter(
+            receiver_id__in=[email.receiver_id for email in emails],
+            entity_identifier=workshop.id,
+            processed_at__isnull=True,
+            data__issue_activity__field=field,
+        ).update(processed_at=timezone.now())
     Notification.objects.bulk_create(notifications, batch_size=100)
     EmailNotificationLog.objects.bulk_create(emails, batch_size=100)
     return len(notifications)

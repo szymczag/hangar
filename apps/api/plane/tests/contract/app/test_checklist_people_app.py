@@ -393,6 +393,16 @@ class TestMoving:
         prepare = Issue.objects.get(parent=workshop, name="Prepare")
         assert IssueActivity.objects.filter(issue=prepare, field="target_date").count() == 2
 
+    def test_a_second_move_replaces_the_email_that_has_not_been_sent(self, committed, workshop, scheduled, create_user):
+        first, _ = scheduled
+
+        committed(_schedule, create_user, workshop, FIRST + timedelta(days=7), create_user)
+        committed(_schedule, create_user, workshop, FIRST + timedelta(days=8), create_user)
+
+        assert len(_received(first)) == 2
+        waiting = EmailNotificationLog.objects.get(receiver=first, processed_at__isnull=True)
+        assert waiting.data["issue_activity"]["new_value"] == "Prepare: 2027-01-13\nPublish: 2027-01-19"
+
     def test_unchanged_and_finished_tasks_and_the_mover_send_nothing(
         self, committed, workspace, workshop, project, scheduled, create_user
     ):
