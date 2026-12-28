@@ -334,6 +334,26 @@ class TestOIDCInitiate:
         assert query["client_id"] == [CLIENT_ID]
 
     @pytest.mark.django_db
+    def test_a_sign_in_does_not_prolong_the_cached_discovery(self, django_client, setup_instance, oidc_config):
+        """Otherwise an instance in steady use would never see that the provider moved an endpoint."""
+        cache.expire(f"ext:oidc:discovery:{ISSUER}", 30)
+
+        initiate(django_client)
+
+        assert 0 < cache.ttl(f"ext:oidc:discovery:{ISSUER}") <= 30
+
+    @pytest.mark.django_db
+    def test_a_fetched_discovery_is_cached(self, django_client, setup_instance, oidc_config):
+        cache.delete(f"ext:oidc:discovery:{ISSUER}")
+        with patch("plane.ext.auth.provider.oidc._request_oidc") as request:
+            request.return_value.json.return_value = DISCOVERY
+            initiate(django_client)
+            initiate(django_client)
+
+        assert request.call_count == 1
+        assert 0 < cache.ttl(f"ext:oidc:discovery:{ISSUER}") <= 15 * 60
+
+    @pytest.mark.django_db
     def test_app_and_space_flows_keep_separate_state(self, django_client, setup_instance, oidc_config):
         app_state, _, _ = initiate(django_client)
         space_response = django_client.get(reverse("oidc-space-initiate"))

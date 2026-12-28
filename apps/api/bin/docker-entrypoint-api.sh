@@ -21,8 +21,9 @@ python manage.py create_bucket
 # Create the dedicated private import-source bucket
 python manage.py create_import_bucket
 
-# Clear Cache before starting to remove stale values
-python manage.py clear_cache
+# Remove cached responses, which the steps above can make stale. Everything else
+# in Valkey stays: sign-in codes, limits, running logins (FORK.md row 330).
+python manage.py clear_cache --responses
 
 # Collect static files
 python manage.py collectstatic --noinput
