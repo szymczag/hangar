@@ -84,4 +84,5 @@ def test_the_copies_keep_their_images_when_the_original_is_deleted(
         assert str(asset.id) in issue.description_html
         assert can_read_file_asset(user_id=create_user.id, asset=asset)
         assert client.get_object(Bucket=bucket, Key=asset.asset.name)["Body"].read() == PNG
-    assert not FileAsset.objects.filter(issue__isnull=False).exclude(issue__in=[copy, *copy.parent_issue.all()]).exists()
+    copies = [copy, *copy.parent_issue.all()]
+    assert not FileAsset.objects.filter(issue__isnull=False).exclude(issue__in=copies).exists()
