@@ -25,6 +25,7 @@ from ..exceptions import (
     MailConfigurationError,
     MailPermanentError,
     MailRetryableError,
+    MailServerSilentError,
 )
 from .base import TransportReceipt, without_provider_answer
 
@@ -107,7 +108,9 @@ class SESAPITransport:
             response = _client().send_email(**request)
         except (ReadTimeoutError, ConnectionClosedError) as exc:
             raise MailAcceptanceUnknownError("SES API response was lost after request submission") from exc
-        except (ConnectTimeoutError, EndpointConnectionError) as exc:
+        except ConnectTimeoutError as exc:
+            raise MailServerSilentError("SES API endpoint did not answer before submission") from exc
+        except EndpointConnectionError as exc:
             raise MailRetryableError("SES API endpoint was unavailable before submission") from exc
         except ClientError as exc:
             error = exc.response.get("Error", {})

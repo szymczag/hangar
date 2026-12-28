@@ -21,6 +21,10 @@ class MailRetryableError(MailerError):
     """The message can be retried safely after backoff."""
 
 
+class MailServerSilentError(MailRetryableError):
+    """The server, or its name server, did not answer in time: the attempt held its worker process until then."""
+
+
 class MailPermanentError(MailerError):
     """The message cannot succeed until input or configuration changes."""
 

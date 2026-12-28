@@ -13,8 +13,9 @@ from rest_framework.test import APIClient
 
 from plane.authentication.provider.credentials.magic_code import MagicCodeProvider
 from plane.authentication.rate_limit import AuthenticationThrottle
-from plane.bgtasks.user_email_update_task import send_email_update_magic_code
+from plane.bgtasks.user_email_update_task import email_change_account_key, send_email_update_magic_code
 from plane.db.models import User
+from plane.mailer.retry import LONG_RETRY_DELAYS
 
 NEW_EMAIL = "changed@plane.so"
 CODES_PER_TARGET = 5
@@ -99,6 +100,24 @@ class TestUserEmailChangeVerification:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         create_user.refresh_from_db()
         assert create_user.email != NEW_EMAIL
+
+    @pytest.mark.django_db
+    def test_the_notices_can_tell_which_account_changed(self, session_client, create_user, mock_email_tasks):
+        code = _generate_code(session_client, mock_email_tasks)
+        old_email = create_user.email
+
+        with patch("plane.app.views.user.base.send_email_update_confirmation.delay") as notify:
+            response = session_client.patch(
+                reverse("user-email-update"), {"email": NEW_EMAIL, "code": code}, format="json"
+            )
+
+        assert response.status_code == status.HTTP_200_OK
+        (new, event_id), (old, same_event_id) = (call.args for call in notify.call_args_list)
+        assert (new, old, event_id) == (NEW_EMAIL, old_email, same_event_id)
+        key = email_change_account_key(event_id)
+        assert cache.get(key) == str(create_user.id)
+        # Longer than the notices are tried.
+        assert cache.ttl(key) > sum(LONG_RETRY_DELAYS)
 
     @pytest.mark.django_db
     def test_correct_code_accepted_on_last_attempt(self, session_client, create_user, mock_email_tasks):
