@@ -5,7 +5,7 @@
  */
 
 import type { Locator, Page } from "@playwright/test";
-import { capture } from "../src/capture.js";
+import { capture, settled } from "../src/capture.js";
 import { expect, fixtures, test } from "../src/fixtures.js";
 
 /**
@@ -99,6 +99,7 @@ test("the page export dialog", async ({ asUser }) => {
   await page.locator("div").filter({ hasText: seed.pages.names[0] }).filter({ has: menu }).last().locator(menu).click();
   await page.getByRole("menuitem", { name: "Export" }).click();
   const dialog = dialogPanel(page);
+  await settled(dialog);
   const exportButton = dialog.getByRole("button", { name: "Export", exact: true });
   await expect(exportButton).toBeVisible();
 
@@ -177,6 +178,7 @@ test("the callout logo picker", async ({ asUser }) => {
   await expect(logo).toBeEnabled();
   await logo.click();
   const picker = page.getByRole("dialog").last();
+  await settled(picker);
   // An emoji cell is a gridcell named by its emojibase label.
   const emoji = picker.getByLabel("Grinning face", { exact: true }).first();
   await expect(emoji).toBeVisible();

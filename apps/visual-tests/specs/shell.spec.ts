@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { capture } from "../src/capture.js";
+import { capture, settled } from "../src/capture.js";
 import { expect, fixtures, test } from "../src/fixtures.js";
 
 /**
@@ -56,6 +56,7 @@ test("the keyboard shortcuts sheet", async ({ asUser }) => {
   // The power-k shortcut for the sheet; Ctrl on the Linux runner.
   await page.keyboard.press("Control+/");
   const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await settled(sheet);
   // The search field is the last thing the sheet mounts above its list.
   const search = sheet.getByPlaceholder("Search for shortcuts");
 

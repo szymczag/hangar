@@ -132,7 +132,7 @@ test("the work item filters menu", async ({ asUser }) => {
   const priority = page.getByRole("option", { name: /Priority/ }).first();
   // The Propel filter list is modal: it hides the page behind it from the
   // accessibility tree, so the story waits on the list alone.
-  await expect(priority).toBeVisible();
+  await settled(page.getByRole("dialog", { name: "Filters" }));
 
   await capture(page, "work-item-filters-menu", { ready: priority });
 });

@@ -5,7 +5,7 @@
  */
 
 import type { Page } from "@playwright/test";
-import { capture } from "../src/capture.js";
+import { capture, settled } from "../src/capture.js";
 import { expect, fixtures, test } from "../src/fixtures.js";
 
 /** Attach a Workshop in the open "Schedule workshop" dialog through its picker. */
@@ -489,6 +489,7 @@ test("the planner's schedule dialog", async ({ asUser }) => {
     .click();
 
   const dialog = page.getByRole("dialog", { name: "Schedule workshop" });
+  await settled(dialog);
   const confirm = dialog.getByRole("button", { name: "Confirm session" });
   await expect(confirm).toBeVisible();
   await expect(confirm).toBeDisabled();
