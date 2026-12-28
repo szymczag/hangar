@@ -22,6 +22,7 @@
     "./comment-box": "./dist/comment-box/index.js",
     "./common": "./dist/common/index.js",
     "./context-menu": "./dist/context-menu/index.js",
+    "./deferred-module": "./dist/deferred-module/index.js",
     "./dialog": "./dist/dialog/index.js",
     "./emoji-icon-picker": "./dist/emoji-icon-picker/index.js",
     "./emoji-icon-picker/data": "./dist/emoji-icon-picker/data.js",

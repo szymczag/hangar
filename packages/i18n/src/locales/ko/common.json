@@ -366,6 +366,7 @@
   "leave": "떠나기",
   "refresh": "새로 고침",
   "refreshing": "새로 고침 중",
+  "page_part_not_loaded": "페이지의 이 부분을 불러올 수 없습니다. 저장하지 않은 텍스트를 저장하거나 복사한 후 페이지를 새로 고치십시오.",
   "refresh_status": "상태 새로 고침",
   "prev": "이전",
   "next": "다음",

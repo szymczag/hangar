@@ -366,6 +366,7 @@
   "leave": "離開",
   "refresh": "重新整理",
   "refreshing": "重新整理中",
+  "page_part_not_loaded": "無法載入頁面的這一部分。請先儲存或複製未儲存的文字，然後重新整理頁面。",
   "refresh_status": "重新整理狀態",
   "prev": "上一頁",
   "next": "下一頁",
