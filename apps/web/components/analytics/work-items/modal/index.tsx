@@ -11,7 +11,7 @@ import { ModalPortal } from "@plane/blocks/portal";
 import type { ICycle, IModule, IProject } from "@plane/types";
 import { useAnalytics } from "@/hooks/store/use-analytics";
 // plane web components
-import { WorkItemsModalMainContent } from "./content";
+import { DeferredWorkItemsModalMainContent } from "./deferred-content";
 import { WorkItemsModalHeader } from "./header";
 
 type Props = {
@@ -60,7 +60,7 @@ export const WorkItemsModal = observer(function WorkItemsModal(props: Props) {
           cycle={cycleDetails}
           module={moduleDetails}
         />
-        <WorkItemsModalMainContent
+        <DeferredWorkItemsModalMainContent
           fullScreen={fullScreen}
           projectDetails={projectDetails}
           cycleDetails={cycleDetails}

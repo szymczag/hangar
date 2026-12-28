@@ -13,13 +13,14 @@ import { Input, InputGroup } from "@makeplane/propel/components/input";
 import { Popover, PopoverBody, PopoverContent, PopoverTrigger } from "@makeplane/propel/components/popover";
 import type { EditorRefApi } from "@plane/editor";
 import { Button } from "@makeplane/propel/components/button";
+import { useDeferredModule } from "@plane/blocks/deferred-module";
 import { setToast } from "@plane/blocks/toast";
 import { toSideAndAlign } from "@plane/blocks/common";
 import type { TPopoverMenuPlacement } from "@plane/blocks/common";
 import { cn } from "@plane/utils";
 
 // components
-import { RichTextEditor } from "@/components/editor/rich-text";
+import { deferredRichTextEditor } from "@/components/editor/rich-text/deferred";
 // services
 import { AIService } from "@/services/ai.service";
 const aiService = new AIService();
@@ -57,6 +58,8 @@ export function GptAssistantPopover(props: Props) {
     workspaceSlug,
     projectId,
   } = props;
+  // the editor's code, already there: the button sits in an editor's toolbar
+  const { module: editor } = useDeferredModule(deferredRichTextEditor);
   // states
   const [response, setResponse] = useState("");
   const [invalidResponse, setInvalidResponse] = useState(false);
@@ -215,10 +218,10 @@ export function GptAssistantPopover(props: Props) {
           <div className={cn("flex min-h-0 w-200 max-w-full flex-1 flex-col space-y-4", className)}>
             <PopoverBody tabIndex={0}>
               <div className="vertical-scroll-enable max-h-72 space-y-4 overflow-y-auto">
-                {prompt && (
+                {prompt && editor && (
                   <div className="text-body-xs-regular">
                     Content:
-                    <RichTextEditor
+                    <editor.RichTextEditor
                       editable={false}
                       id="ai-assistant-content"
                       initialValue={prompt}
@@ -230,10 +233,10 @@ export function GptAssistantPopover(props: Props) {
                     />
                   </div>
                 )}
-                {response !== "" && (
+                {response !== "" && editor && (
                   <div className="page-block-section max-h-[8rem] text-body-xs-regular">
                     Response:
-                    <RichTextEditor
+                    <editor.RichTextEditor
                       editable={false}
                       id="ai-assistant-response"
                       initialValue={`<p>${response}</p>`}

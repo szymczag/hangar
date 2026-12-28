@@ -48,12 +48,16 @@ export function deferModule<TModule>(importModule: () => Promise<TModule>): TDef
   };
 }
 
-/** Loads the deferred module when the component mounts. `module` is undefined until it is there. */
-export function useDeferredModule<TModule>(deferred: TDeferredModule<TModule>) {
-  const [module, setModule] = useState(() => deferred.current());
+/**
+ * Loads the deferred module when the component mounts. `module` is undefined until it is there.
+ * Without a deferred module nothing is loaded, for a component that may not need it.
+ */
+export function useDeferredModule<TModule>(deferred: TDeferredModule<TModule> | undefined) {
+  const [module, setModule] = useState(() => deferred?.current());
   const [hasFailed, setHasFailed] = useState(false);
 
   useEffect(() => {
+    if (!deferred) return;
     let isMounted = true;
     deferred.load().then(
       (loaded) => isMounted && setModule(() => loaded),

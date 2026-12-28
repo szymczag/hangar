@@ -16,12 +16,32 @@ import { builtApp } from "../../../scripts/initial-load.mjs";
 
 const web = builtApp("web");
 
-test("the web app still ships the Markdown parser", () => {
-  assert.ok(web.ships("markdownParser"));
+const WORKSPACE = "(all)/[workspaceSlug]";
+const PROJECT = `${WORKSPACE}/(projects)/projects/(detail)/[projectId]`;
+
+test("the web app still ships the editor, the Markdown parser and the charts", () => {
+  for (const library of ["editor", "markdownParser", "charts"]) assert.ok(web.ships(library), library);
 });
 
-for (const route of ["(home)/page", "(all)/accounts/forgot-password/page", "(all)/accounts/reset-password/page"]) {
-  test(`${route} does not load the Markdown parser first`, () => {
-    assert.deepEqual(web.librariesInInitialLoad(route, ["editor", "markdownParser"]), []);
+for (const route of [
+  "(home)/page",
+  "(all)/accounts/forgot-password/page",
+  "(all)/accounts/reset-password/page",
+  `${WORKSPACE}/(settings)/settings/(workspace)/members/page`,
+  `${WORKSPACE}/(settings)/settings/projects/[projectId]/members/page`,
+  `${WORKSPACE}/(projects)/page`,
+  `${WORKSPACE}/(projects)/capacity/page`,
+  `${WORKSPACE}/(projects)/capacity/planner/page`,
+  `${WORKSPACE}/(projects)/projects/(list)/page`,
+  `${WORKSPACE}/(projects)/stickies/page`,
+  `${PROJECT}/issues/(list)/page`,
+  `${PROJECT}/cycles/(list)/page`,
+  `${PROJECT}/cycles/(detail)/[cycleId]/page`,
+  `${PROJECT}/modules/(list)/page`,
+  `${PROJECT}/modules/(detail)/[moduleId]/page`,
+  `${PROJECT}/views/(detail)/[viewId]/page`,
+]) {
+  test(`${route} does not load the editor, the Markdown parser or the charts first`, () => {
+    assert.deepEqual(web.librariesInInitialLoad(route, ["editor", "markdownParser", "charts"]), []);
   });
 }

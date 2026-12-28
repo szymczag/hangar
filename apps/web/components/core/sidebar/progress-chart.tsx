@@ -6,9 +6,14 @@
 
 import React from "react";
 // plane imports
-import { AreaChart } from "@plane/blocks/charts/area-chart";
+import { DeferredModuleError, deferModule, useDeferredModule } from "@plane/blocks/deferred-module";
+import { Loader } from "@plane/blocks/skeleton";
+import { useTranslation } from "@plane/i18n";
 import type { TChartData, TModuleCompletionChartDistribution } from "@plane/types";
 import { renderFormattedDateWithoutYear } from "@plane/utils";
+
+// The chart library loads with the first chart on screen, not with every cycle and module page (FORK.md row 328).
+const deferredAreaChart = deferModule(() => import("@plane/blocks/charts/area-chart"));
 
 type Props = {
   distribution: TModuleCompletionChartDistribution;
@@ -18,15 +23,28 @@ type Props = {
 };
 
 function ProgressChart({ distribution, totalIssues, className = "", plotTitle = "work items" }: Props) {
+  const { t } = useTranslation();
+  const { module: chart, hasFailed } = useDeferredModule(deferredAreaChart);
+
   const chartData: TChartData<string, string>[] = Object.keys(distribution ?? []).map((key, index) => ({
     name: renderFormattedDateWithoutYear(key),
     current: distribution[key] ?? 0,
     ideal: totalIssues * (1 - index / (Object.keys(distribution ?? []).length - 1)),
   }));
 
+  if (!chart)
+    return hasFailed ? (
+      <DeferredModuleError />
+    ) : (
+      <Loader className="h-[370px] w-full">
+        <span className="sr-only">{t("loading")}</span>
+        <Loader.Item width="100%" height="100%" />
+      </Loader>
+    );
+
   return (
     <div className={`flex w-full items-center justify-center ${className}`}>
-      <AreaChart
+      <chart.AreaChart
         data={chartData}
         areas={[
           {

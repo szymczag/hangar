@@ -13,6 +13,7 @@ import { AiStar1Outline } from "@makeplane/propel/icons";
 import { ETabIndices } from "@plane/constants";
 import type { EditorRefApi } from "@plane/editor";
 import { useTranslation } from "@plane/i18n";
+import { DeferredModuleError, useDeferredModule } from "@plane/blocks/deferred-module";
 import { setToast } from "@plane/blocks/toast";
 import type { TIssue } from "@plane/types";
 import { EFileAssetType } from "@plane/types";
@@ -22,7 +23,7 @@ import { getDescriptionPlaceholderI18n, getTabIndex } from "@plane/utils";
 import { descriptionAssetEntity } from "@/helpers/pending-editor-asset";
 // components
 import { GptAssistantPopover } from "@/components/core/modals/gpt-assistant-popover";
-import { RichTextEditor } from "@/components/editor/rich-text";
+import { deferredRichTextEditor } from "@/components/editor/rich-text/deferred";
 // helpers
 // hooks
 import { useEditorAsset } from "@/hooks/store/use-editor-asset";
@@ -77,6 +78,8 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
   } = props;
   // i18n
   const { t } = useTranslation();
+  // the editor's code
+  const { module: editor, hasFailed } = useDeferredModule(deferredRichTextEditor);
   // states
   const [iAmFeelingLucky, setIAmFeelingLucky] = useState(false);
   // store hooks
@@ -95,7 +98,8 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
   }, [descriptionHtmlData]);
 
   const handleKeyDown = (event: KeyboardEvent) => {
-    if (editorRef.current?.isEditorReadyToDiscard()) {
+    // Without an editor (its code is still loading) there is no unfinished work to lose.
+    if (editorRef.current?.isEditorReadyToDiscard() ?? true) {
       onClose();
     } else {
       setToast({
@@ -158,8 +162,11 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
 
   return (
     <div className="relative rounded-lg border border-subtle-1 bg-layer-2 transition-[background-color,border-color,box-shadow] focus-within:border-accent-strong focus-within:bg-layer-2 focus-within:ring-2 focus-within:ring-accent-strong/20 hover:border-strong hover:bg-layer-2-hover focus-within:hover:border-accent-strong focus-within:hover:bg-layer-2">
-      {descriptionHtmlData === undefined || !projectId ? (
-        <Loader className="max-h-64 min-h-[120px] space-y-2 overflow-hidden rounded-md border border-subtle p-3 py-2 pt-3">
+      {hasFailed ? (
+        <DeferredModuleError />
+      ) : descriptionHtmlData === undefined || !projectId || !editor ? (
+        <Loader className="h-36 space-y-2 overflow-hidden rounded-md border border-subtle p-3 py-2 pt-3">
+          <span className="sr-only">{t("loading")}</span>
           <Loader.Item width="100%" height="26px" />
           <div className="flex items-center gap-2">
             <Loader.Item width="26px" height="26px" />
@@ -184,7 +191,7 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
             name="description_html"
             control={control}
             render={({ field: { value, onChange } }) => (
-              <RichTextEditor
+              <editor.RichTextEditor
                 editable
                 id="issue-modal-editor"
                 initialValue={value ?? ""}

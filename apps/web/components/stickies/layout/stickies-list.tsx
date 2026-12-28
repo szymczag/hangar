@@ -17,9 +17,11 @@ import Masonry from "react-masonry-component";
 // plane imports
 import { EUserPermissionsLevel } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
+import { useDeferredModule } from "@plane/blocks/deferred-module";
 import { EmptyStateDetailed } from "@plane/blocks/empty-state";
 import { EUserWorkspaceRoles } from "@plane/types";
 // components
+import { deferredStickyEditor } from "@/components/editor/sticky-editor/deferred";
 import { StickiesEmptyState } from "@/components/home/widgets/empty-states/stickies";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
@@ -58,6 +60,10 @@ export const StickiesList = observer(function StickiesList(props: TProps) {
   const hasGuestLevelPermissions = allowPermissions(
     [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER, EUserWorkspaceRoles.GUEST],
     EUserPermissionsLevel.WORKSPACE
+  );
+  // The notes are stacked by height, which is known once their editor is there.
+  const { module: editor, hasFailed } = useDeferredModule(
+    workspaceStickyIds.length > 0 ? deferredStickyEditor : undefined
   );
   const masonryRef = useRef<any>(null);
 
@@ -136,6 +142,8 @@ export const StickiesList = observer(function StickiesList(props: TProps) {
       </div>
     );
   }
+
+  if (workspaceStickyIds.length > 0 && !editor && !hasFailed) return <StickiesLoader />;
 
   return (
     <div className="transition-opacity duration-300 ease-in-out">
