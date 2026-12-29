@@ -292,6 +292,17 @@ class TestFilteredAndGrouped:
         }
         assert body["total_count"] == len(names)
 
+    def test_two_none_filters(self, board):
+        board.open("project")
+        names = {
+            name
+            for name in board.items
+            if board.groups["label"][name] == {"None"} and board.groups["module"][name] == {"None"}
+        }
+
+        assert names
+        assert {row["name"] for row in board.get(labels="None", module="None")["results"]} == names
+
     @pytest.mark.parametrize("surface", PRIVATE_SURFACES)
     def test_ordered_by_a_relation(self, board, surface):
         body = board.open(surface).get(group_by=FIELDS["label"], order_by="labels__name")

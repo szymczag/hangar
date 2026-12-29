@@ -179,9 +179,10 @@ def filter_without(issue_filter, prefix, relation):
     current = Issue._meta.get_field(relation).related_model.all_objects.filter(
         issue_id=OuterRef("pk"), deleted_at__isnull=True
     )
-    # Two "None" filters share the key: a work item must meet both
-    key = f"{prefix}pk__in"
-    issue_filter[key] = issue_filter.get(key, Issue.all_objects.all()).filter(~Exists(current)).values("pk")
+    # The other "None" filters and filter_epic use this key too: a work item must meet all of them.
+    # Not pk__in: analytics add the guest visibility rule under that key.
+    key = f"{prefix}id__in"
+    issue_filter[key] = issue_filter.get(key, Issue.all_objects.all()).filter(~Exists(current)).values("id")
 
 
 def filter_labels(params, issue_filter, method, prefix=""):
@@ -407,7 +408,10 @@ def filter_epic(params, issue_filter, method, prefix=""):
         condition |= Q(epic_id__isnull=True)
     if epics:
         condition |= Q(epic_id__in=epics)
-    issue_filter[f"{prefix}id__in"] = Issue.all_objects.annotate(epic_id=EpicAncestor()).filter(condition).values("id")
+    # filter_without may have selected ids already
+    key = f"{prefix}id__in"
+    selected = issue_filter.get(key, Issue.all_objects.all())
+    issue_filter[key] = selected.annotate(epic_id=EpicAncestor()).filter(condition).values("id")
     return issue_filter
 
 
