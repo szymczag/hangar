@@ -5,6 +5,7 @@
  */
 
 import type { TIssue, TIssuePropertyValues } from "@plane/types";
+import type { TChecklistReport } from "./workshop-checklist";
 
 /**
  * A work item create body that carries its custom property values inline.
@@ -15,10 +16,12 @@ import type { TIssue, TIssuePropertyValues } from "@plane/types";
 export type TWorkItemCreatePayload = Partial<TIssue> & {
   property_values?: TIssuePropertyValues;
   copy_sub_items_from?: string;
+  /** The checklist a new Workshop starts with; null for none, absent for the default one. */
+  checklist_template_id?: string | null;
 };
 
-/** The create response; the count comes only with `copy_sub_items_from`. */
-export type TWorkItemCreateResponse = TIssue & { skipped_assignees?: number };
+/** The create response; the count comes only with `copy_sub_items_from`, the checklist only for a Workshop. */
+export type TWorkItemCreateResponse = TIssue & { skipped_assignees?: number; checklist?: TChecklistReport };
 
 /**
  * The bundle for a work item of one type: every active property of that type

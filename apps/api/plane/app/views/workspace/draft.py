@@ -23,6 +23,7 @@ from rest_framework.response import Response
 
 # Module imports
 from plane.app.permissions import allow_permission, ROLE
+from plane.ext.services.workshop_checklist import checklist_report
 from plane.utils.file_asset_permissions import bind_embedded_pending_assets
 from plane.app.serializers import (
     IssueCreateSerializer,
@@ -296,6 +297,7 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
                 # written with the work item. can_write_project above is the
                 # property-values endpoint's ADMIN/MEMBER rule.
                 "property_values_actor": request.user,
+                "accepts_checklist_choice": True,
             },
         )
 
@@ -307,7 +309,12 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
         # of the draft commit together, so a failure at any step leaves the
         # draft and no work item. Background tasks are queued only once it has
         # committed, so they never see a work item that was rolled back.
-        requested_data = json.dumps(self.request.data, cls=DjangoJSONEncoder)
+        requested_data = json.dumps(
+            {**request.data, "assignee_ids": serializer.assigned_trainer_ids}
+            if serializer.assigned_trainer_ids
+            else request.data,
+            cls=DjangoJSONEncoder,
+        )
         cycle_id = request.data.get("cycle_id", None)
         module_ids = request.data.get("module_ids", [])
         origin = base_host(request=request, is_app=True)
@@ -334,7 +341,10 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
                 status=status.HTTP_409_CONFLICT,
             )
 
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        data = serializer.data
+        if serializer.applied_checklist is not None:
+            data["checklist"] = checklist_report(serializer.applied_checklist)
+        return Response(data, status=status.HTTP_201_CREATED)
 
     def _move_draft_to_issue(
         self, request, draft_issue, serializer, requested_data, cycle_id, module_ids, origin, actor_id

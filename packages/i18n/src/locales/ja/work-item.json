@@ -448,6 +448,26 @@
       "due_dates_changed": "チェックリストの{count, plural, one { # 件のタスク} other { # 件のタスク}}の期限日を変更しました"
     }
   },
+  "workshop_checklist": {
+    "summary": "{count, plural, =1 {{when}のタスク # 件} one {タスク # 件、最初は{when}} other {タスク # 件、最初は{when}}}",
+    "when_before": "{count, plural, one {ワークショップの # 日前} other {ワークショップの # 日前}}",
+    "when_on_the_day": "ワークショップ当日",
+    "when_after": "{count, plural, one {ワークショップの # 日後} other {ワークショップの # 日後}}",
+    "empty": "このチェックリストにはタスクがありません。",
+    "show_tasks": "タスクを表示",
+    "hide_tasks": "タスクを非表示",
+    "role": "ロール: {name}",
+    "due_today": "本来の日を過ぎているため、期日は今日",
+    "replaced_by_copy": "コピーされるサブ作業項目がチェックリストの代わりになります。",
+    "created": "{count, plural, one {チェックリストのタスク # 件を含む作業項目を作成しました。} other {チェックリストのタスク # 件を含む作業項目を作成しました。}}",
+    "added": "{count, plural, one {チェックリストからタスク # 件を追加しました。} other {チェックリストからタスク # 件を追加しました。}}",
+    "skipped": "次のユーザーにはこのプロジェクトの作業を割り当てられないため、チェックリストの担当者から除外されました：{names}",
+    "failed": "{count, plural, one {ワークショップは作成されましたが、チェックリストを追加できませんでした。} other {# 件のワークショップが作成されましたが、チェックリストを追加できませんでした。}}",
+    "gone": "このチェックリストはすでに存在しません。別のものを選択してください。",
+    "trainer_required": "ワークショップには有効なトレーナーが 1 人以上必要です。トレーナーのフィールドまたは「{assignees}」を入力し、有効なトレーナーのみを割り当ててください。",
+    "assignee_required": "ワークショップには有効なトレーナーが 1 人以上必要です。「{assignees}」を入力し、有効なトレーナーのみを割り当ててください。",
+    "not_loaded": "チェックリストを読み込めていません。選択しない場合は、デフォルトのチェックリストが追加されます。"
+  },
   "work_item_copy": {
     "sub_items": {
       "label": "サブ作業項目もコピーする（{count}）",

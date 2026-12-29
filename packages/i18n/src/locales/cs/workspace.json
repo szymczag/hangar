@@ -835,13 +835,11 @@
       "project_label": "Vytvořit nový workshop v projektu",
       "project_placeholder": "Vyberte projekt",
       "button": "Vytvořit workshop",
-      "not_offered": "Tento projekt nenabízí workshopy. Správce projektu je může zapnout v nastavení typů pracovních položek projektu.",
-      "checklist_skipped_title": "Kontrolní seznam přidán, některé přiřazené osoby byly vynechány",
-      "checklist_skipped_message": "Některým osobám uvedeným v šabloně nelze v tomto projektu přiřadit práci."
+      "not_offered": "Tento projekt nenabízí workshopy. Správce projektu je může zapnout v nastavení typů pracovních položek projektu."
     },
     "templates": {
       "name_required": "Zadejte název šablony.",
-      "description": "Dílčí úkoly, se kterými workshop začíná. Termíny splnění se počítají od prvního termínu workshopu, takže šablona zůstává správná, ať se datum posune jakkoli často.",
+      "description": "Dílčí úkoly, se kterými workshop začíná. Termíny splnění se řídí dny workshopu, takže šablona zůstává správná, ať se datum posune jakkoli často.",
       "roles": {
         "aria": "Role workshopů",
         "title": "Role",

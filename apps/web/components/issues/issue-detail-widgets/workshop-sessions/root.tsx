@@ -45,7 +45,7 @@ type Props = {
   issueId: string;
   issueTypeId: string | null;
   assigneeIds: string[];
-  /** Whether a scheduled session could still give one of the sub-work items its due date. */
+  /** Whether a sub-work item has no due date. It may be one made by hand, which a schedule never dates. */
   hasUndatedSubItems?: boolean;
   disabled?: boolean;
 };

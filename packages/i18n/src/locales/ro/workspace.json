@@ -835,13 +835,11 @@
       "project_label": "Creați un workshop nou în",
       "project_placeholder": "Alegeți un proiect",
       "button": "Creează workshopul",
-      "not_offered": "Acest proiect nu oferă workshopuri. Un administrator al proiectului le poate activa din setările tipurilor de activități ale proiectului.",
-      "checklist_skipped_title": "Lista de verificare a fost adăugată, unii responsabili au fost omiși",
-      "checklist_skipped_message": "Unor persoane indicate de șablon nu li se poate atribui muncă în acest proiect."
+      "not_offered": "Acest proiect nu oferă workshopuri. Un administrator al proiectului le poate activa din setările tipurilor de activități ale proiectului."
     },
     "templates": {
       "name_required": "Dați un nume șablonului.",
-      "description": "Subactivitățile cu care începe un workshop. Termenele se calculează de la prima sesiune a workshopului, așa că un șablon rămâne corect oricât de des se mută data.",
+      "description": "Subactivitățile cu care începe un workshop. Termenele urmează zilele workshopului, așa că un șablon rămâne corect oricât de des se mută data.",
       "roles": {
         "aria": "Roluri pentru workshopuri",
         "title": "Roluri",

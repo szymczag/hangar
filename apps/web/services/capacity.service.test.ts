@@ -319,28 +319,14 @@ describe("CapacityService workshop checklists", () => {
     );
   });
 
-  it("omits the template so the server picks the workspace default", async () => {
-    const post = vi.spyOn(service, "post").mockResolvedValue({ data: { created: [], skipped_assignees: [] } } as never);
+  it("names the checklist of an import only when one was chosen", async () => {
+    const post = vi.spyOn(service, "post").mockResolvedValue({ data: { created: [], skipped: [] } } as never);
 
-    await service.applyChecklist("workspace", "project-id", "issue-id");
+    await service.importTrainings("workspace", "project-id", ["occurrence"]);
+    await service.importTrainings("workspace", "project-id", ["occurrence"], { checklist_template_id: null });
 
-    expect(post).toHaveBeenCalledWith(
-      "/api/workspaces/workspace/projects/project-id/work-items/issue-id/apply-checklist/",
-      undefined,
-      csrfHeaders
-    );
-  });
-
-  it("names the template when one was chosen", async () => {
-    const post = vi.spyOn(service, "post").mockResolvedValue({ data: { created: [], skipped_assignees: [] } } as never);
-
-    await service.applyChecklist("workspace", "project-id", "issue-id", "template-id");
-
-    expect(post).toHaveBeenCalledWith(
-      "/api/workspaces/workspace/projects/project-id/work-items/issue-id/apply-checklist/",
-      { template_id: "template-id" },
-      csrfHeaders
-    );
+    const body = { project_id: "project-id", occurrence_ids: ["occurrence"] };
+    expect(post.mock.calls.map((call) => call[1])).toEqual([body, { ...body, checklist_template_id: null }]);
   });
 });
 

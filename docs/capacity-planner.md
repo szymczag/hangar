@@ -137,7 +137,8 @@ Only the trainer property has consequences, because delivery is what takes time:
 - **Naming somebody assigns them.** The ledger, the planner and the schedule
   editor all ask the work item's assignees who is delivering it, so naming a
   trainer adds the assignment rather than teaching each of those about a new
-  field. Somebody who cannot hold work in the project is reported back instead,
+  field. That includes a new Workshop: naming the trainer in **Trainers** and
+  leaving **Assignees** empty is enough to create it. Somebody who cannot hold work in the project is reported back instead,
   which is a decision for a person and not something to paper over.
 - **Dropping somebody leaves the assignment alone.** They may still hold subtasks
   of that workshop, and quietly unassigning them would lose that silently.
@@ -203,15 +204,38 @@ again after the template gained an item adds only that item. Two applications to
 Workshop at once are serialized on the Workshop. Only Workshop work items accept a
 checklist.
 
-**The default template applies itself.** Every route that makes a work item a Workshop
-applies the workspace's default template: creating it in the app or through the public API,
-importing it from the calendar, and changing an existing work item's type to Workshop. The
-planner's explicit call and **Apply checklist** (which may name any template) remain, and
-because application is idempotent they add only what is missing. Applying the default is
-best effort: with no default template, with the capacity feature off, or when applying fails,
-the Workshop is still created and the failure is logged. It is never applied to an item in
+**The person who creates the Workshop chooses its checklist.** The work item dialog shows a
+**Checklist** field as soon as the type is Workshop and the workspace has templates: the
+default template is preselected and named as the default, the other templates and **No
+checklist** follow. Under it stand the number of tasks and when the first is due; **Show
+tasks** lists each with its day and who gets it, and with its calculated date where the
+session is already known, as in the planner. The same field is in the dialog that the
+planner's **Create workshop** opens, in **Import from calendar** (one choice for all selected
+trainings), when an existing work item's type changes to Workshop, and when a draft is moved
+to a project. The choice is part of the one request that creates the Workshop, so exactly
+that checklist is added and nothing on top of it. If somebody deleted the template in the
+meantime, nothing is created and the dialog asks for another choice. Every workspace member can read the templates; only workspace administrators change them. A copy
+that brings its own sub-work items gets no checklist, and the field says so.
+
+After a Workshop is created, imported or made from a draft, the application says how many
+tasks were added and how many of them are due today because their day had passed, names the
+people the checklist had to leave out, and says so when the checklist could not be added. After a type change it says only that the work item was
+updated; the tasks then stand among its sub-work items. While the list of templates cannot
+be loaded, the field gives way to a notice that the default applies, with **Retry**.
+
+**Without a choice the default template applies.** That is so for the public API
+(`/api/v1/`) and for accepted intake items, which have no such field, and for a workspace
+whose templates could not be loaded. In the application's own API the field is
+`checklist_template_id`: absent means the default, `null` none, an id that template only; an
+id that is unknown, deleted or of another workspace is refused with status 400 and nothing is
+created. Applying a checklist is best effort: with no default template, with the capacity
+feature off, or when applying fails, the Workshop is still created and the failure is logged. It is never applied to an item in
 intake triage, nor on behalf of anyone below a project member; an accepted intake Workshop
 gets it on acceptance.
+
+The interface has no button that adds a checklist to an existing Workshop. The application's
+API has an endpoint for it (`POST …/work-items/<id>/apply-checklist/`, optionally with
+`template_id`); because application is idempotent, it adds only what is missing.
 
 **Due dates follow the workshop until somebody sets one.** The day offset is counted in
 calendar days of the project's time zone, so that offsets spanning a daylight-saving change

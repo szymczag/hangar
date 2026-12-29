@@ -487,7 +487,7 @@ def test_an_import_does_not_switch_workshops_back_on(keys, workspace, create_use
     project = _project(workspace, create_user)
     disable_workshops(project)
 
-    issue, reason, _ = import_training(
+    issue, reason, _, _ = import_training(
         occurrence.event_key, workspace_id=workspace.id, project=project, actor=create_user
     )
 

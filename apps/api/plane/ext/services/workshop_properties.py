@@ -19,6 +19,8 @@ unchanged -- the ledger, the planner and the schedule editor all ask the work
 item's assignees who is busy, and they keep getting the same answer as before.
 """
 
+from uuid import UUID
+
 from django.db import transaction
 
 from plane.db.models import IssueAssignee, IssueType, ProjectMember
@@ -130,6 +132,28 @@ def workshop_trainer_ids(issue):
         IssuePropertyValue.objects.filter(issue=issue, property=prop, value_member__isnull=False)
         .order_by("created_at", "id")
         .values_list("value_member_id", flat=True)
+    )
+
+
+def trainers_named_in(property_values, issue_type, project_id):
+    """The people a create request names in the trainer property who can hold work in the project.
+
+    Naming a trainer assigns them (`sync_trainer_assignees`), so a request that
+    fills in only that property has assignees too. The values themselves are
+    checked when they are written; one that is no id names nobody here.
+    """
+    prop = workshop_property(issue_type, IssueProperty.SystemKey.TRAINER)
+    raw = property_values.get(str(prop.id)) if prop is not None and isinstance(property_values, dict) else None
+    named = []
+    for value in raw if isinstance(raw, list) else []:
+        try:
+            named.append(UUID(str(value)))
+        except ValueError:
+            continue
+    return list(
+        ProjectMember.objects.filter(
+            project_id=project_id, member_id__in=named, role__gte=ASSIGNABLE_ROLE, is_active=True
+        ).values_list("member_id", flat=True)
     )
 
 

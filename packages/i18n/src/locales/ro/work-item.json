@@ -448,6 +448,26 @@
       "due_dates_changed": "a modificat {count, plural, one {data limită pentru # sarcină} few {datele limită pentru # sarcini} other {datele limită pentru # de sarcini}} din lista de verificare"
     }
   },
+  "workshop_checklist": {
+    "summary": "{count, plural, =1 {# sarcină, {when}} one {# sarcină, prima {when}} few {# sarcini, prima {when}} other {# de sarcini, prima {when}}}",
+    "when_before": "{count, plural, one {cu # zi înainte de workshop} few {cu # zile înainte de workshop} other {cu # de zile înainte de workshop}}",
+    "when_on_the_day": "în ziua workshopului",
+    "when_after": "{count, plural, one {la # zi după workshop} few {la # zile după workshop} other {la # de zile după workshop}}",
+    "empty": "Această listă de verificare nu are sarcini.",
+    "show_tasks": "Afișează sarcinile",
+    "hide_tasks": "Ascunde sarcinile",
+    "role": "Rol: {name}",
+    "due_today": "termen astăzi, deoarece ziua prevăzută a trecut deja",
+    "replaced_by_copy": "Sub-activitățile copiate înlocuiesc lista de verificare.",
+    "created": "{count, plural, one {Activitate creată cu # sarcină din lista de verificare.} few {Activitate creată cu # sarcini din lista de verificare.} other {Activitate creată cu # de sarcini din lista de verificare.}}",
+    "added": "{count, plural, one {A fost adăugată # sarcină din lista de verificare.} few {Au fost adăugate # sarcini din lista de verificare.} other {Au fost adăugate # de sarcini din lista de verificare.}}",
+    "skipped": "Acestor persoane nu li se poate atribui muncă în acest proiect, așa că lista de verificare le-a omis: {names}.",
+    "failed": "{count, plural, one {Workshopul a fost creat, dar lista sa de verificare nu a putut fi adăugată.} few {Au fost create # workshopuri, dar listele lor de verificare nu au putut fi adăugate.} other {Au fost create # de workshopuri, dar listele lor de verificare nu au putut fi adăugate.}}",
+    "gone": "Această listă de verificare nu mai există. Alegeți alta.",
+    "trainer_required": "Un workshop are nevoie de cel puțin un formator activ. Completați câmpul pentru formatori sau „{assignees}” și atribuiți numai formatori activi.",
+    "assignee_required": "Un workshop are nevoie de cel puțin un formator activ. Completați câmpul „{assignees}” și atribuiți numai formatori activi.",
+    "not_loaded": "Listele de verificare nu s-au încărcat. Fără o alegere, se adaugă lista implicită."
+  },
   "work_item_copy": {
     "sub_items": {
       "label": "Copiază și sub-activitățile ({count})",

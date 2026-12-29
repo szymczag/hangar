@@ -448,6 +448,26 @@
       "due_dates_changed": "kontrol listesindeki {count, plural, one {# görevin son tarihini} other {# görevin son tarihini}} değiştirdi"
     }
   },
+  "workshop_checklist": {
+    "summary": "{count, plural, =1 {# görev, {when}} one {# görev, ilki {when}} other {# görev, ilki {when}}}",
+    "when_before": "{count, plural, one {atölyeden # gün önce} other {atölyeden # gün önce}}",
+    "when_on_the_day": "atölye günü",
+    "when_after": "{count, plural, one {atölyeden # gün sonra} other {atölyeden # gün sonra}}",
+    "empty": "Bu kontrol listesinde görev yok.",
+    "show_tasks": "Görevleri göster",
+    "hide_tasks": "Görevleri gizle",
+    "role": "Rol: {name}",
+    "due_today": "asıl günü geçtiği için bugün teslim edilmeli",
+    "replaced_by_copy": "Kopyalanan alt iş öğeleri kontrol listesinin yerini alır.",
+    "created": "{count, plural, one {İş öğesi, kontrol listesinden # görevle oluşturuldu.} other {İş öğesi, kontrol listesinden # görevle oluşturuldu.}}",
+    "added": "{count, plural, one {Kontrol listesinden # görev eklendi.} other {Kontrol listesinden # görev eklendi.}}",
+    "skipped": "Bu kişilere bu projede iş atanamadığı için kontrol listesi onları atladı: {names}.",
+    "failed": "{count, plural, one {Atölye oluşturuldu ancak kontrol listesi eklenemedi.} other {# atölye oluşturuldu ancak kontrol listeleri eklenemedi.}}",
+    "gone": "Bu kontrol listesi artık yok. Lütfen başka birini seçin.",
+    "trainer_required": "Bir atölye için en az bir etkin eğitmen gerekir. Eğitmenler alanını veya \"{assignees}\" alanını doldurun ve yalnızca etkin eğitmenleri atayın.",
+    "assignee_required": "Bir atölye için en az bir etkin eğitmen gerekir. \"{assignees}\" alanını doldurun ve yalnızca etkin eğitmenleri atayın.",
+    "not_loaded": "Kontrol listeleri yüklenmedi. Seçim yapılmazsa varsayılan kontrol listesi eklenir."
+  },
   "work_item_copy": {
     "sub_items": {
       "label": "Alt iş öğelerini de kopyala ({count})",

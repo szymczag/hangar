@@ -835,13 +835,11 @@
       "project_label": "Crea un nuovo workshop in",
       "project_placeholder": "Scelga un progetto",
       "button": "Crea workshop",
-      "not_offered": "Questo progetto non offre i workshop. Un amministratore del progetto può attivarli nelle impostazioni dei tipi di elemento di lavoro del progetto.",
-      "checklist_skipped_title": "Lista di controllo aggiunta, alcuni assegnatari esclusi",
-      "checklist_skipped_message": "Ad alcune persone indicate nel modello non è possibile assegnare lavoro in questo progetto."
+      "not_offered": "Questo progetto non offre i workshop. Un amministratore del progetto può attivarli nelle impostazioni dei tipi di elemento di lavoro del progetto."
     },
     "templates": {
       "name_required": "Assegni un nome al modello.",
-      "description": "Le attività secondarie con cui inizia un workshop. Le scadenze vengono calcolate dalla prima sessione del workshop, così un modello resta corretto per quante volte cambi la data.",
+      "description": "Le attività secondarie con cui inizia un workshop. Le scadenze seguono i giorni del workshop, così un modello resta corretto per quante volte cambi la data.",
       "roles": {
         "aria": "Ruoli del workshop",
         "title": "Ruoli",

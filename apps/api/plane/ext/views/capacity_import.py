@@ -5,13 +5,14 @@
 from datetime import timedelta
 from uuid import UUID
 
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
 
 from plane.app.views.base import BaseAPIView
 from plane.authentication.session import CsrfEnforcedSessionAuthentication
 from plane.db.models import Project, ProjectMember, Workspace
-from plane.ext.models import TrainingEventOccurrence
+from plane.ext.models import TrainingEventOccurrence, WorkshopChecklistTemplate
 from plane.ext.services.training_import import (
     import_occurrences,
     training_groups,
@@ -20,6 +21,7 @@ from plane.ext.services.training_import import (
     pending_occurrences,
 )
 from plane.ext.services.issue_types import workshops_enabled
+from plane.ext.services.workshop_checklist import DEFAULT_TEMPLATE, chosen_checklist_template
 from plane.ext.views.capacity import _disabled
 from plane.utils.permissions import ROLE, allow_permission
 
@@ -114,5 +116,23 @@ class TrainingImportEndpoint(BaseAPIView):
         if len(occurrences) != len(set(occurrence_ids)):
             return Response({"error": "Some selected trainings no longer exist."}, status=404)
 
-        result = import_occurrences(occurrences, project=project, actor=request.user, request=request)
+        checklist_template = DEFAULT_TEMPLATE
+        if "checklist_template_id" in request.data:
+            try:
+                checklist_template = chosen_checklist_template(
+                    project.workspace_id, request.data["checklist_template_id"]
+                )
+            except (WorkshopChecklistTemplate.DoesNotExist, ValidationError):
+                return Response(
+                    {"error": "This checklist template does not exist.", "code": "checklist_template_not_found"},
+                    status=400,
+                )
+
+        result = import_occurrences(
+            occurrences,
+            project=project,
+            actor=request.user,
+            request=request,
+            checklist_template=checklist_template,
+        )
         return Response(result, status=201)
