@@ -839,7 +839,7 @@
     },
     "templates": {
       "name_required": "Şablona bir ad verin.",
-      "description": "Bir atölyenin başlangıçtaki alt görevleri. Son tarihler atölyenin ilk oturumundan itibaren hesaplanır; bu nedenle tarih ne kadar değişirse değişsin şablon doğru kalır.",
+      "description": "Bir atölyenin başlangıçtaki alt görevleri. Son tarihler atölyenin günlerine göre belirlenir; bu nedenle tarih ne kadar değişirse değişsin şablon doğru kalır.",
       "roles": {
         "aria": "Atölye rolleri",
         "title": "Roller",

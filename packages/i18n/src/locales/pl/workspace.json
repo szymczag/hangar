@@ -839,7 +839,7 @@
     },
     "templates": {
       "name_required": "Należy nadać szablonowi nazwę.",
-      "description": "Podzadania, z którymi startuje warsztat. Terminy są liczone od pierwszej sesji warsztatu, więc szablon pozostaje poprawny niezależnie od tego, jak często data się zmienia.",
+      "description": "Podzadania, z którymi startuje warsztat. Terminy zależą od dni warsztatu, więc szablon pozostaje poprawny niezależnie od tego, jak często data się zmienia.",
       "roles": {
         "aria": "Role w warsztatach",
         "title": "Role",

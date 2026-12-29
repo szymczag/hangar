@@ -839,7 +839,7 @@
     },
     "templates": {
       "name_required": "Dați un nume șablonului.",
-      "description": "Subactivitățile cu care începe un workshop. Termenele se calculează de la prima sesiune a workshopului, așa că un șablon rămâne corect oricât de des se mută data.",
+      "description": "Subactivitățile cu care începe un workshop. Termenele urmează zilele workshopului, așa că un șablon rămâne corect oricât de des se mută data.",
       "roles": {
         "aria": "Roluri pentru workshopuri",
         "title": "Roluri",

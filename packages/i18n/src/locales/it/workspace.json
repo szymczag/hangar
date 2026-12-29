@@ -839,7 +839,7 @@
     },
     "templates": {
       "name_required": "Assegni un nome al modello.",
-      "description": "Le attività secondarie con cui inizia un workshop. Le scadenze vengono calcolate dalla prima sessione del workshop, così un modello resta corretto per quante volte cambi la data.",
+      "description": "Le attività secondarie con cui inizia un workshop. Le scadenze seguono i giorni del workshop, così un modello resta corretto per quante volte cambi la data.",
       "roles": {
         "aria": "Ruoli del workshop",
         "title": "Ruoli",

@@ -839,7 +839,7 @@
     },
     "templates": {
       "name_required": "Hãy đặt tên cho mẫu.",
-      "description": "Các công việc con mà một workshop có khi bắt đầu. Ngày đến hạn được tính từ buổi đầu tiên của workshop, nên mẫu luôn đúng dù ngày có thay đổi bao nhiêu lần.",
+      "description": "Các công việc con mà một workshop có khi bắt đầu. Ngày đến hạn phụ thuộc vào các ngày diễn ra workshop, nên mẫu luôn đúng dù ngày có thay đổi bao nhiêu lần.",
       "roles": {
         "aria": "Vai trò trong workshop",
         "title": "Vai trò",

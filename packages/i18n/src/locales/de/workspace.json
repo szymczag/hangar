@@ -839,7 +839,7 @@
     },
     "templates": {
       "name_required": "Geben Sie der Vorlage einen Namen.",
-      "description": "Die Unteraufgaben, mit denen ein Workshop beginnt. Fälligkeitsdaten werden ab dem ersten Termin des Workshops berechnet, sodass eine Vorlage stimmt, egal wie oft sich das Datum verschiebt.",
+      "description": "Die Unteraufgaben, mit denen ein Workshop beginnt. Fälligkeitsdaten richten sich nach den Tagen des Workshops, sodass eine Vorlage stimmt, egal wie oft sich das Datum verschiebt.",
       "roles": {
         "aria": "Workshop-Rollen",
         "title": "Rollen",

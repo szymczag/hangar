@@ -385,7 +385,12 @@ class TestConcurrentChanges:
     def _wait_for_lock(self):
         for _ in range(200):
             with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
+                # Another worker of a parallel run waits in its own database. A wait for a row names
+                # no database, so the process is found by the other locks it holds in this one.
+                cursor.execute(
+                    "SELECT count(*) FROM pg_locks WHERE NOT granted AND pid IN (SELECT pid FROM pg_locks"
+                    " WHERE database = (SELECT oid FROM pg_database WHERE datname = current_database()))"
+                )
                 if cursor.fetchone()[0]:
                     return
             threading.Event().wait(0.05)

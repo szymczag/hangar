@@ -839,7 +839,7 @@
     },
     "templates": {
       "name_required": "Dê um nome ao modelo.",
-      "description": "As subtarefas com que um workshop começa. Os prazos são contados a partir da primeira sessão do workshop, então o modelo continua correto mesmo que a data mude várias vezes.",
+      "description": "As subtarefas com que um workshop começa. Os prazos acompanham os dias do workshop, então o modelo continua correto mesmo que a data mude várias vezes.",
       "roles": {
         "aria": "Funções do workshop",
         "title": "Funções",

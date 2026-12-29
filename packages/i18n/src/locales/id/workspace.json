@@ -839,7 +839,7 @@
     },
     "templates": {
       "name_required": "Beri nama templat.",
-      "description": "Subtugas yang dimiliki workshop saat dibuat. Tanggal jatuh tempo dihitung dari sesi pertama workshop, sehingga templat tetap benar seberapa sering pun tanggalnya berubah.",
+      "description": "Subtugas yang dimiliki workshop saat dibuat. Tanggal jatuh tempo mengikuti hari pelaksanaan workshop, sehingga templat tetap benar seberapa sering pun tanggalnya berubah.",
       "roles": {
         "aria": "Peran workshop",
         "title": "Peran",

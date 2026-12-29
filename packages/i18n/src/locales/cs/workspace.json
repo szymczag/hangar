@@ -839,7 +839,7 @@
     },
     "templates": {
       "name_required": "Zadejte název šablony.",
-      "description": "Dílčí úkoly, se kterými workshop začíná. Termíny splnění se počítají od prvního termínu workshopu, takže šablona zůstává správná, ať se datum posune jakkoli často.",
+      "description": "Dílčí úkoly, se kterými workshop začíná. Termíny splnění se řídí dny workshopu, takže šablona zůstává správná, ať se datum posune jakkoli často.",
       "roles": {
         "aria": "Role workshopů",
         "title": "Role",

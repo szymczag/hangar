@@ -839,7 +839,7 @@
     },
     "templates": {
       "name_required": "Zadajte názov šablóny.",
-      "description": "Podúlohy, s ktorými workshop začína. Termíny splnenia sa počítajú od prvého termínu workshopu, takže šablóna zostáva správna bez ohľadu na to, ako často sa dátum posúva.",
+      "description": "Podúlohy, s ktorými workshop začína. Termíny splnenia sa riadia dňami workshopu, takže šablóna zostáva správna bez ohľadu na to, ako často sa dátum posúva.",
       "roles": {
         "aria": "Roly workshopov",
         "title": "Roly",

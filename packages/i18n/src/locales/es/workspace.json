@@ -839,7 +839,7 @@
     },
     "templates": {
       "name_required": "Asigne un nombre a la plantilla.",
-      "description": "Las subtareas con las que empieza un taller. Las fechas de vencimiento se cuentan desde la primera sesión del taller, por lo que una plantilla sigue siendo correcta aunque la fecha cambie.",
+      "description": "Las subtareas con las que empieza un taller. Las fechas de vencimiento dependen de los días del taller, por lo que una plantilla sigue siendo correcta aunque la fecha cambie.",
       "roles": {
         "aria": "Roles del taller",
         "title": "Roles",

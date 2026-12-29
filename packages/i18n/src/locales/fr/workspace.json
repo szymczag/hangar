@@ -839,7 +839,7 @@
     },
     "templates": {
       "name_required": "Donnez un nom au modèle.",
-      "description": "Les sous-tâches avec lesquelles un atelier commence. Les échéances sont calculées à partir de la première session de l’atelier, de sorte qu’un modèle reste correct quel que soit le nombre de changements de date.",
+      "description": "Les sous-tâches avec lesquelles un atelier commence. Les échéances suivent les jours de l’atelier, de sorte qu’un modèle reste correct quel que soit le nombre de changements de date.",
       "roles": {
         "aria": "Rôles de l’atelier",
         "title": "Rôles",
