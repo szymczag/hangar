@@ -11,12 +11,12 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.19-rc.1",
+  version: "0.9.19",
   highlights: [
     "Work items stay in grouped lists without a label, assignee or module.",
     "Unassigned work items appear on boards grouped by assignee with sub-groups.",
     "The total of a grouped list counts every work item once.",
-    "Project boards load faster.",
+    "Project and published boards load faster.",
     "The message about a part that was not saved stays in front.",
   ],
   upstream: {
