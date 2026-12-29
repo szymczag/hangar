@@ -287,7 +287,8 @@ to `0.9.17` and to the candidate again.
 automated tests and in a browser: saving again after the cycle, the modules or the custom
 properties could not be saved. Each step was made to fail once, for new work items, edits,
 copies and Workshops. In every case one work item was there in the end, with everything on
-it.
+it. After a failed change of the cycle or modules, lists and boards showed the same as after
+a reload.
 
 The figures in these notes come from these tests, on shared machines. They are
 measurements, not a promise: yours depend on your data and hardware.
@@ -328,6 +329,13 @@ Known problems, not new in this release:
 - When the connection breaks after a new work item was created and before the answer arrives,
   the dialog says that it could not be created, and saving again creates a second one. Look at
   the list before you save again ([#838](https://github.com/szymczag/hangar/issues/838)).
+- In lists and boards grouped by module, label or assignee, a work item is missing after its
+  last module, label or assignee was removed, and the counts are too low. The page shows this
+  only after a reload. Without grouping, the work item is listed
+  ([#842](https://github.com/szymczag/hangar/issues/842)).
+- A work item that is added to two cycles at the same moment can end up in both. Transferring
+  the work items of one of these cycles to the other is then refused. Remove the work item
+  from one of the two ([#839](https://github.com/szymczag/hangar/issues/839)).
 - **Make a copy** leaves the custom properties of the copied work item itself empty
   ([#816](https://github.com/szymczag/hangar/issues/816)). Those of its sub-work items are
   copied.
