@@ -328,6 +328,43 @@ class TestNotices:
         assert self._waiting(holder) == "Survey: no due date"
 
 
+def _planned(tasks, trainer, clock, monkeypatch):
+    """A plan for the Workshop, and the call that books its session."""
+    from plane.tests.contract.app.test_capacity_app import _readable_calendar
+
+    _readable_calendar(monkeypatch)
+    weekdays = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+    TrainerProfile.objects.filter(user=trainer).update(
+        weekly_schedule={day: [{"start": "00:00", "end": "23:59"}] for day in weekdays}
+    )
+    clock.move_to("2027-05-06T10:00:00Z")
+    client = _client(trainer)
+    plans = f"/api/workspaces/{tasks.workspace.slug}/capacity/plans/"
+    draft = client.post(
+        plans,
+        {
+            "title": "NetSec workshop",
+            "duration_minutes": 240,
+            "preparation_minutes": 0,
+            "travel_before_minutes": 0,
+            "travel_after_minutes": 0,
+            "trainer_ids": [str(trainer.id)],
+            "issue_id": str(tasks.id),
+        },
+        format="json",
+    ).data
+    return lambda: client.post(
+        f"{plans}{draft['id']}/schedule/",
+        {
+            "revision": draft["revision"],
+            "trainer_id": str(trainer.id),
+            "workshop_starts_at": FIRST.isoformat(),
+            "idempotency_key": "6f0c0f0e-5f0e-4d8e-9a55-0d6f4f4d2a11",
+        },
+        format="json",
+    )
+
+
 @pytest.mark.django_db(transaction=True)
 class TestConcurrentChanges:
     def _in_thread(self, call):
@@ -366,6 +403,51 @@ class TestConcurrentChanges:
         assert not errors
         assert _dates(tasks) == {"Room": "04-19", "Materials": "05-10", "Deliver": "05-17", "Survey": "05-18"}
 
+    def test_two_notices_at_once_leave_one_email(self, tasks, create_user):
+        holder = User.objects.create(email="holder@hangar.test", username="holder", display_name="Holder")
+        ProjectMember.objects.create(project=tasks.project, member=holder, workspace=tasks.workspace, role=15)
+        UserNotificationPreference.objects.get_or_create(user=holder)
+        ids = list(Issue.objects.filter(parent=tasks).values_list("id", flat=True))
+        for task_id in ids:
+            IssueAssignee.objects.create(
+                issue_id=task_id, assignee=holder, project=tasks.project, workspace=tasks.workspace
+            )
+
+        # Two people: one person's two notices already wait for each other to subscribe that person.
+        other = User.objects.create(email="coordinator@hangar.test", username="coordinator")
+
+        def notify(actor):
+            send_checklist_notices(field=DUE_DATES_CHANGED, workshop_id=tasks.id, task_ids=ids, actor_id=actor.id)
+
+        with transaction.atomic():
+            notify(create_user)
+            thread, errors = self._in_thread(lambda: notify(other))
+            self._wait_for_lock()
+        thread.join(20)
+
+        assert not errors
+        assert EmailNotificationLog.objects.filter(receiver=holder, processed_at__isnull=True).count() == 1
+
+    def test_the_planner_waits_for_a_notice_to_its_trainer(self, tasks, create_user, clock, monkeypatch):
+        coordinator = User.objects.create(email="coordinator@hangar.test", username="coordinator")
+        task = Issue.objects.get(parent=tasks, name="Room")
+        IssueAssignee.objects.create(issue=task, assignee=create_user, project=tasks.project, workspace=tasks.workspace)
+        book = _planned(tasks, create_user, clock, monkeypatch)
+        responses = []
+
+        with transaction.atomic():
+            Issue.objects.select_for_update(no_key=True).get(pk=tasks.pk)
+            thread, errors = self._in_thread(lambda: responses.append(book()))
+            self._wait_for_lock()
+            send_checklist_notices(
+                field=DUE_DATES_CHANGED, workshop_id=tasks.id, task_ids=[task.id], actor_id=coordinator.id
+            )
+        thread.join(20)
+
+        assert not errors
+        assert [response.status_code for response in responses] == [201]
+        assert Notification.objects.filter(receiver=create_user, title=DUE_DATES_CHANGED).exists()
+
     def test_the_dates_agree_with_the_move_that_came_last(self, tasks, create_user):
         _save(create_user, tasks, [_session(FIRST)])
 
@@ -396,39 +478,7 @@ def test_the_history_records_a_cleared_date(tasks, create_user, django_capture_o
 
 
 def test_the_planner_dates_the_tasks_and_says_how_many(tasks, create_user, clock, monkeypatch):
-    from plane.tests.contract.app.test_capacity_app import _readable_calendar
-
-    _readable_calendar(monkeypatch)
-    weekdays = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-    TrainerProfile.objects.filter(user=create_user).update(
-        weekly_schedule={day: [{"start": "00:00", "end": "23:59"}] for day in weekdays}
-    )
-    clock.move_to("2027-05-06T10:00:00Z")
-    client = _client(create_user)
-    plans = f"/api/workspaces/{tasks.workspace.slug}/capacity/plans/"
-    draft = client.post(
-        plans,
-        {
-            "title": "NetSec workshop",
-            "duration_minutes": 240,
-            "preparation_minutes": 0,
-            "travel_before_minutes": 0,
-            "travel_after_minutes": 0,
-            "trainer_ids": [str(create_user.id)],
-            "issue_id": str(tasks.id),
-        },
-        format="json",
-    ).data
-    response = client.post(
-        f"{plans}{draft['id']}/schedule/",
-        {
-            "revision": draft["revision"],
-            "trainer_id": str(create_user.id),
-            "workshop_starts_at": FIRST.isoformat(),
-            "idempotency_key": "6f0c0f0e-5f0e-4d8e-9a55-0d6f4f4d2a11",
-        },
-        format="json",
-    )
+    response = _planned(tasks, create_user, clock, monkeypatch)()
 
     assert response.status_code == 201, response.data
     assert response.data["checklist_dates"] == {"changed": 4, "due_today": 2}

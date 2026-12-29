@@ -66,12 +66,16 @@ def _task_lines(field, tasks):
 
 
 def _named_ids(email):
-    return {UUID(task_id) for task_id in email.data["task_ids"]}
+    """The tasks an email names. An email from before they were stored with it names none it can say."""
+    return {UUID(task_id) for task_id in email.data.get("task_ids", ())}
 
 
 @transaction.atomic
 def send_checklist_notices(*, field, workshop_id, task_ids, actor_id):
     """Notify each person concerned, except the actor, once. Returns how many were notified."""
+    # One notice at a time for a workshop: the second one then finds the email of the first, and both read
+    # the dates as they are by then. Moving a workshop takes this lock first too, and none of the others here.
+    Issue.objects.select_for_update(no_key=True).filter(pk=workshop_id).values_list("pk").first()
     workshop = Issue.objects.filter(pk=workshop_id).select_related("project", "workspace", "state").first()
     if workshop is None:
         return 0
@@ -184,6 +188,8 @@ def send_checklist_notices(*, field, workshop_id, task_ids, actor_id):
     for email in waiting:
         if email in done:
             email.processed_at = timezone.now()
+            continue
+        if "task_ids" not in email.data:
             continue
         # Its reader gets no new one, as the person who made this move: it goes out with the new dates.
         still = [named[task_id] for task_id in _named_ids(email) if task_id in named]

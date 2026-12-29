@@ -1044,7 +1044,7 @@
     "checklist_dates": {
       "changed": "{count, plural, one{# sarcină din lista de verificare are o nouă dată limită.} few{# sarcini din lista de verificare au date limită noi.} other{# de sarcini din lista de verificare au date limită noi.}}",
       "due_today": "{count, plural, one{# sarcină avea data limită înainte de astăzi. Acum are data limită astăzi.} few{# sarcini aveau data limită înainte de astăzi. Acum au data limită astăzi.} other{# de sarcini aveau data limită înainte de astăzi. Acum au data limită astăzi.}}",
-      "later": "Sarcinile din lista de verificare primesc data limită după programarea unei sesiuni."
+      "later": "Sarcinile dintr-o listă de verificare primesc data limită după programarea unei sesiuni."
     }
   }
 }

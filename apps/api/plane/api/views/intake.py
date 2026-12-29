@@ -127,9 +127,9 @@ class IntakeIssueListCreateAPIEndpoint(BaseAPIView):
         return self.paginate(
             request=request,
             queryset=(issue_queryset),
-            on_results=lambda intake_issues: (
-                IntakeIssueSerializer(intake_issues, many=True, fields=self.fields, expand=self.expand).data
-            ),
+            on_results=lambda intake_issues: IntakeIssueSerializer(
+                intake_issues, many=True, fields=self.fields, expand=self.expand
+            ).data,
         )
 
     @intake_docs(
@@ -411,8 +411,7 @@ class IntakeIssueDetailAPIEndpoint(BaseAPIView):
             issue = Issue.objects.annotate(
                 label_ids=Coalesce(
                     ArrayAgg(
-                        "labels__id",
-                        order_by="labels__id",
+                        "labels__id", order_by="labels__id",
                         distinct=True,
                         filter=Q(~Q(labels__id__isnull=True) & Q(label_issue__deleted_at__isnull=True)),
                     ),
@@ -420,8 +419,7 @@ class IntakeIssueDetailAPIEndpoint(BaseAPIView):
                 ),
                 assignee_ids=Coalesce(
                     ArrayAgg(
-                        "assignees__id",
-                        order_by="assignees__id",
+                        "assignees__id", order_by="assignees__id",
                         distinct=True,
                         filter=Q(
                             ~Q(assignees__id__isnull=True)

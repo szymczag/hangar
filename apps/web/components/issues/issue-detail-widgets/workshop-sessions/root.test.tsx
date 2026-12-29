@@ -105,7 +105,7 @@ const schedule = (startsAt: string, endsAt: string): TWorkshopSchedule => ({
   ],
 });
 
-const widget = (disabled = false, hasSubItems = false) => (
+const widget = (disabled = false, hasUndatedSubItems = false) => (
   <WorkshopSessionsCollapsible
     workspaceSlug="acme"
     projectId="project"
@@ -113,7 +113,7 @@ const widget = (disabled = false, hasSubItems = false) => (
     issueTypeId="type"
     assigneeIds={["t1"]}
     disabled={disabled}
-    hasSubItems={hasSubItems}
+    hasUndatedSubItems={hasUndatedSubItems}
   />
 );
 
@@ -295,7 +295,7 @@ describe("the due dates of the checklist", () => {
     expect(state.fetchSubIssues).toHaveBeenCalledWith("acme", "project", "issue");
   });
 
-  it("says when the dates come, while there is no schedule and there are tasks", () => {
+  it("says when the dates come, while there is no schedule and a task has no date", () => {
     const later = "workshop_planner.checklist_dates.later";
     state.data = null;
     const { rerender } = render(widget(false, true));

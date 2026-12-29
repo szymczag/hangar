@@ -41,6 +41,8 @@ describe("checklistDueDate", () => {
     ["2026-05-03T10:00:00Z", "2026-05-03", false],
     ["2026-05-04T10:00:00Z", "2026-05-04", true],
     ["2026-05-11T10:00:00Z", "2026-05-11", true],
+    ["2026-05-12T21:59:00Z", "2026-05-12", true], // still the last day in Warsaw
+    ["2026-05-12T22:00:00Z", "2026-05-03", false],
     ["2026-05-13T10:00:00Z", "2026-05-03", false],
   ])("makes a passed day today until the workshop is over (%s)", (now, date, isPassed) => {
     expect(due(threeDays, -7, now)).toEqual({ date, isPassed });

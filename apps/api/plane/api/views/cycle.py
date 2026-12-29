@@ -217,15 +217,13 @@ class CycleListCreateAPIEndpoint(BaseAPIView):
             return self.paginate(
                 request=request,
                 queryset=(queryset),
-                on_results=lambda cycles: (
-                    CycleSerializer(
-                        cycles,
-                        many=True,
-                        fields=self.fields,
-                        expand=self.expand,
-                        context={"project": project},
-                    ).data
-                ),
+                on_results=lambda cycles: CycleSerializer(
+                    cycles,
+                    many=True,
+                    fields=self.fields,
+                    expand=self.expand,
+                    context={"project": project},
+                ).data,
             )
 
         # Completed Cycles
@@ -234,15 +232,13 @@ class CycleListCreateAPIEndpoint(BaseAPIView):
             return self.paginate(
                 request=request,
                 queryset=(queryset),
-                on_results=lambda cycles: (
-                    CycleSerializer(
-                        cycles,
-                        many=True,
-                        fields=self.fields,
-                        expand=self.expand,
-                        context={"project": project},
-                    ).data
-                ),
+                on_results=lambda cycles: CycleSerializer(
+                    cycles,
+                    many=True,
+                    fields=self.fields,
+                    expand=self.expand,
+                    context={"project": project},
+                ).data,
             )
 
         # Draft Cycles
@@ -251,15 +247,13 @@ class CycleListCreateAPIEndpoint(BaseAPIView):
             return self.paginate(
                 request=request,
                 queryset=(queryset),
-                on_results=lambda cycles: (
-                    CycleSerializer(
-                        cycles,
-                        many=True,
-                        fields=self.fields,
-                        expand=self.expand,
-                        context={"project": project},
-                    ).data
-                ),
+                on_results=lambda cycles: CycleSerializer(
+                    cycles,
+                    many=True,
+                    fields=self.fields,
+                    expand=self.expand,
+                    context={"project": project},
+                ).data,
             )
 
         # Incomplete Cycles
@@ -268,28 +262,24 @@ class CycleListCreateAPIEndpoint(BaseAPIView):
             return self.paginate(
                 request=request,
                 queryset=(queryset),
-                on_results=lambda cycles: (
-                    CycleSerializer(
-                        cycles,
-                        many=True,
-                        fields=self.fields,
-                        expand=self.expand,
-                        context={"project": project},
-                    ).data
-                ),
-            )
-        return self.paginate(
-            request=request,
-            queryset=(queryset),
-            on_results=lambda cycles: (
-                CycleSerializer(
+                on_results=lambda cycles: CycleSerializer(
                     cycles,
                     many=True,
                     fields=self.fields,
                     expand=self.expand,
                     context={"project": project},
-                ).data
-            ),
+                ).data,
+            )
+        return self.paginate(
+            request=request,
+            queryset=(queryset),
+            on_results=lambda cycles: CycleSerializer(
+                cycles,
+                many=True,
+                fields=self.fields,
+                expand=self.expand,
+                context={"project": project},
+            ).data,
         )
 
     @cycle_docs(

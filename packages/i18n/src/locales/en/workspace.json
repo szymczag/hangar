@@ -1044,7 +1044,7 @@
     "checklist_dates": {
       "changed": "{count, plural, one{# checklist task has a new due date.} other{# checklist tasks have new due dates.}}",
       "due_today": "{count, plural, one{# task was due before today. It is now due today.} other{# tasks were due before today. They are now due today.}}",
-      "later": "Checklist tasks get their due dates once a session is scheduled."
+      "later": "Tasks from a checklist get their due dates once a session is scheduled."
     }
   }
 }

@@ -1516,7 +1516,9 @@ class WorkshopPlanScheduleEndpoint(BaseAPIView):
             return Response({"error": "Hold a slot or choose a candidate before scheduling it."}, status=400)
 
         trainer = (
-            TrainerProfile.objects.select_for_update()
+            # Only the profile: a checklist notice holds the Workshop while it writes to this user, so
+            # locking the user row here and then the Workshop below would be a deadlock.
+            TrainerProfile.objects.select_for_update(of=("self",))
             .select_related("user")
             .filter(workspace=draft.workspace, user_id=hold.trainer_id, status=TrainerProfile.Status.ACTIVE)
             .first()

@@ -1044,7 +1044,7 @@
     "checklist_dates": {
       "changed": "{count, plural, one{# tarefa da lista de verificação tem uma nova data de vencimento.} many{# tarefas da lista de verificação têm novas datas de vencimento.} other{# tarefas da lista de verificação têm novas datas de vencimento.}}",
       "due_today": "{count, plural, one{# tarefa vencia antes de hoje. Agora ela vence hoje.} many{# tarefas venciam antes de hoje. Agora elas vencem hoje.} other{# tarefas venciam antes de hoje. Agora elas vencem hoje.}}",
-      "later": "As tarefas da lista de verificação recebem suas datas de vencimento quando uma sessão é agendada."
+      "later": "As tarefas de uma lista de verificação recebem suas datas de vencimento quando uma sessão é agendada."
     }
   }
 }

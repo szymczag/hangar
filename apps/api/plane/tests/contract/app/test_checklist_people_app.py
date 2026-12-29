@@ -500,6 +500,65 @@ class TestMoving:
         assert kept.processed_at is None and kept.data["issue_activity"]["new_value"] == "Collect: 2027-01-20"
         assert comment.processed_at is None and comment.data["issue_activity"]["new_value"] == "Hello"
 
+    def test_a_move_is_announced_only_after_the_commit(
+        self, workshop, scheduled, create_user, django_capture_on_commit_callbacks
+    ):
+        with (
+            mock.patch.object(notify_checklist_people, "delay") as notify,
+            mock.patch.object(issue_activity, "delay") as activity,
+        ):
+            with django_capture_on_commit_callbacks() as callbacks:
+                _schedule(create_user, workshop, FIRST + timedelta(days=7), create_user)
+            notify.assert_not_called()
+            activity.assert_not_called()
+
+            for callback in callbacks:
+                callback()
+        notify.assert_called_once()
+        assert activity.call_count >= 3
+
+    def test_the_waiting_email_of_another_workshop_stays(self, committed, workshop, scheduled, create_user):
+        first, _ = scheduled
+        committed(_schedule, create_user, workshop, FIRST + timedelta(days=7), create_user)
+        email = EmailNotificationLog.objects.get(receiver=first)
+        EmailNotificationLog.objects.filter(pk=email.pk).update(entity_identifier=uuid4())
+
+        committed(_schedule, create_user, workshop, FIRST + timedelta(days=8), create_user)
+
+        other = EmailNotificationLog.objects.get(pk=email.pk)
+        assert other.processed_at is None and other.data == email.data
+
+    def test_a_waiting_email_without_task_ids_is_replaced_or_left_as_it_is(
+        self, committed, workshop, scheduled, create_user
+    ):
+        first, second = scheduled
+        committed(_schedule, create_user, workshop, FIRST + timedelta(days=7), create_user)
+        for email in EmailNotificationLog.objects.all():
+            del email.data["task_ids"]
+            email.save()
+        prepare = Issue.objects.get(parent=workshop, name="Prepare")
+
+        notify_checklist_people("checklist_due_dates", str(workshop.id), [str(prepare.id)], str(create_user.id))
+
+        waiting = EmailNotificationLog.objects.filter(processed_at__isnull=True)
+        assert {email.receiver_id: email.data["issue_activity"]["new_value"] for email in waiting} == {
+            first.id: "Prepare: 2027-01-12",
+            second.id: "Collect: 2027-01-20",
+        }
+
+    def test_an_email_with_no_tasks_left_is_not_sent(
+        self, committed, workspace, workshop, project, scheduled, create_user
+    ):
+        first, second = scheduled
+        committed(_schedule, create_user, workshop, FIRST + timedelta(days=7), create_user)
+        done = State.objects.create(name="Done", project=project, workspace=workspace, group="completed")
+        Issue.objects.filter(parent=workshop, name="Collect").update(state=done)
+
+        committed(_schedule, create_user, workshop, FIRST + timedelta(days=8), create_user)
+
+        assert not EmailNotificationLog.objects.filter(receiver=second, processed_at__isnull=True).exists()
+        assert EmailNotificationLog.objects.filter(receiver=first, processed_at__isnull=True).count() == 1
+
     def test_a_holder_who_moves_the_workshop_again_reads_the_new_dates(
         self, committed, workspace, workshop, project, scheduled, create_user
     ):
@@ -525,7 +584,12 @@ class TestMoving:
         committed(_schedule, create_user, workshop, FIRST + timedelta(days=7), create_user)
 
         waiting = EmailNotificationLog.objects.filter(receiver=holder, processed_at__isnull=True)
-        assert {email.data["issue_activity"]["new_value"] for email in waiting} == {"Prepare: 2027-01-12"}
+        assert sorted(
+            (email.data["issue_activity"]["field"], email.data["issue_activity"]["new_value"]) for email in waiting
+        ) == [
+            ("checklist_due_dates", "Prepare: 2027-01-12"),
+            ("checklist_tasks_assigned", "Prepare: 2027-01-12"),
+        ]
 
     def test_the_email_lists_the_earliest_task_first(self, workspace, workshop, person, create_user):
         holder = person()

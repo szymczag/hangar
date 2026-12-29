@@ -1044,7 +1044,7 @@
     "checklist_dates": {
       "changed": "{count, plural, one{# Checklistenaufgabe hat ein neues Fälligkeitsdatum.} other{# Checklistenaufgaben haben neue Fälligkeitsdaten.}}",
       "due_today": "{count, plural, one{# Aufgabe wäre bereits vor heute fällig gewesen. Sie ist jetzt heute fällig.} other{# Aufgaben wären bereits vor heute fällig gewesen. Sie sind jetzt heute fällig.}}",
-      "later": "Checklistenaufgaben erhalten ihre Fälligkeitsdaten, sobald ein Termin geplant ist."
+      "later": "Aufgaben aus einer Checkliste erhalten ihre Fälligkeitsdaten, sobald ein Termin geplant ist."
     }
   }
 }

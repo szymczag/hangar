@@ -1044,7 +1044,7 @@
     "checklist_dates": {
       "changed": "{count, plural, one{# nhiệm vụ trong danh sách kiểm tra có ngày hết hạn mới.} other{# nhiệm vụ trong danh sách kiểm tra có ngày hết hạn mới.}}",
       "due_today": "{count, plural, one{# nhiệm vụ có ngày hết hạn trước hôm nay. Giờ ngày hết hạn là hôm nay.} other{# nhiệm vụ có ngày hết hạn trước hôm nay. Giờ ngày hết hạn là hôm nay.}}",
-      "later": "Nhiệm vụ trong danh sách kiểm tra sẽ có ngày hết hạn khi một buổi được lên lịch."
+      "later": "Nhiệm vụ từ danh sách kiểm tra sẽ có ngày hết hạn khi một buổi được lên lịch."
     }
   }
 }

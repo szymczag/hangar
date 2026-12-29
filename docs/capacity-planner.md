@@ -230,7 +230,8 @@ connected, else their profile's), then UTC.
 A Workshop exists before it has a date, so subtasks created at that point have no due date;
 scheduling the workshop fills them in, and rescheduling moves them. A date moves only when the
 day it is counted from does: changing the trainer or the hours, or adding a later day, does not
-turn an overdue task into one due today. Left alone are:
+turn an overdue task into one due today. For the same reason a new time zone of the project
+corrects the dates only when the workshop's days next change. Left alone are:
 
 - **Dates set by hand.** Each subtask records who set its due date (`due_date_source`):
   `system` while the checklist sets it, `manual` from the moment a person changes it, whether

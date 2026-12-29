@@ -1044,7 +1044,7 @@
     "checklist_dates": {
       "changed": "{count, plural, one{# tarea de la lista de comprobación tiene una nueva fecha de vencimiento.} other{# tareas de la lista de comprobación tienen nuevas fechas de vencimiento.}}",
       "due_today": "{count, plural, one{# tarea vencía antes de hoy. Ahora vence hoy.} other{# tareas vencían antes de hoy. Ahora vencen hoy.}}",
-      "later": "Las tareas de la lista de comprobación reciben su fecha de vencimiento cuando se programa una sesión."
+      "later": "Las tareas de una lista de comprobación reciben su fecha de vencimiento cuando se programa una sesión."
     }
   }
 }

@@ -45,7 +45,8 @@ type Props = {
   issueId: string;
   issueTypeId: string | null;
   assigneeIds: string[];
-  hasSubItems?: boolean;
+  /** Whether a scheduled session could still give one of the sub-work items its due date. */
+  hasUndatedSubItems?: boolean;
   disabled?: boolean;
 };
 
@@ -74,7 +75,7 @@ export function WorkshopSessionsCollapsible({
   issueId,
   issueTypeId,
   assigneeIds,
-  hasSubItems = false,
+  hasUndatedSubItems = false,
   disabled = false,
 }: Props) {
   const { t } = useTranslation();
@@ -296,7 +297,7 @@ export function WorkshopSessionsCollapsible({
             </p>
           ) : null}
 
-          {hasSubItems && !data && !isLoading && !error ? (
+          {hasUndatedSubItems && !data && !isLoading && !error ? (
             <p className="text-body-xs-regular text-tertiary">{t("workshop_planner.checklist_dates.later")}</p>
           ) : null}
 

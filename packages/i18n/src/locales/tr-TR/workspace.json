@@ -1044,7 +1044,7 @@
     "checklist_dates": {
       "changed": "{count, plural, one{Kontrol listesindeki # görevin yeni son tarihi var.} other{Kontrol listesindeki # görevin yeni son tarihi var.}}",
       "due_today": "{count, plural, one{# görevin son tarihi bugünden önceydi. Artık son tarih bugün.} other{# görevin son tarihi bugünden önceydi. Artık son tarih bugün.}}",
-      "later": "Kontrol listesindeki görevler, bir oturum planlandığında son tarihlerini alır."
+      "later": "Bir kontrol listesindeki görevler, bir oturum planlandığında son tarihlerini alır."
     }
   }
 }

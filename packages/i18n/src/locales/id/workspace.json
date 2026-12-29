@@ -1044,7 +1044,7 @@
     "checklist_dates": {
       "changed": "{count, plural, one{# tugas di daftar periksa memiliki tanggal jatuh tempo baru.} other{# tugas di daftar periksa memiliki tanggal jatuh tempo baru.}}",
       "due_today": "{count, plural, one{# tugas seharusnya jatuh tempo sebelum hari ini. Sekarang jatuh tempo hari ini.} other{# tugas seharusnya jatuh tempo sebelum hari ini. Sekarang jatuh tempo hari ini.}}",
-      "later": "Tugas di daftar periksa mendapat tanggal jatuh tempo setelah sesi dijadwalkan."
+      "later": "Tugas dari daftar periksa mendapat tanggal jatuh tempo setelah sesi dijadwalkan."
     }
   }
 }

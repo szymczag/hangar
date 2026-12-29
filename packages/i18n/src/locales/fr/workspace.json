@@ -1044,7 +1044,7 @@
     "checklist_dates": {
       "changed": "{count, plural, one{# tâche de la liste de contrôle a une nouvelle date d’échéance.} many{# tâches de la liste de contrôle ont de nouvelles dates d’échéance.} other{# tâches de la liste de contrôle ont de nouvelles dates d’échéance.}}",
       "due_today": "{count, plural, one{L’échéance de # tâche était déjà passée. Elle est maintenant fixée à aujourd’hui.} many{Les échéances de # tâches étaient déjà passées. Elles sont maintenant fixées à aujourd’hui.} other{Les échéances de # tâches étaient déjà passées. Elles sont maintenant fixées à aujourd’hui.}}",
-      "later": "Les tâches de la liste de contrôle reçoivent leur date d’échéance dès qu’une session est planifiée."
+      "later": "Les tâches d’une liste de contrôle reçoivent leur date d’échéance dès qu’une session est planifiée."
     }
   }
 }

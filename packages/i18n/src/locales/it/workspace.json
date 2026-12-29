@@ -1044,7 +1044,7 @@
     "checklist_dates": {
       "changed": "{count, plural, one{# attività della lista di controllo ha una nuova scadenza.} many{# attività della lista di controllo hanno nuove scadenze.} other{# attività della lista di controllo hanno nuove scadenze.}}",
       "due_today": "{count, plural, one{# attività scadeva prima di oggi. Ora scade oggi.} many{# attività scadevano prima di oggi. Ora scadono oggi.} other{# attività scadevano prima di oggi. Ora scadono oggi.}}",
-      "later": "Le attività della lista di controllo ricevono la scadenza quando viene pianificata una sessione."
+      "later": "Le attività di una lista di controllo ricevono la scadenza quando viene pianificata una sessione."
     }
   }
 }
