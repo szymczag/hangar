@@ -5,7 +5,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { isEmpty, isEqual, omit, pick, pickBy, xor } from "lodash-es";
+import { isEmpty, isEqual, omit, pick, pickBy, without, xor } from "lodash-es";
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 // Hangar imports
@@ -184,8 +184,12 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const addIssueToCycle = async (issue: TIssue, targetCycleId: string) => {
     if (!workspaceSlug || !issue.project_id) return;
 
-    await issues.addIssueToCycle(workspaceSlug.toString(), issue.project_id, targetCycleId, [issue.id]);
-    fetchCycleDetails(workspaceSlug.toString(), issue.project_id, targetCycleId);
+    // Fork (see FORK.md): not loading the work item again. The store has it, and a failure of that
+    // request would look like a cycle that was not saved.
+    await issues.addIssueToCycle(workspaceSlug.toString(), issue.project_id, targetCycleId, [issue.id], false);
+    // The store of a cycle's page has refreshed that cycle.
+    if (storeType === EIssuesStoreType.CYCLE && targetCycleId === cycleId) return;
+    fetchCycleDetails(workspaceSlug.toString(), issue.project_id, targetCycleId).catch(console.error);
   };
 
   const handleCreateMoreToggleChange = (value: boolean) => {
@@ -228,6 +232,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     } catch (error) {
       console.error(error);
       setToast({ type: "warning", title: t("warning"), message: t("editor_images_not_attached") });
+      // Kept for the next save, if there is one.
+      return;
     }
     setUploadedAssets([]);
   };
@@ -353,6 +359,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
           : undefined,
     });
     setPartlySaved(null);
+    setUploadedAssets([]);
     if (!createMore) closeDialog();
     if (createMore && issueTitleRef) issueTitleRef?.current?.focus();
     setDescription("<p></p>");
@@ -423,7 +430,9 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
         modulesToAdd,
         modulesToRemove
       );
-      for (const id of modulesToAdd)
+      // The store of a module's page has refreshed that module.
+      const modulesToRefresh = storeType === EIssuesStoreType.MODULE ? without(modulesToAdd, moduleId) : modulesToAdd;
+      for (const id of modulesToRefresh)
         fetchModuleDetails(workspaceSlug.toString(), currentIssue.project_id, id).catch(console.error);
     }
   };

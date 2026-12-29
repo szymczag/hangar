@@ -8,6 +8,7 @@ import json
 
 # Django imports
 from django.core import serializers
+from django.db import transaction
 from django.db.models import F, Func, OuterRef, Q, Subquery
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -239,68 +240,87 @@ class CycleIssueViewSet(BaseViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Get all CycleIssues already created
-        # Scope to workspace+project to prevent cross-tenant IDOR: without this
-        # scope, foreign-tenant CycleIssue rows matched by issue_id would be
-        # reassigned to the caller's cycle (GHSA-4w5x-wc9w-f47x).
-        cycle_issues = list(
-            CycleIssue.objects.filter(
-                ~Q(cycle_id=cycle_id),
-                issue_id__in=issues,
-                workspace__slug=slug,
-                project_id=project_id,
+        # Fork (see FORK.md): a repeated request succeeds and changes nothing. The lock makes one of two
+        # requests at the same time wait and then see the row of the other.
+        with transaction.atomic():
+            list(
+                Issue.objects.select_for_update(of=("self",), no_key=True)
+                .filter(workspace__slug=slug, project_id=project_id, pk__in=issues)
+                .order_by("pk")
+                .values_list("pk")
             )
-        )
-        existing_issues = [str(cycle_issue.issue_id) for cycle_issue in cycle_issues]
-        new_issues = list(set(issues) - set(existing_issues))
+            already_there = list(
+                CycleIssue.objects.filter(cycle_id=cycle_id, issue_id__in=issues).values_list("issue_id", flat=True)
+            )
 
-        # Scope to workspace+project to prevent cross-tenant IDOR
-        new_issues = list(
-            str(i)
-            for i in Issue.issue_objects.filter(
-                workspace__slug=slug,
-                project_id=project_id,
-                pk__in=new_issues,
-            ).values_list("id", flat=True)
-        )
-
-        # New issues to create
-        created_records = CycleIssue.objects.bulk_create(
-            [
-                CycleIssue(
+            # Get all CycleIssues already created
+            # Scope to workspace+project to prevent cross-tenant IDOR: without this
+            # scope, foreign-tenant CycleIssue rows matched by issue_id would be
+            # reassigned to the caller's cycle (GHSA-4w5x-wc9w-f47x).
+            cycle_issues = list(
+                CycleIssue.objects.filter(
+                    ~Q(cycle_id=cycle_id),
+                    issue_id__in=issues,
+                    workspace__slug=slug,
                     project_id=project_id,
-                    workspace_id=cycle.workspace_id,
-                    created_by_id=request.user.id,
-                    updated_by_id=request.user.id,
-                    cycle_id=cycle_id,
-                    issue_id=issue,
-                )
-                for issue in new_issues
-            ],
-            batch_size=10,
-        )
+                ).exclude(issue_id__in=already_there)
+            )
+            existing_issues = [str(cycle_issue.issue_id) for cycle_issue in cycle_issues]
+            new_issues = list(set(issues) - set(existing_issues))
 
-        # Updated Issues
-        updated_records = []
-        update_cycle_issue_activity = []
-        # Iterate over each cycle_issue in cycle_issues
-        for cycle_issue in cycle_issues:
-            old_cycle_id = cycle_issue.cycle_id
-            # Update the cycle_issue's cycle_id
-            cycle_issue.cycle_id = cycle_id
-            # Add the modified cycle_issue to the records_to_update list
-            updated_records.append(cycle_issue)
-            # Record the update activity
-            update_cycle_issue_activity.append(
-                {
-                    "old_cycle_id": str(old_cycle_id),
-                    "new_cycle_id": str(cycle_id),
-                    "issue_id": str(cycle_issue.issue_id),
-                }
+            # Scope to workspace+project to prevent cross-tenant IDOR
+            new_issues = list(
+                str(i)
+                for i in Issue.issue_objects.filter(
+                    workspace__slug=slug,
+                    project_id=project_id,
+                    pk__in=new_issues,
+                )
+                .exclude(pk__in=already_there)
+                .values_list("id", flat=True)
             )
 
-        # Update the cycle issues
-        CycleIssue.objects.bulk_update(updated_records, ["cycle_id"], batch_size=100)
+            # New issues to create
+            created_records = CycleIssue.objects.bulk_create(
+                [
+                    CycleIssue(
+                        project_id=project_id,
+                        workspace_id=cycle.workspace_id,
+                        created_by_id=request.user.id,
+                        updated_by_id=request.user.id,
+                        cycle_id=cycle_id,
+                        issue_id=issue,
+                    )
+                    for issue in new_issues
+                ],
+                batch_size=10,
+            )
+
+            # Updated Issues
+            updated_records = []
+            update_cycle_issue_activity = []
+            # Iterate over each cycle_issue in cycle_issues
+            for cycle_issue in cycle_issues:
+                old_cycle_id = cycle_issue.cycle_id
+                # Update the cycle_issue's cycle_id
+                cycle_issue.cycle_id = cycle_id
+                # Add the modified cycle_issue to the records_to_update list
+                updated_records.append(cycle_issue)
+                # Record the update activity
+                update_cycle_issue_activity.append(
+                    {
+                        "old_cycle_id": str(old_cycle_id),
+                        "new_cycle_id": str(cycle_id),
+                        "issue_id": str(cycle_issue.issue_id),
+                    }
+                )
+
+            # Update the cycle issues
+            CycleIssue.objects.bulk_update(updated_records, ["cycle_id"], batch_size=100)
+
+        if not created_records and not updated_records:
+            return Response({"message": "success"}, status=status.HTTP_201_CREATED)
+
         # Capture Issue Activity
         issue_activity.delay(
             type="cycle.activity.created",

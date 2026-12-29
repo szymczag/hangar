@@ -29,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   values: vi.fn(),
   projectCreate: vi.fn(),
   bindAssets: vi.fn(),
+  cycleDetails: vi.fn(),
+  moduleDetails: vi.fn(),
   propertyValues: {} as Record<string, string[]>,
   params: { workspaceSlug: "acme", projectId: "project" } as Record<string, string>,
   setToast: vi.fn(),
@@ -63,7 +65,7 @@ vi.mock("@/hooks/context/use-issue-modal", () => ({
     setIssuePropertyValues: () => {},
   }),
 }));
-vi.mock("@/hooks/store/use-cycle", () => ({ useCycle: () => ({ fetchCycleDetails: () => Promise.resolve() }) }));
+vi.mock("@/hooks/store/use-cycle", () => ({ useCycle: () => ({ fetchCycleDetails: mocks.cycleDetails }) }));
 vi.mock("@/hooks/store/use-editor-asset", () => ({ useEditorAsset: () => ({}) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({
   useIssueDetail: () => ({ fetchIssue: () => Promise.resolve({}), issue: { getIssueById: () => mocks.source } }),
@@ -78,7 +80,7 @@ vi.mock("@/hooks/store/use-issues", () => ({
     },
   }),
 }));
-vi.mock("@/hooks/store/use-module", () => ({ useModule: () => ({ fetchModuleDetails: () => Promise.resolve() }) }));
+vi.mock("@/hooks/store/use-module", () => ({ useModule: () => ({ fetchModuleDetails: mocks.moduleDetails }) }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectByIdentifier: () => undefined }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => "PROJECT" }));
 vi.mock("@/hooks/use-issues-actions", () => ({
@@ -117,7 +119,16 @@ beforeEach(() => {
   mocks.create.mockResolvedValue({ id: "new", project_id: "project" });
   mocks.propertyValues = {};
   mocks.params = { workspaceSlug: "acme", projectId: "project" };
-  for (const mock of [mocks.projectCreate, mocks.bindAssets, mocks.update, mocks.cycle, mocks.modules, mocks.values])
+  for (const mock of [
+    mocks.cycleDetails,
+    mocks.moduleDetails,
+    mocks.projectCreate,
+    mocks.bindAssets,
+    mocks.update,
+    mocks.cycle,
+    mocks.modules,
+    mocks.values,
+  ])
     mock.mockReset().mockResolvedValue(undefined);
 });
 
@@ -459,7 +470,7 @@ describe("Creating a work item whose cycle or modules could not be saved", () =>
     mocks.create.mockResolvedValue({ id: "next", project_id: "project" });
     await save({ ...item, module_ids: null });
     expect(mocks.create).toHaveBeenCalledTimes(2);
-    expect(mocks.cycle).toHaveBeenLastCalledWith("acme", "project", "cycle", ["next"]);
+    expect(mocks.cycle).toHaveBeenLastCalledWith("acme", "project", "cycle", ["next"], false);
   });
 
   it("copies the sub-work items once and reports what the server left out once", async () => {
@@ -515,6 +526,46 @@ describe("Creating a work item whose cycle or modules could not be saved", () =>
     // The page's own store creates and adds in one call, which cannot say what failed.
     expect(calls()).toEqual([0, 0, step === "cycle" ? 2 : 1, step === "modules" ? 2 : 1, 0]);
     expect(mocks.projectCreate).toHaveBeenCalledTimes(1);
+    // The page's store refreshes its own cycle or module.
+    expect(mocks.cycleDetails).toHaveBeenCalledTimes(storeType === "CYCLE" ? 0 : 1);
+    expect(mocks.moduleDetails).toHaveBeenCalledTimes(storeType === "MODULE" ? 0 : 1);
+  });
+
+  it("adds it to the cycle without loading it again, which could fail after the cycle was saved", async () => {
+    mocks.cycleDetails.mockRejectedValue(new Error("offline"));
+    await openNew();
+    await save(item);
+    expect(mocks.cycle).toHaveBeenCalledWith("acme", "project", "cycle", ["new"], false);
+    expect(toasts()).toEqual([["success", "issue_created_successfully"]]);
+  });
+
+  it("attaches an image on the retry when that failed the first time, and never to the next one", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+    mocks.bindAssets.mockRejectedValueOnce(new Error("offline"));
+    await openNew();
+    act(() => form().onCreateMoreToggleChange(true));
+    act(() => form().onAssetUpload("image"));
+    await save(item);
+    await save(item);
+    expect(mocks.bindAssets.mock.calls.map(([{ assetIds }]) => assetIds)).toEqual([["image"], ["image"]]);
+
+    act(() => form().onAssetUpload("lost"));
+    mocks.bindAssets.mockRejectedValueOnce(new Error("offline"));
+    await save(item);
+    await save(item);
+    expect(mocks.bindAssets.mock.calls.slice(2).map(([{ assetIds }]) => assetIds)).toEqual([["lost"], []]);
+  });
+
+  it("sends the checklist chosen for a task that became a Workshop before the retry", async () => {
+    mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+    await openNew();
+    await save(item);
+    await save({ ...item, type_id: "workshop", checklist_template_id: "online" } as Partial<TIssue>);
+    expect(mocks.update).toHaveBeenCalledWith("project", "new", {
+      type_id: "workshop",
+      checklist_template_id: "online",
+    });
   });
 
   it("creates again when the work item itself was refused", async () => {
