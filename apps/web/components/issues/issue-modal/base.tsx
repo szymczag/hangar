@@ -67,6 +67,13 @@ class PartNotSavedError extends Error {
   }
 }
 
+/** What the form has to know about it: the work item it created, or the type an edited one has by now. */
+const describePartlySaved = (partlySaved: TPartlySaved | null) => {
+  if (!partlySaved) return {};
+  const { created, now } = partlySaved;
+  return created ? { created: { id: created.id, type_id: now.type_id } } : { savedType: { type_id: now.type_id } };
+};
+
 export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueModalBase(props: IssuesModalProps) {
   const {
     data,
@@ -551,12 +558,13 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   // don't open the modal if there are no projects
   if (!allowedProjectIds || allowedProjectIds.length === 0 || !activeProjectId) return null;
 
+  const partlySavedForForm = describePartlySaved(partlySaved);
   const commonIssueModalProps: IssueFormProps = {
     issueTitleRef: issueTitleRef,
     data: {
       ...data,
-      // The type the server has by now: a work item that already became a Workshop takes no checklist.
-      ...(partlySaved && !partlySaved.created && { type_id: partlySaved.now.type_id }),
+      // A work item that already became a Workshop takes no checklist.
+      ...partlySavedForForm.savedType,
       description_html: description,
       cycle_id: data?.cycle_id ? data?.cycle_id : cycleId ? cycleId.toString() : null,
       module_ids: data?.module_ids ? data?.module_ids : moduleId ? [moduleId.toString()] : null,
@@ -576,8 +584,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     primaryButtonText: primaryButtonText,
     isDuplicateModalOpen: isDuplicateModalOpen,
     handleDuplicateIssueModal: handleDuplicateIssueModal,
-    created: partlySaved?.created && { id: partlySaved.created.id, type_id: partlySaved.now.type_id },
-    isProjectSelectionDisabled: isProjectSelectionDisabled || !!partlySaved?.created,
+    created: partlySavedForForm.created,
+    isProjectSelectionDisabled: isProjectSelectionDisabled || !!partlySavedForForm.created,
   };
 
   return (

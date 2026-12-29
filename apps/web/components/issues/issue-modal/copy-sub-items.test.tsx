@@ -420,7 +420,7 @@ describe("Creating a work item whose cycle or modules could not be saved", () =>
     expect(calls()).toEqual(expected);
     expect(toasts().at(-1)).toEqual(["success", "issue_created_successfully"]);
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ id: "new" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ id: "new", project_id: "project" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
