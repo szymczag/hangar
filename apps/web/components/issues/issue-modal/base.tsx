@@ -68,8 +68,9 @@ class PartNotSavedError extends Error {
 }
 
 /** What the form has to know about it: the work item it created, or the type an edited one has by now. */
-const describePartlySaved = (partlySaved: TPartlySaved | null) => {
-  if (!partlySaved) return {};
+const describePartlySaved = (partlySaved: TPartlySaved | null, copySubItems: IssueFormProps["copySubItems"]) => {
+  // Left out below: once a copy is created its sub-work items exist, so a retry has none to copy.
+  if (!partlySaved) return { copySubItems };
   const { created, now } = partlySaved;
   return created ? { created: { id: created.id, type_id: now.type_id } } : { savedType: { type_id: now.type_id } };
 };
@@ -575,7 +576,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   // don't open the modal if there are no projects
   if (!allowedProjectIds || allowedProjectIds.length === 0 || !activeProjectId) return null;
 
-  const partlySavedForForm = describePartlySaved(partlySaved);
+  const partlySavedForForm = describePartlySaved(partlySaved, subItemsCopy.option);
   const commonIssueModalProps: IssueFormProps = {
     issueTitleRef: issueTitleRef,
     data: {
@@ -593,8 +594,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     projectId: activeProjectId,
     isCreateMoreToggleEnabled: createMore,
     onCreateMoreToggleChange: handleCreateMoreToggleChange,
-    // Once it is created its sub-work items exist, so a retry has none to copy.
-    copySubItems: partlySaved?.created ? undefined : subItemsCopy.option,
+    copySubItems: partlySavedForForm.copySubItems,
     workshopTime,
     isDraft: isDraft,
     moveToIssue: moveToIssue,
