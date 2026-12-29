@@ -835,9 +835,7 @@
       "project_label": "Vytvoriť nový workshop v projekte",
       "project_placeholder": "Vyberte projekt",
       "button": "Vytvoriť workshop",
-      "not_offered": "Tento projekt neponúka Workshopy. Správca projektu ich môže zapnúť v nastaveniach typov pracovných položiek projektu.",
-      "checklist_skipped_title": "Kontrolný zoznam bol pridaný, niektoré priradené osoby boli vynechané",
-      "checklist_skipped_message": "Niektorým osobám uvedeným v šablóne nemožno v tomto projekte priradiť prácu."
+      "not_offered": "Tento projekt neponúka Workshopy. Správca projektu ich môže zapnúť v nastaveniach typov pracovných položiek projektu."
     },
     "templates": {
       "name_required": "Zadajte názov šablóny.",

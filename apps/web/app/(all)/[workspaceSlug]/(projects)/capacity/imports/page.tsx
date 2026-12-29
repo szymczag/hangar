@@ -19,9 +19,12 @@ import { setToast } from "@plane/blocks/toast";
 import { useTranslation } from "@plane/i18n";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { PageHead } from "@/components/core/page-title";
+import { WorkshopChecklistField } from "@/components/workshops/checklist-field";
+import { getWorkshopErrorMessage, reportChecklistWarnings } from "@/helpers/workshop-checklist";
 import { useInstance } from "@/hooks/store/use-instance";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
+import { useChecklistChoice } from "@/hooks/use-workshop-checklist";
 import { CapacityService, type TPendingTrainingImport } from "@/services/capacity.service";
 import type { Route } from "./+types/page";
 import {
@@ -131,6 +134,7 @@ const CapacityImportsPage = observer(function CapacityImportsPage({ params }: Ro
   const [projectId, setProjectId] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [importing, setImporting] = useState(false);
+  const checklist = useChecklistChoice(workspaceSlug, isAdmin);
 
   const setMonth = (next: (current: Date) => Date) =>
     setSearchParams(
@@ -164,31 +168,41 @@ const CapacityImportsPage = observer(function CapacityImportsPage({ params }: Ro
     if (!projectId || selected.size === 0) return;
     setImporting(true);
     try {
-      const result = await capacityService.importTrainings(workspaceSlug, projectId, [...selected]);
+      const result = await capacityService.importTrainings(workspaceSlug, projectId, [...selected], checklist.payload);
       setSelected(new Set());
       await mutate();
       const skipped = result.skipped.length;
+      const tasks = result.created.reduce((sum, row) => sum + (row.checklist?.created ?? 0), 0);
+      const messages = [
+        tasks > 0 && t("workshop_checklist.added", { count: tasks }),
+        skipped > 0 &&
+          t("workshop_planner.imports.skipped", {
+            count: skipped,
+            reasons: [
+              ...new Set(
+                result.skipped.map((row) =>
+                  SKIP_REASONS.has(row.reason) ? t(`workshop_planner.imports.skip_reasons.${row.reason}`) : row.reason
+                )
+              ),
+            ].join(", "),
+          }),
+      ].filter(Boolean);
       setToast({
         type: skipped ? "warning" : "success",
         title: t("workshop_planner.imports.created", { count: result.created.length }),
-        message: skipped
-          ? t("workshop_planner.imports.skipped", {
-              count: skipped,
-              reasons: [
-                ...new Set(
-                  result.skipped.map((row) =>
-                    SKIP_REASONS.has(row.reason) ? t(`workshop_planner.imports.skip_reasons.${row.reason}`) : row.reason
-                  )
-                ),
-              ].join(", "),
-            })
-          : undefined,
+        message: messages.join(" ") || undefined,
       });
+      reportChecklistWarnings(
+        result.created.map((row) => row.checklist),
+        t
+      );
     } catch (reason: unknown) {
+      checklist.resetIfGone(reason);
       setToast({
         type: "error",
         title: t("workshop_planner.imports.failed"),
-        message: errorMessage(reason, t("workshop_planner.my_capacity.try_again")),
+        message:
+          getWorkshopErrorMessage(reason, t) ?? errorMessage(reason, t("workshop_planner.my_capacity.try_again")),
       });
     } finally {
       setImporting(false);
@@ -269,6 +283,15 @@ const CapacityImportsPage = observer(function CapacityImportsPage({ params }: Ro
                   }
                 />
               )}
+            </div>
+
+            <div className="mt-4 max-w-md empty:hidden">
+              <WorkshopChecklistField
+                workspaceSlug={workspaceSlug}
+                templates={checklist.templates}
+                value={checklist.value}
+                onChange={checklist.setValue}
+              />
             </div>
 
             <div className="mt-4 overflow-x-auto">

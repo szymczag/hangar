@@ -448,6 +448,24 @@
       "due_dates_changed": "ha modificato {count, plural, one {la scadenza di # attività} many {le scadenze di # attività} other {le scadenze di # attività}} della lista di controllo"
     }
   },
+  "workshop_checklist": {
+    "summary": "{count, plural, =1 {# attività, {when}} one {# attività, la prima {when}} many {# attività, la prima {when}} other {# attività, la prima {when}}}",
+    "when_before": "{count, plural, one {# giorno prima del workshop} many {# giorni prima del workshop} other {# giorni prima del workshop}}",
+    "when_on_the_day": "il giorno del workshop",
+    "when_after": "{count, plural, one {# giorno dopo il workshop} many {# giorni dopo il workshop} other {# giorni dopo il workshop}}",
+    "empty": "Questa lista di controllo non contiene attività.",
+    "show_tasks": "Mostra attività",
+    "hide_tasks": "Nascondi attività",
+    "role": "Ruolo: {name}",
+    "dates_later": "Le attività ricevono le date quando aggiunge una sessione.",
+    "replaced_by_copy": "I sotto-elementi di lavoro copiati sostituiscono la lista di controllo.",
+    "created": "{count, plural, one {Elemento di lavoro creato con # attività della lista di controllo.} many {Elemento di lavoro creato con # attività della lista di controllo.} other {Elemento di lavoro creato con # attività della lista di controllo.}}",
+    "added": "{count, plural, one {# attività è stata aggiunta dalla lista di controllo.} many {# attività sono state aggiunte dalla lista di controllo.} other {# attività sono state aggiunte dalla lista di controllo.}}",
+    "skipped": "A queste persone non è possibile assegnare lavoro in questo progetto, quindi la lista di controllo le ha escluse: {names}.",
+    "failed": "{count, plural, one {Il workshop è stato creato, ma non è stato possibile aggiungere la sua lista di controllo.} many {# workshop sono stati creati, ma non è stato possibile aggiungere le loro liste di controllo.} other {# workshop sono stati creati, ma non è stato possibile aggiungere le loro liste di controllo.}}",
+    "gone": "Questa lista di controllo non esiste più. Ne scelga un'altra.",
+    "trainer_required": "Un workshop richiede almeno un formatore attivo. Compili il campo dei formatori o «{assignees}» e assegni solo formatori attivi."
+  },
   "work_item_copy": {
     "sub_items": {
       "label": "Copia anche i sotto-elementi di lavoro ({count})",

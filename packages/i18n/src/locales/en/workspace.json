@@ -835,9 +835,7 @@
       "project_label": "Create a new workshop in",
       "project_placeholder": "Choose a project",
       "button": "Create workshop",
-      "not_offered": "This project does not offer Workshops. A project administrator can turn them on in the project’s work item type settings.",
-      "checklist_skipped_title": "Checklist added, some assignees skipped",
-      "checklist_skipped_message": "Some people named by the template cannot be assigned work in this project."
+      "not_offered": "This project does not offer Workshops. A project administrator can turn them on in the project’s work item type settings."
     },
     "templates": {
       "name_required": "Give the template a name.",

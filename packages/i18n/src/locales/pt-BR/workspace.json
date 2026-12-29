@@ -835,9 +835,7 @@
       "project_label": "Criar um novo workshop em",
       "project_placeholder": "Escolha um projeto",
       "button": "Criar workshop",
-      "not_offered": "Este projeto não oferece workshops. Um administrador do projeto pode ativá-los nas configurações de tipos de item de trabalho do projeto.",
-      "checklist_skipped_title": "Lista de verificação adicionada, alguns responsáveis ignorados",
-      "checklist_skipped_message": "Algumas pessoas indicadas pelo modelo não podem receber trabalho neste projeto."
+      "not_offered": "Este projeto não oferece workshops. Um administrador do projeto pode ativá-los nas configurações de tipos de item de trabalho do projeto."
     },
     "templates": {
       "name_required": "Dê um nome ao modelo.",

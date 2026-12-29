@@ -448,6 +448,24 @@
       "due_dates_changed": "zmiana {count, plural, one {terminu # zadania} few {terminów # zadań} many {terminów # zadań} other {terminów # zadania}} z listy kontrolnej"
     }
   },
+  "workshop_checklist": {
+    "summary": "{count, plural, =1 {# zadanie, {when}} one {# zadanie, pierwsze {when}} few {# zadania, pierwsze {when}} many {# zadań, pierwsze {when}} other {# zadania, pierwsze {when}}}",
+    "when_before": "{count, plural, one {# dzień przed warsztatem} few {# dni przed warsztatem} many {# dni przed warsztatem} other {# dnia przed warsztatem}}",
+    "when_on_the_day": "w dniu warsztatu",
+    "when_after": "{count, plural, one {# dzień po warsztacie} few {# dni po warsztacie} many {# dni po warsztacie} other {# dnia po warsztacie}}",
+    "empty": "Ta lista kontrolna nie zawiera zadań.",
+    "show_tasks": "Pokaż zadania",
+    "hide_tasks": "Ukryj zadania",
+    "role": "Rola: {name}",
+    "dates_later": "Zadania otrzymają terminy po dodaniu sesji.",
+    "replaced_by_copy": "Skopiowane podrzędne elementy pracy zastępują listę kontrolną.",
+    "created": "{count, plural, one {Utworzono element pracy z # zadaniem z listy kontrolnej.} few {Utworzono element pracy z # zadaniami z listy kontrolnej.} many {Utworzono element pracy z # zadaniami z listy kontrolnej.} other {Utworzono element pracy z # zadania z listy kontrolnej.}}",
+    "added": "{count, plural, one {Dodano # zadanie z listy kontrolnej.} few {Dodano # zadania z listy kontrolnej.} many {Dodano # zadań z listy kontrolnej.} other {Dodano # zadania z listy kontrolnej.}}",
+    "skipped": "Tym osobom nie można przypisywać pracy w tym projekcie, dlatego lista kontrolna je pominęła: {names}.",
+    "failed": "{count, plural, one {Utworzono warsztat, ale nie udało się dodać jego listy kontrolnej.} few {Utworzono # warsztaty, ale nie udało się dodać ich list kontrolnych.} many {Utworzono # warsztatów, ale nie udało się dodać ich list kontrolnych.} other {Utworzono # warsztatu, ale nie udało się dodać ich list kontrolnych.}}",
+    "gone": "Ta lista kontrolna już nie istnieje. Należy wybrać inną.",
+    "trainer_required": "Warsztat wymaga co najmniej jednego aktywnego trenera. Należy uzupełnić pole trenerów lub „{assignees}” i przypisywać tylko aktywnych trenerów."
+  },
   "work_item_copy": {
     "sub_items": {
       "label": "Kopiuj też podrzędne elementy pracy ({count})",

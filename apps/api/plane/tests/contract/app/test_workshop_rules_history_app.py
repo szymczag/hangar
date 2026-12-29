@@ -609,7 +609,7 @@ class TestDefaultChecklistOnEveryRoute:
         _default_template(workspace)
         occurrence = _occurrence(workspace, create_user, _rule(workspace))
 
-        issue, error, _ = import_training(
+        issue, error, _, _ = import_training(
             occurrence.event_key, workspace_id=workspace.id, project=project, actor=create_user
         )
 

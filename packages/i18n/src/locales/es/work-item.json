@@ -448,6 +448,24 @@
       "due_dates_changed": "cambió {count, plural, one {la fecha de vencimiento de # tarea} other {las fechas de vencimiento de # tareas}} de la lista de comprobación"
     }
   },
+  "workshop_checklist": {
+    "summary": "{count, plural, =1 {# tarea, {when}} one {# tarea, la primera {when}} other {# tareas, la primera {when}}}",
+    "when_before": "{count, plural, one {# día antes del taller} other {# días antes del taller}}",
+    "when_on_the_day": "el día del taller",
+    "when_after": "{count, plural, one {# día después del taller} other {# días después del taller}}",
+    "empty": "Esta lista de comprobación no tiene tareas.",
+    "show_tasks": "Mostrar tareas",
+    "hide_tasks": "Ocultar tareas",
+    "role": "Rol: {name}",
+    "dates_later": "Las tareas reciben sus fechas cuando añada una sesión.",
+    "replaced_by_copy": "Los sub-elementos de trabajo copiados sustituyen a la lista de comprobación.",
+    "created": "{count, plural, one {Elemento de trabajo creado con # tarea de la lista de comprobación.} other {Elemento de trabajo creado con # tareas de la lista de comprobación.}}",
+    "added": "{count, plural, one {Se añadió # tarea de la lista de comprobación.} other {Se añadieron # tareas de la lista de comprobación.}}",
+    "skipped": "A estas personas no se les puede asignar trabajo en este proyecto, por lo que la lista de comprobación las omitió: {names}.",
+    "failed": "{count, plural, one {El taller se creó, pero no se pudo añadir su lista de comprobación.} other {Se crearon # talleres, pero no se pudieron añadir sus listas de comprobación.}}",
+    "gone": "Esta lista de comprobación ya no existe. Elija otra.",
+    "trainer_required": "Un taller necesita al menos un formador activo. Rellene el campo de formadores o «{assignees}» y asigne solo formadores activos."
+  },
   "work_item_copy": {
     "sub_items": {
       "label": "Copiar también los sub-elementos de trabajo ({count})",

@@ -45,9 +45,14 @@ import {
   IssueTitleInput,
 } from "@/components/issues/issue-modal/components";
 import type { TCopySubItemsOption } from "@/components/issues/issue-modal/components";
+import { WorkshopChecklistField } from "@/components/workshops/checklist-field";
 // helpers
 import { replaceEditorAssetSources } from "@/helpers/pending-editor-asset";
+import { MAX_COPIED_SUB_ITEMS } from "@/helpers/work-item-copy";
 import { getPropertyValuesErrorMessage } from "@/helpers/work-item-property-values";
+import type { TWorkItemCreateResponse } from "@/helpers/work-item-property-values";
+import { getWorkshopErrorMessage, reportChecklistWarnings } from "@/helpers/workshop-checklist";
+import type { TWorkshopTime } from "@/helpers/workshop-checklist";
 import { isDraftChangedError, moveWorkspaceDraftToProject } from "@/helpers/workspace-draft-move";
 // hooks
 import { useIssueModal } from "@/hooks/context/use-issue-modal";
@@ -56,6 +61,7 @@ import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import { usePlatformOS } from "@/hooks/use-platform-os";
+import { useWorkItemChecklist } from "@/hooks/use-workshop-checklist";
 import { useProjectIssueProperties } from "@/hooks/use-project-issue-properties";
 // Hangar extensions
 import { WorkItemModalAdditionalProperties } from "@/plane-web/components/issues/issue-modal/modal-additional-properties";
@@ -76,6 +82,8 @@ export interface IssueFormProps {
   onCreateMoreToggleChange: (value: boolean) => void;
   /** Set for a copy of a work item that has sub-work items. */
   copySubItems?: TCopySubItemsOption;
+  /** The time of the Workshop being created, where that is already known. */
+  workshopTime?: TWorkshopTime;
   onChange?: (formData: Partial<TIssue> | null) => void;
   onClose: () => void;
   onSubmit: (values: Partial<TIssue>, is_draft_issue?: boolean) => Promise<void>;
@@ -109,6 +117,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     isCreateMoreToggleEnabled,
     onCreateMoreToggleChange,
     copySubItems,
+    workshopTime,
     isDraft,
     moveToIssue = false,
     modalTitle = `${data?.id ? t("update") : isDraft ? t("create_a_draft") : t("create_new_issue")}`,
@@ -177,6 +186,16 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
 
   const projectId = watch("project_id");
   const previousProjectIdRef = useRef(projectId);
+  const shownCopySubItems = copySubItems?.projectId === projectId ? copySubItems : undefined;
+  const checklist = useWorkItemChecklist({
+    workspaceSlug: workspaceSlug?.toString(),
+    projectId,
+    typeId: watch("type_id"),
+    data,
+    isDraft,
+    moveToIssue,
+    isReplacedByCopy: !!shownCopySubItems?.isEnabled && shownCopySubItems.count <= MAX_COPIED_SUB_ITEMS,
+  });
 
   const isDisabled = isSubmitting || isApplyingTemplate || isRelocatingAssets;
 
@@ -322,8 +341,11 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     // this condition helps to move the issues from draft to project issues
     if (formData.hasOwnProperty("is_draft")) submitData.is_draft = formData.is_draft;
 
-    await onSubmit(submitData, is_draft_issue)
+    // A draft holds no checklist choice either.
+    const checklistPayload = isDraft || is_draft_issue ? {} : checklist.payload;
+    await onSubmit({ ...submitData, ...checklistPayload }, is_draft_issue)
       .then(() => {
+        checklist.reset();
         setGptAssistantModal(false);
         if (isCreateMoreToggleEnabled && workItemTemplateId) {
           handleTemplateChange({
@@ -344,6 +366,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
       })
       .catch((error) => {
         console.error(error);
+        checklist.resetIfGone(error);
       });
   };
 
@@ -364,20 +387,24 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
         workspaceSlug: workspaceSlug?.toString(),
         issueTypeId: formValues.type_id,
       });
-      await moveWorkspaceDraftToProject({
+      const created: TWorkItemCreateResponse = await moveWorkspaceDraftToProject({
         draft: data as Partial<TWorkspaceDraftIssue>,
-        formValues,
+        formValues: { ...formValues, ...checklist.payload },
         propertyValues,
         moveIssue: (payload) => moveIssue(workspaceSlug.toString(), draftId, payload),
       });
       setIssuePropertyValues({});
+      reportChecklistWarnings([created.checklist], t);
     } catch (error) {
+      checklist.resetIfGone(error);
       setToast({
         type: "error",
         title: "Error!",
         message: isDraftChangedError(error)
           ? t("workspace_draft_issues.toasts.moved.changed")
-          : (getPropertyValuesErrorMessage(error) ?? "Failed to move work item to project. Please try again."),
+          : (getWorkshopErrorMessage(error, t) ??
+            getPropertyValuesErrorMessage(error) ??
+            "Failed to move work item to project. Please try again."),
       });
     } finally {
       setIsMoving(false);
@@ -513,6 +540,17 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                   workspaceSlug={workspaceSlug?.toString()}
                 />
               )}
+              <div className="pt-3 empty:hidden">
+                <WorkshopChecklistField
+                  workspaceSlug={workspaceSlug?.toString()}
+                  templates={checklist.templates}
+                  value={checklist.value}
+                  onChange={checklist.setValue}
+                  isReplacedByCopy={checklist.isReplacedByCopy}
+                  time={workshopTime}
+                  timeZone={getProjectById(projectId)?.timezone}
+                />
+              </div>
             </DialogBody>
             <div className="shrink-0">
               <IssueDefaultProperties
@@ -528,11 +566,11 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                 handleFormChange={handleFormChange}
                 setSelectedParentIssue={setSelectedParentIssue}
               />
-              {copySubItems && copySubItems.projectId === projectId && (
+              {shownCopySubItems && (
                 <IssueCopySubItems
-                  count={copySubItems.count}
-                  isEnabled={copySubItems.isEnabled}
-                  onChange={copySubItems.onChange}
+                  count={shownCopySubItems.count}
+                  isEnabled={shownCopySubItems.isEnabled}
+                  onChange={shownCopySubItems.onChange}
                 />
               )}
             </div>

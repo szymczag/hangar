@@ -835,9 +835,7 @@
       "project_label": "Neuen Workshop erstellen in",
       "project_placeholder": "Projekt auswählen",
       "button": "Workshop erstellen",
-      "not_offered": "Dieses Projekt bietet keine Workshops an. Ein Projektadministrator kann sie in den Einstellungen für Arbeitselementtypen des Projekts aktivieren.",
-      "checklist_skipped_title": "Checkliste hinzugefügt, einige Zuständige übersprungen",
-      "checklist_skipped_message": "Einigen in der Vorlage genannten Personen kann in diesem Projekt keine Arbeit zugewiesen werden."
+      "not_offered": "Dieses Projekt bietet keine Workshops an. Ein Projektadministrator kann sie in den Einstellungen für Arbeitselementtypen des Projekts aktivieren."
     },
     "templates": {
       "name_required": "Geben Sie der Vorlage einen Namen.",

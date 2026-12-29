@@ -448,6 +448,24 @@
       "due_dates_changed": "mengubah tanggal jatuh tempo {count, plural, one {# tugas} other {# tugas}} di daftar periksa"
     }
   },
+  "workshop_checklist": {
+    "summary": "{count, plural, =1 {# tugas, {when}} one {# tugas, yang pertama {when}} other {# tugas, yang pertama {when}}}",
+    "when_before": "{count, plural, one {# hari sebelum workshop} other {# hari sebelum workshop}}",
+    "when_on_the_day": "pada hari workshop",
+    "when_after": "{count, plural, one {# hari sesudah workshop} other {# hari sesudah workshop}}",
+    "empty": "Daftar periksa ini tidak memiliki tugas.",
+    "show_tasks": "Tampilkan tugas",
+    "hide_tasks": "Sembunyikan tugas",
+    "role": "Peran: {name}",
+    "dates_later": "Tugas mendapatkan tanggalnya saat Anda menambahkan sesi.",
+    "replaced_by_copy": "Sub-item kerja yang disalin menggantikan daftar periksa.",
+    "created": "{count, plural, one {Item kerja dibuat dengan # tugas dari daftar periksa.} other {Item kerja dibuat dengan # tugas dari daftar periksa.}}",
+    "added": "{count, plural, one {# tugas telah ditambahkan dari daftar periksa.} other {# tugas telah ditambahkan dari daftar periksa.}}",
+    "skipped": "Orang-orang ini tidak dapat ditugaskan pekerjaan di proyek ini, sehingga daftar periksa melewati mereka: {names}.",
+    "failed": "{count, plural, one {Workshop telah dibuat, tetapi daftar periksanya tidak dapat ditambahkan.} other {# workshop telah dibuat, tetapi daftar periksanya tidak dapat ditambahkan.}}",
+    "gone": "Daftar periksa ini sudah tidak ada. Silakan pilih yang lain.",
+    "trainer_required": "Workshop memerlukan setidaknya satu pelatih aktif. Isi bidang pelatih atau \"{assignees}\" dan tugaskan hanya pelatih aktif."
+  },
   "work_item_copy": {
     "sub_items": {
       "label": "Salin juga sub-item kerja ({count})",

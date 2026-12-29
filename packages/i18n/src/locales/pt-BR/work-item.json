@@ -448,6 +448,24 @@
       "due_dates_changed": "alterou {count, plural, one {a data de vencimento de # tarefa} many {as datas de vencimento de # tarefas} other {as datas de vencimento de # tarefas}} da lista de verificação"
     }
   },
+  "workshop_checklist": {
+    "summary": "{count, plural, =1 {# tarefa, {when}} one {# tarefa, a primeira {when}} many {# tarefas, a primeira {when}} other {# tarefas, a primeira {when}}}",
+    "when_before": "{count, plural, one {# dia antes do workshop} many {# dias antes do workshop} other {# dias antes do workshop}}",
+    "when_on_the_day": "no dia do workshop",
+    "when_after": "{count, plural, one {# dia depois do workshop} many {# dias depois do workshop} other {# dias depois do workshop}}",
+    "empty": "Esta lista de verificação não tem tarefas.",
+    "show_tasks": "Mostrar tarefas",
+    "hide_tasks": "Ocultar tarefas",
+    "role": "Função: {name}",
+    "dates_later": "As tarefas recebem suas datas quando você adiciona uma sessão.",
+    "replaced_by_copy": "Os sub-itens de trabalho copiados substituem a lista de verificação.",
+    "created": "{count, plural, one {Item de trabalho criado com # tarefa da lista de verificação.} many {Item de trabalho criado com # tarefas da lista de verificação.} other {Item de trabalho criado com # tarefas da lista de verificação.}}",
+    "added": "{count, plural, one {# tarefa foi adicionada da lista de verificação.} many {# tarefas foram adicionadas da lista de verificação.} other {# tarefas foram adicionadas da lista de verificação.}}",
+    "skipped": "Estas pessoas não podem receber trabalho neste projeto, por isso a lista de verificação as ignorou: {names}.",
+    "failed": "{count, plural, one {O workshop foi criado, mas não foi possível adicionar sua lista de verificação.} many {# workshops foram criados, mas não foi possível adicionar suas listas de verificação.} other {# workshops foram criados, mas não foi possível adicionar suas listas de verificação.}}",
+    "gone": "Esta lista de verificação não existe mais. Escolha outra.",
+    "trainer_required": "Um workshop precisa de pelo menos um instrutor ativo. Preencha o campo de instrutores ou \"{assignees}\" e atribua somente instrutores ativos."
+  },
   "work_item_copy": {
     "sub_items": {
       "label": "Copiar também os sub-itens de trabalho ({count})",

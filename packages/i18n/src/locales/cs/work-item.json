@@ -448,6 +448,24 @@
       "due_dates_changed": "změna {count, plural, one {termínu # úkolu} few {termínů # úkolů} many {termínů # úkolu} other {termínů # úkolů}} z kontrolního seznamu"
     }
   },
+  "workshop_checklist": {
+    "summary": "{count, plural, =1 {# úkol, {when}} one {# úkol, první {when}} few {# úkoly, první {when}} many {# úkolu, první {when}} other {# úkolů, první {when}}}",
+    "when_before": "{count, plural, one {# den před workshopem} few {# dny před workshopem} many {# dne před workshopem} other {# dní před workshopem}}",
+    "when_on_the_day": "v den workshopu",
+    "when_after": "{count, plural, one {# den po workshopu} few {# dny po workshopu} many {# dne po workshopu} other {# dní po workshopu}}",
+    "empty": "Tento kontrolní seznam nemá žádné úkoly.",
+    "show_tasks": "Zobrazit úkoly",
+    "hide_tasks": "Skrýt úkoly",
+    "role": "Role: {name}",
+    "dates_later": "Úkoly dostanou termín splnění, jakmile workshopu přidáte termín konání.",
+    "replaced_by_copy": "Zkopírované podřízené pracovní položky nahrazují kontrolní seznam.",
+    "created": "{count, plural, one {Pracovní položka byla vytvořena s # úkolem z kontrolního seznamu.} few {Pracovní položka byla vytvořena s # úkoly z kontrolního seznamu.} many {Pracovní položka byla vytvořena s # úkolu z kontrolního seznamu.} other {Pracovní položka byla vytvořena s # úkoly z kontrolního seznamu.}}",
+    "added": "{count, plural, one {Z kontrolního seznamu byl přidán # úkol.} few {Z kontrolního seznamu byly přidány # úkoly.} many {Z kontrolního seznamu bylo přidáno # úkolu.} other {Z kontrolního seznamu bylo přidáno # úkolů.}}",
+    "skipped": "Těmto osobám nelze v tomto projektu přiřadit práci, proto je kontrolní seznam vynechal: {names}.",
+    "failed": "{count, plural, one {Workshop byl vytvořen, ale jeho kontrolní seznam se nepodařilo přidat.} few {Byly vytvořeny # workshopy, ale jejich kontrolní seznamy se nepodařilo přidat.} many {Bylo vytvořeno # workshopu, ale jejich kontrolní seznamy se nepodařilo přidat.} other {Bylo vytvořeno # workshopů, ale jejich kontrolní seznamy se nepodařilo přidat.}}",
+    "gone": "Tento kontrolní seznam už neexistuje. Vyberte prosím jiný.",
+    "trainer_required": "Workshop potřebuje alespoň jednoho aktivního lektora. Vyplňte pole pro lektory nebo „{assignees}“ a přiřazujte pouze aktivní lektory."
+  },
   "work_item_copy": {
     "sub_items": {
       "label": "Kopírovat i podřízené pracovní položky ({count})",

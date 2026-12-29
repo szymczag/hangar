@@ -22,7 +22,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from plane.db.models import Issue, IssueAssignee, IssueType, ProjectMember, State, StateGroup
+from plane.db.models import Issue, IssueAssignee, IssueType, ProjectMember, State, StateGroup, User
 from plane.ext.services.workshop_properties import delivering_trainer_ids
 from plane.ext.models import (
     TrainerProfile,
@@ -37,6 +37,9 @@ from plane.utils.host import base_host
 # The role floor an assignee must clear, matching IssueCreateSerializer. A guest
 # can be a member of the project without being assignable work.
 ASSIGNABLE_ROLE = 15
+
+# "The workspace's default", as opposed to None, which is "no checklist".
+DEFAULT_TEMPLATE = object()
 
 logger = logging.getLogger(__name__)
 
@@ -304,8 +307,38 @@ def apply_checklist_template(*, template, issue, actor, request=None):
     return {"created": created, "skipped_assignees": skipped_assignees}
 
 
-def apply_default_checklist(issue, *, actor, request=None):
-    """Give a new Workshop the workspace's default checklist, if there is one.
+def chosen_checklist_template(workspace_id, template_id):
+    """The template a request names with `checklist_template_id`; None when it names none.
+
+    Raises `WorkshopChecklistTemplate.DoesNotExist` for one this workspace does
+    not have, and for any while the feature is off.
+    """
+    if template_id is None:
+        return None
+    if not settings.GOOGLE_CALENDAR_CAPACITY_ENABLED:
+        raise WorkshopChecklistTemplate.DoesNotExist
+    return WorkshopChecklistTemplate.objects.get(workspace_id=workspace_id, pk=template_id)
+
+
+def checklist_report(result):
+    """What a client can say about the checklist of a new Workshop; None when none was to be applied."""
+    if result is None:
+        return None
+    return {
+        "created": len(result["created"]),
+        "skipped_assignees": list(
+            User.objects.filter(pk__in=result["skipped_assignees"])
+            .order_by("display_name")
+            .values_list("display_name", flat=True)
+        ),
+        "failed": result.get("failed", False),
+    }
+
+
+def apply_default_checklist(issue, *, actor, request=None, template=DEFAULT_TEMPLATE):
+    """Give a new Workshop its checklist: the workspace's default, or the `template` chosen instead.
+
+    With `template=None` it gets none.
 
     Called by every route that makes a work item a Workshop -- created in the
     app or through the API, imported from the calendar, or switched to the
@@ -318,9 +351,10 @@ def apply_default_checklist(issue, *, actor, request=None):
     A checklist is a convenience: a workshop without one is still a workshop.
     A failure here is logged and rolled back to a savepoint, never allowed to
     take the work item down with it. Returns the result of
-    `apply_checklist_template`, or None when nothing was applied.
+    `apply_checklist_template` (with `failed` set after a failure), or None when
+    there was nothing to apply.
     """
-    if actor is None or not settings.GOOGLE_CALENDAR_CAPACITY_ENABLED:
+    if template is None or actor is None or not settings.GOOGLE_CALENDAR_CAPACITY_ENABLED:
         return None
     if issue.type_id is None or issue.type.system_key != IssueType.SystemKey.WORKSHOP:
         return None
@@ -333,19 +367,20 @@ def apply_default_checklist(issue, *, actor, request=None):
         project_id=issue.project_id, member_id=actor.id, role__gte=ASSIGNABLE_ROLE, is_active=True
     ).exists():
         return None
-    template = (
-        WorkshopChecklistTemplate.objects.filter(workspace_id=issue.workspace_id, is_default=True)
-        .order_by("created_at", "id")
-        .first()
-    )
-    if template is None:
-        return None
+    if template is DEFAULT_TEMPLATE:
+        template = (
+            WorkshopChecklistTemplate.objects.filter(workspace_id=issue.workspace_id, is_default=True)
+            .order_by("created_at", "id")
+            .first()
+        )
+        if template is None:
+            return None
     try:
         with transaction.atomic():
             return apply_checklist_template(template=template, issue=issue, actor=actor, request=request)
     except Exception:
-        logger.exception("Applying the default checklist to workshop %s failed", issue.id)
-        return None
+        logger.exception("Applying the checklist to workshop %s failed", issue.id)
+        return {"created": [], "skipped_assignees": [], "failed": True}
 
 
 def mark_due_dates_manual(issue_ids):

@@ -448,6 +448,24 @@
       "due_dates_changed": "更改了检查清单中 {count, plural, one {# 项任务} other {# 项任务}}的截止日期"
     }
   },
+  "workshop_checklist": {
+    "summary": "{count, plural, =1 {# 项任务，{when}} one {# 项任务，第一项在{when}} other {# 项任务，第一项在{when}}}",
+    "when_before": "{count, plural, one {工作坊前 # 天} other {工作坊前 # 天}}",
+    "when_on_the_day": "工作坊当天",
+    "when_after": "{count, plural, one {工作坊后 # 天} other {工作坊后 # 天}}",
+    "empty": "此检查清单没有任务。",
+    "show_tasks": "显示任务",
+    "hide_tasks": "隐藏任务",
+    "role": "角色：{name}",
+    "dates_later": "添加场次后，任务将获得截止日期。",
+    "replaced_by_copy": "复制的子工作项将取代检查清单。",
+    "created": "{count, plural, one {已创建工作项，并从检查清单添加了 # 项任务。} other {已创建工作项，并从检查清单添加了 # 项任务。}}",
+    "added": "{count, plural, one {已从检查清单添加 # 项任务。} other {已从检查清单添加 # 项任务。}}",
+    "skipped": "以下人员无法在此项目中被分配工作，因此检查清单已将其跳过：{names}。",
+    "failed": "{count, plural, one {工作坊已创建，但无法添加其检查清单。} other {已创建 # 个工作坊，但无法添加其检查清单。}}",
+    "gone": "此检查清单已不存在。请选择其他检查清单。",
+    "trainer_required": "工作坊至少需要一名有效的培训师。请填写培训师字段或“{assignees}”，并且只指派有效的培训师。"
+  },
   "work_item_copy": {
     "sub_items": {
       "label": "同时复制子工作项（{count}）",

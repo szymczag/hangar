@@ -448,6 +448,24 @@
       "due_dates_changed": "đã thay đổi ngày hết hạn của {count, plural, one {# nhiệm vụ} other {# nhiệm vụ}} trong danh sách kiểm tra"
     }
   },
+  "workshop_checklist": {
+    "summary": "{count, plural, =1 {# công việc, {when}} one {# công việc, việc đầu tiên {when}} other {# công việc, việc đầu tiên {when}}}",
+    "when_before": "{count, plural, one {# ngày trước workshop} other {# ngày trước workshop}}",
+    "when_on_the_day": "vào ngày diễn ra workshop",
+    "when_after": "{count, plural, one {# ngày sau workshop} other {# ngày sau workshop}}",
+    "empty": "Danh sách kiểm tra này không có công việc nào.",
+    "show_tasks": "Hiển thị công việc",
+    "hide_tasks": "Ẩn công việc",
+    "role": "Vai trò: {name}",
+    "dates_later": "Các công việc sẽ có ngày đến hạn khi bạn thêm một buổi.",
+    "replaced_by_copy": "Các mục công việc con được sao chép sẽ thay thế danh sách kiểm tra.",
+    "created": "{count, plural, one {Đã tạo mục công việc với # công việc từ danh sách kiểm tra.} other {Đã tạo mục công việc với # công việc từ danh sách kiểm tra.}}",
+    "added": "{count, plural, one {Đã thêm # công việc từ danh sách kiểm tra.} other {Đã thêm # công việc từ danh sách kiểm tra.}}",
+    "skipped": "Không thể giao việc cho những người này trong dự án này nên danh sách kiểm tra đã bỏ qua họ: {names}.",
+    "failed": "{count, plural, one {Đã tạo workshop nhưng không thể thêm danh sách kiểm tra.} other {Đã tạo # workshop nhưng không thể thêm danh sách kiểm tra của chúng.}}",
+    "gone": "Danh sách kiểm tra này không còn tồn tại. Vui lòng chọn danh sách khác.",
+    "trainer_required": "Workshop cần ít nhất một giảng viên đang hoạt động. Hãy điền trường giảng viên hoặc \"{assignees}\" và chỉ giao cho giảng viên đang hoạt động."
+  },
   "work_item_copy": {
     "sub_items": {
       "label": "Sao chép cả các mục công việc con ({count})",

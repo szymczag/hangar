@@ -189,6 +189,48 @@ describe("Make a copy of a work item with sub-work items", () => {
   });
 });
 
+describe("Creating a Workshop", () => {
+  it("says how many tasks the checklist added and who was left out", async () => {
+    mocks.create.mockResolvedValue({
+      id: "new",
+      project_id: "project",
+      checklist: { created: 12, skipped_assignees: ["Anna"], failed: false },
+    });
+    await openCopy({ project_id: "project" });
+    await save({ checklist_template_id: "online" } as Partial<TIssue>);
+    expect(sent()).toMatchObject({ checklist_template_id: "online" });
+    expect(mocks.setToast.mock.calls.map(([toast]) => [toast.type, toast.message])).toEqual([
+      ["success", 'workshop_checklist.created {"count":12}'],
+      ["warning", 'workshop_checklist.skipped {"names":"Anna"}'],
+    ]);
+  });
+
+  it("says so when the checklist could not be added", async () => {
+    mocks.create.mockResolvedValue({
+      id: "new",
+      project_id: "project",
+      checklist: { created: 0, skipped_assignees: [], failed: true },
+    });
+    await openCopy({ project_id: "project" });
+    await save();
+    expect(mocks.setToast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "warning", message: 'workshop_checklist.failed {"count":1}' })
+    );
+  });
+
+  it.each([
+    [{ assignees: "A Workshop needs a trainer." }, "workshop_checklist.trainer_required"],
+    [{ checklist_template_id: ["Gone"] }, "workshop_checklist.gone"],
+  ])("explains the refusal %j", async (error, message) => {
+    mocks.create.mockRejectedValueOnce(error);
+    await openCopy({ project_id: "project" });
+    await save();
+    expect(mocks.setToast).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "error", message: expect.stringContaining(message) })
+    );
+  });
+});
+
 describe("IssueCopySubItems", () => {
   it("names the count and reports the change", () => {
     const onChange = vi.fn();

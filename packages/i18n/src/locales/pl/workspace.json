@@ -835,9 +835,7 @@
       "project_label": "Utwórz nowy warsztat w",
       "project_placeholder": "Wybierz projekt",
       "button": "Utwórz warsztat",
-      "not_offered": "Ten projekt nie oferuje warsztatów. Administrator projektu może je włączyć w ustawieniach typów elementów pracy projektu.",
-      "checklist_skipped_title": "Dodano listę kontrolną, pominięto niektóre osoby przypisane",
-      "checklist_skipped_message": "Niektórym osobom wskazanym w szablonie nie można przypisywać pracy w tym projekcie."
+      "not_offered": "Ten projekt nie oferuje warsztatów. Administrator projektu może je włączyć w ustawieniach typów elementów pracy projektu."
     },
     "templates": {
       "name_required": "Należy nadać szablonowi nazwę.",

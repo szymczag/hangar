@@ -835,9 +835,7 @@
       "project_label": "Crear un nuevo taller en",
       "project_placeholder": "Elija un proyecto",
       "button": "Crear taller",
-      "not_offered": "Este proyecto no ofrece talleres. Un administrador del proyecto puede activarlos en la configuración de tipos de elementos de trabajo del proyecto.",
-      "checklist_skipped_title": "Lista de comprobación añadida; se omitieron algunos responsables",
-      "checklist_skipped_message": "A algunas personas indicadas en la plantilla no se les puede asignar trabajo en este proyecto."
+      "not_offered": "Este proyecto no ofrece talleres. Un administrador del proyecto puede activarlos en la configuración de tipos de elementos de trabajo del proyecto."
     },
     "templates": {
       "name_required": "Asigne un nombre a la plantilla.",

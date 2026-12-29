@@ -45,7 +45,13 @@ vi.mock("@plane/i18n", async () => {
 vi.mock("react-router", () => ({
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
 }));
-vi.mock("./create-workshop", () => ({ CreateWorkshop: () => null }));
+vi.mock("./create-workshop", () => ({
+  CreateWorkshop: ({ time, onCreated }: { time?: { startsAt: string }; onCreated: (issue: unknown) => void }) => (
+    <button type="button" data-starts-at={time?.startsAt} onClick={() => onCreated(draft.issue)}>
+      Create workshop
+    </button>
+  ),
+}));
 vi.mock("./workshop-picker", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./workshop-picker")>()),
   WorkshopPicker: () => null,
@@ -165,6 +171,17 @@ describe("workshop planner actions", () => {
     fireEvent.click(screen.getByText("select"));
     const link = screen.getByText("Open TRN-14");
     expect(link.getAttribute("href")).toBe("/acme/browse/TRN-14/");
+  });
+
+  it("offers no second Create workshop for the one just created", () => {
+    state.pages = [{ results: [{ ...draft, issue: null, issue_id: null }], count: 1, next_offset: null }];
+    planner();
+    fireEvent.click(screen.getByText("select"));
+    fireEvent.click(screen.getByRole("button", { name: "Schedule workshop" }));
+    const create = screen.getByText("Create workshop");
+    expect(create.dataset.startsAt).toBe(draft.hold?.workshop_starts_at);
+    fireEvent.click(create);
+    expect(screen.queryByText("Create workshop")).toBeNull();
   });
 
   it("passes the saved plans' paging and load failure to the toolbar", () => {

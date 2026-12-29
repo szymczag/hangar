@@ -835,9 +835,7 @@
       "project_label": "Yeni atölyenin oluşturulacağı proje",
       "project_placeholder": "Bir proje seçin",
       "button": "Atölye oluştur",
-      "not_offered": "Bu proje Atölye sunmuyor. Bir proje yöneticisi bunları projenin iş öğesi türü ayarlarından açabilir.",
-      "checklist_skipped_title": "Kontrol listesi eklendi, bazı atananlar atlandı",
-      "checklist_skipped_message": "Şablonda adı geçen bazı kişilere bu projede iş atanamaz."
+      "not_offered": "Bu proje Atölye sunmuyor. Bir proje yöneticisi bunları projenin iş öğesi türü ayarlarından açabilir."
     },
     "templates": {
       "name_required": "Şablona bir ad verin.",

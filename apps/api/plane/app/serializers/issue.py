@@ -48,6 +48,7 @@ from plane.db.models import (
     IssueType,
     StateGroup,
 )
+from plane.ext.models import WorkshopChecklistTemplate
 from plane.ext.services import (
     WorkItemInvariantError,
     configured_default_issue_type,
@@ -56,7 +57,13 @@ from plane.ext.services import (
     validate_workshop_rules,
 )
 from plane.ext.services.sub_item_copy import copy_sub_items
-from plane.ext.services.workshop_checklist import apply_default_checklist, mark_due_dates_manual
+from plane.ext.services.workshop_checklist import (
+    DEFAULT_TEMPLATE,
+    apply_default_checklist,
+    chosen_checklist_template,
+    mark_due_dates_manual,
+)
+from plane.ext.services.workshop_properties import trainers_named_in
 from plane.ext.services.property_values import (
     PropertyValuesError,
     replace_property_values,
@@ -151,6 +158,9 @@ class IssueCreateSerializer(BaseSerializer):
 
     # What create() copied for ``copy_sub_items_from``, for the view to announce.
     copied_sub_items = None
+    # What apply_default_checklist did for a new Workshop, and the assignees it got from its trainers.
+    applied_checklist = None
+    assigned_trainer_ids = None
 
     class Meta:
         model = Issue
@@ -186,6 +196,10 @@ class IssueCreateSerializer(BaseSerializer):
         # starts with. Opted into the same way, by naming the actor.
         if self.instance is None and self.context.get("sub_items_actor") is not None:
             fields["copy_sub_items_from"] = serializers.UUIDField(write_only=True, required=False, allow_null=True)
+        # Fork (see FORK.md): the checklist a work item that becomes a Workshop
+        # starts with; null for none. Without the key it is the default one.
+        if self.context.get("accepts_checklist_choice"):
+            fields["checklist_template_id"] = serializers.UUIDField(write_only=True, required=False, allow_null=True)
         return fields
 
     def to_representation(self, instance):
@@ -280,6 +294,16 @@ class IssueCreateSerializer(BaseSerializer):
         if "parent" in attrs:
             attrs["parent"] = scoped_parent
 
+        if "checklist_template_id" in attrs:
+            attrs["checklist_template"] = self._chosen_template(attrs.pop("checklist_template_id"), effective_type)
+
+        # Fork (see FORK.md): naming a trainer assigns them, so a Workshop with
+        # only its trainers filled in has the assignees the rules ask for.
+        if self.instance is None and not attrs.get("assignee_ids"):
+            named = trainers_named_in(attrs.get("property_values"), effective_type, self.context.get("project_id"))
+            if named:
+                attrs["assignee_ids"] = self.assigned_trainer_ids = named
+
         # Fork (see FORK.md): the Workshop rules, shared with the public API.
         try:
             validate_workshop_rules(
@@ -304,6 +328,24 @@ class IssueCreateSerializer(BaseSerializer):
         # property_values is checked in create(), inside the transaction that
         # writes it, against the type the work item is actually given.
         return attrs
+
+    def _chosen_template(self, template_id, issue_type):
+        """The checklist template asked for, None for none; refused unless a Workshop comes out of this."""
+        becomes_workshop = (
+            issue_type is not None
+            and issue_type.system_key == IssueType.SystemKey.WORKSHOP
+            and (self.instance is None or self.instance.type_id != issue_type.pk)
+        )
+        if template_id is not None and not becomes_workshop:
+            raise serializers.ValidationError(
+                {"checklist_template_id": "A checklist can be chosen only for a work item that becomes a Workshop."}
+            )
+        try:
+            return chosen_checklist_template(self.context.get("workspace_id"), template_id)
+        except WorkshopChecklistTemplate.DoesNotExist as exc:
+            raise serializers.ValidationError(
+                {"checklist_template_id": "This checklist template does not exist."}
+            ) from exc
 
     def _resolve_property_values(self, payload, issue_type):
         """Check the inline bundle with the property-values endpoint's rules.
@@ -335,6 +377,7 @@ class IssueCreateSerializer(BaseSerializer):
         labels = validated_data.pop("label_ids", None)
         property_values = validated_data.pop("property_values", None)
         copy_sub_items_from = validated_data.pop("copy_sub_items_from", None)
+        checklist_template = validated_data.pop("checklist_template", DEFAULT_TEMPLATE)
 
         project_id = self.context["project_id"]
         workspace_id = self.context["workspace_id"]
@@ -449,8 +492,8 @@ class IssueCreateSerializer(BaseSerializer):
         if resolved_property_values is not None:
             replace_property_values(issue, resolved_property_values, actor=self.context.get("property_values_actor"))
 
-        # Fork (see FORK.md): copied sub-work items take the place of the default
-        # checklist, which the copied Workshop's own ones came from.
+        # Fork (see FORK.md): copied sub-work items take the place of the
+        # checklist, also of a chosen one, which the copied Workshop's own ones came from.
         if copy_sub_items_from is not None:
             try:
                 self.copied_sub_items = copy_sub_items(
@@ -461,14 +504,15 @@ class IssueCreateSerializer(BaseSerializer):
             if self.copied_sub_items["created"]:
                 return issue
 
-        # Fork (see FORK.md): a new Workshop starts with the default checklist.
-        apply_default_checklist(issue, actor=issue.created_by)
+        # Fork (see FORK.md): a new Workshop starts with the chosen checklist, or the default one.
+        self.applied_checklist = apply_default_checklist(issue, actor=issue.created_by, template=checklist_template)
 
         return issue
 
     def update(self, instance, validated_data):
         assignees = validated_data.pop("assignee_ids", None)
         labels = validated_data.pop("label_ids", None)
+        checklist_template = validated_data.pop("checklist_template", DEFAULT_TEMPLATE)
 
         # Related models
         project_id = instance.project_id
@@ -519,7 +563,7 @@ class IssueCreateSerializer(BaseSerializer):
                 pass
 
         # Fork (see FORK.md): a hand-set due date stops following the workshop,
-        # and a work item that becomes a Workshop gets the default checklist.
+        # and a work item that becomes a Workshop gets the chosen or default checklist.
         if "target_date" in validated_data and validated_data["target_date"] != instance.target_date:
             mark_due_dates_manual([instance.id])
         became_workshop = "type" in validated_data and validated_data["type"].pk != instance.type_id
@@ -528,7 +572,7 @@ class IssueCreateSerializer(BaseSerializer):
         instance.updated_at = timezone.now()
         instance = super().update(instance, validated_data)
         if became_workshop:
-            apply_default_checklist(instance, actor=instance.updated_by)
+            apply_default_checklist(instance, actor=instance.updated_by, template=checklist_template)
         return instance
 
 

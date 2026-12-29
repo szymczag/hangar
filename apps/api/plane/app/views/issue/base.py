@@ -70,7 +70,7 @@ from plane.db.models import (
 )
 from plane.ext.services import APP_PROJECT_LOCK_KEYS, lock_work_item_edit, sends_any_key
 from plane.ext.services.sub_item_copy import announce_sub_items
-from plane.ext.services.workshop_checklist import mark_due_dates_manual
+from plane.ext.services.workshop_checklist import checklist_report, mark_due_dates_manual
 from plane.throttles.asset import IssueCopyRateThrottle
 from plane.utils.filters import ComplexFilterBackend, IssueFilterSet, filter_once
 from plane.utils.global_paginator import paginate
@@ -429,16 +429,21 @@ class IssueViewSet(BaseViewSet):
                 "property_values_actor": request.user,
                 # Fork (see FORK.md): accept copy_sub_items_from, same role check.
                 "sub_items_actor": request.user,
+                "accepts_checklist_choice": True,
             },
         )
 
         if serializer.is_valid():
             serializer.save()
+            requested_data = request.data
+            # Fork (see FORK.md): trainers named only in the trainer property were assigned.
+            if serializer.assigned_trainer_ids:
+                requested_data = {**request.data, "assignee_ids": serializer.assigned_trainer_ids}
 
             # Track the issue
             issue_activity.delay(
                 type="issue.activity.created",
-                requested_data=json.dumps(self.request.data, cls=DjangoJSONEncoder),
+                requested_data=json.dumps(requested_data, cls=DjangoJSONEncoder),
                 actor_id=str(request.user.id),
                 issue_id=str(serializer.data.get("id", None)),
                 project_id=str(project_id),
@@ -515,6 +520,8 @@ class IssueViewSet(BaseViewSet):
                     origin=base_host(request=request, is_app=True),
                 )
                 issue["skipped_assignees"] = serializer.copied_sub_items["skipped_assignees"]
+            if serializer.applied_checklist is not None:
+                issue["checklist"] = checklist_report(serializer.applied_checklist)
             return Response(issue, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -742,7 +749,11 @@ class IssueViewSet(BaseViewSet):
             issue,
             data=request.data,
             partial=True,
-            context={"project_id": project_id, "workspace_id": project.workspace_id},
+            context={
+                "project_id": project_id,
+                "workspace_id": project.workspace_id,
+                "accepts_checklist_choice": True,
+            },
         )
         if serializer.is_valid():
             serializer.save()

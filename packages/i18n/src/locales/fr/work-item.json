@@ -448,6 +448,24 @@
       "due_dates_changed": "a modifié {count, plural, one {la date d’échéance de # tâche} many {les dates d’échéance de # tâches} other {les dates d’échéance de # tâches}} de la liste de contrôle"
     }
   },
+  "workshop_checklist": {
+    "summary": "{count, plural, =1 {# tâche, {when}} one {# tâche, la première {when}} many {# tâches, la première {when}} other {# tâches, la première {when}}}",
+    "when_before": "{count, plural, one {# jour avant l’atelier} many {# jours avant l’atelier} other {# jours avant l’atelier}}",
+    "when_on_the_day": "le jour de l’atelier",
+    "when_after": "{count, plural, one {# jour après l’atelier} many {# jours après l’atelier} other {# jours après l’atelier}}",
+    "empty": "Cette liste de contrôle ne contient aucune tâche.",
+    "show_tasks": "Afficher les tâches",
+    "hide_tasks": "Masquer les tâches",
+    "role": "Rôle : {name}",
+    "dates_later": "Les tâches reçoivent leurs dates dès que vous ajoutez une session.",
+    "replaced_by_copy": "Les sous-éléments de travail copiés remplacent la liste de contrôle.",
+    "created": "{count, plural, one {Élément de travail créé avec # tâche de la liste de contrôle.} many {Élément de travail créé avec # tâches de la liste de contrôle.} other {Élément de travail créé avec # tâches de la liste de contrôle.}}",
+    "added": "{count, plural, one {# tâche a été ajoutée depuis la liste de contrôle.} many {# tâches ont été ajoutées depuis la liste de contrôle.} other {# tâches ont été ajoutées depuis la liste de contrôle.}}",
+    "skipped": "Ces personnes ne peuvent pas se voir affecter de travail dans ce projet ; la liste de contrôle les a donc ignorées : {names}.",
+    "failed": "{count, plural, one {L’atelier a été créé, mais sa liste de contrôle n’a pas pu être ajoutée.} many {# ateliers ont été créés, mais leurs listes de contrôle n’ont pas pu être ajoutées.} other {# ateliers ont été créés, mais leurs listes de contrôle n’ont pas pu être ajoutées.}}",
+    "gone": "Cette liste de contrôle n’existe plus. Veuillez en choisir une autre.",
+    "trainer_required": "Un atelier a besoin d’au moins un formateur actif. Remplissez le champ des formateurs ou « {assignees} » et n’affectez que des formateurs actifs."
+  },
   "work_item_copy": {
     "sub_items": {
       "label": "Copier aussi les sous-éléments de travail ({count})",
