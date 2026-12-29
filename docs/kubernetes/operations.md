@@ -91,7 +91,7 @@ introduces `send_password_reset_email` (the forgotten-password email, which
 its candidates `0.9.0-rc.1` and `0.9.0-rc.2` already carried), is one, so stop
 the workers for any upgrade from `0.8.0` or earlier to it or a later release.
 
-`0.9.18-rc.1` also adds a task, `plane.ext.tasks.notify_checklist_people`. Only
+`0.9.18` also adds a task, `plane.ext.tasks.notify_checklist_people`. Only
 notifications are lost there, so stopping the workers and draining the queue are
 optional.
 
@@ -1309,7 +1309,7 @@ later release follows these steps.
 - Do not start an older worker against a queue that holds messages for a task
   it does not register.
 
-`0.9.18-rc.1` also adds a task, `plane.ext.tasks.notify_checklist_people`. Only
+`0.9.18` also adds a task, `plane.ext.tasks.notify_checklist_people`. Only
 notifications are lost there, so for a rollback to `0.9.17` stopping the workers
 and draining the queue are optional.
 
