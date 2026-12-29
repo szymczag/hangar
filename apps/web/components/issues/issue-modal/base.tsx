@@ -125,6 +125,10 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const subItemsCopy = useSubItemsCopy(data);
   const saveErrorToast = useRef<string | undefined>(undefined);
   const leftOutReportedFor = useRef<string | undefined>(undefined);
+  // The dialog can be closed while a save is running, and the save goes on.
+  const isSaving = useRef(false);
+  const closedWhileSaving = useRef(false);
+  const createdToReport = useRef<TIssue | undefined>(undefined);
   const {
     allowedProjectIds,
     getPropertyValuesBundle,
@@ -200,6 +204,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   };
 
   const closeDialog = (saveAsDraft?: boolean) => {
+    if (closedWhileSaving.current) return;
+    closedWhileSaving.current = isSaving.current;
     if (changesMade && saveAsDraft && !data && !partlySaved) {
       handleCreateIssue(changesMade, true);
     }
@@ -210,9 +216,16 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     handleDuplicateIssueModal(false);
   };
 
-  /** Closing without the rest: the work item exists, so whoever opened the dialog for one has to know. */
+  /** Tells whoever opened the dialog about the work item it created, once. */
+  const reportCreated = async () => {
+    const created = createdToReport.current;
+    createdToReport.current = undefined;
+    if (created) await onSubmit?.(created);
+  };
+
+  /** Closing without the rest: the work item exists, so it is reported. A running save does that at its end. */
   const handleClose = (saveAsDraft?: boolean) => {
-    if (partlySaved?.created) void onSubmit?.(partlySaved.created);
+    if (!isSaving.current) void reportCreated();
     closeDialog(saveAsDraft);
     if (partlySaved?.created) reportLeftOut(partlySaved.created);
   };
@@ -321,15 +334,18 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       await finishCreate(response, is_draft_issue);
       return response;
     } catch (error: any) {
-      showSaveError(describeSaveError(error, t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed")));
       if (response && error instanceof PartNotSavedError) {
+        createdToReport.current = response;
         setPartlySaved({
           before: error.saved,
           now: error.saved,
           created: response,
           propertyValues: issuePropertyValues,
         });
+        // Closing the dialog could not name them yet. Before the error, which has to lie in front.
+        if (closedWhileSaving.current) reportLeftOut(response);
       }
+      showSaveError(describeSaveError(error, t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed")));
       throw error;
     }
   };
@@ -486,7 +502,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     };
     const fields = omit(wanted, ["cycle_id", "module_ids", "checklist_template_id"]);
     const changes = pickBy(fields, (value, key) => !isEqual(value, now[key as keyof TIssue]));
-    const created = partlySaved?.created;
+    let created = partlySaved?.created;
 
     try {
       if (!partlySaved || !isEmpty(changes)) {
@@ -497,6 +513,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
         // naming them would show them as saved even when their own requests fail.
         else if (updateIssue) await updateIssue(payload.project_id, issueId, omit(body, ["cycle_id", "module_ids"]));
         now = { ...now, ...fields };
+        if (created) created = createdToReport.current = { ...created, ...changes };
       }
       if (created && uploadedAssets.length > 0) await bindDialogAssets(created);
 
@@ -543,7 +560,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       handleClose();
     } catch (error: any) {
       console.error(error);
-      if (error instanceof PartNotSavedError) setPartlySaved({ ...partlySaved, before, now: error.saved });
+      if (error instanceof PartNotSavedError) setPartlySaved({ ...partlySaved, before, now: error.saved, created });
       // Naming a trainer assigns them only in a new Workshop, not in an edit.
       showSaveError(describeSaveError(error, t("issue_could_not_be_updated"), "workshop_checklist.assignee_required"));
       // The form keeps what was entered only when it learns of the failure.
@@ -561,12 +578,18 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
 
     let response: TIssue | undefined = undefined;
 
+    isSaving.current = true;
     try {
       if (beforeFormSubmit && !partlySaved) await beforeFormSubmit();
       if (!data?.id && !partlySaved) response = await handleCreateIssue(payload, is_draft_issue);
       else response = await handleUpdateIssue(payload);
     } finally {
-      if (response != undefined && onSubmit) await onSubmit(response);
+      isSaving.current = false;
+      createdToReport.current = response ?? createdToReport.current;
+      if (response || closedWhileSaving.current) {
+        closedWhileSaving.current = false;
+        await reportCreated();
+      }
     }
   };
 

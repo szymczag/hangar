@@ -722,7 +722,8 @@ export function WorkshopPlanner({
                     trainerIds={scheduleTrainerIds}
                     time={scheduleTime}
                     disabled={busy}
-                    onCreated={setIssue}
+                    // It can be reported late, after another one was chosen.
+                    onCreated={(created) => setIssue((chosen) => chosen ?? created)}
                   />
                 )}
               </div>
