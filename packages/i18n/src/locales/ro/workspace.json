@@ -717,7 +717,7 @@
       "open_planner": "Deschideți planificatorul de workshopuri",
       "remove_all": {
         "title": "Eliminați toate sesiunile?",
-        "content": "Toate sesiunile sunt scoase din capacitatea formatorilor, iar invitațiile din calendarul de instruire trimise pentru ele sunt retrase. Activitatea în sine rămâne.",
+        "content": "Toate sesiunile sunt scoase din capacitatea formatorilor, iar invitațiile din calendarul de instruire trimise pentru ele sunt retrase. Activitatea în sine rămâne. Datele limită pe care sesiunile le-au dat sarcinilor nefinalizate din lista de verificare sunt șterse.",
         "confirm": "Elimină tot",
         "loading": "Se elimină",
         "button": "Elimină tot"
@@ -1040,6 +1040,11 @@
       "no_hours": "Nu mai există ore de rezervare libere în acest interval. Verificați orele de rezervare ale formatorilor și blocările din calendarele lor sau căutați mai departe în timp.",
       "too_short": "Acest plan necesită {required} fără întrerupere, inclusiv pregătirea și deplasarea. Cel mai lung interval liber este de {longest}. Ajustați durata sau intervalele suplimentare ori căutați mai departe în timp.",
       "window": "Niciun început de workshop nu se încadrează în acea jumătate a zilei. Încercați „Oricând” sau căutați mai departe în timp."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{# sarcină din lista de verificare are o nouă dată limită.} few{# sarcini din lista de verificare au date limită noi.} other{# de sarcini din lista de verificare au date limită noi.}}",
+      "due_today": "{count, plural, one{# sarcină avea data limită înainte de astăzi. Acum are data limită astăzi.} few{# sarcini aveau data limită înainte de astăzi. Acum au data limită astăzi.} other{# de sarcini aveau data limită înainte de astăzi. Acum au data limită astăzi.}}",
+      "later": "Sarcinile din lista de verificare primesc data limită după programarea unei sesiuni."
     }
   }
 }

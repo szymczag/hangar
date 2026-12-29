@@ -244,9 +244,9 @@ class IssueSerializer(BaseSerializer):
         if data.get("labels", []):
             requested_label_ids = list(dict.fromkeys(data["labels"]))
             valid_label_ids = set(
-                Label.objects.filter(
-                    project_id=self.context.get("project_id"), id__in=requested_label_ids
-                ).values_list("id", flat=True)
+                Label.objects.filter(project_id=self.context.get("project_id"), id__in=requested_label_ids).values_list(
+                    "id", flat=True
+                )
             )
             if set(requested_label_ids) - valid_label_ids:
                 raise serializers.ValidationError({"labels": "One or more labels do not belong to this project."})

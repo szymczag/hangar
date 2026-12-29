@@ -717,7 +717,7 @@
       "open_planner": "Buka perencana workshop",
       "remove_all": {
         "title": "Hapus semua sesi?",
-        "content": "Semua sesi dilepas dari kapasitas pelatih, dan undangan kalender pelatihan yang dikirim untuk sesi tersebut ditarik. Item kerja itu sendiri tetap ada.",
+        "content": "Semua sesi dilepas dari kapasitas pelatih, dan undangan kalender pelatihan yang dikirim untuk sesi tersebut ditarik. Item kerja itu sendiri tetap ada. Tanggal jatuh tempo dari sesi tersebut pada tugas daftar periksa yang belum selesai akan dihapus.",
         "confirm": "Hapus semua",
         "loading": "Menghapus",
         "button": "Hapus semua"
@@ -1040,6 +1040,11 @@
       "no_hours": "Tidak ada jam pemesanan kosong yang tersisa dalam rentang ini. Periksa jam pemesanan dan blokir kalender para pelatih, atau cari lebih jauh ke depan.",
       "too_short": "Rencana ini memerlukan {required} tanpa terputus, termasuk persiapan dan perjalanan. Slot kosong terpanjang adalah {longest}. Sesuaikan durasi atau jeda, atau cari lebih jauh ke depan.",
       "window": "Tidak ada waktu mulai workshop yang cocok di paruh hari tersebut. Coba \"Kapan saja\" atau cari lebih jauh ke depan."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{# tugas di daftar periksa memiliki tanggal jatuh tempo baru.} other{# tugas di daftar periksa memiliki tanggal jatuh tempo baru.}}",
+      "due_today": "{count, plural, one{# tugas seharusnya jatuh tempo sebelum hari ini. Sekarang jatuh tempo hari ini.} other{# tugas seharusnya jatuh tempo sebelum hari ini. Sekarang jatuh tempo hari ini.}}",
+      "later": "Tugas di daftar periksa mendapat tanggal jatuh tempo setelah sesi dijadwalkan."
     }
   }
 }

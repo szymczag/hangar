@@ -122,7 +122,9 @@ class WorkItemWorkshopScheduleAPIEndpoint(BaseAPIView):
         description=(
             "Make the Workshop's sessions exactly those sent. A session with an `id` updates that session, one "
             "without is new, and sessions not named are removed. A session without `trainer_ids` gets the "
-            "Workshop's trainers. Sending the same sessions again changes nothing."
+            "Workshop's trainers. Sending the same sessions again changes nothing. The answer to this request also "
+            "has `checklist_dates`: how many checklist tasks got another due date (`changed`), and how many of "
+            "those are due today because their own day has passed (`due_today`)."
         ),
         parameters=[ISSUE_ID_PARAMETER],
         request=OpenApiRequest(
@@ -142,7 +144,9 @@ class WorkItemWorkshopScheduleAPIEndpoint(BaseAPIView):
         if issue is None:
             return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
         try:
-            schedule = replace_workshop_schedule(issue=issue, data=request.data, actor=request.user, request=request)
+            schedule, checklist_dates = replace_workshop_schedule(
+                issue=issue, data=request.data, actor=request.user, request=request
+            )
         except WorkshopScheduleError as exc:
             return Response(exc.as_response_body(), status=exc.status_code)
         _audit(
@@ -152,12 +156,15 @@ class WorkItemWorkshopScheduleAPIEndpoint(BaseAPIView):
             action=CapacityAuditEvent.Action.WORKSHOP_UPDATED,
             metadata={"session_count": schedule.sessions.count()},
         )
-        return Response(WorkshopScheduleEndpoint._payload(schedule))
+        return Response({**WorkshopScheduleEndpoint._payload(schedule), "checklist_dates": checklist_dates})
 
     @work_item_docs(
         operation_id="delete_work_item_workshop_schedule",
         summary="Remove a Workshop's schedule",
-        description="Remove all of the Workshop's sessions and withdraw their calendar invitations.",
+        description=(
+            "Remove all of the Workshop's sessions, withdraw their calendar invitations and clear the due dates "
+            "they gave to unfinished checklist tasks."
+        ),
         parameters=[ISSUE_ID_PARAMETER],
         responses={204: None, 404: NOT_FOUND_RESPONSE},
     )

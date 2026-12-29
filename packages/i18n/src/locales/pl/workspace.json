@@ -717,7 +717,7 @@
       "open_planner": "Otwórz planer warsztatów",
       "remove_all": {
         "title": "Usunąć wszystkie sesje?",
-        "content": "Wszystkie sesje zostaną odjęte od dostępności trenerów, a wysłane dla nich zaproszenia w kalendarzu szkoleń zostaną wycofane. Sam element pracy pozostanie.",
+        "content": "Wszystkie sesje zostaną odjęte od dostępności trenerów, a wysłane dla nich zaproszenia w kalendarzu szkoleń zostaną wycofane. Sam element pracy pozostanie. Terminy niezakończonych zadań z listy kontrolnej, ustalone na ich podstawie, zostaną usunięte.",
         "confirm": "Usuń wszystkie",
         "loading": "Usuwanie",
         "button": "Usuń wszystkie"
@@ -1040,6 +1040,11 @@
       "no_hours": "W tym zakresie nie pozostały żadne wolne godziny rezerwacji. Należy sprawdzić godziny rezerwacji trenerów i blokady w ich kalendarzach lub poszukać w dalszym terminie.",
       "too_short": "Ten plan wymaga {required} bez przerwy, łącznie z przygotowaniem i dojazdem. Najdłuższe wolne okno trwa {longest}. Należy dostosować czas trwania lub bufory albo poszukać w dalszym terminie.",
       "window": "Żaden początek warsztatu nie mieści się w tej połowie dnia. Należy wybrać „Dowolna pora” lub poszukać w dalszym terminie."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{Ustalono termin # zadania z listy kontrolnej.} few{Ustalono terminy # zadań z listy kontrolnej.} many{Ustalono terminy # zadań z listy kontrolnej.} other{Ustalono terminy # zadania z listy kontrolnej.}}",
+      "due_today": "{count, plural, one{Termin # zadania już minął. Ustawiono go na dzisiaj.} few{Terminy # zadań już minęły. Ustawiono je na dzisiaj.} many{Terminy # zadań już minęły. Ustawiono je na dzisiaj.} other{Terminy # zadania już minęły. Ustawiono je na dzisiaj.}}",
+      "later": "Zadania z listy kontrolnej otrzymają terminy po zaplanowaniu sesji."
     }
   }
 }

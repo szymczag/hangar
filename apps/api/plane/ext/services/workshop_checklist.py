@@ -15,11 +15,13 @@ one INSERT each buys correctness for free.
 
 import json
 import logging
-from datetime import timedelta
+from datetime import date, datetime, timedelta
+from typing import NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Max, Min
 from django.utils import timezone
 
 from plane.db.models import Issue, IssueAssignee, IssueType, ProjectMember, State, StateGroup
@@ -80,24 +82,64 @@ def workshop_timezone(issue):
     return zone or ZoneInfo("UTC")
 
 
-def workshop_anchor(issue):
-    """When the workshop starts -- its earliest session -- or `None` while it is unscheduled.
+class WorkshopDays(NamedTuple):
+    """What a checklist's due dates are counted from: calendar days in the workshop's zone."""
 
-    The earliest by time, not the first by position: sessions can be listed in
-    any order, and "a week before the workshop" means before it begins.
+    first: date
+    last: date
+    today: date
+
+
+def workshop_days_between(starts_at, ends_at, zone, *, now=None) -> WorkshopDays:
+    """The days of a workshop from its first session's start to its last session's end.
+
+    An end at midnight belongs to the day before: nobody is there on the day
+    that starts.
+    """
+    utc_end = ends_at.astimezone(ZoneInfo("UTC"))
+    return WorkshopDays(
+        first=starts_at.astimezone(zone).date(),
+        last=(utc_end - timedelta(microseconds=1)).astimezone(zone).date(),
+        today=(now or timezone.now()).astimezone(zone).date(),
+    )
+
+
+def workshop_days(issue) -> WorkshopDays | None:
+    """The workshop's days, or `None` while it is unscheduled.
+
+    By time, not by position: sessions can be listed in any order.
     """
     schedule = WorkshopSchedule.objects.filter(issue=issue).first()
     if schedule is None:
         return None
-    first_session = schedule.sessions.order_by("starts_at", "position").first()
-    return first_session.starts_at if first_session else schedule.starts_at
+    sessions = schedule.sessions.aggregate(starts_at=Min("starts_at"), ends_at=Max("ends_at"))
+    # A schedule from before sessions existed is one session in its own columns.
+    starts_at: datetime = sessions["starts_at"] or schedule.starts_at
+    ends_at: datetime = sessions["ends_at"] or schedule.ends_at
+    return workshop_days_between(starts_at, ends_at, workshop_timezone(issue))
 
 
-def target_date_for(anchor, offset_days, zone):
-    """The local calendar day `offset_days` from the workshop."""
-    if anchor is None:
+def _counted_date(days, offset_days):
+    return (days.last if offset_days > 0 else days.first) + timedelta(days=offset_days)
+
+
+def target_date_for(days, offset_days):
+    """The due date of a checklist task: the one rule, for every route and preview.
+
+    Before and on the day count from the first day, after counts from the last.
+    A day that has already passed becomes today, because a task that starts out
+    overdue tells nobody what to do first -- unless the workshop itself is over,
+    when the task only records what was due.
+    """
+    if days is None:
         return None
-    return (anchor.astimezone(zone) + timedelta(days=offset_days)).date()
+    counted = _counted_date(days, offset_days)
+    return days.today if counted < days.today <= days.last else counted
+
+
+def is_due_today_instead(days, offset_days):
+    """Whether `target_date_for` answers today because the real day has passed."""
+    return days is not None and target_date_for(days, offset_days) != _counted_date(days, offset_days)
 
 
 def _assignee_ids(item, *, workshop_trainer_ids, role_members):
@@ -163,11 +205,12 @@ def apply_checklist_template(*, template, issue, actor, request=None):
 
     Returns the created issues and the assignees that were dropped because they
     cannot hold work in this project, so the caller can say so rather than
-    silently losing an assignment.
+    silently losing an assignment; and how many tasks are due today because
+    their own day has passed.
     """
     items = list(template.items.select_related("assignee", "role").order_by("position", "id"))
     if not items:
-        return {"created": [], "skipped_assignees": []}
+        return {"created": [], "skipped_assignees": [], "due_today": 0}
 
     # Serialized per workshop: the automatic application on creation and a
     # coordinator's click can arrive together, and each would otherwise see the
@@ -204,8 +247,7 @@ def apply_checklist_template(*, template, issue, actor, request=None):
     allowed = _assignable(issue.project_id, requested)
     skipped_assignees = sorted(str(value) for value in requested - allowed)
 
-    anchor = workshop_anchor(issue)
-    zone = workshop_timezone(issue)
+    days = workshop_days(issue)
     default_state = State.objects.filter(project_id=issue.project_id, default=True).first()
     default_type = project_default_issue_type(issue.project_id)
     # Validate once: every child shares the same project, parent and type, so a
@@ -218,6 +260,7 @@ def apply_checklist_template(*, template, issue, actor, request=None):
     )
 
     created = []
+    due_today = 0
     created_assignees = {}
     # Last first: lists show the newest work item on top, so the checklist reads in its own order.
     for item in reversed(items):
@@ -231,7 +274,7 @@ def apply_checklist_template(*, template, issue, actor, request=None):
             workspace_id=issue.workspace_id,
             state=default_state,
             type=default_type,
-            target_date=target_date_for(anchor, item.offset_days, zone),
+            target_date=target_date_for(days, item.offset_days),
             created_by=actor,
             updated_by=actor,
         )
@@ -268,6 +311,7 @@ def apply_checklist_template(*, template, issue, actor, request=None):
             created_by=actor,
             updated_by=actor,
         )
+        due_today += is_due_today_instead(days, item.offset_days)
         existing_names.add(item.title)
         created.append(child)
 
@@ -301,7 +345,7 @@ def apply_checklist_template(*, template, issue, actor, request=None):
 
         transaction.on_commit(announce)
 
-    return {"created": created, "skipped_assignees": skipped_assignees}
+    return {"created": created, "skipped_assignees": skipped_assignees, "due_today": due_today}
 
 
 def apply_default_checklist(issue, *, actor, request=None):
@@ -358,42 +402,62 @@ def mark_due_dates_manual(issue_ids):
     ).update(due_date_source=WorkshopChecklistOrigin.DueDateSource.MANUAL, updated_at=timezone.now())
 
 
-def backfill_target_dates(issue, *, actor=None, request=None):
-    """Keep the checklist's dates counted from the workshop's current date.
+def backfill_target_dates(issue, *, before, actor, request=None):
+    """Make the checklist's dates follow the workshop's days, which were `before` until now.
 
-    Subtasks created before the workshop was scheduled have no due date, because
-    at that point there was nothing to count from; scheduling fills them in, and
-    rescheduling moves them. Only dates the system set are touched
-    (`due_date_source == system`): a date someone has since set by hand is their
-    decision and is left alone.
+    Call with the workshop's row locked, after its sessions were written, with
+    what `workshop_days` said before that. Subtasks created before the workshop
+    was scheduled have no due date; scheduling fills them in, rescheduling moves
+    them, and removing the schedule clears them again.
 
-    With an `actor`, every changed date is recorded in the subtask's history as
-    an ordinary due date change made by that person, and the people of the
-    unfinished tasks among them get one notification for the whole move.
+    Two kinds of subtask are left alone. One whose date somebody set by hand
+    (`due_date_source`) keeps that decision. A finished one keeps the day it was
+    due; if it is reopened, it follows from the next move on.
+
+    A date moves only when the day it is counted from does. Otherwise saving
+    another trainer or a later end would turn an overdue task into one due today.
+
+    Every changed date is recorded in the subtask's history as an ordinary due
+    date change by `actor`, and the people of these subtasks get one
+    notification for the whole move. Returns how many dates changed, and how
+    many of those became today because their own day has passed.
     """
-    anchor = workshop_anchor(issue)
-    if anchor is None:
-        return 0
-    zone = workshop_timezone(issue)
-    origins = WorkshopChecklistOrigin.objects.filter(
-        issue__parent_id=issue.id,
-        issue__deleted_at__isnull=True,
-        due_date_source=WorkshopChecklistOrigin.DueDateSource.SYSTEM,
-    ).select_related("issue__state")
+    days = workshop_days(issue)
+    # Lock first, then read: whoever finished a task or set its date while this
+    # waited has decided.
+    children = Issue.objects.select_for_update(no_key=True).filter(parent_id=issue.id).order_by("id")
+    child_ids = list(children.values_list("id", flat=True))
+    origins = (
+        WorkshopChecklistOrigin.objects.filter(
+            issue_id__in=child_ids, due_date_source=WorkshopChecklistOrigin.DueDateSource.SYSTEM
+        )
+        .exclude(issue__state__group__in=[StateGroup.COMPLETED.value, StateGroup.CANCELLED.value])
+        .select_related("issue")
+    )
+    was = before[:2] if before else None
+    now_is = days[:2] if days else None
+    now = timezone.now()
     updated = []
     changes = []
-    now = timezone.now()
+    due_today = 0
     for origin in origins:
-        target_date = target_date_for(anchor, origin.offset_days, zone)
-        if origin.issue.target_date == target_date:
+        child = origin.issue
+        if child.target_date is not None:
+            if was == now_is:
+                continue
+            if was and now_is and origin.offset_days <= 0 and was[0] == now_is[0]:
+                continue
+        target_date = target_date_for(days, origin.offset_days)
+        if child.target_date == target_date:
             continue
-        changes.append((str(origin.issue.id), origin.issue.target_date, target_date))
-        origin.issue.target_date = target_date
-        origin.issue.updated_at = now
-        updated.append(origin.issue)
+        changes.append((str(child.id), child.target_date, target_date))
+        due_today += is_due_today_instead(days, origin.offset_days)
+        child.target_date = target_date
+        child.updated_at = now
+        updated.append(child)
     if updated:
         Issue.objects.bulk_update(updated, ["target_date", "updated_at"])
-    if changes and actor is not None:
+
         from plane.bgtasks.issue_activities_task import issue_activity
         from plane.ext.services.checklist_notices import DUE_DATES_CHANGED
         from plane.ext.tasks import notify_checklist_people
@@ -402,17 +466,12 @@ def backfill_target_dates(issue, *, actor=None, request=None):
         origin_host = base_host(request=request, is_app=True) if request is not None else None
         actor_id = str(actor.id)
         project_id = str(issue.project_id)
-        open_task_ids = [
-            str(child.id)
-            for child in updated
-            if child.state is None or child.state.group not in (StateGroup.COMPLETED.value, StateGroup.CANCELLED.value)
-        ]
 
         def announce():
             for child_id, old, new in changes:
                 issue_activity.delay(
                     type="issue.activity.updated",
-                    requested_data=json.dumps({"target_date": str(new)}),
+                    requested_data=json.dumps({"target_date": str(new) if new else None}),
                     current_instance=json.dumps({"target_date": str(old) if old else None}),
                     issue_id=child_id,
                     actor_id=actor_id,
@@ -421,8 +480,9 @@ def backfill_target_dates(issue, *, actor=None, request=None):
                     notification=False,
                     origin=origin_host,
                 )
-            if open_task_ids:
-                notify_checklist_people.delay(DUE_DATES_CHANGED, str(issue.id), open_task_ids, actor_id)
+            notify_checklist_people.delay(
+                DUE_DATES_CHANGED, str(issue.id), [child_id for child_id, _, _ in changes], actor_id
+            )
 
         transaction.on_commit(announce)
-    return len(updated)
+    return {"changed": len(updated), "due_today": due_today}

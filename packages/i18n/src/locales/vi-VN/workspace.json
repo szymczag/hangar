@@ -717,7 +717,7 @@
       "open_planner": "Mở trình lập kế hoạch workshop",
       "remove_all": {
         "title": "Xóa tất cả các buổi?",
-        "content": "Tất cả các buổi sẽ được gỡ khỏi quỹ thời gian của giảng viên, và các lời mời trong lịch đào tạo đã gửi cho các buổi đó sẽ bị thu hồi. Bản thân mục công việc vẫn được giữ lại.",
+        "content": "Tất cả các buổi sẽ được gỡ khỏi quỹ thời gian của giảng viên, và các lời mời trong lịch đào tạo đã gửi cho các buổi đó sẽ bị thu hồi. Bản thân mục công việc vẫn được giữ lại. Ngày hết hạn được tính theo các buổi đó của những nhiệm vụ chưa hoàn thành trong danh sách kiểm tra sẽ bị xóa.",
         "confirm": "Xóa tất cả",
         "loading": "Đang xóa",
         "button": "Xóa tất cả"
@@ -1040,6 +1040,11 @@
       "no_hours": "Không còn giờ nhận đặt lịch trống nào trong khoảng này. Hãy kiểm tra giờ nhận đặt lịch và các khoảng bị chặn trên lịch của giảng viên, hoặc tìm xa hơn về sau.",
       "too_short": "Kế hoạch này cần {required} liên tục, bao gồm cả chuẩn bị và di chuyển. Khoảng trống dài nhất là {longest}. Hãy điều chỉnh thời lượng hoặc khoảng đệm, hoặc tìm xa hơn về sau.",
       "window": "Không có thời điểm bắt đầu workshop nào phù hợp trong nửa ngày đó. Hãy thử \"Bất kỳ lúc nào\" hoặc tìm xa hơn về sau."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{# nhiệm vụ trong danh sách kiểm tra có ngày hết hạn mới.} other{# nhiệm vụ trong danh sách kiểm tra có ngày hết hạn mới.}}",
+      "due_today": "{count, plural, one{# nhiệm vụ có ngày hết hạn trước hôm nay. Giờ ngày hết hạn là hôm nay.} other{# nhiệm vụ có ngày hết hạn trước hôm nay. Giờ ngày hết hạn là hôm nay.}}",
+      "later": "Nhiệm vụ trong danh sách kiểm tra sẽ có ngày hết hạn khi một buổi được lên lịch."
     }
   }
 }

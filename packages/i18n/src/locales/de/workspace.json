@@ -717,7 +717,7 @@
       "open_planner": "Workshop-Planer öffnen",
       "remove_all": {
         "title": "Alle Termine entfernen?",
-        "content": "Alle Termine werden aus der Kapazität der Trainer entfernt, und die dafür versendeten Einladungen im Schulungskalender werden zurückgezogen. Das Arbeitselement selbst bleibt erhalten.",
+        "content": "Alle Termine werden aus der Kapazität der Trainer entfernt, und die dafür versendeten Einladungen im Schulungskalender werden zurückgezogen. Das Arbeitselement selbst bleibt erhalten. Die daraus berechneten Fälligkeitsdaten offener Checklistenaufgaben werden gelöscht.",
         "confirm": "Alle entfernen",
         "loading": "Wird entfernt",
         "button": "Alle entfernen"
@@ -1040,6 +1040,11 @@
       "no_hours": "In diesem Zeitraum sind keine freien buchbaren Stunden mehr vorhanden. Prüfen Sie die buchbaren Stunden und Kalenderblockierungen der Trainer, oder suchen Sie weiter in der Zukunft.",
       "too_short": "Dieser Plan benötigt {required} ohne Unterbrechung, einschließlich Vorbereitung und Reise. Der längste freie Zeitraum beträgt {longest}. Passen Sie die Dauer oder die Puffer an, oder suchen Sie weiter in der Zukunft.",
       "window": "In diese Tageshälfte passt kein Workshop-Beginn. Versuchen Sie „Beliebige Zeit“, oder suchen Sie weiter in der Zukunft."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{# Checklistenaufgabe hat ein neues Fälligkeitsdatum.} other{# Checklistenaufgaben haben neue Fälligkeitsdaten.}}",
+      "due_today": "{count, plural, one{# Aufgabe wäre bereits vor heute fällig gewesen. Sie ist jetzt heute fällig.} other{# Aufgaben wären bereits vor heute fällig gewesen. Sie sind jetzt heute fällig.}}",
+      "later": "Checklistenaufgaben erhalten ihre Fälligkeitsdaten, sobald ein Termin geplant ist."
     }
   }
 }

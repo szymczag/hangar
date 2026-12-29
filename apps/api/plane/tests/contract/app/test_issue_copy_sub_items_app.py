@@ -20,6 +20,7 @@ from django.core.cache import cache
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from freezegun import freeze_time
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -644,6 +645,7 @@ class TestWorkshops:
         copied = Issue.objects.get(pk=copy(workshop.parent, **workshop.fields).data["id"])
         assert apply_default_checklist(copied, actor=create_user)["created"] == []
 
+    @freeze_time("2026-12-01T10:00:00Z", tick=True)
     def test_scheduling_fills_in_the_due_dates(self, copy, workshop, project, create_user):
         copied = copy(workshop.parent, **workshop.fields).data["id"]
         starts_at = datetime(2027, 1, 12, 8, 0, tzinfo=dt_timezone.utc)

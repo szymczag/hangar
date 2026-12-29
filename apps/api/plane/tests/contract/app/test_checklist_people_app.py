@@ -12,6 +12,7 @@ import pytest
 from django.db import connection
 from django.template.loader import render_to_string
 from django.test.utils import CaptureQueriesContext
+from freezegun import freeze_time
 from rest_framework.test import APIClient
 
 from plane.bgtasks.email_notification_task import create_payload
@@ -47,6 +48,16 @@ from plane.ext.tasks import notify_checklist_people
 pytestmark = [pytest.mark.contract, pytest.mark.django_db]
 
 FIRST = datetime(2027, 1, 12, 8, 0, tzinfo=dt_timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def clock():
+    """Before every date these tests use: a due date that has passed would become today."""
+    # Loaded before the clock stops: some client libraries subclass datetime when imported.
+    import plane.urls  # noqa: F401
+
+    with freeze_time("2026-12-01T10:00:00Z", tick=True):
+        yield
 
 
 @pytest.fixture(autouse=True)
@@ -332,7 +343,8 @@ class TestNewTasks:
                 )
             return len(made)
 
-        assert queries(1) == queries(10)
+        queries(1)  # from here on there is an unsent email to replace
+        assert queries(2) == queries(10)
 
 
 class TestOrder:

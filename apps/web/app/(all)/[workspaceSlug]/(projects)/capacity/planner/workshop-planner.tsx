@@ -32,6 +32,7 @@ import { setToast } from "@plane/blocks/toast";
 import { useTranslation } from "@plane/i18n";
 import { Link } from "react-router";
 import { availabilityLabel, errorMessage, formatMinutes, startOfWeek } from "../shared/capacity-format.utils";
+import { describeChecklistDates } from "@/components/issues/issue-detail-widgets/workshop-sessions/helper";
 import {
   CapacityService,
   type TPlanIssue,
@@ -515,10 +516,15 @@ export function WorkshopPlanner({
       setToast({
         type: "success",
         title: t("workshop_planner.toasts.scheduled_title"),
-        message: t("workshop_planner.toasts.scheduled_message", {
-          trainer: hold?.trainer_name ?? t("workshop_planner.toasts.the_trainer"),
-          workshop: workshopLabel(result.issue),
-        }),
+        message: [
+          t("workshop_planner.toasts.scheduled_message", {
+            trainer: hold?.trainer_name ?? t("workshop_planner.toasts.the_trainer"),
+            workshop: workshopLabel(result.issue),
+          }),
+          describeChecklistDates(result.checklist_dates, t),
+        ]
+          .filter(Boolean)
+          .join(" "),
         actionItems: [
           {
             label: t("workshop_planner.open_work_item", { identifier: workshopIdentifier(result.issue) }),

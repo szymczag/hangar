@@ -479,6 +479,7 @@ class WorkshopApplyChecklistEndpoint(BaseAPIView):
                     for child in result["created"]
                 ],
                 "skipped_assignees": result["skipped_assignees"],
+                "due_today": result["due_today"],
             },
             status=201,
         )

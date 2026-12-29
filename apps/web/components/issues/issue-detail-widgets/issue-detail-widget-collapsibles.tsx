@@ -90,6 +90,7 @@ export const IssueDetailWidgetCollapsibles = observer(function IssueDetailWidget
         issueId={issueId}
         issueTypeId={issue?.type_id ?? null}
         assigneeIds={issue?.assignee_ids ?? []}
+        hasSubItems={!!issue?.sub_issues_count}
         disabled={disabled}
       />
       {shouldRenderAttachments && (

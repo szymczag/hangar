@@ -9,6 +9,8 @@ keeps its own history entry, but its people hear of all of them together: one
 notification, and one entry in one email, on the Workshop the tasks belong to.
 """
 
+from uuid import UUID
+
 from django.utils import timezone
 
 from plane.bgtasks.notification_task import hidden_from
@@ -19,6 +21,7 @@ from plane.db.models import (
     IssueSubscriber,
     Notification,
     ProjectMember,
+    StateGroup,
     UserNotificationPreference,
 )
 
@@ -52,6 +55,20 @@ def _people(field, task_ids, project_id):
     return {user_id: people[user_id] for user_id in members.values_list("member_id", flat=True)}
 
 
+def _waiting_emails(workshop, user_ids):
+    """Tasks named in due date emails not yet sent: `{user_id: {task_id, ...}}`."""
+    rows = EmailNotificationLog.objects.filter(
+        receiver_id__in=user_ids,
+        entity_identifier=workshop.id,
+        processed_at__isnull=True,
+        data__issue_activity__field=DUE_DATES_CHANGED,
+    ).values_list("receiver_id", "data__task_ids")
+    waiting = {}
+    for user_id, task_ids in rows:
+        waiting.setdefault(user_id, set()).update(UUID(task_id) for task_id in task_ids or ())
+    return waiting
+
+
 def send_checklist_notices(*, field, workshop_id, task_ids, actor_id):
     """Notify each person concerned, except the actor, once. Returns how many were notified."""
     workshop = Issue.objects.filter(pk=workshop_id).select_related("project", "workspace", "state").first()
@@ -75,6 +92,14 @@ def send_checklist_notices(*, field, workshop_id, task_ids, actor_id):
         ignore_conflicts=True,
     )
     people = _people(field, list(tasks), workshop.project_id)
+    waiting = _waiting_emails(workshop, people) if field == DUE_DATES_CHANGED else {}
+    # Tasks an unsent email names and this change leaves alone: the new email replaces that one.
+    for task in (
+        Issue.objects.filter(pk__in=set().union(*waiting.values()) - set(tasks), parent_id=workshop.id)
+        .exclude(state__group__in=[StateGroup.COMPLETED.value, StateGroup.CANCELLED.value])
+        .only("id", "name", "target_date")
+    ):
+        tasks[task.id] = task
     wants_email = dict(
         UserNotificationPreference.objects.filter(user_id__in=people).values_list("user_id", "property_change")
     )
@@ -115,11 +140,13 @@ def send_checklist_notices(*, field, workshop_id, task_ids, actor_id):
         )
         if wants_email.get(user_id):
             # The email names the tasks, the earliest due first.
+            named_ids = own_ids | (waiting.get(user_id, set()) & set(tasks))
             own = sorted(
-                (tasks[task_id] for task_id in own_ids),
+                (tasks[task_id] for task_id in named_ids),
                 key=lambda task: (task.target_date is None, task.target_date, task.name),
             )
-            lines = [f"{task.name}: {task.target_date}" if task.target_date else task.name for task in own]
+            undated = ": no due date" if field == DUE_DATES_CHANGED else ""
+            lines = [f"{task.name}: {task.target_date}" if task.target_date else task.name + undated for task in own]
             emails.append(
                 EmailNotificationLog(
                     triggered_by_id=actor_id,
@@ -127,6 +154,7 @@ def send_checklist_notices(*, field, workshop_id, task_ids, actor_id):
                     entity_identifier=workshop.id,
                     entity_name="issue",
                     data={
+                        "task_ids": [str(task.id) for task in own],
                         "issue": {
                             **issue_data,
                             "project_id": str(workshop.project_id),

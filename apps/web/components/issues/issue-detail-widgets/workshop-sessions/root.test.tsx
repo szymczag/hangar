@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   locale: "en",
   mutate: vi.fn(),
   toast: vi.fn(),
+  fetchSubIssues: vi.fn(),
   service: {
     saveWorkshopSchedule: vi.fn(),
     deleteWorkshopSchedule: vi.fn(),
@@ -43,6 +44,9 @@ vi.mock("@plane/i18n", () => ({
 }));
 vi.mock("@/app/(all)/[workspaceSlug]/(projects)/capacity/shared/viewer-timezone", () => ({
   useViewerTimezone: () => "Europe/Warsaw",
+}));
+vi.mock("@/hooks/store/use-issue-detail", () => ({
+  useIssueDetail: () => ({ subIssues: { fetchSubIssues: state.fetchSubIssues } }),
 }));
 vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({ getUserDetails: (id: string) => ({ display_name: id === "t1" ? "Ada" : id }) }),
@@ -101,7 +105,7 @@ const schedule = (startsAt: string, endsAt: string): TWorkshopSchedule => ({
   ],
 });
 
-const widget = (disabled = false) => (
+const widget = (disabled = false, hasSubItems = false) => (
   <WorkshopSessionsCollapsible
     workspaceSlug="acme"
     projectId="project"
@@ -109,6 +113,7 @@ const widget = (disabled = false) => (
     issueTypeId="type"
     assigneeIds={["t1"]}
     disabled={disabled}
+    hasSubItems={hasSubItems}
   />
 );
 
@@ -121,6 +126,7 @@ beforeEach(() => {
   state.data = schedule("2026-03-10T08:00:00Z", "2026-03-10T12:00:00Z");
   state.mutate.mockReset().mockResolvedValue(undefined);
   state.toast.mockReset();
+  state.fetchSubIssues.mockReset().mockResolvedValue(undefined);
   state.locale = "en";
   for (const fn of Object.values(state.service)) fn.mockReset();
 });
@@ -235,6 +241,72 @@ describe("workshop sessions widget", () => {
     expect(screen.getByText("workshop_planner.sessions.empty_read_only")).toBeTruthy();
     expect(screen.queryByText("workshop_planner.sessions.empty")).toBeNull();
     expect(screen.queryByText("workshop_planner.sessions.open_planner")).toBeNull();
+  });
+});
+
+describe("the due dates of the checklist", () => {
+  const save = async () => {
+    render(widget());
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "workshop_planner.sessions.save" }));
+    });
+  };
+
+  it("loads the tasks again and says what changed", async () => {
+    state.service.saveWorkshopSchedule.mockResolvedValue({ checklist_dates: { changed: 12, due_today: 5 } });
+    await save();
+
+    expect(state.fetchSubIssues).toHaveBeenCalledWith("acme", "project", "issue");
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "success",
+        message:
+          'workshop_planner.checklist_dates.changed {"count":12} workshop_planner.checklist_dates.due_today {"count":5}',
+      })
+    );
+  });
+
+  it("speaks of the sessions when no due date changed", async () => {
+    state.service.saveWorkshopSchedule.mockResolvedValue({ checklist_dates: { changed: 0, due_today: 0 } });
+    await save();
+
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'workshop_planner.sessions.saved.message {"count":1}' })
+    );
+  });
+
+  it("does not call a saved schedule failed when the tasks do not load", async () => {
+    state.service.saveWorkshopSchedule.mockResolvedValue({ checklist_dates: { changed: 1, due_today: 0 } });
+    state.fetchSubIssues.mockRejectedValue(new Error("offline"));
+    await save();
+
+    expect(state.toast).toHaveBeenCalledTimes(1);
+    expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ type: "success" }));
+  });
+
+  it("loads the tasks again after the schedule is removed", async () => {
+    state.service.deleteWorkshopSchedule.mockResolvedValue(undefined);
+    render(widget());
+    fireEvent.click(screen.getByRole("button", { name: "workshop_planner.sessions.remove_all.button" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "workshop_planner.sessions.remove_all.confirm" }));
+    });
+
+    expect(state.fetchSubIssues).toHaveBeenCalledWith("acme", "project", "issue");
+  });
+
+  it("says when the dates come, while there is no schedule and there are tasks", () => {
+    const later = "workshop_planner.checklist_dates.later";
+    state.data = null;
+    const { rerender } = render(widget(false, true));
+    expect(screen.getByText(later)).toBeTruthy();
+
+    rerender(widget(false, false));
+    expect(screen.queryByText(later)).toBeNull();
+
+    state.data = schedule("2026-03-10T08:00:00Z", "2026-03-10T12:00:00Z");
+    rerender(widget(false, true));
+    expect(screen.queryByText(later)).toBeNull();
   });
 });
 
