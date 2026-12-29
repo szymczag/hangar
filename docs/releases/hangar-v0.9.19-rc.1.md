@@ -56,10 +56,16 @@ people who were left out could cover the message that names the missing part, on
 completely ([#844](https://github.com/szymczag/hangar/issues/844)).
 
 - These warnings now wait until the work item is complete, or until the dialog is closed
-  without the rest. Each appears once, however often you save again.
+  without the rest. Each appears once, however often you save again, and also when you close
+  the dialog while it is saving.
 - The next **Save** takes the old error message away, also when you edit a work item.
 - Adding a work item again to a module it is already in records no second entry in its
   history. That could happen when the answer to the first attempt was lost.
+- Closing the dialog while it saves again no longer lists a new sub-work item twice in its
+  parent until a reload ([#850](https://github.com/szymczag/hangar/issues/850)). The list now
+  gets the work item once, when the save ends.
+- In the Workshop Planner, a work item chosen after closing the dialog stays chosen when that
+  save ends. Until then, **Create** is offered again.
 
 Read this before you upgrade:
 
@@ -70,8 +76,9 @@ Read this before you upgrade:
 2. **Scripts that use the web app's own API** (`/api/`) see the same in grouped lists:
    `total_count` is the number of different work items. The filters `labels=None`,
    `assignees=None`, `module=None` and `cycle=None` now also find work items whose last one
-   was removed. `issues/list/` ignores grouping parameters, which could end in an error. The
-   public API (`/api/v1/`) does not change.
+   was removed, in lists, analytics and profile statistics. On drafts they never worked; the
+   answer is now a 400 error that says so. `issues/list/` ignores grouping parameters, which
+   could end in an error. The public API (`/api/v1/`) does not change.
 
 No migration, no new setting and no new background task. This release adds no database,
 `ext` or license migration compared with `0.9.18`, and the chart's values, templates and
@@ -144,7 +151,8 @@ lists of projects, cycles, modules, the archive, epics and profiles and publishe
 with labels, assignees and modules that were never set, removed, moved and added again. They
 compare the groups, the counts, the pages and "load more". The messages of the dialog were
 also tried in a browser on a desktop and at phone width, for a new Workshop, a copy and an
-edit whose modules could not be saved at first.
+edit whose modules could not be saved at first. Closing the dialog of a new sub-work item
+while it was saving again was tried in a browser too.
 
 **Not tested yet:** all changes together on a complete installation; and the upgrade from
 `0.9.18` and the rollback to it, on Compose, Swarm, Kubernetes and the all-in-one image.
@@ -235,6 +243,9 @@ Known problems, not new in this release:
   ([#757](https://github.com/szymczag/hangar/issues/757)).
 - Archived and cycle lists fail when grouped by creator or start date
   ([#758](https://github.com/szymczag/hangar/issues/758)).
+- Analytics and their export fail for scripts that split a chart by label, module or cycle and
+  filter by the same one. The web app does not send this
+  ([#852](https://github.com/szymczag/hangar/issues/852)).
 - Published boards and God Mode show an endless loading spinner when the request
   for the instance settings fails; reload the page
   ([#760](https://github.com/szymczag/hangar/issues/760)).
@@ -315,7 +326,8 @@ not be drained. What changes back:
 - Totals of grouped lists can count a work item more than once again, and boards take as long
   as before.
 - A published board can name modules again that a work item was removed from.
-- A warning can cover the message about a part that was not saved again.
+- A warning can again cover the message about a part that was not saved, and closing the dialog
+  while it saves again can list a new sub-work item twice until a reload.
 
 To go back:
 
