@@ -135,6 +135,9 @@ export type TGetColumns = {
   // Fork (see FORK.md): group ids from the grouped response, for groups that
   // cannot be enumerated up front (parents, Epics).
   groupIds?: string[];
+  /** Those of `groupIds` that hold work items. */
+  filledGroupIds?: string[];
+  t?: (key: string) => string;
 };
 
 export interface IGroupByColumn {
@@ -144,6 +147,8 @@ export interface IGroupByColumn {
   payload: Partial<TIssue>;
   isDropDisabled?: boolean;
   dropErrorMessage?: string;
+  /** Fork (see FORK.md): an archived cycle or module. Nothing moves in or out of it, and nothing is created in it. */
+  isArchived?: boolean;
 }
 
 export interface IIssueMap {

@@ -10,6 +10,7 @@ import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-sc
 import { observer } from "mobx-react";
 // plane constants
 import { ALL_ISSUES } from "@plane/constants";
+import { useTranslation } from "@plane/i18n";
 // types
 import type {
   GroupByColumnTypes,
@@ -35,7 +36,7 @@ import type { GroupDropLocation } from "../utils";
 import { getGroupByColumns, isWorkspaceLevel, isSubGrouped } from "../utils";
 import { ListGroup } from "./list-group";
 import type { TRenderQuickActions } from "./list-view-types";
-import { getResponseGroupIds } from "@/helpers/work-item-hierarchy-groups";
+import { getFilledGroupIds, getResponseGroupIds } from "@/helpers/work-item-hierarchy-groups";
 
 export interface IList {
   groupedIssueIds: TGroupedIssues;
@@ -82,6 +83,7 @@ export const List = observer(function List(props: IList) {
     isEpic = false,
   } = props;
 
+  const { t } = useTranslation();
   const storeType = useIssueStoreType();
   // plane web hooks
   const isBulkOperationsEnabled = useBulkOperationStatus();
@@ -94,6 +96,8 @@ export const List = observer(function List(props: IList) {
     isWorkspaceLevel: isWorkspaceLevel(storeType),
     isEpic: isEpic,
     groupIds: getResponseGroupIds(groupedIssueIds),
+    filledGroupIds: getFilledGroupIds(groupedIssueIds),
+    t,
   });
 
   // Enable Auto Scroll for Main Kanban

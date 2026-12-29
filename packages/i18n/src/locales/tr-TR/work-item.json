@@ -274,6 +274,11 @@
       "click_to_view_downvotes": "Olumsuz oyları görüntülemek için tıklayın"
     },
     "archived_banner": "Bu iş öğesi arşivlendi. Değişiklik yapmak için geri yükleyin.",
+    "archived_group": {
+      "label": "Arşivlendi",
+      "cycle_drop_error": "Bu döngü arşivlendi. İş öğeleri bu döngüye taşınamaz.",
+      "module_drop_error": "Bu modül arşivlendi. İş öğeleri bu modüle taşınamaz."
+    },
     "assignee_count": "{count, plural, one {# atanan} other {# atanan}}",
     "description_load_failed": "Açıklama yüklenemedi.",
     "updated_time_ago": "{time} güncellendi",

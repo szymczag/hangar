@@ -274,6 +274,11 @@
       "click_to_view_downvotes": "Haz clic para ver los votos en contra"
     },
     "archived_banner": "Este elemento de trabajo está archivado. Restáurelo para hacer cambios.",
+    "archived_group": {
+      "label": "Archivado",
+      "cycle_drop_error": "Este ciclo está archivado. No se pueden mover elementos de trabajo a él.",
+      "module_drop_error": "Este módulo está archivado. No se pueden mover elementos de trabajo a él."
+    },
     "assignee_count": "{count, plural, one {# asignado} other {# asignados}}",
     "description_load_failed": "No se pudo cargar la descripción.",
     "updated_time_ago": "Actualizado {time}",

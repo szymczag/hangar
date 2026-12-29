@@ -274,6 +274,11 @@
       "click_to_view_downvotes": "Click to view downvotes"
     },
     "archived_banner": "This work item is archived. Restore it to make changes.",
+    "archived_group": {
+      "label": "Archived",
+      "cycle_drop_error": "This cycle is archived. Work items cannot be moved to it.",
+      "module_drop_error": "This module is archived. Work items cannot be moved to it."
+    },
     "assignee_count": "{count, plural, one {# assignee} other {# assignees}}",
     "description_load_failed": "Couldn't load the description.",
     "updated_time_ago": "Updated {time}",

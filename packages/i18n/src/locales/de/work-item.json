@@ -274,6 +274,11 @@
       "click_to_view_downvotes": "Klicken um Runterstimmen anzuzeigen"
     },
     "archived_banner": "Dieses Arbeitselement ist archiviert. Zum Bearbeiten muss es wiederhergestellt werden.",
+    "archived_group": {
+      "label": "Archiviert",
+      "cycle_drop_error": "Dieser Zyklus ist archiviert. Arbeitselemente können nicht in ihn verschoben werden.",
+      "module_drop_error": "Dieses Modul ist archiviert. Arbeitselemente können nicht in dieses verschoben werden."
+    },
     "assignee_count": "{count, plural, one {# zugewiesene Person} other {# zugewiesene Personen}}",
     "description_load_failed": "Die Beschreibung konnte nicht geladen werden.",
     "updated_time_ago": "Aktualisiert {time}",

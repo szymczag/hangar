@@ -274,6 +274,11 @@
       "click_to_view_downvotes": "Clic pentru a vedea voturile negative"
     },
     "archived_banner": "Această activitate este arhivată. Restaurați-o pentru a face modificări.",
+    "archived_group": {
+      "label": "Arhivat",
+      "cycle_drop_error": "Acest ciclu este arhivat. Activitățile nu pot fi mutate în el.",
+      "module_drop_error": "Acest modul este arhivat. Activitățile nu pot fi mutate în el."
+    },
     "assignee_count": "{count, plural, one {# responsabil} few {# responsabili} other {# de responsabili}}",
     "description_load_failed": "Descrierea nu a putut fi încărcată.",
     "updated_time_ago": "Actualizat {time}",

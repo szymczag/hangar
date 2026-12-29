@@ -58,6 +58,7 @@ interface IKanbanGroup {
   sub_group_id: string;
   isDragDisabled: boolean;
   isDropDisabled: boolean;
+  isArchived: boolean;
   dropErrorMessage: string | undefined;
   updateIssue: ((projectId: string | null, issueId: string, data: Partial<TIssue>) => Promise<void>) | undefined;
   quickActions: TRenderQuickActions;
@@ -84,6 +85,7 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
     displayProperties,
     groupedIssueIds,
     isDropDisabled,
+    isArchived,
     dropErrorMessage,
     updateIssue,
     quickActions,
@@ -235,6 +237,7 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
   const shouldOverlayBeVisible = isDraggingOverColumn && canOverlayBeVisible;
   const canDragIssuesInCurrentGrouping =
     !!group_by &&
+    !isArchived &&
     DRAG_ALLOWED_GROUPS.includes(group_by) &&
     (sub_group_by ? DRAG_ALLOWED_GROUPS.includes(sub_group_by) : true);
 

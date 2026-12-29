@@ -274,6 +274,11 @@
       "click_to_view_downvotes": "Cliquez pour voir les votes contre"
     },
     "archived_banner": "Cet élément de travail est archivé. Restaurez-le pour le modifier.",
+    "archived_group": {
+      "label": "Archivé",
+      "cycle_drop_error": "Ce cycle est archivé. Aucun élément de travail ne peut y être déplacé.",
+      "module_drop_error": "Ce module est archivé. Aucun élément de travail ne peut y être déplacé."
+    },
     "assignee_count": "{count, plural, one {# acteur} many {# acteurs} other {# acteurs}}",
     "description_load_failed": "Impossible de charger la description.",
     "updated_time_ago": "Mis à jour {time}",

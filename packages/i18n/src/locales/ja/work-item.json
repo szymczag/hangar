@@ -274,6 +274,11 @@
       "click_to_view_downvotes": "クリックして反対票を表示"
     },
     "archived_banner": "この作業項目はアーカイブされています。変更するには復元してください。",
+    "archived_group": {
+      "label": "アーカイブ済み",
+      "cycle_drop_error": "このサイクルはアーカイブされています。作業項目を移動することはできません。",
+      "module_drop_error": "このモジュールはアーカイブされています。作業項目を移動することはできません。"
+    },
     "assignee_count": "{count, plural, one {担当者 #人} other {担当者 #人}}",
     "description_load_failed": "説明を読み込めませんでした。",
     "updated_time_ago": "{time}に更新",

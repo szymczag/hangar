@@ -24,6 +24,32 @@ export const getResponseGroupIds = (
   return Array.from(subGroupIds);
 };
 
+/** The groups of a grouped response that hold a work item, or the given one. The API also names empty ones. */
+export const getFilledGroupIds = (
+  groupedIssueIds: TGroupedIssues | TSubGroupedIssues | undefined,
+  level: "group" | "sub_group" = "group",
+  issueId?: string
+): string[] => {
+  const isFilled = (issueIds: string[]) => (issueId ? issueIds.includes(issueId) : issueIds.length > 0);
+  const filledGroupIds = new Set<string>();
+  Object.entries((groupedIssueIds ?? {}) as Record<string, string[] | TGroupedIssues>).forEach(([groupId, group]) => {
+    if (Array.isArray(group)) {
+      if (level === "group" && isFilled(group)) filledGroupIds.add(groupId);
+      return;
+    }
+    Object.entries(group ?? {}).forEach(([subGroupId, issueIds]) => {
+      if (isFilled(issueIds)) filledGroupIds.add(level === "group" ? groupId : subGroupId);
+    });
+  });
+  return Array.from(filledGroupIds);
+};
+
+/** The groups that are not among the project's own cycles or modules: archived ones, or ones not loaded yet. */
+export const getUnlistedGroupIds = (groupIds: string[] | undefined, listed: { id: string }[]): string[] => {
+  const listedIds = new Set(listed.map(({ id }) => id));
+  return (groupIds ?? []).filter((id) => id !== "None" && id !== ALL_ISSUES && !listedIds.has(id));
+};
+
 /** Work item groups in identifier order; unresolved ones last. The "None" group is left to the caller. */
 export const orderWorkItemGroups = (
   groupIds: string[] | undefined,
