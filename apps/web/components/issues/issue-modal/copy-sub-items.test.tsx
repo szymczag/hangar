@@ -7,8 +7,10 @@
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EIssueServiceType } from "@plane/types";
 import type { TIssue } from "@plane/types";
 import { UploadRateLimitError } from "@/helpers/upload-rate-limit";
+import type { IIssueDetail } from "@/store/issue/issue-details/root.store";
 import { CreateUpdateIssueModalBase } from "./base";
 import { IssueCopySubItems } from "./components/copy-sub-items";
 import type { IssueFormProps } from "./form";
@@ -545,31 +547,109 @@ describe("Creating a work item whose cycle or modules could not be saved", () =>
       act(() => form().onClose());
       expect(toasts()).toEqual([ERROR, ...LEFT_OUT]);
     });
+  });
 
-    it.each(["close first", "answer first"])(
-      "names the people once when closed during the retry: %s",
-      async (order) => {
-        await openNew();
-        await save(item);
-        let answer!: () => void;
-        mocks.modules.mockReturnValueOnce(new Promise<void>((resolve) => (answer = resolve)));
-        let retry: Promise<unknown> | undefined;
-        await act(async () => {
-          retry = form().onSubmit({ name: "Copy", project_id: "project", ...item });
-        });
-        expect(mocks.modules).toHaveBeenCalledTimes(2);
-        const close = form().onClose;
-        const finish = () =>
+  describe("closed during a save", () => {
+    /** Starts a save whose request for the modules waits for `finish`. */
+    const saveSlowly = async (payload: Partial<TIssue> = {}) => {
+      let resolve!: () => void;
+      let reject!: (error: unknown) => void;
+      mocks.modules.mockReturnValueOnce(
+        new Promise<void>((yes, no) => {
+          resolve = yes;
+          reject = no;
+        })
+      );
+      const props = form();
+      let saving: Promise<unknown> | undefined;
+      await act(async () => {
+        saving = props.onSubmit({ name: "Copy", project_id: "project", ...item, ...payload }).catch(() => {});
+      });
+      return {
+        close: () => act(async () => props.onClose()),
+        finish: (error?: unknown) =>
           act(async () => {
-            answer();
-            await retry;
-          });
-        if (order === "answer first") await finish();
-        act(() => close());
-        if (order === "close first") await finish();
-        expect(toasts().filter(([type]) => type === "warning")).toEqual(LEFT_OUT);
+            if (error) reject(error);
+            else resolve();
+            await saving;
+          }),
+      };
+    };
+    const created = {
+      id: "new",
+      project_id: "project",
+      skipped_assignees: 2,
+      checklist: { created: 3, skipped_assignees: ["Anna"], failed: false, due_today: 0 },
+    };
+
+    beforeEach(() => {
+      mocks.create.mockResolvedValue(created);
+    });
+
+    it.each(["close first", "answer first"])("reports the work item and the people once: %s", async (order) => {
+      mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+      await openNew();
+      await save(item);
+      const { close, finish } = await saveSlowly({ name: "Renamed" });
+      if (order === "answer first") await finish();
+      await close();
+      // Whoever opened the dialog may load the work item now, so it has to be complete.
+      expect(onSubmit).toHaveBeenCalledTimes(order === "answer first" ? 1 : 0);
+      if (order === "close first") await finish();
+      expect(onSubmit.mock.calls).toEqual([[expect.objectContaining({ id: "new", name: "Renamed" })]]);
+      expect(toasts().filter(([type]) => type === "warning")).toHaveLength(2);
+      if (order === "close first") expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(["first save", "retry"])("reports it once when the %s fails after that", async (attempt) => {
+      await openNew();
+      if (attempt === "retry") {
+        mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+        await save(item);
       }
-    );
+      const { close, finish } = await saveSlowly();
+      await close();
+      expect(onSubmit).not.toHaveBeenCalled();
+      await finish({ error: "Reason" });
+      expect(onSubmit.mock.calls).toEqual([[expect.objectContaining({ id: "new" })]]);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("reports each work item of Create more once", async () => {
+      await openNew();
+      act(() => form().onCreateMoreToggleChange(true));
+      await save(item);
+      mocks.create.mockResolvedValue({ ...created, id: "next" });
+      mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+      await save(item);
+      const { close, finish } = await saveSlowly();
+      await close();
+      await finish();
+      expect(onSubmit.mock.calls.map(([{ id }]) => id)).toEqual(["new", "next"]);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("adds a new sub-work item to its parent once", async () => {
+      await import("@/lib/store-context");
+      const { IssueSubIssuesStore } = await import("@/store/issue/issue-details/sub_issues.store");
+      const issuesMap: Record<string, Partial<TIssue>> = { parent: {} };
+      const root = { rootIssueStore: { issues: { issuesMap, addIssue: () => {} } } };
+      const store = new IssueSubIssuesStore(root as unknown as IIssueDetail, EIssueServiceType.ISSUES);
+      vi.spyOn(store.issueService, "addSubIssues").mockResolvedValue({
+        sub_issues: [created],
+        state_distribution: { backlog: ["new"] },
+      } as never);
+      mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+      await openNew({
+        onSubmit: ({ id }: TIssue) => store.createSubIssues("acme", "project", "parent", [id]),
+      });
+      await save(item);
+      const { close, finish } = await saveSlowly();
+      await close();
+      await finish();
+      expect(store.subIssuesByIssueId("parent")).toEqual(["new"]);
+      expect(issuesMap.parent.sub_issues_count).toBe(1);
+    });
   });
 
   it("takes the message of a failed save away with the next one", async () => {
