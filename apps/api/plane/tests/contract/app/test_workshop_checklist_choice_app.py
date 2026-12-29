@@ -9,17 +9,20 @@ and an id means that template only, on every route that takes the field.
 """
 
 import json
+from datetime import timedelta
 from unittest import mock
 from uuid import uuid4
 
 import pytest
 from cryptography.fernet import Fernet
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from plane.db.models import APIToken, Issue, Project, ProjectMember, Workspace
 from plane.ext.models import (
     TrainerProfile,
+    TrainingEventOccurrence,
     WorkshopChecklistItem,
     WorkshopChecklistTemplate,
 )
@@ -101,7 +104,7 @@ class TestCreate:
 
         assert response.status_code == status.HTTP_201_CREATED, response.data
         assert _tasks(response.data["id"]) == ONLINE
-        assert response.data["checklist"] == {"created": 2, "skipped_assignees": [], "failed": False}
+        assert response.data["checklist"] == {"created": 2, "skipped_assignees": [], "failed": False, "due_today": 0}
 
     def test_null_gives_none(self, setup):
         response = setup.create(checklist_template_id=None)
@@ -152,7 +155,12 @@ class TestCreate:
 
         response = setup.create(checklist_template_id=str(template.id))
 
-        assert response.data["checklist"] == {"created": 1, "skipped_assignees": ["Robin Outside"], "failed": False}
+        assert response.data["checklist"] == {
+            "created": 1,
+            "skipped_assignees": ["Robin Outside"],
+            "failed": False,
+            "due_today": 0,
+        }
 
     def test_a_checklist_that_fails_is_reported_and_the_workshop_stays(self, setup):
         with mock.patch(
@@ -162,7 +170,7 @@ class TestCreate:
 
         assert response.status_code == status.HTTP_201_CREATED, response.data
         assert _tasks(response.data["id"]) == []
-        assert response.data["checklist"] == {"created": 0, "skipped_assignees": [], "failed": True}
+        assert response.data["checklist"] == {"created": 0, "skipped_assignees": [], "failed": True, "due_today": 0}
 
 
 class TestCopy:
@@ -301,7 +309,15 @@ class TestImport:
         assert response.status_code == status.HTTP_201_CREATED, response.data
         [created] = response.data["created"]
         assert _tasks(created["issue_id"]) == ONLINE
-        assert created["checklist"] == {"created": 2, "skipped_assignees": [], "failed": False}
+        assert created["checklist"] == {"created": 2, "skipped_assignees": [], "failed": False, "due_today": 0}
+
+    def test_tasks_whose_day_has_passed_are_counted(self, setup, training):
+        setup.online.items.update(offset_days=-30)
+        TrainingEventOccurrence.objects.update(
+            starts_at=timezone.now() + timedelta(days=3), ends_at=timezone.now() + timedelta(days=3, hours=4)
+        )
+        [created] = training(checklist_template_id=str(setup.online.id)).data["created"]
+        assert created["checklist"]["due_today"] == 2
 
     def test_none(self, training):
         [created] = training(checklist_template_id=None).data["created"]

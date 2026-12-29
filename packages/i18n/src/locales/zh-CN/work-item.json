@@ -457,7 +457,7 @@
     "show_tasks": "显示任务",
     "hide_tasks": "隐藏任务",
     "role": "角色：{name}",
-    "dates_later": "添加场次后，任务将获得截止日期。",
+    "due_today": "原定日期已过，今天到期",
     "replaced_by_copy": "复制的子工作项将取代检查清单。",
     "created": "{count, plural, one {已创建工作项，并从检查清单添加了 # 项任务。} other {已创建工作项，并从检查清单添加了 # 项任务。}}",
     "added": "{count, plural, one {已从检查清单添加 # 项任务。} other {已从检查清单添加 # 项任务。}}",

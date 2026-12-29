@@ -457,7 +457,7 @@
     "show_tasks": "顯示任務",
     "hide_tasks": "隱藏任務",
     "role": "角色：{name}",
-    "dates_later": "新增場次後，任務將取得截止日期。",
+    "due_today": "原定日期已過，今天到期",
     "replaced_by_copy": "複製的子工作事項會取代檢查清單。",
     "created": "{count, plural, one {已建立工作事項，並從檢查清單新增了 # 項任務。} other {已建立工作事項，並從檢查清單新增了 # 項任務。}}",
     "added": "{count, plural, one {已從檢查清單新增 # 項任務。} other {已從檢查清單新增 # 項任務。}}",

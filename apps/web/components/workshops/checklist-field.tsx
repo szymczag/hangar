@@ -11,7 +11,7 @@ import { SelectField } from "@makeplane/propel/components/select-field";
 import { TextButton } from "@makeplane/propel/components/text-button";
 import { useTranslation } from "@plane/i18n";
 import { useIntlLocale } from "@/app/(all)/[workspaceSlug]/(projects)/capacity/shared/use-intl-locale";
-import { checklistDueDate, describeOffset, itemsByDay, summarizeChecklist } from "@/helpers/workshop-checklist";
+import { describeOffset, itemsByDay, previewDueDate, summarizeChecklist } from "@/helpers/workshop-checklist";
 import type { TWorkshopTime } from "@/helpers/workshop-checklist";
 import { useMember } from "@/hooks/store/use-member";
 import { CapacityService } from "@/services/capacity.service";
@@ -58,21 +58,24 @@ const ChecklistTasks = observer(function ChecklistTasks({
       ? t("workshop_checklist.role", { name: role.name })
       : t(`workshop_planner.templates.assignee_mode.${item.assignee_mode}`);
   };
-  const dueDate = (item: TWorkshopChecklistItem) =>
-    time && timeZone
-      ? checklistDueDate(time.startsAt, item.offset_days, timeZone)?.toLocaleDateString(locale, {
-          weekday: "short",
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-          timeZone: "UTC",
-        })
-      : undefined;
+  const dueDate = (item: TWorkshopChecklistItem) => {
+    const due = time && timeZone ? previewDueDate(time, item.offset_days, timeZone) : undefined;
+    if (!due) return undefined;
+    if (due.isPassed) return t("workshop_checklist.due_today");
+    // A calendar day, read and written in UTC so that no zone moves it.
+    return new Date(due.date).toLocaleDateString(locale, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  };
 
   return (
     <div id={id} className="rounded-md border border-subtle px-3 py-2">
       {isDatedLater && !time && (
-        <p className="pb-1 text-caption-sm-regular text-tertiary">{t("workshop_checklist.dates_later")}</p>
+        <p className="pb-1 text-caption-sm-regular text-tertiary">{t("workshop_planner.checklist_dates.later")}</p>
       )}
       <ul className="divide-y divide-subtle">
         {itemsByDay(items).map((item) => (

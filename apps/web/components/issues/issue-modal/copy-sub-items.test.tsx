@@ -197,13 +197,13 @@ describe("Creating a Workshop", () => {
     mocks.create.mockResolvedValue({
       id: "new",
       project_id: "project",
-      checklist: { created: 12, skipped_assignees: ["Anna"], failed: false },
+      checklist: { created: 12, skipped_assignees: ["Anna"], failed: false, due_today: 5 },
     });
     await openCopy({ project_id: "project" });
     await save({ checklist_template_id: "online" } as Partial<TIssue>);
     expect(sent()).toMatchObject({ checklist_template_id: "online" });
     expect(mocks.setToast.mock.calls.map(([toast]) => [toast.type, toast.message])).toEqual([
-      ["success", 'workshop_checklist.created {"count":12}'],
+      ["success", 'workshop_checklist.created {"count":12} workshop_planner.checklist_dates.due_today {"count":5}'],
       ["warning", 'workshop_checklist.skipped {"names":"Anna"}'],
     ]);
   });
@@ -212,7 +212,7 @@ describe("Creating a Workshop", () => {
     mocks.create.mockResolvedValue({
       id: "new",
       project_id: "project",
-      checklist: { created: 0, skipped_assignees: [], failed: true },
+      checklist: { created: 0, skipped_assignees: [], failed: true, due_today: 0 },
     });
     await openCopy({ project_id: "project" });
     await save();

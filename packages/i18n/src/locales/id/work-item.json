@@ -457,7 +457,7 @@
     "show_tasks": "Tampilkan tugas",
     "hide_tasks": "Sembunyikan tugas",
     "role": "Peran: {name}",
-    "dates_later": "Tugas mendapatkan tanggalnya saat Anda menambahkan sesi.",
+    "due_today": "jatuh tempo hari ini karena harinya sudah lewat",
     "replaced_by_copy": "Sub-item kerja yang disalin menggantikan daftar periksa.",
     "created": "{count, plural, one {Item kerja dibuat dengan # tugas dari daftar periksa.} other {Item kerja dibuat dengan # tugas dari daftar periksa.}}",
     "added": "{count, plural, one {# tugas telah ditambahkan dari daftar periksa.} other {# tugas telah ditambahkan dari daftar periksa.}}",

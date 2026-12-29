@@ -457,7 +457,7 @@
     "show_tasks": "Mostrar tareas",
     "hide_tasks": "Ocultar tareas",
     "role": "Rol: {name}",
-    "dates_later": "Las tareas reciben sus fechas cuando añada una sesión.",
+    "due_today": "vence hoy, porque su día ya ha pasado",
     "replaced_by_copy": "Los sub-elementos de trabajo copiados sustituyen a la lista de comprobación.",
     "created": "{count, plural, one {Elemento de trabajo creado con # tarea de la lista de comprobación.} other {Elemento de trabajo creado con # tareas de la lista de comprobación.}}",
     "added": "{count, plural, one {Se añadió # tarea de la lista de comprobación.} other {Se añadieron # tareas de la lista de comprobación.}}",

@@ -5,6 +5,7 @@
  */
 
 import { setToast } from "@plane/blocks/toast";
+import { checklistDueDate } from "@/helpers/checklist-due-date";
 import type { TWorkshopChecklistItem, TWorkshopChecklistTemplate } from "@/services/capacity.service";
 
 /** What the server did with the checklist of a new Workshop; absent when there was none to add. */
@@ -13,6 +14,8 @@ export type TChecklistReport = {
   /** Names of people who cannot hold work in the project. */
   skipped_assignees: string[];
   failed: boolean;
+  /** How many tasks are due today because their day has already passed. */
+  due_today: number;
 };
 
 /** From the start of the first session to the end of the last one. */
@@ -45,24 +48,29 @@ export const summarizeChecklist = (items: TWorkshopChecklistItem[], t: TTranslat
   return t("workshop_checklist.summary", { count: items.length, when: describeOffset(first.offset_days, t) });
 };
 
-/**
- * The due date the server will set: the local day the workshop starts on in the
- * project's time zone, plus the offset. Undefined for a zone the browser lacks.
- */
-export const checklistDueDate = (startsAt: string, offsetDays: number, timeZone: string): Date | undefined => {
+/** The due date of a task as the server will set it, or undefined for a time zone the browser lacks. */
+export const previewDueDate = (time: TWorkshopTime, offsetDays: number, timeZone: string) => {
   try {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-    }).formatToParts(new Date(startsAt));
-    const read = (type: string) => Number(parts.find((part) => part.type === type)?.value);
-    // Midnight UTC stands for the calendar day; it is formatted in UTC again.
-    return new Date(Date.UTC(read("year"), read("month") - 1, read("day") + offsetDays));
+    return checklistDueDate({ ...time, timeZone }, offsetDays);
   } catch {
     return undefined;
   }
+};
+
+/** "12 tasks were added from the checklist." and how many of them are due today because their day has passed. */
+export const describeAddedTasks = (
+  reports: ReadonlyArray<TChecklistReport | null | undefined>,
+  t: TTranslate,
+  key: "added" | "created"
+): string | undefined => {
+  const total = (field: "created" | "due_today") => reports.reduce((sum, report) => sum + (report?.[field] ?? 0), 0);
+  const count = total("created");
+  if (count === 0) return undefined;
+  const dueToday = total("due_today");
+  return [
+    t(`workshop_checklist.${key}`, { count }),
+    ...(dueToday > 0 ? [t("workshop_planner.checklist_dates.due_today", { count: dueToday })] : []),
+  ].join(" ");
 };
 
 /** Warns, once each, about checklists that could not be added and people who got no tasks. */

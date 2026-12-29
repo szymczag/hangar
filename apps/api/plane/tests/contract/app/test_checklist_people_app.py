@@ -243,7 +243,7 @@ class TestNewTasks:
         ):
             result, webhook = committed(apply_default_checklist, workshop, actor=create_user)
 
-        assert result == {"created": [], "skipped_assignees": [], "failed": True}
+        assert result == {"created": [], "skipped_assignees": [], "due_today": 0, "failed": True}
         assert Issue.objects.filter(parent=workshop).count() == 0
         webhook.assert_not_called()
         notify.assert_not_called()

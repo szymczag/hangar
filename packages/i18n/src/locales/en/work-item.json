@@ -457,7 +457,7 @@
     "show_tasks": "Show tasks",
     "hide_tasks": "Hide tasks",
     "role": "Role: {name}",
-    "dates_later": "Tasks get their dates when you add a session.",
+    "due_today": "due today, as its day has already passed",
     "replaced_by_copy": "The copied sub-work items take the place of a checklist.",
     "created": "{count, plural, one {Work item created with # task from the checklist.} other {Work item created with # tasks from the checklist.}}",
     "added": "{count, plural, one {# task was added from the checklist.} other {# tasks were added from the checklist.}}",

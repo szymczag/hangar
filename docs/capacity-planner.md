@@ -218,8 +218,8 @@ meantime, nothing is created and the dialog asks for another choice. Every works
 that brings its own sub-work items gets no checklist, and the field says so.
 
 After a Workshop is created, imported or made from a draft, the application says how many
-tasks were added, names the people the checklist had to leave out, and says so when the
-checklist could not be added. After a type change it says only that the work item was
+tasks were added and how many of them are due today because their day had passed, names the
+people the checklist had to leave out, and says so when the checklist could not be added. After a type change it says only that the work item was
 updated; the tasks then stand among its sub-work items. While the list of templates cannot
 be loaded, the field gives way to a notice that the default applies, with **Retry**.
 

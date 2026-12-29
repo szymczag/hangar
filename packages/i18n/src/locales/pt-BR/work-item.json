@@ -457,7 +457,7 @@
     "show_tasks": "Mostrar tarefas",
     "hide_tasks": "Ocultar tarefas",
     "role": "Função: {name}",
-    "dates_later": "As tarefas recebem suas datas quando você adiciona uma sessão.",
+    "due_today": "vence hoje, pois o dia previsto já passou",
     "replaced_by_copy": "Os sub-itens de trabalho copiados substituem a lista de verificação.",
     "created": "{count, plural, one {Item de trabalho criado com # tarefa da lista de verificação.} many {Item de trabalho criado com # tarefas da lista de verificação.} other {Item de trabalho criado com # tarefas da lista de verificação.}}",
     "added": "{count, plural, one {# tarefa foi adicionada da lista de verificação.} many {# tarefas foram adicionadas da lista de verificação.} other {# tarefas foram adicionadas da lista de verificação.}}",

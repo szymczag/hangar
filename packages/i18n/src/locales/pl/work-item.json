@@ -457,7 +457,7 @@
     "show_tasks": "Pokaż zadania",
     "hide_tasks": "Ukryj zadania",
     "role": "Rola: {name}",
-    "dates_later": "Zadania otrzymają terminy po dodaniu sesji.",
+    "due_today": "termin dzisiaj, ponieważ właściwy dzień już minął",
     "replaced_by_copy": "Skopiowane podrzędne elementy pracy zastępują listę kontrolną.",
     "created": "{count, plural, one {Utworzono element pracy z # zadaniem z listy kontrolnej.} few {Utworzono element pracy z # zadaniami z listy kontrolnej.} many {Utworzono element pracy z # zadaniami z listy kontrolnej.} other {Utworzono element pracy z # zadania z listy kontrolnej.}}",
     "added": "{count, plural, one {Dodano # zadanie z listy kontrolnej.} few {Dodano # zadania z listy kontrolnej.} many {Dodano # zadań z listy kontrolnej.} other {Dodano # zadania z listy kontrolnej.}}",

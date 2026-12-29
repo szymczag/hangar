@@ -457,7 +457,7 @@
     "show_tasks": "Hiển thị công việc",
     "hide_tasks": "Ẩn công việc",
     "role": "Vai trò: {name}",
-    "dates_later": "Các công việc sẽ có ngày đến hạn khi bạn thêm một buổi.",
+    "due_today": "đến hạn hôm nay vì ngày dự kiến đã qua",
     "replaced_by_copy": "Các mục công việc con được sao chép sẽ thay thế danh sách kiểm tra.",
     "created": "{count, plural, one {Đã tạo mục công việc với # công việc từ danh sách kiểm tra.} other {Đã tạo mục công việc với # công việc từ danh sách kiểm tra.}}",
     "added": "{count, plural, one {Đã thêm # công việc từ danh sách kiểm tra.} other {Đã thêm # công việc từ danh sách kiểm tra.}}",

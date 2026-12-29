@@ -457,7 +457,7 @@
     "show_tasks": "Afișează sarcinile",
     "hide_tasks": "Ascunde sarcinile",
     "role": "Rol: {name}",
-    "dates_later": "Sarcinile primesc termene când adăugați o sesiune.",
+    "due_today": "termen astăzi, deoarece ziua prevăzută a trecut deja",
     "replaced_by_copy": "Sub-activitățile copiate înlocuiesc lista de verificare.",
     "created": "{count, plural, one {Activitate creată cu # sarcină din lista de verificare.} few {Activitate creată cu # sarcini din lista de verificare.} other {Activitate creată cu # de sarcini din lista de verificare.}}",
     "added": "{count, plural, one {A fost adăugată # sarcină din lista de verificare.} few {Au fost adăugate # sarcini din lista de verificare.} other {Au fost adăugate # de sarcini din lista de verificare.}}",

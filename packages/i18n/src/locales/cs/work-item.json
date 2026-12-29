@@ -457,7 +457,7 @@
     "show_tasks": "Zobrazit úkoly",
     "hide_tasks": "Skrýt úkoly",
     "role": "Role: {name}",
-    "dates_later": "Úkoly dostanou termín splnění, jakmile workshopu přidáte termín konání.",
+    "due_today": "termín dnes, protože správný den už uplynul",
     "replaced_by_copy": "Zkopírované podřízené pracovní položky nahrazují kontrolní seznam.",
     "created": "{count, plural, one {Pracovní položka byla vytvořena s # úkolem z kontrolního seznamu.} few {Pracovní položka byla vytvořena s # úkoly z kontrolního seznamu.} many {Pracovní položka byla vytvořena s # úkolu z kontrolního seznamu.} other {Pracovní položka byla vytvořena s # úkoly z kontrolního seznamu.}}",
     "added": "{count, plural, one {Z kontrolního seznamu byl přidán # úkol.} few {Z kontrolního seznamu byly přidány # úkoly.} many {Z kontrolního seznamu bylo přidáno # úkolu.} other {Z kontrolního seznamu bylo přidáno # úkolů.}}",

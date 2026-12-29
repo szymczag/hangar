@@ -81,6 +81,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
+  vi.useRealTimers();
 });
 
 describe("useWorkItemChecklist", () => {
@@ -189,8 +190,9 @@ describe("WorkshopChecklistField", () => {
   it.each(["America/Los_Angeles", "Pacific/Auckland"])("dates the tasks in the project's zone from %s", (zone) => {
     vi.stubEnv("TZ", zone);
     expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone);
-    // 23:30 UTC is already the next day in Warsaw, which is the day the server counts from.
-    show({ time: { startsAt: "2027-03-01T23:30:00Z", endsAt: "2027-03-02T07:00:00Z" }, timeZone: "Europe/Warsaw" });
+    vi.useFakeTimers({ now: new Date("2027-01-01T12:00:00Z"), toFake: ["Date"] });
+    // 23:30 UTC is already the next day in Warsaw. "After" counts from the last day, the 3rd.
+    show({ time: { startsAt: "2027-03-01T23:30:00Z", endsAt: "2027-03-03T07:00:00Z" }, timeZone: "Europe/Warsaw" });
     const toggle = screen.getByRole("button", { name: "workshop_checklist.show_tasks" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggle);
@@ -198,15 +200,15 @@ describe("WorkshopChecklistField", () => {
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatch(/^Room.*when_before {"count":30} · .*Jan.*31.*2027.* · Anna$/);
     expect(rows[1]).toMatch(/^Stream.*Mar.*1.*2027.* · workshop_checklist.role {"name":"Streaming"}$/);
-    expect(rows[2]).toMatch(/^Report.*Mar.*4.*2027.* · workshop_planner.templates.assignee_mode.workshop_trainer$/);
-    expect(screen.queryByText("workshop_checklist.dates_later")).toBeNull();
+    expect(rows[2]).toMatch(/^Report.*Mar.*5.*2027.* · workshop_planner.templates.assignee_mode.workshop_trainer$/);
+    expect(screen.queryByText("workshop_planner.checklist_dates.later")).toBeNull();
   });
 
   it("says nothing about dates where no session has to be added", () => {
     show({ isDatedLater: false });
     fireEvent.click(screen.getByRole("button", { name: "workshop_checklist.show_tasks" }));
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
-    expect(screen.queryByText("workshop_checklist.dates_later")).toBeNull();
+    expect(screen.queryByText("workshop_planner.checklist_dates.later")).toBeNull();
   });
 
   it("says that the default applies while the list is missing, and tries again", () => {
@@ -219,10 +221,25 @@ describe("WorkshopChecklistField", () => {
     expect(show({ templates: [], value: null, onRetry, isReplacedByCopy: true }).container.innerHTML).toBe("");
   });
 
+  it("says which tasks are due today because their day has passed", () => {
+    vi.useFakeTimers({ now: new Date("2027-02-20T12:00:00Z"), toFake: ["Date"] });
+    show({ time: { startsAt: "2027-03-02T08:00:00Z", endsAt: "2027-03-02T12:00:00Z" }, timeZone: "Europe/Warsaw" });
+    fireEvent.click(screen.getByRole("button", { name: "workshop_checklist.show_tasks" }));
+    const rows = screen.getAllByRole("listitem").map((row) => row.textContent);
+    expect(rows[0]).toMatch(/^Room.* · workshop_checklist.due_today · Anna$/);
+    expect(rows[1]).toMatch(/^Stream.*Mar.*1.*2027/);
+  });
+
+  it("leaves the dates out for a time zone the browser does not know", () => {
+    show({ time: { startsAt: "2027-03-02T08:00:00Z", endsAt: "2027-03-02T12:00:00Z" }, timeZone: "Mars/Olympus" });
+    fireEvent.click(screen.getByRole("button", { name: "workshop_checklist.show_tasks" }));
+    expect(screen.getAllByRole("listitem")[0].textContent).toMatch(/when_before {"count":30} · Anna$/);
+  });
+
   it("says when the dates come if no session is known", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "workshop_checklist.show_tasks" }));
-    expect(screen.getByText("workshop_checklist.dates_later")).toBeTruthy();
+    expect(screen.getByText("workshop_planner.checklist_dates.later")).toBeTruthy();
   });
 
   it("is switched off, with the reason, beside copied sub-work items", () => {

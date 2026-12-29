@@ -457,7 +457,7 @@
     "show_tasks": "Aufgaben anzeigen",
     "hide_tasks": "Aufgaben ausblenden",
     "role": "Rolle: {name}",
-    "dates_later": "Die Aufgaben erhalten ihre Fälligkeitsdaten, sobald Sie einen Termin hinzufügen.",
+    "due_today": "heute fällig, da der eigentliche Tag bereits vergangen ist",
     "replaced_by_copy": "Die kopierten untergeordneten Arbeitselemente ersetzen die Checkliste.",
     "created": "{count, plural, one {Arbeitselement mit # Aufgabe aus der Checkliste erstellt.} other {Arbeitselement mit # Aufgaben aus der Checkliste erstellt.}}",
     "added": "{count, plural, one {# Aufgabe wurde aus der Checkliste hinzugefügt.} other {# Aufgaben wurden aus der Checkliste hinzugefügt.}}",

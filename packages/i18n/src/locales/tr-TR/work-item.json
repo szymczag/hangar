@@ -457,7 +457,7 @@
     "show_tasks": "Görevleri göster",
     "hide_tasks": "Görevleri gizle",
     "role": "Rol: {name}",
-    "dates_later": "Bir oturum eklediğinizde görevler tarihlerini alır.",
+    "due_today": "asıl günü geçtiği için bugün teslim edilmeli",
     "replaced_by_copy": "Kopyalanan alt iş öğeleri kontrol listesinin yerini alır.",
     "created": "{count, plural, one {İş öğesi, kontrol listesinden # görevle oluşturuldu.} other {İş öğesi, kontrol listesinden # görevle oluşturuldu.}}",
     "added": "{count, plural, one {Kontrol listesinden # görev eklendi.} other {Kontrol listesinden # görev eklendi.}}",

@@ -20,7 +20,7 @@ import { useTranslation } from "@plane/i18n";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { PageHead } from "@/components/core/page-title";
 import { WorkshopChecklistField } from "@/components/workshops/checklist-field";
-import { getWorkshopErrorMessage, reportChecklistWarnings } from "@/helpers/workshop-checklist";
+import { describeAddedTasks, getWorkshopErrorMessage, reportChecklistWarnings } from "@/helpers/workshop-checklist";
 import { useInstance } from "@/hooks/store/use-instance";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -172,9 +172,9 @@ const CapacityImportsPage = observer(function CapacityImportsPage({ params }: Ro
       setSelected(new Set());
       await mutate();
       const skipped = result.skipped.length;
-      const tasks = result.created.reduce((sum, row) => sum + (row.checklist?.created ?? 0), 0);
+      const checklists = result.created.map((row) => row.checklist);
       const messages = [
-        tasks > 0 && t("workshop_checklist.added", { count: tasks }),
+        describeAddedTasks(checklists, t, "added"),
         skipped > 0 &&
           t("workshop_planner.imports.skipped", {
             count: skipped,
@@ -192,10 +192,7 @@ const CapacityImportsPage = observer(function CapacityImportsPage({ params }: Ro
         title: t("workshop_planner.imports.created", { count: result.created.length }),
         message: messages.join(" ") || undefined,
       });
-      reportChecklistWarnings(
-        result.created.map((row) => row.checklist),
-        t
-      );
+      reportChecklistWarnings(checklists, t);
     } catch (reason: unknown) {
       checklist.resetIfGone(reason);
       setToast({

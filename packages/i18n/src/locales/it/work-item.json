@@ -457,7 +457,7 @@
     "show_tasks": "Mostra attività",
     "hide_tasks": "Nascondi attività",
     "role": "Ruolo: {name}",
-    "dates_later": "Le attività ricevono le date quando aggiunge una sessione.",
+    "due_today": "scade oggi, perché il giorno previsto è già passato",
     "replaced_by_copy": "I sotto-elementi di lavoro copiati sostituiscono la lista di controllo.",
     "created": "{count, plural, one {Elemento di lavoro creato con # attività della lista di controllo.} many {Elemento di lavoro creato con # attività della lista di controllo.} other {Elemento di lavoro creato con # attività della lista di controllo.}}",
     "added": "{count, plural, one {# attività è stata aggiunta dalla lista di controllo.} many {# attività sono state aggiunte dalla lista di controllo.} other {# attività sono state aggiunte dalla lista di controllo.}}",

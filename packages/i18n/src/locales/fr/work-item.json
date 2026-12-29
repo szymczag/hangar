@@ -457,7 +457,7 @@
     "show_tasks": "Afficher les tâches",
     "hide_tasks": "Masquer les tâches",
     "role": "Rôle : {name}",
-    "dates_later": "Les tâches reçoivent leurs dates dès que vous ajoutez une session.",
+    "due_today": "à rendre aujourd’hui, car le jour prévu est déjà passé",
     "replaced_by_copy": "Les sous-éléments de travail copiés remplacent la liste de contrôle.",
     "created": "{count, plural, one {Élément de travail créé avec # tâche de la liste de contrôle.} many {Élément de travail créé avec # tâches de la liste de contrôle.} other {Élément de travail créé avec # tâches de la liste de contrôle.}}",
     "added": "{count, plural, one {# tâche a été ajoutée depuis la liste de contrôle.} many {# tâches ont été ajoutées depuis la liste de contrôle.} other {# tâches ont été ajoutées depuis la liste de contrôle.}}",

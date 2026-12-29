@@ -376,6 +376,7 @@ def checklist_report(result):
             .values_list("display_name", flat=True)
         ),
         "failed": result.get("failed", False),
+        "due_today": result["due_today"],
     }
 
 
@@ -424,7 +425,7 @@ def apply_default_checklist(issue, *, actor, request=None, template=DEFAULT_TEMP
             return apply_checklist_template(template=template, issue=issue, actor=actor, request=request)
     except Exception:
         logger.exception("Applying the checklist to workshop %s failed", issue.id)
-        return {"created": [], "skipped_assignees": [], "failed": True}
+        return {"created": [], "skipped_assignees": [], "due_today": 0, "failed": True}
 
 
 def mark_due_dates_manual(issue_ids):
