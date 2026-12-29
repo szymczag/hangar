@@ -278,9 +278,10 @@ class TestFilterMeaning:
         assert (names(body), body["total_count"]) == (["one"], 1)
 
     def test_legacy_none_filter(self, session_client, board):
+        """An item that lost its last label has none, like one that never had any."""
         body = board.get(session_client, "gantt and spreadsheet", labels="None")
 
-        assert (names(body), body["total_count"]) == (["none"], 1)
+        assert (names(body), body["total_count"]) == (["deleted", "none"], 2)
 
     @pytest.mark.parametrize("name", [rich_name for rich_name, _ in RELATIONS.values()] + ["state_id__in"])
     def test_json_array_means_every_value(self, session_client, board, name):

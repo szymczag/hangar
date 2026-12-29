@@ -5,7 +5,7 @@
 # Django imports
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.contrib.postgres.fields import ArrayField
-from django.db.models import BooleanField, F, Q, UUIDField, Value, QuerySet, OuterRef, Subquery
+from django.db.models import BooleanField, F, FilteredRelation, Q, UUIDField, Value, QuerySet, OuterRef, Subquery
 from django.db.models.functions import Coalesce
 
 # Module imports
@@ -29,6 +29,30 @@ from plane.ext.services.work_items import EpicAncestor
 
 EPIC_GROUP_FIELD = "epic_id"
 
+# Fork (see FORK.md row 339): group field -> the relation it reads and that relation's column.
+RELATION_GROUP_FIELDS = {
+    "labels__id": ("label_issue", "label_id"),
+    "assignees__id": ("issue_assignee", "assignee_id"),
+    "issue_module__module_id": ("issue_module", "module_id"),
+}
+
+
+def annotate_relation_groups(queryset: QuerySet[Issue], *group_fields: Optional[str]) -> QuerySet[Issue]:
+    """Give each work item one row per label, assignee or module it has now, and one with NULL if it has none.
+
+    Removed relations keep their row with deleted_at set. They are left out in the join: a
+    filter after it would drop a work item that has only such rows. The annotation takes the
+    name of the group field, so the paginators read it instead of joining the relation again.
+    """
+    for group_field in group_fields:
+        if group_field in RELATION_GROUP_FIELDS:
+            relation, column = RELATION_GROUP_FIELDS[group_field]
+            current = FilteredRelation(relation, condition=Q(**{f"{relation}__deleted_at__isnull": True}))
+            queryset = queryset.annotate(**{f"current_{relation}": current}).annotate(
+                **{group_field: F(f"current_{relation}__{column}")}
+            )
+    return queryset
+
 
 def issue_queryset_grouper(
     queryset: QuerySet[Issue],
@@ -41,15 +65,7 @@ def issue_queryset_grouper(
         "module_ids": "issue_module__module_id",
     }
 
-    GROUP_FILTER_MAPPER: Dict[str, Q] = {
-        "assignees__id": Q(issue_assignee__deleted_at__isnull=True),
-        "labels__id": Q(label_issue__deleted_at__isnull=True),
-        "issue_module__module_id": Q(issue_module__deleted_at__isnull=True),
-    }
-
-    for group_key in [group_by, sub_group_by]:
-        if group_key in GROUP_FILTER_MAPPER:
-            queryset = queryset.filter(GROUP_FILTER_MAPPER[group_key])
+    queryset = annotate_relation_groups(queryset, group_by, sub_group_by)
 
     # The ancestry walk runs per row, so it is only annotated when requested.
     if EPIC_GROUP_FIELD in {group_by, sub_group_by}:
@@ -185,14 +201,11 @@ def issue_group_values(
 
     if field == "assignees__id":
         if project_id:
-            return list(
-                ProjectMember.objects.filter(workspace__slug=slug, project_id=project_id, is_active=True).values_list(
-                    "member_id", flat=True
-                )
-            )
-        return list(
-            WorkspaceMember.objects.filter(workspace__slug=slug, is_active=True).values_list("member_id", flat=True)
-        )
+            members = ProjectMember.objects.filter(workspace__slug=slug, project_id=project_id, is_active=True)
+        else:
+            members = WorkspaceMember.objects.filter(workspace__slug=slug, is_active=True)
+        # Fork (see FORK.md row 339): with sub-groups, only the groups named here are listed.
+        return [*members.values_list("member_id", flat=True), "None"]
 
     if field == "issue_module__module_id":
         queryset = Module.objects.filter(workspace__slug=slug, project_id__in=project_ids).values_list("id", flat=True)
