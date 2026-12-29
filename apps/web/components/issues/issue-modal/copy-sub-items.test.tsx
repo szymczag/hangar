@@ -27,6 +27,12 @@ const mocks = vi.hoisted(() => ({
   removeCycle: vi.fn(),
   modules: vi.fn(),
   values: vi.fn(),
+  projectCreate: vi.fn(),
+  bindAssets: vi.fn(),
+  cycleDetails: vi.fn(),
+  moduleDetails: vi.fn(),
+  propertyValues: {} as Record<string, string[]>,
+  params: { workspaceSlug: "acme", projectId: "project" } as Record<string, string>,
   setToast: vi.fn(),
   source: { id: "source", sub_issues_count: 3 } as { id: string; sub_issues_count: number } | undefined,
 }));
@@ -48,17 +54,18 @@ vi.mock("@plane/i18n", () => ({
   }),
 }));
 vi.mock("@plane/blocks/toast", () => ({ setToast: mocks.setToast }));
-vi.mock("next/navigation", () => ({ useParams: () => ({ workspaceSlug: "acme", projectId: "project" }) }));
+vi.mock("next/navigation", () => ({ useParams: () => mocks.params }));
 vi.mock("@/hooks/context/use-issue-modal", () => ({
   useIssueModal: () => ({
     allowedProjectIds: ["project", "other"],
     getPropertyValuesBundle: () => Promise.resolve({ size: ["L"] }),
     handleCreateSubWorkItem: () => Promise.resolve(),
     handleCreateUpdatePropertyValues: mocks.values,
+    issuePropertyValues: mocks.propertyValues,
     setIssuePropertyValues: () => {},
   }),
 }));
-vi.mock("@/hooks/store/use-cycle", () => ({ useCycle: () => ({ fetchCycleDetails: () => Promise.resolve() }) }));
+vi.mock("@/hooks/store/use-cycle", () => ({ useCycle: () => ({ fetchCycleDetails: mocks.cycleDetails }) }));
 vi.mock("@/hooks/store/use-editor-asset", () => ({ useEditorAsset: () => ({}) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({
   useIssueDetail: () => ({ fetchIssue: () => Promise.resolve({}), issue: { getIssueById: () => mocks.source } }),
@@ -66,22 +73,22 @@ vi.mock("@/hooks/store/use-issue-detail", () => ({
 vi.mock("@/hooks/store/use-issues", () => ({
   useIssues: () => ({
     issues: {
-      createIssue: mocks.create,
+      createIssue: mocks.projectCreate,
       addIssueToCycle: mocks.cycle,
       removeIssueFromCycle: mocks.removeCycle,
       changeModulesInIssue: mocks.modules,
     },
   }),
 }));
-vi.mock("@/hooks/store/use-module", () => ({ useModule: () => ({}) }));
+vi.mock("@/hooks/store/use-module", () => ({ useModule: () => ({ fetchModuleDetails: mocks.moduleDetails }) }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectByIdentifier: () => undefined }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => "PROJECT" }));
 vi.mock("@/hooks/use-issues-actions", () => ({
   useIssuesActions: () => ({ createIssue: mocks.create, updateIssue: mocks.update }),
 }));
 vi.mock("@/helpers/pending-editor-asset", () => ({
-  bindPendingEditorAssets: () => Promise.resolve(),
-  pendingAssetIdsInProject: () => [],
+  bindPendingEditorAssets: mocks.bindAssets,
+  pendingAssetIdsInProject: (assets: { assetId: string }[]) => assets.map(({ assetId }) => assetId),
   relocatePendingEditorAssets: vi.fn(),
 }));
 vi.mock("@/services/file.service", () => ({ FileService: vi.fn() }));
@@ -110,7 +117,18 @@ const sent = (call = 0) => mocks.create.mock.calls[call][1];
 beforeEach(() => {
   mocks.source = { id: "source", sub_issues_count: 3 };
   mocks.create.mockResolvedValue({ id: "new", project_id: "project" });
-  for (const mock of [mocks.update, mocks.cycle, mocks.modules, mocks.values])
+  mocks.propertyValues = {};
+  mocks.params = { workspaceSlug: "acme", projectId: "project" };
+  for (const mock of [
+    mocks.cycleDetails,
+    mocks.moduleDetails,
+    mocks.projectCreate,
+    mocks.bindAssets,
+    mocks.update,
+    mocks.cycle,
+    mocks.modules,
+    mocks.values,
+  ])
     mock.mockReset().mockResolvedValue(undefined);
 });
 
@@ -320,6 +338,49 @@ describe("Turning a work item into a Workshop", () => {
     expect(calls()).toEqual([2, 1, 2, 1]);
   });
 
+  it("measures a third attempt against what the dialog was opened with", async () => {
+    mocks.modules.mockRejectedValueOnce({ error: "Reason" }).mockRejectedValueOnce({ error: "Reason" });
+    const data = { id: "task", project_id: "project", type_id: "task", start_date: null, module_ids: [] };
+    const { rerender } = render(<CreateUpdateIssueModalBase isOpen onClose={() => {}} data={data} />);
+    await act(async () => {});
+    await save(edit);
+    // The list hands over the row as the first attempt saved it.
+    const row = { ...data, type_id: "workshop", start_date: "2027-05-01" };
+    await act(async () => rerender(<CreateUpdateIssueModalBase isOpen onClose={() => {}} data={row} />));
+    await save(edit);
+    const { start_date: _date, ...rest } = edit;
+    await save(rest);
+    expect(mocks.update).toHaveBeenLastCalledWith("project", "task", expect.objectContaining({ start_date: null }));
+  });
+
+  it("knows nothing as saved when the work item itself was refused", async () => {
+    mocks.update.mockRejectedValueOnce({ error: "Reason" });
+    await openTask(() => {});
+    await save(edit);
+    expect(mocks.setToast).toHaveBeenLastCalledWith(expect.objectContaining({ message: "Reason" }));
+    expect(form().data?.type_id).toBe("task");
+    await save(edit);
+    expect(calls()).toEqual([2, 1, 1, 1]);
+  });
+
+  it("does not repeat what is done before the first save", async () => {
+    mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+    const before = vi.fn().mockResolvedValue(undefined);
+    await act(async () => {
+      render(
+        <CreateUpdateIssueModalBase
+          isOpen
+          onClose={() => {}}
+          beforeFormSubmit={before}
+          data={{ id: "task", project_id: "project", type_id: "task" }}
+        />
+      );
+    });
+    await save(edit);
+    await save(edit);
+    expect(before).toHaveBeenCalledTimes(1);
+  });
+
   it("starts afresh when it is opened again", async () => {
     mocks.modules.mockRejectedValueOnce({ error: "Reason" });
     const data = { id: "task", project_id: "project", type_id: "task" };
@@ -331,6 +392,190 @@ describe("Turning a work item into a Workshop", () => {
     await act(async () => rerender(modal(false)));
     await act(async () => rerender(modal(true)));
     expect(form().data?.type_id).toBe("task");
+  });
+});
+
+describe("Creating a work item whose cycle or modules could not be saved", () => {
+  const item = { project_id: "project", type_id: "task", cycle_id: "cycle", module_ids: ["module"] } as Partial<TIssue>;
+  const onSubmit = vi.fn();
+  const onClose = vi.fn();
+  const openNew = (props: object = {}) =>
+    act(async () => {
+      render(
+        <CreateUpdateIssueModalBase
+          isOpen
+          onClose={onClose}
+          onSubmit={onSubmit}
+          data={{ project_id: "project" }}
+          {...props}
+        />
+      );
+    });
+  const calls = () =>
+    [mocks.create, mocks.update, mocks.cycle, mocks.modules, mocks.values].map((mock) => mock.mock.calls.length);
+  const toasts = () => mocks.setToast.mock.calls.map(([toast]) => [toast.type, toast.message]);
+
+  it.each([
+    ["cycle", "common.cycle", [1, 0, 2, 1, 0]],
+    ["modules", "common.modules", [1, 0, 1, 2, 0]],
+  ] as const)("creates it once and repeats only what failed: %s", async (step, part, expected) => {
+    mocks[step].mockRejectedValueOnce({ error: "Reason" });
+    await openNew();
+    await save(item);
+    expect(toasts()).toEqual([["error", `issue_partly_updated {"part":"${part}"} Reason`]]);
+    expect(form().created).toMatchObject({ id: "new", type_id: "task" });
+    // It cannot be created in another project any more.
+    expect(form().isProjectSelectionDisabled).toBe(true);
+    expect(onSubmit).not.toHaveBeenCalled();
+    await save(item);
+    expect(calls()).toEqual(expected);
+    expect(toasts().at(-1)).toEqual(["success", "issue_created_successfully"]);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ id: "new", project_id: "project" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a second change alone, without what the server filled in itself", async () => {
+    mocks.cycle.mockRejectedValueOnce({ error: "Reason" });
+    await openNew();
+    // Naming a trainer assigned them; the form still holds no assignee.
+    await save({ ...item, assignee_ids: [], priority: "none" });
+    await save({ ...item, assignee_ids: [], priority: "high" });
+    expect(mocks.update).toHaveBeenCalledTimes(1);
+    expect(mocks.update).toHaveBeenCalledWith("project", "new", { priority: "high" });
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves custom properties again only when they changed", async () => {
+    mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+    mocks.propertyValues = { size: ["L"] };
+    await openNew();
+    await save(item);
+    mocks.propertyValues = { size: ["M"] };
+    act(() => form().onChange?.({ name: "Copy" }));
+    await save(item);
+    expect(mocks.values).toHaveBeenCalledWith(expect.objectContaining({ issueId: "new", issueTypeId: "task" }));
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes on to a new one with Create more", async () => {
+    mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+    await openNew();
+    act(() => form().onCreateMoreToggleChange(true));
+    await save(item);
+    await save(item);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(form().created).toBeUndefined();
+    expect(form().isProjectSelectionDisabled).toBe(false);
+    mocks.create.mockResolvedValue({ id: "next", project_id: "project" });
+    await save({ ...item, module_ids: null });
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+    expect(mocks.cycle).toHaveBeenLastCalledWith("acme", "project", "cycle", ["next"], false);
+  });
+
+  it("copies the sub-work items once and reports what the server left out once", async () => {
+    mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+    mocks.create.mockResolvedValue({
+      id: "new",
+      project_id: "project",
+      skipped_assignees: 2,
+      checklist: { created: 3, skipped_assignees: ["Anna"], failed: false, due_today: 0 },
+    });
+    await openNew({ data: { project_id: "project", sourceIssueId: "source" } });
+    await save(item);
+    expect(sent()).toMatchObject({ copy_sub_items_from: "source" });
+    expect(form().copySubItems).toBeUndefined();
+    await save(item);
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(toasts().map(([type]) => type)).toEqual(["error", "warning", "warning", "success"]);
+    expect(toasts().at(-1)).toEqual(["success", 'workshop_checklist.created {"count":3}']);
+  });
+
+  it("tells whoever opened it about the work item when it is closed without the rest", async () => {
+    mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+    await openNew();
+    await save(item);
+    act(() => form().onClose());
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ id: "new" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("attaches an image added before the retry", async () => {
+    mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+    await openNew();
+    act(() => form().onAssetUpload("first"));
+    await save(item);
+    act(() => form().onAssetUpload("second"));
+    await save(item);
+    expect(mocks.bindAssets.mock.calls.map(([{ entityId, assetIds }]) => [entityId, assetIds])).toEqual([
+      ["new", ["first"]],
+      ["new", ["second"]],
+    ]);
+  });
+
+  it.each([
+    ["CYCLE", { cycleId: "cycle" }, "cycle"],
+    ["MODULE", { moduleId: "module" }, "modules"],
+  ] as const)("creates it once on the page of a %s too", async (storeType, params, step) => {
+    mocks.params = { ...mocks.params, ...params };
+    mocks.projectCreate.mockResolvedValue({ id: "new", project_id: "project" });
+    mocks[step].mockRejectedValueOnce({ error: "Reason" });
+    await openNew({ storeType });
+    await save(item);
+    await save(item);
+    // The page's own store creates and adds in one call, which cannot say what failed.
+    expect(calls()).toEqual([0, 0, step === "cycle" ? 2 : 1, step === "modules" ? 2 : 1, 0]);
+    expect(mocks.projectCreate).toHaveBeenCalledTimes(1);
+    // The page's store refreshes its own cycle or module.
+    expect(mocks.cycleDetails).toHaveBeenCalledTimes(storeType === "CYCLE" ? 0 : 1);
+    expect(mocks.moduleDetails).toHaveBeenCalledTimes(storeType === "MODULE" ? 0 : 1);
+  });
+
+  it("adds it to the cycle without loading it again, which could fail after the cycle was saved", async () => {
+    mocks.cycleDetails.mockRejectedValue(new Error("offline"));
+    await openNew();
+    await save(item);
+    expect(mocks.cycle).toHaveBeenCalledWith("acme", "project", "cycle", ["new"], false);
+    expect(toasts()).toEqual([["success", "issue_created_successfully"]]);
+  });
+
+  it("attaches an image on the retry when that failed the first time, and never to the next one", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+    mocks.bindAssets.mockRejectedValueOnce(new Error("offline"));
+    await openNew();
+    act(() => form().onCreateMoreToggleChange(true));
+    act(() => form().onAssetUpload("image"));
+    await save(item);
+    await save(item);
+    expect(mocks.bindAssets.mock.calls.map(([{ assetIds }]) => assetIds)).toEqual([["image"], ["image"]]);
+
+    act(() => form().onAssetUpload("lost"));
+    mocks.bindAssets.mockRejectedValueOnce(new Error("offline"));
+    await save(item);
+    await save(item);
+    expect(mocks.bindAssets.mock.calls.slice(2).map(([{ assetIds }]) => assetIds)).toEqual([["lost"], []]);
+  });
+
+  it("sends the checklist chosen for a task that became a Workshop before the retry", async () => {
+    mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+    await openNew();
+    await save(item);
+    await save({ ...item, type_id: "workshop", checklist_template_id: "online" } as Partial<TIssue>);
+    expect(mocks.update).toHaveBeenCalledWith("project", "new", {
+      type_id: "workshop",
+      checklist_template_id: "online",
+    });
+  });
+
+  it("creates again when the work item itself was refused", async () => {
+    mocks.create.mockRejectedValueOnce({ error: "Reason" });
+    await openNew();
+    await save(item);
+    expect(toasts()).toEqual([["error", "Reason"]]);
+    expect(form().created).toBeUndefined();
+    await save(item);
+    expect(calls()).toEqual([2, 0, 1, 1, 0]);
   });
 });
 

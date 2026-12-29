@@ -5,14 +5,14 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { isEqual, omit, pickBy, xor } from "lodash-es";
+import { isEmpty, isEqual, omit, pick, pickBy, without, xor } from "lodash-es";
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 // Hangar imports
 import { Dialog, DialogContent } from "@makeplane/propel/components/dialog";
 import { useTranslation } from "@plane/i18n";
 import { setToast } from "@plane/blocks/toast";
-import type { TBaseIssue, TIssue } from "@plane/types";
+import type { TBaseIssue, TIssue, TIssuePropertyValues } from "@plane/types";
 import { EFileAssetType, EIssuesStoreType } from "@plane/types";
 // hooks
 import { useIssueModal } from "@/hooks/context/use-issue-modal";
@@ -46,6 +46,33 @@ import { DraftIssueLayout } from "./draft-issue-layout";
 import { IssueFormRoot } from "./form";
 import type { IssueFormProps } from "./form";
 import type { IssuesModalProps } from "./modal";
+
+/** What the dialog was opened with, and what the server has by now. */
+type TPartlySaved = {
+  before: Partial<TIssue>;
+  now: Partial<TIssue>;
+  /** Set for a work item this dialog created, with the property values saved with it. */
+  created?: TIssue;
+  propertyValues?: TIssuePropertyValues;
+};
+
+/** The work item itself was saved, but the named part was not. */
+class PartNotSavedError extends Error {
+  constructor(
+    readonly part: string,
+    readonly saved: Partial<TIssue>,
+    cause: unknown
+  ) {
+    super(`Not saved: ${part}`, { cause });
+  }
+}
+
+/** What the form has to know about it: the work item it created, or the type an edited one has by now. */
+const describePartlySaved = (partlySaved: TPartlySaved | null) => {
+  if (!partlySaved) return {};
+  const { created, now } = partlySaved;
+  return created ? { created: { id: created.id, type_id: now.type_id } } : { savedType: { type_id: now.type_id } };
+};
 
 export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueModalBase(props: IssuesModalProps) {
   const {
@@ -81,8 +108,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const [description, setDescription] = useState<string | undefined>(undefined);
   const [uploadedAssets, setUploadedAssets] = useState<TPendingEditorAsset[]>([]);
   const [relocationsInFlight, setRelocationsInFlight] = useState(0);
-  // Set when the work item itself was saved but a later step of the same edit failed.
-  const [partlySaved, setPartlySaved] = useState<{ before: Partial<TIssue>; now: Partial<TIssue> } | null>(null);
+  // Set when the work item itself was saved but a later step of the same save failed.
+  const [partlySaved, setPartlySaved] = useState<TPartlySaved | null>(null);
   const [isDuplicateModalOpen, setIsDuplicateModalOpen] = useState(false);
   // store hooks
   const { t } = useTranslation();
@@ -157,28 +184,20 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const addIssueToCycle = async (issue: TIssue, targetCycleId: string) => {
     if (!workspaceSlug || !issue.project_id) return;
 
-    await issues.addIssueToCycle(workspaceSlug.toString(), issue.project_id, targetCycleId, [issue.id]);
-    fetchCycleDetails(workspaceSlug.toString(), issue.project_id, targetCycleId);
-  };
-
-  const addIssueToModule = async (issue: TIssue, moduleIds: string[]) => {
-    if (!workspaceSlug || !issue.project_id) return;
-
-    await Promise.all([
-      issues.changeModulesInIssue(workspaceSlug.toString(), issue.project_id, issue.id, moduleIds, []),
-      ...moduleIds.map(
-        (targetModuleId) =>
-          issue.project_id && fetchModuleDetails(workspaceSlug.toString(), issue.project_id, targetModuleId)
-      ),
-    ]);
+    // Fork (see FORK.md): not loading the work item again. The store has it, and a failure of that
+    // request would look like a cycle that was not saved.
+    await issues.addIssueToCycle(workspaceSlug.toString(), issue.project_id, targetCycleId, [issue.id], false);
+    // The store of a cycle's page has refreshed that cycle.
+    if (storeType === EIssuesStoreType.CYCLE && targetCycleId === cycleId) return;
+    fetchCycleDetails(workspaceSlug.toString(), issue.project_id, targetCycleId).catch(console.error);
   };
 
   const handleCreateMoreToggleChange = (value: boolean) => {
     setCreateMore(value);
   };
 
-  const handleClose = (saveAsDraft?: boolean) => {
-    if (changesMade && saveAsDraft && !data) {
+  const closeDialog = (saveAsDraft?: boolean) => {
+    if (changesMade && saveAsDraft && !data && !partlySaved) {
       handleCreateIssue(changesMade, true);
     }
 
@@ -186,6 +205,12 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     setChangesMade(null);
     onClose();
     handleDuplicateIssueModal(false);
+  };
+
+  /** Closing without the rest: the work item exists, so whoever opened the dialog for one has to know. */
+  const handleClose = (saveAsDraft?: boolean) => {
+    if (partlySaved?.created) void onSubmit?.(partlySaved.created);
+    closeDialog(saveAsDraft);
   };
 
   /**
@@ -207,6 +232,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     } catch (error) {
       console.error(error);
       setToast({ type: "warning", title: t("warning"), message: t("editor_images_not_attached") });
+      // Kept for the next save, if there is one.
+      return;
     }
     setUploadedAssets([]);
   };
@@ -247,8 +274,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   ): Promise<TIssue | undefined> => {
     if (!workspaceSlug || !payload.project_id) return;
 
+    let response: TIssue | undefined;
     try {
-      let response: TIssue | undefined;
       // Fork (see FORK.md): a work item is created with its custom property
       // values inline, so the server writes both in one transaction and refuses
       // the create when a required value is missing. A draft keeps no values.
@@ -271,13 +298,9 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       if (is_draft_issue) {
         response = (await draftIssues.createIssue(workspaceSlug.toString(), payload)) as TIssue;
       }
-      // if cycle id in payload does not match the cycleId in url
-      // or if the moduleIds in Payload does not match the moduleId in url
-      // use the project issue store to create issues
-      else if (
-        (payload.cycle_id !== cycleId && storeType === EIssuesStoreType.CYCLE) ||
-        (!payload.module_ids?.includes(moduleId?.toString()) && storeType === EIssuesStoreType.MODULE)
-      ) {
+      // Fork (see FORK.md): the stores of a cycle and a module create the work item and add it to
+      // theirs in one call, which cannot say that only the second failed. savePartsApart adds it.
+      else if (storeType === EIssuesStoreType.CYCLE || storeType === EIssuesStoreType.MODULE) {
         response = await projectIssues.createIssue(workspaceSlug.toString(), payload.project_id, createPayload);
       } // else just use the existing store type's create method
       else if (createIssue) {
@@ -287,66 +310,67 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       if (!response) throw new Error();
 
       await bindDialogAssets(response);
-
-      // check if we should add issue to cycle/module
-      if (!is_draft_issue) {
-        if (
-          payload.cycle_id &&
-          payload.cycle_id !== "" &&
-          (payload.cycle_id !== cycleId || storeType !== EIssuesStoreType.CYCLE)
-        ) {
-          await addIssueToCycle(response, payload.cycle_id);
-        }
-        if (
-          payload.module_ids &&
-          payload.module_ids.length > 0 &&
-          (!payload.module_ids.includes(moduleId?.toString()) || storeType !== EIssuesStoreType.MODULE)
-        ) {
-          await addIssueToModule(response, payload.module_ids);
-        }
-      }
-
+      if (!is_draft_issue)
+        await savePartsApart({ ...payload, id: response.id, cycle_id: null, module_ids: null }, payload);
       // The property values were saved with the work item.
       if (createsWorkItem) setIssuePropertyValues({});
-
-      if (response.id && response.project_id) {
-        // create sub work item
-        await handleCreateSubWorkItem({
-          workspaceSlug: workspaceSlug?.toString(),
-          projectId: response.project_id,
-          parentId: response.id,
-        });
-      }
-
-      setToast({
-        type: "success",
-        title: t("success"),
-        message: is_draft_issue ? `${t("draft_created")} ` : getWorkItemCreatedMessage(response, t),
-        actionItems:
-          !is_draft_issue && response?.project_id
-            ? buildCreateIssueToastActions({ workspaceSlug: workspaceSlug.toString(), issueId: response.id })
-            : undefined,
-      });
+      await finishCreate(response, is_draft_issue);
       subItemsCopy.finish(response, createMore);
       reportChecklistWarnings([(response as TWorkItemCreateResponse).checklist], t);
-      if (!createMore) handleClose();
-      if (createMore && issueTitleRef) issueTitleRef?.current?.focus();
-      setDescription("<p></p>");
-      setChangesMade(null);
       return response;
     } catch (error: any) {
       setToast({
         type: "error",
         title: t("error"),
-        message: getWorkItemCreateErrorMessage(
-          error,
-          t,
-          t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed")
-        ),
+        message: describeSaveError(error, t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed")),
       });
+      if (response && error instanceof PartNotSavedError) {
+        setPartlySaved({
+          before: error.saved,
+          now: error.saved,
+          created: response,
+          propertyValues: issuePropertyValues,
+        });
+        // Its sub-work items exist by now, so a retry has none to copy.
+        subItemsCopy.finish(response, true);
+        reportChecklistWarnings([(response as TWorkItemCreateResponse).checklist], t);
+      }
       throw error;
     }
   };
+
+  const finishCreate = async (response: TIssue, isDraftIssue = false) => {
+    if (response.id && response.project_id) {
+      // create sub work item
+      await handleCreateSubWorkItem({
+        workspaceSlug: workspaceSlug?.toString() ?? "",
+        projectId: response.project_id,
+        parentId: response.id,
+      });
+    }
+
+    setToast({
+      type: "success",
+      title: t("success"),
+      message: isDraftIssue ? `${t("draft_created")} ` : getWorkItemCreatedMessage(response, t),
+      actionItems:
+        !isDraftIssue && response.project_id
+          ? buildCreateIssueToastActions({ workspaceSlug: workspaceSlug?.toString() ?? "", issueId: response.id })
+          : undefined,
+    });
+    setPartlySaved(null);
+    setUploadedAssets([]);
+    if (!createMore) closeDialog();
+    if (createMore && issueTitleRef) issueTitleRef?.current?.focus();
+    setDescription("<p></p>");
+    setChangesMade(null);
+  };
+
+  /** What a failed save says. When the work item itself was saved, it names the part that was not. */
+  const describeSaveError = (error: any, fallback: string, trainerMessage?: string) =>
+    error instanceof PartNotSavedError
+      ? `${t("issue_partly_updated", { part: t(error.part) })} ${getWorkItemCreateErrorMessage(error.cause, t, "", trainerMessage)}`.trim()
+      : getWorkItemCreateErrorMessage(error, t, fallback, trainerMessage);
 
   const handleCycleChange = async (currentIssue: Partial<TIssue> | undefined, payload: Partial<TIssue>) => {
     if (!workspaceSlug || !currentIssue?.project_id || !currentIssue?.id) return;
@@ -368,7 +392,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
 
     // Adding the cycle
     const newCycleId = payload.cycle_id;
-    if (newCycleId && newCycleId !== "" && (payload.cycle_id !== cycleId || storeType !== EIssuesStoreType.CYCLE)) {
+    if (newCycleId && newCycleId !== "") {
       await addIssueToCycle(currentIssue as TBaseIssue, newCycleId);
     }
   };
@@ -406,11 +430,40 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
         modulesToAdd,
         modulesToRemove
       );
+      // The store of a module's page has refreshed that module.
+      const modulesToRefresh = storeType === EIssuesStoreType.MODULE ? without(modulesToAdd, moduleId) : modulesToAdd;
+      for (const id of modulesToRefresh)
+        fetchModuleDetails(workspaceSlug.toString(), currentIssue.project_id, id).catch(console.error);
+    }
+  };
+
+  /**
+   * Saves what has requests of its own, one after the other: optimistic store writes must not race
+   * each other. `saved` is what the server has, which a failure hands on for the retry.
+   */
+  const savePartsApart = async (
+    saved: Partial<TIssue>,
+    wanted: Partial<TIssue>,
+    savePropertyValues?: () => Promise<void>
+  ) => {
+    let now = saved;
+    let part = "common.cycle";
+    try {
+      await handleCycleChange(now, wanted);
+      if ("cycle_id" in wanted) now = { ...now, cycle_id: wanted.cycle_id };
+      part = "common.modules";
+      await handleModuleChange(now, wanted);
+      if ("module_ids" in wanted) now = { ...now, module_ids: wanted.module_ids };
+      part = "common.custom_properties";
+      await savePropertyValues?.();
+    } catch (error) {
+      throw new PartNotSavedError(part, now, error);
     }
   };
 
   const handleUpdateIssue = async (payload: Partial<TIssue>): Promise<TIssue | undefined> => {
-    if (!workspaceSlug || !payload.project_id || !data?.id) return;
+    const issueId = data?.id ?? partlySaved?.created?.id;
+    if (!workspaceSlug || !payload.project_id || !issueId) return;
 
     const before = partlySaved?.before ?? { ...data };
     let now = partlySaved?.now ?? before;
@@ -420,32 +473,37 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       ...payload,
     };
     const fields = omit(wanted, ["cycle_id", "module_ids", "checklist_template_id"]);
-    // What is being saved after the work item itself, for the message if it fails.
-    let part: string | undefined;
+    const changes = pickBy(fields, (value, key) => !isEqual(value, now[key as keyof TIssue]));
+    const created = partlySaved?.created;
 
     try {
-      if (!partlySaved || !isEqual({ ...now, ...fields }, now)) {
-        if (isDraft) await draftIssues.updateIssue(workspaceSlug.toString(), data.id, wanted);
-        else if (updateIssue) await updateIssue(payload.project_id, data.id, wanted);
+      if (!partlySaved || !isEmpty(changes)) {
+        // A retry names only what changed, so nothing the server filled in itself is taken back.
+        const body = partlySaved ? { ...changes, ...pick(wanted, ["checklist_template_id"]) } : wanted;
+        if (isDraft) await draftIssues.updateIssue(workspaceSlug.toString(), issueId, body);
+        else if (updateIssue) await updateIssue(payload.project_id, issueId, body);
         now = { ...now, ...fields };
       }
+      if (created && uploadedAssets.length > 0) await bindDialogAssets(created);
 
-      // Run cycle, module, and property changes sequentially to avoid
-      // optimistic store writes from racing against each other.
-      part = "common.cycle";
-      await handleCycleChange(now, wanted);
-      if ("cycle_id" in wanted) now = { ...now, cycle_id: wanted.cycle_id };
-      part = "common.modules";
-      await handleModuleChange(now, wanted);
-      if ("module_ids" in wanted) now = { ...now, module_ids: wanted.module_ids };
-      part = "common.custom_properties";
-      await handleCreateUpdatePropertyValues({
-        issueId: data.id,
-        issueTypeId: payload.type_id,
-        projectId: payload.project_id,
-        workspaceSlug: workspaceSlug?.toString(),
-        isDraft: isDraft,
+      const { project_id: projectIdOfItem, type_id: issueTypeId } = payload;
+      await savePartsApart(now, wanted, async () => {
+        // A new work item was saved together with its property values.
+        if (created && isEqual(issuePropertyValues, partlySaved?.propertyValues)) return;
+        await handleCreateUpdatePropertyValues({
+          issueId,
+          issueTypeId,
+          projectId: projectIdOfItem,
+          workspaceSlug: workspaceSlug.toString(),
+          isDraft,
+        });
       });
+
+      if (created) {
+        setIssuePropertyValues({});
+        await finishCreate(created);
+        return created;
+      }
 
       // A draft keeps no property values: values typed into the move dialog
       // and saved with Update are not kept, so say so.
@@ -465,22 +523,18 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
         message: t("issue_updated_successfully"),
         actionItems:
           showActionItemsOnUpdate && payload.project_id
-            ? buildCreateIssueToastActions({ workspaceSlug: workspaceSlug.toString(), issueId: data.id })
+            ? buildCreateIssueToastActions({ workspaceSlug: workspaceSlug.toString(), issueId })
             : undefined,
       });
       handleClose();
     } catch (error: any) {
       console.error(error);
-      if (part) setPartlySaved({ before, now });
-      // Naming a trainer assigns them only in a new Workshop, not in an edit.
-      const describe = (fallback: string) =>
-        getWorkItemCreateErrorMessage(error, t, fallback, "workshop_checklist.assignee_required");
+      if (error instanceof PartNotSavedError) setPartlySaved({ ...partlySaved, before, now: error.saved });
       setToast({
         type: "error",
         title: t("error"),
-        message: part
-          ? `${t("issue_partly_updated", { part: t(part) })} ${describe("")}`.trim()
-          : describe(t("issue_could_not_be_updated")),
+        // Naming a trainer assigns them only in a new Workshop, not in an edit.
+        message: describeSaveError(error, t("issue_could_not_be_updated"), "workshop_checklist.assignee_required"),
       });
       // The form keeps what was entered only when it learns of the failure.
       throw error;
@@ -495,8 +549,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     let response: TIssue | undefined = undefined;
 
     try {
-      if (beforeFormSubmit) await beforeFormSubmit();
-      if (!data?.id) response = await handleCreateIssue(payload, is_draft_issue);
+      if (beforeFormSubmit && !partlySaved) await beforeFormSubmit();
+      if (!data?.id && !partlySaved) response = await handleCreateIssue(payload, is_draft_issue);
       else response = await handleUpdateIssue(payload);
     } finally {
       if (response != undefined && onSubmit) await onSubmit(response);
@@ -513,12 +567,13 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   // don't open the modal if there are no projects
   if (!allowedProjectIds || allowedProjectIds.length === 0 || !activeProjectId) return null;
 
+  const partlySavedForForm = describePartlySaved(partlySaved);
   const commonIssueModalProps: IssueFormProps = {
     issueTitleRef: issueTitleRef,
     data: {
       ...data,
-      // The type the server has by now: a work item that already became a Workshop takes no checklist.
-      ...(partlySaved && { type_id: partlySaved.now.type_id }),
+      // A work item that already became a Workshop takes no checklist.
+      ...partlySavedForForm.savedType,
       description_html: description,
       cycle_id: data?.cycle_id ? data?.cycle_id : cycleId ? cycleId.toString() : null,
       module_ids: data?.module_ids ? data?.module_ids : moduleId ? [moduleId.toString()] : null,
@@ -538,7 +593,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     primaryButtonText: primaryButtonText,
     isDuplicateModalOpen: isDuplicateModalOpen,
     handleDuplicateIssueModal: handleDuplicateIssueModal,
-    isProjectSelectionDisabled: isProjectSelectionDisabled,
+    created: partlySavedForForm.created,
+    isProjectSelectionDisabled: isProjectSelectionDisabled || !!partlySavedForForm.created,
   };
 
   return (
