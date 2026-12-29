@@ -291,6 +291,8 @@ const CapacityImportsPage = observer(function CapacityImportsPage({ params }: Ro
                 templates={checklist.templates}
                 value={checklist.value}
                 onChange={checklist.setValue}
+                onRetry={checklist.retry}
+                isDatedLater={false}
               />
             </div>
 

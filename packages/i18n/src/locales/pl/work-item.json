@@ -464,7 +464,9 @@
     "skipped": "Tym osobom nie można przypisywać pracy w tym projekcie, dlatego lista kontrolna je pominęła: {names}.",
     "failed": "{count, plural, one {Utworzono warsztat, ale nie udało się dodać jego listy kontrolnej.} few {Utworzono # warsztaty, ale nie udało się dodać ich list kontrolnych.} many {Utworzono # warsztatów, ale nie udało się dodać ich list kontrolnych.} other {Utworzono # warsztatu, ale nie udało się dodać ich list kontrolnych.}}",
     "gone": "Ta lista kontrolna już nie istnieje. Należy wybrać inną.",
-    "trainer_required": "Warsztat wymaga co najmniej jednego aktywnego trenera. Należy uzupełnić pole trenerów lub „{assignees}” i przypisywać tylko aktywnych trenerów."
+    "trainer_required": "Warsztat wymaga co najmniej jednego aktywnego trenera. Należy uzupełnić pole trenerów lub „{assignees}” i przypisywać tylko aktywnych trenerów.",
+    "assignee_required": "Warsztat wymaga co najmniej jednego aktywnego trenera. Należy uzupełnić pole „{assignees}” i przypisywać tylko aktywnych trenerów.",
+    "not_loaded": "Listy kontrolne nie zostały wczytane. Bez wyboru zostanie dodana domyślna lista kontrolna."
   },
   "work_item_copy": {
     "sub_items": {

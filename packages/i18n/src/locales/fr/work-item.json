@@ -464,7 +464,9 @@
     "skipped": "Ces personnes ne peuvent pas se voir affecter de travail dans ce projet ; la liste de contrôle les a donc ignorées : {names}.",
     "failed": "{count, plural, one {L’atelier a été créé, mais sa liste de contrôle n’a pas pu être ajoutée.} many {# ateliers ont été créés, mais leurs listes de contrôle n’ont pas pu être ajoutées.} other {# ateliers ont été créés, mais leurs listes de contrôle n’ont pas pu être ajoutées.}}",
     "gone": "Cette liste de contrôle n’existe plus. Veuillez en choisir une autre.",
-    "trainer_required": "Un atelier a besoin d’au moins un formateur actif. Remplissez le champ des formateurs ou « {assignees} » et n’affectez que des formateurs actifs."
+    "trainer_required": "Un atelier a besoin d’au moins un formateur actif. Remplissez le champ des formateurs ou « {assignees} » et n’affectez que des formateurs actifs.",
+    "assignee_required": "Un atelier a besoin d’au moins un formateur actif. Remplissez le champ « {assignees} » et n’affectez que des formateurs actifs.",
+    "not_loaded": "Les listes de contrôle ne se sont pas chargées. Sans choix, la liste par défaut est ajoutée."
   },
   "work_item_copy": {
     "sub_items": {

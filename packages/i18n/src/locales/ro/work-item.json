@@ -464,7 +464,9 @@
     "skipped": "Acestor persoane nu li se poate atribui muncă în acest proiect, așa că lista de verificare le-a omis: {names}.",
     "failed": "{count, plural, one {Workshopul a fost creat, dar lista sa de verificare nu a putut fi adăugată.} few {Au fost create # workshopuri, dar listele lor de verificare nu au putut fi adăugate.} other {Au fost create # de workshopuri, dar listele lor de verificare nu au putut fi adăugate.}}",
     "gone": "Această listă de verificare nu mai există. Alegeți alta.",
-    "trainer_required": "Un workshop are nevoie de cel puțin un formator activ. Completați câmpul pentru formatori sau „{assignees}” și atribuiți numai formatori activi."
+    "trainer_required": "Un workshop are nevoie de cel puțin un formator activ. Completați câmpul pentru formatori sau „{assignees}” și atribuiți numai formatori activi.",
+    "assignee_required": "Un workshop are nevoie de cel puțin un formator activ. Completați câmpul „{assignees}” și atribuiți numai formatori activi.",
+    "not_loaded": "Listele de verificare nu s-au încărcat. Fără o alegere, se adaugă lista implicită."
   },
   "work_item_copy": {
     "sub_items": {

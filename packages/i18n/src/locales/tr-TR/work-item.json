@@ -464,7 +464,9 @@
     "skipped": "Bu kişilere bu projede iş atanamadığı için kontrol listesi onları atladı: {names}.",
     "failed": "{count, plural, one {Atölye oluşturuldu ancak kontrol listesi eklenemedi.} other {# atölye oluşturuldu ancak kontrol listeleri eklenemedi.}}",
     "gone": "Bu kontrol listesi artık yok. Lütfen başka birini seçin.",
-    "trainer_required": "Bir atölye için en az bir etkin eğitmen gerekir. Eğitmenler alanını veya \"{assignees}\" alanını doldurun ve yalnızca etkin eğitmenleri atayın."
+    "trainer_required": "Bir atölye için en az bir etkin eğitmen gerekir. Eğitmenler alanını veya \"{assignees}\" alanını doldurun ve yalnızca etkin eğitmenleri atayın.",
+    "assignee_required": "Bir atölye için en az bir etkin eğitmen gerekir. \"{assignees}\" alanını doldurun ve yalnızca etkin eğitmenleri atayın.",
+    "not_loaded": "Kontrol listeleri yüklenmedi. Seçim yapılmazsa varsayılan kontrol listesi eklenir."
   },
   "work_item_copy": {
     "sub_items": {

@@ -464,7 +464,9 @@
     "skipped": "Estas pessoas não podem receber trabalho neste projeto, por isso a lista de verificação as ignorou: {names}.",
     "failed": "{count, plural, one {O workshop foi criado, mas não foi possível adicionar sua lista de verificação.} many {# workshops foram criados, mas não foi possível adicionar suas listas de verificação.} other {# workshops foram criados, mas não foi possível adicionar suas listas de verificação.}}",
     "gone": "Esta lista de verificação não existe mais. Escolha outra.",
-    "trainer_required": "Um workshop precisa de pelo menos um instrutor ativo. Preencha o campo de instrutores ou \"{assignees}\" e atribua somente instrutores ativos."
+    "trainer_required": "Um workshop precisa de pelo menos um instrutor ativo. Preencha o campo de instrutores ou \"{assignees}\" e atribua somente instrutores ativos.",
+    "assignee_required": "Um workshop precisa de pelo menos um instrutor ativo. Preencha o campo \"{assignees}\" e atribua somente instrutores ativos.",
+    "not_loaded": "As listas de verificação não foram carregadas. Sem uma escolha, a lista padrão é adicionada."
   },
   "work_item_copy": {
     "sub_items": {

@@ -464,7 +464,9 @@
     "skipped": "Orang-orang ini tidak dapat ditugaskan pekerjaan di proyek ini, sehingga daftar periksa melewati mereka: {names}.",
     "failed": "{count, plural, one {Workshop telah dibuat, tetapi daftar periksanya tidak dapat ditambahkan.} other {# workshop telah dibuat, tetapi daftar periksanya tidak dapat ditambahkan.}}",
     "gone": "Daftar periksa ini sudah tidak ada. Silakan pilih yang lain.",
-    "trainer_required": "Workshop memerlukan setidaknya satu pelatih aktif. Isi bidang pelatih atau \"{assignees}\" dan tugaskan hanya pelatih aktif."
+    "trainer_required": "Workshop memerlukan setidaknya satu pelatih aktif. Isi bidang pelatih atau \"{assignees}\" dan tugaskan hanya pelatih aktif.",
+    "assignee_required": "Workshop memerlukan setidaknya satu pelatih aktif. Isi bidang \"{assignees}\" dan tugaskan hanya pelatih aktif.",
+    "not_loaded": "Daftar periksa belum dimuat. Tanpa pilihan, daftar periksa bawaan akan ditambahkan."
   },
   "work_item_copy": {
     "sub_items": {

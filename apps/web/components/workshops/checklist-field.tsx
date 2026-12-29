@@ -23,6 +23,8 @@ const capacityService = new CapacityService();
 const NO_CHECKLIST = "none";
 
 type TDates = {
+  /** Whether adding a session will date the tasks; an imported training has its session already. */
+  isDatedLater?: boolean;
   /** When the workshop takes place, once that is known. */
   time?: TWorkshopTime;
   /** The project's time zone, in which the server counts the days. */
@@ -34,6 +36,7 @@ const ChecklistTasks = observer(function ChecklistTasks({
   id,
   workspaceSlug,
   items,
+  isDatedLater = true,
   time,
   timeZone,
 }: TDates & { id: string; workspaceSlug: string; items: TWorkshopChecklistItem[] }) {
@@ -68,7 +71,9 @@ const ChecklistTasks = observer(function ChecklistTasks({
 
   return (
     <div id={id} className="rounded-md border border-subtle px-3 py-2">
-      {!time && <p className="pb-1 text-caption-sm-regular text-tertiary">{t("workshop_checklist.dates_later")}</p>}
+      {isDatedLater && !time && (
+        <p className="pb-1 text-caption-sm-regular text-tertiary">{t("workshop_checklist.dates_later")}</p>
+      )}
       <ul className="divide-y divide-subtle">
         {itemsByDay(items).map((item) => (
           <li key={item.id ?? item.position} className="flex flex-col gap-0.5 py-1.5">
@@ -91,11 +96,23 @@ type TWorkshopChecklistFieldProps = TDates & {
   onChange: (value: string | null) => void;
   /** A copy brings its own sub-work items, so there is nothing to choose. */
   isReplacedByCopy?: boolean;
+  /** Set while the templates could not be loaded: says what applies meanwhile and offers to try again. */
+  onRetry?: () => void;
 };
 
 /** Which checklist a new Workshop starts with, and what is in it. Nothing in a workspace without templates. */
 export function WorkshopChecklistField(props: TWorkshopChecklistFieldProps) {
-  const { workspaceSlug, templates, value, onChange, isReplacedByCopy = false, time, timeZone } = props;
+  const {
+    workspaceSlug,
+    templates,
+    value,
+    onChange,
+    isReplacedByCopy = false,
+    onRetry,
+    isDatedLater,
+    time,
+    timeZone,
+  } = props;
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const tasksId = useId();
@@ -116,6 +133,13 @@ export function WorkshopChecklistField(props: TWorkshopChecklistFieldProps) {
     ],
     [templates, t]
   );
+  if (onRetry && !isReplacedByCopy)
+    return (
+      <div role="status" className="flex flex-wrap items-center gap-2">
+        <p className="text-caption-sm-regular text-secondary">{t("workshop_checklist.not_loaded")}</p>
+        <TextButton variant="primary" size="md" onClick={onRetry} label={t("workshop_planner.retry")} />
+      </div>
+    );
   if (templates.length === 0) return null;
 
   const items = (!isReplacedByCopy && templates.find((template) => template.id === value)?.items) || undefined;
@@ -145,7 +169,14 @@ export function WorkshopChecklistField(props: TWorkshopChecklistFieldProps) {
             />
           </div>
           {isOpen && (
-            <ChecklistTasks id={tasksId} workspaceSlug={workspaceSlug} items={items} time={time} timeZone={timeZone} />
+            <ChecklistTasks
+              id={tasksId}
+              workspaceSlug={workspaceSlug}
+              items={items}
+              isDatedLater={isDatedLater}
+              time={time}
+              timeZone={timeZone}
+            />
           )}
         </>
       )}

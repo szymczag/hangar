@@ -464,7 +464,9 @@
     "skipped": "以下人員無法在此專案中被指派工作，因此檢查清單已將其略過：{names}。",
     "failed": "{count, plural, one {工作坊已建立，但無法新增其檢查清單。} other {已建立 # 個工作坊，但無法新增其檢查清單。}}",
     "gone": "此檢查清單已不存在。請選擇其他檢查清單。",
-    "trainer_required": "工作坊至少需要一位有效的講師。請填寫講師欄位或「{assignees}」，並且只指派有效的講師。"
+    "trainer_required": "工作坊至少需要一位有效的講師。請填寫講師欄位或「{assignees}」，並且只指派有效的講師。",
+    "assignee_required": "工作坊至少需要一位有效的講師。請填寫「{assignees}」，並且只指派有效的講師。",
+    "not_loaded": "檢查清單尚未載入。如果不選擇，將加入預設檢查清單。"
   },
   "work_item_copy": {
     "sub_items": {

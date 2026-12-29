@@ -22,6 +22,7 @@ import type { IssueFormProps } from "./form";
 const mocks = vi.hoisted(() => ({
   form: undefined as unknown,
   create: vi.fn(),
+  update: vi.fn(),
   setToast: vi.fn(),
   source: { id: "source", sub_issues_count: 3 } as { id: string; sub_issues_count: number } | undefined,
 }));
@@ -61,7 +62,9 @@ vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: { creat
 vi.mock("@/hooks/store/use-module", () => ({ useModule: () => ({}) }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectByIdentifier: () => undefined }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => "PROJECT" }));
-vi.mock("@/hooks/use-issues-actions", () => ({ useIssuesActions: () => ({ createIssue: mocks.create }) }));
+vi.mock("@/hooks/use-issues-actions", () => ({
+  useIssuesActions: () => ({ createIssue: mocks.create, updateIssue: mocks.update }),
+}));
 vi.mock("@/helpers/pending-editor-asset", () => ({
   bindPendingEditorAssets: () => Promise.resolve(),
   pendingAssetIdsInProject: () => [],
@@ -228,6 +231,21 @@ describe("Creating a Workshop", () => {
     expect(mocks.setToast).toHaveBeenCalledWith(
       expect.objectContaining({ type: "error", message: expect.stringContaining(message) })
     );
+  });
+});
+
+describe("Turning a work item into a Workshop", () => {
+  it("passes a refusal on to the form, which keeps what was entered, and names the field to fill in", async () => {
+    const refusal = { assignees: ["A Workshop needs a trainer."] };
+    mocks.update.mockRejectedValueOnce(refusal);
+    const onClose = vi.fn();
+    await openCopy({ id: "task", project_id: "project", type_id: "task" }, onClose);
+    // Editing one assigns nobody named only as a trainer, so the message names the assignees alone.
+    await expect(form().onSubmit({ project_id: "project", type_id: "workshop" })).rejects.toBe(refusal);
+    expect(mocks.setToast.mock.calls.map(([toast]) => [toast.type, toast.message])).toEqual([
+      ["error", 'workshop_checklist.assignee_required {"assignees":"assignees"}'],
+    ]);
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 

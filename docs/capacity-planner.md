@@ -213,8 +213,11 @@ that checklist is added and nothing on top of it. If somebody deleted the templa
 meantime, nothing is created and the dialog asks for another choice. Every workspace member can read the templates; only workspace administrators change them. A copy
 that brings its own sub-work items gets no checklist, and the field says so.
 
-After creation the application says how many tasks were added, names the people the
-checklist had to leave out, and says so when the checklist could not be added.
+After a Workshop is created, imported or made from a draft, the application says how many
+tasks were added, names the people the checklist had to leave out, and says so when the
+checklist could not be added. After a type change it says only that the work item was
+updated; the tasks then stand among its sub-work items. While the list of templates cannot
+be loaded, the field gives way to a notice that the default applies, with **Retry**.
 
 **Without a choice the default template applies.** That is so for the public API
 (`/api/v1/`) and for accepted intake items, which have no such field, and for a workspace

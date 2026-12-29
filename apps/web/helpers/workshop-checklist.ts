@@ -74,19 +74,28 @@ export const reportChecklistWarnings = (reports: ReadonlyArray<TChecklistReport 
   if (names.length > 0) warn(t("workshop_checklist.skipped", { names: names.join(", ") }));
 };
 
+/** The body of a refusal. Some services throw it, others the whole response around it. */
+const refusalBody = (error: unknown): object => {
+  const body = (error as { data?: unknown } | null | undefined)?.data ?? error;
+  return body && typeof body === "object" ? body : {};
+};
+
 /** Whether the server refused the request because the chosen template is gone. */
-export const isChecklistGoneError = (error: unknown): boolean =>
-  !!error &&
-  typeof error === "object" &&
-  ("checklist_template_id" in error || (error as { code?: unknown }).code === "checklist_template_not_found");
+export const isChecklistGoneError = (error: unknown): boolean => {
+  const body = refusalBody(error);
+  return "checklist_template_id" in body || (body as { code?: unknown }).code === "checklist_template_not_found";
+};
 
 /**
  * Why the server refused a new Workshop, in words that name the field to fill in,
  * or undefined for any other refusal. `assignees` comes only from the trainer rules.
  */
-export const getWorkshopErrorMessage = (error: unknown, t: TTranslate): string | undefined => {
-  if (!error || typeof error !== "object") return undefined;
-  if ("assignees" in error) return t("workshop_checklist.trainer_required", { assignees: t("assignees") });
+export const getWorkshopErrorMessage = (
+  error: unknown,
+  t: TTranslate,
+  trainerMessage = "workshop_checklist.trainer_required"
+): string | undefined => {
+  if ("assignees" in refusalBody(error)) return t(trainerMessage, { assignees: t("assignees") });
   if (isChecklistGoneError(error)) return t("workshop_checklist.gone");
   return undefined;
 };

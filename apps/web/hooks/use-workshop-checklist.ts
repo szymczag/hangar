@@ -19,10 +19,15 @@ export const useChecklistChoice = (workspaceSlug: string | undefined, isNeeded: 
   const { config } = useInstance();
   const [choice, setChoice] = useState<string | null | undefined>(undefined);
   const isEnabled = isNeeded && !!workspaceSlug && config?.is_google_calendar_capacity_enabled === true;
-  const { data, mutate } = useSWR(
+  const [isSlow, setIsSlow] = useState(false);
+  const {
+    data,
+    error: loadError,
+    mutate,
+  } = useSWR(
     isEnabled ? `WORKSHOP_CHECKLIST_TEMPLATES_${workspaceSlug}` : null,
     () => capacityService.listChecklistTemplates(workspaceSlug as string),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, onLoadingSlow: () => setIsSlow(true) }
   );
   const templates = (isEnabled && data?.results) || [];
   /** Back to the default, with a fresh list. */
@@ -37,6 +42,8 @@ export const useChecklistChoice = (workspaceSlug: string | undefined, isNeeded: 
     templates,
     value,
     setValue: setChoice,
+    /** Loads the list again; set only while it is missing because that failed or takes long. */
+    retry: isEnabled && !data && (loadError || isSlow) ? () => void mutate() : undefined,
     reset,
     /** After a refused save: the server no longer has the chosen template. */
     resetIfGone: (error: unknown) => {

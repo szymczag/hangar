@@ -464,7 +464,9 @@
     "skipped": "以下人员无法在此项目中被分配工作，因此检查清单已将其跳过：{names}。",
     "failed": "{count, plural, one {工作坊已创建，但无法添加其检查清单。} other {已创建 # 个工作坊，但无法添加其检查清单。}}",
     "gone": "此检查清单已不存在。请选择其他检查清单。",
-    "trainer_required": "工作坊至少需要一名有效的培训师。请填写培训师字段或“{assignees}”，并且只指派有效的培训师。"
+    "trainer_required": "工作坊至少需要一名有效的培训师。请填写培训师字段或“{assignees}”，并且只指派有效的培训师。",
+    "assignee_required": "工作坊至少需要一名有效的培训师。请填写“{assignees}”，并且只指派有效的培训师。",
+    "not_loaded": "检查清单尚未加载。如果不选择，将添加默认检查清单。"
   },
   "work_item_copy": {
     "sub_items": {

@@ -452,8 +452,16 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       setToast({
         type: "error",
         title: t("error"),
-        message: getWorkItemCreateErrorMessage(error, t, t("issue_could_not_be_updated")),
+        // Naming a trainer assigns them only in a new Workshop, not in an edit.
+        message: getWorkItemCreateErrorMessage(
+          error,
+          t,
+          t("issue_could_not_be_updated"),
+          "workshop_checklist.assignee_required"
+        ),
       });
+      // The form keeps what was entered only when it learns of the failure.
+      throw error;
     }
   };
 

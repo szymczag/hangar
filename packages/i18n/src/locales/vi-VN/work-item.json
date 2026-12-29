@@ -464,7 +464,9 @@
     "skipped": "Không thể giao việc cho những người này trong dự án này nên danh sách kiểm tra đã bỏ qua họ: {names}.",
     "failed": "{count, plural, one {Đã tạo workshop nhưng không thể thêm danh sách kiểm tra.} other {Đã tạo # workshop nhưng không thể thêm danh sách kiểm tra của chúng.}}",
     "gone": "Danh sách kiểm tra này không còn tồn tại. Vui lòng chọn danh sách khác.",
-    "trainer_required": "Workshop cần ít nhất một giảng viên đang hoạt động. Hãy điền trường giảng viên hoặc \"{assignees}\" và chỉ giao cho giảng viên đang hoạt động."
+    "trainer_required": "Workshop cần ít nhất một giảng viên đang hoạt động. Hãy điền trường giảng viên hoặc \"{assignees}\" và chỉ giao cho giảng viên đang hoạt động.",
+    "assignee_required": "Workshop cần ít nhất một giảng viên đang hoạt động. Hãy điền trường \"{assignees}\" và chỉ giao cho giảng viên đang hoạt động.",
+    "not_loaded": "Chưa tải được danh sách kiểm tra. Nếu không chọn, danh sách kiểm tra mặc định sẽ được thêm."
   },
   "work_item_copy": {
     "sub_items": {

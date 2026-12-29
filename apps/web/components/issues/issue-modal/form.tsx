@@ -48,7 +48,7 @@ import type { TCopySubItemsOption } from "@/components/issues/issue-modal/compon
 import { WorkshopChecklistField } from "@/components/workshops/checklist-field";
 // helpers
 import { replaceEditorAssetSources } from "@/helpers/pending-editor-asset";
-import { MAX_COPIED_SUB_ITEMS } from "@/helpers/work-item-copy";
+import { getWorkItemCreatedMessage, MAX_COPIED_SUB_ITEMS } from "@/helpers/work-item-copy";
 import { getPropertyValuesErrorMessage } from "@/helpers/work-item-property-values";
 import type { TWorkItemCreateResponse } from "@/helpers/work-item-property-values";
 import { getWorkshopErrorMessage, reportChecklistWarnings } from "@/helpers/workshop-checklist";
@@ -394,6 +394,8 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
         moveIssue: (payload) => moveIssue(workspaceSlug.toString(), draftId, payload),
       });
       setIssuePropertyValues({});
+      if (created.checklist?.created)
+        setToast({ type: "success", title: t("success"), message: getWorkItemCreatedMessage(created, t) });
       reportChecklistWarnings([created.checklist], t);
     } catch (error) {
       checklist.resetIfGone(error);
@@ -546,6 +548,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                   templates={checklist.templates}
                   value={checklist.value}
                   onChange={checklist.setValue}
+                  onRetry={checklist.retry}
                   isReplacedByCopy={checklist.isReplacedByCopy}
                   time={workshopTime}
                   timeZone={getProjectById(projectId)?.timezone}

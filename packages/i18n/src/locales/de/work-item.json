@@ -464,7 +464,9 @@
     "skipped": "Diesen Personen kann in diesem Projekt keine Arbeit zugewiesen werden, daher hat die Checkliste sie ausgelassen: {names}.",
     "failed": "{count, plural, one {Der Workshop wurde erstellt, aber seine Checkliste konnte nicht hinzugefügt werden.} other {# Workshops wurden erstellt, aber ihre Checklisten konnten nicht hinzugefügt werden.}}",
     "gone": "Diese Checkliste existiert nicht mehr. Bitte wählen Sie eine andere.",
-    "trainer_required": "Ein Workshop braucht mindestens einen aktiven Trainer. Füllen Sie das Feld für Trainer oder „{assignees}“ aus und weisen Sie nur aktive Trainer zu."
+    "trainer_required": "Ein Workshop braucht mindestens einen aktiven Trainer. Füllen Sie das Feld für Trainer oder „{assignees}“ aus und weisen Sie nur aktive Trainer zu.",
+    "assignee_required": "Ein Workshop braucht mindestens einen aktiven Trainer. Füllen Sie „{assignees}“ aus und weisen Sie nur aktive Trainer zu.",
+    "not_loaded": "Die Checklisten wurden nicht geladen. Ohne Auswahl wird die Standard-Checkliste hinzugefügt."
   },
   "work_item_copy": {
     "sub_items": {

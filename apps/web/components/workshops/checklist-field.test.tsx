@@ -13,13 +13,18 @@ import { WorkshopChecklistField } from "./checklist-field";
 const state = vi.hoisted(() => ({
   isEnabled: true,
   templates: undefined as { results: unknown[] } | undefined,
+  error: undefined as unknown,
+  onLoadingSlow: undefined as (() => void) | undefined,
   keys: [] as unknown[],
   mutate: vi.fn(),
 }));
 vi.mock("swr", () => ({
-  default: (key: string | null) => {
+  default: (key: string | null, _fetcher: unknown, options?: { onLoadingSlow?: () => void }) => {
     if (key) state.keys.push(key);
-    if (key?.startsWith("WORKSHOP_CHECKLIST_TEMPLATES")) return { data: state.templates, mutate: state.mutate };
+    if (key?.startsWith("WORKSHOP_CHECKLIST_TEMPLATES")) {
+      state.onLoadingSlow = options?.onLoadingSlow;
+      return { data: state.templates, error: state.error, mutate: state.mutate };
+    }
     if (key?.startsWith("WORKSHOP_ROLES")) return { data: { results: [{ id: "role", name: "Streaming" }] } };
     return { mutate: state.mutate };
   },
@@ -69,10 +74,14 @@ const online = {
 beforeEach(() => {
   state.isEnabled = true;
   state.templates = { results: [short, online] };
+  state.error = undefined;
   state.keys = [];
   state.mutate.mockReset();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 
 describe("useWorkItemChecklist", () => {
   const args = {
@@ -109,7 +118,9 @@ describe("useWorkItemChecklist", () => {
 
   it("asks for nothing unless saving makes a Workshop", () => {
     state.isEnabled = false;
-    expect(use().current.templates).toEqual([]);
+    state.error = new Error("Not found");
+    expect(use().current).toMatchObject({ templates: [], payload: {}, retry: undefined });
+    state.error = undefined;
     state.isEnabled = true;
     expect(use({ typeId: "task" }).current.payload).toEqual({});
     expect(use({ data: { id: "i1", type_id: "workshop" } }).current.payload).toEqual({});
@@ -119,6 +130,20 @@ describe("useWorkItemChecklist", () => {
     expect(use({ isDraft: true, moveToIssue: true, data: { id: "d", type_id: "workshop" } }).current.payload).toEqual({
       checklist_template_id: "online",
     });
+  });
+
+  it("offers to load a list again that failed or takes long, and only while it is missing", () => {
+    expect(use().current.retry).toBeUndefined();
+    state.templates = undefined;
+    const slow = use();
+    expect(slow.current.retry).toBeUndefined();
+    act(() => state.onLoadingSlow?.());
+    expect(slow.current.retry).toBeTypeOf("function");
+    state.error = new Error("Bad gateway");
+    use().current.retry?.();
+    expect(state.mutate).toHaveBeenCalledTimes(1);
+    state.templates = { results: [short] };
+    expect(use().current.retry).toBeUndefined();
   });
 
   it("sends nothing beside copied sub-work items", () => {
@@ -160,7 +185,10 @@ describe("WorkshopChecklistField", () => {
     ]);
   });
 
-  it("shows the tasks in date order with their day, rule and calculated date", () => {
+  // Both zones, so that a date read or shown in the machine's zone fails wherever the tests run.
+  it.each(["America/Los_Angeles", "Pacific/Auckland"])("dates the tasks in the project's zone from %s", (zone) => {
+    vi.stubEnv("TZ", zone);
+    expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone);
     // 23:30 UTC is already the next day in Warsaw, which is the day the server counts from.
     show({ time: { startsAt: "2027-03-01T23:30:00Z", endsAt: "2027-03-02T07:00:00Z" }, timeZone: "Europe/Warsaw" });
     const toggle = screen.getByRole("button", { name: "workshop_checklist.show_tasks" });
@@ -172,6 +200,23 @@ describe("WorkshopChecklistField", () => {
     expect(rows[1]).toMatch(/^Stream.*Mar.*1.*2027.* · workshop_checklist.role {"name":"Streaming"}$/);
     expect(rows[2]).toMatch(/^Report.*Mar.*4.*2027.* · workshop_planner.templates.assignee_mode.workshop_trainer$/);
     expect(screen.queryByText("workshop_checklist.dates_later")).toBeNull();
+  });
+
+  it("says nothing about dates where no session has to be added", () => {
+    show({ isDatedLater: false });
+    fireEvent.click(screen.getByRole("button", { name: "workshop_checklist.show_tasks" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.queryByText("workshop_checklist.dates_later")).toBeNull();
+  });
+
+  it("says that the default applies while the list is missing, and tries again", () => {
+    const onRetry = vi.fn();
+    show({ templates: [], value: null, onRetry });
+    expect(screen.getByRole("status").textContent).toContain("workshop_checklist.not_loaded");
+    fireEvent.click(screen.getByRole("button", { name: "workshop_planner.retry" }));
+    expect(onRetry).toHaveBeenCalled();
+    cleanup();
+    expect(show({ templates: [], value: null, onRetry, isReplacedByCopy: true }).container.innerHTML).toBe("");
   });
 
   it("says when the dates come if no session is known", () => {

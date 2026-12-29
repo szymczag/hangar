@@ -123,6 +123,18 @@ class TestCreate:
         assert list(response.data) == ["checklist_template_id"]
         assert not Issue.objects.filter(project=setup.project).exists()
 
+    def test_with_the_capacity_feature_off_nothing_is_added(self, setup, settings):
+        settings.GOOGLE_CALENDAR_CAPACITY_ENABLED = False
+
+        named = setup.create(checklist_template_id=str(setup.online.id))
+        assert named.status_code == status.HTTP_400_BAD_REQUEST
+        assert list(named.data) == ["checklist_template_id"]
+
+        created = setup.create()
+        assert created.status_code == status.HTTP_201_CREATED, created.data
+        assert _tasks(created.data["id"]) == []
+        assert "checklist" not in created.data
+
     def test_only_a_workshop_takes_one(self, setup):
         task, _ = ensure_project_system_types(setup.project)
 
@@ -239,6 +251,36 @@ class TestDraft:
         assert _tasks(response.data["id"]) == ONLINE
         assert response.data["checklist"]["created"] == 2
 
+    def test_a_draft_with_only_a_trainer_assigns_them_and_records_it(
+        self, setup, workspace, create_user, django_capture_on_commit_callbacks
+    ):
+        draft = setup.send(
+            "post",
+            f"/api/workspaces/{workspace.slug}/draft-issues/",
+            {"name": "NetSec", "project_id": str(setup.project.id)},
+        )
+        with (
+            mock.patch("plane.app.views.workspace.draft.issue_activity.delay") as activity,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            response = setup.send(
+                "post",
+                f"/api/workspaces/{workspace.slug}/draft-to-issue/{draft.data['id']}/",
+                {
+                    "name": "NetSec",
+                    "type_id": str(setup.workshop_type.id),
+                    "assignee_ids": [],
+                    "property_values": {str(setup.trainers.id): [str(create_user.id)]},
+                },
+            )
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        issue = Issue.objects.get(pk=response.data["id"])
+        assert list(issue.issue_assignee.values_list("assignee_id", flat=True)) == [create_user.id]
+        # The tasks of the checklist are recorded as well.
+        created = next(c.kwargs for c in activity.call_args_list if c.kwargs["issue_id"] == str(issue.id))
+        assert created["type"] == "issue.activity.created"
+        assert json.loads(created["requested_data"])["assignee_ids"] == [str(create_user.id)]
+
 
 class TestImport:
     @pytest.fixture
@@ -332,6 +374,40 @@ class TestNamingATrainer:
             assert response.status_code == status.HTTP_400_BAD_REQUEST
             assert list(response.data) == ["assignees"]
         assert not Issue.objects.filter(project=setup.project).exists()
+
+    @pytest.mark.parametrize("membership", [{"role": 5}, {"role": 15, "is_active": False}], ids=["guest", "removed"])
+    def test_an_active_trainer_who_cannot_hold_work_here_is_not_assigned(self, setup, workspace, membership):
+        trainer = UserFactory()
+        TrainerProfile.objects.create(workspace=workspace, user=trainer)
+        ProjectMember.objects.create(project=setup.project, member=trainer, workspace=workspace, **membership)
+
+        response = self._create(setup, trainer)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert list(response.data) == ["assignees"]
+        assert not Issue.objects.filter(project=setup.project).exists()
+
+    def test_it_is_not_enough_when_a_work_item_becomes_a_workshop(self, setup, create_user):
+        task_type, _ = ensure_project_system_types(setup.project)
+        task = Issue.objects.create(
+            name="Task",
+            project=setup.project,
+            workspace=setup.project.workspace,
+            type=task_type,
+            created_by=create_user,
+        )
+        response = setup.send(
+            "patch",
+            _issue_url(setup.project, task),
+            {
+                "type_id": str(setup.workshop_type.id),
+                "property_values": {str(setup.trainers.id): [str(create_user.id)]},
+            },
+        )
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert list(response.data) == ["assignees"]
+        task.refresh_from_db()
+        assert task.type_id == task_type.id
 
     @pytest.mark.parametrize("value", [["not-an-id"], "text", {"a": 1}, [None], [1]])
     def test_a_malformed_value_is_refused(self, setup, value):

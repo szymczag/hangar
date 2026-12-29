@@ -464,7 +464,9 @@
     "skipped": "These people cannot be assigned work in this project, so the checklist left them out: {names}.",
     "failed": "{count, plural, one {The Workshop was created, but its checklist could not be added.} other {# Workshops were created, but their checklists could not be added.}}",
     "gone": "This checklist no longer exists. Please choose another one.",
-    "trainer_required": "A Workshop needs at least one active trainer. Fill in the field for trainers or “{assignees}”, and assign only active trainers."
+    "trainer_required": "A Workshop needs at least one active trainer. Fill in the field for trainers or “{assignees}”, and assign only active trainers.",
+    "assignee_required": "A Workshop needs at least one active trainer. Fill in “{assignees}”, and assign only active trainers.",
+    "not_loaded": "The checklists have not loaded. Without a choice, the default checklist is added."
   },
   "work_item_copy": {
     "sub_items": {

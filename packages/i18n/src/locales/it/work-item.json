@@ -464,7 +464,9 @@
     "skipped": "A queste persone non è possibile assegnare lavoro in questo progetto, quindi la lista di controllo le ha escluse: {names}.",
     "failed": "{count, plural, one {Il workshop è stato creato, ma non è stato possibile aggiungere la sua lista di controllo.} many {# workshop sono stati creati, ma non è stato possibile aggiungere le loro liste di controllo.} other {# workshop sono stati creati, ma non è stato possibile aggiungere le loro liste di controllo.}}",
     "gone": "Questa lista di controllo non esiste più. Ne scelga un'altra.",
-    "trainer_required": "Un workshop richiede almeno un formatore attivo. Compili il campo dei formatori o «{assignees}» e assegni solo formatori attivi."
+    "trainer_required": "Un workshop richiede almeno un formatore attivo. Compili il campo dei formatori o «{assignees}» e assegni solo formatori attivi.",
+    "assignee_required": "Un workshop richiede almeno un formatore attivo. Compili il campo «{assignees}» e assegni solo formatori attivi.",
+    "not_loaded": "Le liste di controllo non sono state caricate. Senza una scelta viene aggiunta la lista di controllo predefinita."
   },
   "work_item_copy": {
     "sub_items": {
