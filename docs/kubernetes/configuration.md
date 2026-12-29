@@ -116,7 +116,7 @@ ConfigMap. The API, every worker, the scheduler (`beat-worker`) and the
 migrator read that ConfigMap, so all of them run with the same values; no
 workload sets either variable on its own.
 
-The chart has no value for `ISSUE_COPY_RATE_LIMIT`, which from `0.9.18-rc.1` limits how often
+The chart has no value for `ISSUE_COPY_RATE_LIMIT`, which from `0.9.18` limits how often
 one person can copy a work item together with its sub-work items. The default, `30/hour`,
 applies. It cannot be changed through the chart in this release.
 

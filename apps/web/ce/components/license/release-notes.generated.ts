@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.18-rc.2",
+  version: "0.9.18",
   highlights: [
     "Copy a work item together with its sub-work items.",
     "Sign-in codes keep working when the API restarts.",
