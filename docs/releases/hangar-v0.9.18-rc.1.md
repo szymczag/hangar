@@ -45,15 +45,23 @@ describes the details.
 **Choose a Workshop's checklist when you create the Workshop.** The dialog has a
 "Checklist" field: the default template is preselected, and other templates or "No
 checklist" can be chosen ([#821](https://github.com/szymczag/hangar/issues/821)). "Show
-tasks" lists the tasks with their days and people. The same field is in the planner's
-"Create workshop", in "Import from calendar", when the type of a work item changes to
-Workshop and when a draft moves to a project.
+tasks" lists the tasks with their days and people, and in the planner, where the session is
+known, also with their dates. The same field is in the planner's "Create workshop", in
+"Import from calendar", when the type of a work item changes to Workshop and when a draft
+moves to a project.
 
 - Exactly the chosen checklist is added. Until now the planner added its choice to the
   default one, and in a workspace with a default template there was no way to do without it.
-- After that, Hangar says how many tasks were added and who was left out.
-- To create a Workshop, it is now enough to name the trainer in **Trainers**; they become the
-  assignees. Before, **Assignees** had to be filled in too.
+- After a Workshop is created, imported or made from a draft, Hangar says how many tasks were
+  added, how many of them are due today because their day had passed, and who was left out.
+  After a change of the type it says only that the work item was updated.
+- If the list of templates cannot be loaded, the dialog says that the default checklist
+  applies and offers **Retry**.
+- For a new Workshop, it is now enough to name the trainer in **Trainers**; they become the
+  assignees. Before, **Assignees** had to be filled in too. When an existing work item becomes
+  a Workshop, **Assignees** is still needed.
+- When the server refuses an edit, the dialog of any work item now keeps the title and the
+  chosen checklist. Before, the form was cleared.
 - The public API and accepted intake items have no such field and get the default checklist,
   as before.
 
@@ -233,6 +241,11 @@ Limits of the new functions:
 
 Known problems of the new functions:
 
+- When an edit turns a work item into a Workshop with a checklist and only the change of its
+  modules fails, a second **Update** is refused with the wrong message that the
+  checklist no longer exists. The work item and its tasks are saved, and nothing is added
+  twice. Close the dialog, open **Edit** again and choose the modules there
+  ([#832](https://github.com/szymczag/hangar/issues/832)).
 - A checklist notification stays under **Assigned to me** in the inbox after the person is no
   longer assigned to the tasks ([#827](https://github.com/szymczag/hangar/issues/827)).
 - In the order menu of sub-work items, **Start date** ascending has no effect
@@ -337,9 +350,9 @@ Known behaviour in this release:
 - The separate epics endpoint (`/epics/<id>/`) takes no lock, as before, so of
   two edits of one Epic at the same moment one can be lost.
 
-In the Workshop Planner, durations keep the "2h 30m" units in every language. The known limitations of `0.9.9`, which the `0.9.10`
-[release notes](hangar-v0.9.10.md#known-limitations-and-rollback) repeat, still
-apply:
+In the Workshop Planner, durations keep the "2h 30m" units in every language. The known
+limitations of `0.9.9`, which the `0.9.10`
+[release notes](hangar-v0.9.10.md#known-limitations-and-rollback) repeat, still apply:
 
 - After the live server closes a page as too large or nested too deeply, live
   collaboration on that page stays off in that tab until it is reloaded or
