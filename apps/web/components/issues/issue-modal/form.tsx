@@ -82,6 +82,8 @@ export interface IssueFormProps {
   onCreateMoreToggleChange: (value: boolean) => void;
   /** Set for a copy of a work item that has sub-work items. */
   copySubItems?: TCopySubItemsOption;
+  /** The work item, if a first save already created it and only a part of it is left to save. */
+  created?: Partial<TIssue>;
   /** The time of the Workshop being created, where that is already known. */
   workshopTime?: TWorkshopTime;
   onChange?: (formData: Partial<TIssue> | null) => void;
@@ -117,6 +119,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     isCreateMoreToggleEnabled,
     onCreateMoreToggleChange,
     copySubItems,
+    created,
     workshopTime,
     isDraft,
     moveToIssue = false,
@@ -191,7 +194,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     workspaceSlug: workspaceSlug?.toString(),
     projectId,
     typeId: watch("type_id"),
-    data,
+    data: created ?? data,
     isDraft,
     moveToIssue,
     isReplacedByCopy: !!shownCopySubItems?.isEnabled && shownCopySubItems.count <= MAX_COPIED_SUB_ITEMS,

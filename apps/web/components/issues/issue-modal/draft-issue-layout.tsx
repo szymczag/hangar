@@ -35,7 +35,16 @@ export interface DraftIssueProps extends IssueFormProps {
 }
 
 export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftIssueProps) {
-  const { changesMade, data, isRelocatingAssets = false, onChange, onClose, onDraftCreated, projectId } = props;
+  const {
+    changesMade,
+    created,
+    data,
+    isRelocatingAssets = false,
+    onChange,
+    onClose,
+    onDraftCreated,
+    projectId,
+  } = props;
   // states
   const [issueDiscardModal, setIssueDiscardModal] = useState(false);
   // router params
@@ -70,7 +79,7 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
 
   const handleClose = () => {
     // If the user is updating an existing work item, we don't need to show the discard modal
-    if (data?.id) {
+    if (data?.id || created) {
       onClose();
       setIssueDiscardModal(false);
     } else {
@@ -138,7 +147,7 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
 
   const handleDraftAndClose = () => {
     const sanitizedChanges = sanitizeChanges();
-    if (!data?.id && !isEmpty(sanitizedChanges)) {
+    if (!data?.id && !created && !isEmpty(sanitizedChanges)) {
       if (refuseWhileUploading()) return;
       void handleCreateDraftIssue();
     }
