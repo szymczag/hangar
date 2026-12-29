@@ -124,6 +124,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const { fetchIssue } = useIssueDetail();
   const subItemsCopy = useSubItemsCopy(data);
   const saveErrorToast = useRef<string | undefined>(undefined);
+  const leftOutReportedFor = useRef<string | undefined>(undefined);
   const {
     allowedProjectIds,
     getPropertyValuesBundle,
@@ -366,6 +367,9 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
    * it: after a partly failed save it would cover the message about the part that was not saved.
    */
   const reportLeftOut = (created: TWorkItemCreateResponse) => {
+    // Closing during a retry comes here twice: at once, and when the retry is answered.
+    if (leftOutReportedFor.current === created.id) return;
+    leftOutReportedFor.current = created.id;
     subItemsCopy.finish(created, createMore);
     reportChecklistWarnings([created.checklist], t);
   };

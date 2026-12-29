@@ -545,6 +545,31 @@ describe("Creating a work item whose cycle or modules could not be saved", () =>
       act(() => form().onClose());
       expect(toasts()).toEqual([ERROR, ...LEFT_OUT]);
     });
+
+    it.each(["close first", "answer first"])(
+      "names the people once when closed during the retry: %s",
+      async (order) => {
+        await openNew();
+        await save(item);
+        let answer!: () => void;
+        mocks.modules.mockReturnValueOnce(new Promise<void>((resolve) => (answer = resolve)));
+        let retry: Promise<unknown> | undefined;
+        await act(async () => {
+          retry = form().onSubmit({ name: "Copy", project_id: "project", ...item });
+        });
+        expect(mocks.modules).toHaveBeenCalledTimes(2);
+        const close = form().onClose;
+        const finish = () =>
+          act(async () => {
+            answer();
+            await retry;
+          });
+        if (order === "answer first") await finish();
+        act(() => close());
+        if (order === "close first") await finish();
+        expect(toasts().filter(([type]) => type === "warning")).toEqual(LEFT_OUT);
+      }
+    );
   });
 
   it("takes the message of a failed save away with the next one", async () => {
