@@ -7,10 +7,10 @@
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EIssueServiceType } from "@plane/types";
 import type { TIssue } from "@plane/types";
 import { UploadRateLimitError } from "@/helpers/upload-rate-limit";
-import type { IIssueDetail } from "@/store/issue/issue-details/root.store";
+import { rootStore } from "@/lib/store-context";
+import type { IssueSubIssuesStore } from "@/store/issue/issue-details/sub_issues.store";
 import { CreateUpdateIssueModalBase } from "./base";
 import { IssueCopySubItems } from "./components/copy-sub-items";
 import type { IssueFormProps } from "./form";
@@ -630,11 +630,8 @@ describe("Creating a work item whose cycle or modules could not be saved", () =>
     });
 
     it("adds a new sub-work item to its parent once", async () => {
-      await import("@/lib/store-context");
-      const { IssueSubIssuesStore } = await import("@/store/issue/issue-details/sub_issues.store");
-      const issuesMap: Record<string, Partial<TIssue>> = { parent: {} };
-      const root = { rootIssueStore: { issues: { issuesMap, addIssue: () => {} } } };
-      const store = new IssueSubIssuesStore(root as unknown as IIssueDetail, EIssueServiceType.ISSUES);
+      const { issueDetail, issues } = rootStore.issue;
+      const store = issueDetail.subIssues as IssueSubIssuesStore;
       vi.spyOn(store.issueService, "addSubIssues").mockResolvedValue({
         sub_issues: [created],
         state_distribution: { backlog: ["new"] },
@@ -648,7 +645,7 @@ describe("Creating a work item whose cycle or modules could not be saved", () =>
       await close();
       await finish();
       expect(store.subIssuesByIssueId("parent")).toEqual(["new"]);
-      expect(issuesMap.parent.sub_issues_count).toBe(1);
+      expect(issues.issuesMap.parent.sub_issues_count).toBe(1);
     });
   });
 
