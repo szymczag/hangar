@@ -435,7 +435,9 @@ is refused), and the request over the budget gets 429. Finishing, reading and
 deleting an upload are not counted. `PAGE_DUPLICATE_RATE_LIMIT` (default
 `30/minute`) also limits page duplicate requests per user, and
 `ISSUE_EXPORT_RATE_LIMIT` (default `10/hour`) work item export requests per
-user; an export also spends one unit of the upload budget. Every rate variable
+user; an export also spends one unit of the upload budget.
+`ISSUE_COPY_RATE_LIMIT` (default `30/hour`) limits copies of a work item with its
+sub-work items per user; their images do not spend the budget. Every rate variable
 takes DRF's `<count>/<period>` format (a count from 1 to 999999; the period is
 read by its first letter, so `10/m`, `10/min` and `10/minute` are the same),
 and a malformed value, `0/minute` included, stops the API, the migrator, the

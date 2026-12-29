@@ -55,6 +55,7 @@ from plane.ext.services import (
     validate_work_item_assignment,
     validate_workshop_rules,
 )
+from plane.ext.services.sub_item_copy import copy_sub_items
 from plane.ext.services.workshop_checklist import apply_default_checklist, mark_due_dates_manual
 from plane.ext.services.property_values import (
     PropertyValuesError,
@@ -148,6 +149,9 @@ class IssueCreateSerializer(BaseSerializer):
     project_id = serializers.UUIDField(source="project.id", read_only=True)
     workspace_id = serializers.UUIDField(source="workspace.id", read_only=True)
 
+    # What create() copied for ``copy_sub_items_from``, for the view to announce.
+    copied_sub_items = None
+
     class Meta:
         model = Issue
         fields = "__all__"
@@ -178,6 +182,10 @@ class IssueCreateSerializer(BaseSerializer):
         # everywhere else the key is ignored, as it always was.
         if self.instance is None and self.context.get("property_values_actor") is not None:
             fields["property_values"] = DepthLimitedJSONField(write_only=True, required=False)
+        # Fork (see FORK.md): the work item whose sub-work items the new one
+        # starts with. Opted into the same way, by naming the actor.
+        if self.instance is None and self.context.get("sub_items_actor") is not None:
+            fields["copy_sub_items_from"] = serializers.UUIDField(write_only=True, required=False, allow_null=True)
         return fields
 
     def to_representation(self, instance):
@@ -326,6 +334,7 @@ class IssueCreateSerializer(BaseSerializer):
         assignees = validated_data.pop("assignee_ids", None)
         labels = validated_data.pop("label_ids", None)
         property_values = validated_data.pop("property_values", None)
+        copy_sub_items_from = validated_data.pop("copy_sub_items_from", None)
 
         project_id = self.context["project_id"]
         workspace_id = self.context["workspace_id"]
@@ -439,6 +448,18 @@ class IssueCreateSerializer(BaseSerializer):
 
         if resolved_property_values is not None:
             replace_property_values(issue, resolved_property_values, actor=self.context.get("property_values_actor"))
+
+        # Fork (see FORK.md): copied sub-work items take the place of the default
+        # checklist, which the copied Workshop's own ones came from.
+        if copy_sub_items_from is not None:
+            try:
+                self.copied_sub_items = copy_sub_items(
+                    source_id=copy_sub_items_from, parent=issue, actor=self.context["sub_items_actor"]
+                )
+            except WorkItemInvariantError as exc:
+                raise serializers.ValidationError({"error": exc.message}) from exc
+            if self.copied_sub_items["created"]:
+                return issue
 
         # Fork (see FORK.md): a new Workshop starts with the default checklist.
         apply_default_checklist(issue, actor=issue.created_by)

@@ -88,6 +88,12 @@ same user spend the same budget. It covers the create (POST) method of:
   pages without images too. A request that limit, or any other throttle of the
   route, refuses spends no upload budget.
 
+Copying a work item together with its sub-work items stores files without
+spending the budget: at most 50 of their images, copied in the background. Such
+requests are limited per user to `ISSUE_COPY_RATE_LIMIT` (default `30/hour`)
+instead, and one over that limit gets 429 before anything is created. Creating a
+work item without copying sub-work items is not counted.
+
 ### What a page duplicate does with each image
 
 The background copy re-reads the new page and sorts each embedded image:

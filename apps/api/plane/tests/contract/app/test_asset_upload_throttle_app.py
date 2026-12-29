@@ -655,6 +655,14 @@ class TestPageDuplicateSpendsOneUnitPerImage:
 # Routed views whose POST stores files but does not spend the upload budget,
 # each with the per-user limit that bounds it instead.
 SERVER_SIDE_COPY_ALLOWLIST = {
+    # Own per-user throttle (ISSUE_COPY_RATE_LIMIT, 30/hour) on the requests
+    # that store files, those with copy_sub_items_from; one stores at most 50
+    # (test_issue_copy_sub_items_app.py, TestRateLimit).
+    "plane.app.views.issue.base.IssueViewSet",
+    # Inherits that throttle, and stores nothing: its own create() never lets
+    # the serializer accept copy_sub_items_from and queues no image copy
+    # (test_issue_copy_sub_items_app.py, test_the_epic_route_ignores_the_key).
+    "plane.ext.views.epic.EpicViewSet",
     # Own per-user (PROJECT_DUPLICATE_USER_RATE, 10/hour) and per-workspace
     # throttles; copies the cover and the work item description images of a
     # project the caller administers.

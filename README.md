@@ -51,6 +51,7 @@ Hangar is not affiliated with, endorsed by, or supported by Plane Software, Inc.
 | Instance branding and maintenance notice         | Available on `preview`              | [Feature guide](docs/instance-branding.md)            |
 | Workspace short links                            | Available on `preview`              | [Feature guide](docs/workspace-short-links.md)        |
 | Project duplication                              | Available on `preview`              | [Feature guide](docs/duplicating-projects.md)         |
+| Copying a work item with its sub-work items      | Available on `preview`              | [Feature guide](docs/copying-work-items.md)           |
 | Work-item hierarchy grouping and identifiers     | Available on `preview`              | [Feature guide](docs/epics-as-work-items.md)          |
 | Markdown in descriptions and comments            | Available on `preview`              | [Feature guide](docs/markdown-in-descriptions.md)     |
 | Capacity planning and workshops                  | Available on `preview`; opt-in      | [Feature guide](docs/capacity-planner.md)             |
