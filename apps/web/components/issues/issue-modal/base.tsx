@@ -35,9 +35,10 @@ import {
   relocatePendingEditorAssets,
 } from "@/helpers/pending-editor-asset";
 import type { TPendingEditorAsset } from "@/helpers/pending-editor-asset";
-import { getWorkItemCreateErrorMessage } from "@/helpers/work-item-copy";
+import { getWorkItemCreateErrorMessage, getWorkItemCreatedMessage } from "@/helpers/work-item-copy";
 import { withInlinePropertyValues } from "@/helpers/work-item-property-values";
-import type { TWorkItemCreatePayload } from "@/helpers/work-item-property-values";
+import { reportChecklistWarnings } from "@/helpers/workshop-checklist";
+import type { TWorkItemCreatePayload, TWorkItemCreateResponse } from "@/helpers/work-item-property-values";
 import { hasEnteredPropertyValues } from "@/helpers/workspace-draft-move";
 // local imports
 import { useCreateIssueToastActions } from "../create-issue-toast-action-items";
@@ -62,6 +63,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     primaryButtonText,
     isProjectSelectionDisabled = false,
     showActionItemsOnUpdate = false,
+    workshopTime,
   } = props;
   const issueStoreType = useIssueStoreType();
 
@@ -316,13 +318,14 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       setToast({
         type: "success",
         title: t("success"),
-        message: `${is_draft_issue ? t("draft_created") : t("issue_created_successfully")} `,
+        message: is_draft_issue ? `${t("draft_created")} ` : getWorkItemCreatedMessage(response, t),
         actionItems:
           !is_draft_issue && response?.project_id
             ? buildCreateIssueToastActions({ workspaceSlug: workspaceSlug.toString(), issueId: response.id })
             : undefined,
       });
       subItemsCopy.finish(response, createMore);
+      reportChecklistWarnings([(response as TWorkItemCreateResponse).checklist], t);
       if (!createMore) handleClose();
       if (createMore && issueTitleRef) issueTitleRef?.current?.focus();
       setDescription("<p></p>");
@@ -449,8 +452,16 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       setToast({
         type: "error",
         title: t("error"),
-        message: error?.error ?? t("issue_could_not_be_updated"),
+        // Naming a trainer assigns them only in a new Workshop, not in an edit.
+        message: getWorkItemCreateErrorMessage(
+          error,
+          t,
+          t("issue_could_not_be_updated"),
+          "workshop_checklist.assignee_required"
+        ),
       });
+      // The form keeps what was entered only when it learns of the failure.
+      throw error;
     }
   };
 
@@ -496,6 +507,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     isCreateMoreToggleEnabled: createMore,
     onCreateMoreToggleChange: handleCreateMoreToggleChange,
     copySubItems: subItemsCopy.option,
+    workshopTime,
     isDraft: isDraft,
     moveToIssue: moveToIssue,
     modalTitle: modalTitle,

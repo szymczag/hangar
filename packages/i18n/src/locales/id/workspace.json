@@ -835,13 +835,11 @@
       "project_label": "Buat workshop baru di",
       "project_placeholder": "Pilih proyek",
       "button": "Buat workshop",
-      "not_offered": "Proyek ini tidak menyediakan workshop. Administrator proyek dapat mengaktifkannya di pengaturan jenis item kerja proyek.",
-      "checklist_skipped_title": "Daftar periksa ditambahkan, beberapa penerima tugas dilewati",
-      "checklist_skipped_message": "Beberapa orang yang disebutkan dalam templat tidak dapat ditugaskan pekerjaan di proyek ini."
+      "not_offered": "Proyek ini tidak menyediakan workshop. Administrator proyek dapat mengaktifkannya di pengaturan jenis item kerja proyek."
     },
     "templates": {
       "name_required": "Beri nama templat.",
-      "description": "Subtugas yang dimiliki workshop saat dibuat. Tanggal jatuh tempo dihitung dari sesi pertama workshop, sehingga templat tetap benar seberapa sering pun tanggalnya berubah.",
+      "description": "Subtugas yang dimiliki workshop saat dibuat. Tanggal jatuh tempo mengikuti hari pelaksanaan workshop, sehingga templat tetap benar seberapa sering pun tanggalnya berubah.",
       "roles": {
         "aria": "Peran workshop",
         "title": "Peran",

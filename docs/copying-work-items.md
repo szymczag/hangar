@@ -59,10 +59,11 @@ it, so Kubernetes installations use the default.
 
 ## Workshops
 
-The copied sub-work items take the place of the workspace's default checklist,
+The copied sub-work items take the place of a checklist,
 so nothing appears twice. The due dates of checklist items are filled in again
 when the new Workshop is scheduled. With the switch off, or when there is
-nothing to copy, the new Workshop starts with the default checklist as usual.
+nothing to copy, the new Workshop starts with the checklist chosen in the dialog's
+**Checklist** field, which is the default one unless you change it.
 
 A copied sub-work item that is itself a Workshop stays one if all its assignees
 are active trainers; otherwise it gets the project's default type. It does not

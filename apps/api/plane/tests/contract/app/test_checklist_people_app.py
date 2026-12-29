@@ -243,7 +243,7 @@ class TestNewTasks:
         ):
             result, webhook = committed(apply_default_checklist, workshop, actor=create_user)
 
-        assert result is None
+        assert result == {"created": [], "skipped_assignees": [], "due_today": 0, "failed": True}
         assert Issue.objects.filter(parent=workshop).count() == 0
         webhook.assert_not_called()
         notify.assert_not_called()
@@ -352,7 +352,7 @@ class TestNewTasks:
         _template(workspace, ("Prepare", -7, holder), ("Publish", -1, holder))
         occurrence = _occurrence(workspace, create_user, _rule(workspace))
 
-        (issue, error, _), _ = committed(
+        (issue, error, *_), _ = committed(
             import_training, occurrence.event_key, workspace_id=workspace.id, project=project, actor=create_user
         )
 

@@ -39,7 +39,7 @@ from plane.ext.models import (
     WorkshopSession,
 )
 from plane.ext.services.issue_types import project_workshop_type
-from plane.ext.services.workshop_checklist import apply_default_checklist
+from plane.ext.services.workshop_checklist import DEFAULT_TEMPLATE, apply_default_checklist, checklist_report
 from plane.ext.services.workshop_properties import set_workshop_trainers, workshop_trainer_ids
 from plane.utils.host import base_host
 
@@ -121,10 +121,11 @@ def training_groups(occurrences):
 
 
 @transaction.atomic
-def import_training(event_key, *, workspace_id, project, actor, request=None):
+def import_training(event_key, *, workspace_id, project, actor, request=None, checklist_template=DEFAULT_TEMPLATE):
     """Create the one Workshop a training describes, with every trainer on it.
 
-    Returns `(issue, reason, skipped)`. With a reason, nothing was created: the
+    Returns `(issue, reason, skipped, checklist)`, the last what `apply_default_checklist`
+    returned for a new Workshop. With a reason, nothing was created: the
     training is already in Hangar, it no longer exists, or none of its trainers
     can hold work in the chosen project. `skipped` names the occurrences of
     trainers who could not be put on it -- the training is still created for
@@ -141,14 +142,14 @@ def import_training(event_key, *, workspace_id, project, actor, request=None):
         .order_by("id")
     )
     if not occurrences:
-        return None, "no_longer_active", []
+        return None, "no_longer_active", [], None
 
     live = [row for row in occurrences if row.state == TrainingEventOccurrence.State.ACTIVE]
     if not live:
         # A cancelled or vanished invitation still sits in the table for its
         # retention period, so an id harvested from an earlier listing stays
         # usable unless the state is checked here rather than only in the query.
-        return None, "no_longer_active", []
+        return None, "no_longer_active", [], None
 
     pending = [row for row in live if row.imported_issue_id is None]
     linked = set(
@@ -158,7 +159,7 @@ def import_training(event_key, *, workspace_id, project, actor, request=None):
     )
     pending = [row for row in pending if row.trainer_id not in linked]
     if not pending:
-        return None, "already_imported", []
+        return None, "already_imported", [], None
 
     members = set(
         ProjectMember.objects.filter(
@@ -171,7 +172,7 @@ def import_training(event_key, *, workspace_id, project, actor, request=None):
     eligible = [row for row in pending if row.trainer_id in members]
     skipped = [row for row in pending if row.trainer_id not in members]
     if not eligible:
-        return None, "trainer_not_in_project", []
+        return None, "trainer_not_in_project", [], None
 
     # Part of this training may already be a Workshop: an earlier import took the
     # trainers who could hold work in the project and left the rest listed. Those
@@ -189,7 +190,7 @@ def import_training(event_key, *, workspace_id, project, actor, request=None):
     # moment ago.
     workshop_type = project_workshop_type(project)
     if workshop_type is None:
-        return None, "workshops_not_enabled", []
+        return None, "workshops_not_enabled", [], None
 
     first = eligible[0]
     default_state = State.objects.filter(project=project, default=True).first()
@@ -265,8 +266,8 @@ def import_training(event_key, *, workspace_id, project, actor, request=None):
         imported_issue=issue, updated_at=timezone.now()
     )
     # An imported Workshop is a Workshop like any other, so it starts with the
-    # default checklist -- already dated, since the training has a time.
-    apply_default_checklist(issue, actor=actor, request=request)
+    # chosen or default checklist -- already dated, since the training has a time.
+    checklist = apply_default_checklist(issue, actor=actor, request=request, template=checklist_template)
 
     epoch = int(timezone.now().timestamp())
     origin = base_host(request=request, is_app=True) if request is not None else None
@@ -293,7 +294,7 @@ def import_training(event_key, *, workspace_id, project, actor, request=None):
         )
 
     transaction.on_commit(announce)
-    return issue, None, skipped
+    return issue, None, skipped, checklist
 
 
 def _join_existing(issue_id, eligible, skipped, *, event_key, workspace_id, project, actor):
@@ -307,11 +308,11 @@ def _join_existing(issue_id, eligible, skipped, *, event_key, workspace_id, proj
     if link is None or issue is None:
         # The Workshop or its session was removed since. Treat what is left as a
         # training nobody has imported rather than attaching it to nothing.
-        return None, "no_longer_active", []
+        return None, "no_longer_active", [], None
     if issue.project_id != project.id:
         # Joining a Workshop in a different project than the one chosen would
         # quietly move work somewhere the importer did not ask for.
-        return None, "imported_elsewhere", []
+        return None, "imported_elsewhere", [], None
 
     session = link.session
     session.trainers.add(*[row.trainer_id for row in eligible])
@@ -344,10 +345,10 @@ def _join_existing(issue_id, eligible, skipped, *, event_key, workspace_id, proj
     TrainingEventOccurrence.objects.filter(pk__in=[row.pk for row in eligible]).update(
         imported_issue=issue, updated_at=timezone.now()
     )
-    return issue, None, skipped
+    return issue, None, skipped, None
 
 
-def import_occurrences(occurrences, *, project, actor, request=None):
+def import_occurrences(occurrences, *, project, actor, request=None, checklist_template=DEFAULT_TEMPLATE):
     """Import the trainings these rows belong to, reporting per training.
 
     Any row of a training imports the whole training: selecting one trainer's
@@ -359,11 +360,16 @@ def import_occurrences(occurrences, *, project, actor, request=None):
     for group in training_groups(occurrences):
         head = group[0]
         try:
-            issue, reason, left_out = import_training(
-                head.event_key, workspace_id=head.workspace_id, project=project, actor=actor, request=request
+            issue, reason, left_out, checklist = import_training(
+                head.event_key,
+                workspace_id=head.workspace_id,
+                project=project,
+                actor=actor,
+                request=request,
+                checklist_template=checklist_template,
             )
         except AlreadyImported:
-            issue, reason, left_out = None, "already_imported", []
+            issue, reason, left_out, checklist = None, "already_imported", [], None
         if issue is None:
             skipped.extend({"occurrence_id": str(row.id), "reason": reason} for row in group)
             continue
@@ -373,6 +379,7 @@ def import_occurrences(occurrences, *, project, actor, request=None):
                 "issue_id": str(issue.id),
                 "name": issue.name,
                 "trainer_ids": [str(value) for value in issue.issue_assignee.values_list("assignee_id", flat=True)],
+                "checklist": checklist_report(checklist),
             }
         )
         skipped.extend({"occurrence_id": str(row.id), "reason": "trainer_not_in_project"} for row in left_out)

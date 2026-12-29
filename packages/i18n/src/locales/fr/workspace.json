@@ -835,13 +835,11 @@
       "project_label": "Créer un nouvel atelier dans",
       "project_placeholder": "Choisissez un projet",
       "button": "Créer l’atelier",
-      "not_offered": "Ce projet ne propose pas d’ateliers. Un administrateur du projet peut les activer dans les paramètres des types d’éléments de travail du projet.",
-      "checklist_skipped_title": "Liste de contrôle ajoutée, certains responsables ignorés",
-      "checklist_skipped_message": "Certaines personnes désignées par le modèle ne peuvent pas se voir affecter de travail dans ce projet."
+      "not_offered": "Ce projet ne propose pas d’ateliers. Un administrateur du projet peut les activer dans les paramètres des types d’éléments de travail du projet."
     },
     "templates": {
       "name_required": "Donnez un nom au modèle.",
-      "description": "Les sous-tâches avec lesquelles un atelier commence. Les échéances sont calculées à partir de la première session de l’atelier, de sorte qu’un modèle reste correct quel que soit le nombre de changements de date.",
+      "description": "Les sous-tâches avec lesquelles un atelier commence. Les échéances suivent les jours de l’atelier, de sorte qu’un modèle reste correct quel que soit le nombre de changements de date.",
       "roles": {
         "aria": "Rôles de l’atelier",
         "title": "Rôles",

@@ -564,6 +564,11 @@ export function WorkshopPlanner({
 
   // The trainer the session being scheduled is for: the chosen slot's, else the held one's.
   const scheduleTrainerId = scheduleTarget?.candidate?.trainerId ?? hold?.trainer_id;
+  const scheduleTime = scheduleTarget?.candidate
+    ? { startsAt: scheduleTarget.candidate.workshopStartsAt, endsAt: scheduleTarget.candidate.workshopEndsAt }
+    : hold
+      ? { startsAt: hold.workshop_starts_at, endsAt: hold.workshop_ends_at }
+      : undefined;
   const scheduleTrainerIds = scheduleTrainerId ? [scheduleTrainerId] : [];
 
   const dirty =
@@ -709,13 +714,17 @@ export function WorkshopPlanner({
             <DialogBody>
               <div className="space-y-4">
                 <WorkshopPicker workspaceSlug={workspaceSlug} value={issue} onChange={setIssue} disabled={busy} />
-                <CreateWorkshop
-                  workspaceSlug={workspaceSlug}
-                  title={title}
-                  trainerIds={scheduleTrainerIds}
-                  disabled={busy}
-                  onCreated={setIssue}
-                />
+                {/* Not beside a chosen Workshop, also one just created: a second press would make another. */}
+                {!issue && (
+                  <CreateWorkshop
+                    workspaceSlug={workspaceSlug}
+                    title={title}
+                    trainerIds={scheduleTrainerIds}
+                    time={scheduleTime}
+                    disabled={busy}
+                    onCreated={setIssue}
+                  />
+                )}
               </div>
             </DialogBody>
           </DialogMain>

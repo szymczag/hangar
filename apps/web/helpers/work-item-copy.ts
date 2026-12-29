@@ -6,6 +6,8 @@
 
 import { getUploadRateLimit, getUploadRateLimitMessage, MAX_WAIT_IN_SECONDS } from "./upload-rate-limit";
 import { getPropertyValuesErrorMessage } from "./work-item-property-values";
+import type { TWorkItemCreateResponse } from "./work-item-property-values";
+import { describeAddedTasks, getWorkshopErrorMessage } from "./workshop-checklist";
 
 /** The most sub-work items one copy may include; the server refuses more. */
 export const MAX_COPIED_SUB_ITEMS = 100;
@@ -28,11 +30,26 @@ export const subItemsCopyPayload = (
 
 type TTranslate = (key: string, params?: Record<string, unknown>) => string;
 
-/** What a refused create says, or `fallback`. A copy over the hourly limit says how long to wait. */
-export const getWorkItemCreateErrorMessage = (error: any, t: TTranslate, fallback: string): string => {
+/** A successful create, with the number of tasks a new Workshop got from its checklist. */
+export const getWorkItemCreatedMessage = (response: TWorkItemCreateResponse, t: TTranslate): string => {
+  return describeAddedTasks([response.checklist], t, "created") ?? t("issue_created_successfully");
+};
+
+/** What a refused save says, or `fallback`. A copy over the hourly limit says how long to wait. */
+export const getWorkItemCreateErrorMessage = (
+  error: any,
+  t: TTranslate,
+  fallback: string,
+  trainerMessage?: string
+): string => {
   const limit = getUploadRateLimit(error);
   if (limit?.kind === "retry_after" && limit.seconds <= MAX_WAIT_IN_SECONDS)
     return t("work_item_copy.sub_items.rate_limited", { minutes: Math.ceil(limit.seconds / 60) });
   if (limit) return getUploadRateLimitMessage(error, { t, fallback });
-  return error?.error ?? getPropertyValuesErrorMessage(error) ?? fallback;
+  return (
+    error?.error ??
+    getWorkshopErrorMessage(error, t, trainerMessage) ??
+    getPropertyValuesErrorMessage(error) ??
+    fallback
+  );
 };

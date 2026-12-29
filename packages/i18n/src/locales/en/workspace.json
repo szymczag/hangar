@@ -835,13 +835,11 @@
       "project_label": "Create a new workshop in",
       "project_placeholder": "Choose a project",
       "button": "Create workshop",
-      "not_offered": "This project does not offer Workshops. A project administrator can turn them on in the project’s work item type settings.",
-      "checklist_skipped_title": "Checklist added, some assignees skipped",
-      "checklist_skipped_message": "Some people named by the template cannot be assigned work in this project."
+      "not_offered": "This project does not offer Workshops. A project administrator can turn them on in the project’s work item type settings."
     },
     "templates": {
       "name_required": "Give the template a name.",
-      "description": "The subtasks a Workshop starts with. Due dates are counted from the workshop's first session, so a template stays correct however often the date moves.",
+      "description": "The subtasks a Workshop starts with. Due dates follow the days of the workshop, so a template stays correct however often the date moves.",
       "roles": {
         "aria": "Workshop roles",
         "title": "Roles",

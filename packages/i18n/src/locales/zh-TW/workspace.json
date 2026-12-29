@@ -835,13 +835,11 @@
       "project_label": "在以下專案中建立新工作坊",
       "project_placeholder": "選擇專案",
       "button": "建立工作坊",
-      "not_offered": "此專案未提供工作坊。專案管理員可以在專案的工作事項類型設定中開啟。",
-      "checklist_skipped_title": "已新增檢查清單，部分指派對象已略過",
-      "checklist_skipped_message": "範本中指定的部分人員無法在此專案中被指派工作。"
+      "not_offered": "此專案未提供工作坊。專案管理員可以在專案的工作事項類型設定中開啟。"
     },
     "templates": {
       "name_required": "請為範本命名。",
-      "description": "工作坊建立時附帶的子任務。到期日從工作坊的第一個場次起算，因此無論日期如何變動，範本都保持正確。",
+      "description": "工作坊建立時附帶的子任務。到期日依工作坊的舉辦日期而定，因此無論日期如何變動，範本都保持正確。",
       "roles": {
         "aria": "工作坊角色",
         "title": "角色",

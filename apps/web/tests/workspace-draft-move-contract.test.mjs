@@ -120,7 +120,7 @@ test("saving a draft with property values typed says they are not kept", () => {
 });
 
 test("a refused move says why", () => {
-  assert.match(moveHandler(), /\(getPropertyValuesErrorMessage\(error\) \?\?/);
+  assert.match(moveHandler(), /getPropertyValuesErrorMessage\(error\) \?\?/);
 });
 
 test("a draft changed during the move gets its own message, not the generic failure", () => {

@@ -835,13 +835,11 @@
       "project_label": "在以下项目中创建新工作坊",
       "project_placeholder": "选择项目",
       "button": "创建工作坊",
-      "not_offered": "此项目未提供工作坊。项目管理员可以在项目的工作项类型设置中开启。",
-      "checklist_skipped_title": "已添加检查清单，部分负责人已跳过",
-      "checklist_skipped_message": "模板中指定的部分人员无法在此项目中被分配工作。"
+      "not_offered": "此项目未提供工作坊。项目管理员可以在项目的工作项类型设置中开启。"
     },
     "templates": {
       "name_required": "请为模板命名。",
-      "description": "工作坊创建时附带的子任务。截止日期从工作坊的第一个场次开始计算，因此无论日期如何变动，模板都始终正确。",
+      "description": "工作坊创建时附带的子任务。截止日期根据工作坊的举办日期确定，因此无论日期如何变动，模板都始终正确。",
       "roles": {
         "aria": "工作坊角色",
         "title": "角色",

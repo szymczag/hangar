@@ -5,6 +5,7 @@
  */
 
 import { API_BASE_URL } from "@plane/constants";
+import type { TChecklistReport } from "@/helpers/workshop-checklist";
 import { APIService } from "@/services/api.service";
 
 export type TScheduleInterval = { start: string; end: string };
@@ -206,12 +207,6 @@ export type TWorkshopChecklistTemplateInput = {
   is_default: boolean;
   items: Array<Omit<TWorkshopChecklistItem, "id">>;
 };
-export type TAppliedChecklist = {
-  created: Array<{ id: string; name: string; target_date: string | null }>;
-  /** People the template names who cannot hold work in this project. */
-  skipped_assignees: string[];
-};
-
 /** Why a trainer's row may not be trustworthy; `ok` is the only one that counts. */
 export type TTrainingSyncStatus =
   | "ok"
@@ -276,7 +271,13 @@ export type TPendingTrainingImport = {
   title: string | null;
 };
 export type TTrainingImportResult = {
-  created: Array<{ occurrence_id: string; issue_id: string; name: string; trainer_ids?: string[] }>;
+  created: Array<{
+    occurrence_id: string;
+    issue_id: string;
+    name: string;
+    trainer_ids?: string[];
+    checklist?: TChecklistReport | null;
+  }>;
   skipped: Array<{ occurrence_id: string; reason: string }>;
 };
 
@@ -531,12 +532,18 @@ export class CapacityService extends APIService {
     );
   }
 
-  async importTrainings(workspaceSlug: string, projectId: string, occurrenceIds: string[]) {
+  /** `checklist` names the checklist the Workshops start with; without it they get the default one. */
+  async importTrainings(
+    workspaceSlug: string,
+    projectId: string,
+    occurrenceIds: string[],
+    checklist: { checklist_template_id?: string | null } = {}
+  ) {
     const csrfToken = await this.csrfToken();
     return this.data<TTrainingImportResult>(
       this.post(
         `/api/workspaces/${workspaceSlug}/capacity/training-imports/`,
-        { project_id: projectId, occurrence_ids: occurrenceIds },
+        { project_id: projectId, occurrence_ids: occurrenceIds, ...checklist },
         { headers: { "X-CSRFTOKEN": csrfToken } }
       )
     );
@@ -750,17 +757,5 @@ export class CapacityService extends APIService {
     return this.delete(`/api/workspaces/${workspaceSlug}/capacity/checklist-templates/${templateId}/`, undefined, {
       headers: { "X-CSRFTOKEN": csrfToken },
     });
-  }
-
-  /** Create the checklist subtasks on a Workshop. Omitting the template uses the default one. */
-  async applyChecklist(workspaceSlug: string, projectId: string, issueId: string, templateId?: string) {
-    const csrfToken = await this.csrfToken();
-    return this.data<TAppliedChecklist>(
-      this.post(
-        `/api/workspaces/${workspaceSlug}/projects/${projectId}/work-items/${issueId}/apply-checklist/`,
-        templateId ? { template_id: templateId } : undefined,
-        { headers: { "X-CSRFTOKEN": csrfToken } }
-      )
-    );
   }
 }

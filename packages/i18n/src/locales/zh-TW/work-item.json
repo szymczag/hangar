@@ -448,6 +448,26 @@
       "due_dates_changed": "變更了檢查清單中 {count, plural, one {# 項任務} other {# 項任務}}的截止日期"
     }
   },
+  "workshop_checklist": {
+    "summary": "{count, plural, =1 {# 項任務，{when}} one {# 項任務，第一項在{when}} other {# 項任務，第一項在{when}}}",
+    "when_before": "{count, plural, one {工作坊前 # 天} other {工作坊前 # 天}}",
+    "when_on_the_day": "工作坊當天",
+    "when_after": "{count, plural, one {工作坊後 # 天} other {工作坊後 # 天}}",
+    "empty": "此檢查清單沒有任務。",
+    "show_tasks": "顯示任務",
+    "hide_tasks": "隱藏任務",
+    "role": "角色：{name}",
+    "due_today": "原定日期已過，今天到期",
+    "replaced_by_copy": "複製的子工作事項會取代檢查清單。",
+    "created": "{count, plural, one {已建立工作事項，並從檢查清單新增了 # 項任務。} other {已建立工作事項，並從檢查清單新增了 # 項任務。}}",
+    "added": "{count, plural, one {已從檢查清單新增 # 項任務。} other {已從檢查清單新增 # 項任務。}}",
+    "skipped": "以下人員無法在此專案中被指派工作，因此檢查清單已將其略過：{names}。",
+    "failed": "{count, plural, one {工作坊已建立，但無法新增其檢查清單。} other {已建立 # 個工作坊，但無法新增其檢查清單。}}",
+    "gone": "此檢查清單已不存在。請選擇其他檢查清單。",
+    "trainer_required": "工作坊至少需要一位有效的講師。請填寫講師欄位或「{assignees}」，並且只指派有效的講師。",
+    "assignee_required": "工作坊至少需要一位有效的講師。請填寫「{assignees}」，並且只指派有效的講師。",
+    "not_loaded": "檢查清單尚未載入。如果不選擇，將加入預設檢查清單。"
+  },
   "work_item_copy": {
     "sub_items": {
       "label": "同時複製子工作事項（{count}）",

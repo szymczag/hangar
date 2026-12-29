@@ -835,13 +835,11 @@
       "project_label": "Tạo workshop mới trong",
       "project_placeholder": "Chọn một dự án",
       "button": "Tạo workshop",
-      "not_offered": "Dự án này không cung cấp Workshop. Quản trị viên dự án có thể bật tính năng này trong phần cài đặt loại mục công việc của dự án.",
-      "checklist_skipped_title": "Đã thêm danh sách kiểm tra, một số người phụ trách đã bị bỏ qua",
-      "checklist_skipped_message": "Một số người được nêu trong mẫu không thể được giao việc trong dự án này."
+      "not_offered": "Dự án này không cung cấp Workshop. Quản trị viên dự án có thể bật tính năng này trong phần cài đặt loại mục công việc của dự án."
     },
     "templates": {
       "name_required": "Hãy đặt tên cho mẫu.",
-      "description": "Các công việc con mà một workshop có khi bắt đầu. Ngày đến hạn được tính từ buổi đầu tiên của workshop, nên mẫu luôn đúng dù ngày có thay đổi bao nhiêu lần.",
+      "description": "Các công việc con mà một workshop có khi bắt đầu. Ngày đến hạn phụ thuộc vào các ngày diễn ra workshop, nên mẫu luôn đúng dù ngày có thay đổi bao nhiêu lần.",
       "roles": {
         "aria": "Vai trò trong workshop",
         "title": "Vai trò",

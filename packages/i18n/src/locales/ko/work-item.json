@@ -448,6 +448,26 @@
       "due_dates_changed": "체크리스트 {count, plural, one {작업 #개} other {작업 #개}}의 마감일을 변경했습니다"
     }
   },
+  "workshop_checklist": {
+    "summary": "{count, plural, =1 {작업 #개, {when}} one {작업 #개, 첫 작업은 {when}} other {작업 #개, 첫 작업은 {when}}}",
+    "when_before": "{count, plural, one {워크숍 #일 전} other {워크숍 #일 전}}",
+    "when_on_the_day": "워크숍 당일",
+    "when_after": "{count, plural, one {워크숍 #일 후} other {워크숍 #일 후}}",
+    "empty": "이 체크리스트에는 작업이 없습니다.",
+    "show_tasks": "작업 표시",
+    "hide_tasks": "작업 숨기기",
+    "role": "역할: {name}",
+    "due_today": "예정일이 이미 지나 오늘이 기한",
+    "replaced_by_copy": "복사되는 하위 작업 항목이 체크리스트를 대신합니다.",
+    "created": "{count, plural, one {체크리스트의 작업 #개와 함께 작업 항목이 생성되었습니다.} other {체크리스트의 작업 #개와 함께 작업 항목이 생성되었습니다.}}",
+    "added": "{count, plural, one {체크리스트에서 작업 #개를 추가했습니다.} other {체크리스트에서 작업 #개를 추가했습니다.}}",
+    "skipped": "다음 사용자에게는 이 프로젝트의 작업을 배정할 수 없어 체크리스트에서 제외되었습니다: {names}.",
+    "failed": "{count, plural, one {워크숍이 생성되었지만 체크리스트를 추가하지 못했습니다.} other {워크숍 #개가 생성되었지만 체크리스트를 추가하지 못했습니다.}}",
+    "gone": "이 체크리스트는 더 이상 존재하지 않습니다. 다른 체크리스트를 선택해 주십시오.",
+    "trainer_required": "워크숍에는 활성 트레이너가 한 명 이상 필요합니다. 트레이너 필드 또는 \"{assignees}\" 필드를 입력하고 활성 트레이너만 배정해 주십시오.",
+    "assignee_required": "워크숍에는 활성 트레이너가 한 명 이상 필요합니다. \"{assignees}\" 필드를 입력하고 활성 트레이너만 배정해 주십시오.",
+    "not_loaded": "체크리스트를 불러오지 못했습니다. 선택하지 않으면 기본 체크리스트가 추가됩니다."
+  },
   "work_item_copy": {
     "sub_items": {
       "label": "하위 작업 항목도 복사 ({count})",

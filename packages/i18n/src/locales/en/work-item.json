@@ -448,6 +448,26 @@
       "due_dates_changed": "changed the {count, plural, one {due date of # checklist task} other {due dates of # checklist tasks}}"
     }
   },
+  "workshop_checklist": {
+    "summary": "{count, plural, =1 {# task, {when}} one {# task, the first {when}} other {# tasks, the first {when}}}",
+    "when_before": "{count, plural, one {# day before the workshop} other {# days before the workshop}}",
+    "when_on_the_day": "on the day of the workshop",
+    "when_after": "{count, plural, one {# day after the workshop} other {# days after the workshop}}",
+    "empty": "This checklist has no tasks.",
+    "show_tasks": "Show tasks",
+    "hide_tasks": "Hide tasks",
+    "role": "Role: {name}",
+    "due_today": "due today, as its day has already passed",
+    "replaced_by_copy": "The copied sub-work items take the place of a checklist.",
+    "created": "{count, plural, one {Work item created with # task from the checklist.} other {Work item created with # tasks from the checklist.}}",
+    "added": "{count, plural, one {# task was added from the checklist.} other {# tasks were added from the checklist.}}",
+    "skipped": "These people cannot be assigned work in this project, so the checklist left them out: {names}.",
+    "failed": "{count, plural, one {The Workshop was created, but its checklist could not be added.} other {# Workshops were created, but their checklists could not be added.}}",
+    "gone": "This checklist no longer exists. Please choose another one.",
+    "trainer_required": "A Workshop needs at least one active trainer. Fill in the field for trainers or “{assignees}”, and assign only active trainers.",
+    "assignee_required": "A Workshop needs at least one active trainer. Fill in “{assignees}”, and assign only active trainers.",
+    "not_loaded": "The checklists have not loaded. Without a choice, the default checklist is added."
+  },
   "work_item_copy": {
     "sub_items": {
       "label": "Copy sub-work items too ({count})",
