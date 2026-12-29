@@ -414,7 +414,7 @@ describe("Editing the cycle and the modules of a work item", () => {
     expect(mocks.update.mock.calls[0][2]).toMatchObject({ priority: "high" });
     expect(mocks.update.mock.calls[0][2]).not.toHaveProperty("cycle_id");
     expect(mocks.update.mock.calls[0][2]).not.toHaveProperty("module_ids");
-    expect(mocks.cycle).toHaveBeenCalledWith("acme", "project", "cycle", ["task"]);
+    expect(mocks.cycle).toHaveBeenCalledWith("acme", "project", "cycle", ["task"], false);
     expect(mocks.modules).toHaveBeenCalledTimes(step === "cycle" ? 0 : 1);
   });
 
