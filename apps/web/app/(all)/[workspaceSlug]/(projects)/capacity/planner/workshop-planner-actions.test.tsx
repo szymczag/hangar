@@ -11,6 +11,7 @@ import type { TWorkshopPlanDraft } from "@/services/capacity.service";
 import { WorkshopPlanner } from "./workshop-planner";
 
 const state = vi.hoisted(() => ({
+  reportCreated: (_issue: unknown): void => {},
   deleteDraft: vi.fn(),
   schedulePlan: vi.fn(),
   toast: vi.fn(),
@@ -49,15 +50,22 @@ vi.mock("react-router", () => ({
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
 }));
 vi.mock("./create-workshop", () => ({
-  CreateWorkshop: ({ time, onCreated }: { time?: { startsAt: string }; onCreated: (issue: unknown) => void }) => (
-    <button type="button" data-starts-at={time?.startsAt} onClick={() => onCreated(draft.issue)}>
-      Create workshop
-    </button>
-  ),
+  CreateWorkshop: ({ time, onCreated }: { time?: { startsAt: string }; onCreated: (issue: unknown) => void }) => {
+    state.reportCreated = onCreated;
+    return (
+      <button type="button" data-starts-at={time?.startsAt} onClick={() => onCreated(draft.issue)}>
+        Create workshop
+      </button>
+    );
+  },
 }));
 vi.mock("./workshop-picker", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./workshop-picker")>()),
-  WorkshopPicker: () => null,
+  WorkshopPicker: ({ value, onChange }: { value: { name: string } | null; onChange: (issue: unknown) => void }) => (
+    <button type="button" onClick={() => onChange({ ...draft.issue, id: "chosen", name: "Chosen" })}>
+      Picked: {value?.name}
+    </button>
+  ),
 }));
 vi.mock("./plan-toolbar", () => ({
   PlanToolbar: (props: Record<string, unknown> & { drafts: TWorkshopPlanDraft[] }) => {
@@ -206,6 +214,16 @@ describe("workshop planner actions", () => {
     expect(create.dataset.startsAt).toBe(draft.hold?.workshop_starts_at);
     fireEvent.click(create);
     expect(screen.queryByText("Create workshop")).toBeNull();
+  });
+
+  it("keeps the work item chosen before a created one is reported", () => {
+    state.pages = [{ results: [{ ...draft, issue: null, issue_id: null }], count: 1, next_offset: null }];
+    planner();
+    fireEvent.click(screen.getByText("select"));
+    fireEvent.click(screen.getByRole("button", { name: "Schedule workshop" }));
+    fireEvent.click(screen.getAllByText(/^Picked:/)[0]);
+    act(() => state.reportCreated(draft.issue));
+    expect(screen.getAllByText(/^Picked:/)[0].textContent).toBe("Picked: Chosen");
   });
 
   it("passes the saved plans' paging and load failure to the toolbar", () => {
