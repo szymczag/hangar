@@ -20,6 +20,7 @@ import { ConfirmDialog } from "@plane/blocks/dialog";
 import { Loader } from "@plane/blocks/skeleton";
 import { setToast } from "@plane/blocks/toast";
 import { useTranslation } from "@plane/i18n";
+import { cn } from "@plane/utils";
 import { PageHead } from "@/components/core/page-title";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
@@ -45,13 +46,42 @@ const ASSIGNEE_MODES: TChecklistAssigneeMode[] = ["unassigned", "workshop_traine
  * position is not an identity either -- reordering or deleting a row would hand
  * its key to a different row and React would reuse the wrong input's state.
  */
-type TDraftItem = Omit<TWorkshopChecklistItem, "id"> & { uid: string };
+type TDraftItem = Omit<TWorkshopChecklistItem, "id" | "offset_days"> & {
+  uid: string;
+  direction: TOffsetDirection;
+  /** The number as it is typed, so that the field can be empty in between. */
+  days: string;
+  /**
+   * Whether a wrong number is pointed out. Saving does that, not leaving the field: the message moves
+   * the rows below, and a click that ended the typing would miss its button.
+   */
+  areDaysChecked: boolean;
+};
+
+/** The stored offset is a signed number; people choose the side and type the number. */
+type TOffsetDirection = "before" | "same_day" | "after";
+
+const OFFSET_DIRECTIONS: TOffsetDirection[] = ["before", "same_day", "after"];
+const MAX_OFFSET_DAYS = 365;
 
 let nextUid = 0;
-const withUid = (item: Omit<TWorkshopChecklistItem, "id">): TDraftItem => ({
+const toDraft = ({ offset_days, ...item }: Omit<TWorkshopChecklistItem, "id">): TDraftItem => ({
   ...item,
   uid: `item-${(nextUid += 1)}`,
+  direction: offset_days < 0 ? "before" : offset_days > 0 ? "after" : "same_day",
+  days: offset_days === 0 ? "" : String(Math.abs(offset_days)),
+  areDaysChecked: false,
 });
+
+const areDaysValid = ({ direction, days }: TDraftItem) =>
+  direction === "same_day" || (/^\d+$/.test(days) && Number(days) >= 1 && Number(days) <= MAX_OFFSET_DAYS);
+
+const toOffsetDays = ({ direction, days }: TDraftItem) => {
+  if (direction === "same_day") return 0;
+  return direction === "before" ? -Number(days) : Number(days);
+};
+
+const daysInputId = (item: TDraftItem) => `${item.uid}-days`;
 
 const BLANK_ITEM: Omit<TWorkshopChecklistItem, "id"> = {
   position: 0,
@@ -60,7 +90,7 @@ const BLANK_ITEM: Omit<TWorkshopChecklistItem, "id"> = {
   assignee_id: null,
   assignee_mode: "unassigned",
   role_id: null,
-  offset_days: 0,
+  offset_days: -7,
 };
 
 function errorMessage(error: unknown, fallback: string) {
@@ -72,11 +102,21 @@ function errorMessage(error: unknown, fallback: string) {
   return fallback;
 }
 
-function offsetHint(days: number, t: (key: string, params?: Record<string, unknown>) => string) {
-  if (days === 0) return t("workshop_planner.templates.offset_same_day");
-  return days < 0
-    ? t("workshop_planner.templates.offset_before", { count: Math.abs(days) })
-    : t("workshop_planner.templates.offset_after", { count: days });
+type TRowFieldProps = { id: string; label: string; className?: string; children: React.ReactNode };
+
+/**
+ * A field of a checklist row. Every row repeats the same visible labels, so each control carries an
+ * `aria-label` with the row's number; a field's own `label` would take precedence over it.
+ */
+function RowField({ id, label, className, children }: TRowFieldProps) {
+  return (
+    <div className={cn("flex flex-col gap-1.5", className)}>
+      <label htmlFor={id} className="self-start text-body-xs-medium text-primary">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
 }
 
 /** What the confirmation dialog is about to delete, if anything. */
@@ -142,7 +182,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
     if (!selected) return;
     setName(selected.name);
     setIsDefault(selected.is_default);
-    setItems(selected.items.map(({ id: _id, ...rest }) => withUid(rest)));
+    setItems(selected.items.map(({ id: _id, ...rest }) => toDraft(rest)));
   }, [selected]);
 
   const closeEditor = () => {
@@ -156,22 +196,36 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
     setSelectedId(null);
     setName("");
     setIsDefault(templates.length === 0);
-    setItems([withUid(BLANK_ITEM)]);
+    setItems([toDraft(BLANK_ITEM)]);
   };
 
-  const patchItem = (index: number, patch: Partial<TWorkshopChecklistItem>) =>
+  const patchItem = (index: number, patch: Partial<TDraftItem>) =>
     setItems((current) => current.map((item, position) => (position === index ? { ...item, ...patch } : item)));
 
   const nameMissing = !name.trim();
 
   const save = async () => {
     if (!slug || nameMissing) return;
+    const invalidItem = items.find((item) => !areDaysValid(item));
+    if (invalidItem) {
+      setItems((current) => current.map((item) => ({ ...item, areDaysChecked: true })));
+      document.getElementById(daysInputId(invalidItem))?.focus();
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
         name: name.trim(),
         is_default: isDefault,
-        items: items.map(({ uid: _uid, ...item }, position) => ({ ...item, position })),
+        items: items.map((item, position) => ({
+          position,
+          title: item.title,
+          description: item.description,
+          assignee_id: item.assignee_id,
+          assignee_mode: item.assignee_mode,
+          role_id: item.role_id,
+          offset_days: toOffsetDays(item),
+        })),
       };
       const saved = selectedId
         ? await service.updateChecklistTemplate(slug, selectedId, payload)
@@ -278,6 +332,20 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
     value: mode,
     label: t(`workshop_planner.templates.assignee_mode.${mode}`),
   }));
+  // The words follow the number: "1 day before", "7 days before". Without a number they take the usual plural.
+  const directionOptions = (item: TDraftItem) =>
+    OFFSET_DIRECTIONS.map((direction) => ({
+      value: direction,
+      label: t(`workshop_planner.templates.offset_${direction}`, {
+        count: areDaysValid(item) && Number(item.days) ? Number(item.days) : 10,
+      }),
+    }));
+  /** The visible label and the row it belongs to: the same labels repeat in every row. */
+  const rowLabel = (label: string, index: number) =>
+    t("workshop_planner.templates.subtask_field", {
+      label: t(`workshop_planner.templates.${label}`),
+      index: index + 1,
+    });
   const memberOptions = memberIds.map((userId) => ({ value: userId, label: memberName(userId) }));
   const roleOptions = roles.map((role) => ({ value: role.id, label: role.name }));
 
@@ -430,77 +498,117 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
 
               <ol className="flex flex-col gap-3">
                 {items.map((item, index) => (
-                  <li key={item.uid} className="flex flex-wrap items-end gap-3 border-t border-subtle pt-3">
-                    <div className="min-w-60 flex-1">
+                  <li
+                    key={item.uid}
+                    className="flex flex-wrap items-end gap-3 border-t border-subtle pt-3 sm:items-start"
+                  >
+                    <RowField
+                      id={`${item.uid}-title`}
+                      label={t("workshop_planner.templates.subtask")}
+                      className="min-w-60 flex-1"
+                    >
                       <InputField
+                        id={`${item.uid}-title`}
                         size="lg"
                         orientation="vertical"
-                        label={t("workshop_planner.templates.subtask")}
+                        aria-label={t("workshop_planner.templates.subtask_number", { index: index + 1 })}
                         value={item.title}
                         maxLength={255}
                         onChange={(event) => patchItem(index, { title: event.target.value })}
                       />
-                    </div>
+                    </RowField>
 
-                    <SelectField<TChecklistAssigneeMode>
-                      label={t("workshop_planner.templates.assigned_to")}
-                      size="lg"
-                      width="fit"
-                      options={assigneeModeOptions}
-                      value={item.assignee_mode}
-                      onValueChange={(mode) => {
-                        if (mode === null) return;
-                        patchItem(index, {
-                          assignee_mode: mode,
-                          assignee_id: mode === "fixed" ? (item.assignee_id ?? memberIds[0] ?? null) : null,
-                          role_id: mode === "role" ? (item.role_id ?? roles[0]?.id ?? null) : null,
-                        });
-                      }}
-                    />
-
-                    {item.assignee_mode === "fixed" && (
-                      <SelectField<string>
-                        label={t("workshop_planner.templates.person")}
+                    <RowField id={`${item.uid}-mode`} label={t("workshop_planner.templates.assigned_to")}>
+                      <SelectField<TChecklistAssigneeMode>
+                        id={`${item.uid}-mode`}
+                        aria-label={rowLabel("assigned_to", index)}
                         size="lg"
                         width="fit"
-                        placeholder={t("workshop_planner.templates.choose_person")}
-                        options={memberOptions}
-                        value={item.assignee_id}
-                        onValueChange={(userId) => patchItem(index, { assignee_id: userId || null })}
+                        options={assigneeModeOptions}
+                        value={item.assignee_mode}
+                        onValueChange={(mode) => {
+                          if (mode === null) return;
+                          patchItem(index, {
+                            assignee_mode: mode,
+                            assignee_id: mode === "fixed" ? (item.assignee_id ?? memberIds[0] ?? null) : null,
+                            role_id: mode === "role" ? (item.role_id ?? roles[0]?.id ?? null) : null,
+                          });
+                        }}
                       />
+                    </RowField>
+
+                    {item.assignee_mode === "fixed" && (
+                      <RowField id={`${item.uid}-person`} label={t("workshop_planner.templates.person")}>
+                        <SelectField<string>
+                          id={`${item.uid}-person`}
+                          aria-label={rowLabel("person", index)}
+                          size="lg"
+                          width="fit"
+                          placeholder={t("workshop_planner.templates.choose_person")}
+                          options={memberOptions}
+                          value={item.assignee_id}
+                          onValueChange={(userId) => patchItem(index, { assignee_id: userId || null })}
+                        />
+                      </RowField>
                     )}
 
                     {item.assignee_mode === "role" && (
-                      <SelectField<string>
-                        label={t("workshop_planner.templates.role")}
-                        size="lg"
-                        width="fit"
-                        placeholder={t("workshop_planner.templates.choose_role")}
-                        options={roleOptions}
-                        value={item.role_id}
-                        onValueChange={(roleId) => patchItem(index, { role_id: roleId || null })}
-                      />
+                      <RowField id={`${item.uid}-role`} label={t("workshop_planner.templates.role")}>
+                        <SelectField<string>
+                          id={`${item.uid}-role`}
+                          aria-label={rowLabel("role", index)}
+                          size="lg"
+                          width="fit"
+                          placeholder={t("workshop_planner.templates.choose_role")}
+                          options={roleOptions}
+                          value={item.role_id}
+                          onValueChange={(roleId) => patchItem(index, { role_id: roleId || null })}
+                        />
+                      </RowField>
                     )}
 
-                    <div className="flex items-end gap-2">
-                      <div className="w-40">
-                        <InputField
+                    <div className="flex items-start gap-2">
+                      {item.direction !== "same_day" && (
+                        <RowField
+                          id={daysInputId(item)}
+                          label={t("workshop_planner.templates.offset_days")}
+                          className="w-28"
+                        >
+                          <InputField
+                            id={daysInputId(item)}
+                            size="lg"
+                            orientation="vertical"
+                            type="number"
+                            inputMode="numeric"
+                            aria-label={rowLabel("offset_days", index)}
+                            value={item.days}
+                            min={1}
+                            max={MAX_OFFSET_DAYS}
+                            error={
+                              item.areDaysChecked && !areDaysValid(item)
+                                ? t("workshop_planner.templates.offset_days_invalid")
+                                : undefined
+                            }
+                            onChange={(event) => patchItem(index, { days: event.target.value, areDaysChecked: false })}
+                          />
+                        </RowField>
+                      )}
+                      <RowField id={`${item.uid}-direction`} label={t("workshop_planner.templates.offset_direction")}>
+                        <SelectField<TOffsetDirection>
+                          id={`${item.uid}-direction`}
+                          aria-label={rowLabel("offset_direction", index)}
                           size="lg"
-                          orientation="vertical"
-                          type="number"
-                          label={t("workshop_planner.templates.offset")}
-                          value={item.offset_days}
-                          min={-365}
-                          max={365}
-                          onChange={(event) => patchItem(index, { offset_days: Number(event.target.value) })}
+                          width="fit"
+                          options={directionOptions(item)}
+                          value={item.direction}
+                          onValueChange={(direction) => {
+                            if (direction !== null) patchItem(index, { direction, areDaysChecked: false });
+                          }}
                         />
-                      </div>
-                      <span className="pb-2 text-body-xs-regular whitespace-nowrap text-secondary">
-                        {offsetHint(item.offset_days, t)}
-                      </span>
+                      </RowField>
                     </div>
 
-                    <div className="pb-1">
+                    <div className="pb-1 sm:pt-7 sm:pb-0">
                       <IconButton
                         variant="ghost"
                         size="sm"
@@ -521,7 +629,7 @@ const WorkshopTemplatesSettingsPage = observer(function WorkshopTemplatesSetting
                   icon={<Icon icon={AddOutline} />}
                   label={t("workshop_planner.templates.add_subtask")}
                   onClick={() =>
-                    setItems((current) => [...current, withUid({ ...BLANK_ITEM, position: current.length })])
+                    setItems((current) => [...current, toDraft({ ...BLANK_ITEM, position: current.length })])
                   }
                 />
                 <Button

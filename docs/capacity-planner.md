@@ -156,7 +156,11 @@ A workspace administrator defines checklist templates in **Settings → Workshop
 Each template is a named, ordered list of subtasks; a workspace may keep up to twenty
 templates of up to thirty items each. One template may be marked as the default.
 
-Each item carries a title, an optional description, an assignment rule and a day offset.
+Each item carries a title, an optional description, an assignment rule and a due date
+relative to the workshop: a number of days from 1 to 365 with a choice of **days before**
+or **days after**, or **on the day**, which takes no number. A new item starts as 7 days
+before. An empty or out-of-range number is pointed out when the template is saved, and
+nothing is saved until it is corrected.
 The assignment rule is one of: nobody, a specific person, the workshop's own trainer, or
 whoever holds a **workshop role**. The trainer rule resolves when the template is applied,
 against the Workshop's active trainer assignees, so one template serves every trainer. A
@@ -209,9 +213,10 @@ the Workshop is still created and the failure is logged. It is never applied to 
 intake triage, nor on behalf of anyone below a project member; an accepted intake Workshop
 gets it on acceptance.
 
-**Due dates follow the workshop until somebody sets one.** The day offset is counted from the
+**Due dates follow the workshop until somebody sets one.** The days are counted from the
 workshop's earliest session — the earliest by time, whatever order the sessions are listed
-in — negative for before it. Days are counted in the project's time zone, so that offsets
+in. The API stores them as one signed number, `offset_days`: negative for before the
+workshop, zero for the day itself. Days are counted in the project's time zone, so that offsets
 spanning a daylight-saving change land on the day people expect; a project without a usable
 zone falls back to the zone of the workshop's active trainer with the lowest profile id
 (their Google calendar's zone when connected, else their profile's), then UTC. A Workshop
