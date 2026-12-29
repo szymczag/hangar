@@ -442,6 +442,10 @@
       "scheduled": "agendou o workshop: {sessions}",
       "rescheduled": "reagendou o workshop de {from} para {to}",
       "unscheduled": "removeu o agendamento do workshop ({sessions})"
+    },
+    "notification": {
+      "tasks_assigned": "atribuiu a você {count, plural, one {# tarefa} many {# tarefas} other {# tarefas}} da lista de verificação do workshop",
+      "due_dates_changed": "alterou {count, plural, one {a data de vencimento de # tarefa} many {as datas de vencimento de # tarefas} other {as datas de vencimento de # tarefas}} da lista de verificação"
     }
   },
   "work_item_copy": {

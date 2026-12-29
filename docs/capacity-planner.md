@@ -176,7 +176,23 @@ question, not a reason to refuse the whole checklist. Deleting a role releases e
 checklist item that named it back to unassigned; the items themselves are never deleted.
 
 Applying a template creates the subtasks under the Workshop work item, each as an ordinary
-child work item with its own history entry. Application is idempotent: an item is skipped
+child work item with its own history entry, webhook event and first description version.
+The subtasks are created last item first, because lists show the newest work item on top:
+lists read in the order of the template, by creation date and in manual order alike, and
+the first item has the highest number. The sub-work items of a Workshop can also be ordered
+by due date, with tasks that have none at the end.
+
+**The people get told, once.** The history of each subtask names its assignees, and they
+follow it from then on. A person who gets several subtasks from one checklist receives one
+notification with their number, on the Workshop, and one entry in one email that lists the
+tasks. The person applying the checklist is not notified. This holds for every route that
+applies a checklist. The inbox filter "Assigned to me" includes it.
+
+The subtasks appear in their assignee's **Your work** and in the workspace view
+**Assigned**, which show sub-work items unless the person has saved a different display
+setting in that browser. The same goes for **Created** and **Subscribed**.
+
+Application is idempotent: an item is skipped
 when the Workshop already has a subtask of that name or a subtask created from that item,
 even one renamed since, so applying the same template twice adds nothing and applying it
 again after the template gained an item adds only that item. Two applications to the same
@@ -206,7 +222,10 @@ a person changes it — in the work item, through the public API, or by dragging
 timeline; clearing the date counts as a change. Rescheduling moves only `system` dates; a
 `manual` date is never overwritten. Removing the schedule leaves the dates where they are.
 Every date the checklist moves is recorded in that subtask's history as a due date change by
-the person who moved the workshop. Editing or deleting a template leaves the subtasks it has
+the person who moved the workshop. Everyone who holds or follows a subtask whose date
+changed gets one notification for the whole move, with the number of their tasks; the email
+lists them with their new dates. Finished subtasks and the person who moved the workshop
+are left out. Editing or deleting a template leaves the subtasks it has
 already created untouched.
 
 Migration `ext.0040` adds `due_date_source`. A subtask created before it cannot say who set

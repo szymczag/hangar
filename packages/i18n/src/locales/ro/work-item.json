@@ -442,6 +442,10 @@
       "scheduled": "a programat workshopul: {sessions}",
       "rescheduled": "a reprogramat workshopul de la {from} la {to}",
       "unscheduled": "a eliminat programarea workshopului ({sessions})"
+    },
+    "notification": {
+      "tasks_assigned": "v-a atribuit {count, plural, one {# sarcină} few {# sarcini} other {# de sarcini}} din lista de verificare a workshopului",
+      "due_dates_changed": "a modificat {count, plural, one {data limită pentru # sarcină} few {datele limită pentru # sarcini} other {datele limită pentru # de sarcini}} din lista de verificare"
     }
   },
   "work_item_copy": {

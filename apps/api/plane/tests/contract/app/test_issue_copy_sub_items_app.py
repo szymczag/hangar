@@ -215,7 +215,8 @@ class TestFields:
         assert [child.name for child in children] == ["Step 4", "Step 0", "Step 1", "Step 2", "Step 3"]
         numbers = [child.sequence_id for child in children]
         assert numbers == list(range(numbers[0], numbers[0] + 5))
-        assert [child.sort_order for child in children] == sorted(child.sort_order for child in children)
+        by_hand = sorted(children, key=lambda child: child.sort_order)
+        assert [child.name for child in by_hand] == ["Step 0", "Step 1", "Step 2", "Step 3", "Step 4"]
 
     def test_only_direct_sub_items_of_the_list_are_copied(self, copy, workspace, project, create_user):
         parent, (listed, *others) = _model(project, 5)

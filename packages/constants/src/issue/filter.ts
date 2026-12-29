@@ -307,7 +307,7 @@ export const ISSUE_DISPLAY_FILTERS_BY_PAGE: TIssueFiltersToDisplayByPageType = {
       list: {
         display_properties: SUB_ISSUES_DISPLAY_PROPERTIES_KEYS,
         display_filters: {
-          order_by: ["-created_at", "-updated_at", "start_date", "-priority"],
+          order_by: ["-created_at", "-updated_at", "start_date", "target_date", "-priority"],
           group_by: ["state", "priority", "assignees", null],
         },
         extra_options: {

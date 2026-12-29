@@ -442,6 +442,10 @@
       "scheduled": "планирование воркшопа: {sessions}",
       "rescheduled": "перенос воркшопа с {from} на {to}",
       "unscheduled": "удаление расписания воркшопа ({sessions})"
+    },
+    "notification": {
+      "tasks_assigned": "назначение {count, plural, one {# задачи} few {# задач} many {# задач} other {# задачи}} из чек-листа воркшопа",
+      "due_dates_changed": "изменение {count, plural, one {срока выполнения # задачи} few {сроков выполнения # задач} many {сроков выполнения # задач} other {сроков выполнения # задачи}} из чек-листа"
     }
   },
   "work_item_copy": {

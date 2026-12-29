@@ -162,6 +162,8 @@ export class WorkspaceIssuesFilter extends IssueFilterHelperStore implements IWo
     displayFilters = this.computedDisplayFilters(_filters?.display_filters, {
       layout: EIssueLayoutTypes.SPREADSHEET,
       order_by: "-created_at",
+      // Fork (see FORK.md): what a person holds, created or follows includes sub-work items, until they choose otherwise.
+      sub_issue: ["assigned", "created", "subscribed"].includes(viewId),
     });
     displayProperties = this.computedDisplayProperties(_filters?.display_properties);
     kanbanFilters = {

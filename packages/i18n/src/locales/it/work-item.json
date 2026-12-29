@@ -442,6 +442,10 @@
       "scheduled": "ha programmato il workshop: {sessions}",
       "rescheduled": "ha riprogrammato il workshop da {from} a {to}",
       "unscheduled": "ha rimosso la programmazione del workshop ({sessions})"
+    },
+    "notification": {
+      "tasks_assigned": "Le ha assegnato {count, plural, one {# attività} many {# attività} other {# attività}} della lista di controllo del workshop",
+      "due_dates_changed": "ha modificato {count, plural, one {la scadenza di # attività} many {le scadenze di # attività} other {le scadenze di # attività}} della lista di controllo"
     }
   },
   "work_item_copy": {

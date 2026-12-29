@@ -442,6 +442,10 @@
       "scheduled": "scheduled the workshop: {sessions}",
       "rescheduled": "rescheduled the workshop from {from} to {to}",
       "unscheduled": "removed the workshop schedule ({sessions})"
+    },
+    "notification": {
+      "tasks_assigned": "assigned you {count, plural, one {# task} other {# tasks}} from the workshop checklist",
+      "due_dates_changed": "changed the {count, plural, one {due date of # checklist task} other {due dates of # checklist tasks}}"
     }
   },
   "work_item_copy": {

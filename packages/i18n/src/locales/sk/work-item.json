@@ -442,6 +442,10 @@
       "scheduled": "naplánovanie workshopu: {sessions}",
       "rescheduled": "preplánovanie workshopu z {from} na {to}",
       "unscheduled": "odstránenie plánu workshopu ({sessions})"
+    },
+    "notification": {
+      "tasks_assigned": "priradenie {count, plural, one {# úlohy} few {# úloh} many {# úlohy} other {# úloh}} z kontrolného zoznamu workshopu",
+      "due_dates_changed": "zmena {count, plural, one {termínu # úlohy} few {termínov # úloh} many {termínov # úlohy} other {termínov # úloh}} z kontrolného zoznamu"
     }
   },
   "work_item_copy": {

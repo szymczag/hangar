@@ -193,7 +193,7 @@ def test_applying_a_template_creates_the_subtasks_and_assigns_the_workshop_s_tra
     )
 
     assert response.status_code == status.HTTP_201_CREATED
-    children = Issue.objects.filter(parent=issue).order_by("created_at")
+    children = Issue.objects.filter(parent=issue).order_by("-created_at")
     assert [child.name for child in children] == [
         "Prepare materials",
         "Publish stream link",

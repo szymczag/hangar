@@ -25,6 +25,7 @@ from plane.db.models import (
 from plane.utils.paginator import BasePaginator
 from plane.utils.order_queryset import NOTIFICATION_ORDER_BY_ALLOWLIST, sanitize_order_by
 from plane.app.permissions import allow_permission, ROLE
+from plane.ext.services.checklist_notices import CHECKLIST_FIELDS
 from plane.ext.services.worklog_access import readable_notifications
 
 # Module imports
@@ -138,6 +139,8 @@ class NotificationViewSet(BaseViewSet, BasePaginator):
                 "issue_id", flat=True
             )
             q_filters |= Q(entity_identifier__in=issue_ids)
+            # Fork (see FORK.md): these stand for assigned checklist tasks but point at their Workshop.
+            q_filters |= Q(data__issue_activity__field__in=CHECKLIST_FIELDS)
 
         # Created issues
         if "created" in type:
