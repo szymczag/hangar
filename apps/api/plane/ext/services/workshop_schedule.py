@@ -24,7 +24,7 @@ from django.utils.dateparse import parse_datetime
 from plane.db.models import Issue, IssueType
 from plane.ext.capacity.calendar_sync import enqueue, mark_sessions_absent, reconcile_session
 from plane.ext.models import TrainerProfile, WorkshopSchedule, WorkshopSession
-from plane.ext.services.workshop_checklist import backfill_target_dates, workshop_timezone
+from plane.ext.services.workshop_checklist import backfill_target_dates, workshop_days, workshop_timezone
 from plane.ext.services.workshop_properties import delivering_trainer_ids
 from plane.utils.host import base_host
 
@@ -216,7 +216,9 @@ def _parse_sessions(data, *, default_trainer_ids, active_trainers):
 
 
 def replace_workshop_schedule(*, issue, data, actor, request=None):
-    """Make the Workshop's sessions exactly those in `data`, and return its schedule.
+    """Make the Workshop's sessions exactly those in `data`.
+
+    Returns its schedule, and what `backfill_target_dates` did to the checklist.
 
     `data` is the request body: `{"sessions": [...]}`, or a single session
     object. A session with an `id` updates that stored session; one without is
@@ -277,6 +279,7 @@ def replace_workshop_schedule(*, issue, data, actor, request=None):
     if len(retained) != len(set(retained)) or any(session_id not in existing for session_id in retained):
         raise WorkshopScheduleError("Session IDs must be unique and belong to this Workshop.", code="unknown_session")
     before = describe_sessions(issue, current_sessions(issue))
+    days_before = workshop_days(issue)
 
     first = parsed_sessions[0]
     schedule, _ = WorkshopSchedule.objects.update_or_create(
@@ -310,7 +313,7 @@ def replace_workshop_schedule(*, issue, data, actor, request=None):
             session = WorkshopSession.objects.create(schedule=schedule, position=position, **values)
         session.trainers.set(trainer_ids)
         touched.extend(reconcile_session(session, actor=actor))
-    backfill_target_dates(issue, actor=actor, request=request)
+    checklist_dates = backfill_target_dates(issue, before=days_before, actor=actor, request=request)
     touched.extend(mark_sessions_absent(departing, actor=actor))
     enqueue(touched)
     _record_activity(
@@ -320,17 +323,19 @@ def replace_workshop_schedule(*, issue, data, actor, request=None):
         actor=actor,
         request=request,
     )
-    return schedule
+    return schedule, checklist_dates
 
 
 def remove_workshop_schedule(*, issue, actor, request=None):
     """Remove the Workshop's sessions and withdraw their invitations.
 
     Hard deletion: a schedule can be recreated later, and a soft-deleted row
-    would keep the one-to-one uniqueness taken. Checklist dates stay as they
-    are -- with no date to count from there is nothing to move them to.
+    would keep the one-to-one uniqueness taken. The due dates the schedule gave
+    to unfinished checklist tasks go with it; the next schedule sets them again.
     Returns False when there was no schedule.
     """
+    Issue.objects.select_for_update().get(pk=issue.pk)
+    days_before = workshop_days(issue)
     before = describe_sessions(issue, current_sessions(issue))
     # Name the sessions while they still exist, because the invitations they
     # sent outlive them and have to be withdrawn.
@@ -338,5 +343,7 @@ def remove_workshop_schedule(*, issue, actor, request=None):
     touched = mark_sessions_absent(departing, actor=actor)
     deleted, _ = WorkshopSchedule.objects.filter(issue=issue).delete(soft=False)
     enqueue(touched)
+    if deleted:
+        backfill_target_dates(issue, before=days_before, actor=actor, request=request)
     _record_activity(issue, old_value=before, new_value="", actor=actor, request=request)
     return bool(deleted)

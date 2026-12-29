@@ -14,12 +14,14 @@ import { ConfirmDialog } from "@plane/blocks/dialog";
 import { setToast } from "@plane/blocks/toast";
 import { useTranslation } from "@plane/i18n";
 import { useViewerTimezone } from "@/app/(all)/[workspaceSlug]/(projects)/capacity/shared/viewer-timezone";
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
 import { useIssueTypes } from "@/plane-web/hooks/use-issue-types";
 import { CapacityService, type TWorkshopSchedule } from "@/services/capacity.service";
 import { WorkshopSessionRow } from "./content";
 import {
   describeCalendarRetryError,
+  describeChecklistDates,
   describeScheduleSaveError,
   isSchedulable,
   newSession,
@@ -43,6 +45,8 @@ type Props = {
   issueId: string;
   issueTypeId: string | null;
   assigneeIds: string[];
+  /** Whether a scheduled session could still give one of the sub-work items its due date. */
+  hasUndatedSubItems?: boolean;
   disabled?: boolean;
 };
 
@@ -71,11 +75,15 @@ export function WorkshopSessionsCollapsible({
   issueId,
   issueTypeId,
   assigneeIds,
+  hasUndatedSubItems = false,
   disabled = false,
 }: Props) {
   const { t } = useTranslation();
   const { getTypeById } = useIssueTypes(workspaceSlug, projectId);
   const { getUserDetails } = useMember();
+  const {
+    subIssues: { fetchSubIssues },
+  } = useIssueDetail();
   const isWorkshop = getTypeById(issueTypeId)?.system_key === "workshop";
 
   /**
@@ -177,11 +185,15 @@ export function WorkshopSessionsCollapsible({
     }
   };
 
+  // The server dated the checklist's tasks with the schedule. The schedule is
+  // saved either way, so a list that fails to load says nothing here.
+  const refreshTaskDates = () => fetchSubIssues(workspaceSlug, projectId, issueId).catch(() => undefined);
+
   const save = async () => {
     if (!isSchedulable(sessions)) return;
     setSaving(true);
     try {
-      await capacityService.saveWorkshopSchedule(
+      const saved = await capacityService.saveWorkshopSchedule(
         workspaceSlug,
         projectId,
         issueId,
@@ -190,11 +202,13 @@ export function WorkshopSessionsCollapsible({
       // Saved, so the buffer is clean again and takes the server's copy (with
       // its new session ids) on the refresh below.
       setBaseline(sessions);
-      await mutate();
+      await Promise.all([mutate(), refreshTaskDates()]);
       setToast({
         type: "success",
         title: t("workshop_planner.sessions.saved.title"),
-        message: t("workshop_planner.sessions.saved.message", { count: sessions.length }),
+        message:
+          describeChecklistDates(saved?.checklist_dates, t) ||
+          t("workshop_planner.sessions.saved.message", { count: sessions.length }),
       });
     } catch (cause: unknown) {
       setToast({
@@ -214,7 +228,7 @@ export function WorkshopSessionsCollapsible({
       setSessions([]);
       setBaseline([]);
       setConfirmRemove(false);
-      await mutate(null, { revalidate: false });
+      await Promise.all([mutate(null, { revalidate: false }), refreshTaskDates()]);
       setToast({
         type: "success",
         title: t("workshop_planner.sessions.removed.title"),
@@ -281,6 +295,10 @@ export function WorkshopSessionsCollapsible({
             <p className="text-body-xs-regular text-tertiary">
               {disabled ? t("workshop_planner.sessions.empty_read_only") : t("workshop_planner.sessions.empty")}
             </p>
+          ) : null}
+
+          {hasUndatedSubItems && !data && !isLoading && !error ? (
+            <p className="text-body-xs-regular text-tertiary">{t("workshop_planner.checklist_dates.later")}</p>
           ) : null}
 
           {disabled ? (

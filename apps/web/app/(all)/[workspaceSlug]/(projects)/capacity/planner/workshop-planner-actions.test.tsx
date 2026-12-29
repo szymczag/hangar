@@ -12,6 +12,8 @@ import { WorkshopPlanner } from "./workshop-planner";
 
 const state = vi.hoisted(() => ({
   deleteDraft: vi.fn(),
+  schedulePlan: vi.fn(),
+  toast: vi.fn(),
   setSize: vi.fn(),
   mutateDrafts: vi.fn(),
   pages: [] as unknown[],
@@ -33,10 +35,11 @@ vi.mock("swr/infinite", () => ({
 vi.mock("@/services/capacity.service", () => ({
   CapacityService: class {
     deleteWorkshopPlanDraft = state.deleteDraft;
+    scheduleWorkshopPlan = state.schedulePlan;
   },
 }));
 vi.mock("../shared/viewer-timezone", () => ({ useViewerTimezone: () => "UTC" }));
-vi.mock("@plane/blocks/toast", () => ({ setToast: vi.fn() }));
+vi.mock("@plane/blocks/toast", () => ({ setToast: state.toast }));
 // English strings, so the assertions read as the page does.
 vi.mock("@plane/i18n", async () => {
   const { englishT } = await import("../shared/english.testing");
@@ -142,6 +145,7 @@ beforeEach(() => {
   state.pages = [{ results: [draft], count: 1, next_offset: null }];
   state.error = undefined;
   state.deleteDraft.mockReset().mockResolvedValue(undefined);
+  state.toast.mockReset();
   state.setSize.mockReset();
   state.mutateDrafts.mockReset().mockResolvedValue(undefined);
 });
@@ -164,6 +168,26 @@ describe("workshop planner actions", () => {
     });
     expect(state.deleteDraft).toHaveBeenCalledWith("acme", "d1");
     expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("says what scheduling did to the due dates of the checklist", async () => {
+    state.schedulePlan.mockResolvedValue({
+      revision: 3,
+      issue: draft.issue,
+      session: { id: "s1", starts_at: future(48), ends_at: future(52), trainer_ids: ["t1"] },
+      checklist_dates: { changed: 12, due_today: 5 },
+    });
+    planner();
+    fireEvent.click(screen.getByText("select"));
+    fireEvent.click(screen.getByRole("button", { name: "Schedule workshop" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirm session" }));
+    });
+
+    const { message } = state.toast.mock.calls[0][0] as { message: string };
+    expect(message).toContain(
+      "12 checklist tasks have new due dates. 5 tasks were due before today. They are now due today."
+    );
   });
 
   it("links the held plan's work item from the hold banner", () => {

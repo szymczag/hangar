@@ -112,6 +112,10 @@ export type TWorkshopSchedule = {
   travel_after_minutes: number;
   sessions: TWorkshopSession[];
 };
+/** Checklist tasks whose due date a new schedule changed, and those of them that became due today. */
+export type TChecklistDates = { changed: number; due_today: number };
+/** Answered when a schedule is saved; an older server leaves `checklist_dates` out. */
+export type TSavedWorkshopSchedule = TWorkshopSchedule & { checklist_dates?: TChecklistDates };
 export type TWorkshopScheduleInput = {
   sessions: Array<Omit<TWorkshopSession, "id"> & { id?: string | null }>;
 };
@@ -154,6 +158,7 @@ export type TScheduledPlan = {
   revision: number;
   issue: TPlanIssue;
   session: { id: string; starts_at: string; ends_at: string; trainer_ids: string[] };
+  checklist_dates?: TChecklistDates;
 };
 export type TWorkshopPlanHold = {
   id: string;
@@ -674,7 +679,7 @@ export class CapacityService extends APIService {
     schedule: TWorkshopScheduleInput
   ) {
     const csrfToken = await this.csrfToken();
-    return this.data<TWorkshopSchedule>(
+    return this.data<TSavedWorkshopSchedule>(
       this.put(
         `/api/workspaces/${workspaceSlug}/projects/${projectId}/work-items/${issueId}/workshop-schedule/`,
         schedule,

@@ -6,7 +6,12 @@
 
 import { TZDate } from "@date-fns/tz";
 import { v4 as uuidv4 } from "uuid";
-import type { TWorkshopSchedule, TWorkshopScheduleInput, TWorkshopSession } from "@/services/capacity.service";
+import type {
+  TChecklistDates,
+  TWorkshopSchedule,
+  TWorkshopScheduleInput,
+  TWorkshopSession,
+} from "@/services/capacity.service";
 
 /** A session being edited, before it has an id from the server. */
 export type TEditableSession = Omit<TWorkshopSession, "id"> & { id?: string | null; localId: string };
@@ -134,6 +139,17 @@ export const toScheduleInput = (sessions: TEditableSession[], timeZone: string):
     ends_at: instantFromLocalValue(session.ends_at, timeZone)?.toISOString() ?? session.ends_at,
   })),
 });
+
+/** What saving a schedule did to the checklist's due dates, in one or two sentences; empty when it changed none. */
+export const describeChecklistDates = (
+  dates: TChecklistDates | undefined,
+  t: (key: string, params?: Record<string, unknown>) => string
+): string => {
+  if (!dates?.changed) return "";
+  const changed = t("workshop_planner.checklist_dates.changed", { count: dates.changed });
+  if (!dates.due_today) return changed;
+  return `${changed} ${t("workshop_planner.checklist_dates.due_today", { count: dates.due_today })}`;
+};
 
 /** A refusal as an i18n key and its values, or the server's own words when no key fits. */
 export type TScheduleError = { key: string; params?: Record<string, string | number> } | { text: string };

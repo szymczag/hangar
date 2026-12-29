@@ -717,7 +717,7 @@
       "open_planner": "Atölye planlayıcısını açın",
       "remove_all": {
         "title": "Tüm oturumlar kaldırılsın mı?",
-        "content": "Tüm oturumlar eğitmenlerin kapasitesinden düşülür ve bunlar için gönderilen eğitim takvimi davetleri geri çekilir. İş öğesinin kendisi kalır.",
+        "content": "Tüm oturumlar eğitmenlerin kapasitesinden düşülür ve bunlar için gönderilen eğitim takvimi davetleri geri çekilir. İş öğesinin kendisi kalır. Oturumların, kontrol listesindeki tamamlanmamış görevlere verdiği son tarihler silinir.",
         "confirm": "Tümünü kaldır",
         "loading": "Kaldırılıyor",
         "button": "Tümünü kaldır"
@@ -858,15 +858,19 @@
       "name": "Şablon adı",
       "is_default": "Yeni atölyelere otomatik olarak uygula",
       "subtask": "Alt görev",
+      "subtask_number": "{index}. alt görev",
+      "subtask_field": "{label}, {index}. alt görev",
       "assigned_to": "Atanan",
       "person": "Kişi",
       "choose_person": "Bir kişi seçin",
       "role": "Rol",
       "choose_role": "Bir rol seçin",
-      "offset": "Atölyeye göre gün",
+      "offset_days": "Gün",
+      "offset_days_invalid": "1 ile 365 arasında bir sayı girin.",
+      "offset_direction": "Son tarih",
       "offset_same_day": "aynı gün",
-      "offset_before": "{count, plural, =1{bir gün önce} one{# gün önce} other{# gün önce}}",
-      "offset_after": "{count, plural, =1{bir gün sonra} one{# gün sonra} other{# gün sonra}}",
+      "offset_before": "{count, plural, one{gün önce} other{gün önce}}",
+      "offset_after": "{count, plural, one{gün sonra} other{gün sonra}}",
       "remove_subtask": "{index}. alt görevi kaldır",
       "add_subtask": "Alt görev ekle",
       "save": "Şablonu kaydet",
@@ -1038,6 +1042,11 @@
       "no_hours": "Bu aralıkta boş rezervasyon saati kalmadı. Eğitmenlerin rezervasyon saatlerini ve takvim engellerini kontrol edin veya daha ileri tarihlere bakın.",
       "too_short": "Bu plan, hazırlık ve yolculuk dahil kesintisiz {required} gerektirir. En uzun boşluk: {longest}. Süreyi veya ek süreleri ayarlayın ya da daha ileri tarihlere bakın.",
       "window": "Günün o yarısına sığan bir atölye başlangıcı yok. \"Herhangi bir zaman\" seçeneğini deneyin veya daha ileri tarihlere bakın."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{Kontrol listesindeki # görevin yeni son tarihi var.} other{Kontrol listesindeki # görevin yeni son tarihi var.}}",
+      "due_today": "{count, plural, one{# görevin son tarihi bugünden önceydi. Artık son tarih bugün.} other{# görevin son tarihi bugünden önceydi. Artık son tarih bugün.}}",
+      "later": "Bir kontrol listesindeki görevler, bir oturum planlandığında son tarihlerini alır."
     }
   }
 }

@@ -717,7 +717,7 @@
       "open_planner": "Buka perencana workshop",
       "remove_all": {
         "title": "Hapus semua sesi?",
-        "content": "Semua sesi dilepas dari kapasitas pelatih, dan undangan kalender pelatihan yang dikirim untuk sesi tersebut ditarik. Item kerja itu sendiri tetap ada.",
+        "content": "Semua sesi dilepas dari kapasitas pelatih, dan undangan kalender pelatihan yang dikirim untuk sesi tersebut ditarik. Item kerja itu sendiri tetap ada. Tanggal jatuh tempo dari sesi tersebut pada tugas daftar periksa yang belum selesai akan dihapus.",
         "confirm": "Hapus semua",
         "loading": "Menghapus",
         "button": "Hapus semua"
@@ -858,15 +858,19 @@
       "name": "Nama templat",
       "is_default": "Terapkan ke workshop baru secara otomatis",
       "subtask": "Subtugas",
+      "subtask_number": "Subtugas {index}",
+      "subtask_field": "{label}, subtugas {index}",
       "assigned_to": "Ditugaskan kepada",
       "person": "Orang",
       "choose_person": "Pilih orang",
       "role": "Peran",
       "choose_role": "Pilih peran",
-      "offset": "Hari dari workshop",
+      "offset_days": "Hari",
+      "offset_days_invalid": "Masukkan angka dari 1 hingga 365.",
+      "offset_direction": "Tenggat",
       "offset_same_day": "pada hari itu",
-      "offset_before": "{count, plural, =1{sehari sebelumnya} one{# hari sebelumnya} other{# hari sebelumnya}}",
-      "offset_after": "{count, plural, =1{sehari sesudahnya} one{# hari sesudahnya} other{# hari sesudahnya}}",
+      "offset_before": "{count, plural, one{hari sebelumnya} other{hari sebelumnya}}",
+      "offset_after": "{count, plural, one{hari sesudahnya} other{hari sesudahnya}}",
       "remove_subtask": "Hapus subtugas {index}",
       "add_subtask": "Tambah subtugas",
       "save": "Simpan templat",
@@ -1038,6 +1042,11 @@
       "no_hours": "Tidak ada jam pemesanan kosong yang tersisa dalam rentang ini. Periksa jam pemesanan dan blokir kalender para pelatih, atau cari lebih jauh ke depan.",
       "too_short": "Rencana ini memerlukan {required} tanpa terputus, termasuk persiapan dan perjalanan. Slot kosong terpanjang adalah {longest}. Sesuaikan durasi atau jeda, atau cari lebih jauh ke depan.",
       "window": "Tidak ada waktu mulai workshop yang cocok di paruh hari tersebut. Coba \"Kapan saja\" atau cari lebih jauh ke depan."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{# tugas di daftar periksa memiliki tanggal jatuh tempo baru.} other{# tugas di daftar periksa memiliki tanggal jatuh tempo baru.}}",
+      "due_today": "{count, plural, one{# tugas seharusnya jatuh tempo sebelum hari ini. Sekarang jatuh tempo hari ini.} other{# tugas seharusnya jatuh tempo sebelum hari ini. Sekarang jatuh tempo hari ini.}}",
+      "later": "Tugas dari daftar periksa mendapat tanggal jatuh tempo setelah sesi dijadwalkan."
     }
   }
 }

@@ -67,7 +67,7 @@ from plane.ext.capacity.calendar_sync import (
     writeback_enabled,
 )
 from plane.ext.services.workshop_properties import ASSIGNABLE_ROLE
-from plane.ext.services.workshop_checklist import backfill_target_dates
+from plane.ext.services.workshop_checklist import backfill_target_dates, workshop_days
 from plane.ext.services.workshop_schedule import (
     WorkshopScheduleError,
     current_sessions,
@@ -1516,7 +1516,9 @@ class WorkshopPlanScheduleEndpoint(BaseAPIView):
             return Response({"error": "Hold a slot or choose a candidate before scheduling it."}, status=400)
 
         trainer = (
-            TrainerProfile.objects.select_for_update()
+            # Only the profile: a checklist notice holds the Workshop while it writes to this user, so
+            # locking the user row here and then the Workshop below would be a deadlock.
+            TrainerProfile.objects.select_for_update(of=("self",))
             .select_related("user")
             .filter(workspace=draft.workspace, user_id=hold.trainer_id, status=TrainerProfile.Status.ACTIVE)
             .first()
@@ -1562,6 +1564,7 @@ class WorkshopPlanScheduleEndpoint(BaseAPIView):
         # Serialize all appenders on the parent issue, including first-session creation.
         issue = Issue.objects.select_for_update().get(pk=issue.pk)
         schedule_before = describe_sessions(issue, current_sessions(issue))
+        days_before = workshop_days(issue)
         schedule, created = WorkshopSchedule.objects.get_or_create(
             issue=issue,
             defaults={
@@ -1628,7 +1631,7 @@ class WorkshopPlanScheduleEndpoint(BaseAPIView):
 
         # The workshop now has a date, so the checklist's subtasks can be dated
         # from it. Only dates the checklist set move; hand-set ones stay.
-        backfill_target_dates(issue, actor=request.user, request=request)
+        checklist_dates = backfill_target_dates(issue, before=days_before, actor=request.user, request=request)
 
         # Record what the shared calendar ought to say, inside the booking's own
         # transaction. A worker sends it afterwards, so a slow or unreachable
@@ -1667,6 +1670,7 @@ class WorkshopPlanScheduleEndpoint(BaseAPIView):
                 "ends_at": session.ends_at.isoformat(),
                 "trainer_ids": [str(trainer.user_id)],
             },
+            "checklist_dates": checklist_dates,
         }
         if operation_key:
             WorkshopBookingOperation.objects.create(
@@ -1705,7 +1709,9 @@ class WorkshopScheduleEndpoint(BaseAPIView):
             return response
         issue = self._issue(slug, project_id, issue_id)
         try:
-            schedule = replace_workshop_schedule(issue=issue, data=request.data, actor=request.user, request=request)
+            schedule, checklist_dates = replace_workshop_schedule(
+                issue=issue, data=request.data, actor=request.user, request=request
+            )
         except WorkshopScheduleError as exc:
             return Response(exc.as_response_body(), status=exc.status_code)
         _audit(
@@ -1715,7 +1721,7 @@ class WorkshopScheduleEndpoint(BaseAPIView):
             action=CapacityAuditEvent.Action.WORKSHOP_UPDATED,
             metadata={"session_count": schedule.sessions.count()},
         )
-        return Response(self._payload(schedule))
+        return Response({**self._payload(schedule), "checklist_dates": checklist_dates})
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
     @transaction.atomic

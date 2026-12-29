@@ -717,7 +717,7 @@
       "open_planner": "Otvoriť plánovač workshopov",
       "remove_all": {
         "title": "Odstrániť všetky termíny?",
-        "content": "Všetky termíny sa odoberú z kapacity lektorov a pozvánky do školiaceho kalendára, ktoré k nim boli odoslané, budú stiahnuté. Samotná pracovná položka zostane zachovaná.",
+        "content": "Všetky termíny sa odoberú z kapacity lektorov a pozvánky do školiaceho kalendára, ktoré k nim boli odoslané, budú stiahnuté. Samotná pracovná položka zostane zachovaná. Termíny splnenia nedokončených úloh z kontrolného zoznamu, ktoré z nich vychádzali, budú vymazané.",
         "confirm": "Odstrániť všetko",
         "loading": "Odstraňuje sa",
         "button": "Odstrániť všetko"
@@ -858,15 +858,19 @@
       "name": "Názov šablóny",
       "is_default": "Automaticky použiť na nové workshopy",
       "subtask": "Podúloha",
+      "subtask_number": "Podúloha {index}",
+      "subtask_field": "{label}, podúloha {index}",
       "assigned_to": "Priradené",
       "person": "Osoba",
       "choose_person": "Vyberte osobu",
       "role": "Rola",
       "choose_role": "Vyberte rolu",
-      "offset": "Dni od workshopu",
+      "offset_days": "Dni",
+      "offset_days_invalid": "Zadajte číslo od 1 do 365.",
+      "offset_direction": "Termín",
       "offset_same_day": "v deň workshopu",
-      "offset_before": "{count, plural, =1{deň vopred} one{# deň vopred} few{# dni vopred} many{# dňa vopred} other{# dní vopred}}",
-      "offset_after": "{count, plural, =1{deň potom} one{# deň potom} few{# dni potom} many{# dňa potom} other{# dní potom}}",
+      "offset_before": "{count, plural, one{deň vopred} few{dni vopred} many{dňa vopred} other{dní vopred}}",
+      "offset_after": "{count, plural, one{deň potom} few{dni potom} many{dňa potom} other{dní potom}}",
       "remove_subtask": "Odstrániť podúlohu {index}",
       "add_subtask": "Pridať podúlohu",
       "save": "Uložiť šablónu",
@@ -1038,6 +1042,11 @@
       "no_hours": "V tomto rozsahu nezostali žiadne voľné rezervačné hodiny. Skontrolujte rezervačné hodiny lektorov a blokovania v ich kalendároch alebo hľadajte ďalej v budúcnosti.",
       "too_short": "Tento plán potrebuje {required} bez prerušenia vrátane prípravy a cesty. Najdlhšie voľné okno trvá {longest}. Upravte trvanie alebo časové rezervy, alebo hľadajte ďalej v budúcnosti.",
       "window": "Do tejto polovice dňa sa nezmestí žiadny začiatok workshopu. Skúste „Kedykoľvek“ alebo hľadajte ďalej v budúcnosti."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{# úloha z kontrolného zoznamu má nový termín splnenia.} few{# úlohy z kontrolného zoznamu majú nový termín splnenia.} many{# úlohy z kontrolného zoznamu má nový termín splnenia.} other{# úloh z kontrolného zoznamu má nový termín splnenia.}}",
+      "due_today": "{count, plural, one{Termín splnenia # úlohy už uplynul. Teraz je nastavený na dnešok.} few{Termíny splnenia # úloh už uplynuli. Teraz sú nastavené na dnešok.} many{Termíny splnenia # úlohy už uplynuli. Teraz sú nastavené na dnešok.} other{Termíny splnenia # úloh už uplynuli. Teraz sú nastavené na dnešok.}}",
+      "later": "Úlohy z kontrolného zoznamu dostanú termín splnenia, keď bude naplánovaný termín workshopu."
     }
   }
 }

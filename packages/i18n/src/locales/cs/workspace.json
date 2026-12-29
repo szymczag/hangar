@@ -717,7 +717,7 @@
       "open_planner": "Otevřít plánovač workshopů",
       "remove_all": {
         "title": "Odebrat všechny termíny?",
-        "content": "Všechny termíny se odeberou z kapacity lektorů a pozvánky do školicího kalendáře, které k nim byly odeslány, budou staženy. Samotná pracovní položka zůstane zachována.",
+        "content": "Všechny termíny se odeberou z kapacity lektorů a pozvánky do školicího kalendáře, které k nim byly odeslány, budou staženy. Samotná pracovní položka zůstane zachována. Termíny splnění nedokončených úkolů z kontrolního seznamu, které z nich vycházely, budou vymazány.",
         "confirm": "Odebrat vše",
         "loading": "Odebírání",
         "button": "Odebrat vše"
@@ -858,15 +858,19 @@
       "name": "Název šablony",
       "is_default": "Automaticky použít na nové workshopy",
       "subtask": "Dílčí úkol",
+      "subtask_number": "Dílčí úkol {index}",
+      "subtask_field": "{label}, dílčí úkol {index}",
       "assigned_to": "Přiřazeno",
       "person": "Osoba",
       "choose_person": "Vyberte osobu",
       "role": "Role",
       "choose_role": "Vyberte roli",
-      "offset": "Dny od workshopu",
+      "offset_days": "Dny",
+      "offset_days_invalid": "Zadejte číslo od 1 do 365.",
+      "offset_direction": "Termín",
       "offset_same_day": "v den workshopu",
-      "offset_before": "{count, plural, =1{den předem} one{# den předem} few{# dny předem} many{# dne předem} other{# dní předem}}",
-      "offset_after": "{count, plural, =1{den poté} one{# den poté} few{# dny poté} many{# dne poté} other{# dní poté}}",
+      "offset_before": "{count, plural, one{den předem} few{dny předem} many{dne předem} other{dní předem}}",
+      "offset_after": "{count, plural, one{den poté} few{dny poté} many{dne poté} other{dní poté}}",
       "remove_subtask": "Odebrat dílčí úkol {index}",
       "add_subtask": "Přidat dílčí úkol",
       "save": "Uložit šablonu",
@@ -1038,6 +1042,11 @@
       "no_hours": "V tomto rozsahu nezbývají žádné volné hodiny pro rezervaci. Zkontrolujte hodiny, kdy lze lektory rezervovat, a blokace v jejich kalendářích, nebo hledejte dál v budoucnu.",
       "too_short": "Tento plán potřebuje {required} bez přerušení, včetně přípravy a cesty. Nejdelší volný úsek trvá {longest}. Upravte délku nebo časové rezervy, nebo hledejte dál v budoucnu.",
       "window": "Do této poloviny dne se nevejde žádný začátek workshopu. Zkuste „Kdykoli“ nebo hledejte dál v budoucnu."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{# úkol z kontrolního seznamu má nový termín splnění.} few{# úkoly z kontrolního seznamu mají nový termín splnění.} many{# úkolu z kontrolního seznamu má nový termín splnění.} other{# úkolů z kontrolního seznamu má nový termín splnění.}}",
+      "due_today": "{count, plural, one{Termín splnění # úkolu již uplynul. Nyní je nastaven na dnešek.} few{Termíny splnění # úkolů již uplynuly. Nyní jsou nastaveny na dnešek.} many{Termíny splnění # úkolu již uplynuly. Nyní jsou nastaveny na dnešek.} other{Termíny splnění # úkolů již uplynuly. Nyní jsou nastaveny na dnešek.}}",
+      "later": "Úkoly z kontrolního seznamu dostanou termín splnění, jakmile bude naplánován termín workshopu."
     }
   }
 }

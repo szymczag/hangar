@@ -157,7 +157,11 @@ A workspace administrator defines checklist templates in **Settings → Workshop
 Each template is a named, ordered list of subtasks; a workspace may keep up to twenty
 templates of up to thirty items each. One template may be marked as the default.
 
-Each item carries a title, an optional description, an assignment rule and a day offset.
+Each item carries a title, an optional description, an assignment rule and a due date
+relative to the workshop: a number of days from 1 to 365 with a choice of **days before**
+or **days after**, or **on the day**, which takes no number. A new item starts as 7 days
+before. An empty or out-of-range number is pointed out when the template is saved, and
+nothing is saved until it is corrected.
 The assignment rule is one of: nobody, a specific person, the workshop's own trainer, or
 whoever holds a **workshop role**. The trainer rule resolves when the template is applied,
 against the Workshop's active trainer assignees, so one template serves every trainer. A
@@ -233,24 +237,51 @@ The interface has no button that adds a checklist to an existing Workshop. The a
 API has an endpoint for it (`POST …/work-items/<id>/apply-checklist/`, optionally with
 `template_id`); because application is idempotent, it adds only what is missing.
 
-**Due dates follow the workshop until somebody sets one.** The day offset is counted from the
-workshop's earliest session — the earliest by time, whatever order the sessions are listed
-in — negative for before it. Days are counted in the project's time zone, so that offsets
-spanning a daylight-saving change land on the day people expect; a project without a usable
-zone falls back to the zone of the workshop's active trainer with the lowest profile id
-(their Google calendar's zone when connected, else their profile's), then UTC. A Workshop
-exists before it has a date, so subtasks created at that point have no due date; scheduling
-the workshop fills them in, and rescheduling moves them. Each subtask records who set its
-due date (`due_date_source`): `system` while the checklist sets it, `manual` from the moment
-a person changes it — in the work item, through the public API, or by dragging it on the
-timeline; clearing the date counts as a change. Rescheduling moves only `system` dates; a
-`manual` date is never overwritten. Removing the schedule leaves the dates where they are.
+**Due dates follow the workshop until somebody sets one.** The day offset is counted in
+calendar days of the project's time zone, so that offsets spanning a daylight-saving change
+land on the day people expect; a project without a usable zone falls back to the zone of the
+workshop's active trainer with the lowest profile id (their Google calendar's zone when
+connected, else their profile's), then UTC. The API stores the days as one signed number,
+`offset_days`: negative for before the workshop, zero for the day itself, positive for after.
+
+- **Before and on the day** (a negative offset, or 0) count from the first day: the day the
+  earliest session starts, whatever order the sessions are listed in.
+- **After** (a positive offset) counts from the last day: the day the last session ends. A
+  session that ends at 00:00 belongs to the day before. For a training on 10 to 12 May, "1 day
+  after" is 13 May. Up to 0.9.17 it was counted from the first day; a Workshop dated by an
+  earlier release changes when its days next change.
+- **A day that has already passed becomes today**, in the same time zone, as long as the
+  workshop is not over (today is not later than its last day). This holds when a Workshop is
+  scheduled or moved, and when a checklist is added to a scheduled one. For a workshop that is
+  over, entered or imported afterwards, the tasks keep their real days. The offset stays
+  stored, so a later move counts again.
+
+A Workshop exists before it has a date, so subtasks created at that point have no due date;
+scheduling the workshop fills them in, and rescheduling moves them. A date moves only when the
+day it is counted from does: changing the trainer or the hours, or adding a later day, does not
+turn an overdue task into one due today. For the same reason a new time zone of the project
+corrects the dates only when the workshop's days next change. Left alone are:
+
+- **Dates set by hand.** Each subtask records who set its due date (`due_date_source`):
+  `system` while the checklist sets it, `manual` from the moment a person changes it, whether
+  in the work item, through the public API, or by dragging it on the timeline. Clearing the
+  date counts as a change. A `manual` date is never overwritten.
+- **Finished subtasks**, completed or cancelled. A reopened one keeps its date until the
+  workshop's days next change and then follows them again.
+
+Removing the schedule clears the `system` dates of unfinished subtasks; the next schedule sets
+them again. After saving, the schedule editor and the planner say how many subtasks got another
+due date and how many of those are due today because their day had passed. The API answers the
+same in `checklist_dates` (`changed`, `due_today`).
+
 Every date the checklist moves is recorded in that subtask's history as a due date change by
 the person who moved the workshop. Everyone who holds or follows a subtask whose date
-changed gets one notification for the whole move, with the number of their tasks; the email
-lists them with their new dates. Finished subtasks and the person who moved the workshop
-are left out. Editing or deleting a template leaves the subtasks it has
-already created untouched.
+changed gets one notification for all of them, with the number of their tasks; the email lists
+them with their new dates, or as having no due date. Somebody who also follows the Workshop
+itself, such as its trainer, gets the notification about the new schedule besides. If another
+change follows before the email is sent, one email lists the tasks of both, with the dates that
+hold then. The person who moved the workshop is left out.
+Editing or deleting a template leaves the subtasks it has already created untouched.
 
 Migration `ext.0040` adds `due_date_source`. A subtask created before it cannot say who set
 its date, so a subtask that has no due date yet is marked `system` (the checklist would have
@@ -529,10 +560,13 @@ reads it, sessions with their `calendar_sync` included.
   messages and codes (see "Schedule refusals"). Nothing is written when either
   is returned.
 - **Effects.** A successful PUT or DELETE syncs the calendar, moves the
-  checklist's dates, adds the `workshop_schedule` history entry (which notifies
+  checklist's dates (a DELETE clears them), adds the `workshop_schedule` history entry (which notifies
   subscribers) and writes the capacity audit entry, exactly as the editor does.
   Neither sends a work item webhook of its own; the app's editor does not either.
   Sending the same sessions again is answered 200 and adds no history.
+  The answer to a PUT also has `checklist_dates`: `changed`, how many checklist
+  subtasks got another due date, and `due_today`, how many of those are due today
+  because their own day has passed.
 - **Limits.** Requests count against the API token's rate limit
   (`API_KEY_RATE_LIMIT`), like every other public API call.
 

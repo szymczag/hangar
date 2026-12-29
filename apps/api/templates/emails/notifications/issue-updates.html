@@ -219,7 +219,8 @@
                   <td>
                     {% for tasks in update.changes.checklist_tasks_assigned.new_value %}
                     <p style="font-size: 0.8rem; font-weight: 500; color: #171717; margin: 0px 0px 0px 5px; padding: 0px">
-                      {{ tasks|linebreaksbr }}
+                      {% for task in tasks.splitlines %}{{ task }}<br />
+                      {% endfor %}
                     </p>
                     {% endfor %}
                   </td>
@@ -236,7 +237,8 @@
                   <td>
                     {% for tasks in update.changes.checklist_due_dates.new_value %}
                     <p style="font-size: 0.8rem; font-weight: 500; color: #171717; margin: 0px 0px 0px 5px; padding: 0px">
-                      {{ tasks|linebreaksbr }}
+                      {% for task in tasks.splitlines %}{{ task }}<br />
+                      {% endfor %}
                     </p>
                     {% endfor %}
                   </td>

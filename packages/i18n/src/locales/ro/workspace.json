@@ -717,7 +717,7 @@
       "open_planner": "Deschideți planificatorul de workshopuri",
       "remove_all": {
         "title": "Eliminați toate sesiunile?",
-        "content": "Toate sesiunile sunt scoase din capacitatea formatorilor, iar invitațiile din calendarul de instruire trimise pentru ele sunt retrase. Activitatea în sine rămâne.",
+        "content": "Toate sesiunile sunt scoase din capacitatea formatorilor, iar invitațiile din calendarul de instruire trimise pentru ele sunt retrase. Activitatea în sine rămâne. Datele limită pe care sesiunile le-au dat sarcinilor nefinalizate din lista de verificare sunt șterse.",
         "confirm": "Elimină tot",
         "loading": "Se elimină",
         "button": "Elimină tot"
@@ -858,15 +858,19 @@
       "name": "Numele șablonului",
       "is_default": "Aplică automat la workshopurile noi",
       "subtask": "Subactivitate",
+      "subtask_number": "Subactivitatea {index}",
+      "subtask_field": "{label}, subactivitatea {index}",
       "assigned_to": "Atribuit către",
       "person": "Persoană",
       "choose_person": "Alegeți o persoană",
       "role": "Rol",
       "choose_role": "Alegeți un rol",
-      "offset": "Zile față de workshop",
+      "offset_days": "Zile",
+      "offset_days_invalid": "Introduceți un număr de la 1 la 365.",
+      "offset_direction": "Termen",
       "offset_same_day": "în ziua workshopului",
-      "offset_before": "{count, plural, =1{cu o zi înainte} one{cu # zi înainte} few{cu # zile înainte} other{cu # de zile înainte}}",
-      "offset_after": "{count, plural, =1{a doua zi} one{la # zi după} few{la # zile după} other{la # de zile după}}",
+      "offset_before": "{count, plural, one{zi înainte} few{zile înainte} other{de zile înainte}}",
+      "offset_after": "{count, plural, one{zi după} few{zile după} other{de zile după}}",
       "remove_subtask": "Elimină subactivitatea {index}",
       "add_subtask": "Adaugă subactivitate",
       "save": "Salvează șablonul",
@@ -1038,6 +1042,11 @@
       "no_hours": "Nu mai există ore de rezervare libere în acest interval. Verificați orele de rezervare ale formatorilor și blocările din calendarele lor sau căutați mai departe în timp.",
       "too_short": "Acest plan necesită {required} fără întrerupere, inclusiv pregătirea și deplasarea. Cel mai lung interval liber este de {longest}. Ajustați durata sau intervalele suplimentare ori căutați mai departe în timp.",
       "window": "Niciun început de workshop nu se încadrează în acea jumătate a zilei. Încercați „Oricând” sau căutați mai departe în timp."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{# sarcină din lista de verificare are o nouă dată limită.} few{# sarcini din lista de verificare au date limită noi.} other{# de sarcini din lista de verificare au date limită noi.}}",
+      "due_today": "{count, plural, one{# sarcină avea data limită înainte de astăzi. Acum are data limită astăzi.} few{# sarcini aveau data limită înainte de astăzi. Acum au data limită astăzi.} other{# de sarcini aveau data limită înainte de astăzi. Acum au data limită astăzi.}}",
+      "later": "Sarcinile dintr-o listă de verificare primesc data limită după programarea unei sesiuni."
     }
   }
 }

@@ -717,7 +717,7 @@
       "open_planner": "開啟工作坊規劃工具",
       "remove_all": {
         "title": "要移除所有場次嗎？",
-        "content": "所有場次都會從講師的可用時間中移除，為這些場次寄出的培訓日曆邀請也會撤回。工作事項本身會保留。",
+        "content": "所有場次都會從講師的可用時間中移除，為這些場次寄出的培訓日曆邀請也會撤回。工作事項本身會保留。依這些場次為檢查清單中未完成任務設定的截止日期將會清除。",
         "confirm": "全部移除",
         "loading": "正在移除",
         "button": "全部移除"
@@ -858,15 +858,19 @@
       "name": "範本名稱",
       "is_default": "自動套用到新的工作坊",
       "subtask": "子任務",
+      "subtask_number": "子任務 {index}",
+      "subtask_field": "{label}，子任務 {index}",
       "assigned_to": "指派給",
       "person": "人員",
       "choose_person": "選擇人員",
       "role": "角色",
       "choose_role": "選擇角色",
-      "offset": "距工作坊的天數",
+      "offset_days": "天數",
+      "offset_days_invalid": "請輸入 1 到 365 之間的數字。",
+      "offset_direction": "截止日期",
       "offset_same_day": "當天",
-      "offset_before": "{count, plural, =1{前一天} one{前 # 天} other{前 # 天}}",
-      "offset_after": "{count, plural, =1{後一天} one{後 # 天} other{後 # 天}}",
+      "offset_before": "{count, plural, one{天前} other{天前}}",
+      "offset_after": "{count, plural, one{天後} other{天後}}",
       "remove_subtask": "移除子任務 {index}",
       "add_subtask": "新增子任務",
       "save": "儲存範本",
@@ -1038,6 +1042,11 @@
       "no_hours": "此範圍內已沒有空閒的可預訂時段。請檢查講師的可預訂時段與日曆中的封鎖時間，或往後尋找。",
       "too_short": "此方案需要連續 {required}（含準備與交通時間）。最長的空檔為 {longest}。請調整時長或緩衝時間，或往後尋找。",
       "window": "該半天內沒有可開始的工作坊。請嘗試「任何時間」或往後尋找。"
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{已為檢查清單中的 # 項任務設定新的截止日期。} other{已為檢查清單中的 # 項任務設定新的截止日期。}}",
+      "due_today": "{count, plural, one{# 項任務的截止日期已過，現已設為今天。} other{# 項任務的截止日期已過，現已設為今天。}}",
+      "later": "安排場次後，檢查清單中的任務會取得截止日期。"
     }
   }
 }

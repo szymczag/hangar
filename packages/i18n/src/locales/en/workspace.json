@@ -717,7 +717,7 @@
       "open_planner": "Open the Workshop planner",
       "remove_all": {
         "title": "Remove every session?",
-        "content": "Every session comes off the trainers’ capacity, and the training calendar invitations sent for them are withdrawn. The work item itself stays.",
+        "content": "Every session comes off the trainers’ capacity, and the training calendar invitations sent for them are withdrawn. The work item itself stays. Due dates they gave to unfinished checklist tasks are cleared.",
         "confirm": "Remove all",
         "loading": "Removing",
         "button": "Remove all"
@@ -858,15 +858,19 @@
       "name": "Template name",
       "is_default": "Apply to new Workshops automatically",
       "subtask": "Subtask",
+      "subtask_number": "Subtask {index}",
+      "subtask_field": "{label}, subtask {index}",
       "assigned_to": "Assigned to",
       "person": "Person",
       "choose_person": "Choose a person",
       "role": "Role",
       "choose_role": "Choose a role",
-      "offset": "Days from the workshop",
+      "offset_days": "Days",
+      "offset_days_invalid": "Enter a number from 1 to 365.",
+      "offset_direction": "Due",
       "offset_same_day": "on the day",
-      "offset_before": "{count, plural, =1{the day before} other{# days before}}",
-      "offset_after": "{count, plural, =1{the day after} other{# days after}}",
+      "offset_before": "{count, plural, one{day before} other{days before}}",
+      "offset_after": "{count, plural, one{day after} other{days after}}",
       "remove_subtask": "Remove subtask {index}",
       "add_subtask": "Add subtask",
       "save": "Save template",
@@ -1038,6 +1042,11 @@
       "no_hours": "No free booking hours remain in this range. Check the trainers’ booking hours and calendar blocks, or look further ahead.",
       "too_short": "This plan needs {required} without a break, including preparation and travel. The longest free opening is {longest}. Adjust the duration or buffers, or look further ahead.",
       "window": "No workshop starts fit that half of the day. Try Any time or look further ahead."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{# checklist task has a new due date.} other{# checklist tasks have new due dates.}}",
+      "due_today": "{count, plural, one{# task was due before today. It is now due today.} other{# tasks were due before today. They are now due today.}}",
+      "later": "Tasks from a checklist get their due dates once a session is scheduled."
     }
   }
 }

@@ -717,7 +717,7 @@
       "open_planner": "Otwórz planer warsztatów",
       "remove_all": {
         "title": "Usunąć wszystkie sesje?",
-        "content": "Wszystkie sesje zostaną odjęte od dostępności trenerów, a wysłane dla nich zaproszenia w kalendarzu szkoleń zostaną wycofane. Sam element pracy pozostanie.",
+        "content": "Wszystkie sesje zostaną odjęte od dostępności trenerów, a wysłane dla nich zaproszenia w kalendarzu szkoleń zostaną wycofane. Sam element pracy pozostanie. Terminy niezakończonych zadań z listy kontrolnej, ustalone na ich podstawie, zostaną usunięte.",
         "confirm": "Usuń wszystkie",
         "loading": "Usuwanie",
         "button": "Usuń wszystkie"
@@ -858,15 +858,19 @@
       "name": "Nazwa szablonu",
       "is_default": "Stosuj automatycznie do nowych warsztatów",
       "subtask": "Podzadanie",
+      "subtask_number": "Podzadanie {index}",
+      "subtask_field": "{label}, podzadanie {index}",
       "assigned_to": "Przypisane do",
       "person": "Osoba",
       "choose_person": "Wybierz osobę",
       "role": "Rola",
       "choose_role": "Wybierz rolę",
-      "offset": "Dni względem warsztatu",
+      "offset_days": "Dni",
+      "offset_days_invalid": "Wpisz liczbę od 1 do 365.",
+      "offset_direction": "Termin",
       "offset_same_day": "w dniu warsztatu",
-      "offset_before": "{count, plural, =1{dzień wcześniej} one{# dzień przed} few{# dni przed} many{# dni przed} other{# dnia przed}}",
-      "offset_after": "{count, plural, =1{dzień później} one{# dzień po} few{# dni po} many{# dni po} other{# dnia po}}",
+      "offset_before": "{count, plural, one{dzień przed} few{dni przed} many{dni przed} other{dnia przed}}",
+      "offset_after": "{count, plural, one{dzień po} few{dni po} many{dni po} other{dnia po}}",
       "remove_subtask": "Usuń podzadanie {index}",
       "add_subtask": "Dodaj podzadanie",
       "save": "Zapisz szablon",
@@ -1038,6 +1042,11 @@
       "no_hours": "W tym zakresie nie pozostały żadne wolne godziny rezerwacji. Należy sprawdzić godziny rezerwacji trenerów i blokady w ich kalendarzach lub poszukać w dalszym terminie.",
       "too_short": "Ten plan wymaga {required} bez przerwy, łącznie z przygotowaniem i dojazdem. Najdłuższe wolne okno trwa {longest}. Należy dostosować czas trwania lub bufory albo poszukać w dalszym terminie.",
       "window": "Żaden początek warsztatu nie mieści się w tej połowie dnia. Należy wybrać „Dowolna pora” lub poszukać w dalszym terminie."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{Ustalono termin # zadania z listy kontrolnej.} few{Ustalono terminy # zadań z listy kontrolnej.} many{Ustalono terminy # zadań z listy kontrolnej.} other{Ustalono terminy # zadania z listy kontrolnej.}}",
+      "due_today": "{count, plural, one{Termin # zadania już minął. Ustawiono go na dzisiaj.} few{Terminy # zadań już minęły. Ustawiono je na dzisiaj.} many{Terminy # zadań już minęły. Ustawiono je na dzisiaj.} other{Terminy # zadania już minęły. Ustawiono je na dzisiaj.}}",
+      "later": "Zadania z listy kontrolnej otrzymają terminy po zaplanowaniu sesji."
     }
   }
 }

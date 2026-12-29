@@ -10,8 +10,8 @@ import { EIssuesStoreType } from "@plane/types";
 const saved = vi.hoisted(() => ({ filters: "" }));
 
 vi.mock("@/lib/local-storage", () => ({ storage: { get: () => saved.filters, set: vi.fn() } }));
-vi.mock("@/services/issue_filter.service", () => ({ IssueFiltersService: class {} }));
-vi.mock("@/services/workspace.service", () => ({ WorkspaceService: class {} }));
+vi.mock("@/services/issue_filter.service", () => ({ IssueFiltersService: vi.fn() }));
+vi.mock("@/services/workspace.service", () => ({ WorkspaceService: vi.fn() }));
 
 import { ProfileIssuesFilter } from "./profile/filter.store";
 import type { IIssueRootStore } from "./root.store";

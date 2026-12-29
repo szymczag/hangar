@@ -717,7 +717,7 @@
       "open_planner": "Ouvrir le planificateur d’ateliers",
       "remove_all": {
         "title": "Supprimer toutes les sessions ?",
-        "content": "Toutes les sessions sont retirées de la capacité des formateurs, et les invitations du calendrier de formation envoyées pour elles sont retirées. L’élément de travail lui-même est conservé.",
+        "content": "Toutes les sessions sont retirées de la capacité des formateurs, et les invitations du calendrier de formation envoyées pour elles sont retirées. L’élément de travail lui-même est conservé. Les dates d’échéance que les sessions ont données aux tâches non terminées de la liste de contrôle sont effacées.",
         "confirm": "Tout supprimer",
         "loading": "Suppression en cours",
         "button": "Tout supprimer"
@@ -858,15 +858,19 @@
       "name": "Nom du modèle",
       "is_default": "Appliquer automatiquement aux nouveaux ateliers",
       "subtask": "Sous-tâche",
+      "subtask_number": "Sous-tâche {index}",
+      "subtask_field": "{label}, sous-tâche {index}",
       "assigned_to": "Affecté à",
       "person": "Personne",
       "choose_person": "Choisir une personne",
       "role": "Rôle",
       "choose_role": "Choisir un rôle",
-      "offset": "Jours par rapport à l’atelier",
+      "offset_days": "Jours",
+      "offset_days_invalid": "Saisissez un nombre de 1 à 365.",
+      "offset_direction": "Échéance",
       "offset_same_day": "le jour même",
-      "offset_before": "{count, plural, =1{la veille} one{# jour avant} many{# jours avant} other{# jours avant}}",
-      "offset_after": "{count, plural, =1{le lendemain} one{# jour après} many{# jours après} other{# jours après}}",
+      "offset_before": "{count, plural, one{jour avant} many{jours avant} other{jours avant}}",
+      "offset_after": "{count, plural, one{jour après} many{jours après} other{jours après}}",
       "remove_subtask": "Supprimer la sous-tâche {index}",
       "add_subtask": "Ajouter une sous-tâche",
       "save": "Enregistrer le modèle",
@@ -1038,6 +1042,11 @@
       "no_hours": "Il ne reste aucune heure réservable libre sur cette période. Vérifiez les heures réservables des formateurs et les blocages de leurs calendriers, ou cherchez plus loin dans le temps.",
       "too_short": "Ce plan nécessite {required} sans interruption, préparation et trajet compris. Le plus long créneau libre est de {longest}. Ajustez la durée ou les marges, ou cherchez plus loin dans le temps.",
       "window": "Aucun début d’atelier ne tient dans cette moitié de la journée. Essayez « N’importe quand » ou cherchez plus loin dans le temps."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{# tâche de la liste de contrôle a une nouvelle date d’échéance.} many{# tâches de la liste de contrôle ont de nouvelles dates d’échéance.} other{# tâches de la liste de contrôle ont de nouvelles dates d’échéance.}}",
+      "due_today": "{count, plural, one{L’échéance de # tâche était déjà passée. Elle est maintenant fixée à aujourd’hui.} many{Les échéances de # tâches étaient déjà passées. Elles sont maintenant fixées à aujourd’hui.} other{Les échéances de # tâches étaient déjà passées. Elles sont maintenant fixées à aujourd’hui.}}",
+      "later": "Les tâches d’une liste de contrôle reçoivent leur date d’échéance dès qu’une session est planifiée."
     }
   }
 }
