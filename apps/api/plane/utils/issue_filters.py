@@ -165,18 +165,39 @@ def filter_parent(params, issue_filter, method, prefix=""):
     return issue_filter
 
 
+def filter_without(issue_filter, prefix, relation):
+    """Select the work items that have no row of this relation now.
+
+    Fork (see FORK.md row 340): the filter behind "load more" in a "None" group. A removed
+    label, assignee, module or cycle keeps its row with deleted_at set, so "no row at all"
+    would miss a work item that lost its last one.
+    """
+    from django.db.models import Exists, OuterRef
+
+    from plane.db.models import Issue
+
+    current = Issue._meta.get_field(relation).related_model.all_objects.filter(
+        issue_id=OuterRef("pk"), deleted_at__isnull=True
+    )
+    # The other "None" filters and filter_epic use this key too: a work item must meet all of them.
+    # Not pk__in: analytics add the guest visibility rule under that key.
+    key = f"{prefix}id__in"
+    issue_filter[key] = issue_filter.get(key, Issue.all_objects.all()).filter(~Exists(current)).values("id")
+
+
 def filter_labels(params, issue_filter, method, prefix=""):
     if method == "GET":
         labels = [item for item in params.get("labels").split(",") if item != "null"]
         if "None" in labels:
-            issue_filter[f"{prefix}labels__isnull"] = True
+            filter_without(issue_filter, prefix, "label_issue")
         labels = filter_valid_uuids(labels)
         if len(labels) and "" not in labels:
             issue_filter[f"{prefix}labels__in"] = labels
     else:
         if params.get("labels", None) and len(params.get("labels")) and params.get("labels") != "null":
             issue_filter[f"{prefix}labels__in"] = params.get("labels")
-    issue_filter[f"{prefix}label_issue__deleted_at__isnull"] = True
+    if f"{prefix}labels__in" in issue_filter:
+        issue_filter[f"{prefix}label_issue__deleted_at__isnull"] = True
     return issue_filter
 
 
@@ -197,14 +218,15 @@ def filter_assignees(params, issue_filter, method, prefix=""):
     if method == "GET":
         assignees = [item for item in params.get("assignees").split(",") if item != "null"]
         if "None" in assignees:
-            issue_filter[f"{prefix}assignees__isnull"] = True
+            filter_without(issue_filter, prefix, "issue_assignee")
         assignees = filter_valid_uuids(assignees)
         if len(assignees) and "" not in assignees:
             issue_filter[f"{prefix}assignees__in"] = assignees
     else:
         if params.get("assignees", None) and len(params.get("assignees")) and params.get("assignees") != "null":
             issue_filter[f"{prefix}assignees__in"] = params.get("assignees")
-    issue_filter[f"{prefix}issue_assignee__deleted_at__isnull"] = True
+    if f"{prefix}assignees__in" in issue_filter:
+        issue_filter[f"{prefix}issue_assignee__deleted_at__isnull"] = True
     return issue_filter
 
 
@@ -355,14 +377,15 @@ def filter_cycle(params, issue_filter, method, prefix=""):
     if method == "GET":
         cycles = [item for item in params.get("cycle").split(",") if item != "null"]
         if "None" in cycles:
-            issue_filter[f"{prefix}issue_cycle__cycle_id__isnull"] = True
+            filter_without(issue_filter, prefix, "issue_cycle")
         cycles = filter_valid_uuids(cycles)
         if len(cycles) and "" not in cycles:
             issue_filter[f"{prefix}issue_cycle__cycle_id__in"] = cycles
     else:
         if params.get("cycle", None) and len(params.get("cycle")) and params.get("cycle") != "null":
             issue_filter[f"{prefix}issue_cycle__cycle_id__in"] = params.get("cycle")
-    issue_filter[f"{prefix}issue_cycle__deleted_at__isnull"] = True
+    if f"{prefix}issue_cycle__cycle_id__in" in issue_filter:
+        issue_filter[f"{prefix}issue_cycle__deleted_at__isnull"] = True
     return issue_filter
 
 
@@ -385,7 +408,10 @@ def filter_epic(params, issue_filter, method, prefix=""):
         condition |= Q(epic_id__isnull=True)
     if epics:
         condition |= Q(epic_id__in=epics)
-    issue_filter[f"{prefix}id__in"] = Issue.all_objects.annotate(epic_id=EpicAncestor()).filter(condition).values("id")
+    # filter_without may have selected ids already
+    key = f"{prefix}id__in"
+    selected = issue_filter.get(key, Issue.all_objects.all())
+    issue_filter[key] = selected.annotate(epic_id=EpicAncestor()).filter(condition).values("id")
     return issue_filter
 
 
@@ -393,14 +419,15 @@ def filter_module(params, issue_filter, method, prefix=""):
     if method == "GET":
         modules = [item for item in params.get("module").split(",") if item != "null"]
         if "None" in modules:
-            issue_filter[f"{prefix}issue_module__module_id__isnull"] = True
+            filter_without(issue_filter, prefix, "issue_module")
         modules = filter_valid_uuids(modules)
         if len(modules) and "" not in modules:
             issue_filter[f"{prefix}issue_module__module_id__in"] = modules
     else:
         if params.get("module", None) and len(params.get("module")) and params.get("module") != "null":
             issue_filter[f"{prefix}issue_module__module_id__in"] = params.get("module")
-    issue_filter[f"{prefix}issue_module__deleted_at__isnull"] = True
+    if f"{prefix}issue_module__module_id__in" in issue_filter:
+        issue_filter[f"{prefix}issue_module__deleted_at__isnull"] = True
     return issue_filter
 
 

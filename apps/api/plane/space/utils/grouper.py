@@ -20,6 +20,7 @@ from plane.db.models import (
     Project,
     State,
 )
+from plane.utils.grouper import annotate_relation_groups
 
 
 def issue_queryset_grouper(
@@ -32,14 +33,7 @@ def issue_queryset_grouper(
         "module_ids": "issue_module__module_id",
     }
 
-    GROUP_FILTER_MAPPER = {
-        "labels__id": Q(label_issue__deleted_at__isnull=True),
-        "issue_module__module_id": Q(issue_module__deleted_at__isnull=True),
-    }
-
-    for group_key in [group_by, sub_group_by]:
-        if group_key in GROUP_FILTER_MAPPER:
-            queryset = queryset.filter(GROUP_FILTER_MAPPER[group_key])
+    queryset = annotate_relation_groups(queryset, group_by, sub_group_by)
 
     annotations_map = {
         "label_ids": (
@@ -48,7 +42,7 @@ def issue_queryset_grouper(
         ),
         "module_ids": (
             "issue_module__module_id",
-            ~Q(issue_module__module_id__isnull=True),
+            ~Q(issue_module__module_id__isnull=True) & Q(issue_module__deleted_at__isnull=True),
         ),
     }
     default_annotations = {
@@ -57,7 +51,8 @@ def issue_queryset_grouper(
             Value([], output_field=ArrayField(UUIDField())),
         )
         for key, (field, condition) in annotations_map.items()
-        if FIELD_MAPPER.get(key) != group_by or FIELD_MAPPER.get(key) != sub_group_by
+        # The paginator fills in the list of a relation the board is grouped by
+        if FIELD_MAPPER.get(key) not in {group_by, sub_group_by}
     }
 
     return queryset.annotate(**default_annotations)
