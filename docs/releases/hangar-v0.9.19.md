@@ -213,6 +213,8 @@ Known problems, not new in this release:
 
 - On a phone, an error message can cover **Save** and **Discard** in a tall dialog, such as
   that of a Workshop, until it goes away or is closed with its X.
+- Choosing **Save to Drafts** while a new work item is still being saved leaves a draft beside
+  it. Nothing is lost; delete the draft.
 - When only a part of an edit can be saved, the dialog can disappear, together with the values
   that were not saved. This happens when the edit moves the work item out of its list or
   group, for example the module changed on the page of that module, also when just that change
