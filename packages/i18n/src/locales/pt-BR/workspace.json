@@ -717,7 +717,7 @@
       "open_planner": "Abrir o planejador de workshops",
       "remove_all": {
         "title": "Remover todas as sessões?",
-        "content": "Todas as sessões saem da capacidade dos instrutores, e os convites do calendário de treinamentos enviados para elas são retirados. O item de trabalho em si permanece.",
+        "content": "Todas as sessões saem da capacidade dos instrutores, e os convites do calendário de treinamentos enviados para elas são retirados. O item de trabalho em si permanece. As datas de vencimento que as sessões deram às tarefas não concluídas da lista de verificação são apagadas.",
         "confirm": "Remover todas",
         "loading": "Removendo",
         "button": "Remover todas"
@@ -1044,6 +1044,11 @@
       "no_hours": "Não restam horas livres no horário de reservas neste intervalo. Verifique o horário de reservas e os bloqueios de calendário dos instrutores ou procure mais adiante.",
       "too_short": "Este plano precisa de {required} sem interrupção, incluindo preparação e deslocamento. A janela livre mais longa é de {longest}. Ajuste a duração ou os intervalos, ou procure mais adiante.",
       "window": "Nenhum início de workshop cabe nessa metade do dia. Experimente \"Qualquer horário\" ou procure mais adiante."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{# tarefa da lista de verificação tem uma nova data de vencimento.} many{# tarefas da lista de verificação têm novas datas de vencimento.} other{# tarefas da lista de verificação têm novas datas de vencimento.}}",
+      "due_today": "{count, plural, one{# tarefa vencia antes de hoje. Agora ela vence hoje.} many{# tarefas venciam antes de hoje. Agora elas vencem hoje.} other{# tarefas venciam antes de hoje. Agora elas vencem hoje.}}",
+      "later": "As tarefas de uma lista de verificação recebem suas datas de vencimento quando uma sessão é agendada."
     }
   }
 }

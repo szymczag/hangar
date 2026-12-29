@@ -717,7 +717,7 @@
       "open_planner": "Apri il pianificatore dei workshop",
       "remove_all": {
         "title": "Rimuovere tutte le sessioni?",
-        "content": "Tutte le sessioni vengono tolte dalla capacità dei formatori e gli inviti del calendario della formazione inviati per esse vengono ritirati. L'elemento di lavoro rimane.",
+        "content": "Tutte le sessioni vengono tolte dalla capacità dei formatori e gli inviti del calendario della formazione inviati per esse vengono ritirati. L'elemento di lavoro rimane. Le scadenze che le sessioni hanno dato alle attività non completate della lista di controllo vengono cancellate.",
         "confirm": "Rimuovi tutte",
         "loading": "Rimozione in corso",
         "button": "Rimuovi tutte"
@@ -1044,6 +1044,11 @@
       "no_hours": "In questo intervallo non restano ore prenotabili libere. Controlli le ore prenotabili dei formatori e i blocchi nei loro calendari, oppure cerchi più avanti.",
       "too_short": "Questo piano richiede {required} senza interruzioni, preparazione e viaggio inclusi. La fascia libera più lunga è di {longest}. Modifichi la durata o i margini, oppure cerchi più avanti.",
       "window": "Nessun inizio di workshop rientra in quella metà della giornata. Provi «Qualsiasi ora» oppure cerchi più avanti."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{# attività della lista di controllo ha una nuova scadenza.} many{# attività della lista di controllo hanno nuove scadenze.} other{# attività della lista di controllo hanno nuove scadenze.}}",
+      "due_today": "{count, plural, one{# attività scadeva prima di oggi. Ora scade oggi.} many{# attività scadevano prima di oggi. Ora scadono oggi.} other{# attività scadevano prima di oggi. Ora scadono oggi.}}",
+      "later": "Le attività di una lista di controllo ricevono la scadenza quando viene pianificata una sessione."
     }
   }
 }

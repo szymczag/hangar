@@ -717,7 +717,7 @@
       "open_planner": "Abrir el planificador de talleres",
       "remove_all": {
         "title": "¿Eliminar todas las sesiones?",
-        "content": "Todas las sesiones se descuentan de la capacidad de los formadores y se retiran las invitaciones del calendario de formación enviadas para ellas. El elemento de trabajo se conserva.",
+        "content": "Todas las sesiones se descuentan de la capacidad de los formadores y se retiran las invitaciones del calendario de formación enviadas para ellas. El elemento de trabajo se conserva. Se borran las fechas de vencimiento que las sesiones dieron a las tareas sin terminar de la lista de comprobación.",
         "confirm": "Eliminar todas",
         "loading": "Eliminando",
         "button": "Eliminar todas"
@@ -1044,6 +1044,11 @@
       "no_hours": "No quedan horas reservables libres en este intervalo. Revise el horario reservable de los formadores y los bloqueos de sus calendarios, o busque más adelante.",
       "too_short": "Este plan necesita {required} sin interrupción, incluidos la preparación y el desplazamiento. El hueco libre más largo es de {longest}. Ajuste la duración o los márgenes, o busque más adelante.",
       "window": "Ningún inicio de taller cabe en esa mitad del día. Pruebe «Cualquier hora» o busque más adelante."
+    },
+    "checklist_dates": {
+      "changed": "{count, plural, one{# tarea de la lista de comprobación tiene una nueva fecha de vencimiento.} other{# tareas de la lista de comprobación tienen nuevas fechas de vencimiento.}}",
+      "due_today": "{count, plural, one{# tarea vencía antes de hoy. Ahora vence hoy.} other{# tareas vencían antes de hoy. Ahora vencen hoy.}}",
+      "later": "Las tareas de una lista de comprobación reciben su fecha de vencimiento cuando se programa una sesión."
     }
   }
 }

@@ -12,6 +12,7 @@ import pytest
 from django.db import connection
 from django.template.loader import render_to_string
 from django.test.utils import CaptureQueriesContext
+from freezegun import freeze_time
 from rest_framework.test import APIClient
 
 from plane.bgtasks.email_notification_task import create_payload
@@ -43,10 +44,21 @@ from plane.ext.models import (
 from plane.ext.services.issue_types import ensure_project_system_types, ensure_project_workshop_type
 from plane.ext.services.workshop_checklist import apply_checklist_template, apply_default_checklist
 from plane.ext.tasks import notify_checklist_people
+from plane.utils.email import generate_plain_text_from_html
 
 pytestmark = [pytest.mark.contract, pytest.mark.django_db]
 
 FIRST = datetime(2027, 1, 12, 8, 0, tzinfo=dt_timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def clock():
+    """Before every date these tests use: a due date that has passed would become today."""
+    # Loaded before the clock stops: some client libraries subclass datetime when imported.
+    import plane.urls  # noqa: F401
+
+    with freeze_time("2026-12-01T10:00:00Z", tick=True):
+        yield
 
 
 @pytest.fixture(autouse=True)
@@ -150,6 +162,12 @@ def _schedule(user, issue, starts_at, trainer):
     return response
 
 
+def _task(workshop, name, holder):
+    task = Issue.objects.create(name=name, project=workshop.project, workspace=workshop.workspace, parent=workshop)
+    IssueAssignee.objects.create(issue=task, assignee=holder, project=workshop.project, workspace=workshop.workspace)
+    return task
+
+
 def _received(user):
     """The person's notifications, oldest first, as (work item, field, number of tasks)."""
     return [
@@ -211,7 +229,9 @@ class TestNewTasks:
             "emails/notifications/issue-updates.html", {"data": [{"changes": changes}], "actors_involved": 1}
         )
         assert "Tasks assigned to you:" in html
-        assert "Prepare &lt;b&gt;<br>Publish" in html
+        assert "Prepare &lt;b&gt;" in html
+        text = [line.strip() for line in generate_plain_text_from_html(html).splitlines()]
+        assert text[text.index("Prepare <b>") + 1] == "Publish"
 
     def test_nothing_is_queued_when_the_checklist_is_rolled_back(
         self, committed, workspace, workshop, person, create_user
@@ -227,6 +247,65 @@ class TestNewTasks:
         assert Issue.objects.filter(parent=workshop).count() == 0
         webhook.assert_not_called()
         notify.assert_not_called()
+
+    def test_the_people_are_told_only_after_the_commit(
+        self, workspace, workshop, person, create_user, django_capture_on_commit_callbacks
+    ):
+        template = _template(workspace, ("Prepare", -7, person()))
+        with (
+            mock.patch.object(notify_checklist_people, "delay") as notify,
+            mock.patch.object(issue_activity, "delay") as activity,
+            mock.patch.object(issue_description_version_task, "delay"),
+            mock.patch("plane.bgtasks.webhook_task.model_activity.delay"),
+        ):
+            with django_capture_on_commit_callbacks() as callbacks:
+                apply_checklist_template(template=template, issue=workshop, actor=create_user)
+            assert callbacks
+            notify.assert_not_called()
+            activity.assert_not_called()
+
+            for callback in callbacks:
+                callback()
+            notify.assert_called_once()
+            activity.assert_called_once()
+
+    def test_a_follower_of_a_task_hears_nothing_of_a_new_assignment(self, workspace, workshop, person, create_user):
+        holder, follower = person(), person()
+        task = _task(workshop, "Prepare", holder)
+        IssueSubscriber.objects.create(
+            issue=task, subscriber=follower, project=workshop.project, workspace=workshop.workspace
+        )
+
+        notify_checklist_people("checklist_tasks_assigned", str(workshop.id), [str(task.id)], str(create_user.id))
+
+        assert _received(holder) == [(workshop.id, "checklist_tasks_assigned", "1")]
+        assert _received(follower) == []
+
+    def test_a_guest_who_cannot_see_the_workshop_hears_nothing(self, workspace, workshop, person, create_user):
+        guest = person(role=5)
+        task = _task(workshop, "Prepare", guest)
+
+        def notify():
+            notify_checklist_people("checklist_tasks_assigned", str(workshop.id), [str(task.id)], str(create_user.id))
+
+        notify()
+        assert _received(guest) == []
+        assert not EmailNotificationLog.objects.exists()
+
+        Project.objects.filter(pk=workshop.project_id).update(guest_view_all_features=True)
+        notify()
+        assert len(_received(guest)) == 1
+
+    def test_a_task_moved_elsewhere_meanwhile_is_not_counted(self, workspace, workshop, person, create_user):
+        holder = person()
+        here, gone = _task(workshop, "Prepare", holder), _task(workshop, "Publish", holder)
+        Issue.objects.filter(pk=gone.pk).update(parent=None)
+
+        notify_checklist_people(
+            "checklist_tasks_assigned", str(workshop.id), [str(here.id), str(gone.id)], str(create_user.id)
+        )
+
+        assert _received(holder) == [(workshop.id, "checklist_tasks_assigned", "1")]
 
     @pytest.mark.parametrize("route", ["app", "public API", "type change", "apply endpoint"])
     def test_every_route_notifies(
@@ -332,7 +411,8 @@ class TestNewTasks:
                 )
             return len(made)
 
-        assert queries(1) == queries(10)
+        queries(1)  # from here on there is an unsent email to replace
+        assert queries(2) == queries(10)
 
 
 class TestOrder:
@@ -403,11 +483,144 @@ class TestMoving:
         waiting = EmailNotificationLog.objects.get(receiver=first, processed_at__isnull=True)
         assert waiting.data["issue_activity"]["new_value"] == "Prepare: 2027-01-13\nPublish: 2027-01-19"
 
-    def test_unchanged_and_finished_tasks_and_the_mover_send_nothing(
+    def test_a_second_move_leaves_other_waiting_emails_alone(self, committed, workshop, scheduled, create_user):
+        first, second = scheduled
+        committed(_schedule, create_user, workshop, FIRST + timedelta(days=7), create_user)
+        kept = EmailNotificationLog.objects.get(receiver=second)
+        comment = EmailNotificationLog.objects.get(receiver=first)
+        comment.pk = None
+        comment.data = {"issue_activity": {"field": "comment", "new_value": "Hello"}}
+        comment.save()
+        # Only the first person's tasks move now.
+        prepare = Issue.objects.get(parent=workshop, name="Prepare")
+        notify_checklist_people("checklist_due_dates", str(workshop.id), [str(prepare.id)], str(create_user.id))
+
+        kept.refresh_from_db()
+        comment.refresh_from_db()
+        assert kept.processed_at is None and kept.data["issue_activity"]["new_value"] == "Collect: 2027-01-20"
+        assert comment.processed_at is None and comment.data["issue_activity"]["new_value"] == "Hello"
+
+    def test_a_move_is_announced_only_after_the_commit(
+        self, workshop, scheduled, create_user, django_capture_on_commit_callbacks
+    ):
+        with (
+            mock.patch.object(notify_checklist_people, "delay") as notify,
+            mock.patch.object(issue_activity, "delay") as activity,
+        ):
+            with django_capture_on_commit_callbacks() as callbacks:
+                _schedule(create_user, workshop, FIRST + timedelta(days=7), create_user)
+            notify.assert_not_called()
+            activity.assert_not_called()
+
+            for callback in callbacks:
+                callback()
+        notify.assert_called_once()
+        assert activity.call_count >= 3
+
+    def test_the_waiting_email_of_another_workshop_stays(self, committed, workshop, scheduled, create_user):
+        first, _ = scheduled
+        committed(_schedule, create_user, workshop, FIRST + timedelta(days=7), create_user)
+        email = EmailNotificationLog.objects.get(receiver=first)
+        EmailNotificationLog.objects.filter(pk=email.pk).update(entity_identifier=uuid4())
+
+        committed(_schedule, create_user, workshop, FIRST + timedelta(days=8), create_user)
+
+        other = EmailNotificationLog.objects.get(pk=email.pk)
+        assert other.processed_at is None and other.data == email.data
+
+    def test_a_waiting_email_without_task_ids_is_replaced_or_left_as_it_is(
+        self, committed, workshop, scheduled, create_user
+    ):
+        first, second = scheduled
+        committed(_schedule, create_user, workshop, FIRST + timedelta(days=7), create_user)
+        for email in EmailNotificationLog.objects.all():
+            del email.data["task_ids"]
+            email.save()
+        prepare = Issue.objects.get(parent=workshop, name="Prepare")
+
+        notify_checklist_people("checklist_due_dates", str(workshop.id), [str(prepare.id)], str(create_user.id))
+
+        waiting = EmailNotificationLog.objects.filter(processed_at__isnull=True)
+        assert {email.receiver_id: email.data["issue_activity"]["new_value"] for email in waiting} == {
+            first.id: "Prepare: 2027-01-12",
+            second.id: "Collect: 2027-01-20",
+        }
+
+    def test_an_email_with_no_tasks_left_is_not_sent(
         self, committed, workspace, workshop, project, scheduled, create_user
     ):
         first, second = scheduled
+        committed(_schedule, create_user, workshop, FIRST + timedelta(days=7), create_user)
         done = State.objects.create(name="Done", project=project, workspace=workspace, group="completed")
+        Issue.objects.filter(parent=workshop, name="Collect").update(state=done)
+
+        committed(_schedule, create_user, workshop, FIRST + timedelta(days=8), create_user)
+
+        assert not EmailNotificationLog.objects.filter(receiver=second, processed_at__isnull=True).exists()
+        assert EmailNotificationLog.objects.filter(receiver=first, processed_at__isnull=True).count() == 1
+
+    def test_a_holder_who_moves_the_workshop_again_reads_the_new_dates(
+        self, committed, workspace, workshop, project, scheduled, create_user
+    ):
+        first, second = scheduled
+        TrainerProfile.objects.create(workspace=workspace, user=first)
+        committed(_schedule, create_user, workshop, FIRST + timedelta(days=7), create_user)
+
+        committed(_schedule, first, workshop, FIRST + timedelta(days=8), create_user)
+
+        waiting = EmailNotificationLog.objects.get(receiver=first, processed_at__isnull=True)
+        assert waiting.data["issue_activity"]["new_value"] == "Prepare: 2027-01-13\nPublish: 2027-01-19"
+        assert len(_received(first)) == 1
+        assert len(_received(second)) == 2
+
+    def test_an_email_about_new_tasks_goes_out_with_the_dates_of_a_later_move(
+        self, committed, workspace, workshop, person, create_user
+    ):
+        holder = person()
+        template = _template(workspace, ("Prepare", -7, holder))
+        committed(_schedule, create_user, workshop, FIRST, create_user)
+        committed(apply_checklist_template, template=template, issue=workshop, actor=create_user)
+
+        committed(_schedule, create_user, workshop, FIRST + timedelta(days=7), create_user)
+
+        waiting = EmailNotificationLog.objects.filter(receiver=holder, processed_at__isnull=True)
+        assert sorted(
+            (email.data["issue_activity"]["field"], email.data["issue_activity"]["new_value"]) for email in waiting
+        ) == [
+            ("checklist_due_dates", "Prepare: 2027-01-12"),
+            ("checklist_tasks_assigned", "Prepare: 2027-01-12"),
+        ]
+
+    def test_the_email_lists_the_earliest_task_first(self, workspace, workshop, person, create_user):
+        holder = person()
+        tasks = [_task(workshop, name, holder) for name in ("Undated", "Late", "Early B", "Early A")]
+        for task, date in zip(tasks[1:], ("2027-02-01", "2027-01-05", "2027-01-05"), strict=True):
+            Issue.objects.filter(pk=task.pk).update(target_date=date)
+
+        notify_checklist_people(
+            "checklist_due_dates", str(workshop.id), [str(task.id) for task in tasks], str(create_user.id)
+        )
+
+        changes = create_payload({str(create_user.id): [EmailNotificationLog.objects.get().data]})
+        html = render_to_string(
+            "emails/notifications/issue-updates.html",
+            {"data": [{"changes": changes[str(create_user.id)]}], "actors_involved": 1},
+        )
+        text = [line.strip() for line in generate_plain_text_from_html(html).splitlines() if line.strip()]
+        start = text.index("New due dates:") + 1
+        assert text[start : start + 4] == [
+            "Early A: 2027-01-05",
+            "Early B: 2027-01-05",
+            "Late: 2027-02-01",
+            "Undated: no due date",
+        ]
+
+    @pytest.mark.parametrize("group", ["completed", "cancelled"])
+    def test_unchanged_and_finished_tasks_and_the_mover_send_nothing(
+        self, group, committed, workspace, workshop, project, scheduled, create_user
+    ):
+        first, second = scheduled
+        done = State.objects.create(name="Done", project=project, workspace=workspace, group=group)
         Issue.objects.filter(parent=workshop, name="Collect").update(state=done)
         TrainerProfile.objects.create(workspace=workspace, user=first)
         ProjectMember.objects.filter(project=project, member=first).update(role=20)

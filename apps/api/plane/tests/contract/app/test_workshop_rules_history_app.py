@@ -20,6 +20,7 @@ from unittest import mock
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from freezegun import freeze_time
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -100,6 +101,16 @@ def _issue_row_locks(queries):
         for query in queries
         if 'FROM "issues"' in query["sql"] and ("FOR UPDATE" in query["sql"] or "FOR NO KEY UPDATE" in query["sql"])
     ]
+
+
+@pytest.fixture(autouse=True)
+def clock():
+    """Before every date these tests use: a due date that has passed would become today."""
+    # Loaded before the clock stops: some client libraries subclass datetime when imported.
+    import plane.urls  # noqa: F401
+
+    with freeze_time("2026-12-01T10:00:00Z", tick=True):
+        yield
 
 
 @pytest.fixture
