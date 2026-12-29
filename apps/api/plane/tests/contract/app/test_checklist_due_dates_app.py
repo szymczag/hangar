@@ -393,3 +393,43 @@ def test_the_history_records_a_cleared_date(tasks, create_user, django_capture_o
 
     survey = IssueActivity.objects.get(issue__name="Survey", field="target_date")
     assert (survey.old_value, survey.new_value) == ("2027-05-11", "")
+
+
+def test_the_planner_dates_the_tasks_and_says_how_many(tasks, create_user, clock, monkeypatch):
+    from plane.tests.contract.app.test_capacity_app import _readable_calendar
+
+    _readable_calendar(monkeypatch)
+    weekdays = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+    TrainerProfile.objects.filter(user=create_user).update(
+        weekly_schedule={day: [{"start": "00:00", "end": "23:59"}] for day in weekdays}
+    )
+    clock.move_to("2027-05-06T10:00:00Z")
+    client = _client(create_user)
+    plans = f"/api/workspaces/{tasks.workspace.slug}/capacity/plans/"
+    draft = client.post(
+        plans,
+        {
+            "title": "NetSec workshop",
+            "duration_minutes": 240,
+            "preparation_minutes": 0,
+            "travel_before_minutes": 0,
+            "travel_after_minutes": 0,
+            "trainer_ids": [str(create_user.id)],
+            "issue_id": str(tasks.id),
+        },
+        format="json",
+    ).data
+    response = client.post(
+        f"{plans}{draft['id']}/schedule/",
+        {
+            "revision": draft["revision"],
+            "trainer_id": str(create_user.id),
+            "workshop_starts_at": FIRST.isoformat(),
+            "idempotency_key": "6f0c0f0e-5f0e-4d8e-9a55-0d6f4f4d2a11",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201, response.data
+    assert response.data["checklist_dates"] == {"changed": 4, "due_today": 2}
+    assert _dates(tasks) == {"Room": "05-06", "Materials": "05-06", "Deliver": "05-10", "Survey": "05-11"}
