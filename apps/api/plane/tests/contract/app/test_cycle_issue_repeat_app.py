@@ -99,7 +99,7 @@ def test_two_requests_at_once_add_it_once(project, cycle, activity, create_user)
 
     # The first request has added the row and not committed yet.
     with transaction.atomic():
-        Issue.objects.select_for_update(no_key=True).get(pk=issue.pk)
+        Cycle.objects.select_for_update(no_key=True).get(pk=cycle.pk)
         CycleIssue.objects.create(issue=issue, cycle=cycle, project=project, workspace=project.workspace)
         thread = threading.Thread(target=repeat)
         thread.start()

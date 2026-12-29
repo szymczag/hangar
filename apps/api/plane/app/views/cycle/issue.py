@@ -240,15 +240,11 @@ class CycleIssueViewSet(BaseViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Fork (see FORK.md): a repeated request succeeds and changes nothing. The lock makes one of two
-        # requests at the same time wait and then see the row of the other.
+        # Fork (see FORK.md): a repeated request succeeds and changes nothing. Requests for the same cycle
+        # take turns, so one of two at the same time sees the rows of the other. Only the cycle is locked:
+        # locks on the work items would deadlock with requests that take them in another order.
         with transaction.atomic():
-            list(
-                Issue.objects.select_for_update(of=("self",), no_key=True)
-                .filter(workspace__slug=slug, project_id=project_id, pk__in=issues)
-                .order_by("pk")
-                .values_list("pk")
-            )
+            Cycle.objects.select_for_update(no_key=True).get(pk=cycle.pk)
             already_there = list(
                 CycleIssue.objects.filter(cycle_id=cycle_id, issue_id__in=issues).values_list("issue_id", flat=True)
             )
