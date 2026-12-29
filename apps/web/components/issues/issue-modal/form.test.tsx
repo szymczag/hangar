@@ -164,6 +164,14 @@ describe("saving a Workshop", () => {
     expect(mocks.mutate).toHaveBeenCalled();
   });
 
+  it("offers and sends no checklist once the Workshop exists", async () => {
+    await open({ created: { id: "new", type_id: "workshop" } });
+    await type("NetSec");
+    expect(field().templates).toEqual([]);
+    await save();
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("checklist_template_id");
+  });
+
   it("sends no choice with a saved draft", async () => {
     await openDraft();
     await choose("online");
