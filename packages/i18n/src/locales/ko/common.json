@@ -280,6 +280,7 @@
   "draft_issue": "초안 작업 항목",
   "issue_updated_successfully": "작업 항목이 성공적으로 업데이트되었습니다",
   "issue_could_not_be_updated": "작업 항목을 업데이트할 수 없습니다",
+  "issue_partly_updated": "작업 항목은 저장되었지만 다음 부분은 저장되지 않았습니다: {part}. 다시 시도해 주십시오.",
   "create_a_draft": "초안 생성",
   "save_to_drafts": "초안에 저장",
   "save": "저장",

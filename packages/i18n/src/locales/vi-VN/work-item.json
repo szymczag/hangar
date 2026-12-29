@@ -466,7 +466,7 @@
     "gone": "Danh sách kiểm tra này không còn tồn tại. Vui lòng chọn danh sách khác.",
     "trainer_required": "Workshop cần ít nhất một giảng viên đang hoạt động. Hãy điền trường giảng viên hoặc \"{assignees}\" và chỉ giao cho giảng viên đang hoạt động.",
     "assignee_required": "Workshop cần ít nhất một giảng viên đang hoạt động. Hãy điền trường \"{assignees}\" và chỉ giao cho giảng viên đang hoạt động.",
-    "not_loaded": "Chưa tải được danh sách kiểm tra. Nếu không chọn, danh sách kiểm tra mặc định sẽ được thêm."
+    "not_loaded": "Chưa tải được danh sách kiểm tra. Nếu không chọn, danh sách kiểm tra mặc định sẽ được thêm, nếu có."
   },
   "work_item_copy": {
     "sub_items": {

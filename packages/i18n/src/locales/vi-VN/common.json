@@ -280,6 +280,7 @@
   "draft_issue": "Mục công việc nháp",
   "issue_updated_successfully": "Đã cập nhật mục công việc thành công",
   "issue_could_not_be_updated": "Không thể cập nhật mục công việc",
+  "issue_partly_updated": "Mục công việc đã được lưu, nhưng phần này thì chưa: {part}. Vui lòng thử lại.",
   "create_a_draft": "Tạo bản nháp",
   "save_to_drafts": "Lưu vào bản nháp",
   "save": "Lưu",

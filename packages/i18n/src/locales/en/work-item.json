@@ -466,7 +466,7 @@
     "gone": "This checklist no longer exists. Please choose another one.",
     "trainer_required": "A Workshop needs at least one active trainer. Fill in the field for trainers or “{assignees}”, and assign only active trainers.",
     "assignee_required": "A Workshop needs at least one active trainer. Fill in “{assignees}”, and assign only active trainers.",
-    "not_loaded": "The checklists have not loaded. Without a choice, the default checklist is added."
+    "not_loaded": "The checklists have not loaded. Without a choice, the default checklist is added, if there is one."
   },
   "work_item_copy": {
     "sub_items": {

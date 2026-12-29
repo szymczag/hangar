@@ -5,7 +5,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { isEqual, xor } from "lodash-es";
+import { isEqual, omit, pickBy, xor } from "lodash-es";
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 // Hangar imports
@@ -81,6 +81,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const [description, setDescription] = useState<string | undefined>(undefined);
   const [uploadedAssets, setUploadedAssets] = useState<TPendingEditorAsset[]>([]);
   const [relocationsInFlight, setRelocationsInFlight] = useState(0);
+  // Set when the work item itself was saved but a later step of the same edit failed.
+  const [partlySaved, setPartlySaved] = useState<{ before: Partial<TIssue>; now: Partial<TIssue> } | null>(null);
   const [isDuplicateModalOpen, setIsDuplicateModalOpen] = useState(false);
   // store hooks
   const { t } = useTranslation();
@@ -132,6 +134,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     // and return to avoid activeProjectId being set to some other project
     if (!isOpen) {
       setActiveProjectId(null);
+      setPartlySaved(null);
       return;
     }
 
@@ -409,14 +412,33 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const handleUpdateIssue = async (payload: Partial<TIssue>): Promise<TIssue | undefined> => {
     if (!workspaceSlug || !payload.project_id || !data?.id) return;
 
+    const before = partlySaved?.before ?? { ...data };
+    let now = partlySaved?.now ?? before;
+    // A value saved by the failed attempt and since put back is no change to the form, but it is one here.
+    const wanted: Partial<TIssue> = {
+      ...pickBy(before, (value, key) => !isEqual(value, now[key as keyof TIssue])),
+      ...payload,
+    };
+    const fields = omit(wanted, ["cycle_id", "module_ids", "checklist_template_id"]);
+    // What is being saved after the work item itself, for the message if it fails.
+    let part: string | undefined;
+
     try {
-      if (isDraft) await draftIssues.updateIssue(workspaceSlug.toString(), data.id, payload);
-      else if (updateIssue) await updateIssue(payload.project_id, data.id, payload);
+      if (!partlySaved || !isEqual({ ...now, ...fields }, now)) {
+        if (isDraft) await draftIssues.updateIssue(workspaceSlug.toString(), data.id, wanted);
+        else if (updateIssue) await updateIssue(payload.project_id, data.id, wanted);
+        now = { ...now, ...fields };
+      }
 
       // Run cycle, module, and property changes sequentially to avoid
       // optimistic store writes from racing against each other.
-      await handleCycleChange(data, payload);
-      await handleModuleChange(data, payload);
+      part = "common.cycle";
+      await handleCycleChange(now, wanted);
+      if ("cycle_id" in wanted) now = { ...now, cycle_id: wanted.cycle_id };
+      part = "common.modules";
+      await handleModuleChange(now, wanted);
+      if ("module_ids" in wanted) now = { ...now, module_ids: wanted.module_ids };
+      part = "common.custom_properties";
       await handleCreateUpdatePropertyValues({
         issueId: data.id,
         issueTypeId: payload.type_id,
@@ -449,16 +471,16 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       handleClose();
     } catch (error: any) {
       console.error(error);
+      if (part) setPartlySaved({ before, now });
+      // Naming a trainer assigns them only in a new Workshop, not in an edit.
+      const describe = (fallback: string) =>
+        getWorkItemCreateErrorMessage(error, t, fallback, "workshop_checklist.assignee_required");
       setToast({
         type: "error",
         title: t("error"),
-        // Naming a trainer assigns them only in a new Workshop, not in an edit.
-        message: getWorkItemCreateErrorMessage(
-          error,
-          t,
-          t("issue_could_not_be_updated"),
-          "workshop_checklist.assignee_required"
-        ),
+        message: part
+          ? `${t("issue_partly_updated", { part: t(part) })} ${describe("")}`.trim()
+          : describe(t("issue_could_not_be_updated")),
       });
       // The form keeps what was entered only when it learns of the failure.
       throw error;
@@ -495,6 +517,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     issueTitleRef: issueTitleRef,
     data: {
       ...data,
+      // The type the server has by now: a work item that already became a Workshop takes no checklist.
+      ...(partlySaved && { type_id: partlySaved.now.type_id }),
       description_html: description,
       cycle_id: data?.cycle_id ? data?.cycle_id : cycleId ? cycleId.toString() : null,
       module_ids: data?.module_ids ? data?.module_ids : moduleId ? [moduleId.toString()] : null,

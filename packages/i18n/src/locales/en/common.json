@@ -280,6 +280,7 @@
   "draft_issue": "Draft work item",
   "issue_updated_successfully": "Work item updated successfully",
   "issue_could_not_be_updated": "Work item could not be updated",
+  "issue_partly_updated": "The work item was saved, but this part was not: {part}. Please try again.",
   "create_a_draft": "Create a draft",
   "save_to_drafts": "Save to Drafts",
   "save": "Save",

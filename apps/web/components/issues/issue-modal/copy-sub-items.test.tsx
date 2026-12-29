@@ -23,6 +23,10 @@ const mocks = vi.hoisted(() => ({
   form: undefined as unknown,
   create: vi.fn(),
   update: vi.fn(),
+  cycle: vi.fn(),
+  removeCycle: vi.fn(),
+  modules: vi.fn(),
+  values: vi.fn(),
   setToast: vi.fn(),
   source: { id: "source", sub_issues_count: 3 } as { id: string; sub_issues_count: number } | undefined,
 }));
@@ -50,15 +54,25 @@ vi.mock("@/hooks/context/use-issue-modal", () => ({
     allowedProjectIds: ["project", "other"],
     getPropertyValuesBundle: () => Promise.resolve({ size: ["L"] }),
     handleCreateSubWorkItem: () => Promise.resolve(),
+    handleCreateUpdatePropertyValues: mocks.values,
     setIssuePropertyValues: () => {},
   }),
 }));
-vi.mock("@/hooks/store/use-cycle", () => ({ useCycle: () => ({}) }));
+vi.mock("@/hooks/store/use-cycle", () => ({ useCycle: () => ({ fetchCycleDetails: () => Promise.resolve() }) }));
 vi.mock("@/hooks/store/use-editor-asset", () => ({ useEditorAsset: () => ({}) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({
   useIssueDetail: () => ({ fetchIssue: () => Promise.resolve({}), issue: { getIssueById: () => mocks.source } }),
 }));
-vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: { createIssue: mocks.create } }) }));
+vi.mock("@/hooks/store/use-issues", () => ({
+  useIssues: () => ({
+    issues: {
+      createIssue: mocks.create,
+      addIssueToCycle: mocks.cycle,
+      removeIssueFromCycle: mocks.removeCycle,
+      changeModulesInIssue: mocks.modules,
+    },
+  }),
+}));
 vi.mock("@/hooks/store/use-module", () => ({ useModule: () => ({}) }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectByIdentifier: () => undefined }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => "PROJECT" }));
@@ -96,6 +110,8 @@ const sent = (call = 0) => mocks.create.mock.calls[call][1];
 beforeEach(() => {
   mocks.source = { id: "source", sub_issues_count: 3 };
   mocks.create.mockResolvedValue({ id: "new", project_id: "project" });
+  for (const mock of [mocks.update, mocks.cycle, mocks.modules, mocks.values])
+    mock.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -246,6 +262,75 @@ describe("Turning a work item into a Workshop", () => {
       ["error", 'workshop_checklist.assignee_required {"assignees":"assignees"}'],
     ]);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  const edit = {
+    project_id: "project",
+    type_id: "workshop",
+    start_date: "2027-05-01",
+    cycle_id: "cycle",
+    module_ids: ["module"],
+  } as Partial<TIssue>;
+  const calls = () => [mocks.update, mocks.cycle, mocks.modules, mocks.values].map((mock) => mock.mock.calls.length);
+  const openTask = async (onClose: () => void) => {
+    await openCopy(
+      { id: "task", project_id: "project", type_id: "task", start_date: null, cycle_id: null, module_ids: [] },
+      onClose
+    );
+    expect(form().data?.type_id).toBe("task");
+  };
+
+  it.each([
+    ["cycle", "common.cycle", [1, 2, 1, 1]],
+    ["modules", "common.modules", [1, 1, 2, 1]],
+    ["values", "common.custom_properties", [1, 1, 1, 2]],
+  ] as const)("repeats only what failed after the work item itself was saved: %s", async (step, part, expected) => {
+    mocks[step].mockRejectedValueOnce({ error: "Reason" });
+    const onClose = vi.fn();
+    await openTask(onClose);
+    await save({ ...edit, checklist_template_id: "online" } as Partial<TIssue>);
+    expect(mocks.setToast.mock.calls.map(([toast]) => [toast.type, toast.message])).toEqual([
+      ["error", `issue_partly_updated {"part":"${part}"} Reason`],
+    ]);
+    expect(onClose).not.toHaveBeenCalled();
+    // The form reads from the type that there is no checklist to choose any more.
+    expect(form().data?.type_id).toBe("workshop");
+    await save(edit);
+    expect(calls()).toEqual(expected);
+    expect(mocks.setToast).toHaveBeenLastCalledWith(expect.objectContaining({ type: "success" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves the work item again when something else changed before the retry", async () => {
+    mocks.modules.mockRejectedValueOnce(undefined);
+    await openTask(() => {});
+    await save(edit);
+    expect(mocks.setToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'issue_partly_updated {"part":"common.modules"}' })
+    );
+    // The start date and the cycle are back as they were, which the form does not count as a change.
+    const { start_date: _date, cycle_id: _cycle, ...rest } = edit;
+    await save({ ...rest, priority: "high" });
+    expect(mocks.update).toHaveBeenLastCalledWith(
+      "project",
+      "task",
+      expect.objectContaining({ start_date: null, priority: "high" })
+    );
+    expect(mocks.removeCycle).toHaveBeenCalledWith("acme", "project", "cycle", "task");
+    expect(calls()).toEqual([2, 1, 2, 1]);
+  });
+
+  it("starts afresh when it is opened again", async () => {
+    mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+    const data = { id: "task", project_id: "project", type_id: "task" };
+    const modal = (isOpen: boolean) => <CreateUpdateIssueModalBase isOpen={isOpen} onClose={() => {}} data={data} />;
+    const { rerender } = render(modal(true));
+    await act(async () => {});
+    await save(edit);
+    expect(form().data?.type_id).toBe("workshop");
+    await act(async () => rerender(modal(false)));
+    await act(async () => rerender(modal(true)));
+    expect(form().data?.type_id).toBe("task");
   });
 });
 

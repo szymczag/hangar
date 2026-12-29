@@ -280,6 +280,7 @@
   "draft_issue": "Rascunhar item de trabalho",
   "issue_updated_successfully": "Item de trabalho atualizado com sucesso",
   "issue_could_not_be_updated": "Não foi possível atualizar o item de trabalho",
+  "issue_partly_updated": "O item de trabalho foi salvo, mas esta parte não: {part}. Tente novamente.",
   "create_a_draft": "Criar um rascunho",
   "save_to_drafts": "Salvar em rascunhos",
   "save": "Salvar",

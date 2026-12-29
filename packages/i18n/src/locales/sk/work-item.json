@@ -466,7 +466,7 @@
     "gone": "Tento kontrolný zoznam už neexistuje. Vyberte prosím iný.",
     "trainer_required": "Workshop potrebuje aspoň jedného aktívneho lektora. Vyplňte pole pre lektorov alebo „{assignees}“ a priraďujte iba aktívnych lektorov.",
     "assignee_required": "Workshop potrebuje aspoň jedného aktívneho lektora. Vyplňte pole „{assignees}“ a priraďujte iba aktívnych lektorov.",
-    "not_loaded": "Kontrolné zoznamy sa nenačítali. Bez výberu sa pridá predvolený kontrolný zoznam."
+    "not_loaded": "Kontrolné zoznamy sa nenačítali. Bez výberu sa pridá predvolený kontrolný zoznam, ak existuje."
   },
   "work_item_copy": {
     "sub_items": {

@@ -466,7 +466,7 @@
     "gone": "Această listă de verificare nu mai există. Alegeți alta.",
     "trainer_required": "Un workshop are nevoie de cel puțin un formator activ. Completați câmpul pentru formatori sau „{assignees}” și atribuiți numai formatori activi.",
     "assignee_required": "Un workshop are nevoie de cel puțin un formator activ. Completați câmpul „{assignees}” și atribuiți numai formatori activi.",
-    "not_loaded": "Listele de verificare nu s-au încărcat. Fără o alegere, se adaugă lista implicită."
+    "not_loaded": "Listele de verificare nu s-au încărcat. Fără o alegere, se adaugă lista implicită, dacă există."
   },
   "work_item_copy": {
     "sub_items": {
