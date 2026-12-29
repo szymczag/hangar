@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({
   propertyValues: {} as Record<string, string[]>,
   params: { workspaceSlug: "acme", projectId: "project" } as Record<string, string>,
   setToast: vi.fn(),
+  dismissToast: vi.fn(),
   source: { id: "source", sub_issues_count: 3 } as { id: string; sub_issues_count: number } | undefined,
 }));
 
@@ -54,7 +55,7 @@ vi.mock("@plane/i18n", () => ({
     t: (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key),
   }),
 }));
-vi.mock("@plane/blocks/toast", () => ({ setToast: mocks.setToast }));
+vi.mock("@plane/blocks/toast", () => ({ setToast: mocks.setToast, dismissToast: mocks.dismissToast }));
 vi.mock("next/navigation", () => ({ useParams: () => mocks.params }));
 vi.mock("@/hooks/context/use-issue-modal", () => ({
   useIssueModal: () => ({
@@ -306,6 +307,7 @@ describe("Turning a work item into a Workshop", () => {
     ["values", "common.custom_properties", [1, 1, 1, 2]],
   ] as const)("repeats only what failed after the work item itself was saved: %s", async (step, part, expected) => {
     mocks[step].mockRejectedValueOnce({ error: "Reason" });
+    mocks.setToast.mockReturnValueOnce("failed");
     const onClose = vi.fn();
     await openTask(onClose);
     await save({ ...edit, checklist_template_id: "online" } as Partial<TIssue>);
@@ -317,6 +319,7 @@ describe("Turning a work item into a Workshop", () => {
     expect(form().data?.type_id).toBe("workshop");
     await save(edit);
     expect(calls()).toEqual(expected);
+    expect(mocks.dismissToast.mock.calls).toEqual([["failed"]]);
     expect(mocks.setToast).toHaveBeenLastCalledWith(expect.objectContaining({ type: "success" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -503,22 +506,55 @@ describe("Creating a work item whose cycle or modules could not be saved", () =>
     expect(mocks.cycle).toHaveBeenLastCalledWith("acme", "project", "cycle", ["next"], false);
   });
 
-  it("copies the sub-work items once and reports what the server left out once", async () => {
-    mocks.modules.mockRejectedValueOnce({ error: "Reason" });
-    mocks.create.mockResolvedValue({
-      id: "new",
-      project_id: "project",
-      skipped_assignees: 2,
-      checklist: { created: 3, skipped_assignees: ["Anna"], failed: false, due_today: 0 },
+  describe("with people left out", () => {
+    const LEFT_OUT = [
+      ["warning", 'work_item_copy.sub_items.skipped_assignees {"count":2}'],
+      ["warning", 'workshop_checklist.skipped {"names":"Anna"}'],
+    ];
+    const ERROR = ["error", 'issue_partly_updated {"part":"common.modules"} Reason'];
+
+    beforeEach(() => {
+      mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+      mocks.create.mockResolvedValue({
+        id: "new",
+        project_id: "project",
+        skipped_assignees: 2,
+        checklist: { created: 3, skipped_assignees: ["Anna"], failed: false, due_today: 0 },
+      });
     });
-    await openNew({ data: { project_id: "project", sourceIssueId: "source" } });
+
+    it("copies the sub-work items once, and names the people once, when everything is saved", async () => {
+      mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+      await openNew({ data: { project_id: "project", sourceIssueId: "source" } });
+      await save(item);
+      expect(sent()).toMatchObject({ copy_sub_items_from: "source" });
+      expect(form().copySubItems).toBeUndefined();
+      // Nothing may cover the message about the part that was not saved.
+      expect(toasts()).toEqual([ERROR]);
+      await save(item);
+      expect(toasts()).toEqual([ERROR, ERROR]);
+      await save(item);
+      expect(mocks.create).toHaveBeenCalledTimes(1);
+      expect(toasts().slice(2)).toEqual([["success", 'workshop_checklist.created {"count":3}'], ...LEFT_OUT]);
+    });
+
+    it("names the people when it is closed without the rest", async () => {
+      await openNew();
+      await save(item);
+      expect(toasts()).toEqual([ERROR]);
+      act(() => form().onClose());
+      expect(toasts()).toEqual([ERROR, ...LEFT_OUT]);
+    });
+  });
+
+  it("takes the message of a failed save away with the next one", async () => {
+    mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+    mocks.setToast.mockReturnValueOnce("first");
+    await openNew();
     await save(item);
-    expect(sent()).toMatchObject({ copy_sub_items_from: "source" });
-    expect(form().copySubItems).toBeUndefined();
+    expect(mocks.dismissToast).not.toHaveBeenCalled();
     await save(item);
-    expect(mocks.create).toHaveBeenCalledTimes(1);
-    expect(toasts().map(([type]) => type)).toEqual(["error", "warning", "warning", "success"]);
-    expect(toasts().at(-1)).toEqual(["success", 'workshop_checklist.created {"count":3}']);
+    expect(mocks.dismissToast.mock.calls).toEqual([["first"]]);
   });
 
   it("tells whoever opened it about the work item when it is closed without the rest", async () => {
