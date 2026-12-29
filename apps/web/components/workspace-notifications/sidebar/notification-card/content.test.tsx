@@ -10,6 +10,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { TNotification } from "@plane/types";
 import { NotificationContent } from "./content";
 
+vi.mock("@plane/i18n", () => ({
+  useTranslation: () => ({ t: (key: string, values: object) => `${key} ${JSON.stringify(values)}` }),
+}));
 vi.mock("@/components/editor/lite-text", () => ({ LiteTextEditor: () => null }));
 
 afterEach(cleanup);
@@ -31,4 +34,18 @@ it.each([
     <NotificationContent notification={notification} workspaceId="w" workspaceSlug="w" projectId="p" />
   );
   expect(container.textContent?.replace(/\s+/g, " ")).toBe(`Ada ${text}`);
+});
+
+it.each([
+  ["checklist_tasks_assigned", "tasks_assigned"],
+  ["checklist_due_dates", "due_dates_changed"],
+])("tells about all tasks of a checklist at once: %s", (field, message) => {
+  const notification = {
+    data: { issue_activity: { field, old_value: "", new_value: "3", verb: "updated" } },
+    triggered_by_details: { display_name: "Ada" },
+  } as unknown as TNotification;
+  const { container } = render(
+    <NotificationContent notification={notification} workspaceId="w" workspaceSlug="w" projectId="p" />
+  );
+  expect(container.textContent?.replace(/\s+/g, " ")).toBe(`Ada workshop_planner.notification.${message} {"count":3}.`);
 });

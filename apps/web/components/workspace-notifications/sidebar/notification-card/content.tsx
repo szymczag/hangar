@@ -15,6 +15,7 @@ import {
   stripAndTruncateHTML,
 } from "@plane/utils";
 // components
+import { ChecklistNotificationMessage } from "@/components/workspace-notifications/notification-card/checklist-message";
 import { LiteTextEditor } from "@/components/editor/lite-text";
 import {
   ADDITIONAL_NOTIFICATION_CONTENT_MAP,
@@ -126,6 +127,17 @@ export const BASE_NOTIFICATION_CONTENT_MAP: TNotificationContentMap = {
   estimate_points: getEstimateContent,
   estimate_categories: getEstimateContent,
   estimate_time: getEstimateContent,
+  // Fork (see FORK.md): one notification for all the checklist tasks a person got, or whose due date a move changed.
+  checklist_tasks_assigned: ({ newValue }) => ({
+    action: null,
+    value: <ChecklistNotificationMessage event="tasks_assigned" count={newValue} />,
+    showConnector: false,
+  }),
+  checklist_due_dates: ({ newValue }) => ({
+    action: null,
+    value: <ChecklistNotificationMessage event="due_dates_changed" count={newValue} />,
+    showConnector: false,
+  }),
 };
 
 // Helper to get content details from maps

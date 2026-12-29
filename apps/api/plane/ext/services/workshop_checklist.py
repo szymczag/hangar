@@ -19,7 +19,6 @@ from datetime import timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
-from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -143,6 +142,16 @@ def _assignable(project_id, candidate_ids):
     )
 
 
+def set_manual_order(issues):
+    """Hand the work items' own `sort_order` values out again, ascending in the order given."""
+    values = sorted(issue.sort_order for issue in issues)
+    if [issue.sort_order for issue in issues] == values:
+        return
+    for issue, value in zip(issues, values, strict=True):
+        issue.sort_order = value
+    Issue.objects.bulk_update(issues, ["sort_order"])
+
+
 @transaction.atomic
 def apply_checklist_template(*, template, issue, actor, request=None):
     """Create the template's subtasks under `issue`, skipping ones already there.
@@ -209,7 +218,9 @@ def apply_checklist_template(*, template, issue, actor, request=None):
     )
 
     created = []
-    for item in items:
+    created_assignees = {}
+    # Last first: lists show the newest work item on top, so the checklist reads in its own order.
+    for item in reversed(items):
         if item.title in existing_names or item.id in existing_items:
             continue
         child = Issue.objects.create(
@@ -229,6 +240,7 @@ def apply_checklist_template(*, template, issue, actor, request=None):
             for value in _assignee_ids(item, workshop_trainer_ids=workshop_trainer_ids, role_members=role_members)
             if value in allowed
         ]
+        created_assignees[child.id] = assignee_ids
         if assignee_ids:
             try:
                 IssueAssignee.objects.bulk_create(
@@ -259,40 +271,35 @@ def apply_checklist_template(*, template, issue, actor, request=None):
         existing_names.add(item.title)
         created.append(child)
 
+    created.reverse()
     if created:
-        # Imported here, not at module scope: `plane.app.serializers` imports
-        # `plane.ext.services`, and this task imports `plane.app.serializers`
-        # back. At module scope that closes a cycle and the whole app fails to
-        # boot on a partially initialized serializers module.
-        from plane.bgtasks.issue_activities_task import issue_activity
+        set_manual_order(created)
+        origin = base_host(request=request, is_app=True)
+        slug = issue.workspace.slug
 
-        epoch = int(timezone.now().timestamp())
-        origin = base_host(request=request, is_app=True) if request is not None else None
-        # A subtask that appears from nowhere is a small mystery in a work item's
-        # history, so each one announces itself the way a hand-created one would.
-        payloads = [
-            {
-                "issue_id": str(child.id),
-                "requested_data": json.dumps({"name": child.name, "parent_id": str(issue.id)}, cls=DjangoJSONEncoder),
-            }
-            for child in created
-        ]
-        transaction.on_commit(
-            lambda: [
-                issue_activity.delay(
-                    type="issue.activity.created",
-                    requested_data=payload["requested_data"],
-                    current_instance=None,
-                    issue_id=payload["issue_id"],
-                    actor_id=str(actor.id),
-                    project_id=str(issue.project_id),
-                    epoch=epoch,
-                    notification=True,
-                    origin=origin,
-                )
-                for payload in payloads
-            ]
-        )
+        def announce():
+            # Imported here, not at module scope: `plane.app.serializers` imports
+            # `plane.ext.services`, and these import the serializers back. At
+            # module scope that closes a cycle and the app fails to boot.
+            from plane.ext.services.checklist_notices import TASKS_ASSIGNED
+            from plane.ext.services.sub_item_copy import queue_created_sub_items
+            from plane.ext.tasks import notify_checklist_people
+
+            # Everything creating a task by hand does, except that a person with
+            # several tasks is notified once.
+            queue_created_sub_items(
+                parent=issue,
+                result={"created": created, "assignee_ids": created_assignees},
+                actor=actor,
+                slug=slug,
+                origin=origin,
+                notification=False,
+            )
+            notify_checklist_people.delay(
+                TASKS_ASSIGNED, str(issue.id), [str(child.id) for child in created], str(actor.id)
+            )
+
+        transaction.on_commit(announce)
 
     return {"created": created, "skipped_assignees": skipped_assignees}
 
@@ -361,7 +368,8 @@ def backfill_target_dates(issue, *, actor=None, request=None):
     decision and is left alone.
 
     With an `actor`, every changed date is recorded in the subtask's history as
-    an ordinary due date change made by that person.
+    an ordinary due date change made by that person, and the people of the
+    unfinished tasks among them get one notification for the whole move.
     """
     anchor = workshop_anchor(issue)
     if anchor is None:
@@ -371,7 +379,7 @@ def backfill_target_dates(issue, *, actor=None, request=None):
         issue__parent_id=issue.id,
         issue__deleted_at__isnull=True,
         due_date_source=WorkshopChecklistOrigin.DueDateSource.SYSTEM,
-    ).select_related("issue")
+    ).select_related("issue__state")
     updated = []
     changes = []
     now = timezone.now()
@@ -387,13 +395,21 @@ def backfill_target_dates(issue, *, actor=None, request=None):
         Issue.objects.bulk_update(updated, ["target_date", "updated_at"])
     if changes and actor is not None:
         from plane.bgtasks.issue_activities_task import issue_activity
+        from plane.ext.services.checklist_notices import DUE_DATES_CHANGED
+        from plane.ext.tasks import notify_checklist_people
 
         epoch = int(now.timestamp())
         origin_host = base_host(request=request, is_app=True) if request is not None else None
         actor_id = str(actor.id)
         project_id = str(issue.project_id)
-        transaction.on_commit(
-            lambda: [
+        open_task_ids = [
+            str(child.id)
+            for child in updated
+            if child.state is None or child.state.group not in (StateGroup.COMPLETED.value, StateGroup.CANCELLED.value)
+        ]
+
+        def announce():
+            for child_id, old, new in changes:
                 issue_activity.delay(
                     type="issue.activity.updated",
                     requested_data=json.dumps({"target_date": str(new)}),
@@ -402,10 +418,11 @@ def backfill_target_dates(issue, *, actor=None, request=None):
                     actor_id=actor_id,
                     project_id=project_id,
                     epoch=epoch,
-                    notification=True,
+                    notification=False,
                     origin=origin_host,
                 )
-                for child_id, old, new in changes
-            ]
-        )
+            if open_task_ids:
+                notify_checklist_people.delay(DUE_DATES_CHANGED, str(issue.id), open_task_ids, actor_id)
+
+        transaction.on_commit(announce)
     return len(updated)

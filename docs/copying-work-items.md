@@ -25,7 +25,7 @@ It is on for every instance. There is nothing to switch on.
 | Work item type and custom property values                                | Number, creation date and creator | Relations to other work items                      |
 | Assignees who can still hold work in the project (role Member or higher) | History                           | Its own sub-work items                             |
 
-- The order stays as in the original.
+- The order stays as in the original, by creation date and in manual order.
 - Only the sub-work items the original lists are copied: archived and deleted
   ones, drafts and items of other projects are left out.
 - People who can no longer hold work in the project are left out. A message says

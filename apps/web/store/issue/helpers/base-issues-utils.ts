@@ -294,6 +294,17 @@ export const getOrderedWorkItems = (workItems: TIssue[], orderByKey: TIssueOrder
         )
       );
 
+    // Fork (see FORK.md): by due date either way, work items without one last.
+    case "target_date":
+    case "-target_date":
+      return getIssueIds(
+        orderBy(
+          workItems,
+          [getSortOrderToFilterEmptyValues.bind(null, "target_date"), "target_date"],
+          ["asc", orderByKey === "target_date" ? "asc" : "desc"]
+        )
+      );
+
     case "-priority": {
       const sortArray = ISSUE_PRIORITIES.map((i) => i.key);
       return getIssueIds(
@@ -318,14 +329,14 @@ export const getGroupedWorkItemIds = (
   }
 
   // Get the default key for the group by key
-  const getDefaultGroupKey = (groupByKey: TIssueGroupByOptions) => {
-    switch (groupByKey) {
+  const getDefaultGroupKey = (key: TIssueGroupByOptions) => {
+    switch (key) {
       case "state_detail.group":
         return "state__group";
       case null:
         return null;
       default:
-        return ISSUE_GROUP_BY_KEY[groupByKey];
+        return ISSUE_GROUP_BY_KEY[key];
     }
   };
 
@@ -336,6 +347,7 @@ export const getGroupedWorkItemIds = (
     if (Array.isArray(value)) {
       if (value.length === 0) return "None";
       // Sort & join to build deterministic set-like key
+      // oxlint-disable-next-line unicorn/no-array-sort -- sorts a copy
       return value.slice().sort().join(",");
     }
     return value ?? "None";

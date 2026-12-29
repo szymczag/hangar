@@ -442,6 +442,10 @@
       "scheduled": "a planifié l’atelier : {sessions}",
       "rescheduled": "a replanifié l’atelier de {from} à {to}",
       "unscheduled": "a supprimé la planification de l’atelier ({sessions})"
+    },
+    "notification": {
+      "tasks_assigned": "vous a attribué {count, plural, one {# tâche} many {# tâches} other {# tâches}} de la liste de contrôle de l’atelier",
+      "due_dates_changed": "a modifié {count, plural, one {la date d’échéance de # tâche} many {les dates d’échéance de # tâches} other {les dates d’échéance de # tâches}} de la liste de contrôle"
     }
   },
   "work_item_copy": {

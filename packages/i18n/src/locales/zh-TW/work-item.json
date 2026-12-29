@@ -442,6 +442,10 @@
       "scheduled": "安排了工作坊：{sessions}",
       "rescheduled": "將工作坊從 {from} 改期至 {to}",
       "unscheduled": "移除了工作坊安排（{sessions}）"
+    },
+    "notification": {
+      "tasks_assigned": "為您指派了工作坊檢查清單中的 {count, plural, one {# 項任務} other {# 項任務}}",
+      "due_dates_changed": "變更了檢查清單中 {count, plural, one {# 項任務} other {# 項任務}}的截止日期"
     }
   },
   "work_item_copy": {

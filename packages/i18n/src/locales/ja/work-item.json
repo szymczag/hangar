@@ -442,6 +442,10 @@
       "scheduled": "ワークショップの日程を設定しました：{sessions}",
       "rescheduled": "ワークショップの日程を {from} から {to} に変更しました",
       "unscheduled": "ワークショップの日程を削除しました（{sessions}）"
+    },
+    "notification": {
+      "tasks_assigned": "ワークショップのチェックリストから{count, plural, one { # 件のタスク} other { # 件のタスク}}を割り当てました",
+      "due_dates_changed": "チェックリストの{count, plural, one { # 件のタスク} other { # 件のタスク}}の期限日を変更しました"
     }
   },
   "work_item_copy": {
