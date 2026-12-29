@@ -274,7 +274,7 @@ class ModuleIssueViewSet(BaseViewSet):
         ]
 
         if modules:
-            _ = ModuleIssue.objects.bulk_create(
+            rows = ModuleIssue.objects.bulk_create(
                 [
                     ModuleIssue(
                         issue_id=issue_id,
@@ -289,11 +289,14 @@ class ModuleIssueViewSet(BaseViewSet):
                 batch_size=10,
                 ignore_conflicts=True,
             )
+            # Fork (see FORK.md): a repeated request succeeds and records nothing. Only the rows this request
+            # saved exist under their ids; the database skipped those of modules the work item is already in.
+            added = ModuleIssue.objects.filter(pk__in=[row.pk for row in rows]).values_list("module_id", flat=True)
             # Bulk Update the activity
             _ = [
                 issue_activity.delay(
                     type="module.activity.created",
-                    requested_data=json.dumps({"module_id": module}),
+                    requested_data=json.dumps({"module_id": str(module)}),
                     actor_id=str(request.user.id),
                     issue_id=issue_id,
                     project_id=project_id,
@@ -302,7 +305,7 @@ class ModuleIssueViewSet(BaseViewSet):
                     notification=True,
                     origin=base_host(request=request, is_app=True),
                 )
-                for module in modules
+                for module in added
             ]
 
         for module_id in removed_modules:

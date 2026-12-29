@@ -168,7 +168,7 @@ def filter_parent(params, issue_filter, method, prefix=""):
 def filter_without(issue_filter, prefix, relation):
     """Select the work items that have no row of this relation now.
 
-    Fork (see FORK.md row 339): the filter behind "load more" in a "None" group. A removed
+    Fork (see FORK.md row 340): the filter behind "load more" in a "None" group. A removed
     label, assignee, module or cycle keeps its row with deleted_at set, so "no row at all"
     would miss a work item that lost its last one.
     """

@@ -295,7 +295,7 @@ class GroupedOffsetPaginator(OffsetPaginator):
         # Add previous cursors
         prev_cursor = Cursor(limit, page - 1, True, page > 0)
 
-        # Fork (see FORK.md row 339): different work items. The queryset has a row for each group of an item.
+        # Fork (see FORK.md row 340): different work items. The queryset has a row for each group of an item.
         count = self.queryset.order_by().values("id").distinct().count()
 
         # Optionally, calculate the total count and max_hits if needed
@@ -498,7 +498,7 @@ class SubGroupedOffsetPaginator(OffsetPaginator):
         # Add previous cursors
         prev_cursor = Cursor(limit, page - 1, True, page > 0)
 
-        # Fork (see FORK.md row 339): different work items. The queryset has a row for each group of an item.
+        # Fork (see FORK.md row 340): different work items. The queryset has a row for each group of an item.
         count = self.queryset.order_by().values("id").distinct().count()
 
         # Optionally, calculate the total count and max_hits if needed

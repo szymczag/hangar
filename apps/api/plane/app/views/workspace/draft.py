@@ -130,7 +130,7 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
     @method_decorator(gzip_page)
     @allow_permission(allowed_roles=[ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST], level="WORKSPACE")
     def list(self, request, slug):
-        # Fork (see FORK.md row 339): these select ids of work items, so no draft would ever match (#732)
+        # Fork (see FORK.md row 340): these select ids of work items, so no draft would ever match (#732)
         for name in ("labels", "assignees", "module", "cycle"):
             if "None" in request.query_params.get(name, "").split(","):
                 return Response(

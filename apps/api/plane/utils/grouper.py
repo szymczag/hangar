@@ -29,7 +29,7 @@ from plane.ext.services.work_items import EpicAncestor
 
 EPIC_GROUP_FIELD = "epic_id"
 
-# Fork (see FORK.md row 339): group field -> the relation it reads and that relation's column.
+# Fork (see FORK.md row 340): group field -> the relation it reads and that relation's column.
 RELATION_GROUP_FIELDS = {
     "labels__id": ("label_issue", "label_id"),
     "assignees__id": ("issue_assignee", "assignee_id"),
@@ -204,7 +204,7 @@ def issue_group_values(
             members = ProjectMember.objects.filter(workspace__slug=slug, project_id=project_id, is_active=True)
         else:
             members = WorkspaceMember.objects.filter(workspace__slug=slug, is_active=True)
-        # Fork (see FORK.md row 339): with sub-groups, only the groups named here are listed.
+        # Fork (see FORK.md row 340): with sub-groups, only the groups named here are listed.
         return [*members.values_list("member_id", flat=True), "None"]
 
     if field == "issue_module__module_id":
