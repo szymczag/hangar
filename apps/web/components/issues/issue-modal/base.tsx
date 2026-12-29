@@ -334,7 +334,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       await finishCreate(response, is_draft_issue);
       return response;
     } catch (error: any) {
-      showSaveError(describeSaveError(error, t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed")));
       if (response && error instanceof PartNotSavedError) {
         createdToReport.current = response;
         setPartlySaved({
@@ -343,7 +342,10 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
           created: response,
           propertyValues: issuePropertyValues,
         });
+        // Closing the dialog could not name them yet. Before the error, which has to lie in front.
+        if (closedWhileSaving.current) reportLeftOut(response);
       }
+      showSaveError(describeSaveError(error, t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed")));
       throw error;
     }
   };

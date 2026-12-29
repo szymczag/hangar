@@ -615,6 +615,24 @@ describe("Creating a work item whose cycle or modules could not be saved", () =>
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
+    it.each(["first save", "retry"])("names the people once when the %s fails after that", async (attempt) => {
+      await openNew({ data: { project_id: "project", sourceIssueId: "source" } });
+      if (attempt === "retry") {
+        mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+        await save(item);
+      }
+      const { close, finish } = await saveSlowly();
+      mocks.setToast.mockClear();
+      await close();
+      await finish({ error: "Reason" });
+      // The error is the newest one, so it lies in front.
+      expect(toasts()).toEqual([
+        ["warning", 'work_item_copy.sub_items.skipped_assignees {"count":2}'],
+        ["warning", 'workshop_checklist.skipped {"names":"Anna"}'],
+        ["error", 'issue_partly_updated {"part":"common.modules"} Reason'],
+      ]);
+    });
+
     it("reports each work item of Create more once", async () => {
       await openNew();
       act(() => form().onCreateMoreToggleChange(true));
