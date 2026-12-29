@@ -8,8 +8,9 @@ oci://ghcr.io/szymczag/charts/hangar
 ```
 
 The latest stable chart is `0.9.17` (`appVersion: v0.9.17`). Release
-candidate `0.9.18-rc.1` is also published; Helm installs it only when you name
-its version. The release
+candidate `0.9.18-rc.2` is also published; Helm installs it only when you name
+its version. It supersedes the release candidate `0.9.18-rc.1`; do not install
+that, and upgrade an installation on it to `0.9.18-rc.2`. The release
 candidates `0.9.17-rc.1` and `0.9.17-rc.2` are superseded by `0.9.17`, and so are the
 release candidates `0.9.16-rc.1`, `0.9.15-rc.1`, `0.9.14-rc.1`, `0.9.13-rc.1`, `0.9.12-rc.1`, `0.9.11-rc.1`, `0.9.10-rc.1`, `0.9.9-rc.1`, `0.9.8-rc.1`, `0.9.7-rc.1`, `0.9.6-rc.1`, `0.9.6-rc.2`, `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
 `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
@@ -58,19 +59,20 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.17`, or name `0.9.18-rc.1` to test the release candidate. The candidate adds no
+Use `0.9.17`, or name `0.9.18-rc.2` to test the release candidate. The candidate adds no
 migration, and its values, Secrets and templates are those of `0.9.17`. It copies a work
 item together with its sub-work items, lets people choose a Workshop's checklist and tells
 them about its tasks, and keeps sign-in codes when the API restarts. It adds one background
 task, `plane.ext.tasks.notify_checklist_people`; a worker of `0.9.17` discards it, so a
 notification can be lost while old workers still run. For `ISSUE_COPY_RATE_LIMIT` the
 default of `30/hour` applies; it cannot be changed through the chart in this release.
-Upgrade from `0.9.17` with `helm upgrade` and `--version 0.9.18-rc.1` without changing the
-values, and do not change settings in God Mode meanwhile. The [release
-notes](../../docs/releases/hangar-v0.9.18-rc.1.md) list every change. Rolling back from
-`0.9.18-rc.1` to `0.9.17` needs no schema change, no queue drain and no change to the
-values: run `helm upgrade` with `--version 0.9.17`. The release notes say what then happens
-to codes and to the due dates of checklist tasks.
+Upgrade from `0.9.17` or `0.9.18-rc.1` with `helm upgrade` and `--version 0.9.18-rc.2`
+without changing the values. Coming from `0.9.17`, do not change settings in God Mode
+meanwhile. The [release notes](../../docs/releases/hangar-v0.9.18-rc.2.md) list every
+change. Rolling back from `0.9.18-rc.2` to `0.9.17` needs no schema change, no queue drain
+and no change to the values: run `helm upgrade` with `--version 0.9.17`. The release notes
+say what then happens to codes and to the due dates of checklist tasks. `0.9.18-rc.1` is
+not a rollback target.
 
 `0.9.17` compared with `0.9.16` adds no migration and no background task, and its
 values, Secrets and templates are those of `0.9.16`. It tries email again when the mail
