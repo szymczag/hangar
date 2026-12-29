@@ -11,12 +11,13 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.17",
+  version: "0.9.18-rc.1",
   highlights: [
-    "Email is tried again when the mail server is unreachable.",
-    "Workers log why a task failed or why they stopped.",
-    "Opening a project sends fewer requests.",
-    "Work items, settings and published boards download less before they open.",
+    "Copy a work item together with its sub-work items.",
+    "Sign-in codes keep working when the API restarts.",
+    "Choose a Workshop's checklist when you create the Workshop.",
+    "People are notified about their Workshop checklist tasks.",
+    "Workshop checklist tasks get the right due dates.",
   ],
   upstream: {
     version: "1.5.3",

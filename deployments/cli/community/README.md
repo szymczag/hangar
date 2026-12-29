@@ -716,11 +716,11 @@ start. A task that is already running is cut off if it does not end within about
 seconds, so choose a quiet time and wait for running exports to finish.
 
 Sign-in codes and codes for a changed address keep working after a restart, until they
-expire after ten minutes. Limits, such as the number of sign-in attempts, go on as well.
-A restart does not lift one: wait, or use
-[`clear_signin_budget`](../../../docs/sign-in-rate-limits.md) for sign-in. Up to 0.9.17,
-and after a rollback to it, the API empties the cache when it starts, so codes requested
-before stop working, also those already delivered; request a new one.
+expire after ten minutes. Request limits go on across a restart of the API as well: wait
+until the time of the limit is over. To clear the sign-in limits of one account, run
+[`clear_signin_budget`](../../../docs/sign-in-rate-limits.md). Up to 0.9.17, and after a
+rollback to it, the API empties the cache when it starts, so codes requested before stop
+working, also those already delivered; request a new one.
 
 **Up to Hangar 0.9.15 the waiting tasks are lost**
 ([#778](https://github.com/szymczag/hangar/issues/778)): notifications, emails,
