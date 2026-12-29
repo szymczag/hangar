@@ -3,8 +3,6 @@
 # See the LICENSE file for details.
 
 from django.db.models import Q
-from django.db.models.expressions import Col
-from django.db.models.lookups import IsNull
 
 
 def _to_many_joins(queryset):
@@ -13,15 +11,6 @@ def _to_many_joins(queryset):
         alias
         for alias, join in queryset.query.alias_map.items()
         if getattr(join, "join_field", None) and join.join_field.one_to_many
-    }
-
-
-def _required_empty(queryset):
-    """Aliases that must have no row at all (the "None" filters), so they cannot repeat one."""
-    return {
-        lookup.lhs.alias
-        for lookup in queryset.query.where.children
-        if isinstance(lookup, IsNull) and lookup.rhs and isinstance(lookup.lhs, Col) and not lookup.lhs.target.null
     }
 
 
@@ -39,7 +28,7 @@ def filter_once(queryset, condition):
     """
     filtered = queryset.filter(condition)
     joined = _to_many_joins(queryset)
-    if not _to_many_joins(filtered) - joined - _required_empty(filtered):
+    if not _to_many_joins(filtered) - joined:
         return filtered
     if joined and _has_negation(condition):
         # What a negated condition selects depends on the joins the queryset already has

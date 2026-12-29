@@ -11,7 +11,7 @@ import { useParams } from "next/navigation";
 // Hangar imports
 import { Dialog, DialogContent } from "@makeplane/propel/components/dialog";
 import { useTranslation } from "@plane/i18n";
-import { setToast } from "@plane/blocks/toast";
+import { dismissToast, setToast } from "@plane/blocks/toast";
 import type { TBaseIssue, TIssue, TIssuePropertyValues } from "@plane/types";
 import { EFileAssetType, EIssuesStoreType } from "@plane/types";
 // hooks
@@ -68,8 +68,9 @@ class PartNotSavedError extends Error {
 }
 
 /** What the form has to know about it: the work item it created, or the type an edited one has by now. */
-const describePartlySaved = (partlySaved: TPartlySaved | null) => {
-  if (!partlySaved) return {};
+const describePartlySaved = (partlySaved: TPartlySaved | null, copySubItems: IssueFormProps["copySubItems"]) => {
+  // Left out below: once a copy is created its sub-work items exist, so a retry has none to copy.
+  if (!partlySaved) return { copySubItems };
   const { created, now } = partlySaved;
   return created ? { created: { id: created.id, type_id: now.type_id } } : { savedType: { type_id: now.type_id } };
 };
@@ -122,6 +123,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const { issues: draftIssues } = useIssues(EIssuesStoreType.WORKSPACE_DRAFT);
   const { fetchIssue } = useIssueDetail();
   const subItemsCopy = useSubItemsCopy(data);
+  const saveErrorToast = useRef<string | undefined>(undefined);
+  const leftOutReportedFor = useRef<string | undefined>(undefined);
   const {
     allowedProjectIds,
     getPropertyValuesBundle,
@@ -211,6 +214,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const handleClose = (saveAsDraft?: boolean) => {
     if (partlySaved?.created) void onSubmit?.(partlySaved.created);
     closeDialog(saveAsDraft);
+    if (partlySaved?.created) reportLeftOut(partlySaved.created);
   };
 
   /**
@@ -315,15 +319,9 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       // The property values were saved with the work item.
       if (createsWorkItem) setIssuePropertyValues({});
       await finishCreate(response, is_draft_issue);
-      subItemsCopy.finish(response, createMore);
-      reportChecklistWarnings([(response as TWorkItemCreateResponse).checklist], t);
       return response;
     } catch (error: any) {
-      setToast({
-        type: "error",
-        title: t("error"),
-        message: describeSaveError(error, t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed")),
-      });
+      showSaveError(describeSaveError(error, t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed")));
       if (response && error instanceof PartNotSavedError) {
         setPartlySaved({
           before: error.saved,
@@ -331,9 +329,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
           created: response,
           propertyValues: issuePropertyValues,
         });
-        // Its sub-work items exist by now, so a retry has none to copy.
-        subItemsCopy.finish(response, true);
-        reportChecklistWarnings([(response as TWorkItemCreateResponse).checklist], t);
       }
       throw error;
     }
@@ -364,6 +359,23 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     if (createMore && issueTitleRef) issueTitleRef?.current?.focus();
     setDescription("<p></p>");
     setChangesMade(null);
+    reportLeftOut(response);
+  };
+
+  /**
+   * Names the people the server left out of a new work item. Said once, when the dialog is done with
+   * it: after a partly failed save it would cover the message about the part that was not saved.
+   */
+  const reportLeftOut = (created: TWorkItemCreateResponse) => {
+    // Closing during a retry comes here twice: at once, and when the retry is answered.
+    if (leftOutReportedFor.current === created.id) return;
+    leftOutReportedFor.current = created.id;
+    subItemsCopy.finish(created, createMore);
+    reportChecklistWarnings([created.checklist], t);
+  };
+
+  const showSaveError = (message: string) => {
+    saveErrorToast.current = setToast({ type: "error", title: t("error"), message });
   };
 
   /** What a failed save says. When the work item itself was saved, it names the part that was not. */
@@ -532,12 +544,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     } catch (error: any) {
       console.error(error);
       if (error instanceof PartNotSavedError) setPartlySaved({ ...partlySaved, before, now: error.saved });
-      setToast({
-        type: "error",
-        title: t("error"),
-        // Naming a trainer assigns them only in a new Workshop, not in an edit.
-        message: describeSaveError(error, t("issue_could_not_be_updated"), "workshop_checklist.assignee_required"),
-      });
+      // Naming a trainer assigns them only in a new Workshop, not in an edit.
+      showSaveError(describeSaveError(error, t("issue_could_not_be_updated"), "workshop_checklist.assignee_required"));
       // The form keeps what was entered only when it learns of the failure.
       throw error;
     }
@@ -547,6 +555,9 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     if (!workspaceSlug || !payload.project_id || !storeType) return;
     // remove sourceIssueId from payload since it is not needed
     if (data?.sourceIssueId) delete data.sourceIssueId;
+    // What the last attempt said no longer holds.
+    if (saveErrorToast.current) dismissToast(saveErrorToast.current);
+    saveErrorToast.current = undefined;
 
     let response: TIssue | undefined = undefined;
 
@@ -569,7 +580,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   // don't open the modal if there are no projects
   if (!allowedProjectIds || allowedProjectIds.length === 0 || !activeProjectId) return null;
 
-  const partlySavedForForm = describePartlySaved(partlySaved);
+  const partlySavedForForm = describePartlySaved(partlySaved, subItemsCopy.option);
   const commonIssueModalProps: IssueFormProps = {
     issueTitleRef: issueTitleRef,
     data: {
@@ -587,7 +598,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     projectId: activeProjectId,
     isCreateMoreToggleEnabled: createMore,
     onCreateMoreToggleChange: handleCreateMoreToggleChange,
-    copySubItems: subItemsCopy.option,
+    copySubItems: partlySavedForForm.copySubItems,
     workshopTime,
     isDraft: isDraft,
     moveToIssue: moveToIssue,

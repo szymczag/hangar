@@ -130,6 +130,13 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
     @method_decorator(gzip_page)
     @allow_permission(allowed_roles=[ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST], level="WORKSPACE")
     def list(self, request, slug):
+        # Fork (see FORK.md row 340): these select ids of work items, so no draft would ever match (#732)
+        for name in ("labels", "assignees", "module", "cycle"):
+            if "None" in request.query_params.get(name, "").split(","):
+                return Response(
+                    {"error": f"Drafts cannot be filtered by {name}=None"}, status=status.HTTP_400_BAD_REQUEST
+                )
+
         filters = issue_filters(request.query_params, "GET")
         issues = self.get_queryset().filter(created_by=request.user).order_by("-created_at")
 

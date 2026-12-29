@@ -17,7 +17,22 @@ import pytest
 from rest_framework.test import APIClient
 
 from plane.bgtasks.analytic_plot_export import analytic_export_task
-from plane.db.models import AnalyticView, Issue, Project, ProjectMember, State, User, WorkspaceMember
+from plane.db.models import (
+    AnalyticView,
+    Cycle,
+    CycleIssue,
+    Issue,
+    IssueAssignee,
+    IssueLabel,
+    Label,
+    Module,
+    ModuleIssue,
+    Project,
+    ProjectMember,
+    State,
+    User,
+    WorkspaceMember,
+)
 
 
 @pytest.fixture
@@ -129,3 +144,64 @@ class TestAnalyticsRestrictedGuest:
     def test_admin_counts_everything_with_a_restricted_guest_present(self, workspace, project, create_user):
         make_guest(project, 15)
         assert counts(create_user, workspace.slug, project) == ALL
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestAnalyticsNoneFilters:
+    """The "None" filters select work items too, and must not take the place of the guest rule."""
+
+    RELATIONS = {
+        "labels": (Label, IssueLabel, "label"),
+        "assignees": (None, IssueAssignee, "assignee"),
+        "module": (Module, ModuleIssue, "module"),
+        "cycle": (Cycle, CycleIssue, "cycle"),
+    }
+
+    @pytest.fixture
+    def values(self, project, create_user):
+        """Each person has one more work item that has a value of every relation."""
+        guest = make_guest(project, 15)
+        scope = {"project": project, "workspace": project.workspace}
+        values = {}
+        for name, (model, _, _) in self.RELATIONS.items():
+            owner = {"owned_by": create_user} if model is Cycle else {}
+            values[name] = model.objects.create(name=name, **owner, **scope) if model else create_user
+        for user in (create_user, guest):
+            issue = Issue.objects.create(name="With all", state=State.objects.get(project=project), **scope)
+            Issue.objects.filter(id=issue.id).update(created_by=user)
+            for name, (_, through, field) in self.RELATIONS.items():
+                through.objects.create(issue=issue, **{field: values[name]}, **scope)
+        return guest, values
+
+    def totals(self, user, slug, **params):
+        client = client_for(user)
+        default = client.get(f"/api/workspaces/{slug}/default-analytics/", params)
+        chart = client.get(
+            f"/api/workspaces/{slug}/analytics/", {"x_axis": "state_id", "y_axis": "issue_count", **params}
+        )
+        assert (default.status_code, chart.status_code) == (200, 200)
+        return default.data["total_issues"], chart.data["total"]
+
+    @pytest.mark.parametrize("name", RELATIONS)
+    def test_none(self, workspace, create_user, values, name):
+        guest, _ = values
+        assert self.totals(create_user, workspace.slug) == (4, 4)
+        assert self.totals(create_user, workspace.slug, **{name: "None"}) == (2, 2)
+        assert self.totals(guest, workspace.slug) == (2, 2)
+        assert self.totals(guest, workspace.slug, **{name: "None"}) == (1, 1)
+
+    @pytest.mark.parametrize("name", RELATIONS)
+    def test_none_and_a_value(self, workspace, create_user, values, name):
+        """Both conditions apply, as in the lists, and no work item meets both."""
+        guest, ids = values
+        for user in (create_user, guest):
+            assert self.totals(user, workspace.slug, **{name: f"None,{ids[name].id}"}) == (0, 0)
+
+    def test_with_the_epic_filter(self, workspace, create_user, values):
+        """The epic filter selects ids as well: both apply, whatever comes first."""
+        guest, _ = values
+        for params in ({"labels": "None", "epic": "None"}, {"epic": "None", "labels": "None", "cycle": "None"}):
+            assert self.totals(create_user, workspace.slug, **params) == (2, 2)
+            assert self.totals(guest, workspace.slug, **params) == (1, 1)
+        assert self.totals(create_user, workspace.slug, labels="None", epic=str(uuid4())) == (0, 0)

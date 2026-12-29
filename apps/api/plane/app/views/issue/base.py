@@ -165,12 +165,8 @@ class IssueListEndpoint(BaseAPIView):
         # Issue queryset
         issue_queryset, _ = order_issue_queryset(issue_queryset=issue_queryset, order_by_param=order_by_param)
 
-        # Group by
-        group_by = request.GET.get("group_by", False)
-        sub_group_by = request.GET.get("sub_group_by", False)
-
-        # issue queryset
-        issue_queryset = issue_queryset_grouper(queryset=issue_queryset, group_by=group_by, sub_group_by=sub_group_by)
+        # Fork (see FORK.md row 340): the answer is a flat list, so it is never grouped
+        issue_queryset = issue_queryset_grouper(queryset=issue_queryset, group_by=None, sub_group_by=None)
 
         recent_visited_task.delay(
             slug=slug,
