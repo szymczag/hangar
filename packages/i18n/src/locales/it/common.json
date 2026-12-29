@@ -280,6 +280,7 @@
   "draft_issue": "Bozza di elemento di lavoro",
   "issue_updated_successfully": "Elemento di lavoro aggiornato con successo",
   "issue_could_not_be_updated": "Impossibile aggiornare l'elemento di lavoro",
+  "issue_partly_updated": "L'elemento di lavoro è stato salvato, ma questa parte no: {part}. Riprovi.",
   "create_a_draft": "Crea una bozza",
   "save_to_drafts": "Salva nelle bozze",
   "save": "Salva",

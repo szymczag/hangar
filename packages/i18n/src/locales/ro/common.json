@@ -280,6 +280,7 @@
   "draft_issue": "Schiță activitate",
   "issue_updated_successfully": "Activitate actualizată cu succes",
   "issue_could_not_be_updated": "Activitatea nu a putut fi actualizată",
+  "issue_partly_updated": "Activitatea a fost salvată, dar această parte nu: {part}. Încercați din nou.",
   "create_a_draft": "Creează o schiță",
   "save_to_drafts": "Salvează în schițe",
   "save": "Salvează",

@@ -466,7 +466,7 @@
     "gone": "Esta lista de verificação não existe mais. Escolha outra.",
     "trainer_required": "Um workshop precisa de pelo menos um instrutor ativo. Preencha o campo de instrutores ou \"{assignees}\" e atribua somente instrutores ativos.",
     "assignee_required": "Um workshop precisa de pelo menos um instrutor ativo. Preencha o campo \"{assignees}\" e atribua somente instrutores ativos.",
-    "not_loaded": "As listas de verificação não foram carregadas. Sem uma escolha, a lista padrão é adicionada."
+    "not_loaded": "As listas de verificação não foram carregadas. Sem uma escolha, a lista padrão é adicionada, se houver uma."
   },
   "work_item_copy": {
     "sub_items": {

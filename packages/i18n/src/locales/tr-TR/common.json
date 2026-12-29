@@ -280,6 +280,7 @@
   "draft_issue": "Taslak İş Öğesi",
   "issue_updated_successfully": "İş öğesi başarıyla güncellendi",
   "issue_could_not_be_updated": "İş öğesi güncellenemedi",
+  "issue_partly_updated": "İş öğesi kaydedildi ancak şu bölüm kaydedilemedi: {part}. Lütfen tekrar deneyin.",
   "create_a_draft": "Taslak oluştur",
   "save_to_drafts": "Taslaklara Kaydet",
   "save": "Kaydet",

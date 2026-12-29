@@ -280,6 +280,7 @@
   "draft_issue": "Szkic elementu pracy",
   "issue_updated_successfully": "Element pracy zaktualizowano pomyślnie",
   "issue_could_not_be_updated": "Nie udało się zaktualizować elementu pracy",
+  "issue_partly_updated": "Element pracy został zapisany, ale nie udało się zapisać tej części: {part}. Proszę spróbować ponownie.",
   "create_a_draft": "Utwórz szkic",
   "save_to_drafts": "Zapisz w szkicach",
   "save": "Zapisz",

@@ -466,7 +466,7 @@
     "gone": "Daftar periksa ini sudah tidak ada. Silakan pilih yang lain.",
     "trainer_required": "Workshop memerlukan setidaknya satu pelatih aktif. Isi bidang pelatih atau \"{assignees}\" dan tugaskan hanya pelatih aktif.",
     "assignee_required": "Workshop memerlukan setidaknya satu pelatih aktif. Isi bidang \"{assignees}\" dan tugaskan hanya pelatih aktif.",
-    "not_loaded": "Daftar periksa belum dimuat. Tanpa pilihan, daftar periksa bawaan akan ditambahkan."
+    "not_loaded": "Daftar periksa belum dimuat. Tanpa pilihan, daftar periksa bawaan akan ditambahkan, jika ada."
   },
   "work_item_copy": {
     "sub_items": {

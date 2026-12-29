@@ -466,7 +466,7 @@
     "gone": "Esta lista de comprobación ya no existe. Elija otra.",
     "trainer_required": "Un taller necesita al menos un formador activo. Rellene el campo de formadores o «{assignees}» y asigne solo formadores activos.",
     "assignee_required": "Un taller necesita al menos un formador activo. Rellene el campo «{assignees}» y asigne solo formadores activos.",
-    "not_loaded": "Las listas de comprobación no se han cargado. Si no se elige ninguna, se añade la predeterminada."
+    "not_loaded": "Las listas de comprobación no se han cargado. Si no se elige ninguna, se añade la predeterminada, si existe."
   },
   "work_item_copy": {
     "sub_items": {

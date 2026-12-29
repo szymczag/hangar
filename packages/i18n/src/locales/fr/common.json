@@ -280,6 +280,7 @@
   "draft_issue": "Élément de travail en brouillon",
   "issue_updated_successfully": "Élément de travail mis à jour avec succès",
   "issue_could_not_be_updated": "L’élément de travail n’a pas pu être mis à jour",
+  "issue_partly_updated": "L’élément de travail a été enregistré, mais pas cette partie : {part}. Veuillez réessayer.",
   "create_a_draft": "Créer un brouillon",
   "save_to_drafts": "Enregistrer dans les brouillons",
   "save": "Enregistrer",

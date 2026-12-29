@@ -466,7 +466,7 @@
     "gone": "Ta lista kontrolna już nie istnieje. Należy wybrać inną.",
     "trainer_required": "Warsztat wymaga co najmniej jednego aktywnego trenera. Należy uzupełnić pole trenerów lub „{assignees}” i przypisywać tylko aktywnych trenerów.",
     "assignee_required": "Warsztat wymaga co najmniej jednego aktywnego trenera. Należy uzupełnić pole „{assignees}” i przypisywać tylko aktywnych trenerów.",
-    "not_loaded": "Listy kontrolne nie zostały wczytane. Bez wyboru zostanie dodana domyślna lista kontrolna."
+    "not_loaded": "Listy kontrolne nie zostały wczytane. Bez wyboru zostanie dodana domyślna lista kontrolna, jeśli istnieje."
   },
   "work_item_copy": {
     "sub_items": {

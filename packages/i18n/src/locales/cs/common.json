@@ -280,6 +280,7 @@
   "draft_issue": "Koncept pracovní položky",
   "issue_updated_successfully": "Pracovní položka úspěšně aktualizována",
   "issue_could_not_be_updated": "Aktualizace pracovní položky se nezdařila",
+  "issue_partly_updated": "Pracovní položka byla uložena, ale tato část ne: {part}. Zkuste to prosím znovu.",
   "create_a_draft": "Vytvořit koncept",
   "save_to_drafts": "Uložit do konceptů",
   "save": "Uložit",

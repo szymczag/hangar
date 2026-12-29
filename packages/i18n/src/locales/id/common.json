@@ -280,6 +280,7 @@
   "draft_issue": "Draf item kerja",
   "issue_updated_successfully": "Item kerja berhasil diperbarui",
   "issue_could_not_be_updated": "Item kerja tidak dapat diperbarui",
+  "issue_partly_updated": "Item kerja telah disimpan, tetapi bagian ini belum: {part}. Silakan coba lagi.",
   "create_a_draft": "Buat draf",
   "save_to_drafts": "Simpan ke Draf",
   "save": "Simpan",

@@ -466,7 +466,7 @@
     "gone": "Cette liste de contrôle n’existe plus. Veuillez en choisir une autre.",
     "trainer_required": "Un atelier a besoin d’au moins un formateur actif. Remplissez le champ des formateurs ou « {assignees} » et n’affectez que des formateurs actifs.",
     "assignee_required": "Un atelier a besoin d’au moins un formateur actif. Remplissez le champ « {assignees} » et n’affectez que des formateurs actifs.",
-    "not_loaded": "Les listes de contrôle ne se sont pas chargées. Sans choix, la liste par défaut est ajoutée."
+    "not_loaded": "Les listes de contrôle ne se sont pas chargées. Sans choix, la liste par défaut est ajoutée, s’il y en a une."
   },
   "work_item_copy": {
     "sub_items": {

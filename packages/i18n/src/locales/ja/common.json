@@ -280,6 +280,7 @@
   "draft_issue": "作業項目の下書き",
   "issue_updated_successfully": "作業項目が正常に更新されました",
   "issue_could_not_be_updated": "作業項目を更新できませんでした",
+  "issue_partly_updated": "作業項目は保存されましたが、次の部分は保存されませんでした: {part}。もう一度お試しください。",
   "create_a_draft": "下書きを作成",
   "save_to_drafts": "下書きに保存",
   "save": "保存",

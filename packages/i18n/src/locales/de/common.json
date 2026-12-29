@@ -280,6 +280,7 @@
   "draft_issue": "Entwurf eines Arbeitselements",
   "issue_updated_successfully": "Arbeitselement erfolgreich aktualisiert",
   "issue_could_not_be_updated": "Arbeitselement konnte nicht aktualisiert werden",
+  "issue_partly_updated": "Das Arbeitselement wurde gespeichert, dieser Teil jedoch nicht: {part}. Bitte versuchen Sie es erneut.",
   "create_a_draft": "Einen Entwurf erstellen",
   "save_to_drafts": "Als Entwurf speichern",
   "save": "Speichern",
