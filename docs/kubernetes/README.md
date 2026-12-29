@@ -6,9 +6,11 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.17`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
+The current release is `0.9.18-rc.1`. It is a release candidate for
+`0.9.18`; the current stable Hangar release for Docker Compose, Docker Swarm
+and the all-in-one image remains `0.9.17`. Helm installs a release candidate
+only when you name its version. On Kubernetes, both are qualified for
+evaluation on AMD64 clusters only and are not yet a supported production
 release.
 
 > [!IMPORTANT]
@@ -65,7 +67,7 @@ outside that range.
 
 ## Compatibility
 
-The `0.9.17` qualification boundary is:
+The `0.9.18-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -724,6 +726,15 @@ sends each waiting email once, without checking that a code or an invitation is 
 valid. So upgrade and go back while the mail server is reachable and no email waits, or
 send the invitations again afterwards.
 
+`0.9.18-rc.1` adds one background task, `plane.ext.tasks.notify_checklist_people`, which
+tells people about their Workshop checklist tasks, and changes no other task's arguments. A
+worker of `0.9.17` that receives it discards it and logs its name and id; the message holds
+only ids and the kind of change. The tasks and their due dates are not affected, but nobody
+is told about them. So the workers need not be stopped for an upgrade from `0.9.17`, and the
+queue need not be drained before a rollback to it. To lose none of these notifications,
+upgrade while nobody creates or moves Workshops, or stop the workers first, as [Workers
+before the API](operations.md#workers-before-the-api) shows.
+
 From `0.9.17`, every worker logs one event for a message it discards, an error that a
 task does not catch itself, a time limit, a lost connection to RabbitMQ, and the reason
 why it stops at the start. Each of these events appears as plain text and as JSON. It has
@@ -771,12 +782,12 @@ after about 3 s. No values change is needed: the chart sets
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                           |
-| ------------------ | --------------------------------------- |
-| Product version    | `v0.9.17`                               |
-| Helm chart version | `0.9.17`                                |
-| Git tag            | `hangar-v0.9.17`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.17` |
+| Identifier         | Current value                                |
+| ------------------ | -------------------------------------------- |
+| Product version    | `v0.9.18-rc.1`                               |
+| Helm chart version | `0.9.18-rc.1`                                |
+| Git tag            | `hangar-v0.9.18-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.18-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -842,12 +853,19 @@ The `0.9.16` release candidate, `0.9.16-rc.1`, is superseded by `0.9.16` and
 is not a rollback target.
 The `0.9.17` release candidates, `0.9.17-rc.1` and `0.9.17-rc.2`, are superseded by
 `0.9.17` and are not rollback targets.
-`0.9.16` is the previous stable release and the supported rollback target for this one;
+`0.9.17` is the current stable release and the supported rollback target for this one;
 rolling back to it needs no schema change, no worker stop, no queue drain and no change to
+the values. Run `helm upgrade` with `--version 0.9.17`. The images and the version change.
+A rollback itself changes no data in the database. The API of `0.9.17` empties the cache at
+every start, so sign-in codes requested before stop working. When somebody next saves the
+schedule of a Workshop, `0.9.17` counts the due dates of its checklist tasks the old way
+again and moves finished tasks too; the
+[release notes](../releases/hangar-v0.9.18-rc.1.md#known-limitations-and-rollback) say more.
+Rolling back further, to `0.9.16`, needs no schema change, no worker stop, no queue drain and no change to
 the values. Run `helm upgrade` with `--version 0.9.16`. The images and the version change.
 An all-in-one installation that follows the `stable` tag has to name `v0.9.16` to roll
-back, because `stable` now points to `0.9.17`.
-A rollback changes no data in the database; it brings back email that is lost when the
+back that far, because `stable` points to `0.9.17`.
+That rollback changes no data in the database; it brings back email that is lost when the
 mail server is unreachable, workers that do not log why a task failed, and pages that
 download the editor before they need it. Email that waits for another attempt may not be
 sent; see [Background tasks across an upgrade](#background-tasks-across-an-upgrade).
@@ -1254,7 +1272,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.17` notes](../releases/hangar-v0.9.17.md) — review
+- [Release `v0.9.18-rc.1` notes](../releases/hangar-v0.9.18-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -1286,14 +1304,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.17-rc.2`, tag `hangar-v0.9.17-rc.2`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.17-rc.2`, the second release candidate for
-`0.9.17`, which `0.9.17` supersedes and which is not a rollback target. The
-previous stable release and the rollback target is `0.9.16`, tag `hangar-v0.9.16`, and
-chart `ghcr.io/szymczag/charts/hangar:0.9.16`. The stable release before it is
-`0.9.15`, tag `hangar-v0.9.15`, and chart `ghcr.io/szymczag/charts/hangar:0.9.15`. The
-`0.9.16` release candidate, `0.9.16-rc.1`, is superseded by `0.9.16` and is
-not a rollback target. Anybody
+The previous release is `0.9.17`, tag `hangar-v0.9.17`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.17`, which is also the current stable
+release and the rollback target. The stable release before it is `0.9.16`, tag
+`hangar-v0.9.16`, and chart `ghcr.io/szymczag/charts/hangar:0.9.16`. The
+`0.9.17` release candidates, `0.9.17-rc.1` and `0.9.17-rc.2`, are superseded by
+`0.9.17` and are not rollback targets. Anybody
 still on rc.62 with calendar capacity enabled should leave it immediately:
 every Google request fails on that release.
 
@@ -1506,6 +1522,24 @@ no migration and needs no worker stop; only the images and the version change. `
 built from the `0.9.17-rc.2` source plus the release notes, the in-app release notes and
 corrected guides.
 
+Release 0.9.18-rc.1 adds no migration compared with 0.9.17. Its values, Secrets and templates
+are those of 0.9.17. It adds one background task, which tells people about their Workshop
+checklist tasks; [Background tasks across an upgrade](#background-tasks-across-an-upgrade)
+says what that means while old workers still run. A work item can be copied together with its
+sub-work items; the chart does not set the limit for this, `ISSUE_COPY_RATE_LIMIT`, so the
+default of `30/hour` for each person applies. Whoever creates a Workshop chooses its
+checklist, and the due dates of checklist tasks are counted in a new way. After the upgrade,
+check the days in your Workshop checklists. A start of the API Pod removes only cached
+responses, so sign-in codes keep working and request limits go on; for the sign-in limits of
+one account, use [`clear_signin_budget`](../sign-in-rate-limits.md). While the old and the new
+API Pod run side by side, do not change settings in God Mode: the new one can show the old
+value for up to two hours. Upgrade from 0.9.17 with `helm upgrade` and `--version
+0.9.18-rc.1` without changing the values; Helm does not select a release candidate otherwise.
+Every image digest changes because every release rebuilds all its images; of the application
+code, `api` and `web` change. The [release notes](../releases/hangar-v0.9.18-rc.1.md) list
+every change. From a release older than 0.9.17, read the paragraphs below first. Rolling back
+to 0.9.17 needs no schema change; [Release identity](#release-identity) describes it.
+
 Release 0.9.17 adds no migration and no background task compared with 0.9.16. Its values,
 Secrets and templates are those of 0.9.16. Email is tried again when the mail server is
 unreachable: sign-in codes and password resets for about 8 minutes, invitations and account
@@ -1519,8 +1553,8 @@ Upgrade from 0.9.16 with `helm upgrade` and `--version 0.9.17` without stopping 
 and without changing the values. Sign-in codes and codes for a changed address requested
 before the upgrade, or before any other restart of the API Pod, stop working, also those
 already delivered, because the API empties the cache when it starts
-([#723](https://github.com/szymczag/hangar/issues/723)); request a new code. In releases
-after 0.9.17, a start of the API Pod removes only cached responses, and codes keep working
+([#723](https://github.com/szymczag/hangar/issues/723)); request a new code. From
+0.9.18-rc.1, a start of the API Pod removes only cached responses, and codes keep working
 until they expire, as long as Valkey keeps its data; a rollback to 0.9.17 or older still
 ends them. Ask
 people to send unfinished comments before the upgrade and to reload open tabs after it, because an open tab still runs the old code. Every image

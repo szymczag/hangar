@@ -116,6 +116,10 @@ ConfigMap. The API, every worker, the scheduler (`beat-worker`) and the
 migrator read that ConfigMap, so all of them run with the same values; no
 workload sets either variable on its own.
 
+The chart has no value for `ISSUE_COPY_RATE_LIMIT`, which from `0.9.18-rc.1` limits how often
+one person can copy a work item together with its sub-work items. The default, `30/hour`,
+applies.
+
 Every day at 04:30 UTC the scheduler starts the unbound-image sweep. It looks
 at description images uploaded more than 30 days ago that are bound to no work
 item, draft, comment or page, and keeps every one that any stored text of its
