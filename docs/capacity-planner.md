@@ -156,7 +156,11 @@ A workspace administrator defines checklist templates in **Settings → Workshop
 Each template is a named, ordered list of subtasks; a workspace may keep up to twenty
 templates of up to thirty items each. One template may be marked as the default.
 
-Each item carries a title, an optional description, an assignment rule and a day offset.
+Each item carries a title, an optional description, an assignment rule and a due date
+relative to the workshop: a number of days from 1 to 365 with a choice of **days before**
+or **days after**, or **on the day**, which takes no number. A new item starts as 7 days
+before. An empty or out-of-range number is pointed out when the template is saved, and
+nothing is saved until it is corrected.
 The assignment rule is one of: nobody, a specific person, the workshop's own trainer, or
 whoever holds a **workshop role**. The trainer rule resolves when the template is applied,
 against the Workshop's active trainer assignees, so one template serves every trainer. A
@@ -213,7 +217,8 @@ gets it on acceptance.
 calendar days of the project's time zone, so that offsets spanning a daylight-saving change
 land on the day people expect; a project without a usable zone falls back to the zone of the
 workshop's active trainer with the lowest profile id (their Google calendar's zone when
-connected, else their profile's), then UTC.
+connected, else their profile's), then UTC. The API stores the days as one signed number,
+`offset_days`: negative for before the workshop, zero for the day itself, positive for after.
 
 - **Before and on the day** (a negative offset, or 0) count from the first day: the day the
   earliest session starts, whatever order the sessions are listed in.
