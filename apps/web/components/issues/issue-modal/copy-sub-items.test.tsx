@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   modules: vi.fn(),
   values: vi.fn(),
   projectCreate: vi.fn(),
+  draftUpdate: vi.fn(),
   bindAssets: vi.fn(),
   cycleDetails: vi.fn(),
   moduleDetails: vi.fn(),
@@ -74,6 +75,7 @@ vi.mock("@/hooks/store/use-issues", () => ({
   useIssues: () => ({
     issues: {
       createIssue: mocks.projectCreate,
+      updateIssue: mocks.draftUpdate,
       addIssueToCycle: mocks.cycle,
       removeIssueFromCycle: mocks.removeCycle,
       changeModulesInIssue: mocks.modules,
@@ -392,6 +394,34 @@ describe("Turning a work item into a Workshop", () => {
     await act(async () => rerender(modal(false)));
     await act(async () => rerender(modal(true)));
     expect(form().data?.type_id).toBe("task");
+  });
+});
+
+describe("Editing the cycle and the modules of a work item", () => {
+  const data = { id: "task", project_id: "project", type_id: "task", cycle_id: null, module_ids: [] };
+  const wanted = { priority: "high", cycle_id: "cycle", module_ids: ["module"] } as Partial<TIssue>;
+  const openEdit = (props: object = {}) =>
+    act(async () => {
+      render(<CreateUpdateIssueModalBase isOpen onClose={() => {}} data={data} {...props} />);
+    });
+
+  // The store shows at once what an update names, and the update does not save these two.
+  it.each([undefined, "cycle", "modules"] as const)("leaves both to their own requests, failing: %s", async (step) => {
+    if (step) mocks[step].mockRejectedValueOnce({ error: "Reason" });
+    await openEdit();
+    await save(wanted);
+    expect(mocks.update).toHaveBeenCalledTimes(1);
+    expect(mocks.update.mock.calls[0][2]).toMatchObject({ priority: "high" });
+    expect(mocks.update.mock.calls[0][2]).not.toHaveProperty("cycle_id");
+    expect(mocks.update.mock.calls[0][2]).not.toHaveProperty("module_ids");
+    expect(mocks.cycle).toHaveBeenCalledWith("acme", "project", "cycle", ["task"], false);
+    expect(mocks.modules).toHaveBeenCalledTimes(step === "cycle" ? 0 : 1);
+  });
+
+  it("keeps them in the update of a draft, which saves them itself", async () => {
+    await openEdit({ isDraft: true });
+    await save(wanted);
+    expect(mocks.draftUpdate).toHaveBeenCalledWith("acme", "task", expect.objectContaining(wanted));
   });
 });
 

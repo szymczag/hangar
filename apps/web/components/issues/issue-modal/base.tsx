@@ -481,7 +481,9 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
         // A retry names only what changed, so nothing the server filled in itself is taken back.
         const body = partlySaved ? { ...changes, ...pick(wanted, ["checklist_template_id"]) } : wanted;
         if (isDraft) await draftIssues.updateIssue(workspaceSlug.toString(), issueId, body);
-        else if (updateIssue) await updateIssue(payload.project_id, issueId, body);
+        // The store shows at once what an update names. The update does not save these two, so
+        // naming them would show them as saved even when their own requests fail.
+        else if (updateIssue) await updateIssue(payload.project_id, issueId, omit(body, ["cycle_id", "module_ids"]));
         now = { ...now, ...fields };
       }
       if (created && uploadedAssets.length > 0) await bindDialogAssets(created);
