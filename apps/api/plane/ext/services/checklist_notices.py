@@ -11,6 +11,7 @@ notification, and one entry in one email, on the Workshop the tasks belong to.
 
 from uuid import UUID
 
+from django.db import transaction
 from django.utils import timezone
 
 from plane.bgtasks.notification_task import hidden_from
@@ -55,20 +56,20 @@ def _people(field, task_ids, project_id):
     return {user_id: people[user_id] for user_id in members.values_list("member_id", flat=True)}
 
 
-def _waiting_emails(workshop, user_ids):
-    """Tasks named in due date emails not yet sent: `{user_id: {task_id, ...}}`."""
-    rows = EmailNotificationLog.objects.filter(
-        receiver_id__in=user_ids,
-        entity_identifier=workshop.id,
-        processed_at__isnull=True,
-        data__issue_activity__field=DUE_DATES_CHANGED,
-    ).values_list("receiver_id", "data__task_ids")
-    waiting = {}
-    for user_id, task_ids in rows:
-        waiting.setdefault(user_id, set()).update(UUID(task_id) for task_id in task_ids or ())
-    return waiting
+def _task_lines(field, tasks):
+    """The tasks as the email names them, the earliest due first."""
+    undated = ": no due date" if field == DUE_DATES_CHANGED else ""
+    return "\n".join(
+        f"{task.name}: {task.target_date}" if task.target_date else task.name + undated
+        for task in sorted(tasks, key=lambda task: (task.target_date is None, task.target_date, task.name))
+    )
 
 
+def _named_ids(email):
+    return {UUID(task_id) for task_id in email.data["task_ids"]}
+
+
+@transaction.atomic
 def send_checklist_notices(*, field, workshop_id, task_ids, actor_id):
     """Notify each person concerned, except the actor, once. Returns how many were notified."""
     workshop = Issue.objects.filter(pk=workshop_id).select_related("project", "workspace", "state").first()
@@ -92,14 +93,31 @@ def send_checklist_notices(*, field, workshop_id, task_ids, actor_id):
         ignore_conflicts=True,
     )
     people = _people(field, list(tasks), workshop.project_id)
-    waiting = _waiting_emails(workshop, people) if field == DUE_DATES_CHANGED else {}
-    # Tasks an unsent email names and this change leaves alone: the new email replaces that one.
-    for task in (
-        Issue.objects.filter(pk__in=set().union(*waiting.values()) - set(tasks), parent_id=workshop.id)
+    # Emails about this workshop's tasks that are still to be sent would name the old dates.
+    waiting = (
+        list(
+            EmailNotificationLog.objects.select_for_update().filter(
+                entity_identifier=workshop.id,
+                processed_at__isnull=True,
+                data__issue_activity__field__in=CHECKLIST_FIELDS,
+            )
+        )
+        if field == DUE_DATES_CHANGED
+        else []
+    )
+    named = tasks | {
+        task.id: task
+        for task in Issue.objects.filter(
+            pk__in=set().union(*map(_named_ids, waiting)) - set(tasks), parent_id=workshop.id
+        )
         .exclude(state__group__in=[StateGroup.COMPLETED.value, StateGroup.CANCELLED.value])
         .only("id", "name", "target_date")
-    ):
-        tasks[task.id] = task
+    }
+    # The dates of an earlier move, by the person waiting to hear of them: one new email tells both.
+    replaced = {}
+    for email in waiting:
+        if email.data["issue_activity"]["field"] == field:
+            replaced.setdefault(email.receiver_id, []).append(email)
     wants_email = dict(
         UserNotificationPreference.objects.filter(user_id__in=people).values_list("user_id", "property_change")
     )
@@ -111,7 +129,7 @@ def send_checklist_notices(*, field, workshop_id, task_ids, actor_id):
         "state_name": workshop.state.name,
         "state_group": workshop.state.group,
     }
-    notifications, emails = [], []
+    notifications, emails, done = [], [], []
     for user_id, own_ids in people.items():
         if str(user_id) == str(actor_id) or hidden_from(user_id, workshop.project_id, workshop.id):
             continue
@@ -139,14 +157,9 @@ def send_checklist_notices(*, field, workshop_id, task_ids, actor_id):
             )
         )
         if wants_email.get(user_id):
-            # The email names the tasks, the earliest due first.
-            named_ids = own_ids | (waiting.get(user_id, set()) & set(tasks))
-            own = sorted(
-                (tasks[task_id] for task_id in named_ids),
-                key=lambda task: (task.target_date is None, task.target_date, task.name),
-            )
-            undated = ": no due date" if field == DUE_DATES_CHANGED else ""
-            lines = [f"{task.name}: {task.target_date}" if task.target_date else task.name + undated for task in own]
+            earlier = replaced.pop(user_id, [])
+            own = [named[task_id] for task_id in own_ids.union(*map(_named_ids, earlier)) if task_id in named]
+            done.extend(earlier)
             emails.append(
                 EmailNotificationLog(
                     triggered_by_id=actor_id,
@@ -162,20 +175,22 @@ def send_checklist_notices(*, field, workshop_id, task_ids, actor_id):
                         },
                         "issue_activity": {
                             **activity,
-                            "new_value": "\n".join(lines),
+                            "new_value": _task_lines(field, own),
                             "activity_time": timezone.now().isoformat(),
                         },
                     },
                 )
             )
-    if field == DUE_DATES_CHANGED:
-        # An email still waiting would list the dates of the previous move beside these.
-        EmailNotificationLog.objects.filter(
-            receiver_id__in=[email.receiver_id for email in emails],
-            entity_identifier=workshop.id,
-            processed_at__isnull=True,
-            data__issue_activity__field=field,
-        ).update(processed_at=timezone.now())
+    for email in waiting:
+        if email in done:
+            email.processed_at = timezone.now()
+            continue
+        # Its reader gets no new one, as the person who made this move: it goes out with the new dates.
+        still = [named[task_id] for task_id in _named_ids(email) if task_id in named]
+        email.data["issue_activity"]["new_value"] = _task_lines(email.data["issue_activity"]["field"], still)
+        if not still:
+            email.processed_at = timezone.now()
+    EmailNotificationLog.objects.bulk_update(waiting, ["data", "processed_at"], batch_size=100)
     Notification.objects.bulk_create(notifications, batch_size=100)
     EmailNotificationLog.objects.bulk_create(emails, batch_size=100)
     return len(notifications)

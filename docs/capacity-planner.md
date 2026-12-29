@@ -246,9 +246,11 @@ same in `checklist_dates` (`changed`, `due_today`).
 
 Every date the checklist moves is recorded in that subtask's history as a due date change by
 the person who moved the workshop. Everyone who holds or follows a subtask whose date
-changed gets one notification for the whole move, with the number of their tasks; the email
-lists them with their new dates, or as having no due date. If another change follows before the
-email is sent, one email lists the tasks of both. The person who moved the workshop is left out.
+changed gets one notification for all of them, with the number of their tasks; the email lists
+them with their new dates, or as having no due date. Somebody who also follows the Workshop
+itself, such as its trainer, gets the notification about the new schedule besides. If another
+change follows before the email is sent, one email lists the tasks of both, with the dates that
+hold then. The person who moved the workshop is left out.
 Editing or deleting a template leaves the subtasks it has already created untouched.
 
 Migration `ext.0040` adds `due_date_source`. A subtask created before it cannot say who set
