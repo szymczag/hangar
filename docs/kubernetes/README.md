@@ -1522,23 +1522,24 @@ no migration and needs no worker stop; only the images and the version change. `
 built from the `0.9.17-rc.2` source plus the release notes, the in-app release notes and
 corrected guides.
 
-Release 0.9.18-rc.1 adds no migration compared with 0.9.17. Its values, Secrets and templates
-are those of 0.9.17. It adds one background task, which tells people about their Workshop
-checklist tasks; [Background tasks across an upgrade](#background-tasks-across-an-upgrade)
-says what that means while old workers still run. A work item can be copied together with its
-sub-work items; the chart does not set the limit for this, `ISSUE_COPY_RATE_LIMIT`, so the
-default of `30/hour` for each person applies. Whoever creates a Workshop chooses its
-checklist, and the due dates of checklist tasks are counted in a new way. After the upgrade,
-check the days in your Workshop checklists. A start of the API Pod removes only cached
-responses, so sign-in codes keep working and request limits go on; for the sign-in limits of
-one account, use [`clear_signin_budget`](../sign-in-rate-limits.md). While the old and the new
-API Pod run side by side, do not change settings in God Mode: the new one can show the old
-value for up to two hours. Upgrade from 0.9.17 with `helm upgrade` and `--version
-0.9.18-rc.1` without changing the values; Helm does not select a release candidate otherwise.
-Every image digest changes because every release rebuilds all its images; of the application
+Release 0.9.18-rc.1 adds no migration compared with 0.9.17. Its values, Secrets and
+templates are those of 0.9.17. It adds one background task, which tells people about their
+Workshop checklist tasks; [Background tasks across an
+upgrade](#background-tasks-across-an-upgrade) says what that means while old workers still
+run. A work item can be copied together with its sub-work items; the limit for this,
+`ISSUE_COPY_RATE_LIMIT`, is the default of `30/hour` for each person. It cannot be changed
+through the chart in this release. Whoever creates a Workshop chooses its checklist, and
+the due dates of checklist tasks are counted in a new way. After the upgrade, check the
+days in your Workshop checklists. A start of the API Pod removes only cached responses, so
+sign-in codes keep working and request limits go on; for the sign-in limits of one account,
+use [`clear_signin_budget`](../sign-in-rate-limits.md). While the old and the new API Pod
+run side by side, do not change settings in God Mode: the new one can show the old value
+for up to two hours. Upgrade from 0.9.17 with `helm upgrade` and `--version 0.9.18-rc.1`
+without changing the values; Helm does not select a release candidate otherwise. Every
+image digest changes because every release rebuilds all its images; of the application
 code, `api` and `web` change. The [release notes](../releases/hangar-v0.9.18-rc.1.md) list
-every change. From a release older than 0.9.17, read the paragraphs below first. Rolling back
-to 0.9.17 needs no schema change; [Release identity](#release-identity) describes it.
+every change. From a release older than 0.9.17, read the paragraphs below first. Rolling
+back to 0.9.17 needs no schema change; [Release identity](#release-identity) describes it.
 
 Release 0.9.17 adds no migration and no background task compared with 0.9.16. Its values,
 Secrets and templates are those of 0.9.16. Email is tried again when the mail server is

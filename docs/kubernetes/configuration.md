@@ -118,7 +118,7 @@ workload sets either variable on its own.
 
 The chart has no value for `ISSUE_COPY_RATE_LIMIT`, which from `0.9.18-rc.1` limits how often
 one person can copy a work item together with its sub-work items. The default, `30/hour`,
-applies.
+applies. It cannot be changed through the chart in this release.
 
 Every day at 04:30 UTC the scheduler starts the unbound-image sweep. It looks
 at description images uploaded more than 30 days ago that are bound to no work

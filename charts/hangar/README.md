@@ -59,17 +59,18 @@ any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
 Use `0.9.17`, or name `0.9.18-rc.1` to test the release candidate. The candidate adds no
-migration, and its values, Secrets and templates are those of `0.9.17`. It copies a work item
-together with its sub-work items, lets people choose a Workshop's checklist and tells them
-about its tasks, and keeps sign-in codes when the API restarts. It adds one background task,
-`plane.ext.tasks.notify_checklist_people`; a worker of `0.9.17` discards it, so a notification
-can be lost while old workers still run. The chart does not set `ISSUE_COPY_RATE_LIMIT`, so
-the default of `30/hour` applies. Upgrade from `0.9.17` with `helm upgrade` and `--version
-0.9.18-rc.1` without changing the values, and do not change settings in God Mode meanwhile.
-The [release notes](../../docs/releases/hangar-v0.9.18-rc.1.md) list every change. Rolling
-back from `0.9.18-rc.1` to `0.9.17` needs no schema change, no queue drain and no change to
-the values: run `helm upgrade` with `--version 0.9.17`. The release notes say what then
-happens to codes and to the due dates of checklist tasks.
+migration, and its values, Secrets and templates are those of `0.9.17`. It copies a work
+item together with its sub-work items, lets people choose a Workshop's checklist and tells
+them about its tasks, and keeps sign-in codes when the API restarts. It adds one background
+task, `plane.ext.tasks.notify_checklist_people`; a worker of `0.9.17` discards it, so a
+notification can be lost while old workers still run. For `ISSUE_COPY_RATE_LIMIT` the
+default of `30/hour` applies; it cannot be changed through the chart in this release.
+Upgrade from `0.9.17` with `helm upgrade` and `--version 0.9.18-rc.1` without changing the
+values, and do not change settings in God Mode meanwhile. The [release
+notes](../../docs/releases/hangar-v0.9.18-rc.1.md) list every change. Rolling back from
+`0.9.18-rc.1` to `0.9.17` needs no schema change, no queue drain and no change to the
+values: run `helm upgrade` with `--version 0.9.17`. The release notes say what then happens
+to codes and to the due dates of checklist tasks.
 
 `0.9.17` compared with `0.9.16` adds no migration and no background task, and its
 values, Secrets and templates are those of `0.9.16`. It tries email again when the mail

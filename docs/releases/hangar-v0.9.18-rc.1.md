@@ -16,8 +16,8 @@ and systems get to see:
 - **Webhooks now also get the tasks of a checklist.** Each task that a checklist creates
   sends the same work item event as one made by hand, and so does each copied sub-work item.
 - **Copied images are files of their own.** When a work item is copied with its sub-work
-  items, deleting the original does not remove the images of the copies. Two limits are named
-  below.
+  items, deleting the original does not remove the images of the copies. Copies with more
+  than 50 images are an exception, see the limits below.
 
 ## Migrations and compatibility
 
@@ -42,6 +42,12 @@ opened beside a list. Until now, a click with the mouse closed that view and not
 happened. [Copying a work item with its sub-work items](../copying-work-items.md)
 describes the details.
 
+**Sign-in codes keep working when the API restarts.** The same holds for codes for a
+changed address ([#723](https://github.com/szymczag/hangar/issues/723)). Until now, every
+start of the API emptied the whole cache. It now removes only cached responses. Codes that
+were requested on `0.9.17` before this upgrade keep working too, until they expire after
+ten minutes, as long as Valkey keeps its data.
+
 **Choose a Workshop's checklist when you create the Workshop.** The dialog has a
 "Checklist" field: the default template is preselected, and other templates or "No
 checklist" can be chosen ([#821](https://github.com/szymczag/hangar/issues/821)). "Show
@@ -65,11 +71,11 @@ moves to a project.
 - The public API and accepted intake items have no such field and get the default checklist,
   as before.
 
-**People learn about their Workshop checklist tasks.** Until now nobody was told about new
-ones ([#820](https://github.com/szymczag/hangar/issues/820)). Everyone who gets tasks from
-a checklist now gets one notification with their number, and one when a new schedule
-changes their due dates. The email lists the tasks. The person who made the change gets
-none.
+**People are notified about their Workshop checklist tasks.** Until now nobody was told
+about new ones ([#820](https://github.com/szymczag/hangar/issues/820)). Everyone who gets
+tasks from a checklist now gets one notification with their number, and one when a new
+schedule changes their due dates. The email lists the tasks. The person who made the change
+gets none.
 
 - The tasks appear in **Your work** and in the workspace views **Assigned**, **Created** and
   **Subscribed**, which now show sub-work items by default.
@@ -92,12 +98,6 @@ due while it is still running ([#822](https://github.com/szymczag/hangar/issues/
   before.
 - The answer of the public API to saving a schedule has the new field `checklist_dates`.
 
-**Sign-in codes keep working when the API restarts.** The same holds for codes for a
-changed address ([#723](https://github.com/szymczag/hangar/issues/723)). Until now, every
-start of the API emptied the whole cache. It now removes only cached responses. Codes that
-were requested on `0.9.17` before this upgrade keep working too, until they expire after
-ten minutes, as long as Valkey keeps its data.
-
 Read these notes before you upgrade from `0.9.17`:
 
 1. **Check your Workshop checklists after the upgrade.** In earlier versions, a minus typed
@@ -117,8 +117,8 @@ Read these notes before you upgrade from `0.9.17`:
    browser. They do not see checklist tasks there until they switch on **Show sub-work items**
    under **Display**.
 
-4. **A restart of the API no longer lifts a request limit.** Wait until the time of the limit
-   is over. For the sign-in limits of one account, run
+4. **Request limits go on across a restart of the API.** Wait until the time of the limit is
+   over. To clear the sign-in limits of one account, run
    [`clear_signin_budget`](../sign-in-rate-limits.md). `manage.py clear_cache` without an
    option still empties everything, codes included. A changed OIDC discovery document can take
    up to 15 minutes to be used, also after a restart; the
@@ -148,8 +148,8 @@ No migration. This release adds no database, `ext` or license migration compared
 One setting is new: `ISSUE_COPY_RATE_LIMIT` (default `30/hour`), how often one person can copy
 a work item together with its sub-work items. The Compose file passes it on, `setup.sh
 upgrade` adds it to `plane.env`, and a malformed value stops the API at the start, as for the
-other limits. The chart does not set it, so Kubernetes uses the default. The chart's values,
-templates and Secrets are those of `0.9.17`.
+other limits. On Kubernetes the default applies: it cannot be changed through the chart
+in this release. The chart's values, templates and Secrets are those of `0.9.17`.
 
 Each release builds all seven Hangar images afresh with refreshed Alpine packages, so every
 image digest changes. Of the application code, `api` and `web` change; the workers use the
@@ -241,8 +241,8 @@ Limits of the new functions:
 
 Known problems of the new functions:
 
-- When an edit turns a work item into a Workshop with a checklist and only the change of its
-  modules fails, a second **Update** is refused with the wrong message that the
+- When an edit turns a work item into a Workshop with a checklist and only the change of
+  its modules fails, a second **Update** is refused with the wrong message that the
   checklist no longer exists. The work item and its tasks are saved, and nothing is added
   twice. Close the dialog, open **Edit** again and choose the modules there
   ([#832](https://github.com/szymczag/hangar/issues/832)).
@@ -259,9 +259,9 @@ Known problems, not new in this release:
 - A copy made without sub-work items keeps showing the image files of the original. They
   stop loading when the original is deleted
   ([#815](https://github.com/szymczag/hangar/issues/815)).
-- With **Create more**, the next work item is saved with the description of the one before,
-  although the editor looks empty. Type something into it or check the work item
-  ([#818](https://github.com/szymczag/hangar/issues/818)).
+- After **Make a copy** with **Create more** switched on, the next work item is saved with
+  the description of the copied one, although the editor looks empty. Type something into
+  it or check the work item ([#818](https://github.com/szymczag/hangar/issues/818)).
 - A renamed or deleted label can keep its old name in lists of the whole workspace for up to
   two hours ([#812](https://github.com/szymczag/hangar/issues/812)).
 - `manage.py clear_cache --key` without a value empties the whole cache
@@ -324,7 +324,7 @@ Known problems, not new in this release:
 Known behaviour in this release:
 
 - If the virtual host is removed from RabbitMQ while the workers run, each worker fills its
-  log quickly, about 470 KB in 40 seconds, mostly as on `0.9.16`.
+  log quickly, as on `0.9.17`.
 - With `EMAIL_DELIVERY_V2_ENABLED=0`, a work item notification is tried again when the
   answer of the mail server is lost, and can then arrive twice.
 - Copying a project notifies nobody about mentions, but the first edit of the
@@ -390,6 +390,9 @@ values or `plane.env`. Copied work items and checklist tasks stay as they are. W
 - **Checklist notifications still in the queue** are discarded by the workers of `0.9.17`,
   which log the name and id of the task. The message holds no personal data except ids, so the
   queue need not be drained.
+- **On Kubernetes, do not change settings in God Mode during the rollback either.** The API of
+  `0.9.17` can otherwise show the old value of a setting for up to two hours. If that happens,
+  save the setting again.
 - The default checklist is added to every new Workshop again, also beside another one chosen
   in the planner.
 
