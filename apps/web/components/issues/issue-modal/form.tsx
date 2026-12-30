@@ -450,14 +450,14 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   }, [watch, getIssueById, getProjectById, selectedParentIssue, getStateById, setSelectedParentIssue, workspaceSlug]);
 
   // Fork (see FORK.md row 347): also when the text appears or goes, as handleFormChange still sees the text from before,
-  // and after a project change, which resets fields
+  // and after a project change, which resets fields and then copies the images into the new project
   useEffect(() => {
     if (!onChange) return;
 
     if (isDirty && condition) onChange(watch());
     else onChange(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDirty, condition, projectId]);
+  }, [isDirty, condition, projectId, isRelocatingAssets]);
 
   useEffect(() => {
     const formElement = formRef?.current;

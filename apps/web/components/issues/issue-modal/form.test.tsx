@@ -259,6 +259,9 @@ describe("what Discard asks about", () => {
   });
 });
 
+const asset = (last: number) => `00000000-0000-4000-8000-00000000000${last}`;
+const imageOf = (id: string | null) => (id ? `<image-component src="${id}"></image-component>` : "");
+
 describe("changing the project", () => {
   const nextProject = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: "next project" })));
   const copied = { name: "Task", project_id: "project", state_id: "todo", description_html: "<p>Text</p>" };
@@ -298,6 +301,37 @@ describe("changing the project", () => {
     await type("Second");
     await nextProject();
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ name: "Second" }));
+  });
+
+  // A copy ends after the project change has been reported.
+  it.each([
+    ["the copied image", (id: string) => id],
+    ["no image when the copy failed", () => null],
+  ])("knows %s, also after a second change", async (_name, copyOf) => {
+    const onChange = vi.fn<NonNullable<IssueFormProps["onChange"]>>();
+    const copies: ((id: string | null) => void)[] = [];
+    const relocatePendingAssets = vi.fn<NonNullable<IssueFormProps["relocatePendingAssets"]>>(
+      (html) =>
+        new Promise((resolve) => {
+          const shown = /src="([^"]+)"/.exec(html)?.[1];
+          copies.push((id) => resolve({ replacements: shown ? { [shown]: id } : {}, apply: () => {} }));
+        })
+    );
+    await open({
+      data: { ...copied, description_html: `<p>Text</p>${imageOf(asset(0))}` },
+      onChange,
+      relocatePendingAssets,
+    });
+    await type("Typed");
+    for (const last of [1, 2]) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one change after the other
+      await nextProject();
+      // oxlint-disable-next-line eslint/no-await-in-loop
+      await act(async () => copies[last - 1](copyOf(asset(last))));
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: "Typed", description_html: `<p>Text</p>${imageOf(copyOf(asset(last)))}` })
+      );
+    }
   });
 });
 
