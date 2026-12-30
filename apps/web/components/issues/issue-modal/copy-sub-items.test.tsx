@@ -763,6 +763,148 @@ describe("Creating a work item whose cycle or modules could not be saved", () =>
     await save(item);
     expect(calls()).toEqual([2, 0, 1, 1, 0]);
   });
+
+  describe("whose answer was lost", () => {
+    // What the server says to a key it has seen, after what a proxy says or the lost connection.
+    const existing = { id: "new", project_id: "project", type_id: "task", cycle_id: null, module_ids: [] };
+    const lose = (answer: object = {}) => {
+      mocks.create.mockRejectedValueOnce(undefined);
+      mocks.create.mockResolvedValueOnce({ ...existing, ...answer, already_created: true });
+    };
+    const key = (call: number) => sent(call).idempotency_key;
+
+    it("sends the same key again and then the cycle and the modules, once", async () => {
+      lose();
+      await openNew();
+      await save({ ...item, assignee_ids: [], checklist_template_id: "online" } as Partial<TIssue>);
+      expect(toasts()).toEqual([["error", "issue_creation_failed"]]);
+      expect(form().created).toBeUndefined();
+      await save({ ...item, assignee_ids: [], checklist_template_id: "online" } as Partial<TIssue>);
+      expect(key(0)).toMatch(/^[0-9a-f-]{36}$/);
+      expect(key(1)).toBe(key(0));
+      expect(calls()).toEqual([2, 0, 1, 1, 0]);
+      expect(toasts().slice(1)).toEqual([["success", "issue_created_successfully"]]);
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(onSubmit).toHaveBeenCalledWith(existing);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("saves what was edited in between, and nothing else", async () => {
+      lose();
+      mocks.propertyValues = { size: ["L"] };
+      await openNew();
+      await save({ ...item, priority: "none", assignee_ids: [] });
+      mocks.propertyValues = { size: ["M"] };
+      act(() => form().onChange?.({ name: "Copy" }));
+      await save({ ...item, priority: "high", assignee_ids: [] });
+      expect(mocks.update.mock.calls).toEqual([["project", "new", { priority: "high" }]]);
+      expect(calls()).toEqual([2, 1, 1, 1, 1]);
+    });
+
+    it("saves an edit taken back, because any of the attempts may have created it", async () => {
+      mocks.create.mockRejectedValueOnce(undefined);
+      lose();
+      await openNew();
+      await save({ ...item, priority: "none" });
+      await save({ ...item, priority: "high" });
+      await save({ ...item, priority: "none" });
+      expect(new Set([key(0), key(1), key(2)]).size).toBe(1);
+      expect(mocks.update.mock.calls).toEqual([["project", "new", { priority: "none" }]]);
+    });
+
+    it("sends the chosen checklist only when the work item becomes a Workshop now", async () => {
+      lose();
+      await openNew();
+      await save(item);
+      const workshop = { ...item, type_id: "workshop", checklist_template_id: "online" } as Partial<TIssue>;
+      await save(workshop);
+      expect(mocks.update.mock.calls[0][2]).toEqual({ type_id: "workshop", checklist_template_id: "online" });
+      expect(toasts().at(-1)?.[0]).toBe("success");
+    });
+
+    it("says that another checklist chosen in between has no effect", async () => {
+      lose({ type_id: "workshop" });
+      await openNew();
+      await save({ ...item, type_id: "workshop", checklist_template_id: "online" } as Partial<TIssue>);
+      await save({
+        ...item,
+        type_id: "workshop",
+        priority: "high",
+        checklist_template_id: "onsite",
+      } as Partial<TIssue>);
+      expect(mocks.update.mock.calls[0][2]).toEqual({ priority: "high" });
+      expect(toasts().slice(1)).toEqual([
+        ["success", "issue_created_successfully"],
+        ["warning", "work_item_copy.already_created"],
+      ]);
+    });
+
+    it("says so for sub-work items switched off in between", async () => {
+      lose();
+      await openCopy();
+      await save();
+      act(() => form().copySubItems?.onChange(false));
+      await save();
+      expect(toasts().at(-1)).toEqual(["warning", "work_item_copy.already_created"]);
+    });
+
+    it("keeps the work item when the edit is refused, and creates no other", async () => {
+      lose();
+      mocks.update.mockRejectedValueOnce({ error: "Reason" });
+      await openNew();
+      await save({ ...item, priority: "none" });
+      await save({ ...item, priority: "high" });
+      expect(toasts().at(-1)).toEqual(["error", "Reason"]);
+      expect(form().created).toMatchObject({ id: "new" });
+      await save({ ...item, priority: "high" });
+      expect(calls()).toEqual([2, 2, 1, 1, 0]);
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it("repeats only the part that failed after it", async () => {
+      lose();
+      mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+      await openNew();
+      await save(item);
+      await save(item);
+      expect(toasts().at(-1)).toEqual(["error", 'issue_partly_updated {"part":"common.modules"} Reason']);
+      await save(item);
+      expect(calls()).toEqual([2, 0, 1, 2, 0]);
+    });
+
+    it("creates a new one when the work item has been deleted since", async () => {
+      mocks.create.mockRejectedValueOnce(undefined);
+      mocks.create.mockRejectedValueOnce({ error: "Gone", already_created: true });
+      await openNew();
+      await save(item);
+      await save(item);
+      expect(toasts().at(-1)).toEqual(["error", "Gone"]);
+      await save(item);
+      expect(key(1)).toBe(key(0));
+      expect(key(2)).not.toBe(key(0));
+    });
+
+    it("takes a new key for the next one of Create more, and when it is opened again", async () => {
+      const dialog = (isOpen: boolean) => (
+        <CreateUpdateIssueModalBase isOpen={isOpen} onClose={onClose} data={{ project_id: "project" }} />
+      );
+      const view = render(dialog(true));
+      act(() => form().onCreateMoreToggleChange(true));
+      await save(item);
+      mocks.create.mockRejectedValueOnce(undefined);
+      await save(item);
+      await act(async () => view.rerender(dialog(false)));
+      await act(async () => view.rerender(dialog(true)));
+      await save(item);
+      expect(new Set([key(0), key(1), key(2)]).size).toBe(3);
+    });
+
+    it("sends no key with a draft", async () => {
+      await openNew({ isDraft: true });
+      await save(item);
+      expect(mocks.projectCreate.mock.calls[0][1]).not.toHaveProperty("idempotency_key");
+    });
+  });
 });
 
 describe("IssueCopySubItems", () => {

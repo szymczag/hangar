@@ -469,6 +469,7 @@
     "not_loaded": "Daftar periksa belum dimuat. Tanpa pilihan, daftar periksa bawaan akan ditambahkan, jika ada."
   },
   "work_item_copy": {
+    "already_created": "Item kerja ini sudah dibuat oleh percobaan sebelumnya. Daftar periksa dan sub-item kerja yang disalin tetap seperti semula.",
     "sub_items": {
       "label": "Salin juga sub-item kerja ({count})",
       "hint": "Menyalin sub-item kerja langsung. Status dan tanggal dimulai dari awal.",

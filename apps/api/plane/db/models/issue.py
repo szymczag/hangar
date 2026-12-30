@@ -586,12 +586,23 @@ class IssueSequence(ProjectBaseModel):
     )
     sequence = models.PositiveBigIntegerField(default=1, db_index=True)
     deleted = models.BooleanField(default=False)
+    # Fork (see FORK.md row 341): the key the dialog sent with the create, so that a repeat finds the
+    # work item. Here and not on the work item, whose columns every serializer hands out; and this
+    # row outlives the work item.
+    create_key = models.UUIDField(null=True, blank=True, editable=False)
 
     class Meta:
         verbose_name = "Issue Sequence"
         verbose_name_plural = "Issue Sequences"
         db_table = "issue_sequences"
         ordering = ("-created_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project", "created_by", "create_key"],
+                condition=models.Q(create_key__isnull=False),
+                name="issue_sequence_create_key_uidx",
+            )
+        ]
 
 
 class IssueSubscriber(ProjectBaseModel):

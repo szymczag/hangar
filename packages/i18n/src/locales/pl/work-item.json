@@ -469,6 +469,7 @@
     "not_loaded": "Listy kontrolne nie zostały wczytane. Bez wyboru zostanie dodana domyślna lista kontrolna, jeśli istnieje."
   },
   "work_item_copy": {
+    "already_created": "Wcześniejsza próba utworzyła już ten element pracy. Jego lista kontrolna i skopiowane podrzędne elementy pracy pozostają takie jak wtedy.",
     "sub_items": {
       "label": "Kopiuj też podrzędne elementy pracy ({count})",
       "hint": "Kopiuje bezpośrednie podrzędne elementy pracy. Stan i daty zaczynają od nowa.",

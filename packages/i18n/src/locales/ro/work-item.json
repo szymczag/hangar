@@ -469,6 +469,7 @@
     "not_loaded": "Listele de verificare nu s-au încărcat. Fără o alegere, se adaugă lista implicită, dacă există."
   },
   "work_item_copy": {
+    "already_created": "O încercare anterioară a creat deja această activitate. Lista de verificare și sub-activitățile copiate rămân cum erau.",
     "sub_items": {
       "label": "Copiază și sub-activitățile ({count})",
       "hint": "Copiază sub-activitățile directe. Starea și datele pornesc de la zero.",

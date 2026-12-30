@@ -469,6 +469,7 @@
     "not_loaded": "Las listas de comprobación no se han cargado. Si no se elige ninguna, se añade la predeterminada, si existe."
   },
   "work_item_copy": {
+    "already_created": "Un intento anterior ya había creado este elemento de trabajo. Su lista de comprobación y los sub-elementos de trabajo copiados se mantienen como estaban.",
     "sub_items": {
       "label": "Copiar también los sub-elementos de trabajo ({count})",
       "hint": "Copia los sub-elementos de trabajo directos. El estado y las fechas empiezan de cero.",
