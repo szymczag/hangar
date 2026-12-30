@@ -178,7 +178,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   });
   const {
     formState,
-    formState: { isDirty, isSubmitting, dirtyFields },
+    formState: { defaultValues, isDirty, isSubmitting, dirtyFields },
     handleSubmit,
     reset,
     watch,
@@ -213,7 +213,10 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
         reset({ ...DEFAULT_WORK_ITEM_FORM_VALUES, project_id: projectId });
         editorRef.current?.clearEditor();
       } else {
-        reset(getUpdateFormDataForReset(projectId, getValues()));
+        // Fork (see FORK.md row 347): the fields kept from the old project start clean only if they were untouched.
+        const values = getValues();
+        reset(getUpdateFormDataForReset(projectId, defaultValues as Partial<TIssue>));
+        reset(getUpdateFormDataForReset(projectId, values), { keepDefaultValues: true });
       }
     }
     if (projectId && routeProjectId !== projectId) fetchCycles(workspaceSlug?.toString(), projectId);
@@ -446,14 +449,15 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     );
   }, [watch, getIssueById, getProjectById, selectedParentIssue, getStateById, setSelectedParentIssue, workspaceSlug]);
 
-  // Fork (see FORK.md row 347): also when the text appears or goes, as handleFormChange still sees the text from before
+  // Fork (see FORK.md row 347): also when the text appears or goes, as handleFormChange still sees the text from before,
+  // and after a project change, which resets fields
   useEffect(() => {
     if (!onChange) return;
 
     if (isDirty && condition) onChange(watch());
     else onChange(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDirty, condition]);
+  }, [isDirty, condition, projectId]);
 
   useEffect(() => {
     const formElement = formRef?.current;

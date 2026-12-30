@@ -7,11 +7,13 @@
 
 import type { RefObject } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { EditorRefApi } from "@plane/editor";
 import { InboxIssueCreateModalRoot } from "./modal";
 
 /** The real dialog around the real title: what Escape and Discard do to typed text. */
+
+const mocks = vi.hoisted(() => ({ editor: null as EditorRefApi | null }));
 
 vi.mock("@plane/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("@plane/blocks/toast", () => ({ setToast: vi.fn() }));
@@ -22,12 +24,13 @@ vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: fa
 vi.mock("@/services/file.service", () => ({ FileService: vi.fn() }));
 vi.mock("./issue-description", () => ({
   InboxIssueDescription: ({ editorRef }: { editorRef: RefObject<EditorRefApi | null> }) => {
-    editorRef.current = { isEditorReadyToDiscard: () => true } as EditorRefApi;
+    editorRef.current = mocks.editor;
     return null;
   },
 }));
 vi.mock("./issue-properties", () => ({ InboxIssueProperties: () => null }));
 
+const editor = (isReady: boolean) => ({ isEditorReadyToDiscard: () => isReady }) as EditorRefApi;
 const onClose = vi.fn();
 const openAndType = async () => {
   await act(async () => {
@@ -40,6 +43,9 @@ const openAndType = async () => {
   return title;
 };
 
+beforeEach(() => {
+  mocks.editor = editor(true);
+});
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -52,8 +58,13 @@ it.each(["in the title", "outside the fields"])("keeps the dialog and the title 
   expect(title.value).toBe("Typed");
 });
 
-it("closes on Discard", async () => {
+it.each([
+  ["closes on Discard", () => editor(true), 1],
+  ["closes on Discard while the editor is not there yet", () => null, 1],
+  ["stays open on Discard while the editor is busy", () => editor(false), 0],
+])("%s", async (_name, current, times) => {
+  mocks.editor = current();
   await openAndType();
   fireEvent.click(screen.getByRole("button", { name: "discard" }));
-  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(onClose).toHaveBeenCalledTimes(times);
 });

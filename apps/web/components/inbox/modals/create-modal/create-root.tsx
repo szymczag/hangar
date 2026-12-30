@@ -241,7 +241,8 @@ export const InboxIssueCreateRoot = observer(function InboxIssueCreateRoot(props
               stretch="auto"
               type="button"
               onClick={() => {
-                if (descriptionEditorRef.current?.isEditorReadyToDiscard()) {
+                // Without an editor (the description is still loading) there is no unfinished work to lose.
+                if (descriptionEditorRef.current?.isEditorReadyToDiscard() ?? true) {
                   handleModalClose();
                 } else {
                   setToast({

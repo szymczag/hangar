@@ -60,7 +60,18 @@ vi.mock("@/components/issues/issue-modal/components", async () => {
     },
     IssueDescriptionEditor,
     IssueParentTag: () => null,
-    IssueProjectSelect: () => null,
+    IssueProjectSelect: ({ handleFormChange }: { handleFormChange: () => void }) => {
+      const { getValues, setValue } = useFormContext();
+      const chooseNext = () => {
+        setValue("project_id", `${getValues("project_id")}+`, { shouldDirty: true });
+        handleFormChange();
+      };
+      return (
+        <button type="button" onClick={chooseNext}>
+          next project
+        </button>
+      );
+    },
     IssueTitleInput: ({ handleFormChange }: { handleFormChange: () => void }) => (
       <input aria-label="title" {...useFormContext().register("name", { onChange: handleFormChange })} />
     ),
@@ -106,7 +117,9 @@ vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectByI
 vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => ({}) }));
 vi.mock("@/hooks/store/workspace-draft", () => ({ useWorkspaceDraftIssues: () => ({ moveIssue: mocks.move }) }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/use-project-issue-properties", () => ({ useProjectIssueProperties: () => ({}) }));
+vi.mock("@/hooks/use-project-issue-properties", () => ({
+  useProjectIssueProperties: () => ({ fetchCycles: () => {} }),
+}));
 
 const field = () => mocks.field as TFieldProps;
 const title = () => screen.getByLabelText("title") as HTMLInputElement;
@@ -243,6 +256,48 @@ describe("what Discard asks about", () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ name: "Pasted", priority: "low" }));
     await type("");
     expect(onChange).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe("changing the project", () => {
+  const nextProject = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: "next project" })));
+  const copied = { name: "Task", project_id: "project", state_id: "todo", description_html: "<p>Text</p>" };
+
+  it.each([
+    ["a new work item", {}],
+    ["a copy of a draft", { data: copied }],
+  ])("still knows the typed title, without the fields of the old project: %s", async (_name, props) => {
+    const onChange = vi.fn<NonNullable<IssueFormProps["onChange"]>>();
+    await open({ ...props, onChange });
+    await type("Typed");
+    for (const project_id of ["project+", "project++"]) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one change after the other
+      await nextProject();
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ name: "Typed", project_id, state_id: "" }));
+    }
+    expect(title().value).toBe("Typed");
+  });
+
+  it.each([
+    ["a new work item", {}],
+    ["a copy of a draft", { data: copied }],
+  ])("has nothing to ask about when nothing was typed: %s", async (_name, props) => {
+    const onChange = vi.fn<NonNullable<IssueFormProps["onChange"]>>();
+    await open({ ...props, onChange });
+    await nextProject();
+    expect(onChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it("has nothing to ask about in the next one of Create more", async () => {
+    const onChange = vi.fn<NonNullable<IssueFormProps["onChange"]>>();
+    await open({ onChange, isCreateMoreToggleEnabled: true });
+    await type("First");
+    await save();
+    await nextProject();
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    await type("Second");
+    await nextProject();
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ name: "Second" }));
   });
 });
 

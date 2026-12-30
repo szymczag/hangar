@@ -112,7 +112,8 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
     const payload = {
       ...changesMade,
       name: changesMade?.name && changesMade?.name?.trim() !== "" ? changesMade.name?.trim() : "Untitled",
-      project_id: projectId,
+      // Fork (see FORK.md row 347): the form's project; the prop is the one the dialog opened with.
+      project_id: changesMade.project_id ?? projectId,
     };
 
     try {
