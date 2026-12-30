@@ -7,8 +7,10 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.9.20` (`appVersion: v0.9.20`). The release
-candidate `0.9.20-rc.1` is superseded by it, and so are the
+The latest stable chart is `0.9.20` (`appVersion: v0.9.20`). Release
+candidate `0.9.21-rc.1` is also published; Helm installs it only when you name
+its version. The release
+candidate `0.9.20-rc.1` is superseded by `0.9.20`, and so are the
 release candidates `0.9.19-rc.1`, `0.9.18-rc.1`, `0.9.18-rc.2`, `0.9.17-rc.1`, `0.9.17-rc.2`, `0.9.16-rc.1`, `0.9.15-rc.1`, `0.9.14-rc.1`, `0.9.13-rc.1`, `0.9.12-rc.1`, `0.9.11-rc.1`, `0.9.10-rc.1`, `0.9.9-rc.1`, `0.9.8-rc.1`, `0.9.7-rc.1`, `0.9.6-rc.1`, `0.9.6-rc.2`, `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
 `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
 `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
@@ -56,7 +58,18 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.20`. Compared with `0.9.19`, it adds one migration, `db.0137`, which the migration Job
+Use `0.9.20`, or name `0.9.21-rc.1` to test the release candidate. The candidate adds no
+migration and no background task, and its values, Secrets and templates are those of `0.9.20`.
+A press in the menus and calendars of a work item opened beside a list no longer closes it, so
+dates chosen there are saved. Escape keeps the work item dialog open, and on phones messages
+appear at the top of the screen. Upgrade from `0.9.20` with `helm upgrade` and
+`--version 0.9.21-rc.1` without stopping the workers and without changing the values. From an
+older release, `db.0137` runs during this upgrade, as described below for `0.9.20`. The
+[release notes](../../docs/releases/hangar-v0.9.21-rc.1.md) list every change. Rolling back from
+`0.9.21-rc.1` to `0.9.20` needs no schema change, no queue drain and no change to the values: run
+`helm upgrade` with `--version 0.9.20`.
+
+`0.9.20` compared with `0.9.19` adds one migration, `db.0137`, which the migration Job
 runs during the upgrade; back up PostgreSQL first, and let the backup finish before you upgrade,
 because a running `pg_dump` holds the migration up. It adds no background task, and its values,
 Secrets and templates are those of `0.9.19`. A repeated **Save** after a lost answer creates no
@@ -66,7 +79,7 @@ edit dialog stays open when its work item leaves the list. Upgrade from `0.9.19`
 without changing the values. Compared with `0.9.20-rc.1`, only the release notes, the in-app
 release notes and the guides change. The
 [release notes](../../docs/releases/hangar-v0.9.20.md) list every change. `0.9.19` is the
-previous stable release and the supported rollback target; rolling back from `0.9.20` to it
+stable release before it and a supported rollback target; rolling back from `0.9.20` to it
 needs no schema change, no queue drain and no change to the values, because `0.9.19` runs on the
 migrated database: run `helm upgrade` with `--version 0.9.19` and leave the migration applied. A
 rollback to a release older than `0.9.19` is not tested on the migrated database. The release
