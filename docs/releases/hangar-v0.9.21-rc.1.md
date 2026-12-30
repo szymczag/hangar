@@ -40,14 +40,20 @@ What behaves differently now:
 
 - Escape no longer closes a work item dialog in which nothing was entered either. Close it with
   **Discard**.
-- While a dialog is open, Escape no longer closes the work item panel behind it.
+- While a dialog is open, Escape no longer closes the work item panel behind it. A message on
+  the screen does not count as a dialog.
 - A press beside the dialog that logs time closes only the dialog. Before, it closed the work
   item panel too.
-- A press on an icon outside the panel, for example on another card or in the sidebar, closes
-  the panel, as a press beside the icon does. Before, it stayed open.
-- The new place of messages applies below 640 pixels of width, also to published boards and God
-  Mode. Several messages open downwards. A longer message covers the title of an open dialog
-  while it is shown. On wider screens nothing changes.
+- A press on an icon anywhere outside the panel closes the panel, as a press beside the icon
+  does. Before, it stayed open. Examples are an icon on another card or in the sidebar, the X of
+  the maintenance bar and the status icon of a message. The X of a message leaves the panel
+  open.
+- The new place of messages applies to screens narrower than 640 pixels or lower than 480
+  pixels, so also to a phone held sideways and to a low window on a desktop. It applies to
+  published boards and God Mode too. Several messages open downwards. A longer message covers
+  the title of an open dialog while it is shown. On larger screens nothing changes.
+- While the maintenance bar is shown, a message on a page covers the page header in browsers
+  that do not support CSS anchor positioning.
 
 Read this before you upgrade:
 
@@ -128,12 +134,15 @@ release.
   entry, a popover, and presses on the board, another card, the sidebar and beside an open menu.
   Browser tests use real mouse presses for both entries of "Add sub-work item" and check that a
   chosen date is saved while the panel stays open. By hand, every menu named above was tried in
-  Chromium, with the panel at the side, in the middle and on the full screen.
+  Chromium, with the panel at the side, in the middle and on the full screen. A start date, a
+  due date and the date of a sub-work item reached the database.
 - **Escape.** Automated tests press it with nothing focused in a new work item, an edit, a copy
-  and a draft. Browser tests cover an edit, and a copy opened from the panel.
+  and a draft, and in the panel while a message is shown. Browser tests cover an edit, and a
+  copy opened from the panel.
 - **Messages on phones.** Browser tests at 390 pixels of width press **Save** and **Discard**
-  under the message of a failed Workshop, **Save** with three messages open, and the buttons of
-  a page header.
+  while the message of a failed Workshop is shown, **Save** with three messages open, and the
+  buttons of a page header, also with the maintenance bar. The failed save was also tested on a
+  phone screen held sideways, 844 by 390 pixels.
 
 **Not tested yet:** all changes together on a complete installation; the upgrade from `0.9.20`
 and the rollback to it, on Compose, Swarm, Kubernetes and the all-in-one image; and Firefox,
@@ -175,6 +184,12 @@ Known problems, not new in this release:
 - In the dialog of a new work item, a title that is pasted after another field was changed can
   be lost: **Discard** then closes the dialog without offering to save a draft. With a title
   typed on the keyboard, it asks.
+- In the separate dialog that creates an intake work item, Escape closes the dialog without a
+  question, and what was entered is lost.
+- On some larger screens, such as 1024 by 768 or 1366 by 650 pixels, a message can still cover
+  **Save** in a tall dialog until it goes away or is closed with its X.
+- If somebody opens the home page for the first time in two tabs at the same moment, its widgets
+  can be saved in a wrong order ([#868](https://github.com/szymczag/hangar/issues/868)).
 - The side panel of a module shows the raw text `module.details_drawer.progress.done` in place
   of the number of finished work items ([#863](https://github.com/szymczag/hangar/issues/863)).
 - Choosing **Save to Drafts** while a new work item is still being saved leaves a draft beside
