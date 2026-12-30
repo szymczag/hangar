@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.20-rc.1",
+  version: "0.9.20",
   highlights: [
     "Saving again after a lost answer creates no second work item.",
     "Archived cycles and modules have their own column.",
