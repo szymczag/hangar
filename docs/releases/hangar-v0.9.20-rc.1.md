@@ -56,8 +56,10 @@ items ([#836](https://github.com/szymczag/hangar/issues/836)).
 - Going to another page, for example with the browser's Back button, closes the dialog, as
   before. A save that was already sent goes on.
 - With **Create more**, the work item after a copy starts with an empty description and is
-  saved with an empty one. Until now, the editor looked empty but the description of the
-  copied work item was saved ([#818](https://github.com/szymczag/hangar/issues/818)).
+  saved with an empty one. Until now, it was saved with the description of the copied work item.
+  After a copy from a list or board, the editor showed that description; after a copy from the
+  page of a work item, the editor looked empty
+  ([#818](https://github.com/szymczag/hangar/issues/818)).
 - The dialogs that ask before deleting or archiving work as before. They can still disappear
   when something else removes the work item from the list.
 
@@ -198,6 +200,9 @@ Known problems, not new in this release:
 - On a phone, an error message can cover **Save** and **Discard** in a tall dialog, such as
   that of a Workshop, until it goes away or is closed with its X
   ([#854](https://github.com/szymczag/hangar/issues/854)).
+- Escape closes the dialog of a work item without a question, and what is not saved is lost,
+  when nothing in the dialog has the focus, for example after a click on an empty part of it
+  ([#861](https://github.com/szymczag/hangar/issues/861)).
 - Choosing **Save to Drafts** while a new work item is still being saved leaves a draft beside
   it. Nothing is lost; delete the draft.
 - On lists and boards grouped by module, the total beside the title is off by one after a work
@@ -349,7 +354,7 @@ keep working, and the queue need not be drained. What changes back:
 - The edit dialog can disappear again, with what is not saved yet, when a save moves its work
   item out of the list or group.
 - With **Create more**, the work item after a copy is saved with the description of the copied
-  one again, although the editor looks empty.
+  one again. After a copy from the page of a work item, the editor looks empty nevertheless.
 
 To go back:
 
