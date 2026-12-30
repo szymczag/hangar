@@ -204,10 +204,12 @@ promise: yours depend on your data and hardware.
 
 **Not tested yet:** Docker, Swarm and a running all-in-one image; on Kubernetes, the upgrade
 from `0.9.19` with its migration and the rollback to it; a `pg_dump` that lasts minutes while
-people work, and the migration on a much larger table; a rollback to a release older than
-`0.9.19`; published boards with archived cycles or modules; Firefox, Safari and real phones;
-and, from the limits below, RabbitMQ down during a create, and a changed trainer or project
-between two attempts.
+people work, and the migration on a much larger table; an upgrade while tasks other than codes
+wait; a rollback to a release older than `0.9.19`; a complete restore of an installation with
+its files, RabbitMQ and Valkey; a real Google Calendar; published boards with archived cycles or
+modules; Firefox, Safari, real phones and a screen reader; load from many people at once; and,
+from the limits below, RabbitMQ down during a create, and a changed trainer or project between
+two attempts.
 
 Limits of saving again after a lost answer:
 
@@ -222,6 +224,8 @@ Limits of saving again after a lost answer:
   other project too.
 - If you press **Discard** after a lost answer, the work item that the server saved stays, as on
   `0.9.19`. Delete it if you do not need it.
+- When two repeated requests arrive at the same moment, PostgreSQL logs a `duplicate key` error
+  for `issue_sequence_create_key_uidx`. It is expected and harmless.
 
 Limits of copies and checklists, as in `0.9.18`:
 
