@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.21",
+  version: "0.9.22",
   highlights: [
     "Menus and dates no longer close a work item opened beside a list.",
     "Escape keeps the work item dialog open.",

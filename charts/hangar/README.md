@@ -7,14 +7,16 @@ published as an OCI artifact at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The latest stable chart is `0.9.21` (`appVersion: v0.9.21`). The release
+The latest stable chart is `0.9.22` (`appVersion: v0.9.22`). The release
 candidate `0.9.21-rc.1` is superseded by it, and so are the
 release candidates `0.9.20-rc.1`, `0.9.19-rc.1`, `0.9.18-rc.1`, `0.9.18-rc.2`, `0.9.17-rc.1`, `0.9.17-rc.2`, `0.9.16-rc.1`, `0.9.15-rc.1`, `0.9.14-rc.1`, `0.9.13-rc.1`, `0.9.12-rc.1`, `0.9.11-rc.1`, `0.9.10-rc.1`, `0.9.9-rc.1`, `0.9.8-rc.1`, `0.9.7-rc.1`, `0.9.6-rc.1`, `0.9.6-rc.2`, `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
 `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
 `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
 `0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do
-not install those, and upgrade an installation on any of them to `0.9.21`.
-There is no chart `0.6.0-rc.1`: that publication stopped before the chart was
+not install those, and upgrade an installation on any of them to `0.9.22`.
+There is no chart `0.9.21`: that publication stopped before the chart was pushed because
+the registry refused the `live` image, so do not deploy its images. There is no chart
+`0.6.0-rc.1`: that publication stopped before the chart was
 pushed because its `live` image does not start, so do not deploy its images. The chart's evaluation profile is live-qualified on AMD64. The
 chart is qualified for evaluation only and is not yet supported for production. Release packaging stages these versions and immutable
 image digests from the release tag; source defaults remain fail-closed.
@@ -43,7 +45,7 @@ Inspect the published chart without registry credentials:
 
 ```bash
 helm show chart oci://ghcr.io/szymczag/charts/hangar \
-  --version 0.9.21
+  --version 0.9.22
 ```
 
 Do not use `0.1.0-rc.1`, `0.1.0-rc.2`, `0.1.0-rc.20`, `0.1.0-rc.24`,
@@ -56,16 +58,16 @@ there, so upgrade to `rc.68` or later instead. `rc.62` is not a usable target fo
 any deployment with Google Calendar capacity enabled. Earlier `rc.12` through
 `rc.17` additionally contain frontend migration failures.
 
-Use `0.9.21`. Compared with `0.9.20`, it adds no migration and no background task, and its
+Use `0.9.22`. Compared with `0.9.20`, it adds no migration and no background task, and its
 values, Secrets and templates are those of `0.9.20`. A press in the menus and calendars of a
 work item opened beside a list no longer closes it, so dates chosen there are saved. Escape
 keeps the work item dialog open, and on phones messages appear at the top of the screen.
-Upgrade from `0.9.20` or `0.9.21-rc.1` with `helm upgrade` and `--version 0.9.21` without
+Upgrade from `0.9.20` or `0.9.21-rc.1` with `helm upgrade` and `--version 0.9.22` without
 stopping the workers and without changing the values. From a release older than `0.9.20`,
 `db.0137` runs during this upgrade, as described below for `0.9.20`. Compared with
 `0.9.21-rc.1`, only the release notes, the in-app release notes and the guides change. The
-[release notes](../../docs/releases/hangar-v0.9.21.md) list every change. `0.9.20` is the
-previous stable release and the supported rollback target; rolling back from `0.9.21` to it
+[release notes](../../docs/releases/hangar-v0.9.22.md) list every change. `0.9.20` is the
+previous stable release and the supported rollback target; rolling back from `0.9.22` to it
 needs no schema change, no queue drain and no change to the values: run `helm upgrade` with
 `--version 0.9.20`. The release candidate is not a rollback target.
 
