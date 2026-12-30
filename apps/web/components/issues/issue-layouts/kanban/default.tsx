@@ -19,6 +19,7 @@ import type {
   TIssueOrderByOptions,
 } from "@plane/types";
 // constants
+import { useTranslation } from "@plane/i18n";
 import { ContentWrapper } from "@plane/blocks/layout";
 import { cn } from "@plane/utils";
 // components
@@ -41,7 +42,7 @@ import {
 } from "./collapsed-column-trigger";
 import { HeaderGroupByCard } from "./headers/group-by-card";
 import { KanbanGroup } from "./kanban-group";
-import { getResponseGroupIds } from "@/helpers/work-item-hierarchy-groups";
+import { getFilledGroupIds, getGroupLabel, getResponseGroupIds } from "@/helpers/work-item-hierarchy-groups";
 
 export interface IKanBan {
   issuesMap: IIssueMap;
@@ -72,6 +73,8 @@ export interface IKanBan {
   scrollableContainerRef?: MutableRefObject<HTMLDivElement | null>;
   handleOnDrop: (source: GroupDropLocation, destination: GroupDropLocation) => Promise<void>;
   showEmptyGroup?: boolean;
+  /** The swimlane band is an archived cycle or module. */
+  isSubGroupArchived?: boolean;
   subGroupIndex?: number;
   /** In swimlanes, the last visible band closes the column panels with rounded bottom corners. */
   isLastSubGroup?: boolean;
@@ -103,11 +106,13 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
     orderBy,
     isDropDisabled,
     dropErrorMessage,
+    isSubGroupArchived = false,
     subGroupIndex = 0,
     isLastSubGroup = false,
     isEpic = false,
   } = props;
   // i18n
+  const { t } = useTranslation();
   // store hooks
   const storeType = useIssueStoreType();
   const issueKanBanView = useKanbanView();
@@ -122,6 +127,8 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
     isWorkspaceLevel: isWorkspaceLevel(storeType),
     isEpic: isEpic,
     groupIds: getResponseGroupIds(groupedIssueIds),
+    filledGroupIds: getFilledGroupIds(groupedIssueIds),
+    t,
   });
 
   if (!list) return null;
@@ -164,6 +171,7 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
 
           if (groupByVisibilityToggle.showGroup === false) return <></>;
 
+          const isArchived = !!subList.isArchived || isSubGroupArchived;
           const issueIds = isSubGroup
             ? ((groupedIssueIds as TSubGroupedIssues)?.[subList.id]?.[sub_group_id] ?? [])
             : ((groupedIssueIds as TGroupedIssues)?.[subList.id] ?? []);
@@ -177,10 +185,12 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
               column_id={subList.id}
               icon={subList.icon}
               title={subList.name}
+              isArchived={subList.isArchived}
               count={getGroupIssueCount(subList.id, undefined, false) ?? 0}
               issuePayload={subList.payload}
               disableIssueCreation={
                 disableIssueCreation ||
+                isArchived ||
                 isGroupByCreatedBy ||
                 getIsWorkflowWorkItemCreationDisabled(subList.id, sub_group_id)
               }
@@ -205,7 +215,7 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
               >
                 <KanbanCollapsedColumnTrigger
                   columnId={subList.id}
-                  title={subList.name}
+                  title={getGroupLabel(subList.name, subList.isArchived, t)}
                   count={getGroupIssueCount(subList.id, sub_group_by ? sub_group_id : undefined, false) ?? 0}
                   onExpand={() => handleCollapsedGroups("group_by", subList.id)}
                   focusable={!sub_group_by}
@@ -258,13 +268,14 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
                     orderBy={orderBy}
                     sub_group_id={sub_group_id}
                     isDragDisabled={isDragDisabled}
+                    isArchived={isArchived}
                     isDropDisabled={!!subList.isDropDisabled || !!isDropDisabled}
                     dropErrorMessage={subList.dropErrorMessage ?? dropErrorMessage}
                     updateIssue={updateIssue}
                     quickActions={quickActions}
                     enableQuickIssueCreate={enableQuickIssueCreate}
                     quickAddCallback={quickAddCallback}
-                    disableIssueCreation={disableIssueCreation}
+                    disableIssueCreation={disableIssueCreation || isArchived}
                     canEditProperties={canEditProperties}
                     scrollableContainerRef={scrollableContainerRef}
                     loadMoreIssues={loadMoreIssues}

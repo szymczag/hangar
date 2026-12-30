@@ -8,11 +8,15 @@ import React from "react";
 import { observer } from "mobx-react";
 import { ChevronDownOutline, ChevronUpOutline, CircleOutline } from "@makeplane/propel/icons";
 // Hangar
+import { useTranslation } from "@plane/i18n";
 import type { TIssueGroupByOptions, TIssueKanbanFilters } from "@plane/types";
+import { ArchivedGroupBadge } from "@/components/issues/issue-layouts/archived-group-badge";
+import { getGroupLabel } from "@/helpers/work-item-hierarchy-groups";
 
 interface IHeaderSubGroupByCard {
   icon?: React.ReactNode;
   title: string;
+  isArchived?: boolean;
   count: number;
   column_id: string;
   collapsedGroups: TIssueKanbanFilters;
@@ -21,11 +25,12 @@ interface IHeaderSubGroupByCard {
 }
 
 export const HeaderSubGroupByCard = observer(function HeaderSubGroupByCard(props: IHeaderSubGroupByCard) {
-  const { icon, title, count, column_id, collapsedGroups, handleCollapsedGroups } = props;
+  const { icon, title, isArchived = false, count, column_id, collapsedGroups, handleCollapsedGroups } = props;
+  const { t } = useTranslation();
   return (
     <button
       type="button"
-      aria-label={title}
+      aria-label={getGroupLabel(title, isArchived, t)}
       aria-expanded={!collapsedGroups?.sub_group_by.includes(column_id)}
       className={`relative flex w-full flex-shrink-0 cursor-pointer flex-row items-center gap-1 rounded-xs py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-strong`}
       onClick={() => handleCollapsedGroups("sub_group_by", column_id)}
@@ -44,6 +49,7 @@ export const HeaderSubGroupByCard = observer(function HeaderSubGroupByCard(props
 
       <span className="flex flex-shrink-0 items-center gap-1 text-body-xs-regular">
         <span className="line-clamp-1 text-primary">{title}</span>
+        {isArchived && <ArchivedGroupBadge />}
         <span className="pl-2 text-body-xs-medium text-tertiary">{count || 0}</span>
       </span>
     </button>

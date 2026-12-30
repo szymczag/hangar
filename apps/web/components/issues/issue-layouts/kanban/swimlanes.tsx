@@ -19,6 +19,7 @@ import type {
   TIssueGroupByOptions,
   TIssueOrderByOptions,
 } from "@plane/types";
+import { useTranslation } from "@plane/i18n";
 import { ERowVariant, Row } from "@plane/blocks/layout";
 import { cn } from "@plane/utils";
 // hooks
@@ -38,7 +39,7 @@ import {
 import { KanBan } from "./default";
 import { HeaderGroupByCard } from "./headers/group-by-card";
 import { HeaderSubGroupByCard } from "./headers/sub-group-by-card";
-import { getResponseGroupIds } from "@/helpers/work-item-hierarchy-groups";
+import { getFilledGroupIds, getGroupLabel, getResponseGroupIds } from "@/helpers/work-item-hierarchy-groups";
 
 interface ISubGroupSwimlaneHeader {
   collapsedGroups: TIssueKanbanFilters;
@@ -77,6 +78,7 @@ const SubGroupSwimlaneHeader = observer(function SubGroupSwimlaneHeader({
   showEmptyGroup,
   sub_group_by,
 }: ISubGroupSwimlaneHeader) {
+  const { t } = useTranslation();
   const { getIsWorkflowWorkItemCreationDisabled } = useWorkFlowFDragNDrop(group_by, sub_group_by);
 
   return (
@@ -98,11 +100,12 @@ const SubGroupSwimlaneHeader = observer(function SubGroupSwimlaneHeader({
               column_id={_list.id}
               icon={_list.icon}
               title={_list.name}
+              isArchived={_list.isArchived}
               count={groupCount}
               collapsedGroups={collapsedGroups}
               handleCollapsedGroups={handleCollapsedGroups}
               issuePayload={_list.payload}
-              disableIssueCreation={getIsWorkflowWorkItemCreationDisabled(_list.id)}
+              disableIssueCreation={getIsWorkflowWorkItemCreationDisabled(_list.id) || _list.isArchived}
               isEpic={isEpic}
             />
           );
@@ -121,7 +124,7 @@ const SubGroupSwimlaneHeader = observer(function SubGroupSwimlaneHeader({
                   <KanbanCollapsedColumnHoverStyle columnId={_list.id} />
                   <KanbanCollapsedColumnTrigger
                     columnId={_list.id}
-                    title={_list.name}
+                    title={getGroupLabel(_list.name, _list.isArchived, t)}
                     count={groupCount}
                     onExpand={() => handleCollapsedGroups("group_by", _list.id)}
                     className="flex flex-1 items-center justify-center rounded-t-lg py-3"
@@ -179,6 +182,7 @@ const SubGroupSwimlaneColumnFooter = observer(function SubGroupSwimlaneColumnFoo
   ISubGroupSwimlaneHeader,
   "collapsedGroups" | "getGroupIssueCount" | "handleCollapsedGroups" | "list" | "showEmptyGroup" | "sub_group_by"
 >) {
+  const { t } = useTranslation();
   return (
     <Row className="flex w-full items-center gap-4">
       {list.map((_list: IGroupByColumn) => {
@@ -189,7 +193,7 @@ const SubGroupSwimlaneColumnFooter = observer(function SubGroupSwimlaneColumnFoo
           <KanbanCollapsedColumnTrigger
             key={`kanban_footer_${sub_group_by}_${_list.id}`}
             columnId={_list.id}
-            title={_list.name}
+            title={getGroupLabel(_list.name, _list.isArchived, t)}
             count={groupCount}
             onExpand={() => handleCollapsedGroups("group_by", _list.id)}
             focusable={false}
@@ -275,6 +279,7 @@ const SubGroupSwimlane = observer(function SubGroupSwimlane(props: ISubGroupSwim
                       column_id={_list.id}
                       icon={_list.icon}
                       title={_list.name}
+                      isArchived={_list.isArchived}
                       count={issueCount}
                       collapsedGroups={collapsedGroups}
                       handleCollapsedGroups={handleCollapsedGroups}
@@ -310,6 +315,7 @@ const SubGroupSwimlane = observer(function SubGroupSwimlane(props: ISubGroupSwim
                     handleOnDrop={handleOnDrop}
                     orderBy={orderBy}
                     isDropDisabled={_list.isDropDisabled}
+                    isSubGroupArchived={_list.isArchived}
                     dropErrorMessage={_list.dropErrorMessage}
                     isLastSubGroup={isLastSubGroup}
                     isEpic={isEpic}
@@ -385,6 +391,7 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
     scrollableContainerRef,
     isEpic = false,
   } = props;
+  const { t } = useTranslation();
   // store hooks
   const storeType = useIssueStoreType();
   // derived values
@@ -394,6 +401,8 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
     isWorkspaceLevel: isWorkspaceLevel(storeType),
     isEpic: isEpic,
     groupIds: getResponseGroupIds(groupedIssueIds),
+    filledGroupIds: getFilledGroupIds(groupedIssueIds),
+    t,
   });
   const subGroupByList = getGroupByColumns({
     groupBy: sub_group_by as GroupByColumnTypes,
@@ -401,6 +410,8 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
     isWorkspaceLevel: isWorkspaceLevel(storeType),
     isEpic: isEpic,
     groupIds: getResponseGroupIds(groupedIssueIds, "sub_group"),
+    filledGroupIds: getFilledGroupIds(groupedIssueIds, "sub_group"),
+    t,
   });
 
   if (!groupByList || !subGroupByList) return null;

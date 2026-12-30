@@ -19,6 +19,8 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/comp
 // components
 import { cn } from "@plane/utils";
 import { ExistingIssuesListModal } from "@/components/core/modals/existing-issues-list-modal";
+import { ArchivedGroupBadge } from "@/components/issues/issue-layouts/archived-group-badge";
+import { getGroupLabel } from "@/helpers/work-item-hierarchy-groups";
 import { MultipleSelectGroupAction } from "@/components/core/multiple-select";
 import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
 // constants
@@ -30,6 +32,7 @@ interface IHeaderGroupByCard {
   groupBy: TIssueGroupByOptions;
   icon?: React.ReactNode;
   title: string;
+  isArchived?: boolean;
   count: number;
   issuePayload: Partial<TIssue>;
   canEditProperties: (projectId: string | undefined) => boolean;
@@ -46,6 +49,7 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
     groupID,
     icon,
     title,
+    isArchived = false,
     count,
     issuePayload,
     canEditProperties,
@@ -116,12 +120,13 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
 
         <button
           type="button"
-          aria-label={title}
+          aria-label={getGroupLabel(title, isArchived, t)}
           aria-expanded={isExpanded}
           className="relative flex w-full min-w-0 cursor-pointer flex-row items-center gap-1 rounded-xs text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-strong"
           onClick={() => handleCollapsedGroups(groupID)}
         >
           <span className="line-clamp-1 inline-block truncate text-body-sm-medium text-primary">{title}</span>
+          {isArchived && <ArchivedGroupBadge />}
           <span className="pl-2 text-body-xs-medium text-tertiary">{count || 0}</span>
           <span className="px-2.5" />
         </button>

@@ -17,6 +17,7 @@ import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/f
 import { WorkItemFiltersRow } from "@/components/work-item-filters/filters-row";
 import { useIssues } from "@/hooks/store/use-issues";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
+import { useProjectCyclesAndModules } from "@/hooks/use-project-cycles-and-modules";
 // local imports
 import { IssuePeekOverview } from "../../peek-overview";
 import { ArchivedIssueListLayout } from "../list/roots/archived-issue-root";
@@ -28,6 +29,8 @@ export const ArchivedIssueLayoutRoot = observer(function ArchivedIssueLayoutRoot
   const projectId = routerProjectId ? routerProjectId.toString() : undefined;
   // hooks
   const { issuesFilter } = useIssues(EIssuesStoreType.ARCHIVED);
+  // Fork (see FORK.md): the archive is outside the project layout.
+  useProjectCyclesAndModules();
   // derived values
   const workItemFilters = projectId ? issuesFilter?.getIssueFilters(projectId) : undefined;
 

@@ -274,6 +274,11 @@
       "click_to_view_downvotes": "Nhấp để xem phiếu chống"
     },
     "archived_banner": "Mục công việc này đã được lưu trữ. Hãy khôi phục để thực hiện thay đổi.",
+    "archived_group": {
+      "label": "Đã lưu trữ",
+      "cycle_drop_error": "Chu kỳ này đã được lưu trữ. Không thể chuyển mục công việc vào chu kỳ này.",
+      "module_drop_error": "Mô-đun này đã được lưu trữ. Không thể chuyển mục công việc vào mô-đun này."
+    },
     "assignee_count": "{count, plural, one {# người phụ trách} other {# người phụ trách}}",
     "description_load_failed": "Không thể tải mô tả.",
     "updated_time_ago": "Đã cập nhật {time}",

@@ -274,6 +274,11 @@
       "click_to_view_downvotes": "点击查看反对票"
     },
     "archived_banner": "此工作项已归档。请恢复后再进行更改。",
+    "archived_group": {
+      "label": "已归档",
+      "cycle_drop_error": "此周期已归档。无法将工作项移动到其中。",
+      "module_drop_error": "此模块已归档。无法将工作项移动到其中。"
+    },
     "assignee_count": "{count, plural, one {# 位负责人} other {# 位负责人}}",
     "description_load_failed": "无法加载描述。",
     "updated_time_ago": "更新于 {time}",

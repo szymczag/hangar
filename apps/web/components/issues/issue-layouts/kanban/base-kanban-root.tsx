@@ -16,6 +16,7 @@ import { EIssueLayoutTypes, EIssuesStoreType } from "@plane/types";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssues } from "@/hooks/store/use-issues";
 import { useUserPermissions } from "@/hooks/store/user";
+import { useArchivedGroupNames } from "@/hooks/use-archived-group-names";
 import { useGroupIssuesDragNDrop } from "@/hooks/use-group-dragndrop";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
@@ -105,6 +106,7 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
   );
 
   const groupedIssueIds = issues?.groupedIssueIds;
+  useArchivedGroupNames(groupedIssueIds, group_by, sub_group_by);
 
   const userDisplayFilters = displayFilters || null;
 

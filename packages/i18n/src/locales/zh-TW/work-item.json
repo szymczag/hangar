@@ -274,6 +274,11 @@
       "click_to_view_downvotes": "點擊查看反對票"
     },
     "archived_banner": "此工作事項已封存。請還原後再進行變更。",
+    "archived_group": {
+      "label": "已封存",
+      "cycle_drop_error": "此週期已封存。無法將工作事項移動到其中。",
+      "module_drop_error": "此模組已封存。無法將工作事項移動到其中。"
+    },
     "assignee_count": "{count, plural, one {# 位指派對象} other {# 位指派對象}}",
     "description_load_failed": "無法載入描述。",
     "updated_time_ago": "更新於 {time}",

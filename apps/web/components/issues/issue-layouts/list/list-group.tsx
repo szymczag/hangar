@@ -225,7 +225,7 @@ export const ListGroup = observer(function ListGroup(props: Props) {
     isWorkflowDropDisabled,
   ]);
 
-  const isDragAllowed = group_by ? DRAG_ALLOWED_GROUPS.includes(group_by) : true;
+  const isDragAllowed = group_by ? DRAG_ALLOWED_GROUPS.includes(group_by) && !group.isArchived : true;
   const canOverlayBeVisible = isWorkflowDropDisabled || orderBy !== "sort_order" || !!group.isDropDisabled;
   const isDropDisabled = isWorkflowDropDisabled || !!group.isDropDisabled;
 
@@ -250,11 +250,16 @@ export const ListGroup = observer(function ListGroup(props: Props) {
           groupBy={group_by}
           icon={group.icon}
           title={group.name}
+          isArchived={group.isArchived}
           count={groupIssueCount}
           issuePayload={group.payload}
           canEditProperties={canEditProperties}
           disableIssueCreation={
-            disableIssueCreation || isGroupByCreatedBy || isCompletedCycle || isWorkflowIssueCreationDisabled
+            disableIssueCreation ||
+            isGroupByCreatedBy ||
+            isCompletedCycle ||
+            isWorkflowIssueCreationDisabled ||
+            group.isArchived
           }
           addIssuesToView={addIssuesToView}
           selectionHelpers={selectionHelpers}
@@ -309,7 +314,8 @@ export const ListGroup = observer(function ListGroup(props: Props) {
             !disableIssueCreation &&
             !isGroupByCreatedBy &&
             !isCompletedCycle &&
-            !isWorkflowIssueCreationDisabled && (
+            !isWorkflowIssueCreationDisabled &&
+            !group.isArchived && (
               <div className="sticky bottom-0 z-[1] w-full flex-shrink-0">
                 <QuickAddIssueRoot
                   layout={EIssueLayoutTypes.LIST}

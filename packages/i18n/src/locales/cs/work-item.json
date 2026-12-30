@@ -274,6 +274,11 @@
       "click_to_view_downvotes": "Klikněte pro zobrazení hlasů dolů"
     },
     "archived_banner": "Tato pracovní položka je archivovaná. Pro provedení změn ji obnovte.",
+    "archived_group": {
+      "label": "Archivováno",
+      "cycle_drop_error": "Tento cyklus je archivovaný. Pracovní položky do něj nelze přesunout.",
+      "module_drop_error": "Tento modul je archivovaný. Pracovní položky do něj nelze přesunout."
+    },
     "assignee_count": "{count, plural, one {# přiřazený} few {# přiřazení} many {# přiřazeného} other {# přiřazených}}",
     "description_load_failed": "Popis se nepodařilo načíst.",
     "updated_time_ago": "Aktualizováno {time}",

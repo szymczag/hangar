@@ -274,6 +274,11 @@
       "click_to_view_downvotes": "Kliknij, aby zobaczyć głosy przeciw"
     },
     "archived_banner": "Ten element pracy jest zarchiwizowany. Aby wprowadzić zmiany, należy go przywrócić.",
+    "archived_group": {
+      "label": "Zarchiwizowany",
+      "cycle_drop_error": "Ten cykl jest zarchiwizowany. Nie można przenosić do niego elementów pracy.",
+      "module_drop_error": "Ten moduł jest zarchiwizowany. Nie można przenosić do niego elementów pracy."
+    },
     "assignee_count": "{count, plural, one {# przypisana osoba} few {# przypisane osoby} many {# przypisanych osób} other {# przypisanej osoby}}",
     "description_load_failed": "Nie udało się wczytać opisu.",
     "updated_time_ago": "Zaktualizowano {time}",

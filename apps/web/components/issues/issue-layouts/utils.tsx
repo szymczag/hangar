@@ -7,7 +7,7 @@
 
 import type { CSSProperties } from "react";
 import { extractInstruction } from "@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item";
-import { clone, isNil, pull, uniq, concat } from "lodash-es";
+import { clone, isNil, pull, sortBy, uniq, concat } from "lodash-es";
 import scrollIntoView from "smooth-scroll-into-view-if-needed";
 import type { FC } from "react";
 import {
@@ -77,7 +77,7 @@ import {
   SpreadsheetUpdatedOnColumn,
 } from "@/components/issues/issue-layouts/spreadsheet/columns";
 import { WorkItemGroupIcon } from "@/components/issues/issue-layouts/work-item-group-icon";
-import { orderWorkItemGroups } from "@/helpers/work-item-hierarchy-groups";
+import { getUnlistedGroupIds, orderWorkItemGroups } from "@/helpers/work-item-hierarchy-groups";
 
 export const HIGHLIGHT_CLASS = "highlight";
 export const HIGHLIGHT_WITH_LINE = "highlight-with-line";
@@ -117,6 +117,8 @@ type TGetGroupByColumns = {
   isEpic?: boolean;
   projectId?: string;
   groupIds?: string[];
+  filledGroupIds?: string[];
+  t?: (key: string) => string;
 };
 
 // NOTE: Type of groupBy is different compared to what's being passed from the components.
@@ -129,6 +131,8 @@ export const getGroupByColumns = ({
   isEpic = false,
   projectId,
   groupIds,
+  filledGroupIds,
+  t,
 }: TGetGroupByColumns): IGroupByColumn[] | undefined => {
   // If no groupBy is specified and includeNone is true, return "All Issues" group
   if (!groupBy && includeNone) {
@@ -146,10 +150,7 @@ export const getGroupByColumns = ({
   if (!groupBy) return undefined;
 
   // Map of group by options to their corresponding column getter functions
-  const groupByColumnMap: Record<
-    GroupByColumnTypes,
-    ({ isWorkspaceLevel, projectId, groupIds }: TGetColumns) => IGroupByColumn[] | undefined
-  > = {
+  const groupByColumnMap: Record<GroupByColumnTypes, (params: TGetColumns) => IGroupByColumn[] | undefined> = {
     project: getProjectColumns,
     cycle: getCycleColumns,
     module: getModuleColumns,
@@ -165,7 +166,7 @@ export const getGroupByColumns = ({
   };
 
   // Get and return the columns for the specified group by option
-  return groupByColumnMap[groupBy]?.({ isWorkspaceLevel, projectId, groupIds });
+  return groupByColumnMap[groupBy]?.({ isWorkspaceLevel, projectId, groupIds, filledGroupIds, t });
 };
 
 const getWorkItemGroupColumns = (
@@ -233,11 +234,38 @@ const getProjectColumns = (): IGroupByColumn[] | undefined => {
     .filter((column) => column !== undefined) as IGroupByColumn[];
 };
 
-const getCycleColumns = (): IGroupByColumn[] | undefined => {
+/**
+ * Fork (see FORK.md): the API also groups by archived cycles and modules, which the project's lists leave out. Each
+ * one that holds work items gets a column, so that they are not missing from the page.
+ */
+const getArchivedColumns = (
+  filledGroupIds: string[] | undefined,
+  activeGroups: { id: string }[] | null | undefined,
+  getName: (groupId: string) => string | undefined,
+  icon: React.ReactElement,
+  // Shown while the name loads, or when the viewer may not see it.
+  unresolvedName: string,
+  dropErrorMessage: string | undefined
+): IGroupByColumn[] => {
+  // Until the active ones have loaded, nothing says which groups are archived.
+  if (!activeGroups) return [];
+  const columns: IGroupByColumn[] = getUnlistedGroupIds(filledGroupIds, activeGroups).map((groupId) => ({
+    id: groupId,
+    name: getName(groupId) ?? unresolvedName,
+    icon,
+    payload: {},
+    isArchived: true,
+    isDropDisabled: true,
+    dropErrorMessage,
+  }));
+  return sortBy(columns, [(column) => column.name.toLowerCase(), (column) => column.id]);
+};
+
+const getCycleColumns = ({ filledGroupIds, t }: TGetColumns): IGroupByColumn[] | undefined => {
   const { currentProjectDetails } = store.projectRoot.project;
   // Check for the current project details
   if (!currentProjectDetails || !currentProjectDetails?.id) return;
-  const { getProjectCycleDetails } = store.cycle;
+  const { getProjectCycleDetails, getCycleNameById } = store.cycle;
   // Get the cycle details for the current project
   const cycleDetails = currentProjectDetails?.id ? getProjectCycleDetails(currentProjectDetails?.id) : undefined;
   // Map the cycle details to the group by columns
@@ -254,6 +282,16 @@ const getCycleColumns = (): IGroupByColumn[] | undefined => {
       dropErrorMessage: isDropDisabled ? "Work item cannot be moved to completed cycles" : undefined,
     });
   });
+  cycles.push(
+    ...getArchivedColumns(
+      filledGroupIds,
+      cycleDetails,
+      getCycleNameById,
+      <CyclesOutline className="h-3.5 w-3.5" />,
+      t?.("common.cycle") ?? "Cycle",
+      t?.("issue.archived_group.cycle_drop_error")
+    )
+  );
   cycles.push({
     id: "None",
     name: "None",
@@ -263,12 +301,12 @@ const getCycleColumns = (): IGroupByColumn[] | undefined => {
   return cycles;
 };
 
-const getModuleColumns = (): IGroupByColumn[] | undefined => {
+const getModuleColumns = ({ filledGroupIds, t }: TGetColumns): IGroupByColumn[] | undefined => {
   // get current project details
   const { currentProjectDetails } = store.projectRoot.project;
   if (!currentProjectDetails || !currentProjectDetails?.id) return;
   // get project module ids and module details
-  const { getProjectModuleDetails } = store.module;
+  const { getProjectModuleDetails, getModuleNameById } = store.module;
   // get module details
   const moduleDetails = currentProjectDetails?.id ? getProjectModuleDetails(currentProjectDetails?.id) : undefined;
   // map module details to group by columns
@@ -281,6 +319,16 @@ const getModuleColumns = (): IGroupByColumn[] | undefined => {
       payload: { module_ids: [module.id] },
     });
   });
+  modules.push(
+    ...getArchivedColumns(
+      filledGroupIds,
+      moduleDetails,
+      getModuleNameById,
+      <ModuleOutline className="h-3.5 w-3.5" />,
+      t?.("common.module") ?? "Module",
+      t?.("issue.archived_group.module_drop_error")
+    )
+  );
   modules.push({
     id: "None",
     name: "None",

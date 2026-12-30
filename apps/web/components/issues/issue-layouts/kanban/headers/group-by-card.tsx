@@ -18,6 +18,8 @@ import { IconButton } from "@makeplane/propel/components/icon-button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/components/menu";
 // components
 import { ExistingIssuesListModal } from "@/components/core/modals/existing-issues-list-modal";
+import { ArchivedGroupBadge } from "@/components/issues/issue-layouts/archived-group-badge";
+import { getGroupLabel } from "@/helpers/work-item-hierarchy-groups";
 import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
 // constants
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
@@ -28,6 +30,7 @@ interface IHeaderGroupByCard {
   column_id: string;
   icon?: React.ReactNode;
   title: string;
+  isArchived?: boolean;
   count: number;
   collapsedGroups: TIssueKanbanFilters;
   handleCollapsedGroups: (toggle: "group_by" | "sub_group_by", value: string) => void;
@@ -43,6 +46,7 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
     column_id,
     icon,
     title,
+    isArchived = false,
     count,
     collapsedGroups,
     handleCollapsedGroups,
@@ -96,7 +100,9 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
         </span>
         {!sub_group_by && (
           <>
-            <span className="max-h-100 vertical-lr truncate text-body-sm-medium text-primary">{title}</span>
+            <span className="max-h-100 vertical-lr truncate text-body-sm-medium text-primary">
+              {getGroupLabel(title, isArchived, t)}
+            </span>
             <span className="pr-0.5 text-body-xs-medium text-tertiary">{count || 0}</span>
           </>
         )}
@@ -132,6 +138,7 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
           <div className="line-clamp-1 inline-block truncate overflow-hidden text-body-sm-medium text-primary">
             {title}
           </div>
+          {isArchived && <ArchivedGroupBadge />}
           <div className="flex-shrink-0 pl-2 text-body-xs-medium text-tertiary">{count || 0}</div>
         </div>
 

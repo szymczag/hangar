@@ -8,7 +8,12 @@ import { describe, expect, it } from "vitest";
 import { ALL_ISSUES, getDefaultSubIssueVisibility, isHierarchyGrouping } from "@plane/constants";
 import type { TIssue } from "@plane/types";
 import { EIssueLayoutTypes } from "@plane/types";
-import { getResponseGroupIds, orderWorkItemGroups } from "./work-item-hierarchy-groups";
+import {
+  getFilledGroupIds,
+  getResponseGroupIds,
+  getUnlistedGroupIds,
+  orderWorkItemGroups,
+} from "./work-item-hierarchy-groups";
 
 describe("getResponseGroupIds", () => {
   it("returns group ids of a grouped response", () => {
@@ -24,6 +29,29 @@ describe("getResponseGroupIds", () => {
   it("has no sub-groups in a flat response", () => {
     expect(getResponseGroupIds({ "epic-1": ["a"] }, "sub_group")).toEqual([]);
     expect(getResponseGroupIds(undefined)).toEqual([]);
+  });
+});
+
+describe("getFilledGroupIds", () => {
+  const board = { "state-1": { "module-1": ["a"], None: [] }, "state-2": {}, "state-3": { "module-2": ["b"] } };
+
+  it("leaves out groups without work items, at either level", () => {
+    expect(getFilledGroupIds({ "cycle-1": ["a"], "cycle-2": [], None: ["b"] })).toEqual(["cycle-1", "None"]);
+    expect(getFilledGroupIds(board)).toEqual(["state-1", "state-3"]);
+    expect(getFilledGroupIds(board, "sub_group")).toEqual(["module-1", "module-2"]);
+    expect(getFilledGroupIds({ "cycle-1": ["a"] }, "sub_group")).toEqual([]);
+    expect(getFilledGroupIds(undefined)).toEqual([]);
+  });
+
+  it("finds the groups of one work item", () => {
+    expect(getFilledGroupIds(board, "group", "b")).toEqual(["state-3"]);
+    expect(getFilledGroupIds(board, "sub_group", "b")).toEqual(["module-2"]);
+  });
+});
+
+describe("getUnlistedGroupIds", () => {
+  it("names the groups the project does not list, without the none groups", () => {
+    expect(getUnlistedGroupIds(["active", "archived", "None", ALL_ISSUES], [{ id: "active" }])).toEqual(["archived"]);
   });
 });
 

@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { isEqual, concat, get, indexOf, isEmpty, orderBy, pull, set, uniq, update, clone } from "lodash-es";
+import { isEqual, concat, difference, get, indexOf, isEmpty, orderBy, pull, set, uniq, update, clone } from "lodash-es";
 import { action, computed, makeObservable, observable, runInAction } from "mobx";
 import { computedFn } from "mobx-utils";
 // plane constants
@@ -31,6 +31,7 @@ import { EIssueServiceType, EIssueLayoutTypes } from "@plane/types";
 import { convertToISODateString } from "@plane/utils";
 // plane web imports
 // services
+import { getFilledGroupIds } from "@/helpers/work-item-hierarchy-groups";
 import { CycleService } from "@/services/cycle.service";
 import { IssueArchiveService, IssueService } from "@/services/issue";
 import { ModuleService } from "@/services/module.service";
@@ -1550,6 +1551,7 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
     // oxlint-disable-next-line no-shadow
     action?: EIssueGroupedAction.ADD | EIssueGroupedAction.DELETE
   ): { path: string[]; action: EIssueGroupedAction }[] => {
+    [issue, issueBeforeUpdate] = this.withArchivedModules(issue, issueBeforeUpdate);
     // check the before and after states to return if there needs to be a re-sorting of issueId list if the issue property that orderBy  depends on has changed
     const orderByUpdates = this.getOrderByUpdateDetails(issue, issueBeforeUpdate);
     // if unGrouped, then return the path as ALL_ISSUES along with orderByUpdates
@@ -1600,6 +1602,33 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
       ...orderByUpdates,
     ];
   };
+
+  /**
+   * Fork (see FORK.md): `module_ids` leaves archived modules out in every answer but the grouped one, so opening a work
+   * item makes the store forget them. The archived module groups that show the work item are put back here; without
+   * them it would be moved out of or into "None".
+   */
+  private withArchivedModules(
+    issue?: Partial<TIssue>,
+    issueBeforeUpdate?: Partial<TIssue>
+  ): [Partial<TIssue> | undefined, Partial<TIssue> | undefined] {
+    const issueId = issueBeforeUpdate?.id;
+    const level = this.groupBy === "module" ? "group" : this.subGroupBy === "module" ? "sub_group" : undefined;
+    if (!issueId || !level) return [issue, issueBeforeUpdate];
+
+    const moduleIds = issueBeforeUpdate.module_ids ?? [];
+    const archivedIds = difference(getFilledGroupIds(this.groupedIssueIds, level, issueId), moduleIds).filter(
+      (moduleId) => {
+        const moduleDetails = this.rootIssueStore.moduleMap?.[moduleId];
+        return moduleId !== "None" && (!moduleDetails || !!moduleDetails.archived_at);
+      }
+    );
+    if (archivedIds.length === 0) return [issue, issueBeforeUpdate];
+    return [
+      issue && { ...issue, module_ids: uniq([...(issue.module_ids ?? []), ...archivedIds]) },
+      { ...issueBeforeUpdate, module_ids: [...moduleIds, ...archivedIds] },
+    ];
+  }
 
   /**
    * This method is used to get update Details that would be used to re-order/re-sort the issue Ids at the path
