@@ -85,6 +85,12 @@ vi.mock("@/hooks/store/use-issues", () => ({
     },
   }),
 }));
+vi.mock("@/plane-web/hooks/use-issue-types", () => ({
+  useIssueTypes: () => ({
+    getTypeById: (id: string) =>
+      id === "workshop" ? { properties: [{ id: "trainers", system_key: "workshop_trainer" }] } : undefined,
+  }),
+}));
 vi.mock("@/hooks/store/use-module", () => ({ useModule: () => ({ fetchModuleDetails: mocks.moduleDetails }) }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectByIdentifier: () => undefined }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => "PROJECT" }));
@@ -846,6 +852,136 @@ describe("Creating a work item whose cycle or modules could not be saved", () =>
       act(() => form().copySubItems?.onChange(false));
       await save();
       expect(toasts().at(-1)).toEqual(["warning", "work_item_copy.already_created"]);
+    });
+
+    it("says so for a checklist that stays when the type is no longer Workshop", async () => {
+      lose({ type_id: "workshop" });
+      await openNew();
+      await save({ ...item, type_id: "workshop", checklist_template_id: "online" } as Partial<TIssue>);
+      await save(item);
+      expect(mocks.update.mock.calls[0][2]).toEqual({ type_id: "task" });
+      expect(toasts().at(-1)).toEqual(["warning", "work_item_copy.already_created"]);
+    });
+
+    it.each([
+      ["fields", { target_date: ["Reason"] }],
+      ["the hourly limit", new UploadRateLimitError("60", { error_message: "RATE_LIMIT_EXCEEDED" })],
+    ])("does not count an attempt the server refused: %s", async (_, refusal) => {
+      const workshop = { ...item, type_id: "workshop", checklist_template_id: "onsite" } as Partial<TIssue>;
+      mocks.create.mockRejectedValueOnce(refusal);
+      lose({ type_id: "workshop" });
+      await openNew();
+      await save({ ...workshop, priority: "high", checklist_template_id: "online" } as Partial<TIssue>);
+      await save(workshop);
+      await save(workshop);
+      expect(mocks.update).not.toHaveBeenCalled();
+      expect(toasts().at(-1)).toEqual(["success", "issue_created_successfully"]);
+    });
+
+    it.each([
+      ["a server error", { error: "Something went wrong please try again later" }],
+      ["a proxy's page", "<html></html>"],
+    ])("counts an attempt that ended in %s", async (_, answer) => {
+      mocks.create.mockRejectedValueOnce(answer);
+      lose();
+      await openNew();
+      await save({ ...item, priority: "high" });
+      await save({ ...item, priority: "none" });
+      await save({ ...item, priority: "none" });
+      expect(mocks.update.mock.calls).toEqual([["project", "new", { priority: "none" }]]);
+    });
+
+    it("does not count an attempt in another project", async () => {
+      mocks.create.mockRejectedValueOnce(undefined);
+      lose();
+      await openNew();
+      await save({ ...item, project_id: "other", priority: "high" });
+      await save(item);
+      await save(item);
+      expect(mocks.update).not.toHaveBeenCalled();
+    });
+
+    it("says nothing about it for the next work item", async () => {
+      lose({ type_id: "workshop" });
+      mocks.update.mockRejectedValueOnce({ error: "Reason" });
+      const workshop = { ...item, type_id: "workshop" };
+      const view = render(<CreateUpdateIssueModalBase isOpen onClose={onClose} data={{ project_id: "project" }} />);
+      await save({ ...workshop, checklist_template_id: "online" } as Partial<TIssue>);
+      await save({ ...workshop, priority: "high", checklist_template_id: "onsite" } as Partial<TIssue>);
+      act(() => form().onClose());
+      expect(toasts().at(-1)).toEqual(["warning", "work_item_copy.already_created"]);
+      view.rerender(<CreateUpdateIssueModalBase isOpen={false} onClose={onClose} data={{ project_id: "project" }} />);
+      view.rerender(<CreateUpdateIssueModalBase isOpen onClose={onClose} data={{ project_id: "project" }} />);
+      mocks.create.mockResolvedValue({ id: "next", project_id: "project" });
+      await save(item);
+      expect(toasts().at(-1)).toEqual(["success", "issue_created_successfully"]);
+    });
+
+    it("still says it when the dialog was closed while saving and a later step fails", async () => {
+      let answer: ((response: object) => void) | undefined;
+      mocks.create.mockRejectedValueOnce(undefined);
+      mocks.create.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      mocks.modules.mockRejectedValueOnce({ error: "Reason" });
+      const dialog = (isOpen: boolean) => (
+        <CreateUpdateIssueModalBase isOpen={isOpen} onClose={onClose} data={{ project_id: "project" }} />
+      );
+      const view = render(dialog(true));
+      const workshop = { ...item, type_id: "workshop" };
+      await save({ ...workshop, checklist_template_id: "online" } as Partial<TIssue>);
+      let saving: Promise<void> | undefined;
+      await act(async () => {
+        saving = form()
+          .onSubmit({ ...workshop, checklist_template_id: "onsite" } as Partial<TIssue>)
+          .catch(() => {});
+      });
+      await act(async () => form().onClose());
+      await act(async () => view.rerender(dialog(false)));
+      await act(async () => {
+        answer?.({ ...existing, type_id: "workshop", already_created: true });
+        await saving;
+      });
+      expect(toasts().slice(-2)).toEqual([
+        ["warning", "work_item_copy.already_created"],
+        ["error", 'issue_partly_updated {"part":"common.modules"} Reason'],
+      ]);
+    });
+
+    describe("with a trainer named and no assignee", () => {
+      const workshop = { ...item, type_id: "workshop", assignee_ids: [] };
+      const saveWith = async (trainers: string[], payload: Partial<TIssue> = {}) => {
+        mocks.propertyValues = { trainers };
+        // Renders the dialog with the new values.
+        act(() => form().onChange?.({ name: trainers.join() }));
+        await save({ ...workshop, ...payload });
+      };
+
+      it("replaces the first trainer as the assignee", async () => {
+        lose({ type_id: "workshop", assignee_ids: ["anna"] });
+        await openNew();
+        await saveWith(["anna"]);
+        await saveWith(["bert"]);
+        expect(mocks.update.mock.calls).toEqual([["project", "new", { assignee_ids: ["bert"] }]]);
+        expect(mocks.values).toHaveBeenCalledTimes(1);
+      });
+
+      it("does not take it back when a later step fails", async () => {
+        lose({ type_id: "workshop", assignee_ids: ["anna"] });
+        mocks.values.mockRejectedValueOnce({ error: "Reason" });
+        await openNew();
+        await saveWith(["anna"]);
+        await saveWith(["bert"]);
+        await saveWith(["bert"]);
+        expect(mocks.update).toHaveBeenCalledTimes(1);
+        expect(mocks.values).toHaveBeenCalledTimes(2);
+      });
+
+      it("leaves the assignees chosen in the form", async () => {
+        lose({ type_id: "workshop", assignee_ids: ["cara", "anna"] });
+        await openNew();
+        await saveWith(["anna"], { assignee_ids: ["cara"] });
+        await saveWith(["bert"], { assignee_ids: ["cara"] });
+        expect(mocks.update).not.toHaveBeenCalled();
+      });
     });
 
     it("keeps the work item when the edit is refused, and creates no other", async () => {

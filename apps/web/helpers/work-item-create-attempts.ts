@@ -4,9 +4,10 @@
  * See the LICENSE file for details.
  */
 
-import { isEqual, pickBy } from "lodash-es";
+import { isEqual, isPlainObject, pickBy } from "lodash-es";
 import { v4 as uuidv4 } from "uuid";
 import type { TIssue, TIssuePropertyValues } from "@plane/types";
+import { UploadRateLimitError } from "./upload-rate-limit";
 import type { TWorkItemCreatePayload } from "./work-item-property-values";
 
 type TAttempt = { payload: TWorkItemCreatePayload; propertyValues: TIssuePropertyValues; copiesFrom?: string };
@@ -17,6 +18,14 @@ export type TCreateAttempts = { key: string; sent: TAttempt[] };
 export const newCreateAttempts = (): TCreateAttempts => ({ key: uuidv4(), sent: [] });
 
 /**
+ * Whether the server refused the create, so that the attempt left no work item. It then names the
+ * fields, or the hourly limit. A server error has an `error` instead, and a proxy no such body.
+ */
+export const isRefusedCreate = (error: unknown): boolean =>
+  error instanceof UploadRateLimitError ||
+  (isPlainObject(error) && !("error" in (error as object)) && !("detail" in (error as object)));
+
+/**
  * What the server has of the current form, when an earlier attempt turns out to have created the work
  * item. Nothing says which one, because an answer can be lost before or after the server has read the
  * request. So only what every attempt said alike counts as saved, and the rest is to be sent again.
@@ -25,7 +34,7 @@ export const savedByEarlierAttempt = ({ sent }: TCreateAttempts, existing: TIssu
   const current = sent[sent.length - 1];
   // The key counts per project, so an attempt in another one did not create this work item.
   const attempts = sent.filter(({ payload }) => payload.project_id === current.payload.project_id);
-  const { type_id: typeId } = current.payload;
+  const { type_id: typeId, checklist_template_id: checklist } = current.payload;
   // A checklist can be chosen only for what becomes a Workshop with this save.
   const changesType = !!typeId && typeId !== existing.type_id;
   const saved: Partial<TIssue> = {
@@ -47,7 +56,11 @@ export const savedByEarlierAttempt = ({ sent }: TCreateAttempts, existing: TIssu
     ignoresChoice: attempts.some(
       ({ payload, copiesFrom }) =>
         copiesFrom !== current.copiesFrom ||
-        (!changesType && payload.checklist_template_id !== current.payload.checklist_template_id)
+        // Only an attempt with the type it has can have created it. A checklist is still added to what
+        // becomes a Workshop now.
+        (payload.type_id === existing.type_id &&
+          payload.checklist_template_id !== checklist &&
+          !(changesType && checklist !== undefined))
     ),
   };
 };

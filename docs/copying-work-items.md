@@ -103,3 +103,11 @@ they were.
 The key is stored with the number of the work item (`issue_sequences.create_key`).
 It stays there after the work item is deleted and goes away with the project. The
 public API ignores the field.
+
+Two limits:
+
+- If the message broker is down at the first create, the work item is saved, but
+  its history, webhooks and notifications are not sent, and the repeat does not
+  send them either.
+- The key works only when both attempts reach a version that knows it, so not
+  across an upgrade from 0.9.19 or a rollback to it.

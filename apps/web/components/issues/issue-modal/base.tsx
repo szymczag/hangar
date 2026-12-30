@@ -25,6 +25,7 @@ import { useProject } from "@/hooks/store/use-project";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
 import { useSubItemsCopy } from "@/hooks/use-sub-items-copy";
+import { useIssueTypes } from "@/plane-web/hooks/use-issue-types";
 // services
 import { FileService } from "@/services/file.service";
 const fileService = new FileService();
@@ -36,7 +37,7 @@ import {
 } from "@/helpers/pending-editor-asset";
 import type { TPendingEditorAsset } from "@/helpers/pending-editor-asset";
 import { getWorkItemCreateErrorMessage, getWorkItemCreatedMessage } from "@/helpers/work-item-copy";
-import { newCreateAttempts, savedByEarlierAttempt } from "@/helpers/work-item-create-attempts";
+import { isRefusedCreate, newCreateAttempts, savedByEarlierAttempt } from "@/helpers/work-item-create-attempts";
 import type { TCreateAttempts } from "@/helpers/work-item-create-attempts";
 import { withInlinePropertyValues } from "@/helpers/work-item-property-values";
 import { reportChecklistWarnings } from "@/helpers/workshop-checklist";
@@ -125,6 +126,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const { issues: draftIssues } = useIssues(EIssuesStoreType.WORKSPACE_DRAFT);
   const { fetchIssue } = useIssueDetail();
   const subItemsCopy = useSubItemsCopy(data);
+  const { getTypeById } = useIssueTypes(workspaceSlug?.toString(), activeProjectId);
   const saveErrorToast = useRef<string | undefined>(undefined);
   const leftOutReportedFor = useRef<string | undefined>(undefined);
   // The dialog can be closed while a save is running, and the save goes on.
@@ -133,7 +135,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const createdToReport = useRef<TIssue | undefined>(undefined);
   // The attempts to create the work item the dialog is showing, until the server has it.
   const createAttempts = useRef<TCreateAttempts | undefined>(undefined);
-  const choiceIgnored = useRef(false);
+  // The work item that did not get the checklist or the copies the form showed last.
+  const choiceIgnoredFor = useRef<string | undefined>(undefined);
   const {
     allowedProjectIds,
     getPropertyValuesBundle,
@@ -175,7 +178,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       setActiveProjectId(null);
       setPartlySaved(null);
       createAttempts.current = undefined;
-      choiceIgnored.current = false;
       return;
     }
 
@@ -355,6 +357,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     } catch (error: any) {
       // The work item is gone, as the message says. The next save creates a new one.
       if (error?.already_created) createAttempts.current = undefined;
+      if (!response && isRefusedCreate(error)) attempts?.sent.pop();
       if (response && error instanceof PartNotSavedError) {
         createdToReport.current = response;
         setPartlySaved({
@@ -382,7 +385,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     payload: Partial<TIssue>
   ) => {
     const { saved, propertyValues, changesType, ignoresChoice } = savedByEarlierAttempt(attempts, existing);
-    choiceIgnored.current = ignoresChoice;
+    if (ignoresChoice) choiceIgnoredFor.current = existing.id;
     const earlier: TPartlySaved = { before: saved, now: saved, created: existing, propertyValues };
     createdToReport.current = existing;
     setPartlySaved(earlier);
@@ -428,9 +431,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     leftOutReportedFor.current = created.id;
     subItemsCopy.finish(created, createMore);
     reportChecklistWarnings([created.checklist], t);
-    if (choiceIgnored.current)
+    if (choiceIgnoredFor.current === created.id)
       setToast({ type: "warning", title: t("warning"), message: t("work_item_copy.already_created") });
-    choiceIgnored.current = false;
   };
 
   const showSaveError = (message: string) => {
@@ -532,6 +534,18 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     }
   };
 
+  /**
+   * Naming a trainer assigns them, but an edit unassigns nobody. In a new work item whose form has no
+   * assignee, trainers changed since the create therefore take the place of the first ones.
+   */
+  const getChangedTrainers = (payload: Partial<TIssue>, earlier: TPartlySaved | null): Partial<TIssue> => {
+    if (!earlier?.created || !isEmpty(payload.assignee_ids)) return {};
+    if (isEqual(issuePropertyValues, earlier.propertyValues)) return {};
+    const property = getTypeById(payload.type_id)?.properties?.find((p) => p.system_key === "workshop_trainer");
+    const trainers = property && (issuePropertyValues[property.id] as string[] | undefined);
+    return trainers?.length ? { assignee_ids: trainers } : {};
+  };
+
   const handleUpdateIssue = async (payload: Partial<TIssue>, earlier = partlySaved): Promise<TIssue | undefined> => {
     const issueId = data?.id ?? earlier?.created?.id;
     if (!workspaceSlug || !payload.project_id || !issueId) return;
@@ -542,6 +556,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     const wanted: Partial<TIssue> = {
       ...pickBy(before, (value, key) => !isEqual(value, now[key as keyof TIssue])),
       ...payload,
+      ...getChangedTrainers(payload, earlier),
     };
     const fields = omit(wanted, ["cycle_id", "module_ids", "checklist_template_id"]);
     const changes = pickBy(fields, (value, key) => !isEqual(value, now[key as keyof TIssue]));
@@ -604,6 +619,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     } catch (error: any) {
       console.error(error);
       if (error instanceof PartNotSavedError) setPartlySaved({ ...earlier, before, now: error.saved, created });
+      // Closing the dialog could not name them yet. Before the error, which has to lie in front.
+      if (created && closedWhileSaving.current) reportLeftOut(created);
       // Naming a trainer assigns them only in a new Workshop, not in an edit.
       showSaveError(describeSaveError(error, t("issue_could_not_be_updated"), "workshop_checklist.assignee_required"));
       // The form keeps what was entered only when it learns of the failure.
