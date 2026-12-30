@@ -331,7 +331,10 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
                 "outputs: type=oci,dest=${{ runner.temp }}/image,tar=false\n", steps[0]
             )
             self.assertTrue(steps[1].startswith("Publish image\n"))
+            self.assertIn("          provenance: mode=max\n", steps[0])
+            self.assertIn("          sbom: true", steps[0].splitlines())
             self.assertIn("DIGEST: ${{ steps.build.outputs.digest }}\n", steps[1])
+            self.assertIn("IS_RELEASE: ${{ needs.setup.outputs.is_release }}\n", steps[1])
             self.assertIn(
                 'push-image.sh "$RUNNER_TEMP/image" "$DIGEST" '
                 '"$IMAGE:$PRIMARY_TAG" "$IMAGE:$SHA_TAG"',

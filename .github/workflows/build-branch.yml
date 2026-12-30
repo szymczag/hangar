@@ -342,6 +342,7 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           IMAGE: ${{ env.IMAGE_PREFIX }}${{ matrix.image }}
+          IS_RELEASE: ${{ needs.setup.outputs.is_release }}
           PRIMARY_TAG: ${{ needs.setup.outputs.primary_tag }}
           SHA_TAG: ${{ needs.setup.outputs.sha_tag }}
         run: .github/scripts/push-image.sh "$RUNNER_TEMP/image" "$DIGEST" "$IMAGE:$PRIMARY_TAG" "$IMAGE:$SHA_TAG"
@@ -494,6 +495,7 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           IMAGE: ${{ env.IMAGE_PREFIX }}aio
+          IS_RELEASE: ${{ needs.setup.outputs.is_release }}
           PRIMARY_TAG: ${{ needs.setup.outputs.primary_tag }}
           SHA_TAG: ${{ needs.setup.outputs.sha_tag }}
         run: .github/scripts/push-image.sh "$RUNNER_TEMP/image" "$DIGEST" "$IMAGE:$PRIMARY_TAG" "$IMAGE:$SHA_TAG"
