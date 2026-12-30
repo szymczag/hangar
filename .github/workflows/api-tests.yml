@@ -67,7 +67,9 @@ jobs:
             exit 0
           fi
 
-          if printf '%s\n' "$changed" | grep -qE '^(apps/api/|docker-compose-test\.yml$|\.github/workflows/api-tests\.yml$)'; then
+          # Not `printf | grep -q`: grep stops reading at the first match, a long
+          # list then breaks the pipe, and pipefail turns the match into "false".
+          if grep -E '^(apps/api/|docker-compose-test\.yml$|\.github/workflows/api-tests\.yml$)' <<<"$changed" >/dev/null; then
             echo "api=true" >> "$GITHUB_OUTPUT"
           else
             echo "api=false" >> "$GITHUB_OUTPUT"
