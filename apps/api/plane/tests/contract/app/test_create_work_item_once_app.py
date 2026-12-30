@@ -133,6 +133,12 @@ class TestRepeatedCreate:
         assert [create(create_user, project).status_code for _ in range(2)] == [201, 201]
         assert Issue.objects.filter(project=project).count() == 2
 
+    @pytest.mark.parametrize("with_key", [False, True])
+    def test_never_answers_an_empty_success(self, project, create_user, with_key):
+        """A work item the project does not list has no create answer: an error, as without the key before."""
+        answer = create(create_user, project, uuid4() if with_key else None, is_draft=True)
+        assert answer.status_code == 500
+
     def test_a_key_that_is_no_uuid_is_refused(self, project, create_user):
         assert create(create_user, project, "again").status_code == 400
         assert not Issue.objects.filter(project=project).exists()

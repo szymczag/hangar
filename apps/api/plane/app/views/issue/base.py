@@ -412,11 +412,11 @@ class IssueViewSet(BaseViewSet):
                 ids_first=True,
             )
 
-    def _created_issue(self, request, issue_id):
-        """What a create answers about its work item, or None if the project no longer lists it."""
+    def _created_issue(self, issue_id):
+        """The fields a create answers with, or None if the project does not list the work item."""
         queryset = self.get_queryset()
         queryset = self.apply_annotations(queryset)
-        issue = (
+        return (
             issue_queryset_grouper(
                 queryset=queryset.filter(pk=issue_id),
                 group_by=None,
@@ -454,8 +454,6 @@ class IssueViewSet(BaseViewSet):
             )
             .first()
         )
-        datetime_fields = ["created_at", "updated_at"]
-        return issue and user_timezone_converter(issue, datetime_fields, request.user.user_timezone)
 
     def _repeated_create(self, request, project_id, create_key):
         """The answer to a create whose key already made a work item, or None.
@@ -469,7 +467,7 @@ class IssueViewSet(BaseViewSet):
         if claimed is None:
             return None
         # None for a deleted work item, which this row soon no longer names, and for an archived one.
-        issue = self._created_issue(request, claimed.issue_id)
+        issue = self._created_issue(claimed.issue_id)
         if issue is None:
             return Response(
                 {
@@ -478,6 +476,7 @@ class IssueViewSet(BaseViewSet):
                 },
                 status=status.HTTP_409_CONFLICT,
             )
+        issue = user_timezone_converter(issue, ["created_at", "updated_at"], request.user.user_timezone)
         return Response({**issue, "already_created": True})
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
@@ -536,7 +535,9 @@ class IssueViewSet(BaseViewSet):
                 notification=True,
                 origin=base_host(request=request, is_app=True),
             )
-            issue = self._created_issue(request, serializer.data["id"])
+            issue = self._created_issue(serializer.data["id"])
+            datetime_fields = ["created_at", "updated_at"]
+            issue = user_timezone_converter(issue, datetime_fields, request.user.user_timezone)
             # Send the model activity
             model_activity.delay(
                 model_name="issue",
