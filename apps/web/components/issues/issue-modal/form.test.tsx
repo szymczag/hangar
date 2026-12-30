@@ -46,11 +46,24 @@ vi.mock("@/components/issues/issue-modal/components", async () => {
   const { IssueDescriptionEditor } = await import("./components/description-editor");
   return {
     IssueCopySubItems: () => null,
-    IssueDefaultProperties: () => null,
+    IssueDefaultProperties: ({ handleFormChange }: { handleFormChange: () => void }) => {
+      const { setValue } = useFormContext();
+      const choosePriority = () => {
+        setValue("priority", "low", { shouldDirty: true });
+        handleFormChange();
+      };
+      return (
+        <button type="button" onClick={choosePriority}>
+          priority
+        </button>
+      );
+    },
     IssueDescriptionEditor,
     IssueParentTag: () => null,
     IssueProjectSelect: () => null,
-    IssueTitleInput: () => <input aria-label="title" {...useFormContext().register("name")} />,
+    IssueTitleInput: ({ handleFormChange }: { handleFormChange: () => void }) => (
+      <input aria-label="title" {...useFormContext().register("name", { onChange: handleFormChange })} />
+    ),
   };
 });
 vi.mock("@/plane-web/components/issues/issue-modal/modal-additional-properties", () => ({
@@ -217,6 +230,19 @@ describe("Escape without the focus in the dialog", () => {
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(onClose).not.toHaveBeenCalled();
     expect(title().value).toBe("Typed");
+  });
+});
+
+describe("what Discard asks about", () => {
+  it("knows a title pasted after another field was changed, and forgets it once it is deleted", async () => {
+    const onChange = vi.fn<NonNullable<IssueFormProps["onChange"]>>();
+    await open({ onChange });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "priority" })));
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    await type("Pasted");
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ name: "Pasted", priority: "low" }));
+    await type("");
+    expect(onChange).toHaveBeenLastCalledWith(null);
   });
 });
 

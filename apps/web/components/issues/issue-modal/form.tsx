@@ -416,8 +416,9 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     }
   };
 
-  const condition =
-    (watch("name") && watch("name") !== "") || (watch("description_html") && watch("description_html") !== "<p></p>");
+  const condition = Boolean(
+    (watch("name") && watch("name") !== "") || (watch("description_html") && watch("description_html") !== "<p></p>")
+  );
 
   const handleFormChange = () => {
     if (!onChange) return;
@@ -445,14 +446,14 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     );
   }, [watch, getIssueById, getProjectById, selectedParentIssue, getStateById, setSelectedParentIssue, workspaceSlug]);
 
-  // executing this useEffect when isDirty changes
+  // Fork (see FORK.md row 347): also when the text appears or goes, as handleFormChange still sees the text from before
   useEffect(() => {
     if (!onChange) return;
 
     if (isDirty && condition) onChange(watch());
     else onChange(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDirty]);
+  }, [isDirty, condition]);
 
   useEffect(() => {
     const formElement = formRef?.current;
