@@ -151,6 +151,12 @@ describe("any other press", () => {
     expect(mocks.close).toHaveBeenCalledTimes(1);
   });
 
+  it("closes the peek after an earlier press inside it", () => {
+    press(screen.getByTestId("peek"));
+    press(screen.getByTestId("board"));
+    expect(mocks.close).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["peek", "peek-icon", "same-card-icon", "protected-icon"])("keeps it: %s", (id) => {
     press(screen.getByTestId(id));
     expect(mocks.close).not.toHaveBeenCalled();
