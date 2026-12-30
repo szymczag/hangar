@@ -682,7 +682,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   };
 
   return (
-    /* The modal it replaces passed no `handleClose`, so only its own form dismisses it. */
+    /* Fork (see FORK.md row 344): only the form's own buttons dismiss it. Escape never does: closing drops an
+       edit or custom properties without a question. */
     <Dialog open={isOpen} disablePointerDismissal onOpenChange={() => {}}>
       <DialogContent size="lg" onClick={(e) => e.stopPropagation()}>
         {withDraftIssueWrapper ? (

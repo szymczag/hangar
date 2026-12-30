@@ -6,7 +6,7 @@
  */
 
 import { useRef } from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { useForm } from "react-hook-form";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deferModule } from "@plane/blocks/deferred-module";
@@ -29,8 +29,6 @@ vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => ({ getWorksp
 vi.mock("@/services/workspace.service", () => ({ WorkspaceService: vi.fn() }));
 vi.mock("@/services/ai.service", () => ({ AIService: vi.fn() }));
 
-const onClose = vi.fn();
-
 function Dialog() {
   const { control } = useForm<TIssue>();
   const editorRef = useRef<EditorRefApi | null>(null);
@@ -52,7 +50,6 @@ function Dialog() {
       setGptAssistantModal={() => {}}
       handleGptAssistantClose={() => {}}
       onAssetUpload={() => {}}
-      onClose={onClose}
     />
   );
 }
@@ -70,7 +67,6 @@ const openDialog = () => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  onClose.mockReset();
 });
 
 describe("IssueDescriptionEditor while the editor's code is on its way", () => {
@@ -82,18 +78,10 @@ describe("IssueDescriptionEditor while the editor's code is on its way", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("closes on Escape pressed outside the fields: there is no text in the editor yet", () => {
-    openDialog();
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it("says so in place when the code does not load, and still closes on Escape pressed outside the fields", async () => {
+  it("says so in place when the code does not load", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const code = openDialog();
     await code.fails();
     screen.getByRole("alert");
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
