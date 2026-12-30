@@ -77,6 +77,16 @@ jobs:
     if: needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Two halves on two runners, each with a stack of its own. The bundles come
+    # from the Turbo cache, and what each half pays for again -- the API image,
+    # the migrations and the seed -- is cheaper than a job that both would have
+    # to wait for. Playwright divides the stories (`--shard`), so a new one is
+    # always in exactly one half; the security suite runs in the first.
+    strategy:
+      # A failed half must not take the other half's images with it.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       NODE_OPTIONS: "--max-old-space-size=4096"
     steps:
@@ -163,7 +173,9 @@ jobs:
       # available.
       - name: Run the visual suite
         if: github.event_name != 'workflow_dispatch' && github.event_name != 'schedule'
-        run: pnpm vr
+        env:
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: pnpm vr "--shard=$SHARD"
 
       # One stack, N runs against it. Counting a *flaky* result as a failure is
       # the point: Playwright exits zero for green-on-retry, and green-on-retry
@@ -174,12 +186,14 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
         env:
           ITERATIONS: ${{ inputs.iterations || '5' }}
-        run: node scripts/vr.mjs "--soak=$ITERATIONS"
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: node scripts/vr.mjs "--soak=$ITERATIONS" "--shard=$SHARD"
 
       # Without this a red job says "some pixels changed" and nothing more, and
       # the suite is abandoned within a month.
       - name: Save Turbo cache
-        if: always()
+        # Both halves build the same thing, and a cache key is written once.
+        if: always() && matrix.shard == 1
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: .turbo
@@ -189,7 +203,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: visual-regression-failures
+          name: visual-regression-failures-${{ matrix.shard }}
           path: |
             apps/visual-tests/test-results/**
             apps/visual-tests/playwright-report/**
@@ -197,7 +211,8 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # The context to require on the branch ruleset. Skipped counts as success so a
+  # The context to require on the branch ruleset. `visual` succeeds only when both
+  # halves did. Skipped counts as success only when nothing visual changed, so a
   # back-end-only change is not held up by a suite that had no reason to run.
   visual-regression:
     name: Visual regression
@@ -206,22 +221,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require the visual job to have succeeded or been skipped
+      - name: Require both halves to have succeeded, or no reason to run them
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
+          WEB_CHANGED: ${{ needs.changes.outputs.web }}
           VISUAL_RESULT: ${{ needs.visual.result }}
         run: |
           set -euo pipefail
 
-          failed=0
-          for entry in "changes:$CHANGES_RESULT" "visual:$VISUAL_RESULT"; do
-            name="${entry%%:*}"
-            result="${entry#*:}"
-            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
-              echo "::error::$name reported '$result'"
-              failed=1
-            fi
-          done
-
-          [ "$failed" -eq 0 ] || exit 1
+          if [ "$CHANGES_RESULT" != "success" ]; then
+            echo "::error::changes reported '$CHANGES_RESULT'"
+            exit 1
+          fi
+          if [ "$VISUAL_RESULT" != "success" ] &&
+            { [ "$VISUAL_RESULT" != "skipped" ] || [ "$WEB_CHANGED" != "false" ]; }; then
+            echo "::error::visual reported '$VISUAL_RESULT'"
+            exit 1
+          fi
           echo "Visual regression gate satisfied."

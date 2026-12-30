@@ -50,6 +50,23 @@ those on a Monday morning rather than in somebody's blocked pull request.
 
 Both go through `scripts/vr.mjs`, and that is the only supported entry point.
 
+### Two halves in CI
+
+The workflow runs the suite as two parallel jobs, `visual (1)` and `visual (2)`,
+each with a stack of its own: `pnpm vr --shard=1/2` and `pnpm vr --shard=2/2`.
+Playwright divides the stories by number, so a new spec needs no entry anywhere.
+The security suite is not divided, because its tests write and run in order; the
+first half runs all of it after its stories. The soak is divided the same way.
+
+The required check is still `Visual regression`. It passes only when both halves
+passed, or when the pull request changes nothing visual. Each half uploads its
+own failures, `visual-regression-failures-1` and `visual-regression-failures-2`,
+so when recording new baselines from CI, look in both:
+
+```bash
+gh run download <run> --pattern 'visual-regression-failures-*'
+```
+
 ### Why there is a script instead of a documented command
 
 `apps/web/.env` pins `VITE_API_BASE_URL` to `http://localhost:8000`, and
@@ -262,7 +279,7 @@ published board and the instance console, each twice: with the
 default policy observing (`HANGAR_CSP_TRUSTED_TYPES=report`) and sanitizing
 (`=enforce`).
 
-`pnpm vr` runs it once, after the visual suite, because it writes: work items,
+`pnpm vr` runs it once (in CI in the first half), after the visual suite, because it writes: work items,
 comments, stickies, pages and a published board would otherwise appear in
 screenshots. It is not part of the soak. To iterate on it with the stack up:
 
