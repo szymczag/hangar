@@ -50,6 +50,10 @@ export const getUnlistedGroupIds = (groupIds: string[] | undefined, listed: { id
   return (groupIds ?? []).filter((id) => id !== "None" && id !== ALL_ISSUES && !listedIds.has(id));
 };
 
+/** The name of a group where only text fits: accessible names, tooltips and collapsed columns. */
+export const getGroupLabel = (name: string, isArchived: boolean | undefined, t: (key: string) => string) =>
+  isArchived ? `${name} (${t("issue.archived_group.label")})` : name;
+
 /** Work item groups in identifier order; unresolved ones last. The "None" group is left to the caller. */
 export const orderWorkItemGroups = (
   groupIds: string[] | undefined,

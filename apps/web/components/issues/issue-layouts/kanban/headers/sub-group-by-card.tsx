@@ -10,7 +10,8 @@ import { ChevronDownOutline, ChevronUpOutline, CircleOutline } from "@makeplane/
 // Hangar
 import { useTranslation } from "@plane/i18n";
 import type { TIssueGroupByOptions, TIssueKanbanFilters } from "@plane/types";
-import { ArchivedGroupBadge, getGroupLabel } from "@/components/issues/issue-layouts/archived-group-badge";
+import { ArchivedGroupBadge } from "@/components/issues/issue-layouts/archived-group-badge";
+import { getGroupLabel } from "@/helpers/work-item-hierarchy-groups";
 
 interface IHeaderSubGroupByCard {
   icon?: React.ReactNode;

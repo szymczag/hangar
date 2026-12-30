@@ -17,7 +17,3 @@ export function ArchivedGroupBadge() {
     </span>
   );
 }
-
-/** The name of a group where only text fits: accessible names, tooltips and collapsed columns. */
-export const getGroupLabel = (name: string, isArchived: boolean | undefined, t: (key: string) => string) =>
-  isArchived ? `${name} (${t("issue.archived_group.label")})` : name;

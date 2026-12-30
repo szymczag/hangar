@@ -27,7 +27,6 @@ import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 // plane web imports
 import { useWorkFlowFDragNDrop } from "@/components/workflow";
 // local imports
-import { getGroupLabel } from "../archived-group-badge";
 import type { TRenderQuickActions } from "../list/list-view-types";
 import type { GroupDropLocation } from "../utils";
 import { getGroupByColumns, isWorkspaceLevel } from "../utils";
@@ -40,7 +39,7 @@ import {
 import { KanBan } from "./default";
 import { HeaderGroupByCard } from "./headers/group-by-card";
 import { HeaderSubGroupByCard } from "./headers/sub-group-by-card";
-import { getFilledGroupIds, getResponseGroupIds } from "@/helpers/work-item-hierarchy-groups";
+import { getFilledGroupIds, getGroupLabel, getResponseGroupIds } from "@/helpers/work-item-hierarchy-groups";
 
 interface ISubGroupSwimlaneHeader {
   collapsedGroups: TIssueKanbanFilters;

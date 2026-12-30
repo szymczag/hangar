@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { isEqual, concat, get, indexOf, isEmpty, orderBy, pull, set, uniq, update, clone } from "lodash-es";
+import { isEqual, concat, difference, get, indexOf, isEmpty, orderBy, pull, set, uniq, update, clone } from "lodash-es";
 import { action, computed, makeObservable, observable, runInAction } from "mobx";
 import { computedFn } from "mobx-utils";
 // plane constants
@@ -1617,10 +1617,12 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
     if (!issueId || !level) return [issue, issueBeforeUpdate];
 
     const moduleIds = issueBeforeUpdate.module_ids ?? [];
-    const archivedIds = getFilledGroupIds(this.groupedIssueIds, level, issueId).filter((moduleId) => {
-      const moduleDetails = this.rootIssueStore.moduleMap?.[moduleId];
-      return moduleId !== "None" && !moduleIds.includes(moduleId) && (!moduleDetails || !!moduleDetails.archived_at);
-    });
+    const archivedIds = difference(getFilledGroupIds(this.groupedIssueIds, level, issueId), moduleIds).filter(
+      (moduleId) => {
+        const moduleDetails = this.rootIssueStore.moduleMap?.[moduleId];
+        return moduleId !== "None" && (!moduleDetails || !!moduleDetails.archived_at);
+      }
+    );
     if (archivedIds.length === 0) return [issue, issueBeforeUpdate];
     return [
       issue && { ...issue, module_ids: uniq([...(issue.module_ids ?? []), ...archivedIds]) },

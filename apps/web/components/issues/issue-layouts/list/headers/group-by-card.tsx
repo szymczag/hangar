@@ -19,7 +19,8 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/comp
 // components
 import { cn } from "@plane/utils";
 import { ExistingIssuesListModal } from "@/components/core/modals/existing-issues-list-modal";
-import { ArchivedGroupBadge, getGroupLabel } from "@/components/issues/issue-layouts/archived-group-badge";
+import { ArchivedGroupBadge } from "@/components/issues/issue-layouts/archived-group-badge";
+import { getGroupLabel } from "@/helpers/work-item-hierarchy-groups";
 import { MultipleSelectGroupAction } from "@/components/core/multiple-select";
 import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
 // constants

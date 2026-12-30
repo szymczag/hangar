@@ -35,7 +35,6 @@ import type { TRenderQuickActions } from "../list/list-view-types";
 import type { GroupDropLocation } from "../utils";
 import { getGroupByColumns, isWorkspaceLevel, getApproximateCardHeight } from "../utils";
 // components
-import { getGroupLabel } from "../archived-group-badge";
 import {
   KANBAN_COLLAPSED_COLUMN_WIDTH,
   KANBAN_SWIMLANE_COLLAPSED_COLUMN_WIDTH,
@@ -43,7 +42,7 @@ import {
 } from "./collapsed-column-trigger";
 import { HeaderGroupByCard } from "./headers/group-by-card";
 import { KanbanGroup } from "./kanban-group";
-import { getFilledGroupIds, getResponseGroupIds } from "@/helpers/work-item-hierarchy-groups";
+import { getFilledGroupIds, getGroupLabel, getResponseGroupIds } from "@/helpers/work-item-hierarchy-groups";
 
 export interface IKanBan {
   issuesMap: IIssueMap;
