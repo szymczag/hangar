@@ -16,7 +16,8 @@ some menus and in the calendars counted as a press outside it. The panel closed,
 else happened.
 
 - **Dates were not saved.** Choosing a start or due date closed the panel, and the date was lost
-  without a message. If you set dates this way, check them.
+  without a message. If you set dates this way, check them. Older releases, back to `0.9.14` at
+  least, have the same code, but were not tested for this.
 - The same happened to **Create new** and **Add existing** under "Add sub-work item", to
   relations, to the "..." menus of links, of the parent and of sub-work items, to the display
   options and filters of sub-work items, to the activity filter, and to the menu of a comment.
