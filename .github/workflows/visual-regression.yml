@@ -66,7 +66,9 @@ jobs:
           fi
 
           changed=$(gh api --paginate "repos/$REPOSITORY/pulls/$PR/files" --jq '.[].filename')
-          if printf '%s\n' "$changed" | grep -qE '^(apps/web/|apps/admin/|apps/space/|apps/live/|apps/visual-tests/|packages/|apps/api/plane/ext/|docker-compose-visual\.yml$|scripts/vr\.mjs$|\.github/workflows/visual-regression\.yml$)'; then
+          # Not `printf | grep -q`: grep stops reading at the first match, a long
+          # list then breaks the pipe, and pipefail turns the match into "false".
+          if grep -E '^(apps/web/|apps/admin/|apps/space/|apps/live/|apps/visual-tests/|packages/|apps/api/plane/ext/|docker-compose-visual\.yml$|scripts/vr\.mjs$|\.github/workflows/visual-regression\.yml$)' <<<"$changed" >/dev/null; then
             echo "web=true" >> "$GITHUB_OUTPUT"
           else
             echo "web=false" >> "$GITHUB_OUTPUT"

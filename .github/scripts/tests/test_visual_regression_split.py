@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 import textwrap
 import unittest
 
@@ -46,6 +47,35 @@ class VisualRegressionSplitTests(unittest.TestCase):
     def test_a_failed_part_keeps_the_other_and_its_own_artifact(self):
         self.assertIn("fail-fast: false", self.workflow)
         self.assertIn("name: visual-regression-failures-${{ matrix.shard }}", self.workflow)
+
+    def test_a_failure_is_never_ignored(self):
+        self.assertNotIn("continue-on-error", self.workflow)
+
+    def test_a_long_list_of_changed_files_still_counts_as_visual(self):
+        step = self.workflow.split("id: filter\n", 1)[1].split("run: |\n", 1)[1]
+        script = textwrap.dedent(step.split("\n  visual:\n", 1)[0])
+        # Longer than a pipe holds, with the match on the first line.
+        docs = "".join(f"docs/a/long/directory/name/for/the/list/{i:05d}.md\n" for i in range(3000))
+
+        for files, expected in (("apps/web/a.tsx\n" + docs, "true"), (docs, "false")):
+            with self.subTest(expected=expected), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / "files").write_text(files, encoding="utf-8")
+                gh = root / "gh"
+                gh.write_text(f"#!/bin/sh\nexec cat '{root}/files'\n", encoding="utf-8")
+                gh.chmod(0o755)
+                output = root / "output"
+                subprocess.run(
+                    ["bash", "-c", script],
+                    env={
+                        "PATH": f"{root}:{os.environ['PATH']}",
+                        "PR": "1",
+                        "REPOSITORY": "owner/name",
+                        "GITHUB_OUTPUT": str(output),
+                    },
+                    check=True,
+                )
+                self.assertEqual(output.read_text(encoding="utf-8"), f"web={expected}\n")
 
     def test_the_first_part_runs_the_security_suite(self):
         script = SCRIPT.read_text(encoding="utf-8")
