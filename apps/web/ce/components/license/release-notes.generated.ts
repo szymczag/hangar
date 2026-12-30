@@ -11,13 +11,11 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.19",
+  version: "0.9.20-rc.1",
   highlights: [
-    "Work items stay in grouped lists without a label, assignee or module.",
-    "Unassigned work items appear on boards grouped by assignee with sub-groups.",
-    "The total of a grouped list counts every work item once.",
-    "Project and published boards load faster.",
-    "The message about a part that was not saved stays in front.",
+    "Saving again after a lost answer creates no second work item.",
+    "Archived cycles and modules have their own column.",
+    "The archive names cycles and modules after a reload.",
   ],
   upstream: {
     version: "1.5.3",

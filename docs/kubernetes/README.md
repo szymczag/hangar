@@ -6,10 +6,13 @@ Hangar publishes a Helm chart for Kubernetes at:
 oci://ghcr.io/szymczag/charts/hangar
 ```
 
-The current release is `0.9.19`. It is a stable Hangar release for Docker
-Compose, Docker Swarm and the all-in-one image. On Kubernetes it is qualified
-for evaluation on AMD64 clusters only and is not yet a supported production
-release.
+The current release is `0.9.20-rc.1`. It is a release candidate for
+`0.9.20`; the current stable Hangar release for Docker Compose, Docker Swarm
+and the all-in-one image remains `0.9.19`. Helm installs a release candidate
+only when you name its version. On Kubernetes, both are qualified for
+evaluation on AMD64 clusters only and are not yet a supported production
+release. `0.9.20-rc.1` changes the database with one migration; read [Release
+identity](#release-identity) before you upgrade or roll back.
 
 > [!IMPORTANT]
 > Do not use the upstream Plane `plane-ce` chart for Hangar. It does not contain
@@ -65,7 +68,7 @@ outside that range.
 
 ## Compatibility
 
-The `0.9.19` qualification boundary is:
+The `0.9.20-rc.1` qualification boundary is:
 
 | Item                   | Qualified boundary                                               |
 | ---------------------- | ---------------------------------------------------------------- |
@@ -724,6 +727,10 @@ sends each waiting email once, without checking that a code or an invitation is 
 valid. So upgrade and go back while the mail server is reachable and no email waits, or
 send the invitations again afterwards.
 
+`0.9.20-rc.1` adds no background task and changes no task's arguments. The workers need
+not be stopped for an upgrade from `0.9.19`, and the queue need not be drained before a
+rollback to it.
+
 `0.9.19`, like its candidate, adds no background task and changes no task's arguments. The
 workers need not be stopped for an upgrade from `0.9.18`, and the queue need not be drained
 before a rollback to it.
@@ -785,12 +792,12 @@ after about 3 s. No values change is needed: the chart sets
 
 The product, chart, and Git identifiers are deliberately different:
 
-| Identifier         | Current value                           |
-| ------------------ | --------------------------------------- |
-| Product version    | `v0.9.19`                               |
-| Helm chart version | `0.9.19`                                |
-| Git tag            | `hangar-v0.9.19`                        |
-| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.19` |
+| Identifier         | Current value                                |
+| ------------------ | -------------------------------------------- |
+| Product version    | `v0.9.20-rc.1`                               |
+| Helm chart version | `0.9.20-rc.1`                                |
+| Git tag            | `hangar-v0.9.20-rc.1`                        |
+| OCI chart          | `ghcr.io/szymczag/charts/hangar:0.9.20-rc.1` |
 
 `rc.1`, `rc.2`, `rc.20`, `rc.24`, `rc.25`, `rc.28`, `rc.33`, and `rc.59` were consumed
 by incomplete publication attempts. `rc.59` carried the same changes as `rc.60` and
@@ -860,16 +867,27 @@ The `0.9.18` release candidates, `0.9.18-rc.1` and `0.9.18-rc.2`, are superseded
 `0.9.18` and are not rollback targets.
 The `0.9.19` release candidate, `0.9.19-rc.1`, is superseded by `0.9.19` and
 is not a rollback target.
-`0.9.18` is the previous stable release and the supported rollback target for this one;
+`0.9.19` is the current stable release and the supported rollback target for this one;
 rolling back to it needs no schema change, no worker stop, no queue drain and no change to
-the values. Run `helm upgrade` with `--version 0.9.18`. The images and the version change.
+the values. Run `helm upgrade` with `--version 0.9.19`. The images and the version change.
+Migration `db.0137`, which `0.9.20-rc.1` adds, stays applied. It only adds a nullable column
+and a partial unique index to `issue_sequences`; `0.9.19` leaves the column empty and runs on
+the migrated database, so neither reverse the migration nor restore a backup for the rollback.
+A failed upgrade that Helm rolls back on its own is covered by the same rule. After the
+rollback, saving again after a lost answer creates a second work item again, and work items of
+archived cycles and modules are missing again in lists grouped by them; the
+[release notes](../releases/hangar-v0.9.20-rc.1.md#known-limitations-and-rollback) say more.
+On `0.9.18` and the older `0.9` releases below, `db.0137` stays applied too, because they do
+not know the column either.
+Rolling back further, to `0.9.18`, needs no schema change, no worker stop, no queue drain and
+no change to the values. Run `helm upgrade` with `--version 0.9.18`. The images and the version change.
 An all-in-one installation that follows the `stable` tag has to name `v0.9.18` to roll
-back, because `stable` now points to `0.9.19`.
-A rollback itself changes no data in the database, and sign-in codes keep working. Work items
+back that far, because `stable` points to `0.9.19`.
+That rollback itself changes no data in the database, and sign-in codes keep working. Work items
 whose last label, assignee or module was removed are then missing again in lists grouped by
 it; the
 [release notes](../releases/hangar-v0.9.19.md#known-limitations-and-rollback) say more.
-Rolling back further, to `0.9.17`, needs no schema change, no worker stop, no queue drain and no change to
+Rolling back to `0.9.17` needs no schema change, no worker stop, no queue drain and no change to
 the values. Run `helm upgrade` with `--version 0.9.17`. The images and the version change.
 An all-in-one installation that follows the `stable` tag has to name `v0.9.17` to roll
 back that far, because `stable` points to `0.9.19`.
@@ -1289,7 +1307,7 @@ container sets and published no chart or GitHub Release.
 
 ## Documentation
 
-- [Release `v0.9.19` notes](../releases/hangar-v0.9.19.md) — review
+- [Release `v0.9.20-rc.1` notes](../releases/hangar-v0.9.20-rc.1.md) — review
   security changes, migrations, compatibility, limitations, and rollback.
 - [Install the evaluation profile](evaluation-install.md) — complete a first
   installation in a dedicated namespace.
@@ -1321,14 +1339,12 @@ admission is configured through `googleCalendarCapacity.limits.userRate` and
 `60/minute`, and admission fails closed while Valkey is unavailable. The web
 client coalesces capacity refreshes and honours the endpoint's `Retry-After`
 response when either limit is reached.
-The previous release is `0.9.19-rc.1`, tag `hangar-v0.9.19-rc.1`, and chart
-`ghcr.io/szymczag/charts/hangar:0.9.19-rc.1`, the release candidate for
-`0.9.19`, which `0.9.19` supersedes and which is not a rollback target. The
-previous stable release and the rollback target is `0.9.18`, tag `hangar-v0.9.18`, and
-chart `ghcr.io/szymczag/charts/hangar:0.9.18`. The stable release before it is `0.9.17`, tag
-`hangar-v0.9.17`, and chart `ghcr.io/szymczag/charts/hangar:0.9.17`. The
-`0.9.18` release candidates, `0.9.18-rc.1` and `0.9.18-rc.2`, are superseded by
-`0.9.18` and are not rollback targets. Anybody
+The previous release is `0.9.19`, tag `hangar-v0.9.19`, and chart
+`ghcr.io/szymczag/charts/hangar:0.9.19`, which is also the current stable
+release and the rollback target. The stable release before it is `0.9.18`, tag
+`hangar-v0.9.18`, and chart `ghcr.io/szymczag/charts/hangar:0.9.18`. The
+`0.9.19` release candidate, `0.9.19-rc.1`, is superseded by `0.9.19` and is
+not a rollback target. Anybody
 still on rc.62 with calendar capacity enabled should leave it immediately:
 every Google request fails on that release.
 
@@ -1553,6 +1569,28 @@ install it, and upgrade an installation on it to `0.9.19` with `helm upgrade` an
 0.9.19`. The upgrade needs no change to the values, runs no migration and needs no worker
 stop; only the images and the version change. `0.9.19` is built from the `0.9.19-rc.1` source
 plus the release notes, the in-app release notes and corrected guides.
+
+Release 0.9.20-rc.1 adds one migration compared with 0.9.19,
+`db.0137_issue_sequence_create_key`, and no `ext` or license migration. It adds a nullable
+column, `create_key`, and a partial unique index to the table `issue_sequences`, in one
+transaction, and changes no existing row. The migration Job of the new Helm revision runs it
+while the Pods of 0.9.19 still serve requests; the new API and worker Pods wait until it is
+done. In a test with about 1 million rows and constant traffic, the longest wait of a request
+was 184 ms. A transaction that stays open on this table, such as that of a running `pg_dump`,
+holds the migration up, and creating work items then waits as well. So take the
+[recovery point](operations.md#3-create-a-coordinated-recovery-point) first and let it finish
+before `helm upgrade`. If the Job reaches its deadline, `migrator.activeDeadlineSeconds`, the
+transaction leaves nothing behind, and the upgrade can be run again once the table is free.
+Release 0.9.20-rc.1 adds no background task, and its values, Secrets and templates are those of
+0.9.19. A repeated **Save** after a lost answer creates no second work item, and work items of
+archived cycles and modules have a column of their own. @@836: one clause@@ Upgrade from 0.9.19
+with `helm upgrade` and `--version 0.9.20-rc.1` without stopping the workers and without
+changing the values; Helm does not select a release candidate otherwise. The upgrade with its
+migration and the rollback are not tested on a cluster yet. Every image digest changes because
+every release rebuilds all its images; of the application code, `api` and `web` change. The
+[release notes](../releases/hangar-v0.9.20-rc.1.md) list every change. From a release older
+than 0.9.19, read the paragraphs below first. Rolling back to 0.9.19 leaves the migration
+applied; [Release identity](#release-identity) describes it.
 
 Release 0.9.19 adds no migration and no background task compared with 0.9.18. Its values,
 Secrets and templates are those of 0.9.18. Work items whose last label, assignee or module was
