@@ -916,8 +916,9 @@ It is always advised to keep Hangar up to date with the latest release.
 > action: back up the volumes on the node that holds them. The upgrade runs
 > the new release's database migrations when it starts, and **putting the previous
 > images back does not undo them**: the previous release may refuse to start on the
-> migrated database, or run on a schema it does not know. To go back, restore that
-> backup with its `plane.env` (see [Restore Data](#restore-data-docker-compose)) and
+> migrated database, or run on a schema it does not know. If the release notes say
+> that it runs on the migrated database, follow their rollback steps. Otherwise,
+> restore that backup with its `plane.env` (see [Restore Data](#restore-data-docker-compose)) and
 > start the previous release. Anything written after the backup is lost. Before you go
 > back, [let the background tasks finish](#let-the-background-tasks-finish-first):
 > those still waiting are lost, or run late once you upgrade again.
