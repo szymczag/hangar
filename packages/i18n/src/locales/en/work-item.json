@@ -474,6 +474,7 @@
     "not_loaded": "The checklists have not loaded. Without a choice, the default checklist is added, if there is one."
   },
   "work_item_copy": {
+    "already_created": "An earlier attempt had already created this work item. Its checklist and copied sub-work items stay as they were then.",
     "sub_items": {
       "label": "Copy sub-work items too ({count})",
       "hint": "Copies direct sub-work items. State and dates start fresh.",

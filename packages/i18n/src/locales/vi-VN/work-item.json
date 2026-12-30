@@ -474,6 +474,7 @@
     "not_loaded": "Chưa tải được danh sách kiểm tra. Nếu không chọn, danh sách kiểm tra mặc định sẽ được thêm, nếu có."
   },
   "work_item_copy": {
+    "already_created": "Lần thử trước đã tạo mục công việc này. Danh sách kiểm tra và các mục công việc con đã sao chép vẫn giữ nguyên.",
     "sub_items": {
       "label": "Sao chép cả các mục công việc con ({count})",
       "hint": "Sao chép các mục công việc con trực tiếp. Trạng thái và ngày được đặt lại từ đầu.",

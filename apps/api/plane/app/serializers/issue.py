@@ -40,6 +40,7 @@ from plane.db.models import (
     CommentReaction,
     IssueVote,
     IssueRelation,
+    IssueSequence,
     State,
     IssueVersion,
     IssueDescriptionVersion,
@@ -421,6 +422,10 @@ class IssueCreateSerializer(BaseSerializer):
         )
 
         issue = Issue.objects.create(**validated_data, project_id=project_id)
+
+        # Fork (see FORK.md row 341): of two requests with one key, the second fails here and rolls back.
+        if self.context.get("create_key") is not None:
+            IssueSequence.objects.filter(issue=issue).update(create_key=self.context["create_key"])
 
         # Issue Audit Users
         created_by_id = issue.created_by_id

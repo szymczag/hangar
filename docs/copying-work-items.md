@@ -75,3 +75,41 @@ sub-work items.
 The web application sends `copy_sub_items_from`, the id of a work item in the
 same project, when it creates the work item. The public API (`/api/v1/`) ignores
 the field.
+
+### Repeating a create
+
+If the connection drops while a work item is being created, the dialog cannot
+tell whether it was saved. **Save** can be pressed again: the work item, its
+checklist and its copied sub-work items are created once. This holds for every
+work item created in the dialog, copied or not.
+
+For this the web application sends an `idempotency_key`, a UUID, with the create.
+The key counts for one person in one project:
+
+| Request                                                           | Answer                                                                                             |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| The first one with this key                                       | `201` and the work item                                                                            |
+| Another one with the same key                                     | `200`, the work item as it is now and `"already_created": true`. Nothing in the request is applied |
+| Another one, but the work item has been deleted or archived since | `409` with a message that names nothing of the work item                                           |
+| A key that is not a UUID                                          | `400`                                                                                              |
+| No key                                                            | A new work item every time                                                                         |
+
+A create that was refused leaves its key free. If the form was changed between
+the attempts, the dialog saves the changes as an edit of the existing work item.
+The checklist and the choice of copied sub-work items are the exception, because
+they are read only when a work item is created: the dialog says that they stay as
+they were.
+
+The key is stored with the number of the work item (`issue_sequences.create_key`).
+It stays there after the work item is deleted and goes away with the project. The
+public API ignores the field.
+
+Three limits:
+
+- If the message broker is down at the first create, the work item is saved, but
+  its history, webhooks and notifications are not sent, and the repeat does not
+  send them either.
+- The key works only when both attempts reach a version that knows it, so not
+  across an upgrade from 0.9.19 or a rollback to it.
+- If the trainer of a new Workshop is changed between the attempts and no
+  assignee is entered, the first trainer stays assigned.

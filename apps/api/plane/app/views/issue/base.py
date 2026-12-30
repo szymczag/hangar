@@ -5,13 +5,14 @@
 # Python imports
 import copy
 import json
+import uuid
 from functools import partial
 
 # Django imports
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.contrib.postgres.fields import ArrayField
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import (
     Count,
     Exists,
@@ -62,6 +63,7 @@ from plane.db.models import (
     IssueLabel,
     IssueLink,
     IssueReaction,
+    IssueSequence,
     IssueSubscriber,
     ProjectUserProperty,
     ModuleIssue,
@@ -410,9 +412,86 @@ class IssueViewSet(BaseViewSet):
                 ids_first=True,
             )
 
+    def _created_issue(self, issue_id):
+        """The fields a create answers with, or None if the project does not list the work item."""
+        queryset = self.get_queryset()
+        queryset = self.apply_annotations(queryset)
+        return (
+            issue_queryset_grouper(
+                queryset=queryset.filter(pk=issue_id),
+                group_by=None,
+                sub_group_by=None,
+            )
+            .values(
+                "id",
+                "name",
+                "state_id",
+                "sort_order",
+                "completed_at",
+                "estimate_point",
+                "priority",
+                "start_date",
+                "target_date",
+                "sequence_id",
+                "project_id",
+                "parent_id",
+                "type_id",
+                "is_epic",
+                "cycle_id",
+                "module_ids",
+                "label_ids",
+                "assignee_ids",
+                "sub_issues_count",
+                "created_at",
+                "updated_at",
+                "created_by",
+                "updated_by",
+                "attachment_count",
+                "link_count",
+                "is_draft",
+                "archived_at",
+                "deleted_at",
+            )
+            .first()
+        )
+
+    def _repeated_create(self, request, project_id, create_key):
+        """The answer to a create whose key already made a work item, or None.
+
+        Fork (see FORK.md row 341): nothing is written or announced. ``already_created`` tells the
+        dialog to send what changed in the form since.
+        """
+        claimed = IssueSequence.objects.filter(
+            project_id=project_id, created_by=request.user, create_key=create_key
+        ).first()
+        if claimed is None:
+            return None
+        # None for a deleted work item, which this row soon no longer names, and for an archived one.
+        issue = self._created_issue(claimed.issue_id)
+        if issue is None:
+            return Response(
+                {
+                    "error": "This work item was already created, but it has been deleted or archived since.",
+                    "already_created": True,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        issue = user_timezone_converter(issue, ["created_at", "updated_at"], request.user.user_timezone)
+        return Response({**issue, "already_created": True})
+
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
     def create(self, request, slug, project_id):
         project = Project.objects.get(pk=project_id, workspace__slug=slug)
+
+        # Fork (see FORK.md row 341): the same key for every attempt to create one work item.
+        create_key = request.data.get("idempotency_key") if isinstance(request.data, dict) else None
+        if create_key is not None:
+            try:
+                create_key = uuid.UUID(str(create_key))
+            except ValueError:
+                return Response({"error": "idempotency_key must be a UUID."}, status=status.HTTP_400_BAD_REQUEST)
+            if repeated := self._repeated_create(request, project_id, create_key):
+                return repeated
 
         serializer = IssueCreateSerializer(
             data=request.data,
@@ -420,6 +499,7 @@ class IssueViewSet(BaseViewSet):
                 "project_id": project_id,
                 "workspace_id": project.workspace_id,
                 "default_assignee_id": project.default_assignee_id,
+                "create_key": create_key,
                 # Fork (see FORK.md): accept custom property values inline; the
                 # role check above matches the property-values endpoint.
                 "property_values_actor": request.user,
@@ -430,7 +510,14 @@ class IssueViewSet(BaseViewSet):
         )
 
         if serializer.is_valid():
-            serializer.save()
+            try:
+                serializer.save()
+            except IntegrityError:
+                # Two requests at once: the other one has created the work item.
+                repeated = create_key and self._repeated_create(request, project_id, create_key)
+                if not repeated:
+                    raise
+                return repeated
             requested_data = request.data
             # Fork (see FORK.md): trainers named only in the trainer property were assigned.
             if serializer.assigned_trainer_ids:
@@ -448,46 +535,7 @@ class IssueViewSet(BaseViewSet):
                 notification=True,
                 origin=base_host(request=request, is_app=True),
             )
-            queryset = self.get_queryset()
-            queryset = self.apply_annotations(queryset)
-            issue = (
-                issue_queryset_grouper(
-                    queryset=queryset.filter(pk=serializer.data["id"]),
-                    group_by=None,
-                    sub_group_by=None,
-                )
-                .values(
-                    "id",
-                    "name",
-                    "state_id",
-                    "sort_order",
-                    "completed_at",
-                    "estimate_point",
-                    "priority",
-                    "start_date",
-                    "target_date",
-                    "sequence_id",
-                    "project_id",
-                    "parent_id",
-                    "type_id",
-                    "is_epic",
-                    "cycle_id",
-                    "module_ids",
-                    "label_ids",
-                    "assignee_ids",
-                    "sub_issues_count",
-                    "created_at",
-                    "updated_at",
-                    "created_by",
-                    "updated_by",
-                    "attachment_count",
-                    "link_count",
-                    "is_draft",
-                    "archived_at",
-                    "deleted_at",
-                )
-                .first()
-            )
+            issue = self._created_issue(serializer.data["id"])
             datetime_fields = ["created_at", "updated_at"]
             issue = user_timezone_converter(issue, datetime_fields, request.user.user_timezone)
             # Send the model activity

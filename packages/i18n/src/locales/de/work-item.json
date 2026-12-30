@@ -474,6 +474,7 @@
     "not_loaded": "Die Checklisten wurden nicht geladen. Ohne Auswahl wird die Standard-Checkliste hinzugefügt, falls es eine gibt."
   },
   "work_item_copy": {
+    "already_created": "Ein früherer Versuch hatte dieses Arbeitselement bereits erstellt. Seine Checkliste und die kopierten untergeordneten Arbeitselemente bleiben so, wie sie waren.",
     "sub_items": {
       "label": "Untergeordnete Arbeitselemente mitkopieren ({count})",
       "hint": "Kopiert direkt untergeordnete Arbeitselemente. Status und Daten beginnen neu.",

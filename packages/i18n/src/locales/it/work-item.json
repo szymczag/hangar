@@ -474,6 +474,7 @@
     "not_loaded": "Le liste di controllo non sono state caricate. Senza una scelta viene aggiunta la lista di controllo predefinita, se esiste."
   },
   "work_item_copy": {
+    "already_created": "Un tentativo precedente aveva già creato questo elemento di lavoro. La lista di controllo e i sotto-elementi di lavoro copiati restano com'erano.",
     "sub_items": {
       "label": "Copia anche i sotto-elementi di lavoro ({count})",
       "hint": "Copia i sotto-elementi di lavoro diretti. Lo stato e le date ripartono da zero.",

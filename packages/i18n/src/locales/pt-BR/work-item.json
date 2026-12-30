@@ -474,6 +474,7 @@
     "not_loaded": "As listas de verificação não foram carregadas. Sem uma escolha, a lista padrão é adicionada, se houver uma."
   },
   "work_item_copy": {
+    "already_created": "Uma tentativa anterior já havia criado este item de trabalho. A lista de verificação e os sub-itens de trabalho copiados permanecem como estavam.",
     "sub_items": {
       "label": "Copiar também os sub-itens de trabalho ({count})",
       "hint": "Copia os sub-itens de trabalho diretos. O estado e as datas recomeçam do zero.",

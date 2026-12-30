@@ -4,7 +4,7 @@
 # A merge conflict here means another PR added a migration to the same app first:
 # merge preview, delete your migration, and run makemigrations again.
 
-db: 0136_intakeissue_intake_issue_snoozed_till_idx
+db: 0137_issue_sequence_create_key
 
 ext: 0041_checklist_due_date_source_db_default
 

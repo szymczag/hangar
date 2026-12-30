@@ -474,6 +474,7 @@
     "not_loaded": "Kontrolní seznamy se nenačetly. Bez výběru se přidá výchozí kontrolní seznam, pokud existuje."
   },
   "work_item_copy": {
+    "already_created": "Tuto pracovní položku už vytvořil dřívější pokus. Její kontrolní seznam a zkopírované podřízené pracovní položky zůstávají, jak byly.",
     "sub_items": {
       "label": "Kopírovat i podřízené pracovní položky ({count})",
       "hint": "Zkopíruje přímo podřízené pracovní položky. Stav a data začínají znovu.",
