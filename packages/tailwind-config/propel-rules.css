@@ -134,3 +134,61 @@ body {
     @apply text-placeholder;
   }
 }
+
+/*
+ * Hangar: messages on a phone (FORK.md, #854). Propel puts them at the bottom, where a longer one covers the last
+ * row of an open dialog, its Save and Discard. A dialog leaves 80px free above itself, so there they go above it; on a
+ * page they go below the page header. This mirrors Propel's stacking (elements/toast/variants.ts): the cards hang from
+ * the top edge and run down. The selectors outweigh its base classes and leave its swipe states alone. The height is for
+ * a phone held sideways, where a message covers the same buttons.
+ */
+@layer utilities {
+  /* Web's page, which its maintenance bar pushes down by the height of its text. */
+  .desktop-app-container > main {
+    anchor-name: --page;
+  }
+
+  @media (width < 40rem), (height < 30rem) {
+    :where([role="region"])[aria-label="Notifications"][tabindex] {
+      /* The first is for browsers without anchor positioning, the 0px for pages without that element. */
+      top: 6rem;
+      top: calc(anchor(--page top, 0px) + 6rem);
+      bottom: auto;
+      transition: top 0.2s;
+    }
+
+    /* The open dialog's full-screen container; menus and popovers have none. */
+    body:has(> [data-base-ui-portal] > .fixed.inset-0[data-open])
+      :where([role="region"])[aria-label="Notifications"][tabindex] {
+      top: 0.5rem;
+    }
+
+    :where([role="region"])[aria-label="Notifications"] > div {
+      --offset-y: calc(
+        var(--toast-offset-y, 0px) + (var(--toast-index, 0) * var(--gap)) + var(--toast-swipe-movement-y, 0px)
+      );
+      top: 0;
+      bottom: auto;
+      transform-origin: top;
+      transform: translateX(var(--toast-swipe-movement-x, 0px))
+        translateY(
+          calc(
+            var(--toast-swipe-movement-y, 0px) + (var(--toast-index, 0) * var(--peek)) + (var(--shrink) * var(--height))
+          )
+        )
+        scale(var(--scale));
+    }
+
+    :where([role="region"])[aria-label="Notifications"] > div[data-starting-style],
+    :where([role="region"])[aria-label="Notifications"]
+      > div[data-ending-style]:not([data-limited]):not([data-swipe-direction]) {
+      transform: translateY(-150%);
+    }
+  }
+
+  @media (width < 40rem) and (prefers-reduced-motion: reduce), (height < 30rem) and (prefers-reduced-motion: reduce) {
+    :where([role="region"])[aria-label="Notifications"][tabindex] {
+      transition: none;
+    }
+  }
+}
