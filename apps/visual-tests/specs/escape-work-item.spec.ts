@@ -66,6 +66,9 @@ test("keeps a copy and the peek behind it, which closes on its own Escape", asyn
   await page.getByRole("dialog", { name: "Save this draft?" }).getByRole("button", { name: "Discard" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(close).toBeVisible();
+  // A message has the role of a dialog, but does not hold the peek open.
+  await header.getByRole("button", { name: "Copy link", exact: true }).click();
+  await expect(page.getByRole("dialog").or(page.getByRole("alertdialog")).first()).toBeVisible();
   await pressOutside(page);
   await expect(close).toHaveCount(0);
 });
