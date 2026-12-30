@@ -72,13 +72,17 @@ it("keeps the peek behind an open dialog", async () => {
   expect(setPeekIssue).not.toHaveBeenCalled();
 });
 
-it.each(["success", "error"] as const)("closes the peek while a message is shown: %s", async (type) => {
+it.each([
+  ["success", "dialog"],
+  ["warning", "alertdialog"],
+  ["error", "alertdialog"],
+] as const)("closes the peek while a message is shown: %s, role %s", async (type, role) => {
   renderPeek();
   act(() => {
     setToast({ type, title: `Saved ${type}` });
   });
-  expect((await screen.findAllByText(`Saved ${type}`)).length).toBeGreaterThan(0);
-  expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).not.toBeNull();
+  // Errors and warnings are hidden from the tree: a separate region announces them.
+  expect((await screen.findByRole(role, { hidden: true })).textContent).toContain(`Saved ${type}`);
   pressEscape();
   expect(setPeekIssue).toHaveBeenCalledWith(undefined);
 });
