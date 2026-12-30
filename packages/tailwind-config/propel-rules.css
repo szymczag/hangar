@@ -136,15 +136,23 @@ body {
 }
 
 /*
- * Hangar: messages at phone width (FORK.md, #854). Propel puts them at the bottom, where a longer one covers the last
+ * Hangar: messages on a phone (FORK.md, #854). Propel puts them at the bottom, where a longer one covers the last
  * row of an open dialog, its Save and Discard. A dialog leaves 80px free above itself, so there they go above it; on a
  * page they go below the page header. This mirrors Propel's stacking (elements/toast/variants.ts): the cards hang from
- * the top edge and run down. The selectors outweigh its base classes and leave its swipe states alone.
+ * the top edge and run down. The selectors outweigh its base classes and leave its swipe states alone. The height is for
+ * a phone held sideways, where a message covers the same buttons.
  */
 @layer utilities {
-  @media (width < 40rem) {
+  /* Web's page, which its maintenance bar pushes down by the height of its text. */
+  .desktop-app-container > main {
+    anchor-name: --page;
+  }
+
+  @media (width < 40rem), (height < 30rem) {
     :where([role="region"])[aria-label="Notifications"][tabindex] {
+      /* The first is for browsers without anchor positioning, the 0px for pages without that element. */
       top: 6rem;
+      top: calc(anchor(--page top, 0px) + 6rem);
       bottom: auto;
       transition: top 0.2s;
     }
@@ -178,7 +186,7 @@ body {
     }
   }
 
-  @media (width < 40rem) and (prefers-reduced-motion: reduce) {
+  @media (width < 40rem) and (prefers-reduced-motion: reduce), (height < 30rem) and (prefers-reduced-motion: reduce) {
     :where([role="region"])[aria-label="Notifications"][tabindex] {
       transition: none;
     }

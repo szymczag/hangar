@@ -20,6 +20,9 @@ test.use({ ...devices["Pixel 5"], viewport: { width: 390, height: 844 }, deviceS
 const REASON =
   "The work item could not be saved, because one of its trainers is no longer a member of this project. Choose another trainer and try again.";
 
+// "Work item" on a narrow page, "Add work item" on a wide one.
+const ADD = /^(Add work item|Work item)$/;
+
 const message = (page: Page) => page.getByRole("region", { name: "Notifications" }).locator("> div").first();
 
 async function boxOf(locator: Locator) {
@@ -43,12 +46,12 @@ async function openWorkItems(page: Page): Promise<void> {
 
 async function openDialog(page: Page): Promise<Locator> {
   await openWorkItems(page);
-  await page.getByRole("button", { name: "Work item", exact: true }).first().click();
+  await page.getByRole("button", { name: ADD }).first().click();
   return page.getByRole("dialog").filter({ has: page.locator(".ProseMirror") });
 }
 
-/** A Workshop whose save the server answers with an error. */
-async function failToSave(page: Page): Promise<Locator> {
+/** A new work item whose save the server answers with an error. */
+async function failToSave(page: Page, type: "Task" | "Workshop"): Promise<Locator> {
   const seed = fixtures();
   await page.route(
     (url) => url.pathname.endsWith(`/projects/${seed.project.id}/issues/`),
@@ -56,8 +59,10 @@ async function failToSave(page: Page): Promise<Locator> {
       route.request().method() === "POST" ? route.fulfill({ status: 500, json: { error: REASON } }) : route.fallback()
   );
   const dialog = await openDialog(page);
-  await dialog.getByRole("button", { name: /^Work item type/ }).click();
-  await page.getByRole("option", { name: "Workshop" }).click();
+  if (type === "Workshop") {
+    await dialog.getByRole("button", { name: /^Work item type/ }).click();
+    await page.getByRole("option", { name: "Workshop" }).click();
+  }
   await dialog.getByPlaceholder("Title").fill("Network security workshop");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(message(page)).toContainText(REASON);
@@ -67,7 +72,7 @@ async function failToSave(page: Page): Promise<Locator> {
 for (const persona of ["light", "dark"] as const) {
   test(`a failed save leaves Save and Discard free, ${persona}`, async ({ asUser }) => {
     const page = await asUser(persona);
-    const dialog = await failToSave(page);
+    const dialog = await failToSave(page, "Workshop");
     const save = dialog.getByRole("button", { name: "Save", exact: true });
     await expect(save).toBeEnabled();
     await expect.poll(async () => (await boxOf(message(page))).height).toBeGreaterThan(100);
@@ -146,4 +151,37 @@ test("a message on a page leaves its header free", async ({ asUser }) => {
   expect(await isFree(page.getByRole("button", { name: "Open user menu" }))).toBe(true);
   await message(page).hover();
   await capture(page, "message-phone", { ready: message(page) });
+});
+
+test("a message leaves the page header free below the maintenance bar", async ({ asUser }) => {
+  const page = await asUser("light");
+  await answerCreates(page);
+  const dialog = await openDialog(page);
+  await expect(page.getByRole("status").filter({ hasText: /Maintenance/ })).toBeVisible();
+  await dialog.getByPlaceholder("Title").fill("New");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // Held, or it goes away by itself.
+  await message(page).hover();
+  expect(await isFree(page.getByRole("button", { name: ADD }).first())).toBe(true);
+  // As far below the top of the page as without the bar.
+  const pageTop = (await boxOf(page.locator(".desktop-app-container > main"))).y;
+  expect(pageTop).toBeGreaterThan(0);
+  await expect.poll(async () => (await boxOf(message(page))).y).toBe(pageTop + 96);
+  await capture(page, "message-phone-maintenance-bar", { ready: message(page) });
+});
+
+test("a failed save leaves Save and Discard free on a phone held sideways", async ({ asUser }) => {
+  const page = await asUser("light");
+  await page.setViewportSize({ width: 844, height: 390 });
+  const dialog = await failToSave(page, "Task");
+  const save = dialog.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeEnabled();
+  await expect.poll(async () => (await boxOf(message(page))).height).toBeGreaterThan(100);
+
+  expect(await isFree(save)).toBe(true);
+  expect(await isFree(dialog.getByRole("button", { name: "Discard" }))).toBe(true);
+  await message(page).hover();
+  await capture(page, "failed-save-phone-sideways", { ready: message(page) });
 });
