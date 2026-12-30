@@ -266,6 +266,15 @@ Rerunning the same workflow is permitted only when its immutability checks prove
 cannot overwrite a partial publication. Until a safe resume design exists, the
 default recovery is a new version.
 
+A temporary registry fault does not consume the version by itself. Each image is
+built once into a local OCI layout, and `.github/scripts/push-image.sh` tries three
+times to push that same digest under both of its tags, then checks that both tags
+resolve to it. The build is never repeated for this: even a fully cached second build
+has another digest, because its provenance records when it ran, and a tag that a
+failed attempt had already published would then disagree with it or be overwritten.
+The chart package is pushed the same way, up to three times. When the third attempt
+fails, the rule above applies.
+
 Before pushing a tag, the maintainer runs the release preflight against the exact
 `preview` commit. The preflight does not publish, create refs, or request an OIDC
 signing certificate.

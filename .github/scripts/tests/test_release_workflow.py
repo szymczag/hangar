@@ -46,7 +46,7 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
 
         preflight_position = self.workflow.index("name: Prepare release signing tool")
         approval_position = self.workflow.index("name: Approve release publication")
-        first_build_position = self.workflow.index("name: Build and publish image")
+        first_build_position = self.workflow.index("name: Build image")
         self.assertLess(preflight_position, approval_position)
         self.assertLess(preflight_position, first_build_position)
 
@@ -62,19 +62,23 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         for publication_job in (components, aio, chart):
             restore_position = publication_job.index("name: Restore verified Cosign")
             publish_position = publication_job.index(
-                "name: Build and publish image"
-                if "name: Build and publish image" in publication_job
+                "name: Build image"
+                if "name: Build image" in publication_job
                 else "name: Publish and verify chart"
             )
             self.assertLess(restore_position, publish_position)
 
     def test_cosign_signing_retries_transient_service_failures(self):
-        self.assertEqual(self.workflow.count("for attempt in 1 2 3; do"), 4)
+        # Four signing steps, and the push of the chart.
+        self.assertEqual(self.workflow.count("for attempt in 1 2 3; do"), 5)
         self.assertEqual(
             self.workflow.count('echo "Cosign signing failed after $attempt attempts"'),
             4,
         )
-        self.assertEqual(self.workflow.count("sleep $((attempt * 15))"), 4)
+        self.assertEqual(
+            self.workflow.count('echo "Chart push failed after $attempt attempts"'), 1
+        )
+        self.assertEqual(self.workflow.count("sleep $((attempt * 15))"), 5)
 
     def test_github_release_uses_the_git_tag_not_the_product_version(self):
         self.assertIn('gh release create "$GIT_TAG"', self.workflow)
@@ -316,6 +320,23 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         bodies = dict(zip(parts[::2], parts[1::2]))
         oidc_jobs = [name for name, body in bodies.items() if "id-token: write" in body]
         self.assertEqual(oidc_jobs, ["components", "aio", "chart", "release"])
+
+    def test_images_are_built_once_and_pushed_by_the_retrying_step(self):
+        self.assertNotRegex(self.workflow, r"(?m)^ +push: true$")
+        builds = self.workflow.split("      - name: Build image\n")[1:]
+        self.assertEqual(len(builds), 2)
+        for build in builds:
+            steps = build.split("\n      - name: ")
+            self.assertIn(
+                "outputs: type=oci,dest=${{ runner.temp }}/image,tar=false\n", steps[0]
+            )
+            self.assertTrue(steps[1].startswith("Publish image\n"))
+            self.assertIn("DIGEST: ${{ steps.build.outputs.digest }}\n", steps[1])
+            self.assertIn(
+                'push-image.sh "$RUNNER_TEMP/image" "$DIGEST" '
+                '"$IMAGE:$PRIMARY_TAG" "$IMAGE:$SHA_TAG"',
+                steps[1],
+            )
 
     def test_every_release_build_refreshes_alpine_packages(self):
         # The apk upgrade layer is cached across runs; a per-run value busts it
