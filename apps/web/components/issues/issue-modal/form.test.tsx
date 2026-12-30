@@ -164,6 +164,16 @@ describe("saving a Workshop", () => {
     expect(mocks.mutate).toHaveBeenCalled();
   });
 
+  it("saves the next one of Create more with the empty description it shows", async () => {
+    const data = { project_id: "project", type_id: "workshop", description_html: "<p>Source</p>" };
+    await open({ data, isCreateMoreToggleEnabled: true });
+    await type("NetSec");
+    await save();
+    await type("Next");
+    await save();
+    expect(onSubmit.mock.calls.map(([payload]) => payload.description_html)).toEqual(["<p>Source</p>", "<p></p>"]);
+  });
+
   it("offers and sends no checklist once the Workshop exists", async () => {
     await open({ created: { id: "new", type_id: "workshop" } });
     await type("NetSec");

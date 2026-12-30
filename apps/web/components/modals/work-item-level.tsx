@@ -15,6 +15,7 @@ import { BulkDeleteIssuesModal } from "@/components/core/modals/bulk-delete-issu
 import { loadEditorAhead } from "@/components/editor/rich-text/deferred";
 import { DeleteIssueModal } from "@/components/issues/delete-issue-modal";
 import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
+import { RowIssueModalHost } from "@/components/issues/issue-modal/row-modal";
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -94,6 +95,7 @@ export const WorkItemLevelModals = observer(function WorkItemLevelModals(props: 
         onSubmit={handleCreateIssueSubmit}
         allowedProjectIds={createWorkItemAllowedProjectIds}
       />
+      <RowIssueModalHost />
       {workspaceSlug && workItemId && workItemDetails && workItemDetails.project_id && (
         <DeleteIssueModal
           handleClose={() => toggleDeleteIssueModal(false)}
