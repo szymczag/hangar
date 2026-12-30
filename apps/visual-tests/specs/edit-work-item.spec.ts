@@ -66,7 +66,13 @@ async function edit(page: Page, name: string): Promise<Locator> {
 async function pick(page: Page, dialog: Locator, field: RegExp, option: string): Promise<void> {
   await dialog.getByRole("button", { name: field }).first().click();
   await page.getByRole("option", { name: option }).first().click();
-  await page.keyboard.press("Escape");
+}
+
+/** The module picker stays open for more. Escape goes to its own field: anywhere else it closes the dialog. */
+async function pickModule(page: Page, dialog: Locator, field: RegExp): Promise<void> {
+  await pick(page, dialog, field, fixtures().module.name);
+  await page.getByPlaceholder("Search modules").press("Escape");
+  await expect(page.getByRole("option")).toHaveCount(0);
 }
 
 /** Save, look at the dialog while the row is away and after the refusal, then close it. */
@@ -111,7 +117,7 @@ test("stays when the module is removed on the module's page", async ({ asUser })
   );
   await page.goto(`/${seed.workspace.slug}/projects/${seed.project.id}/modules/${seed.module.id}`);
   const dialog = await edit(page, seed.workItems[0]);
-  await pick(page, dialog, new RegExp(seed.module.name), seed.module.name);
+  await pickModule(page, dialog, new RegExp(seed.module.name));
 
   await saveAndKeep(page, dialog, () =>
     expect(page.locator('[id^="issue-"]').filter({ hasText: TITLE })).toHaveCount(0)
@@ -125,7 +131,7 @@ test("stays when the priority changes in a list grouped by priority", async ({ a
   await page.goto(`/${seed.workspace.slug}/projects/${seed.project.id}/issues`);
   const dialog = await edit(page, seed.workItems[0]);
   await pick(page, dialog, /^(Priority|Urgent)/, "Low");
-  await pick(page, dialog, /^Modules/, seed.module.name);
+  await pickModule(page, dialog, /^Modules/);
 
   await saveAndKeep(page, dialog, () =>
     expect(page.locator('[id^="issue-"]').filter({ hasText: TITLE }).getByText("Low")).toBeVisible()
@@ -138,7 +144,7 @@ test("stays when the module changes on a board grouped by module", async ({ asUs
   await withGrouping(page, "kanban", "module");
   await page.goto(`/${seed.workspace.slug}/projects/${seed.project.id}/issues`);
   const dialog = await edit(page, seed.workItems[0]);
-  await pick(page, dialog, /^Modules/, seed.module.name);
+  await pickModule(page, dialog, /^Modules/);
 
   await saveAndKeep(page, dialog, () =>
     expect(page.locator('[id^="issue-"]').filter({ hasText: TITLE }).getByText(seed.module.name)).toBeVisible()
