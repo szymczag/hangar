@@ -43,10 +43,11 @@ vi.mock("@makeplane/propel/components/dialog", () => ({
 }));
 vi.mock("@/components/issues/issue-modal/components", async () => {
   const { useFormContext } = await import("react-hook-form");
+  const { IssueDescriptionEditor } = await import("./components/description-editor");
   return {
     IssueCopySubItems: () => null,
     IssueDefaultProperties: () => null,
-    IssueDescriptionEditor: () => null,
+    IssueDescriptionEditor,
     IssueParentTag: () => null,
     IssueProjectSelect: () => null,
     IssueTitleInput: () => <input aria-label="title" {...useFormContext().register("name")} />,
@@ -61,6 +62,16 @@ vi.mock("@/components/workshops/checklist-field", () => ({
     return null;
   },
 }));
+// The code of the editor never arrives.
+vi.mock("@/components/editor/rich-text/deferred", async () => {
+  const { deferModule } = await import("@plane/blocks/deferred-module");
+  return { deferredRichTextEditor: deferModule(() => new Promise(() => {})) };
+});
+vi.mock("@/components/core/modals/gpt-assistant-popover", () => ({ GptAssistantPopover: () => null }));
+vi.mock("@/hooks/store/use-editor-asset", () => ({ useEditorAsset: () => ({}) }));
+vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => ({ getWorkspaceBySlug: () => undefined }) }));
+vi.mock("@/services/workspace.service", () => ({ WorkspaceService: vi.fn() }));
+vi.mock("@/services/ai.service", () => ({ AIService: vi.fn() }));
 vi.mock("@/services/capacity.service", () => ({ CapacityService: vi.fn() }));
 vi.mock("@/hooks/store/use-instance", () => ({
   useInstance: () => ({ config: { is_google_calendar_capacity_enabled: true } }),
@@ -188,6 +199,24 @@ describe("saving a Workshop", () => {
     await save();
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("checklist_template_id");
+  });
+});
+
+describe("Escape without the focus in the dialog", () => {
+  const task = { id: "task", name: "Task", project_id: "project", description_html: "<p></p>" } as Partial<TIssue>;
+
+  it.each([
+    ["a new work item", {}],
+    ["an edit", { data: task }],
+    ["a copy", { data: { ...task, id: undefined, sourceIssueId: "task" } }],
+    ["a draft", { data: draft as Partial<TIssue>, isDraft: true }],
+  ])("keeps the dialog and what was typed: %s", async (_name, props) => {
+    const onClose = vi.fn();
+    await open({ ...props, onClose });
+    await type("Typed");
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(title().value).toBe("Typed");
   });
 });
 
