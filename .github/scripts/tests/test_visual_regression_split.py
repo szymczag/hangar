@@ -48,6 +48,17 @@ class VisualRegressionSplitTests(unittest.TestCase):
         self.assertIn("fail-fast: false", self.workflow)
         self.assertIn("name: visual-regression-failures-${{ matrix.shard }}", self.workflow)
 
+    def test_only_a_soak_gets_more_time(self):
+        visual = self.workflow.split("\n  visual:\n", 1)[1].split("\n  visual-regression:\n", 1)[0]
+
+        self.assertEqual(
+            re.findall(r"timeout-minutes: (.*)", visual),
+            [
+                "${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')"
+                " && 75 || 30 }}"
+            ],
+        )
+
     def test_a_failure_is_never_ignored(self):
         self.assertNotIn("continue-on-error", self.workflow)
 

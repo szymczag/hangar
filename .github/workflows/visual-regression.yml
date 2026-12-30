@@ -78,7 +78,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A soak runs the stories five times, which does not fit in the limit of a
+    # single run.
+    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 75 || 30 }}
     # Two halves on two runners, each with a stack of its own. The bundles come
     # from the Turbo cache, and what each half pays for again -- the API image,
     # the migrations and the seed -- is cheaper than a job that both would have

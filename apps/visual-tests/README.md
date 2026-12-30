@@ -58,6 +58,9 @@ Playwright divides the stories by number, so a new spec needs no entry anywhere.
 The security suite is not divided, because its tests write and run in order; the
 first half runs all of it after its stories. The soak is divided the same way.
 
+A job may take 30 minutes on a pull request or a push, and 75 minutes in a soak,
+which runs its half of the stories five times.
+
 The required check is still `Visual regression`. It passes only when both halves
 passed, or when the pull request changes nothing visual. Each half uploads its
 own failures, `visual-regression-failures-1` and `visual-regression-failures-2`,
