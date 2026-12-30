@@ -15,8 +15,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 
 /** "Make a copy" in the create dialog: whether the source's sub-work items come along. */
 export const useSubItemsCopy = (data: Partial<TIssue> | undefined) => {
-  // Kept here because submitting removes it from `data`, and a second try after
-  // a failed save still has to name it.
+  // Kept here because a save with "Create more" removes it from `data` before `finish` is called.
   const [issueId, setIssueId] = useState(data?.sourceIssueId);
   const [isEnabled, setIsEnabled] = useState(true);
   const { t } = useTranslation();

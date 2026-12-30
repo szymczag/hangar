@@ -129,6 +129,14 @@ describe("the dialog of a work item's menu", () => {
     expect(dialog().data).not.toHaveProperty("id");
   });
 
+  it("keeps what it was opened with when the row is drawn again", () => {
+    const { rerender } = render(page(ProjectIssueQuickActions));
+    choose("make-a-copy");
+    const { data } = dialog();
+    rerender(page(ProjectIssueQuickActions, { issue: { ...issue, name: "Renamed" } }));
+    expect(dialog().data).toBe(data);
+  });
+
   it("tells the peek when it opens and closes", () => {
     const toggleEditIssueModal = vi.fn();
     render(page(WorkItemDetailQuickActions, { toggleEditIssueModal }));
@@ -159,19 +167,35 @@ describe("the dialog of a work item's menu", () => {
   });
 
   it.each([
-    ["the row in its new place", true, "issue-task"],
-    ["the page when the row is gone", false, ""],
-  ])("gives the focus to %s", (_name, isRowThere, id) => {
+    ["the row in its new place", "edit", "a", "issue-task"],
+    ["the row a copy was made of", "make-a-copy", "a", "issue-task"],
+    ["the card of a board, which is inside the element with the id", "edit", "div", "card"],
+    ["the page when the row is gone", "edit", undefined, ""],
+  ])("gives the focus to %s", (_name, entry, row, id) => {
     vi.useFakeTimers();
     const { rerender } = render(page(ProjectIssueQuickActions));
-    choose("edit");
+    choose(entry);
     rerender(page(undefined));
-    if (isRowThere) rerender(page(ProjectIssueQuickActions));
+    if (row === "a") rerender(page(ProjectIssueQuickActions));
+    if (row === "div")
+      screen.getByRole("main").innerHTML = '<div id="issue-task"><a id="card" href="#task">Task</a></div>';
     act(() => {
       dialog().onClose();
       vi.runAllTimers();
     });
-    expect(document.activeElement?.tagName).toBe(isRowThere ? "A" : "MAIN");
+    expect(document.activeElement?.tagName).toBe(row ? "A" : "MAIN");
     expect(document.activeElement?.id).toBe(id);
+  });
+
+  it("leaves the focus where it already is", () => {
+    vi.useFakeTimers();
+    render(page(ProjectIssueQuickActions));
+    choose("edit");
+    act(() => dialog().onClose());
+    const menu = document.body.appendChild(document.createElement("button"));
+    menu.focus();
+    act(() => vi.runAllTimers());
+    expect(document.activeElement).toBe(menu);
+    menu.remove();
   });
 });

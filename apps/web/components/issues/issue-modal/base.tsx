@@ -413,6 +413,11 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     createAttempts.current = undefined;
     setUploadedAssets([]);
     if (!createMore) closeDialog();
+    else if (data?.sourceIssueId) {
+      // Fork (see FORK.md row 343): the next one is no copy. Not before: a failed save still shows what the source has.
+      delete data.sourceIssueId;
+      delete data.description_html;
+    }
     if (createMore && issueTitleRef) issueTitleRef?.current?.focus();
     setDescription("<p></p>");
     setChangesMade(null);
@@ -615,8 +620,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
 
   const handleFormSubmit = async (payload: Partial<TIssue>, is_draft_issue: boolean = false) => {
     if (!workspaceSlug || !payload.project_id || !storeType) return;
-    // remove sourceIssueId from payload since it is not needed
-    if (data?.sourceIssueId) delete data.sourceIssueId;
     // What the last attempt said no longer holds.
     if (saveErrorToast.current) dismissToast(saveErrorToast.current);
     saveErrorToast.current = undefined;

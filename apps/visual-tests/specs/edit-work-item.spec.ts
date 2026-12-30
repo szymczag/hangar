@@ -9,7 +9,8 @@ import { expect, fixtures, test } from "../src/fixtures.js";
 
 /**
  * The edit dialog of a work item whose row leaves its list or group during the
- * save, because a part of the edit is shown before the server answers.
+ * save, because a part of the edit is shown before the server answers. And a
+ * copy, whose description the row does not have.
  *
  * The work item's own update is answered here and the module's request is
  * refused after a while, so nothing reaches the seeded state. No screenshots:
@@ -47,12 +48,17 @@ async function answerSave(page: Page): Promise<{ refuse: () => void; asked: Prom
   return { refuse, asked };
 }
 
-async function edit(page: Page, name: string): Promise<Locator> {
+async function open(page: Page, name: string, entry: "Edit" | "Make a copy"): Promise<Locator> {
   const row = page.locator('[id^="issue-"]').filter({ hasText: name }).first();
   await row.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  await page.getByRole("menuitem", { name: entry, exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator(".ProseMirror")).toBeVisible();
+  return dialog;
+}
+
+async function edit(page: Page, name: string): Promise<Locator> {
+  const dialog = await open(page, name, "Edit");
   await dialog.getByRole("textbox").first().fill(TITLE);
   return dialog;
 }
@@ -137,4 +143,47 @@ test("stays when the module changes on a board grouped by module", async ({ asUs
   await saveAndKeep(page, dialog, () =>
     expect(page.locator('[id^="issue-"]').filter({ hasText: TITLE }).getByText(seed.module.name)).toBeVisible()
   );
+});
+
+test("keeps the description of a copy when the save fails", async ({ asUser }) => {
+  const page = await asUser("light");
+  const seed = fixtures();
+  const text = "What the source says";
+  await withGrouping(page, "list", null);
+  const sent: { name: string; description_html: string }[] = [];
+  await page.route(
+    (url) => /\/issues\/([^/]+\/)?$/.test(url.pathname),
+    async (route) => {
+      const request = route.request();
+      if (request.method() === "POST") {
+        sent.push(request.postDataJSON());
+        return route.fulfill({ status: 500, json: {} });
+      }
+      // Only the work item itself has a description, not the row of a list.
+      if (request.method() !== "GET" || !/\/issues\/[^/]+\/$/.test(new URL(request.url()).pathname))
+        return route.fallback();
+      const response = await route.fetch();
+      return route.fulfill({ response, json: { ...(await response.json()), description_html: `<p>${text}</p>` } });
+    }
+  );
+  await page.goto(`/${seed.workspace.slug}/projects/${seed.project.id}/issues`);
+  const dialog = await open(page, seed.workItems[0], "Make a copy");
+  await expect(dialog.locator(".ProseMirror")).toHaveText(text);
+  await dialog.getByRole("textbox").first().fill(TITLE);
+
+  const save = dialog.getByRole("button", { name: "Save", exact: true });
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one save after the other
+    await save.click();
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await expect.poll(() => sent.length).toBe(attempt);
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await expect(save).toBeEnabled();
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await expect(dialog.locator(".ProseMirror")).toHaveText(text);
+  }
+  for (const payload of sent) {
+    expect(payload.name).toBe(TITLE);
+    expect(payload.description_html).toContain(text);
+  }
 });

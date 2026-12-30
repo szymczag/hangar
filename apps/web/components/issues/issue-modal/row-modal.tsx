@@ -23,7 +23,8 @@ const openModal = observable.box<TOpenModal | undefined>(undefined, { deep: fals
 /** Where the focus goes when the menu that had it is gone with its row: the row in its new place, or the page. */
 const focusRow = (issueId: string | undefined) => {
   if (document.activeElement && document.activeElement !== document.body) return;
-  document.getElementById(`issue-${issueId}`)?.focus({ preventScroll: true });
+  // The link of the row, which on a board is inside the element with the id.
+  document.querySelector<HTMLElement>(`a#issue-${issueId}, #issue-${issueId} a`)?.focus({ preventScroll: true });
   if (document.activeElement !== document.body) return;
   const page = [...document.querySelectorAll("main")].at(-1);
   if (!page) return;

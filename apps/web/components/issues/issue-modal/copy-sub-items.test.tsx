@@ -37,6 +37,7 @@ const mocks = vi.hoisted(() => ({
   moduleDetails: vi.fn(),
   propertyValues: {} as Record<string, string[]>,
   params: { workspaceSlug: "acme", projectId: "project" } as Record<string, string>,
+  fetchIssue: vi.fn(),
   setToast: vi.fn(),
   dismissToast: vi.fn(),
   source: { id: "source", sub_issues_count: 3 } as { id: string; sub_issues_count: number } | undefined,
@@ -73,7 +74,7 @@ vi.mock("@/hooks/context/use-issue-modal", () => ({
 vi.mock("@/hooks/store/use-cycle", () => ({ useCycle: () => ({ fetchCycleDetails: mocks.cycleDetails }) }));
 vi.mock("@/hooks/store/use-editor-asset", () => ({ useEditorAsset: () => ({}) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({
-  useIssueDetail: () => ({ fetchIssue: () => Promise.resolve({}), issue: { getIssueById: () => mocks.source } }),
+  useIssueDetail: () => ({ fetchIssue: mocks.fetchIssue, issue: { getIssueById: () => mocks.source } }),
 }));
 vi.mock("@/hooks/store/use-issues", () => ({
   useIssues: () => ({
@@ -123,6 +124,7 @@ const sent = (call = 0) => mocks.create.mock.calls[call][1];
 beforeEach(() => {
   mocks.source = { id: "source", sub_issues_count: 3 };
   mocks.create.mockResolvedValue({ id: "new", project_id: "project" });
+  mocks.fetchIssue.mockResolvedValue({});
   mocks.propertyValues = {};
   mocks.params = { workspaceSlug: "acme", projectId: "project" };
   for (const mock of [
@@ -167,6 +169,34 @@ describe("Make a copy of a work item with sub-work items", () => {
     expect(form().copySubItems).toMatchObject({ count: 3, isEnabled: true });
     await save();
     expect(sent(1)).toMatchObject({ copy_sub_items_from: "source" });
+  });
+
+  // The row of a list has no description; the dialog loads it from the source.
+  it.each(["create", "modules"] as const)("keeps the description it loaded when a save fails: %s", async (step) => {
+    mocks[step].mockRejectedValueOnce({ error: "Reason" });
+    mocks.fetchIssue.mockResolvedValue({ description_html: "<p>Source</p>" });
+    await openCopy();
+    mocks.fetchIssue.mockClear();
+    await save({ module_ids: ["module"] });
+    expect(mocks.setToast).toHaveBeenLastCalledWith(expect.objectContaining({ type: "error" }));
+    // Loading it again would put it over what was typed.
+    act(() => form().onCreateMoreToggleChange(true));
+    expect(mocks.fetchIssue).not.toHaveBeenCalled();
+    expect(form().data?.description_html).toBe("<p>Source</p>");
+    await save({ module_ids: ["module"] });
+    expect(mocks.setToast).toHaveBeenLastCalledWith(expect.objectContaining({ type: "success" }));
+    expect(mocks.create).toHaveBeenCalledTimes(step === "create" ? 2 : 1);
+  });
+
+  it.each([undefined, "<p>Source</p>"])("starts the next work item of Create more afresh: %s", async (description) => {
+    mocks.fetchIssue.mockResolvedValue({ description_html: "<p>Source</p>" });
+    await openCopy({ project_id: "project", sourceIssueId: "source", description_html: description });
+    act(() => form().onCreateMoreToggleChange(true));
+    expect(form().data).toMatchObject({ sourceIssueId: "source", description_html: "<p>Source</p>" });
+    await save();
+    // The form lets the project be chosen again.
+    expect(form().data?.sourceIssueId).toBeUndefined();
+    expect(form().data?.description_html).toBe("<p></p>");
   });
 
   it("leaves the next work item of Create more without them", async () => {
