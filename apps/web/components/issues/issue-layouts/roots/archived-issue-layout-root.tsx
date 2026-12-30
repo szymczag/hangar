@@ -15,10 +15,9 @@ import { EIssuesStoreType } from "@plane/types";
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
 // hooks
 import { WorkItemFiltersRow } from "@/components/work-item-filters/filters-row";
-import { useCycle } from "@/hooks/store/use-cycle";
 import { useIssues } from "@/hooks/store/use-issues";
-import { useModule } from "@/hooks/store/use-module";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
+import { useProjectCyclesAndModules } from "@/hooks/use-project-cycles-and-modules";
 // local imports
 import { IssuePeekOverview } from "../../peek-overview";
 import { ArchivedIssueListLayout } from "../list/roots/archived-issue-root";
@@ -30,11 +29,10 @@ export const ArchivedIssueLayoutRoot = observer(function ArchivedIssueLayoutRoot
   const projectId = routerProjectId ? routerProjectId.toString() : undefined;
   // hooks
   const { issuesFilter } = useIssues(EIssuesStoreType.ARCHIVED);
-  const { getProjectCycleDetails, fetchAllCycles } = useCycle();
-  const { getProjectModuleDetails, fetchModules } = useModule();
+  // Fork (see FORK.md): the archive is outside the project layout.
+  useProjectCyclesAndModules();
   // derived values
   const workItemFilters = projectId ? issuesFilter?.getIssueFilters(projectId) : undefined;
-  const groupBy = issuesFilter?.issueFilters?.displayFilters?.group_by;
 
   useSWR(
     workspaceSlug && projectId ? `ARCHIVED_ISSUES_${workspaceSlug.toString()}_${projectId.toString()}` : null,
@@ -44,21 +42,6 @@ export const ArchivedIssueLayoutRoot = observer(function ArchivedIssueLayoutRoot
       }
     },
     { revalidateIfStale: false, revalidateOnFocus: false }
-  );
-
-  // Fork (see FORK.md): the archive is outside the project layout, which loads the project's cycles and modules. The
-  // columns of a list grouped by them are built from these.
-  useSWR(
-    workspaceSlug && projectId && groupBy === "cycle" && !getProjectCycleDetails(projectId)
-      ? `ARCHIVED_ISSUES_CYCLES_${workspaceSlug}_${projectId}`
-      : null,
-    workspaceSlug && projectId ? () => fetchAllCycles(workspaceSlug, projectId) : null
-  );
-  useSWR(
-    workspaceSlug && projectId && groupBy === "module" && !getProjectModuleDetails(projectId)
-      ? `ARCHIVED_ISSUES_MODULES_${workspaceSlug}_${projectId}`
-      : null,
-    workspaceSlug && projectId ? () => fetchModules(workspaceSlug, projectId) : null
   );
 
   if (!workspaceSlug || !projectId || !workItemFilters) return <></>;
