@@ -105,18 +105,24 @@ test("several messages stay clear of the dialog's buttons", async ({ asUser }) =
   const dialog = await openDialog(page);
   const save = dialog.getByRole("button", { name: "Save", exact: true });
   const messages = page.getByRole("region", { name: "Notifications" }).locator("> div");
+  const title = dialog.getByPlaceholder("Title");
   await dialog.getByText("Create more").click();
   for (const count of [1, 2, 3]) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- one save after the other
-    await dialog.getByPlaceholder("Title").fill("New");
+    await title.fill("New");
+    // Without the pointer, which holds the messages: they go away by themselves after five seconds.
     // oxlint-disable-next-line eslint/no-await-in-loop
-    await save.click();
+    await save.dispatchEvent("click");
     // oxlint-disable-next-line eslint/no-await-in-loop
     await expect(messages).toHaveCount(count);
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await messages.first().hover();
+    // The dialog sets its fields for the next one after the message; until then the button says "Saving".
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await expect(save).toBeEnabled();
   }
 
   // Held, they open into a list, which runs down from the top.
-  await messages.first().hover();
   await expect
     .poll(async () => (await boxOf(messages.nth(2))).y)
     .toBeGreaterThan((await boxOf(messages.nth(1))).y + 40);
