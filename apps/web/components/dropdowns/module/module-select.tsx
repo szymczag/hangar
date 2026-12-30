@@ -111,9 +111,10 @@ export const ModuleSelect = observer(function ModuleSelect(props: ModuleSelectWe
   }
 
   // Ruling 46: keep every selected id, even one whose module is not loaded, so none drops out of `onChange`.
+  // Fork (see FORK.md): such a module, e.g. an archived one a guest may not see, has a generic name, not its id.
   const selectedMulti: ModuleOption[] = props.value.map((id) => {
     const module = getModuleById(id);
-    return module ? toOption(module) : { id, name: id };
+    return module ? toOption(module) : { id, name: t("common.module") };
   });
 
   return (
