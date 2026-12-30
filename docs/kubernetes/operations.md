@@ -1269,7 +1269,8 @@ migrations, object writes, queue state, or external-service configuration.
 | Compatibility is unknown                            | Treat it as incompatible; do not guess                                                        |
 
 Migration `db.0137`, which `0.9.20-rc.1` adds, is backward-compatible: `0.9.19` runs on the
-migrated database. Leave it applied when you roll back.
+migrated database. Leave it applied when you roll back to `0.9.19`. Older releases are not tested
+on the migrated database, so treat their compatibility as unknown.
 
 To inspect Helm history:
 

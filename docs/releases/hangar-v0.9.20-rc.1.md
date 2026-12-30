@@ -1,16 +1,12 @@
 ## Security and privacy
 
 `0.9.20` creates a work item only once when the answer to the first **Save** is lost, and
-shows the work items of archived cycles and modules in columns of their own. @@836: edit
-dialog, one clause@@ These notes cover everything it brings compared with `0.9.19`. It changes
-the database: one migration runs during the upgrade, see below. It is a release candidate:
-use it for tests. The current stable release is `0.9.19`.
+shows the work items of archived cycles and modules in columns of their own. The edit dialog
+stays open when its work item leaves the list. These notes cover everything it brings compared
+with `0.9.19`. It changes the database: one migration runs during the upgrade, see below. It is
+a release candidate: use it for tests. The current stable release is `0.9.19`.
 
-Permissions and the ways to sign in do not change. One thing concerns what guests get to see:
-
-- **Names of archived cycles and modules stay hidden from guests.** Guests have no archive
-  pages, so the new columns say only "Cycle" or "Module" to them. A card names an archived
-  module "Module" to them too, where it showed the module's id before.
+Permissions and the ways to sign in do not change.
 
 ## Migrations and compatibility
 
@@ -40,13 +36,30 @@ They now show a column, or a row of sub-groups, marked "Archived"
   it or out of it.
 - Editing or deleting a work item in such a column keeps the page right: it stays in its column
   after an edit and goes away after a delete.
+- Guests have no archive pages, so the columns say only "Cycle" or "Module" to them. A card
+  names an archived module "Module" to them too, where it showed the module's id before.
 
 **The archive names cycles and modules after a reload.** Opened by its address or reloaded, the
 page of archived work items showed only "None" when it was grouped by cycle or module, and the
 cards did not name them.
 
-@@836: paragraph with a bold first sentence (it becomes a highlight in the app): the edit
-dialog stays open when its work item leaves the list or group@@
+**The edit dialog stays open when its work item leaves the list.** A save can move a work item
+out of its list or group, for example when you change its module on the module's page. Until
+now, the dialog could disappear with it, together with everything not saved yet, even when the
+server then refused the change. Now one dialog above the lists serves the menus of all work
+items ([#836](https://github.com/szymczag/hangar/issues/836)).
+
+- This holds for **Edit** and **Make a copy**, in lists, on boards and on the page of a work
+  item.
+- The dialog stays open when its work item moves to another group, is filtered out or is
+  deleted. If a part of the save fails, you can correct it and save again.
+- Going to another page, for example with the browser's Back button, closes the dialog, as
+  before. A save that was already sent goes on.
+- With **Create more**, the work item after a copy starts with an empty description and is
+  saved with an empty one. Until now, the editor looked empty but the description of the
+  copied work item was saved ([#818](https://github.com/szymczag/hangar/issues/818)).
+- The dialogs that ask before deleting or archiving work as before. They can still disappear
+  when something else removes the work item from the list.
 
 Read this before you upgrade:
 
@@ -145,7 +158,11 @@ release.
 - **Archived cycles and modules.** The columns were tried in a browser with a really archived
   cycle and module, as a member and as a guest, and automated tests cover lists, boards and
   sub-groups.
-- @@836: how the edit dialog was tested@@
+- **The edit dialog.** Automated tests cover the menus of all lists and of the work item page.
+  Browser tests remove a module on the module's page, change the priority in a list grouped by
+  priority and the module on a board grouped by module, and let the save of a copy fail. By
+  hand, a refused change of modules was saved with a second try, and copies were saved after
+  a refused request and after a lost answer.
 
 **Not tested yet:** all changes together on a complete installation; and the upgrade from
 `0.9.19` with its migration and the rollback to it, on Compose, Swarm, Kubernetes and the
@@ -183,7 +200,6 @@ Known problems, not new in this release:
   ([#854](https://github.com/szymczag/hangar/issues/854)).
 - Choosing **Save to Drafts** while a new work item is still being saved leaves a draft beside
   it. Nothing is lost; delete the draft.
-  @@836: the entry about the disappearing dialog is gone with it@@
 - On lists and boards grouped by module, the total beside the title is off by one after a work
   item gains or loses one of several modules, or changes its state while it is shown in two
   rows of sub-groups. The counts of the columns are right, and so is the total after a reload
@@ -207,9 +223,6 @@ Known problems, not new in this release:
 - A copy made without sub-work items keeps showing the image files of the original. They
   stop loading when the original is deleted
   ([#815](https://github.com/szymczag/hangar/issues/815)).
-- After **Make a copy** with **Create more** switched on, the next work item is saved with
-  the description of the copied one, although the editor looks empty. Type something into
-  it or check the work item ([#818](https://github.com/szymczag/hangar/issues/818)).
 - A renamed or deleted label can keep its old name in lists of the whole workspace for up to
   two hours ([#812](https://github.com/szymczag/hangar/issues/812)).
 - `manage.py clear_cache --key` without a value empties the whole cache
@@ -333,7 +346,10 @@ keep working, and the queue need not be drained. What changes back:
 - Work items that are only in an archived cycle or module are missing again in lists grouped by
   it. They are not lost: without this grouping they are listed.
 - After a reload, the archive no longer names cycles and modules.
-- @@836: the edit dialog can disappear again@@
+- The edit dialog can disappear again, with what is not saved yet, when a save moves its work
+  item out of the list or group.
+- With **Create more**, the work item after a copy is saved with the description of the copied
+  one again, although the editor looks empty.
 
 To go back:
 
@@ -343,6 +359,8 @@ To go back:
 - **All-in-one image:** use the `v0.9.19` image, which the `stable` tag still points to.
 
 The release check in this release's script never refuses an older release. Rolling back
-further works as the [`0.9.19` notes](hangar-v0.9.19.md#known-limitations-and-rollback)
-describe. The migration stays applied: older releases do not know the column either. The
-release candidate of `0.9.19` is superseded and is not a rollback target.
+further, to a release older than `0.9.19`, is not tested on the database that `db.0137` has
+migrated. The [`0.9.19` notes](hangar-v0.9.19.md#known-limitations-and-rollback) describe such a
+rollback without this migration. If you need one, try it on a copy of your database first, or
+restore the backup you made before the upgrade. The release candidate of `0.9.19` is superseded
+and is not a rollback target.

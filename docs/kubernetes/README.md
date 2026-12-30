@@ -875,10 +875,13 @@ and a partial unique index to `issue_sequences`; `0.9.19` leaves the column empt
 the migrated database, so neither reverse the migration nor restore a backup for the rollback.
 A failed upgrade that Helm rolls back on its own is covered by the same rule. After the
 rollback, saving again after a lost answer creates a second work item again, and work items of
-archived cycles and modules are missing again in lists grouped by them; the
+archived cycles and modules are missing again in lists grouped by them, and the edit dialog can
+disappear again when a save moves its work item out of the list; the
 [release notes](../releases/hangar-v0.9.20-rc.1.md#known-limitations-and-rollback) say more.
-On `0.9.18` and the older `0.9` releases below, `db.0137` stays applied too, because they do
-not know the column either.
+A rollback to `0.9.18` or an older release is not tested on a database that `db.0137` has
+migrated. What follows about these releases describes a rollback without that migration. From
+`0.9.20-rc.1`, try it on a copy of the database first, or restore the
+[recovery point](operations.md#3-create-a-coordinated-recovery-point) made before the upgrade.
 Rolling back further, to `0.9.18`, needs no schema change, no worker stop, no queue drain and
 no change to the values. Run `helm upgrade` with `--version 0.9.18`. The images and the version change.
 An all-in-one installation that follows the `stable` tag has to name `v0.9.18` to roll
@@ -1583,7 +1586,8 @@ before `helm upgrade`. If the Job reaches its deadline, `migrator.activeDeadline
 transaction leaves nothing behind, and the upgrade can be run again once the table is free.
 Release 0.9.20-rc.1 adds no background task, and its values, Secrets and templates are those of
 0.9.19. A repeated **Save** after a lost answer creates no second work item, and work items of
-archived cycles and modules have a column of their own. @@836: one clause@@ Upgrade from 0.9.19
+archived cycles and modules have a column of their own. The edit dialog stays open when its work
+item leaves the list. Upgrade from 0.9.19
 with `helm upgrade` and `--version 0.9.20-rc.1` without stopping the workers and without
 changing the values; Helm does not select a release candidate otherwise. The upgrade with its
 migration and the rollback are not tested on a cluster yet. Every image digest changes because

@@ -16,6 +16,7 @@ export const RELEASE_NOTES: TBuildIdentity = {
     "Saving again after a lost answer creates no second work item.",
     "Archived cycles and modules have their own column.",
     "The archive names cycles and modules after a reload.",
+    "The edit dialog stays open when its work item leaves the list.",
   ],
   upstream: {
     version: "1.5.3",

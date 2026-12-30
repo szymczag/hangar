@@ -62,12 +62,14 @@ Use `0.9.19`, or name `0.9.20-rc.1` to test the release candidate. The candidate
 migration, `db.0137`, which the migration Job runs during the upgrade; back up PostgreSQL
 first. It adds no background task, and its values, Secrets and templates are those of
 `0.9.19`. A repeated **Save** after a lost answer creates no second work item, and work items
-of archived cycles and modules have a column of their own. @@836: one clause@@ Upgrade from
+of archived cycles and modules have a column of their own. The edit dialog stays open when its
+work item leaves the list. Upgrade from
 `0.9.19` with `helm upgrade` and `--version 0.9.20-rc.1` without stopping the workers and
 without changing the values. The [release notes](../../docs/releases/hangar-v0.9.20-rc.1.md)
 list every change. Rolling back from `0.9.20-rc.1` to `0.9.19` needs no schema change, no queue
 drain and no change to the values, because `0.9.19` runs on the migrated database: run `helm
-upgrade` with `--version 0.9.19` and leave the migration applied.
+upgrade` with `--version 0.9.19` and leave the migration applied. A rollback to a release older
+than `0.9.19` is not tested on the migrated database.
 
 `0.9.19` compared with `0.9.18` adds no migration and no background task, and its
 values, Secrets and templates are those of `0.9.18`. Work items whose last label, assignee or
