@@ -25,7 +25,6 @@ import { useProject } from "@/hooks/store/use-project";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
 import { useSubItemsCopy } from "@/hooks/use-sub-items-copy";
-import { useIssueTypes } from "@/plane-web/hooks/use-issue-types";
 // services
 import { FileService } from "@/services/file.service";
 const fileService = new FileService();
@@ -126,7 +125,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const { issues: draftIssues } = useIssues(EIssuesStoreType.WORKSPACE_DRAFT);
   const { fetchIssue } = useIssueDetail();
   const subItemsCopy = useSubItemsCopy(data);
-  const { getTypeById } = useIssueTypes(workspaceSlug?.toString(), activeProjectId);
   const saveErrorToast = useRef<string | undefined>(undefined);
   const leftOutReportedFor = useRef<string | undefined>(undefined);
   // The dialog can be closed while a save is running, and the save goes on.
@@ -534,18 +532,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     }
   };
 
-  /**
-   * Naming a trainer assigns them, but an edit unassigns nobody. In a new work item whose form has no
-   * assignee, trainers changed since the create therefore take the place of the first ones.
-   */
-  const getChangedTrainers = (payload: Partial<TIssue>, earlier: TPartlySaved | null): Partial<TIssue> => {
-    if (!earlier?.created || !isEmpty(payload.assignee_ids)) return {};
-    if (isEqual(issuePropertyValues, earlier.propertyValues)) return {};
-    const property = getTypeById(payload.type_id)?.properties?.find((p) => p.system_key === "workshop_trainer");
-    const trainers = property && (issuePropertyValues[property.id] as string[] | undefined);
-    return trainers?.length ? { assignee_ids: trainers } : {};
-  };
-
   const handleUpdateIssue = async (payload: Partial<TIssue>, earlier = partlySaved): Promise<TIssue | undefined> => {
     const issueId = data?.id ?? earlier?.created?.id;
     if (!workspaceSlug || !payload.project_id || !issueId) return;
@@ -556,7 +542,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     const wanted: Partial<TIssue> = {
       ...pickBy(before, (value, key) => !isEqual(value, now[key as keyof TIssue])),
       ...payload,
-      ...getChangedTrainers(payload, earlier),
     };
     const fields = omit(wanted, ["cycle_id", "module_ids", "checklist_template_id"]);
     const changes = pickBy(fields, (value, key) => !isEqual(value, now[key as keyof TIssue]));

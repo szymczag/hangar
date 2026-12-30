@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { isEqual, isPlainObject, pickBy } from "lodash-es";
+import { isEqual, pickBy } from "lodash-es";
 import { v4 as uuidv4 } from "uuid";
 import type { TIssue, TIssuePropertyValues } from "@plane/types";
 import { UploadRateLimitError } from "./upload-rate-limit";
@@ -17,13 +17,20 @@ export type TCreateAttempts = { key: string; sent: TAttempt[] };
 
 export const newCreateAttempts = (): TCreateAttempts => ({ key: uuidv4(), sent: [] });
 
+/** The bodies of creates answered with 400. The service rejects with the body alone, which has no status. */
+const refusals = new WeakSet<object>();
+
+/** Called by the service with the response of every failed create. */
+export const noteFailedCreate = (response: { status?: number; data?: unknown } | undefined) => {
+  if (response?.status === 400 && response.data && typeof response.data === "object") refusals.add(response.data);
+};
+
 /**
- * Whether the server refused the create, so that the attempt left no work item. It then names the
- * fields, or the hourly limit. A server error has an `error` instead, and a proxy no such body.
+ * Whether the server refused the create, so that the attempt left no work item: a 400, or the hourly
+ * limit of copies. The body alone does not say it, because a gateway's timeout can have one too.
  */
 export const isRefusedCreate = (error: unknown): boolean =>
-  error instanceof UploadRateLimitError ||
-  (isPlainObject(error) && !("error" in (error as object)) && !("detail" in (error as object)));
+  error instanceof UploadRateLimitError || (typeof error === "object" && error !== null && refusals.has(error));
 
 /**
  * What the server has of the current form, when an earlier attempt turns out to have created the work

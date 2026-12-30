@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TIssue } from "@plane/types";
 import { UploadRateLimitError } from "@/helpers/upload-rate-limit";
 import { rootStore } from "@/lib/store-context";
+import { IssueService } from "@/services/issue/issue.service";
 import type { IssueSubIssuesStore } from "@/store/issue/issue-details/sub_issues.store";
 import { CreateUpdateIssueModalBase } from "./base";
 import { IssueCopySubItems } from "./components/copy-sub-items";
@@ -83,12 +84,6 @@ vi.mock("@/hooks/store/use-issues", () => ({
       removeIssueFromCycle: mocks.removeCycle,
       changeModulesInIssue: mocks.modules,
     },
-  }),
-}));
-vi.mock("@/plane-web/hooks/use-issue-types", () => ({
-  useIssueTypes: () => ({
-    getTypeById: (id: string) =>
-      id === "workshop" ? { properties: [{ id: "trainers", system_key: "workshop_trainer" }] } : undefined,
   }),
 }));
 vi.mock("@/hooks/store/use-module", () => ({ useModule: () => ({ fetchModuleDetails: mocks.moduleDetails }) }));
@@ -863,12 +858,20 @@ describe("Creating a work item whose cycle or modules could not be saved", () =>
       expect(toasts().at(-1)).toEqual(["warning", "work_item_copy.already_created"]);
     });
 
+    // What the dialog gets when the server, or something before it, answers like this.
+    const failure = async (response: object | undefined, data: object = {}) => {
+      const service = new IssueService();
+      vi.spyOn(service, "post").mockRejectedValue({ response });
+      return service.createIssue("acme", "project", data).catch((error: unknown) => error);
+    };
+
     it.each([
-      ["fields", { target_date: ["Reason"] }],
-      ["the hourly limit", new UploadRateLimitError("60", { error_message: "RATE_LIMIT_EXCEEDED" })],
-    ])("does not count an attempt the server refused: %s", async (_, refusal) => {
+      ["a 400 with fields", { status: 400, data: { target_date: ["Reason"] } }, {}],
+      ["a 400 with a message", { status: 400, data: { error: "Reason" } }, {}],
+      ["the hourly limit of copies", { status: 429, data: {}, headers: {} }, { copy_sub_items_from: "source" }],
+    ])("does not count an attempt refused with %s", async (_, response, data) => {
       const workshop = { ...item, type_id: "workshop", checklist_template_id: "onsite" } as Partial<TIssue>;
-      mocks.create.mockRejectedValueOnce(refusal);
+      mocks.create.mockRejectedValueOnce(await failure(response, data));
       lose({ type_id: "workshop" });
       await openNew();
       await save({ ...workshop, priority: "high", checklist_template_id: "online" } as Partial<TIssue>);
@@ -879,16 +882,18 @@ describe("Creating a work item whose cycle or modules could not be saved", () =>
     });
 
     it.each([
-      ["a server error", { error: "Something went wrong please try again later" }],
-      ["a proxy's page", "<html></html>"],
-    ])("counts an attempt that ended in %s", async (_, answer) => {
-      mocks.create.mockRejectedValueOnce(answer);
-      lose();
+      ["a gateway's timeout", { status: 504, data: { message: "Endpoint request timed out" } }],
+      ["a server error", { status: 500, data: { error: "Something went wrong please try again later" } }],
+      ["a server error without a body", { status: 500, data: {} }],
+      ["a proxy's page", { status: 502, data: "<html></html>" }],
+      ["a lost connection", undefined],
+    ])("saves what was edited after %s", async (_, response) => {
+      mocks.create.mockRejectedValueOnce(await failure(response));
+      mocks.create.mockResolvedValueOnce({ ...existing, already_created: true });
       await openNew();
-      await save({ ...item, priority: "high" });
       await save({ ...item, priority: "none" });
-      await save({ ...item, priority: "none" });
-      expect(mocks.update.mock.calls).toEqual([["project", "new", { priority: "none" }]]);
+      await save({ ...item, name: "Edited", priority: "high" });
+      expect(mocks.update.mock.calls).toEqual([["project", "new", { name: "Edited", priority: "high" }]]);
     });
 
     it("does not count an attempt in another project", async () => {
@@ -944,44 +949,6 @@ describe("Creating a work item whose cycle or modules could not be saved", () =>
         ["warning", "work_item_copy.already_created"],
         ["error", 'issue_partly_updated {"part":"common.modules"} Reason'],
       ]);
-    });
-
-    describe("with a trainer named and no assignee", () => {
-      const workshop = { ...item, type_id: "workshop", assignee_ids: [] };
-      const saveWith = async (trainers: string[], payload: Partial<TIssue> = {}) => {
-        mocks.propertyValues = { trainers };
-        // Renders the dialog with the new values.
-        act(() => form().onChange?.({ name: trainers.join() }));
-        await save({ ...workshop, ...payload });
-      };
-
-      it("replaces the first trainer as the assignee", async () => {
-        lose({ type_id: "workshop", assignee_ids: ["anna"] });
-        await openNew();
-        await saveWith(["anna"]);
-        await saveWith(["bert"]);
-        expect(mocks.update.mock.calls).toEqual([["project", "new", { assignee_ids: ["bert"] }]]);
-        expect(mocks.values).toHaveBeenCalledTimes(1);
-      });
-
-      it("does not take it back when a later step fails", async () => {
-        lose({ type_id: "workshop", assignee_ids: ["anna"] });
-        mocks.values.mockRejectedValueOnce({ error: "Reason" });
-        await openNew();
-        await saveWith(["anna"]);
-        await saveWith(["bert"]);
-        await saveWith(["bert"]);
-        expect(mocks.update).toHaveBeenCalledTimes(1);
-        expect(mocks.values).toHaveBeenCalledTimes(2);
-      });
-
-      it("leaves the assignees chosen in the form", async () => {
-        lose({ type_id: "workshop", assignee_ids: ["cara", "anna"] });
-        await openNew();
-        await saveWith(["anna"], { assignee_ids: ["cara"] });
-        await saveWith(["bert"], { assignee_ids: ["cara"] });
-        expect(mocks.update).not.toHaveBeenCalled();
-      });
     });
 
     it("keeps the work item when the edit is refused, and creates no other", async () => {
