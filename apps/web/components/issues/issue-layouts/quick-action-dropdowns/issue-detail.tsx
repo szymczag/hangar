@@ -35,7 +35,7 @@ import { useUserPermissions } from "@/hooks/store/user";
 // helper
 import { ArchiveIssueModal } from "../../archive-issue-modal";
 import { DeleteIssueModal } from "../../delete-issue-modal";
-import { CreateUpdateIssueModal } from "../../issue-modal/modal";
+import { RowIssueModal } from "../../issue-modal/row-modal";
 import type { IQuickActionProps } from "../list/list-view-types";
 import type { MenuItemFactoryProps } from "./helper";
 import { useWorkItemDetailMenuItems, quickActionTriggerGuard, stopQuickActionPropagation } from "./helper";
@@ -220,7 +220,7 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
         }}
         onSubmit={handleDelete}
       />
-      <CreateUpdateIssueModal
+      <RowIssueModal
         isOpen={createUpdateIssueModal}
         onClose={() => {
           setCreateUpdateIssueModal(false);
