@@ -46,11 +46,12 @@ cards did not name them.
 **The edit dialog stays open when its work item leaves the list.** A save can move a work item
 out of its list or group, for example when you change its module on the module's page. Until
 now, the dialog could disappear with it, together with everything not saved yet, even when the
-server then refused the change. Now one dialog above the lists serves the menus of all work
-items ([#836](https://github.com/szymczag/hangar/issues/836)).
+server then refused the change. Now one dialog above the lists serves the menus of
+work items in lists, on boards and on their own page
+([#836](https://github.com/szymczag/hangar/issues/836)).
 
 - This holds for **Edit** and **Make a copy**, in lists, on boards and on the page of a work
-  item.
+  item. The lists of sub-work items and relations, and Drafts, keep their own dialogs.
 - The dialog stays open when its work item moves to another group, is filtered out or is
   deleted. If a part of the save fails, you can correct it and save again.
 - Going to another page, for example with the browser's Back button, closes the dialog, as
@@ -156,11 +157,13 @@ release.
   with a checklist. In a browser, with the first answer cut off, there was one work item in the
   end each time, with one set of sub-work items.
 - **The migration** ran on a database with about 1 million rows under constant traffic, as
-  described above. `0.9.19` ran on the migrated database, and 882 of its tests passed there.
+  described above. `0.9.19` ran on the migrated database; 882 of its API tests ran there, and
+  all passed.
 - **Archived cycles and modules.** The columns were tried in a browser with a really archived
   cycle and module, as a member and as a guest, and automated tests cover lists, boards and
   sub-groups.
-- **The edit dialog.** Automated tests cover the menus of all lists and of the work item page.
+- **The edit dialog.** Automated tests cover the menus of project, cycle, module and workspace
+  lists and of the work item page.
   Browser tests remove a module on the module's page, change the priority in a list grouped by
   priority and the module on a board grouped by module, and let the save of a copy fail. By
   hand, a refused change of modules was saved with a second try, and copies were saved after
