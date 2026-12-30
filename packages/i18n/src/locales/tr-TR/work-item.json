@@ -469,6 +469,7 @@
     "not_loaded": "Kontrol listeleri yüklenmedi. Seçim yapılmazsa, varsa varsayılan kontrol listesi eklenir."
   },
   "work_item_copy": {
+    "already_created": "Bu iş öğesi önceki bir denemede zaten oluşturulmuştu. Kontrol listesi ve kopyalanan alt iş öğeleri o zamanki gibi kalır.",
     "sub_items": {
       "label": "Alt iş öğelerini de kopyala ({count})",
       "hint": "Doğrudan alt iş öğelerini kopyalar. Durum ve tarihler sıfırdan başlar.",

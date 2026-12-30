@@ -469,6 +469,7 @@
     "not_loaded": "Les listes de contrôle ne se sont pas chargées. Sans choix, la liste par défaut est ajoutée, s’il y en a une."
   },
   "work_item_copy": {
+    "already_created": "Une tentative précédente avait déjà créé cet élément de travail. Sa liste de contrôle et les sous-éléments de travail copiés restent tels quels.",
     "sub_items": {
       "label": "Copier aussi les sous-éléments de travail ({count})",
       "hint": "Copie les sous-éléments de travail directs. L’état et les dates repartent de zéro.",

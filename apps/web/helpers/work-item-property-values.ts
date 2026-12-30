@@ -18,10 +18,19 @@ export type TWorkItemCreatePayload = Partial<TIssue> & {
   copy_sub_items_from?: string;
   /** The checklist a new Workshop starts with; null for none, absent for the default one. */
   checklist_template_id?: string | null;
+  /** The same for every attempt to create one work item, which the server then creates once. */
+  idempotency_key?: string;
 };
 
-/** The create response; the count comes only with `copy_sub_items_from`, the checklist only for a Workshop. */
-export type TWorkItemCreateResponse = TIssue & { skipped_assignees?: number; checklist?: TChecklistReport };
+/**
+ * The create response; the count comes only with `copy_sub_items_from`, the checklist only for a Workshop.
+ * `already_created`: an earlier attempt with the same key made the work item, and this one changed nothing.
+ */
+export type TWorkItemCreateResponse = TIssue & {
+  skipped_assignees?: number;
+  checklist?: TChecklistReport;
+  already_created?: boolean;
+};
 
 /**
  * The bundle for a work item of one type: every active property of that type

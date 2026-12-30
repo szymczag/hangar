@@ -36,6 +36,8 @@ import {
 } from "@/helpers/pending-editor-asset";
 import type { TPendingEditorAsset } from "@/helpers/pending-editor-asset";
 import { getWorkItemCreateErrorMessage, getWorkItemCreatedMessage } from "@/helpers/work-item-copy";
+import { isRefusedCreate, newCreateAttempts, savedByEarlierAttempt } from "@/helpers/work-item-create-attempts";
+import type { TCreateAttempts } from "@/helpers/work-item-create-attempts";
 import { withInlinePropertyValues } from "@/helpers/work-item-property-values";
 import { reportChecklistWarnings } from "@/helpers/workshop-checklist";
 import type { TWorkItemCreatePayload, TWorkItemCreateResponse } from "@/helpers/work-item-property-values";
@@ -129,6 +131,10 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const isSaving = useRef(false);
   const closedWhileSaving = useRef(false);
   const createdToReport = useRef<TIssue | undefined>(undefined);
+  // The attempts to create the work item the dialog is showing, until the server has it.
+  const createAttempts = useRef<TCreateAttempts | undefined>(undefined);
+  // The work item that did not get the checklist or the copies the form showed last.
+  const choiceIgnoredFor = useRef<string | undefined>(undefined);
   const {
     allowedProjectIds,
     getPropertyValuesBundle,
@@ -169,6 +175,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     if (!isOpen) {
       setActiveProjectId(null);
       setPartlySaved(null);
+      createAttempts.current = undefined;
       return;
     }
 
@@ -291,7 +298,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   ): Promise<TIssue | undefined> => {
     if (!workspaceSlug || !payload.project_id) return;
 
-    let response: TIssue | undefined;
+    let response: TWorkItemCreateResponse | undefined;
+    let attempts: TCreateAttempts | undefined;
     try {
       // Fork (see FORK.md): a work item is created with its custom property
       // values inline, so the server writes both in one transaction and refuses
@@ -311,6 +319,15 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
             ...subItemsCopy.getPayload(payload.project_id),
           }
         : payload;
+      if (createsWorkItem) {
+        attempts = createAttempts.current ??= newCreateAttempts();
+        attempts.sent.push({
+          payload,
+          propertyValues: issuePropertyValues,
+          copiesFrom: createPayload.copy_sub_items_from,
+        });
+        createPayload.idempotency_key = attempts.key;
+      }
       // if draft issue, use draft issue store to create issue
       if (is_draft_issue) {
         response = (await draftIssues.createIssue(workspaceSlug.toString(), payload)) as TIssue;
@@ -326,14 +343,19 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
 
       if (!response) throw new Error();
 
-      await bindDialogAssets(response);
-      if (!is_draft_issue)
-        await savePartsApart({ ...payload, id: response.id, cycle_id: null, module_ids: null }, payload);
-      // The property values were saved with the work item.
-      if (createsWorkItem) setIssuePropertyValues({});
-      await finishCreate(response, is_draft_issue);
-      return response;
+      if (!response.already_created) {
+        await bindDialogAssets(response);
+        if (!is_draft_issue)
+          await savePartsApart({ ...payload, id: response.id, cycle_id: null, module_ids: null }, payload);
+        // The property values were saved with the work item.
+        if (createsWorkItem) setIssuePropertyValues({});
+        await finishCreate(response, is_draft_issue);
+        return response;
+      }
     } catch (error: any) {
+      // The work item is gone, as the message says. The next save creates a new one.
+      if (error?.already_created) createAttempts.current = undefined;
+      if (!response && isRefusedCreate(error)) attempts?.sent.pop();
       if (response && error instanceof PartNotSavedError) {
         createdToReport.current = response;
         setPartlySaved({
@@ -348,6 +370,24 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       showSaveError(describeSaveError(error, t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed")));
       throw error;
     }
+    if (attempts) return finishEarlierCreate(attempts, response, payload);
+  };
+
+  /**
+   * Fork (see FORK.md row 341): the answer to an earlier attempt was lost, but it created the work item.
+   * What the form says now is saved as after a partly failed create: only what the server may not have.
+   */
+  const finishEarlierCreate = (
+    attempts: TCreateAttempts,
+    { already_created: _, ...existing }: TWorkItemCreateResponse,
+    payload: Partial<TIssue>
+  ) => {
+    const { saved, propertyValues, changesType, ignoresChoice } = savedByEarlierAttempt(attempts, existing);
+    if (ignoresChoice) choiceIgnoredFor.current = existing.id;
+    const earlier: TPartlySaved = { before: saved, now: saved, created: existing, propertyValues };
+    createdToReport.current = existing;
+    setPartlySaved(earlier);
+    return handleUpdateIssue(changesType ? payload : omit(payload, ["checklist_template_id"]), earlier);
   };
 
   const finishCreate = async (response: TIssue, isDraftIssue = false) => {
@@ -370,6 +410,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
           : undefined,
     });
     setPartlySaved(null);
+    createAttempts.current = undefined;
     setUploadedAssets([]);
     if (!createMore) closeDialog();
     if (createMore && issueTitleRef) issueTitleRef?.current?.focus();
@@ -388,6 +429,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     leftOutReportedFor.current = created.id;
     subItemsCopy.finish(created, createMore);
     reportChecklistWarnings([created.checklist], t);
+    if (choiceIgnoredFor.current === created.id)
+      setToast({ type: "warning", title: t("warning"), message: t("work_item_copy.already_created") });
   };
 
   const showSaveError = (message: string) => {
@@ -489,12 +532,12 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     }
   };
 
-  const handleUpdateIssue = async (payload: Partial<TIssue>): Promise<TIssue | undefined> => {
-    const issueId = data?.id ?? partlySaved?.created?.id;
+  const handleUpdateIssue = async (payload: Partial<TIssue>, earlier = partlySaved): Promise<TIssue | undefined> => {
+    const issueId = data?.id ?? earlier?.created?.id;
     if (!workspaceSlug || !payload.project_id || !issueId) return;
 
-    const before = partlySaved?.before ?? { ...data };
-    let now = partlySaved?.now ?? before;
+    const before = earlier?.before ?? { ...data };
+    let now = earlier?.now ?? before;
     // A value saved by the failed attempt and since put back is no change to the form, but it is one here.
     const wanted: Partial<TIssue> = {
       ...pickBy(before, (value, key) => !isEqual(value, now[key as keyof TIssue])),
@@ -502,12 +545,12 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     };
     const fields = omit(wanted, ["cycle_id", "module_ids", "checklist_template_id"]);
     const changes = pickBy(fields, (value, key) => !isEqual(value, now[key as keyof TIssue]));
-    let created = partlySaved?.created;
+    let created = earlier?.created;
 
     try {
-      if (!partlySaved || !isEmpty(changes)) {
+      if (!earlier || !isEmpty(changes)) {
         // A retry names only what changed, so nothing the server filled in itself is taken back.
-        const body = partlySaved ? { ...changes, ...pick(wanted, ["checklist_template_id"]) } : wanted;
+        const body = earlier ? { ...changes, ...pick(wanted, ["checklist_template_id"]) } : wanted;
         if (isDraft) await draftIssues.updateIssue(workspaceSlug.toString(), issueId, body);
         // The store shows at once what an update names. The update does not save these two, so
         // naming them would show them as saved even when their own requests fail.
@@ -520,7 +563,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       const { project_id: projectIdOfItem, type_id: issueTypeId } = payload;
       await savePartsApart(now, wanted, async () => {
         // A new work item was saved together with its property values.
-        if (created && isEqual(issuePropertyValues, partlySaved?.propertyValues)) return;
+        if (created && isEqual(issuePropertyValues, earlier?.propertyValues)) return;
         await handleCreateUpdatePropertyValues({
           issueId,
           issueTypeId,
@@ -560,7 +603,9 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       handleClose();
     } catch (error: any) {
       console.error(error);
-      if (error instanceof PartNotSavedError) setPartlySaved({ ...partlySaved, before, now: error.saved, created });
+      if (error instanceof PartNotSavedError) setPartlySaved({ ...earlier, before, now: error.saved, created });
+      // Closing the dialog could not name them yet. Before the error, which has to lie in front.
+      if (created && closedWhileSaving.current) reportLeftOut(created);
       // Naming a trainer assigns them only in a new Workshop, not in an edit.
       showSaveError(describeSaveError(error, t("issue_could_not_be_updated"), "workshop_checklist.assignee_required"));
       // The form keeps what was entered only when it learns of the failure.
