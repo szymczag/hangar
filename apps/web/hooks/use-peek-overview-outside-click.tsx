@@ -5,17 +5,32 @@
  */
 
 import type React from "react";
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useRef } from "react";
 
+/** The layer an open menu or dialog puts over the page. A press on it is a press on the page. */
+const isPageLayer = (element: Element) =>
+  element.matches('[role="presentation"]:empty') && getComputedStyle(element).position === "fixed";
+
+/**
+ * Closes the peek on a press outside it. Spread the result on the element of `ref`.
+ *
+ * Fork (see FORK.md row 346): menus and pickers opened from the peek are drawn in portals at the end of
+ * the page, but React sends their events through the peek all the same. A press that came by here is
+ * therefore not outside, whatever menu it is in, and the menu needs no attribute for that.
+ */
 const usePeekOverviewOutsideClickDetector = (
   ref: React.RefObject<HTMLElement | null>,
   callback: () => void,
   issueId: string,
   excludePreventionElementIds?: string[]
 ) => {
+  const pressFromPeek = useRef<MouseEvent | undefined>(undefined);
+
   const handleClick = useCallback(
     (event: MouseEvent) => {
-      if (!(event.target instanceof HTMLElement)) return;
+      // Icons are SVG elements, which are no HTMLElement.
+      if (!(event.target instanceof Element)) return;
+      if (pressFromPeek.current === event && !isPageLayer(event.target)) return;
       if (ref.current && !ref.current.contains(event.target)) {
         // check for the closest element with attribute name data-prevent-outside-click
         const preventOutsideClickElement = event.target.closest("[data-prevent-outside-click]");
@@ -33,7 +48,7 @@ const usePeekOverviewOutsideClickDetector = (
           }
         }
         // check if the click target is the current issue element or its children
-        let targetElement: HTMLElement | null = event.target;
+        let targetElement: Element | null = event.target;
         while (targetElement) {
           if (targetElement.id === `issue-${issueId}`) {
             // if the click target is the current issue element, return
@@ -63,6 +78,12 @@ const usePeekOverviewOutsideClickDetector = (
       document.removeEventListener("mousedown", handleClick);
     };
   }, [handleClick]);
+
+  // In the capture phase, so that no menu can keep it from coming by, and before the listener above.
+  const onMouseDownCapture = (event: React.MouseEvent) => {
+    pressFromPeek.current = event.nativeEvent;
+  };
+  return { onMouseDownCapture };
 };
 
 export default usePeekOverviewOutsideClickDetector;

@@ -94,7 +94,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
   const isAnyLocalModalOpen =
     isDeleteIssueModalOpen || isArchiveIssueModalOpen || isDuplicateIssueModalOpen || isEditIssueModalOpen;
 
-  usePeekOverviewOutsideClickDetector(
+  const outsideClickProps = usePeekOverviewOutsideClickDetector(
     issuePeekOverviewRef,
     () => {
       const isAnyDropbarOpen = editorRef.current?.isAnyDropbarOpen();
@@ -158,6 +158,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
       {issueId && (
         <div
           ref={issuePeekOverviewRef}
+          {...outsideClickProps}
           className={peekOverviewIssueClassName}
           style={{
             boxShadow:
