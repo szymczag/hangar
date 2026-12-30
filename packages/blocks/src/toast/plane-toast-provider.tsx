@@ -28,7 +28,15 @@ export function PlaneToastProvider({ children }: PlaneToastProviderProps) {
   return (
     <ToastProvider
       toastManager={toastManager}
-      close={<IconButton variant="ghost" size="xs" aria-label={t("close")} icon={<PropelIcon icon={CloseOutline} />} />}
+      close={
+        <IconButton
+          data-prevent-outside-click
+          variant="ghost"
+          size="xs"
+          aria-label={t("close")}
+          icon={<PropelIcon icon={CloseOutline} />}
+        />
+      }
     >
       {children}
     </ToastProvider>
