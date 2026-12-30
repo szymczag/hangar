@@ -94,7 +94,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
   const isAnyLocalModalOpen =
     isDeleteIssueModalOpen || isArchiveIssueModalOpen || isDuplicateIssueModalOpen || isEditIssueModalOpen;
 
-  usePeekOverviewOutsideClickDetector(
+  const outsideClickProps = usePeekOverviewOutsideClickDetector(
     issuePeekOverviewRef,
     () => {
       const isAnyDropbarOpen = editorRef.current?.isAnyDropbarOpen();
@@ -112,6 +112,13 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
     const editorImageFullScreenModalElement = document.querySelector(".editor-image-full-screen-modal");
     const dropdownElement = document.activeElement?.tagName === "INPUT";
     const isAnyDropbarOpen = editorRef.current?.isAnyDropbarOpen();
+    // Fork (see FORK.md row 344): not behind a dialog, whoever opened it. Toasts have these roles too, with aria-modal="false".
+    if (
+      document.querySelector(
+        '[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]:not([aria-modal="false"])'
+      )
+    )
+      return;
     if (!isAnyModalOpen && !dropdownElement && !isAnyDropbarOpen && !editorImageFullScreenModalElement) {
       removeRoutePeekId();
       const issueElement = document.getElementById(`issue-${issueId}`);
@@ -151,6 +158,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
       {issueId && (
         <div
           ref={issuePeekOverviewRef}
+          {...outsideClickProps}
           className={peekOverviewIssueClassName}
           style={{
             boxShadow:

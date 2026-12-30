@@ -68,7 +68,7 @@ async function pick(page: Page, dialog: Locator, field: RegExp, option: string):
   await page.getByRole("option", { name: option }).first().click();
 }
 
-/** The module picker stays open for more. Escape goes to its own field: anywhere else it closes the dialog. */
+/** The module picker stays open for more. Escape goes to its own field: anywhere else it may do nothing. */
 async function pickModule(page: Page, dialog: Locator, field: RegExp): Promise<void> {
   await pick(page, dialog, field, fixtures().module.name);
   await page.getByPlaceholder("Search modules").press("Escape");

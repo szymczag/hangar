@@ -532,7 +532,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                 setGptAssistantModal={setGptAssistantModal}
                 handleGptAssistantClose={() => reset(getValues())}
                 onAssetUpload={onAssetUpload}
-                onClose={onClose}
               />
               {/* Fork: the selected work item type's custom properties. Upstream renders no slot for
                   them; the provider validates the required ones and saves the values. A draft holds
