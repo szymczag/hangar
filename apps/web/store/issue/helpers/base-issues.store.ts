@@ -1238,7 +1238,8 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
     // get issueUpdates from another method by passing down the three arguments
     // issueUpdates is nothing but an array of objects that contain the path of the issueId list that need updating and also the action that needs to be performed at the path
     const issueUpdates = this.getUpdateDetails(issue, issueBeforeUpdate, action);
-    const accumulatedUpdatesForCount = {};
+    const pathsBeforeUpdate = action === EIssueGroupedAction.ADD ? [] : this.getIssuePaths(issueBeforeUpdate);
+    const appliedUpdates: typeof issueUpdates = [];
     runInAction(() => {
       // The issueUpdates
       for (const issueUpdate of issueUpdates) {
@@ -1258,8 +1259,7 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
           update(this, ["groupedIssueIds", ...issueUpdate.path], (issueIds: string[] = []) => pull(issueIds, issueId));
         }
 
-        // accumulate the updates so that we don't end up updating the count twice for the same issue
-        this.accumulateIssueUpdates(accumulatedUpdatesForCount, issueUpdate.path, issueUpdate.action);
+        appliedUpdates.push(issueUpdate);
 
         //if update is reorder, reorder it at a particular path
         if (issueUpdate.action === EIssueGroupedAction.REORDER) {
@@ -1270,8 +1270,8 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
         }
       }
 
-      // update the respective counts from the accumulation object
-      this.updateIssueCount(accumulatedUpdatesForCount);
+      // update the respective counts
+      this.updateIssueCount(this.getCountUpdates(pathsBeforeUpdate, appliedUpdates));
     });
   }
 
@@ -1457,65 +1457,46 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
   }
 
   /**
-   * For Every issue update, accumulate it so that when an single issue is added to two groups, it doesn't increment the total count twice
-   * @param accumulator
-   * @param path
-   * @param action
-   * @returns
+   * Fork (see FORK.md row 352): the counts an update changes. The server counts an issue once in the total and once in
+   * every group and subgroup it is in, however many lists of the group or total show it. So a count changes only when
+   * the issue was in none of its lists and now is in one, or the other way round.
+   * @param pathsBeforeUpdate paths of the lists the issue was in
+   * @param issueUpdates the updates made to the lists
+   * @returns object with the key of every count that changes: subgroup key, group key or ALL_ISSUES
    */
-  accumulateIssueUpdates(
-    accumulator: { [key: string]: EIssueGroupedAction },
-    path: string[],
-    // oxlint-disable-next-line no-shadow
-    action: EIssueGroupedAction
-  ) {
-    const [groupId, subGroupId] = path;
+  private getCountUpdates(
+    pathsBeforeUpdate: string[][],
+    issueUpdates: { path: string[]; action: EIssueGroupedAction }[]
+  ): { [key: string]: EIssueGroupedAction } {
+    const paths = new Map(pathsBeforeUpdate.map((path) => [getGroupKey(...path), path]));
+    const getCountKeys = () => new Set([...paths].flatMap(([key, [groupId]]) => [key, groupId, ALL_ISSUES]));
 
-    if (action !== EIssueGroupedAction.ADD && action !== EIssueGroupedAction.DELETE) return;
-
-    // if both groupId && subGroupId exists update the subgroup key
-    if (subGroupId && groupId) {
-      const groupKey = getGroupKey(groupId, subGroupId);
-      this.updateUpdateAccumulator(accumulator, groupKey, action);
+    const keysBeforeUpdate = getCountKeys();
+    for (const issueUpdate of issueUpdates) {
+      const key = getGroupKey(...issueUpdate.path);
+      if (issueUpdate.action === EIssueGroupedAction.ADD) paths.set(key, issueUpdate.path);
+      if (issueUpdate.action === EIssueGroupedAction.DELETE) paths.delete(key);
     }
+    const keysAfterUpdate = getCountKeys();
 
-    // after above, if groupId exists update the group key
-    if (groupId) {
-      this.updateUpdateAccumulator(accumulator, groupId, action);
-    }
-
-    // if groupId is not ALL_ISSUES then update the  All_ISSUES key
-    // (if groupId is equal to ALL_ISSUES, it would have updated in the previous condition)
-    if (groupId !== ALL_ISSUES) {
-      this.updateUpdateAccumulator(accumulator, ALL_ISSUES, action);
-    }
+    const countUpdates: { [key: string]: EIssueGroupedAction } = {};
+    for (const key of keysAfterUpdate) if (!keysBeforeUpdate.has(key)) countUpdates[key] = EIssueGroupedAction.ADD;
+    for (const key of keysBeforeUpdate) if (!keysAfterUpdate.has(key)) countUpdates[key] = EIssueGroupedAction.DELETE;
+    return countUpdates;
   }
 
-  /**
-   * This method's job is just to check and update the accumulator key
-   * @param accumulator accumulator object
-   * @param key object key like, subgroupKey, Group Key or ALL_ISSUES
-   * @param action
-   * @returns
-   */
-  updateUpdateAccumulator(
-    accumulator: { [key: string]: EIssueGroupedAction },
-    key: string,
-    // oxlint-disable-next-line no-shadow
-    action: EIssueGroupedAction
-  ) {
-    // if the key for accumulator is undefined, they update it with the action
-    if (!accumulator[key]) {
-      accumulator[key] = action;
-      return;
-    }
+  /** The paths of all the lists the issue is in. */
+  private getIssuePaths(issue?: Partial<TIssue>): string[][] {
+    if (!issue) return [];
+    if (!this.issueGroupKey) return [[ALL_ISSUES]];
+    const [, shownIssue] = this.withArchivedModules(undefined, issue);
+    const valuesOf = (key: keyof TIssue, groupBy?: TIssueGroupByOptions) =>
+      this.getArrayStringArray(shownIssue, shownIssue?.[key] as string | string[] | null | undefined, groupBy);
 
-    // if the key for accumulator is not the current action,
-    // Meaning if the key already has an action ADD and the current one is REMOVE,
-    // The key is deleted as both the actions cancel each other out
-    if (accumulator[key] !== action) {
-      delete accumulator[key];
-    }
+    const groupIds = valuesOf(this.issueGroupKey, this.groupBy);
+    if (!this.issueSubGroupKey) return groupIds.map((groupId) => [groupId]);
+    const subGroupIds = valuesOf(this.issueSubGroupKey, this.subGroupBy);
+    return groupIds.flatMap((groupId) => subGroupIds.map((subGroupId) => [groupId, subGroupId]));
   }
 
   /**
@@ -1523,11 +1504,11 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
    * @param path issuePath, corresponding key is to be incremented
    * @param increment
    */
-  updateIssueCount(accumulatedUpdatesForCount: { [key: string]: EIssueGroupedAction }) {
-    const updateKeys = Object.keys(accumulatedUpdatesForCount);
+  updateIssueCount(countUpdates: { [key: string]: EIssueGroupedAction }) {
+    const updateKeys = Object.keys(countUpdates);
     for (const updateKey of updateKeys) {
       // oxlint-disable-next-line no-shadow
-      const update = accumulatedUpdatesForCount[updateKey];
+      const update = countUpdates[updateKey];
       if (!update) continue;
 
       const increment = update === EIssueGroupedAction.ADD ? 1 : -1;
