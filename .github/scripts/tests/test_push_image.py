@@ -57,6 +57,7 @@ else:
 path.write_text(json.dumps(registry))
 sys.exit(error)
 """
+WAITS = ["15", "30", "60", "120"]
 SLEEP = """#!/bin/sh
 echo "$1" >> "$(dirname "$0")/sleeps"
 """
@@ -89,7 +90,7 @@ class PushImageTests(unittest.TestCase):
     def assert_published(self, attempts):
         self.assertEqual(self.tags, {VERSION_TAG: DIGEST, SHA_TAG: DIGEST})
         self.assertEqual(self.pushes, [PUSH] * attempts)
-        self.assertEqual(self.sleeps, ["15", "30"][: attempts - 1])
+        self.assertEqual(self.sleeps, WAITS[: attempts - 1])
 
     def test_a_good_push_happens_once(self):
         for release in ("true", "false"):
@@ -101,13 +102,13 @@ class PushImageTests(unittest.TestCase):
         # Also for a release, whose first tag the failed attempt has published.
         for release in ("true", "false"):
             with self.subTest(release=release):
-                self.assertEqual(self.push(release, failed_pushes=2), 0)
-                self.assert_published(attempts=3)
+                self.assertEqual(self.push(release, failed_pushes=4), 0)
+                self.assert_published(attempts=5)
 
-    def test_the_third_failure_is_final(self):
-        self.assertEqual(self.push(failed_pushes=3), 1)
-        self.assertEqual(self.pushes, [PUSH] * 3)
-        self.assertEqual(self.sleeps, ["15", "30"])
+    def test_the_fifth_failure_is_final(self):
+        self.assertEqual(self.push(failed_pushes=5), 1)
+        self.assertEqual(self.pushes, [PUSH] * 5)
+        self.assertEqual(self.sleeps, WAITS)
 
     def test_both_tags_are_checked_after_the_push(self):
         for tag in TAGS:
@@ -117,7 +118,7 @@ class PushImageTests(unittest.TestCase):
     def test_a_push_that_cannot_be_checked_is_a_failure(self):
         for tag in TAGS:
             with self.subTest(tag=tag):
-                self.assertEqual(self.push("false", failed_inspects={tag: 3}), 1)
+                self.assertEqual(self.push("false", failed_inspects={tag: 5}), 1)
 
     def test_a_release_tag_never_moves(self):
         for tag in TAGS:
@@ -138,7 +139,7 @@ class PushImageTests(unittest.TestCase):
     def test_a_release_stops_when_it_cannot_tell_whether_a_tag_exists(self):
         for tag in TAGS:
             with self.subTest(tag=tag):
-                self.assertEqual(self.push(failed_inspects={tag: 3}), 1)
+                self.assertEqual(self.push(failed_inspects={tag: 5}), 1)
                 self.assertEqual((self.pushes, self.tags), ([], {}))
                 self.assertIn(f"Could not tell whether {tag} exists", self.errors)
 

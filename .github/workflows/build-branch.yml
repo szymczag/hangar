@@ -675,27 +675,11 @@ jobs:
           CERTIFICATE_IDENTITY: ${{ github.server_url }}/${{ github.workflow_ref }}
           CHART_PACKAGE: ${{ steps.package_chart.outputs.chart_package }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.setup.outputs.version }}
         run: |
           set -euo pipefail
           printf '%s' "$GITHUB_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          # The same package always gets the same digest, so it is safe to push again.
-          for attempt in 1 2 3; do
-            if push_output=$(helm push "$CHART_PACKAGE" oci://ghcr.io/szymczag/charts 2>&1); then
-              break
-            fi
-            printf '%s\n' "$push_output" >&2
-            if [[ "$attempt" -eq 3 ]]; then
-              echo "Chart push failed after $attempt attempts" >&2
-              exit 1
-            fi
-            sleep $((attempt * 15))
-          done
-          printf '%s\n' "$push_output"
-          chart_digest=$(printf '%s\n' "$push_output" | awk '$1 == "Digest:" && !digest { digest = $2 } END { print digest }')
-          if [[ ! "$chart_digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
-            echo "Helm did not return a valid OCI chart digest" >&2
-            exit 1
-          fi
+          chart_digest=$(.github/scripts/push-chart.sh "$CHART_PACKAGE" "ghcr.io/szymczag/charts/hangar:${VERSION#v}")
 
           chart_ref="ghcr.io/szymczag/charts/hangar@${chart_digest}"
           for attempt in 1 2 3; do

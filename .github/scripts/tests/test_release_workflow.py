@@ -69,16 +69,12 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
             self.assertLess(restore_position, publish_position)
 
     def test_cosign_signing_retries_transient_service_failures(self):
-        # Four signing steps, and the push of the chart.
-        self.assertEqual(self.workflow.count("for attempt in 1 2 3; do"), 5)
+        self.assertEqual(self.workflow.count("for attempt in 1 2 3; do"), 4)
         self.assertEqual(
             self.workflow.count('echo "Cosign signing failed after $attempt attempts"'),
             4,
         )
-        self.assertEqual(
-            self.workflow.count('echo "Chart push failed after $attempt attempts"'), 1
-        )
-        self.assertEqual(self.workflow.count("sleep $((attempt * 15))"), 5)
+        self.assertEqual(self.workflow.count("sleep $((attempt * 15))"), 4)
 
     def test_github_release_uses_the_git_tag_not_the_product_version(self):
         self.assertIn('gh release create "$GIT_TAG"', self.workflow)
@@ -167,10 +163,11 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
             'charts/hangar/tests/e2e-kind.sh "$CHART_PACKAGE"'
         )
         publication_position = self.workflow.index(
-            'helm push "$CHART_PACKAGE" oci://ghcr.io/szymczag/charts 2>&1'
+            'push-chart.sh "$CHART_PACKAGE" "ghcr.io/szymczag/charts/hangar:${VERSION#v}"'
         )
         self.assertLess(prepare_position, qualification_position)
         self.assertLess(qualification_position, publication_position)
+        self.assertNotIn("helm push", self.workflow)
 
     def test_release_chart_qualification_does_not_wait_for_aio(self):
         chart = self.workflow.split("  chart:", maxsplit=1)[1].split(

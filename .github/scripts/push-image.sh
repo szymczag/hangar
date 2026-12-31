@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-# Push an image that is already built, trying three times.
+# Push an image that is already built, trying five times.
 #
 #   IS_RELEASE=true|false push-image.sh <oci-layout-directory> <digest> <tag>...
 #
@@ -11,6 +11,10 @@
 # digest (its provenance records when it ran, and the Alpine packages may have
 # changed), and one of the tags may already point to the first. Every attempt
 # sends the same content, so whatever a failed attempt has published stays right.
+#
+# The waits are 15, 30, 60 and 120 seconds. GHCR has refused a manifest because of
+# layers it had stored up to seven seconds before, and nothing says how long that
+# can last. A push that works does not wait.
 #
 # The tags of a release never move. If one already points to another image, for
 # example because a job of a finished build was run again, nothing is pushed.
@@ -61,14 +65,14 @@ push() {
   done
 }
 
-for attempt in 1 2 3; do
+for attempt in 1 2 3 4 5; do
   if push; then
     echo "Published $digest as ${tags[*]}"
     exit 0
   fi
-  if [[ "$attempt" -lt 3 ]]; then
+  if [[ "$attempt" -lt 5 ]]; then
     echo "::warning::Push attempt $attempt failed, trying again" >&2
-    sleep $((attempt * 15))
+    sleep $((15 << (attempt - 1)))
   fi
 done
 echo "::error::Pushing ${tags[*]} failed after $attempt attempts" >&2
