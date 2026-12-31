@@ -25,6 +25,8 @@ on:
       - ".github/workflows/release-metadata-tests.yml"
       # test_workflow_action_pins.py covers every workflow.
       - ".github/workflows/**"
+      # test_visual_regression_split.py reads it.
+      - "scripts/vr.mjs"
       - "apps/api/bin/**"
       - "docs/releases/**"
       - "docs/kubernetes/README.md"
@@ -73,6 +75,8 @@ on:
       - ".github/workflows/release-metadata-tests.yml"
       # test_workflow_action_pins.py covers every workflow.
       - ".github/workflows/**"
+      # test_visual_regression_split.py reads it.
+      - "scripts/vr.mjs"
       - "apps/api/bin/**"
       - "docs/releases/**"
       - "docs/kubernetes/README.md"
