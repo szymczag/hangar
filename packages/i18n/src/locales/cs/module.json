@@ -5,7 +5,9 @@
     "select": "Přidat moduly",
     "details_drawer": {
       "progress": {
-        "empty": "Přidejte do modulu pracovní položky a sledujte průběh."
+        "empty": "Přidejte do modulu pracovní položky a sledujte průběh.",
+        "done": "{scope, plural, one {Dokončeno {completed, number} z # pracovní položky} few {Dokončeno {completed, number} z # pracovních položek} many {Dokončeno {completed, number} z # pracovní položky} other {Dokončeno {completed, number} z # pracovních položek}}",
+        "points_done": "{scope, plural, one {Dokončeno {completed, number} z # bodu} few {Dokončeno {completed, number} z # bodů} many {Dokončeno {completed, number} z # bodu} other {Dokončeno {completed, number} z # bodů}}"
       }
     }
   }

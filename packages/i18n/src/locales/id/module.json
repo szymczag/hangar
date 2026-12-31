@@ -5,7 +5,9 @@
     "select": "Tambah modul",
     "details_drawer": {
       "progress": {
-        "empty": "Tambahkan item kerja ke modul untuk melacak progres."
+        "empty": "Tambahkan item kerja ke modul untuk melacak progres.",
+        "done": "{scope, plural, one {{completed, number} dari # item kerja selesai} other {{completed, number} dari # item kerja selesai}}",
+        "points_done": "{scope, plural, one {{completed, number} dari # poin selesai} other {{completed, number} dari # poin selesai}}"
       }
     }
   }

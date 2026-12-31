@@ -5,7 +5,9 @@
     "select": "Thêm mô-đun",
     "details_drawer": {
       "progress": {
-        "empty": "Thêm mục công việc vào mô-đun để theo dõi tiến độ."
+        "empty": "Thêm mục công việc vào mô-đun để theo dõi tiến độ.",
+        "done": "{scope, plural, one {Đã hoàn thành {completed, number} trong số # mục công việc} other {Đã hoàn thành {completed, number} trong số # mục công việc}}",
+        "points_done": "{scope, plural, one {Đã hoàn thành {completed, number} trong số # điểm} other {Đã hoàn thành {completed, number} trong số # điểm}}"
       }
     }
   }

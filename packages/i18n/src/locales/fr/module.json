@@ -5,7 +5,9 @@
     "select": "Ajouter des modules",
     "details_drawer": {
       "progress": {
-        "empty": "Ajoutez des éléments de travail au module pour suivre la progression."
+        "empty": "Ajoutez des éléments de travail au module pour suivre la progression.",
+        "done": "{scope, plural, one {{completed, number} sur # élément de travail terminé} many {{completed, number} sur # éléments de travail terminés} other {{completed, number} sur # éléments de travail terminés}}",
+        "points_done": "{scope, plural, one {{completed, number} sur # point terminé} many {{completed, number} sur # points terminés} other {{completed, number} sur # points terminés}}"
       }
     }
   }

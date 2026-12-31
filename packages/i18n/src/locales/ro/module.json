@@ -5,7 +5,9 @@
     "select": "Adaugă module",
     "details_drawer": {
       "progress": {
-        "empty": "Adăugați activități în modul pentru a urmări progresul."
+        "empty": "Adăugați activități în modul pentru a urmări progresul.",
+        "done": "{scope, plural, one {{completed, number} din # activitate finalizată} few {{completed, number} din # activități finalizate} other {{completed, number} din # de activități finalizate}}",
+        "points_done": "{scope, plural, one {{completed, number} din # punct finalizat} few {{completed, number} din # puncte finalizate} other {{completed, number} din # de puncte finalizate}}"
       }
     }
   }
