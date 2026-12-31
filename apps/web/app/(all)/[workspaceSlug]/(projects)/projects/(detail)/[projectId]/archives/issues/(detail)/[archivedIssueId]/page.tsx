@@ -15,6 +15,7 @@ import { useTranslation } from "@plane/i18n";
 import { Button } from "@makeplane/propel/components/button";
 import { Loader } from "@plane/blocks/skeleton";
 // components
+import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { PageHead } from "@/components/core/page-title";
 import { IssueDetailRoot } from "@/components/issues/issue-detail";
 // constants
@@ -37,7 +38,7 @@ function ArchivedIssueDetailsPage({ params }: Route.ComponentProps) {
 
   const { getProjectById } = useProject();
 
-  const { isLoading } = useSWR(`ARCHIVED_ISSUE_DETAIL_${workspaceSlug}_${projectId}_${archivedIssueId}`, () =>
+  const { isLoading, error } = useSWR(`ARCHIVED_ISSUE_DETAIL_${workspaceSlug}_${projectId}_${archivedIssueId}`, () =>
     fetchIssue(workspaceSlug, projectId, archivedIssueId)
   );
 
@@ -46,7 +47,8 @@ function ArchivedIssueDetailsPage({ params }: Route.ComponentProps) {
   const project = issue ? getProjectById(issue?.project_id ?? "") : undefined;
   const pageTitle = project && issue ? `${project?.identifier}-${issue?.sequence_id} ${issue?.name}` : undefined;
 
-  if (!issue) return <></>;
+  // A guest may open some archived work items, so the API's answer decides, not the role.
+  if (!issue) return error?.status === 403 ? <NotAuthorizedView className="h-full" /> : <></>;
 
   const issueLoader = !issue || isLoading;
 
