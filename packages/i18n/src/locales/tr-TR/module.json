@@ -5,7 +5,9 @@
     "select": "Modül ekle",
     "details_drawer": {
       "progress": {
-        "empty": "İlerlemeyi takip etmek için modüle iş öğeleri ekleyin."
+        "empty": "İlerlemeyi takip etmek için modüle iş öğeleri ekleyin.",
+        "done": "{scope, plural, one {# iş öğesinden {completed, number} tanesi tamamlandı} other {# iş öğesinden {completed, number} tanesi tamamlandı}}",
+        "points_done": "{scope, plural, one {# puanın {completed, number} puanı tamamlandı} other {# puanın {completed, number} puanı tamamlandı}}"
       }
     }
   }

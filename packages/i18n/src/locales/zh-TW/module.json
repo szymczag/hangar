@@ -5,7 +5,9 @@
     "select": "新增模組",
     "details_drawer": {
       "progress": {
-        "empty": "將工作事項加入模組以追蹤進度。"
+        "empty": "將工作事項加入模組以追蹤進度。",
+        "done": "{scope, plural, one {已完成 {completed, number} 個工作事項，共 # 個} other {已完成 {completed, number} 個工作事項，共 # 個}}",
+        "points_done": "{scope, plural, one {已完成 {completed, number} 點，共 # 點} other {已完成 {completed, number} 點，共 # 點}}"
       }
     }
   }

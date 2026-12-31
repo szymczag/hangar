@@ -5,7 +5,9 @@
     "select": "モジュールを追加",
     "details_drawer": {
       "progress": {
-        "empty": "進捗を追跡するには、モジュールに作業項目を追加してください。"
+        "empty": "進捗を追跡するには、モジュールに作業項目を追加してください。",
+        "done": "{scope, plural, one {作業項目 # 件中 {completed, number} 件完了} other {作業項目 # 件中 {completed, number} 件完了}}",
+        "points_done": "{scope, plural, one {# ポイント中 {completed, number} ポイント完了} other {# ポイント中 {completed, number} ポイント完了}}"
       }
     }
   }
