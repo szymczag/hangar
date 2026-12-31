@@ -43,9 +43,9 @@ afterEach(() => {
   mocks.createDraft.mockReset();
 });
 
-const open = (created?: Partial<TIssue>) => {
+const open = (created?: Partial<TIssue>, changesMade: Partial<TIssue> = { name: "Typed" }) => {
   const onClose = vi.fn();
-  const props = { changesMade: { name: "Typed" }, created, onClose, onChange: () => {}, projectId: "project" };
+  const props = { changesMade, created, onClose, onChange: () => {}, projectId: "project" };
   render(<DraftIssueLayout {...(props as unknown as React.ComponentProps<typeof DraftIssueLayout>)} />);
   return onClose;
 };
@@ -64,4 +64,11 @@ it("offers a draft of what was typed, but none of a work item that already exist
   expect(onCloseCreated).toHaveBeenCalledTimes(1);
   act(() => form().handleDraftAndClose());
   expect(mocks.createDraft).not.toHaveBeenCalled();
+});
+
+it("saves the draft in the project chosen in the form", async () => {
+  mocks.createDraft.mockResolvedValue({ id: "draft", project_id: "chosen" });
+  open(undefined, { name: "Typed", project_id: "chosen" });
+  await act(() => (mocks.discard as { onConfirm: () => Promise<void> }).onConfirm());
+  expect(mocks.createDraft).toHaveBeenCalledWith("acme", { name: "Typed", project_id: "chosen" });
 });

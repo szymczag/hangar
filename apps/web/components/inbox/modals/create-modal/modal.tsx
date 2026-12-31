@@ -27,15 +27,10 @@ export function InboxIssueCreateModalRoot(props: TInboxIssueCreateModalRoot) {
   return (
     <Dialog
       open={modalState}
-      // The legacy modal passed no `handleClose`, so an outside press never dismissed it, but a
-      // window-level Escape listener closed it. Base UI's Escape is now that single Escape path.
+      // Fork (see FORK.md row 347): only the form's own buttons dismiss it, as in the work item dialog. Escape
+      // dropped what was typed without a question.
       disablePointerDismissal
-      onOpenChange={(open) => {
-        if (!open) {
-          handleModalClose();
-          setIsDuplicateModalOpen(false);
-        }
-      }}
+      onOpenChange={() => {}}
     >
       <DialogContent size="lg">
         <InboxIssueCreateRoot

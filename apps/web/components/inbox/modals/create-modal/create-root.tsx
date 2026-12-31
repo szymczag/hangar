@@ -31,7 +31,6 @@ import { renderFormattedPayloadDate, getTabIndex } from "@plane/utils";
 import { useProjectInbox } from "@/hooks/store/use-project-inbox";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useAppRouter } from "@/hooks/use-app-router";
-import useKeypress from "@/hooks/use-keypress";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // services
 import { FileService } from "@/services/file.service";
@@ -96,21 +95,6 @@ export const InboxIssueCreateRoot = observer(function InboxIssueCreateRoot(props
   );
 
   const { getIndex } = getTabIndex(ETabIndices.INTAKE_ISSUE_FORM, isMobile);
-
-  const handleEscKeyDown = (event: KeyboardEvent) => {
-    if (descriptionEditorRef.current?.isEditorReadyToDiscard()) {
-      handleModalClose();
-    } else {
-      setToast({
-        type: "error",
-        title: "Error!",
-        message: "Editor is still processing changes. Please wait before proceeding.",
-      });
-      event.preventDefault(); // Prevent default action if editor is not ready to discard
-    }
-  };
-
-  useKeypress("Escape", handleEscKeyDown);
 
   useEffect(() => {
     const formElement = formRef?.current;
@@ -257,7 +241,8 @@ export const InboxIssueCreateRoot = observer(function InboxIssueCreateRoot(props
               stretch="auto"
               type="button"
               onClick={() => {
-                if (descriptionEditorRef.current?.isEditorReadyToDiscard()) {
+                // Without an editor (the description is still loading) there is no unfinished work to lose.
+                if (descriptionEditorRef.current?.isEditorReadyToDiscard() ?? true) {
                   handleModalClose();
                 } else {
                   setToast({
