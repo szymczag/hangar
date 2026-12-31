@@ -3,8 +3,8 @@
 > `proxy` container tags were published; `live`, `api`, `aio`, the Helm chart and
 > the GitHub Release were not published, because the registry refused the `live`
 > image. The version is consumed and must not be installed, completed, or repaired
-> in place. Use `v0.9.22` instead, which has the same product code; its
-> [notes](hangar-v0.9.22.md) cover everything below.
+> in place. Use `v0.9.20`, the current stable release, instead. The release candidate
+> `v0.9.23-rc.1` has everything below; see its [notes](hangar-v0.9.23-rc.1.md).
 
 ## Security and privacy
 
