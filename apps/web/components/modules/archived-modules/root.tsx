@@ -32,11 +32,13 @@ export const ArchivedModuleLayoutRoot = observer(function ArchivedModuleLayoutRo
   // derived values
   const totalArchivedModules = projectArchivedModuleIds?.length ?? 0;
 
-  useSWR(
+  const { error } = useSWR(
     workspaceSlug && projectId ? `ARCHIVED_MODULES_${workspaceSlug.toString()}_${projectId.toString()}` : null,
     async () => {
       if (workspaceSlug && projectId) {
-        await fetchArchivedModules(workspaceSlug.toString(), projectId.toString());
+        const archivedModules = await fetchArchivedModules(workspaceSlug.toString(), projectId.toString());
+        // The store swallows the failure; without this the page could not tell it from loading.
+        if (!archivedModules) throw new Error("The archived modules could not be loaded");
       }
     },
     { revalidateIfStale: false, revalidateOnFocus: false }
@@ -56,6 +58,16 @@ export const ArchivedModuleLayoutRoot = observer(function ArchivedModuleLayoutRo
   );
 
   if (!workspaceSlug || !projectId) return <></>;
+
+  if (error && !projectArchivedModuleIds) {
+    return (
+      <EmptyStateDetailed
+        assetKey="server-error"
+        title={t("common_empty_state.server_error.title")}
+        description={t("common_empty_state.server_error.description")}
+      />
+    );
+  }
 
   if (loader || !projectArchivedModuleIds) {
     return <CycleModuleListLayoutLoader />;

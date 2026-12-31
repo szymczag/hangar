@@ -86,6 +86,8 @@ export class ModulesStore implements IModuleStore {
   plotType: Record<string, TModulePlotType> = {};
   //loaders
   fetchedMap: Record<string, boolean> = {};
+  // projects whose archive was fetched; `fetchedMap` covers only the active list
+  archivedFetchedMap: Record<string, boolean> = {};
   // root store
   rootStore;
   // services
@@ -100,6 +102,7 @@ export class ModulesStore implements IModuleStore {
       moduleMap: observable,
       plotType: observable.ref,
       fetchedMap: observable,
+      archivedFetchedMap: observable,
       // computed
       projectModuleIds: computed,
       projectArchivedModuleIds: computed,
@@ -148,7 +151,7 @@ export class ModulesStore implements IModuleStore {
    */
   get projectArchivedModuleIds() {
     const projectId = this.rootStore.router.projectId;
-    if (!projectId || !this.fetchedMap[projectId]) return null;
+    if (!projectId || !this.archivedFetchedMap[projectId]) return null;
     let archivedModules = Object.values(this.moduleMap).filter((m) => m.project_id === projectId && !!m?.archived_at);
     archivedModules = sortBy(archivedModules, [(m) => m.sort_order]);
     const projectModuleIds = archivedModules.map((m) => m.id);
@@ -194,7 +197,7 @@ export class ModulesStore implements IModuleStore {
     const displayFilters = this.rootStore.moduleFilter.getDisplayFiltersByProjectId(projectId);
     const filters = this.rootStore.moduleFilter.getArchivedFiltersByProjectId(projectId);
     const searchQuery = this.rootStore.moduleFilter.archivedModulesSearchQuery;
-    if (!this.fetchedMap[projectId]) return null;
+    if (!this.archivedFetchedMap[projectId]) return null;
     let modules = Object.values(this.moduleMap ?? {}).filter(
       (m) =>
         m.project_id === projectId &&
@@ -349,6 +352,7 @@ export class ModulesStore implements IModuleStore {
           response.forEach((module) => {
             set(this.moduleMap, [module.id], { ...this.moduleMap[module.id], ...module });
           });
+          set(this.archivedFetchedMap, projectId, true);
           this.loader = false;
         });
         return response;
