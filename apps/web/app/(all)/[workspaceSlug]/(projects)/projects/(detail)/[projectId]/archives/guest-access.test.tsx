@@ -7,11 +7,12 @@
 
 import type { ComponentType } from "react";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { observable, runInAction } from "mobx";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EUserPermissions } from "@plane/constants";
 import { IssueService } from "@/services/issue/issue.service";
+import type { RootStore } from "@/store/root.store";
+import { BaseUserPermissionStore } from "@/store/user/base-permissions.store";
 import ArchivedCyclesPage from "./cycles/page";
 import ArchivedWorkItemPage from "./issues/(detail)/[archivedIssueId]/page";
 import ArchivedWorkItemsPage from "./issues/(list)/page";
@@ -22,21 +23,27 @@ import ArchivedModulesPage from "./modules/page";
  * work items they may see. The pages follow it, and ask for nothing before the role is known.
  */
 
-const user = observable({ role: undefined as EUserPermissions | undefined });
+let permissions: BaseUserPermissionStore;
 const mocks = vi.hoisted(() => ({
   lists: [] as string[],
   fetchIssue: vi.fn(),
   getIssueById: vi.fn(),
+  allRoles: vi.fn(),
+  projectRole: vi.fn(),
+  joinProject: vi.fn(),
 }));
 
 vi.mock("@plane/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
-vi.mock("@/hooks/store/user", () => ({
-  useUserPermissions: () => ({
-    getProjectRoleByWorkspaceSlugAndProjectId: () => user.role,
-    allowPermissions: (roles: EUserPermissions[]) => user.role !== undefined && roles.includes(user.role),
-  }),
+vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => permissions }));
+// The services reject with the HTTP response.
+vi.mock("@/services/workspace.service", () => ({
+  WorkspaceService: class {
+    getWorkspaceUserProjectsRole = mocks.allRoles;
+  },
 }));
+vi.mock("@/services/project/project-member.service", () => ({ default: { projectMemberMe: mocks.projectRole } }));
+vi.mock("@/services/user.service", () => ({ default: { joinProject: mocks.joinProject } }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectById: () => undefined }) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({
   useIssueDetail: () => ({ fetchIssue: mocks.fetchIssue, issue: { getIssueById: mocks.getIssueById } }),
@@ -63,16 +70,27 @@ vi.mock("@/components/issues/issue-detail", () => ({ IssueDetailRoot: () => <p>t
 const show = (page: unknown) => {
   const Page = page as ComponentType<{ params: Record<string, string> }>;
   return render(
-    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+    <SWRConfig value={{ provider: () => new Map(), errorRetryInterval: 5, errorRetryCount: 1 }}>
       <Page params={{ workspaceSlug: "acme", projectId: "project", archivedIssueId: "one" }} />
     </SWRConfig>
   );
 };
 
+/** What the workspace layout asks for: the user's roles in all the projects. */
+const loadRoles = (roles: Record<string, EUserPermissions>) => {
+  mocks.allRoles.mockResolvedValue(roles);
+  return act(async () => void (await permissions.fetchUserProjectPermissions("acme")));
+};
+const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 60))));
+
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.lists = [];
-  runInAction(() => (user.role = undefined));
+  mocks.projectRole.mockReturnValue(new Promise(() => {}));
+  permissions = new BaseUserPermissionStore({
+    router: {},
+    projectRoot: { project: { fetchProjectDetails: () => {} } },
+  } as unknown as RootStore);
 });
 
 afterEach(cleanup);
@@ -81,26 +99,71 @@ describe.each([
   ["work items", ArchivedWorkItemsPage],
   ["cycles", ArchivedCyclesPage],
 ])("archived %s", (name, page) => {
-  it("tell a guest that they have no access, and ask for no list", () => {
+  const isRefused = () => screen.queryByText("no access") !== null;
+
+  it("tell a guest that they have no access, and ask for no list", async () => {
     show(page);
     // The role is still loading: neither a refusal nor a request
-    expect(screen.queryByText("no access")).toBeNull();
-    expect(mocks.lists).toEqual([]);
-    act(() => runInAction(() => (user.role = EUserPermissions.GUEST)));
-    expect(screen.queryByText("no access")).not.toBeNull();
+    expect(isRefused()).toBe(false);
+    await loadRoles({ project: EUserPermissions.GUEST });
+    expect(isRefused()).toBe(true);
     expect(mocks.lists).toEqual([]);
   });
 
-  it.each([EUserPermissions.MEMBER, EUserPermissions.ADMIN])("open for role %s once it is known", (role) => {
+  it.each([EUserPermissions.MEMBER, EUserPermissions.ADMIN])("open for role %s once it is known", async (role) => {
     show(page);
-    act(() => runInAction(() => (user.role = role)));
-    expect(screen.queryByText("no access")).toBeNull();
+    await loadRoles({ project: role });
+    expect(isRefused()).toBe(false);
     expect(mocks.lists).toEqual([name]);
+  });
+
+  it("tell somebody outside the project that they have no access", async () => {
+    mocks.projectRole.mockRejectedValue({ status: 404 });
+    show(page);
+    await loadRoles({ other: EUserPermissions.ADMIN });
+    await settle();
+    expect(isRefused()).toBe(true);
+    expect(mocks.lists).toEqual([]);
+    // They join it
+    mocks.joinProject.mockResolvedValue({});
+    await act(async () => void (await permissions.joinProject("acme", "project")));
+    expect(isRefused()).toBe(false);
+    expect(mocks.lists).toEqual([name]);
+  });
+
+  it("do not refuse a new project that the loaded roles do not have yet", async () => {
+    let answer: ((membership: { role: EUserPermissions }) => void) | undefined;
+    mocks.projectRole.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await loadRoles({ other: EUserPermissions.ADMIN });
+    show(page);
+    await settle();
+    expect(isRefused()).toBe(false);
+    expect(mocks.lists).toEqual([]);
+    await act(async () => answer?.({ role: EUserPermissions.MEMBER }));
+    expect(mocks.lists).toEqual([name]);
+  });
+
+  it("open when the request for all the roles fails for good", async () => {
+    mocks.allRoles.mockRejectedValue({ status: 500 });
+    await act(async () => void (await permissions.fetchUserProjectPermissions("acme").catch(() => {})));
+    mocks.projectRole.mockResolvedValue({ role: EUserPermissions.MEMBER });
+    show(page);
+    await settle();
+    expect(mocks.lists).toEqual([name]);
+  });
+
+  it("do not take a failed answer about the role for a refusal", async () => {
+    mocks.projectRole.mockRejectedValue({ status: 500 });
+    show(page);
+    await settle();
+    expect(mocks.projectRole).toHaveBeenCalled();
+    expect(isRefused()).toBe(false);
+    expect(mocks.lists).toEqual([]);
   });
 });
 
-it("archived modules open for a guest", () => {
-  runInAction(() => (user.role = EUserPermissions.GUEST));
+it("archived modules open for a guest", async () => {
+  await loadRoles({ project: EUserPermissions.GUEST });
   show(ArchivedModulesPage);
   expect(mocks.lists).toEqual(["modules"]);
 });
@@ -124,7 +187,7 @@ describe("an archived work item", () => {
   });
 
   it("opens for a guest who may see it", async () => {
-    runInAction(() => (user.role = EUserPermissions.GUEST));
+    await loadRoles({ project: EUserPermissions.GUEST });
     mocks.fetchIssue.mockResolvedValue({ id: "one" });
     mocks.getIssueById.mockReturnValue({ id: "one", name: "Mine", project_id: "project" });
     show(ArchivedWorkItemPage);

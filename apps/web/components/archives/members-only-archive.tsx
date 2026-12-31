@@ -6,13 +6,16 @@
 
 import type { ReactNode } from "react";
 import { observer } from "mobx-react";
+import useSWR from "swr";
 // plane imports
-import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
+import { EUserPermissions, EUserPermissionsLevel, PROJECT_ME_INFORMATION } from "@plane/constants";
 // components
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { CycleModuleListLayoutLoader } from "@/components/ui/loader/cycle-module-list-loader";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
+// store
+import { isMemberInfoRefusal } from "@/store/user/base-permissions.store";
 
 type Props = {
   workspaceSlug: string;
@@ -27,10 +30,19 @@ type Props = {
 export const MembersOnlyArchive = observer(function MembersOnlyArchive(props: Props) {
   const { workspaceSlug, projectId, children } = props;
   // store hooks
-  const { allowPermissions, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { allowPermissions, fetchUserProjectInfo, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  // derived values
+  const isRoleKnown = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) !== undefined;
 
-  if (getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) === undefined)
-    return <CycleModuleListLayoutLoader />;
+  // No role can mean that the roles are still loading, that the project is too new to be among them, or that the user
+  // is not in the project. Only the project itself can tell, as in the project layout.
+  const { error } = useSWR(
+    isRoleKnown ? null : PROJECT_ME_INFORMATION(workspaceSlug, projectId),
+    () => fetchUserProjectInfo(workspaceSlug, projectId),
+    { shouldRetryOnError: (requestError) => !isMemberInfoRefusal(requestError) }
+  );
+
+  if (!isRoleKnown && !isMemberInfoRefusal(error)) return <CycleModuleListLayoutLoader />;
 
   const canSeeArchive = allowPermissions(
     [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
