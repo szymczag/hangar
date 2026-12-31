@@ -20,15 +20,17 @@ import { isMemberInfoRefusal } from "@/store/user/base-permissions.store";
 type Props = {
   workspaceSlug: string;
   projectId: string;
+  /** Guests of the project may see this archive too. */
+  allowGuests?: boolean;
   children: ReactNode;
 };
 
 /**
- * An archive whose list the API gives to the project's members and admins only. The archives are outside the project
+ * An archive whose list the API gives to the project's members and admins only, or to its guests too. The archives are outside the project
  * layout, so the role may still be loading; the list, which asks for its data once drawn, waits for it.
  */
 export const MembersOnlyArchive = observer(function MembersOnlyArchive(props: Props) {
-  const { workspaceSlug, projectId, children } = props;
+  const { workspaceSlug, projectId, allowGuests = false, children } = props;
   // store hooks
   const { allowPermissions, fetchUserProjectInfo, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   // derived values
@@ -45,7 +47,7 @@ export const MembersOnlyArchive = observer(function MembersOnlyArchive(props: Pr
   if (!isRoleKnown && !isMemberInfoRefusal(error)) return <CycleModuleListLayoutLoader />;
 
   const canSeeArchive = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
+    [EUserPermissions.ADMIN, EUserPermissions.MEMBER, ...(allowGuests ? [EUserPermissions.GUEST] : [])],
     EUserPermissionsLevel.PROJECT,
     workspaceSlug,
     projectId

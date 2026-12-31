@@ -95,12 +95,12 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+const isRefused = () => screen.queryByText("no access") !== null;
+
 describe.each([
   ["work items", ArchivedWorkItemsPage],
   ["cycles", ArchivedCyclesPage],
-])("archived %s", (name, page) => {
-  const isRefused = () => screen.queryByText("no access") !== null;
-
+])("archived %s", (_name, page) => {
   it("tell a guest that they have no access, and ask for no list", async () => {
     show(page);
     // The role is still loading: neither a refusal nor a request
@@ -109,7 +109,13 @@ describe.each([
     expect(isRefused()).toBe(true);
     expect(mocks.lists).toEqual([]);
   });
+});
 
+describe.each([
+  ["work items", ArchivedWorkItemsPage],
+  ["cycles", ArchivedCyclesPage],
+  ["modules", ArchivedModulesPage],
+])("archived %s", (name, page) => {
   it.each([EUserPermissions.MEMBER, EUserPermissions.ADMIN])("open for role %s once it is known", async (role) => {
     show(page);
     await loadRoles({ project: role });
@@ -165,6 +171,7 @@ describe.each([
 it("archived modules open for a guest", async () => {
   await loadRoles({ project: EUserPermissions.GUEST });
   show(ArchivedModulesPage);
+  expect(isRefused()).toBe(false);
   expect(mocks.lists).toEqual(["modules"]);
 });
 
