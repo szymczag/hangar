@@ -306,14 +306,15 @@ jobs:
           chmod 0755 "$RUNNER_TEMP/cosign/cosign"
           echo "$RUNNER_TEMP/cosign" >> "$GITHUB_PATH"
 
-      - name: Build and publish image
+      - name: Build image
         id: build
         uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294 # v7.0.0
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           platforms: linux/amd64
-          push: true
+          # Not pushed yet: the next step does that, and only that can be repeated.
+          outputs: type=oci,dest=${{ runner.temp }}/image,tar=false
           tags: |
             ${{ env.IMAGE_PREFIX }}${{ matrix.image }}:${{ needs.setup.outputs.primary_tag }}
             ${{ env.IMAGE_PREFIX }}${{ matrix.image }}:${{ needs.setup.outputs.sha_tag }}
@@ -336,6 +337,15 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
           provenance: mode=max
           sbom: true
+
+      - name: Publish image
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE: ${{ env.IMAGE_PREFIX }}${{ matrix.image }}
+          IS_RELEASE: ${{ needs.setup.outputs.is_release }}
+          PRIMARY_TAG: ${{ needs.setup.outputs.primary_tag }}
+          SHA_TAG: ${{ needs.setup.outputs.sha_tag }}
+        run: .github/scripts/push-image.sh "$RUNNER_TEMP/image" "$DIGEST" "$IMAGE:$PRIMARY_TAG" "$IMAGE:$SHA_TAG"
 
       # The frontends reach the API, Live, Spaces and God Mode on the page's own
       # origin unless a runtime config.js names one (the Helm chart mounts it).
@@ -451,14 +461,15 @@ jobs:
           chmod 0755 "$RUNNER_TEMP/cosign/cosign"
           echo "$RUNNER_TEMP/cosign" >> "$GITHUB_PATH"
 
-      - name: Build and publish image
+      - name: Build image
         id: build
         uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294 # v7.0.0
         with:
           context: ./deployments/aio/community
           file: ./deployments/aio/community/Dockerfile
           platforms: linux/amd64
-          push: true
+          # Not pushed yet: the next step does that, and only that can be repeated.
+          outputs: type=oci,dest=${{ runner.temp }}/image,tar=false
           tags: |
             ${{ env.IMAGE_PREFIX }}aio:${{ needs.setup.outputs.primary_tag }}
             ${{ env.IMAGE_PREFIX }}aio:${{ needs.setup.outputs.sha_tag }}
@@ -479,6 +490,15 @@ jobs:
           cache-to: type=gha,mode=max,scope=aio
           provenance: mode=max
           sbom: true
+
+      - name: Publish image
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE: ${{ env.IMAGE_PREFIX }}aio
+          IS_RELEASE: ${{ needs.setup.outputs.is_release }}
+          PRIMARY_TAG: ${{ needs.setup.outputs.primary_tag }}
+          SHA_TAG: ${{ needs.setup.outputs.sha_tag }}
+        run: .github/scripts/push-image.sh "$RUNNER_TEMP/image" "$DIGEST" "$IMAGE:$PRIMARY_TAG" "$IMAGE:$SHA_TAG"
 
       - name: Attest image provenance
         uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
@@ -655,16 +675,11 @@ jobs:
           CERTIFICATE_IDENTITY: ${{ github.server_url }}/${{ github.workflow_ref }}
           CHART_PACKAGE: ${{ steps.package_chart.outputs.chart_package }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.setup.outputs.version }}
         run: |
           set -euo pipefail
           printf '%s' "$GITHUB_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          push_output=$(helm push "$CHART_PACKAGE" oci://ghcr.io/szymczag/charts 2>&1)
-          printf '%s\n' "$push_output"
-          chart_digest=$(printf '%s\n' "$push_output" | awk '$1 == "Digest:" && !digest { digest = $2 } END { print digest }')
-          if [[ ! "$chart_digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
-            echo "Helm did not return a valid OCI chart digest" >&2
-            exit 1
-          fi
+          chart_digest=$(.github/scripts/push-chart.sh "$CHART_PACKAGE" "ghcr.io/szymczag/charts/hangar:${VERSION#v}")
 
           chart_ref="ghcr.io/szymczag/charts/hangar@${chart_digest}"
           for attempt in 1 2 3; do

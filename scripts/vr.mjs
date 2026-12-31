@@ -189,6 +189,20 @@ const soakRuns = soakArgument ? Number(soakArgument.split("=")[1] ?? 5) : 0;
 if (soakArgument && (!Number.isInteger(soakRuns) || soakRuns < 1)) {
   throw new Error(`--soak needs a positive integer, got "${soakArgument}".`);
 }
+
+/**
+ * Which part of the suite to run, as `--shard=1/2`; everything without it.
+ *
+ * CI runs the parts on separate runners. Playwright divides the stories between
+ * them. The security suite is not divided: its tests write and run in order, so
+ * the first part runs all of it.
+ */
+const shardArgument = process.argv.find((argument) => argument.startsWith("--shard"));
+const shard = shardArgument ? /^--shard=([1-9]\d*)\/([1-9]\d*)$/.exec(shardArgument) : null;
+if (shardArgument && (!shard || Number(shard[1]) > Number(shard[2]))) {
+  throw new Error(`--shard needs a part and a total such as 1/2, got "${shardArgument}".`);
+}
+const runsSecuritySuite = !shard || shard[1] === "1";
 const [composeBin, composeArgs] = composeCommand();
 const compose = (...rest) => run(composeBin, [...composeArgs, "-f", COMPOSE_FILE, ...rest]);
 
@@ -346,6 +360,7 @@ try {
       "playwright",
       "test",
       ...(updating ? ["--update-snapshots"] : []),
+      ...(shard ? [shard[0]] : []),
     ];
 
     // A single run streams: nine minutes of silence is not a good command.
@@ -418,20 +433,22 @@ try {
     // and only once, never in a soak: it writes (work items, comments,
     // stickies, pages, a published board), which would change what the visual
     // suite photographs.
-    run(composeBin, [
-      ...composeArgs,
-      "-f",
-      COMPOSE_FILE,
-      "run",
-      "--rm",
-      "--no-deps",
-      "vr-playwright",
-      "npx",
-      "playwright",
-      "test",
-      "-c",
-      "security/playwright.config.ts",
-    ]);
+    if (runsSecuritySuite) {
+      run(composeBin, [
+        ...composeArgs,
+        "-f",
+        COMPOSE_FILE,
+        "run",
+        "--rm",
+        "--no-deps",
+        "vr-playwright",
+        "npx",
+        "playwright",
+        "test",
+        "-c",
+        "security/playwright.config.ts",
+      ]);
+    }
   }
 } finally {
   // Cleanup must not decide the outcome. podman is prone to a non-zero exit
