@@ -46,7 +46,7 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
 
         preflight_position = self.workflow.index("name: Prepare release signing tool")
         approval_position = self.workflow.index("name: Approve release publication")
-        first_build_position = self.workflow.index("name: Build and publish image")
+        first_build_position = self.workflow.index("name: Build image")
         self.assertLess(preflight_position, approval_position)
         self.assertLess(preflight_position, first_build_position)
 
@@ -62,8 +62,8 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         for publication_job in (components, aio, chart):
             restore_position = publication_job.index("name: Restore verified Cosign")
             publish_position = publication_job.index(
-                "name: Build and publish image"
-                if "name: Build and publish image" in publication_job
+                "name: Build image"
+                if "name: Build image" in publication_job
                 else "name: Publish and verify chart"
             )
             self.assertLess(restore_position, publish_position)
@@ -163,10 +163,11 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
             'charts/hangar/tests/e2e-kind.sh "$CHART_PACKAGE"'
         )
         publication_position = self.workflow.index(
-            'helm push "$CHART_PACKAGE" oci://ghcr.io/szymczag/charts 2>&1'
+            'push-chart.sh "$CHART_PACKAGE" "ghcr.io/szymczag/charts/hangar:${VERSION#v}"'
         )
         self.assertLess(prepare_position, qualification_position)
         self.assertLess(qualification_position, publication_position)
+        self.assertNotIn("helm push", self.workflow)
 
     def test_release_chart_qualification_does_not_wait_for_aio(self):
         chart = self.workflow.split("  chart:", maxsplit=1)[1].split(
@@ -316,6 +317,26 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         bodies = dict(zip(parts[::2], parts[1::2]))
         oidc_jobs = [name for name, body in bodies.items() if "id-token: write" in body]
         self.assertEqual(oidc_jobs, ["components", "aio", "chart", "release"])
+
+    def test_images_are_built_once_and_pushed_by_the_retrying_step(self):
+        self.assertNotRegex(self.workflow, r"(?m)^ +push: true$")
+        builds = self.workflow.split("      - name: Build image\n")[1:]
+        self.assertEqual(len(builds), 2)
+        for build in builds:
+            steps = build.split("\n      - name: ")
+            self.assertIn(
+                "outputs: type=oci,dest=${{ runner.temp }}/image,tar=false\n", steps[0]
+            )
+            self.assertTrue(steps[1].startswith("Publish image\n"))
+            self.assertIn("          provenance: mode=max\n", steps[0])
+            self.assertIn("          sbom: true", steps[0].splitlines())
+            self.assertIn("DIGEST: ${{ steps.build.outputs.digest }}\n", steps[1])
+            self.assertIn("IS_RELEASE: ${{ needs.setup.outputs.is_release }}\n", steps[1])
+            self.assertIn(
+                'push-image.sh "$RUNNER_TEMP/image" "$DIGEST" '
+                '"$IMAGE:$PRIMARY_TAG" "$IMAGE:$SHA_TAG"',
+                steps[1],
+            )
 
     def test_every_release_build_refreshes_alpine_packages(self):
         # The apk upgrade layer is cached across runs; a per-run value busts it
