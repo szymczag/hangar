@@ -1,3 +1,11 @@
+> [!WARNING]
+> Publication of `v0.9.21` did not complete. Only the `web`, `admin`, `space` and
+> `proxy` container tags were published; `live`, `api`, `aio`, the Helm chart and
+> the GitHub Release were not published, because the registry refused the `live`
+> image. The version is consumed and must not be installed, completed, or repaired
+> in place. Use `v0.9.23` instead; its [notes](hangar-v0.9.23.md) cover everything
+> below.
+
 ## Security and privacy
 
 `0.9.21` repairs the menus and dates of a work item that is opened beside a list: pressing them

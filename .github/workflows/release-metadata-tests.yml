@@ -11,6 +11,8 @@ on:
       - ".github/scripts/upstream_base_check.py"
       - ".github/scripts/release_notes.py"
       - ".github/scripts/release_evidence.py"
+      - ".github/scripts/push-chart.sh"
+      - ".github/scripts/push-image.sh"
       - ".github/scripts/compose-upgrade.sh"
       - ".github/scripts/compose_seed.py"
       - ".github/scripts/security_scan.py"
@@ -23,6 +25,8 @@ on:
       - ".github/workflows/release-metadata-tests.yml"
       # test_workflow_action_pins.py covers every workflow.
       - ".github/workflows/**"
+      # test_visual_regression_split.py reads it.
+      - "scripts/vr.mjs"
       - "apps/api/bin/**"
       - "docs/releases/**"
       - "docs/kubernetes/README.md"
@@ -57,6 +61,8 @@ on:
       - ".github/scripts/upstream_base_check.py"
       - ".github/scripts/release_notes.py"
       - ".github/scripts/release_evidence.py"
+      - ".github/scripts/push-chart.sh"
+      - ".github/scripts/push-image.sh"
       - ".github/scripts/compose-upgrade.sh"
       - ".github/scripts/compose_seed.py"
       - ".github/scripts/security_scan.py"
@@ -69,6 +75,8 @@ on:
       - ".github/workflows/release-metadata-tests.yml"
       # test_workflow_action_pins.py covers every workflow.
       - ".github/workflows/**"
+      # test_visual_regression_split.py reads it.
+      - "scripts/vr.mjs"
       - "apps/api/bin/**"
       - "docs/releases/**"
       - "docs/kubernetes/README.md"
