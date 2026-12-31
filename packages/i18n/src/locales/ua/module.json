@@ -5,7 +5,9 @@
     "select": "Додати модулі",
     "details_drawer": {
       "progress": {
-        "empty": "Додайте робочі одиниці до модуля, щоб відстежувати прогрес."
+        "empty": "Додайте робочі одиниці до модуля, щоб відстежувати прогрес.",
+        "done": "{scope, plural, one {Завершено {completed, number} з # робочої одиниці} few {Завершено {completed, number} з # робочих одиниць} many {Завершено {completed, number} з # робочих одиниць} other {Завершено {completed, number} з # робочої одиниці}}",
+        "points_done": "{scope, plural, one {Завершено {completed, number} з # бала} few {Завершено {completed, number} з # балів} many {Завершено {completed, number} з # балів} other {Завершено {completed, number} з # бала}}"
       }
     }
   }

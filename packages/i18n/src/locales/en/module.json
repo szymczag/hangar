@@ -5,7 +5,9 @@
     "select": "Add modules",
     "details_drawer": {
       "progress": {
-        "empty": "Add work items to the module to track progress."
+        "empty": "Add work items to the module to track progress.",
+        "done": "{scope, plural, one {{completed, number} of # work item done} other {{completed, number} of # work items done}}",
+        "points_done": "{scope, plural, one {{completed, number} of # point done} other {{completed, number} of # points done}}"
       }
     }
   }

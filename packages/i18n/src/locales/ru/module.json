@@ -5,7 +5,9 @@
     "select": "Добавить модули",
     "details_drawer": {
       "progress": {
-        "empty": "Добавьте рабочие элементы в модуль, чтобы отслеживать прогресс."
+        "empty": "Добавьте рабочие элементы в модуль, чтобы отслеживать прогресс.",
+        "done": "{scope, plural, one {Завершено {completed, number} из # рабочего элемента} few {Завершено {completed, number} из # рабочих элементов} many {Завершено {completed, number} из # рабочих элементов} other {Завершено {completed, number} из # рабочего элемента}}",
+        "points_done": "{scope, plural, one {Завершено {completed, number} из # очка} few {Завершено {completed, number} из # очков} many {Завершено {completed, number} из # очков} other {Завершено {completed, number} из # очка}}"
       }
     }
   }
