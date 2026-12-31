@@ -175,7 +175,7 @@ catalog:
   "vite-tsconfig-paths": "^5.1.4"
   "vitest": "^4.1.12"
   "winston": "^3.17.0"
-  "ws": "8.23.0"
+  "ws": "8.23.4"
   "y-indexeddb": "^9.0.12"
   "y-protocols": "^1.0.6"
   "yjs": "^13.6.20"
@@ -278,8 +278,8 @@ overrides:
   body-parser: 1.20.9
   tmp: 0.2.7
   form-data: 4.0.6
-  "ws@8": 8.23.0
-  "ws@7": 7.5.14
+  "ws@8": 8.23.4
+  "ws@7": 7.5.16
   "@opentelemetry/core": 2.8.0
   "@opentelemetry/resources": 2.8.0
   "@opentelemetry/sdk-trace-base": 2.8.0
