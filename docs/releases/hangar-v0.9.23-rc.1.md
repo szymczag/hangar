@@ -197,16 +197,17 @@ The figures in these notes come from tests on shared machines. They are measurem
 promise: yours depend on your data and hardware.
 
 **Not tested yet:** this release candidate as a whole, with the newer `ws`, on a complete
-installation; Docker, Swarm and a running all-in-one image; on Kubernetes, the upgrade
-from `0.9.20` and the rollback to it; tabs left open across the upgrade; Firefox, Safari, real
-phones and a screen reader; browsers without CSS anchor positioning; archiving from the panel,
-and the due date of a sub-work item in the calendar and Gantt layouts; an upgrade from an older
-release with much data, open invitations or waiting tasks, and any upgrade while tasks other
-than codes wait; migration `db.0137` on a very large table or beside a `pg_dump` that lasts
-minutes while people work; a rollback to a release older than `0.9.19`; a complete restore of
-an installation with its files, RabbitMQ and Valkey; a real Google Calendar; published boards
-with archived cycles or modules; load from many people at once; and, from the limits below,
-RabbitMQ down during a create, and a changed trainer or project between two attempts.
+installation; the step from `0.9.21-rc.1` to it; Docker, Swarm and a running all-in-one image;
+on Kubernetes, the upgrade from `0.9.20` and the rollback to it; tabs left open across the
+upgrade; Firefox, Safari, real phones and a screen reader; browsers without CSS anchor
+positioning; archiving from the panel, and the due date of a sub-work item in the calendar and
+Gantt layouts; an upgrade from an older release with much data, open invitations or waiting
+tasks, and any upgrade while tasks other than codes wait; migration `db.0137` on a very large
+table or beside a `pg_dump` that lasts minutes while people work; a rollback to a release older
+than `0.9.19`; a complete restore of an installation with its files, RabbitMQ and Valkey; a real
+Google Calendar; published boards with archived cycles or modules; load from many people at
+once; and, from the limits below, RabbitMQ down during a create, and a changed trainer or
+project between two attempts.
 
 Limits of saving again after a lost answer:
 

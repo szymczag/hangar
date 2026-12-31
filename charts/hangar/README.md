@@ -14,8 +14,9 @@ candidates `0.9.21-rc.1` and `0.9.20-rc.1` are superseded, and so are the
 release candidates `0.9.19-rc.1`, `0.9.18-rc.1`, `0.9.18-rc.2`, `0.9.17-rc.1`, `0.9.17-rc.2`, `0.9.16-rc.1`, `0.9.15-rc.1`, `0.9.14-rc.1`, `0.9.13-rc.1`, `0.9.12-rc.1`, `0.9.11-rc.1`, `0.9.10-rc.1`, `0.9.9-rc.1`, `0.9.8-rc.1`, `0.9.7-rc.1`, `0.9.6-rc.1`, `0.9.6-rc.2`, `0.9.5-rc.1`, `0.9.4-rc.1`, `0.9.4-rc.2`, `0.9.3-rc.1`, `0.9.2-rc.1`, `0.9.1-rc.1`, `0.9.0-rc.1`, `0.9.0-rc.2`, `0.8.0-rc.1`,
 `0.7.0-rc.1`, `0.7.0-rc.2`, `0.6.0-rc.2`, `0.5.0-rc.1`, `0.4.0-rc.1`,
 `0.4.0-rc.2`, `0.4.0-rc.3`, `0.4.0-rc.4`, `0.3.0-rc.1`, `0.3.0-rc.2`,
-`0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do
-not install those, and upgrade an installation on any of them to `0.9.20`.
+`0.2.0-rc.1`, `0.2.0-rc.2` and `0.2.0-rc.3`; do not
+install those. Upgrade an installation on `0.9.21-rc.1` to `0.9.23-rc.1`, and one on any of the
+others to `0.9.20`.
 There are no charts `0.9.21` and `0.9.22`: their publication stopped before the chart was
 pushed because the registry refused the `live` image, so do not deploy their images. There is
 no chart `0.6.0-rc.1`: that publication stopped before the chart was
@@ -65,9 +66,9 @@ migration and no background task, and its values, Secrets and templates are thos
 A press in the menus and calendars of a work item opened beside a list no longer closes it, so
 dates chosen there are saved. Escape keeps the work item dialog open, and on phones messages
 appear at the top of the screen. The Live and Space images carry a newer `ws` library with four
-security fixes. Upgrade from `0.9.20` with `helm upgrade` and `--version 0.9.23-rc.1` without
-stopping the workers and without changing the values. From an older release, `db.0137` runs
-during this upgrade, as described below for `0.9.20`. The [release
+security fixes. Upgrade from `0.9.20` or `0.9.21-rc.1` with `helm upgrade` and `--version
+0.9.23-rc.1` without stopping the workers and without changing the values. From an older
+release, `db.0137` runs during this upgrade, as described below for `0.9.20`. The [release
 notes](../../docs/releases/hangar-v0.9.23-rc.1.md) list every change. Rolling back from
 `0.9.23-rc.1` to `0.9.20` needs no schema change, no queue drain and no change to the values:
 run `helm upgrade` with `--version 0.9.20`.
