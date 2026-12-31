@@ -5,7 +5,9 @@
     "select": "모듈 추가",
     "details_drawer": {
       "progress": {
-        "empty": "진행 상황을 추적하려면 모듈에 작업 항목을 추가하십시오."
+        "empty": "진행 상황을 추적하려면 모듈에 작업 항목을 추가하십시오.",
+        "done": "{scope, plural, one {작업 항목 #개 중 {completed, number}개 완료} other {작업 항목 #개 중 {completed, number}개 완료}}",
+        "points_done": "{scope, plural, one {#포인트 중 {completed, number}포인트 완료} other {#포인트 중 {completed, number}포인트 완료}}"
       }
     }
   }
