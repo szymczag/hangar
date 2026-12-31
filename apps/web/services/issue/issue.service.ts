@@ -126,7 +126,9 @@ export class IssueService extends APIService {
         return response?.data;
       })
       .catch((error) => {
-        throw error?.response?.data;
+        const response = error?.response;
+        // The status tells a refusal from a work item that does not exist.
+        throw response?.data instanceof Object ? { ...response.data, status: response.status } : response?.data;
       });
   }
 
