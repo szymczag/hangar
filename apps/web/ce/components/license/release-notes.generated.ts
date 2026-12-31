@@ -11,7 +11,7 @@ export type TBuildIdentity = {
 };
 
 export const RELEASE_NOTES: TBuildIdentity = {
-  version: "0.9.23-rc.1",
+  version: "0.9.23",
   highlights: [
     "Live collaboration gets four security fixes.",
     "Menus and dates no longer close a work item opened beside a list.",
