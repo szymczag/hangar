@@ -41,7 +41,7 @@ const ALLOWED = [
 
 const TERM = /\b(?:work[ -]items?|epics?)\b/i;
 /** Translation keys, enum values and paths, as opposed to text. */
-const IDENTIFIER = /^[a-z0-9_]*(?:[._/-][a-z0-9_]+)*$/;
+const IDENTIFIER = /^[a-z0-9_./-]*$/;
 const TEXT_PROPS =
   /^(?:label|title|heading|message|description|content|placeholder|aria-label|ariaLabel|tooltip\w*|\w+(?:Label|Title|Text|Message|Description|Placeholder))$/;
 
