@@ -5,7 +5,7 @@
  */
 // @vitest-environment jsdom
 
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChartXAxisDateGrouping } from "@plane/constants";
 import { initPromise, setLanguage } from "@plane/i18n";
@@ -17,11 +17,26 @@ import { QuarterChartView } from "@/components/gantt-chart/chart/views/quarter";
 import { WeekChartView } from "@/components/gantt-chart/chart/views/week";
 import { getMonthsBetweenTwoDates, getWeeksBetweenTwoDates } from "@/components/gantt-chart/views";
 import { UserGreetingsView } from "@/components/home/user-greetings";
+import { MaintenanceBar } from "@/plane-web/components/instance/maintenance-bar";
 import { CalendarWeekHeader } from "@/components/issues/issue-layouts/calendar/week-header";
 
 const timeline = vi.hoisted(() => ({ renderView: undefined as unknown }));
 vi.mock("@/hooks/use-timeline-chart", () => ({
   useTimeLineChartStore: () => ({ currentViewData: { data: { dayWidth: 20 } }, renderView: timeline.renderView }),
+}));
+vi.mock("@plane/services", () => ({
+  InstanceMaintenanceService: class {
+    retrieve = () =>
+      Promise.resolve({
+        notice: {
+          message: "Upgrade",
+          severity: "info",
+          starts_at: new Date(2027, 0, 1, 22).toISOString(),
+          ends_at: new Date(2027, 0, 1, 23).toISOString(),
+          fingerprint: "1",
+        },
+      });
+  },
 }));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 
@@ -92,6 +107,14 @@ describe("dates on screen", () => {
     expect(polish[0]).toBe("sty 2027Week 2pon.4wt.5śr.6czw.7pt.8sob.9niedz.10");
     expect(polish[1]).toContain("styczeń 2027luty 2027");
     expect(polish[2]).toContain("sty 2027 – mar 2027Q1stylutmar");
+  });
+
+  it("announce the maintenance window in the app language", async () => {
+    render(<MaintenanceBar />);
+    // In English the browser picks the variant, so only Polish is the same everywhere.
+    await screen.findByText("Upgrade");
+    await act(() => setLanguage("pl"));
+    expect(screen.getByText("1 sty, 22:00 – 23:00")).toBeDefined();
   });
 
   it("label chart points without touching their keys", async () => {

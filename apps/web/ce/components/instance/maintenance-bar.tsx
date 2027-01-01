@@ -9,6 +9,7 @@ import useSWR from "swr";
 import { Banner, type BannerVariant } from "@makeplane/propel/components/banner";
 import { useTranslation } from "@plane/i18n";
 import { InstanceMaintenanceService } from "@plane/services";
+import { toIntlLocale } from "@plane/utils";
 // helpers
 import {
   asMaintenanceNotice,
@@ -43,7 +44,7 @@ const SEVERITY: Record<TMaintenanceSeverity, BannerVariant> = {
 export const MaintenanceBar = () => {
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [recalled, setRecalled] = useState<TMaintenanceNotice | null>(null);
-  const { t } = useTranslation();
+  const { currentLocale, t } = useTranslation();
 
   // Read storage after mount: the server render has no window, and reading it
   // during render would make the first client paint disagree with the markup.
@@ -75,7 +76,8 @@ export const MaintenanceBar = () => {
 
   if (!notice || notice.fingerprint === dismissed) return null;
 
-  const window = formatMaintenanceWindow(notice);
+  // In English the browser picks the variant, as it always has.
+  const window = formatMaintenanceWindow(notice, currentLocale === "en" ? undefined : toIntlLocale(currentLocale));
 
   return (
     // The strip keeps the 1.4 bar's 48px. Propel's page banner is 46px for a
