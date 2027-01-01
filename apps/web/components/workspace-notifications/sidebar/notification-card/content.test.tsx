@@ -6,15 +6,14 @@
  */
 
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { initPromise } from "@plane/i18n";
 import type { TNotification } from "@plane/types";
 import { NotificationContent } from "./content";
 
-vi.mock("@plane/i18n", () => ({
-  useTranslation: () => ({ t: (key: string, values: object) => `${key} ${JSON.stringify(values)}` }),
-}));
 vi.mock("@/components/editor/lite-text", () => ({ LiteTextEditor: () => null }));
 
+beforeAll(() => initPromise);
 afterEach(cleanup);
 
 // The API writes a missing value as "None"
@@ -37,8 +36,8 @@ it.each([
 });
 
 it.each([
-  ["checklist_tasks_assigned", "tasks_assigned"],
-  ["checklist_due_dates", "due_dates_changed"],
+  ["checklist_tasks_assigned", "assigned you 3 tasks from the workshop checklist"],
+  ["checklist_due_dates", "changed the due dates of 3 checklist tasks"],
 ])("tells about all tasks of a checklist at once: %s", (field, message) => {
   const notification = {
     data: { issue_activity: { field, old_value: "", new_value: "3", verb: "updated" } },
@@ -47,5 +46,5 @@ it.each([
   const { container } = render(
     <NotificationContent notification={notification} workspaceId="w" workspaceSlug="w" projectId="p" />
   );
-  expect(container.textContent?.replace(/\s+/g, " ")).toBe(`Ada workshop_planner.notification.${message} {"count":3}.`);
+  expect(container.textContent?.replace(/\s+/g, " ")).toBe(`Ada ${message}.`);
 });

@@ -9,6 +9,7 @@ import { observer } from "mobx-react";
 // plane imports
 import { Button } from "@makeplane/propel/components/button";
 import { Icon } from "@makeplane/propel/components/icon";
+import { useTranslation } from "@plane/i18n";
 import { AddTimeTrackingOutline } from "@makeplane/propel/icons";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
@@ -27,6 +28,7 @@ export const IssueActivityWorklogCreateButton = observer(function IssueActivityW
   props: TIssueActivityWorklogCreateButton
 ) {
   const { workspaceSlug, projectId, issueId, disabled, canViewWorklogs } = props;
+  const { t } = useTranslation();
   // state
   const [isModalOpen, setIsModalOpen] = useState(false);
   // store hooks
@@ -42,7 +44,7 @@ export const IssueActivityWorklogCreateButton = observer(function IssueActivityW
         variant="secondary"
         size="sm"
         stretch="auto"
-        label="Log time"
+        label={t("activity_feed.log_time")}
         icon={<Icon icon={AddTimeTrackingOutline} />}
         onClick={() => setIsModalOpen(true)}
         disabled={disabled}

@@ -7,17 +7,18 @@
 import { observer } from "mobx-react";
 // plane imports
 import { WorkItemsOutline } from "@makeplane/propel/icons";
+import { useTranslation } from "@plane/i18n";
 import { EInboxIssueSource } from "@plane/types";
 // hooks
-import { capitalizeFirstLetter } from "@plane/utils";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // local imports
-import { IssueActivityBlockComponent } from "./";
+import { ActivitySentence, IssueActivityBlockComponent } from "./";
 
 type TIssueDefaultActivity = { activityId: string; ends: "top" | "bottom" | undefined };
 
 export const IssueDefaultActivity = observer(function IssueDefaultActivity(props: TIssueDefaultActivity) {
   const { activityId, ends } = props;
+  const { t } = useTranslation();
   // hooks
   const {
     activity: { getActivityById },
@@ -27,6 +28,10 @@ export const IssueDefaultActivity = observer(function IssueDefaultActivity(props
 
   if (!activity) return <></>;
   const source = activity.source_data?.source;
+  const sourceName =
+    source === EInboxIssueSource.EMAIL
+      ? t("project_settings.features.intake.email.title")
+      : t("project_settings.features.intake.form.title");
 
   return (
     <IssueActivityBlockComponent
@@ -34,20 +39,17 @@ export const IssueDefaultActivity = observer(function IssueDefaultActivity(props
       icon={<WorkItemsOutline width={14} height={14} className="text-secondary" aria-hidden="true" />}
       ends={ends}
     >
-      <>
-        {activity.verb === "created" ? (
-          source && source !== EInboxIssueSource.IN_APP ? (
-            <span>
-              created the work item via{" "}
-              <span className="font-medium">{capitalizeFirstLetter(source.toLowerCase() || "")}</span>.
-            </span>
-          ) : (
-            <span> created the work item.</span>
-          )
-        ) : (
-          <span> deleted a work item.</span>
-        )}
-      </>
+      {activity.verb !== "created" ? (
+        <ActivitySentence activityId={activityId} name="deleted" />
+      ) : source && source !== EInboxIssueSource.IN_APP ? (
+        <ActivitySentence
+          activityId={activityId}
+          name="created_via"
+          components={{ value: <span className="font-medium">{sourceName}</span> }}
+        />
+      ) : (
+        <ActivitySentence activityId={activityId} name="created" />
+      )}
     </IssueActivityBlockComponent>
   );
 });

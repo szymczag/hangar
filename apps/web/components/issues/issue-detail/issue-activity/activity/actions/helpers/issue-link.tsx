@@ -4,7 +4,9 @@
  * See the LICENSE file for details.
  */
 
+import type { ReactNode } from "react";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
+import { useTranslation } from "@plane/i18n";
 import { generateWorkItemLink } from "@plane/utils";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -12,10 +14,13 @@ import { usePlatformOS } from "@/hooks/use-platform-os";
 
 type TIssueLink = {
   activityId: string;
+  /** Names a work item that no longer exists. */
+  children?: ReactNode;
 };
 
 export function IssueLink(props: TIssueLink) {
-  const { activityId } = props;
+  const { activityId, children } = props;
+  const { t } = useTranslation();
   // hooks
   const {
     activity: { getActivityById },
@@ -34,7 +39,7 @@ export function IssueLink(props: TIssueLink) {
   });
   return (
     <Tooltip
-      label={activity.issue_detail ? activity.issue_detail.name : "This work item has been deleted"}
+      label={activity.issue_detail ? activity.issue_detail.name : t("activity_feed.work_item_deleted")}
       layout="stacked"
       disabled={isMobile}
     >
@@ -47,7 +52,7 @@ export function IssueLink(props: TIssueLink) {
       >
         {activity.issue_detail
           ? `${activity.project_detail.identifier}-${activity.issue_detail.sequence_id}`
-          : "Work items"}{" "}
+          : children}{" "}
         <span className="font-regular">{activity.issue_detail?.name}</span>
       </a>
     </Tooltip>

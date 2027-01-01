@@ -12,8 +12,8 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // components
 import { useTimeLineRelationOptions } from "@/components/relations";
 // local helpers
-import { IssueActivityBlockComponent } from "./";
-import { getRelationActivityContent } from "./helpers/activity";
+import { ActivitySentence, IssueActivityBlockComponent } from "./";
+import { getRelationActivitySentence } from "./helpers/activity";
 
 type TIssueRelationActivity = { activityId: string; ends: "top" | "bottom" | undefined };
 
@@ -26,20 +26,25 @@ export const IssueRelationActivity = observer(function IssueRelationActivity(pro
 
   const activity = getActivityById(activityId);
   const ISSUE_RELATION_OPTIONS = useTimeLineRelationOptions();
-  const activityContent = getRelationActivityContent(activity);
 
   if (!activity) return <></>;
+
+  const sentence = getRelationActivitySentence(activity);
+
   return (
     <IssueActivityBlockComponent
       icon={activity.field ? ISSUE_RELATION_OPTIONS[activity.field as TIssueRelationTypes]?.icon(14) : <></>}
       activityId={activityId}
       ends={ends}
     >
-      {activityContent}
-      {activity.old_value === "" ? (
-        <span className="font-medium text-primary">{activity.new_value}.</span>
-      ) : (
-        <span className="font-medium text-primary">{activity.old_value}.</span>
+      {sentence && (
+        <ActivitySentence
+          activityId={activityId}
+          name={sentence}
+          components={{
+            value: <span className="font-medium text-primary">{activity.new_value || activity.old_value}</span>,
+          }}
+        />
       )}
     </IssueActivityBlockComponent>
   );

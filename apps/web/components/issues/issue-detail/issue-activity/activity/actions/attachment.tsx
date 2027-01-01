@@ -9,7 +9,7 @@ import { AttachOutline } from "@makeplane/propel/icons";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // components
-import { IssueActivityBlockComponent, IssueLink } from "./";
+import { ActivitySentence, IssueActivityBlockComponent } from "./";
 
 type TIssueAttachmentActivity = { activityId: string; showIssue?: boolean; ends: "top" | "bottom" | undefined };
 
@@ -29,11 +29,11 @@ export const IssueAttachmentActivity = observer(function IssueAttachmentActivity
       activityId={activityId}
       ends={ends}
     >
-      <>
-        {activity.verb === "created" ? `uploaded a new attachment` : `removed an attachment`}
-        {showIssue && (activity.verb === "created" ? ` to ` : ` from `)}
-        {showIssue && <IssueLink activityId={activityId} />}.
-      </>
+      <ActivitySentence
+        activityId={activityId}
+        name={activity.verb === "created" ? "attachment_added" : "attachment_removed"}
+        showIssue={showIssue}
+      />
     </IssueActivityBlockComponent>
   );
 });

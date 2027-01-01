@@ -7,7 +7,8 @@
 
 import type { ReactNode } from "react";
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { initPromise } from "@plane/i18n";
 import { IssueActivityItem } from "./activity-list";
 
 const state = vi.hoisted(() => ({ activity: {} as Record<string, unknown> }));
@@ -20,6 +21,7 @@ vi.mock("./actions/helpers/activity-block", () => ({
   IssueActivityBlockComponent: ({ children }: { children: ReactNode }) => <p>{children}</p>,
 }));
 
+beforeAll(() => initPromise);
 afterEach(cleanup);
 
 it.each([

@@ -6,12 +6,14 @@
  */
 
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { initPromise } from "@plane/i18n";
 import type { TNotification } from "@plane/types";
 import { NotificationContent } from "./content";
 
 vi.mock("@/components/editor/lite-text", () => ({ LiteTextEditor: () => null }));
 
+beforeAll(() => initPromise);
 afterEach(cleanup);
 
 it.each([
