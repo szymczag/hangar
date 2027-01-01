@@ -86,7 +86,11 @@ const getRelationContent =
 
 // Base notification content map for core fields
 export const BASE_NOTIFICATION_CONTENT_MAP: TNotificationContentMap = {
-  duplicate: getVerbContent("duplicate"),
+  // Like other relations, added by an "updated" row. Names the other work item, also once removed.
+  duplicate: ({ newValue, oldValue, verb }) =>
+    verb === "deleted"
+      ? { sentence: "duplicate_removed", value: oldValue }
+      : { sentence: "duplicate_added", value: newValue },
   assignees: getChangeContent("assignee_added", "assignee_removed"),
   start_date: getChangeContent("start_date_set", "start_date_removed", renderFormattedDate),
   target_date: getChangeContent("due_date_set", "due_date_removed", renderFormattedDate),

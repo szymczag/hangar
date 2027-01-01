@@ -129,6 +129,16 @@
             "message": "Non siamo riusciti a modificare la stima, riprova"
           }
         },
+        "deleted": {
+          "success": {
+            "title": "Stima eliminata",
+            "message": "La stima è stata rimossa dal Suo progetto."
+          },
+          "error": {
+            "title": "Eliminazione stima fallita",
+            "message": "Non siamo riusciti a eliminare la stima, riprovi."
+          }
+        },
         "enabled": {
           "success": {
             "title": "Successo!",

@@ -129,6 +129,16 @@
             "message": "Não foi possível modificar a estimativa, por favor tente novamente"
           }
         },
+        "deleted": {
+          "success": {
+            "title": "Estimativa excluída",
+            "message": "A estimativa foi removida do seu projeto."
+          },
+          "error": {
+            "title": "Falha na exclusão da estimativa",
+            "message": "Não foi possível excluir a estimativa, por favor tente novamente."
+          }
+        },
         "enabled": {
           "success": {
             "title": "Sucesso!",

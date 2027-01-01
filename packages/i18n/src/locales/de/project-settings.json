@@ -129,6 +129,16 @@
             "message": "Wir konnten die Schätzung nicht ändern, bitte versuche es erneut"
           }
         },
+        "deleted": {
+          "success": {
+            "title": "Schätzung gelöscht",
+            "message": "Die Schätzung wurde aus Ihrem Projekt entfernt."
+          },
+          "error": {
+            "title": "Löschen der Schätzung fehlgeschlagen",
+            "message": "Wir konnten die Schätzung nicht löschen, bitte versuchen Sie es erneut."
+          }
+        },
         "enabled": {
           "success": {
             "title": "Erfolg!",

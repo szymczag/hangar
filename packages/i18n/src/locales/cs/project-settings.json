@@ -129,6 +129,16 @@
             "message": "Nepodařilo se upravit odhad, zkuste to prosím znovu"
           }
         },
+        "deleted": {
+          "success": {
+            "title": "Odhad smazán",
+            "message": "Odhad byl odebrán z vašeho projektu."
+          },
+          "error": {
+            "title": "Smazání odhadu selhalo",
+            "message": "Nepodařilo se smazat odhad, zkuste to prosím znovu."
+          }
+        },
         "enabled": {
           "success": {
             "title": "Úspěch!",
