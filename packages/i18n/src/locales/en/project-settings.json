@@ -129,6 +129,16 @@
             "message": "We were unable to modify the estimate, please try again"
           }
         },
+        "deleted": {
+          "success": {
+            "title": "Estimate deleted",
+            "message": "Estimate has been removed from your project."
+          },
+          "error": {
+            "title": "Estimate deletion failed",
+            "message": "We were unable to delete the estimate, please try again."
+          }
+        },
         "enabled": {
           "success": {
             "title": "Success!",

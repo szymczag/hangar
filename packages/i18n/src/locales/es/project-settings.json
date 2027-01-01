@@ -129,6 +129,16 @@
             "message": "No pudimos modificar la estimación, por favor inténtalo de nuevo"
           }
         },
+        "deleted": {
+          "success": {
+            "title": "Estimación eliminada",
+            "message": "La estimación se ha eliminado de su proyecto."
+          },
+          "error": {
+            "title": "Error al eliminar la estimación",
+            "message": "No pudimos eliminar la estimación, por favor inténtelo de nuevo."
+          }
+        },
         "enabled": {
           "success": {
             "title": "¡Éxito!",

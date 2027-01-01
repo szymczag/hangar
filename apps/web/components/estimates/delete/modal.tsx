@@ -57,16 +57,16 @@ export const DeleteEstimateModal = observer(function DeleteEstimateModal(props: 
       setButtonLoader(false);
       setToast({
         type: "success",
-        title: "Estimate deleted",
-        message: "Estimate has been removed from your project.",
+        title: t("project_settings.estimates.toasts.deleted.success.title"),
+        message: t("project_settings.estimates.toasts.deleted.success.message"),
       });
       handleClose();
     } catch (_error) {
       setButtonLoader(false);
       setToast({
         type: "error",
-        title: "Estimate creation failed",
-        message: "We were unable to delete the estimate, please try again.",
+        title: t("project_settings.estimates.toasts.deleted.error.title"),
+        message: t("project_settings.estimates.toasts.deleted.error.message"),
       });
     }
   };

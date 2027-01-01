@@ -129,6 +129,16 @@
             "message": "Nie udało się zmienić systemu szacowania. Spróbuj ponownie."
           }
         },
+        "deleted": {
+          "success": {
+            "title": "Usunięto system szacowania",
+            "message": "System szacowania został usunięty z projektu."
+          },
+          "error": {
+            "title": "Nie udało się usunąć systemu szacowania",
+            "message": "Nie udało się usunąć systemu szacowania. Spróbuj ponownie."
+          }
+        },
         "enabled": {
           "success": {
             "title": "Gotowe",

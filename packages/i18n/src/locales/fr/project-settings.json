@@ -129,6 +129,16 @@
             "message": "Nous n’avons pas pu modifier l’estimation, veuillez réessayer"
           }
         },
+        "deleted": {
+          "success": {
+            "title": "Estimation supprimée",
+            "message": "L’estimation a été supprimée de votre projet."
+          },
+          "error": {
+            "title": "Échec de la suppression de l’estimation",
+            "message": "Nous n’avons pas pu supprimer l’estimation, veuillez réessayer."
+          }
+        },
         "enabled": {
           "success": {
             "title": "Succès !",

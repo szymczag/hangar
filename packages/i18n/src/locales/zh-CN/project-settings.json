@@ -129,6 +129,16 @@
             "message": "无法更新估算，请重试"
           }
         },
+        "deleted": {
+          "success": {
+            "title": "已删除估算",
+            "message": "估算已从您的项目中移除。"
+          },
+          "error": {
+            "title": "无法删除估算",
+            "message": "无法删除估算，请重试。"
+          }
+        },
         "enabled": {
           "success": {
             "title": "成功！",

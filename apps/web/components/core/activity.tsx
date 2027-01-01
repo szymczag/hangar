@@ -34,7 +34,7 @@ import { BlockedIcon, BlockerIcon } from "@plane/blocks/icons";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { Trans, useTranslation } from "@plane/i18n";
 import type { IIssueActivity } from "@plane/types";
-import { renderFormattedDate, generateWorkItemLink } from "@plane/utils";
+import { convertMinutesToHoursMinutesString, renderFormattedDate, generateWorkItemLink } from "@plane/utils";
 // helpers
 import { useLabel } from "@/hooks/store/use-label";
 import { usePlatformOS } from "@/hooks/use-platform-os";
@@ -186,12 +186,41 @@ function ActivityLabel({
   );
 }
 
-const activityDetails: {
-  [key: string]: {
-    message: (activity: IIssueActivity, showIssue: boolean, workspaceSlug: string) => React.ReactNode;
-    icon: React.ReactNode;
-  };
-} = {
+type TActivityDetails = {
+  message: (activity: IIssueActivity, showIssue: boolean, workspaceSlug: string) => React.ReactNode;
+  icon: React.ReactNode;
+};
+
+// The field is named after the kind of estimate. Old rows have "estimate_point".
+const estimateDetails: TActivityDetails = {
+  message: (activity, showIssue) => (
+    <ActivitySentence
+      activity={activity}
+      name={activity.new_value ? "estimate_set" : "estimate_removed"}
+      showIssue={showIssue}
+      components={{
+        value: (
+          <>
+            {activity.field === "estimate_time"
+              ? convertMinutesToHoursMinutesString(Number(activity.new_value)).trim()
+              : activity.new_value}
+          </>
+        ),
+      }}
+    />
+  ),
+  icon: <EstimateOutline width={12} height={12} className="text-secondary" aria-hidden="true" />,
+};
+
+// Old rows name the field "inbox".
+const intakeDetails: TActivityDetails = {
+  message: (activity, showIssue) => (
+    <ActivitySentence activity={activity} name={getIntakeSentence(activity.verb)} showIssue={showIssue} />
+  ),
+  icon: <IntakeOutline className="size-3 text-secondary" aria-hidden="true" />,
+};
+
+const activityDetails: { [key: string]: TActivityDetails } = {
   assignees: {
     message: (activity, showIssue) => (
       <ActivitySentence
@@ -225,17 +254,10 @@ const activityDetails: {
     ),
     icon: <ChatOutline width={12} height={12} className="text-secondary" aria-hidden="true" />,
   },
-  estimate_point: {
-    message: (activity, showIssue) => (
-      <ActivitySentence
-        activity={activity}
-        name={activity.new_value ? "estimate_set" : "estimate_removed"}
-        showIssue={showIssue}
-        components={{ value: <>{activity.new_value}</> }}
-      />
-    ),
-    icon: <EstimateOutline width={12} height={12} className="text-secondary" aria-hidden="true" />,
-  },
+  estimate_point: estimateDetails,
+  estimate_points: estimateDetails,
+  estimate_categories: estimateDetails,
+  estimate_time: estimateDetails,
   issue: {
     message: (activity) => {
       if (activity.verb === "created") return <ActivitySentence activity={activity} name="created" />;
@@ -530,11 +552,18 @@ const activityDetails: {
     ),
     icon: <CalendarOutline width={12} height={12} className="text-secondary" aria-hidden="true" />,
   },
-  inbox: {
+  inbox: intakeDetails,
+  intake: intakeDetails,
+  type: {
     message: (activity, showIssue) => (
-      <ActivitySentence activity={activity} name={getIntakeSentence(activity.verb)} showIssue={showIssue} />
+      <ActivitySentence
+        activity={activity}
+        name={activity.new_value ? "type_set" : "type_removed"}
+        showIssue={showIssue}
+        components={{ value: <span className="font-medium break-all text-primary">{activity.new_value}</span> }}
+      />
     ),
-    icon: <IntakeOutline className="size-3 text-secondary" aria-hidden="true" />,
+    icon: <WorkItemsOutline width={12} height={12} className="text-secondary" aria-hidden="true" />,
   },
   // Fork (see FORK.md): a worklog row reads as it does in the work item's own
   // feed ("logged 45m"). Only feeds that already left out the rows this reader

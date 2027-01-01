@@ -129,6 +129,16 @@
             "message": "Kami tidak dapat memodifikasi perkiraan, silakan coba lagi"
           }
         },
+        "deleted": {
+          "success": {
+            "title": "Perkiraan dihapus",
+            "message": "Perkiraan telah dihapus dari proyek Anda."
+          },
+          "error": {
+            "title": "Penghapusan perkiraan gagal",
+            "message": "Kami tidak dapat menghapus perkiraan, silakan coba lagi."
+          }
+        },
         "enabled": {
           "success": {
             "title": "Berhasil!",

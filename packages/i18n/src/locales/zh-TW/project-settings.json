@@ -129,6 +129,16 @@
             "message": "我們無法修改預估，請重試"
           }
         },
+        "deleted": {
+          "success": {
+            "title": "預估已刪除",
+            "message": "預估已從您的專案中移除。"
+          },
+          "error": {
+            "title": "預估刪除失敗",
+            "message": "我們無法刪除預估，請重試。"
+          }
+        },
         "enabled": {
           "success": {
             "title": "成功！",

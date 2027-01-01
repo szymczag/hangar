@@ -129,6 +129,16 @@
             "message": "Không thể cập nhật ước tính, vui lòng thử lại"
           }
         },
+        "deleted": {
+          "success": {
+            "title": "Đã xóa ước tính",
+            "message": "Ước tính đã được xóa khỏi dự án của bạn."
+          },
+          "error": {
+            "title": "Không thể xóa ước tính",
+            "message": "Không thể xóa ước tính, vui lòng thử lại."
+          }
+        },
         "enabled": {
           "success": {
             "title": "Thành công!",

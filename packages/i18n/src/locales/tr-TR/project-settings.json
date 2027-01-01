@@ -129,6 +129,16 @@
             "message": "Tahmin değiştirilemedi, lütfen tekrar deneyin"
           }
         },
+        "deleted": {
+          "success": {
+            "title": "Tahmin silindi",
+            "message": "Tahmin projenizden kaldırıldı."
+          },
+          "error": {
+            "title": "Tahmin silinemedi",
+            "message": "Tahmin silinemedi, lütfen tekrar deneyin."
+          }
+        },
         "enabled": {
           "success": {
             "title": "Başarılı!",

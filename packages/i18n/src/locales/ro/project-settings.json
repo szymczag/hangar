@@ -129,6 +129,16 @@
             "message": "Nu am putut modifica estimarea, te rugăm să încerci din nou"
           }
         },
+        "deleted": {
+          "success": {
+            "title": "Estimare ștearsă",
+            "message": "Estimarea a fost eliminată din proiectul dumneavoastră."
+          },
+          "error": {
+            "title": "Ștergerea estimării a eșuat",
+            "message": "Nu am putut șterge estimarea, vă rugăm să încercați din nou."
+          }
+        },
         "enabled": {
           "success": {
             "title": "Succes!",
