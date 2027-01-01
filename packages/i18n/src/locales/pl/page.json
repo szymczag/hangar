@@ -4,8 +4,8 @@
       "outline": {
         "label": "Konspekt",
         "empty_state": {
-          "title": "Brakuje nagłówków",
-          "description": "Dodajmy kilka nagłówków na tej stronie, aby je tutaj zobaczyć."
+          "title": "Brak nagłówków",
+          "description": "Dodaj nagłówki na tej stronie, aby je tutaj zobaczyć."
         }
       },
       "info": {
@@ -30,7 +30,7 @@
         "label": "Zasoby",
         "download_button": "Pobierz",
         "empty_state": {
-          "title": "Brakuje obrazów",
+          "title": "Brak obrazów",
           "description": "Dodaj obrazy, aby je tutaj zobaczyć."
         }
       },
@@ -122,23 +122,23 @@
       "error_message": "Nie udało się usunąć strony z kolekcji. Spróbuj ponownie."
     },
     "duplicate": {
-      "too_many_images": "Ta strona zawiera więcej obrazów, niż można skopiować naraz. Należy poprosić administratora o zwiększenie limitu przesyłania lub usunąć część obrazów."
+      "too_many_images": "Ta strona zawiera więcej obrazów, niż można skopiować naraz. Poproś administratora o zwiększenie limitu przesyłania lub usuń część obrazów."
     }
   },
   "page_content_limit_banner": {
-    "message": "Osiągnięto limit treści, a synchronizacja na żywo jest wyłączona. Należy przenieść treść na nową lub zagnieżdżoną stronę, a następnie zapisać ją skrótem Ctrl+S lub odświeżyć stronę."
+    "message": "Osiągnięto limit treści, a synchronizacja na żywo jest wyłączona. Przenieś treść na nową lub zagnieżdżoną stronę, a potem zapisz zmiany skrótem Ctrl+S lub odśwież stronę."
   },
   "page_nesting_limit_banner": {
-    "message": "Osiągnięto limit zagnieżdżenia, a synchronizacja na żywo jest wyłączona. Należy zmniejszyć zagnieżdżenie list, tabel lub bloków wyróżnienia, a następnie zapisać stronę skrótem Ctrl+S lub ją odświeżyć."
+    "message": "Osiągnięto limit zagnieżdżenia, a synchronizacja na żywo jest wyłączona. Zmniejsz zagnieżdżenie list, tabel lub bloków wyróżnienia, a potem zapisz zmiany skrótem Ctrl+S lub odśwież stronę."
   },
   "page_save_stopped_banner": {
-    "message": "Zmiany nie są zapisywane. Aby kontynuować pracę, należy odświeżyć stronę."
+    "message": "Zmiany nie są zapisywane. Odśwież stronę, aby kontynuować pracę."
   },
   "page_save_signed_out_banner": {
-    "message": "Sesja wygasła i zmiany nie są zapisywane. Aby kontynuować pracę, należy zalogować się ponownie."
+    "message": "Sesja wygasła i zmiany nie są zapisywane. Zaloguj się ponownie, aby kontynuować pracę."
   },
   "page_saving_without_live_sync_banner": {
-    "message": "Zmiany są zapisywane. Aby wznowić współpracę na żywo, należy odświeżyć stronę."
+    "message": "Zmiany są zapisywane. Odśwież stronę, aby wznowić współpracę na żywo."
   },
   "page_locked_save_banner": {
     "message": "Ta strona jest zablokowana. Zmiany wprowadzone po jej zablokowaniu nie zostały zapisane."

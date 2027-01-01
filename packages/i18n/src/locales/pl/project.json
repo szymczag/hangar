@@ -1,8 +1,8 @@
 {
   "project_view": {
     "sort_by": {
-      "created_at": "Utworzono dnia",
-      "updated_at": "Zaktualizowano dnia",
+      "created_at": "Data utworzenia",
+      "updated_at": "Data aktualizacji",
       "name": "Nazwa"
     }
   },
@@ -16,9 +16,9 @@
     "remove_filters_to_see_all_cycles": "Usuń filtry, aby wyświetlić wszystkie cykle",
     "remove_search_criteria_to_see_all_cycles": "Usuń kryteria wyszukiwania, aby wyświetlić wszystkie cykle",
     "only_completed_cycles_can_be_archived": "Można archiwizować tylko ukończone cykle",
-    "start_date": "Data początku",
-    "end_date": "Data końca",
-    "in_your_timezone": "W Twojej strefie czasowej",
+    "start_date": "Data rozpoczęcia",
+    "end_date": "Data zakończenia",
+    "in_your_timezone": "W twojej strefie czasowej",
     "transfer_work_items": "Przenieś {count, plural, one {# element pracy} few {# elementy pracy} many {# elementów pracy} other {# elementu pracy}}",
     "transfer": {
       "no_cycles_available": "Brak innych cykli dostępnych do przeniesienia elementów pracy."
@@ -29,8 +29,8 @@
       "label": "Aktywny cykl",
       "progress": "Postęp",
       "chart": "Wykres burndown",
-      "priority_issue": "Elementy o wysokim priorytecie",
-      "assignees": "Przypisani",
+      "priority_issue": "Priorytetowe elementy pracy",
+      "assignees": "Osoby przypisane",
       "issue_burndown": "Burndown elementów pracy",
       "ideal": "Idealny",
       "current": "Obecny",
@@ -46,7 +46,7 @@
     },
     "status": {
       "days_left": "Pozostało dni",
-      "completed": "Ukończono",
+      "completed": "Ukończony",
       "yet_to_start": "Jeszcze nierozpoczęty",
       "in_progress": "W trakcie",
       "draft": "Szkic"
@@ -60,43 +60,43 @@
         },
         "failed": {
           "title": "Przywracanie nie powiodło się",
-          "description": "Nie udało się przywrócić cyklu."
+          "description": "Nie udało się przywrócić cyklu. Spróbuj ponownie."
         }
       },
       "favorite": {
         "loading": "Dodawanie do ulubionych",
         "success": {
           "description": "Cykl dodano do ulubionych.",
-          "title": "Sukces!"
+          "title": "Gotowe"
         },
         "failed": {
-          "description": "Nie udało się dodać do ulubionych.",
-          "title": "Błąd!"
+          "description": "Nie udało się dodać cyklu do ulubionych. Spróbuj ponownie.",
+          "title": "Błąd"
         }
       },
       "unfavorite": {
         "loading": "Usuwanie z ulubionych",
         "success": {
           "description": "Cykl usunięto z ulubionych.",
-          "title": "Sukces!"
+          "title": "Gotowe"
         },
         "failed": {
-          "description": "Nie udało się usunąć z ulubionych.",
-          "title": "Błąd!"
+          "description": "Nie udało się usunąć cyklu z ulubionych. Spróbuj ponownie.",
+          "title": "Błąd"
         }
       },
       "update": {
         "loading": "Aktualizowanie cyklu",
         "success": {
           "description": "Cykl zaktualizowano.",
-          "title": "Sukces!"
+          "title": "Gotowe"
         },
         "failed": {
           "description": "Aktualizacja nie powiodła się.",
-          "title": "Błąd!"
+          "title": "Błąd"
         },
         "error": {
-          "already_exists": "Cykl o tych datach już istnieje. Aby mieć szkic, usuń daty."
+          "already_exists": "Masz już cykl w podanym terminie. Jeśli chcesz utworzyć szkic cyklu, usuń obie daty."
         }
       }
     },
@@ -123,12 +123,12 @@
         }
       },
       "completed_no_issues": {
-        "title": "Brak elementów w cyklu",
+        "title": "Brak elementów pracy w cyklu",
         "description": "W cyklu nie ma elementów pracy. Zostały przeniesione lub ukryte. Jeśli są ukryte, zobaczysz je po zmianie wyświetlanych właściwości."
       },
       "active": {
         "title": "Brak aktywnego cyklu",
-        "description": "Aktywny cykl obejmuje aktualną datę. Będzie wyświetlany tutaj."
+        "description": "Aktywny cykl to taki, który obejmuje dzisiejszą datę. Tutaj zobaczysz jego postęp i szczegóły."
       },
       "archived": {
         "title": "Brak zarchiwizowanych cykli",
@@ -184,7 +184,7 @@
     },
     "delete_view": {
       "title": "Czy na pewno chcesz usunąć ten widok?",
-      "content": "Jeśli potwierdzisz, wszystkie opcje sortowania, filtrowania i wyświetlania + układ, który wybrałeś dla tego widoku, zostaną trwale usunięte bez możliwości przywrócenia."
+      "content": "Jeśli potwierdzisz, ustawienia sortowania, filtrowania i wyświetlania oraz układ tego widoku zostaną trwale usunięte. Nie będzie można ich przywrócić."
     }
   },
   "project_issues": {
@@ -249,7 +249,7 @@
         "description": "Archiwizuj moduły ukończone lub anulowane."
       },
       "sidebar": {
-        "in_active": "Moduł nie jest aktywny.",
+        "in_active": "Ten moduł nie jest jeszcze aktywny.",
         "invalid_date": "Nieprawidłowa data. Wpisz prawidłową."
       }
     },
@@ -301,14 +301,14 @@
     "empty_state": {
       "inbox": {
         "title": "Zgłoszenia nie są włączone",
-        "description": "Włącz zgłoszenia w ustawieniach projektu, aby zarządzać prośbami.",
+        "description": "Zgłoszenia pomagają obsługiwać prośby przychodzące do projektu i dodawać je jako elementy pracy. Włącz je w ustawieniach projektu.",
         "primary_button": {
           "text": "Zarządzaj funkcjami"
         }
       },
       "cycle": {
         "title": "Cykle nie są włączone",
-        "description": "Włącz cykle, aby ograniczać pracę w czasie.",
+        "description": "Podziel pracę na odcinki czasu, wyznacz daty, licząc wstecz od terminu projektu, i osiągaj z zespołem wymierne postępy. Włącz cykle w tym projekcie, aby z nich korzystać.",
         "primary_button": {
           "text": "Zarządzaj funkcjami"
         }
@@ -339,11 +339,11 @@
   "project_modules": {
     "status": {
       "backlog": "Backlog",
-      "planned": "Planowane",
+      "planned": "Planowany",
       "in_progress": "W trakcie",
-      "paused": "Wstrzymane",
-      "completed": "Ukończone",
-      "cancelled": "Anulowane"
+      "paused": "Wstrzymany",
+      "completed": "Ukończony",
+      "cancelled": "Anulowany"
     },
     "layout": {
       "list": "Lista",
@@ -353,7 +353,7 @@
     "order_by": {
       "name": "Nazwa",
       "progress": "Postęp",
-      "issues": "Liczba elementów",
+      "issues": "Liczba elementów pracy",
       "due_date": "Termin",
       "created_at": "Data utworzenia",
       "manual": "Ręcznie"
@@ -416,23 +416,23 @@
     }
   },
   "project_invitation": {
-    "title": "Otrzymano zaproszenie do projektu {project}",
+    "title": "Masz zaproszenie do projektu {project}",
     "description": "Zaakceptuj zaproszenie, aby dołączyć do tego projektu w przestrzeni roboczej {workspace}. Zaproszenie jest ważne do {date}.",
     "accept": "Zaakceptuj",
     "ignore": "Ignoruj",
     "expired_title": "Zaproszenie do projektu {project} wygasło",
-    "expired_description": "Zaproszenie jest ważne siedem dni. Osoba, która je wysłała, może je wycofać i wysłać nowe.",
+    "expired_description": "Zaproszenie jest ważne siedem dni. Poproś osobę, która cię zaprosiła, aby je wycofała i wysłała nowe.",
     "wrong_account_title": "To zaproszenie jest dla innego konta",
-    "wrong_account_description": "Zalogowano jako {email}. Należy się wylogować, ponownie otworzyć link i zalogować się na adres, na który wysłano zaproszenie.",
+    "wrong_account_description": "Korzystasz z konta {email}. Wyloguj się, ponownie otwórz link i zaloguj się na adres, na który wysłano zaproszenie.",
     "answered_title": "Na to zaproszenie już odpowiedziano",
-    "answered_description": "Jeśli dostęp do projektu jest nadal potrzebny, należy poprosić osobę zapraszającą o nowe zaproszenie.",
+    "answered_description": "Jeśli nadal potrzebujesz dostępu do projektu, poproś osobę, która cię zaprosiła, o nowe zaproszenie.",
     "accepted_title": "Zaproszenie do projektu {project} zostało już zaakceptowane",
     "inactive_title": "Ten link z zaproszeniem nie jest już aktywny",
-    "inactive_description": "Zaproszenie wycofano lub link jest niepełny. Należy użyć linku z najnowszej wiadomości lub poprosić o nowe zaproszenie.",
-    "former_member_title": "Najpierw potrzebne jest zaproszenie do przestrzeni {workspace}",
-    "former_member_description": "To konto należało wcześniej do tej przestrzeni. Należy poprosić administratora przestrzeni o zaproszenie do niej, a potem ponownie otworzyć ten link.",
+    "inactive_description": "Zaproszenie wycofano lub link jest niepełny. Użyj linku z najnowszej wiadomości lub poproś o nowe zaproszenie.",
+    "former_member_title": "Najpierw potrzebujesz zaproszenia do przestrzeni roboczej {workspace}",
+    "former_member_description": "To konto należało wcześniej do tej przestrzeni roboczej. Poproś jej administratora o zaproszenie, a potem ponownie otwórz ten link.",
     "not_allowed_title": "Tego zaproszenia nie można teraz przyjąć",
-    "not_allowed_description": "Osoba zapraszająca nie może dodawać osób do tego projektu. Należy poprosić o zaproszenie administratora projektu lub przestrzeni.",
+    "not_allowed_description": "Osoba, która cię zaprosiła, nie może dodać cię do tego projektu. Poproś o zaproszenie administratora projektu lub przestrzeni roboczej.",
     "load_failed_title": "Nie udało się wczytać zaproszenia",
     "load_failed_description": "Serwer nie odpowiedział. Zaproszenie się nie zmieniło.",
     "try_again": "Spróbuj ponownie",

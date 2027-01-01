@@ -2,24 +2,24 @@
   "active_cycle": {
     "empty_state": {
       "progress": {
-        "title": "Dodaj elementy pracy, aby śledzić postęp"
+        "title": "Dodaj elementy pracy do cyklu, aby zobaczyć jego postęp"
       },
       "chart": {
-        "title": "Dodaj elementy pracy, aby wyświetlić wykres burndown."
+        "title": "Dodaj elementy pracy do cyklu, aby zobaczyć wykres burndown."
       },
       "priority_issue": {
-        "title": "Tutaj pojawią się elementy o wysokim priorytecie."
+        "title": "Tutaj zobaczysz elementy pracy o wysokim priorytecie realizowane w cyklu."
       },
       "assignee": {
         "title": "Przypisz osoby do elementów pracy, aby zobaczyć podział pracy między nie."
       },
       "label": {
-        "title": "Dodaj etykiety, aby przeprowadzić analizę według etykiet."
+        "title": "Dodaj etykiety do elementów pracy, aby zobaczyć podział pracy według etykiet."
       }
     }
   },
   "cycle": {
-    "label": "{count, plural, one {Cykl} few {Cykle} other {Cyklów}}",
+    "label": "{count, plural, one {Cykl} few {Cykle} many {Cyklów} other {Cyklu}}",
     "no_cycle": "Brak cyklu"
   },
   "active_cycle_analytics": {

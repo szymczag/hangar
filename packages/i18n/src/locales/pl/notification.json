@@ -1,7 +1,7 @@
 {
   "notification": {
-    "label": "Skrzynka",
-    "page_label": "{workspace} - Skrzynka",
+    "label": "Skrzynka odbiorcza",
+    "page_label": "{workspace} - Skrzynka odbiorcza",
     "options": {
       "mark_all_as_read": "Oznacz wszystko jako przeczytane",
       "mark_read": "Oznacz jako przeczytane",
@@ -44,8 +44,8 @@
     },
     "filter": {
       "assigned": "Przypisane do mnie",
-      "created": "Utworzyłem(am)",
-      "subscribed": "Subskrybuję"
+      "created": "Utworzone przeze mnie",
+      "subscribed": "Subskrybowane przeze mnie"
     },
     "snooze": {
       "1_day": "1 dzień",
@@ -53,7 +53,7 @@
       "5_days": "5 dni",
       "1_week": "1 tydzień",
       "2_weeks": "2 tygodnie",
-      "custom": "Niestandardowe",
+      "custom": "Własny czas",
       "modal": {
         "title": "Dostosuj czas odłożenia",
         "pick_a_date": "Wybierz datę",

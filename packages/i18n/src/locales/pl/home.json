@@ -1,7 +1,7 @@
 {
   "home": {
     "empty": {
-      "quickstart_guide": "Twój przewodnik szybkiego startu",
+      "quickstart_guide": "Przewodnik na start",
       "not_right_now": "Nie teraz",
       "create_project": {
         "title": "Utwórz projekt",
@@ -10,22 +10,22 @@
       },
       "invite_team": {
         "title": "Zaproś zespół",
-        "description": "Współpracuj z kolegami, twórz, dostarczaj i zarządzaj.",
+        "description": "Twórz, wdrażaj i zarządzaj razem ze współpracownikami.",
         "cta": "Zaproś ich"
       },
       "configure_workspace": {
         "title": "Skonfiguruj swoją przestrzeń roboczą.",
-        "description": "Włącz lub wyłącz funkcje albo idź dalej.",
-        "cta": "Skonfiguruj tę przestrzeń"
+        "description": "Włącz lub wyłącz funkcje albo zmień inne ustawienia.",
+        "cta": "Skonfiguruj tę przestrzeń roboczą"
       },
       "personalize_account": {
         "title": "Spersonalizuj Hangar.",
-        "description": "Wybierz zdjęcie, kolory i inne.",
+        "description": "Wybierz zdjęcie, kolory i nie tylko.",
         "cta": "Dostosuj teraz"
       },
       "widgets": {
         "title": "Jest tu pusto bez widżetów, włącz je",
-        "description": "Wygląda na to, że wszystkie Twoje widżety są wyłączone. Włącz je\ndla lepszego doświadczenia!",
+        "description": "Wygląda na to, że wszystkie twoje widżety są wyłączone.\nWłącz je, aby lepiej korzystać ze strony głównej.",
         "primary_button": {
           "text": "Zarządzaj widżetami"
         }
@@ -43,7 +43,7 @@
         "project": "Twoje ostatnio odwiedzone projekty pojawią się tutaj.",
         "page": "Twoje ostatnio odwiedzone strony pojawią się tutaj.",
         "issue": "Twoje ostatnio odwiedzone elementy pracy pojawią się tutaj.",
-        "default": "Nie masz jeszcze żadnych ostatnich pozycji."
+        "default": "Nie masz jeszcze ostatnio odwiedzanych pozycji."
       },
       "filters": {
         "all": "Wszystkie",
@@ -59,12 +59,12 @@
       "title": "Szybki samouczek"
     },
     "widget": {
-      "reordered_successfully": "Widżet pomyślnie przeniesiono.",
-      "reordering_failed": "Wystąpił błąd podczas przenoszenia widżetu."
+      "reordered_successfully": "Przeniesiono widżet.",
+      "reordering_failed": "Nie udało się przenieść widżetu."
     },
     "manage_widgets": "Zarządzaj widżetami",
     "title": "Strona główna",
-    "star_us_on_github": "Oceń nas na GitHubie",
+    "star_us_on_github": "Daj nam gwiazdkę na GitHubie",
     "business_trial_banner": {
       "title": "Twój 14-dniowy okres próbny planu Business jest aktywny!",
       "description": "Poznaj wszystkie funkcje Business. Gdy będziesz gotowy, wybierz subskrypcję. Nie zostaniesz automatycznie obciążony.",

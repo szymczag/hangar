@@ -12,7 +12,7 @@
         "change_assignees": "Przypisz do",
         "assign_to_me": "Przypisz do mnie",
         "unassign_from_me": "Usuń przypisanie do mnie",
-        "change_estimate": "Zmień szacowanie",
+        "change_estimate": "Zmień oszacowanie",
         "add_to_cycle": "Dodaj do cyklu",
         "add_to_modules": "Dodaj do modułów",
         "add_labels": "Dodaj etykiety",
@@ -54,8 +54,8 @@
         "indicator": "Strona",
         "lock": "Zablokuj",
         "unlock": "Odblokuj",
-        "make_private": "Ustaw jako prywatne",
-        "make_public": "Ustaw jako publiczne",
+        "make_private": "Ustaw jako prywatną",
+        "make_public": "Ustaw jako publiczną",
         "archive": "Archiwizuj",
         "restore": "Przywróć",
         "add_to_favorites": "Dodaj do ulubionych",
@@ -79,7 +79,7 @@
       "open_workspace": "Otwórz przestrzeń roboczą",
       "nav_home": "Przejdź do strony głównej",
       "nav_inbox": "Przejdź do skrzynki odbiorczej",
-      "nav_your_work": "Przejdź do Twojej pracy",
+      "nav_your_work": "Przejdź do swojej pracy",
       "nav_account_settings": "Przejdź do ustawień konta",
       "open_project": "Otwórz projekt",
       "nav_projects_list": "Przejdź do listy projektów",
@@ -88,8 +88,8 @@
       "nav_created_workspace_work_items": "Przejdź do utworzonych elementów pracy",
       "nav_subscribed_workspace_work_items": "Przejdź do subskrybowanych elementów pracy",
       "nav_workspace_analytics": "Przejdź do analiz przestrzeni roboczej",
-      "nav_workspace_drafts": "Przejdź do szkiców przestrzeni roboczej",
-      "nav_workspace_archives": "Przejdź do archiwów przestrzeni roboczej",
+      "nav_workspace_drafts": "Przejdź do szkiców w przestrzeni roboczej",
+      "nav_workspace_archives": "Przejdź do archiwum przestrzeni roboczej",
       "open_workspace_setting": "Otwórz ustawienie przestrzeni roboczej",
       "nav_workspace_settings": "Przejdź do ustawień przestrzeni roboczej",
       "nav_project_work_items": "Przejdź do elementów pracy",
@@ -101,7 +101,7 @@
       "nav_project_views": "Przejdź do widoków projektu",
       "nav_project_pages": "Przejdź do stron",
       "nav_project_intake": "Przejdź do zgłoszeń",
-      "nav_project_archives": "Przejdź do archiwów projektu",
+      "nav_project_archives": "Przejdź do archiwum projektu",
       "open_project_setting": "Otwórz ustawienie projektu",
       "nav_project_settings": "Przejdź do ustawień projektu",
       "nav_project_overview": "Przejdź do przeglądu projektu"
@@ -111,11 +111,11 @@
       "workspace_invites": "Zaproszenia do przestrzeni roboczej"
     },
     "miscellaneous_actions": {
-      "toggle_app_sidebar": "Przełącz pasek boczny aplikacji",
+      "toggle_app_sidebar": "Pokaż lub ukryj pasek boczny aplikacji",
       "copy_current_page_url": "Kopiuj URL bieżącej strony",
       "copy_current_page_url_toast_success": "URL bieżącej strony skopiowano do schowka.",
       "copy_current_page_url_toast_error": "Wystąpił błąd podczas kopiowania URL bieżącej strony do schowka.",
-      "focus_top_nav_search": "Ustaw fokus na polu wyszukiwania"
+      "focus_top_nav_search": "Przejdź do pola wyszukiwania"
     },
     "preferences_actions": {
       "update_theme": "Zmień motyw interfejsu",
@@ -128,17 +128,17 @@
           "error": "Nie udało się zaktualizować motywu. Spróbuj ponownie."
         },
         "timezone": {
-          "success": "Strefę czasową zaktualizowano pomyślnie.",
+          "success": "Zaktualizowano strefę czasową.",
           "error": "Nie udało się zaktualizować strefy czasowej. Spróbuj ponownie."
         },
         "generic": {
-          "success": "Preferencje zaktualizowano pomyślnie.",
+          "success": "Zaktualizowano preferencje.",
           "error": "Nie udało się zaktualizować preferencji. Spróbuj ponownie."
         }
       }
     },
     "help_actions": {
-      "open_keyboard_shortcuts": "Otwórz skróty klawiszowe",
+      "open_keyboard_shortcuts": "Otwórz skróty klawiaturowe",
       "open_plane_documentation": "Otwórz dokumentację Hangar",
       "join_forum": "Dołącz do naszego forum",
       "report_bug": "Zgłoś błąd",
@@ -156,7 +156,7 @@
       "update_work_item_state": "Zmień stan",
       "update_work_item_priority": "Zmień priorytet",
       "update_work_item_assignee": "Przypisz do",
-      "update_work_item_estimate": "Zmień szacowanie",
+      "update_work_item_estimate": "Zmień oszacowanie",
       "update_work_item_cycle": "Dodaj do cyklu",
       "update_work_item_module": "Dodaj do modułów",
       "update_work_item_labels": "Dodaj etykiety",
@@ -171,7 +171,7 @@
       "no_results": "Nie znaleziono wyników",
       "clear_search": "Wyczyść wyszukiwanie",
       "go_to_advanced_search": "Przejdź do wyszukiwania zaawansowanego",
-      "search_commands": "Wyszukiwanie poleceń..."
+      "search_commands": "Szukaj poleceń…"
     },
     "footer": {
       "workspace_level": "Poziom przestrzeni roboczej"

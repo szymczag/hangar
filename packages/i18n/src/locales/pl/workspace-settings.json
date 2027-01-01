@@ -3,7 +3,7 @@
     "label": "Ustawienia przestrzeni roboczej",
     "page_label": "{workspace} - Ustawienia ogólne",
     "key_created": "Klucz utworzony",
-    "copy_key": "Ten tajny klucz należy skopiować i przechowywać w bezpiecznym miejscu. Po zamknięciu nie będzie już widoczny. Plik CSV z kluczem został pobrany.",
+    "copy_key": "Skopiuj ten klucz tajny i przechowuj go w bezpiecznym miejscu. Po kliknięciu „Zamknij” nie zobaczysz go ponownie. Plik CSV z kluczem został pobrany.",
     "token_copied": "Token skopiowano do schowka.",
     "settings": {
       "general": {
@@ -11,20 +11,20 @@
         "upload_logo": "Prześlij logo",
         "edit_logo": "Edytuj logo",
         "name": "Nazwa przestrzeni roboczej",
-        "company_size": "Rozmiar firmy",
+        "company_size": "Wielkość firmy",
         "url": "URL przestrzeni roboczej",
         "workspace_timezone": "Strefa czasowa przestrzeni roboczej",
-        "update_workspace": "Zaktualizuj przestrzeń",
-        "delete_workspace": "Usuń tę przestrzeń",
-        "delete_workspace_description": "Usunięcie przestrzeni spowoduje wymazanie wszystkich danych i zasobów. Ta akcja jest nieodwracalna.",
+        "update_workspace": "Zaktualizuj przestrzeń roboczą",
+        "delete_workspace": "Usuń tę przestrzeń roboczą",
+        "delete_workspace_description": "Razem z przestrzenią roboczą trwale usuniesz wszystkie jej dane i zasoby. Nie będzie można ich odzyskać.",
         "delete_btn": "Usuń przestrzeń",
         "delete_modal": {
-          "title": "Czy na pewno chcesz usunąć tę przestrzeń?",
+          "title": "Czy na pewno chcesz usunąć tę przestrzeń roboczą?",
           "description": "Masz aktywną wersję próbną. Najpierw ją anuluj.",
           "dismiss": "Zamknij",
           "cancel": "Anuluj wersję próbną",
-          "success_title": "Przestrzeń usunięta.",
-          "success_message": "Zostaniesz przekierowany do profilu.",
+          "success_title": "Przestrzeń robocza usunięta.",
+          "success_message": "Za chwilę otworzy się twój profil.",
           "error_title": "Nie udało się.",
           "error_message": "Spróbuj ponownie.",
           "confirm_description": "Zamierzasz usunąć przestrzeń roboczą {workspaceName}. Stracisz dostęp do wszystkich danych w tej przestrzeni i nie będzie można ich przywrócić.",
@@ -37,7 +37,7 @@
           },
           "company_size": {
             "required": "Rozmiar firmy jest wymagany",
-            "select_a_range": "Wybierz rozmiar organizacji"
+            "select_a_range": "Wybierz wielkość organizacji"
           }
         }
       },
@@ -45,14 +45,14 @@
         "title": "Członkowie",
         "add_member": "Dodaj członka",
         "pending_invites": "Oczekujące zaproszenia",
-        "invitations_sent_successfully": "Zaproszenia wysłano pomyślnie",
+        "invitations_sent_successfully": "Wysłano zaproszenia",
         "invitation": {
           "expired": "Wygasło",
           "expires_on": "Wygasa {date}",
           "expired_on": "Wygasło {date}",
           "resent": "Zaproszenie wysłano ponownie na adres {email}"
         },
-        "leave_confirmation": "Czy na pewno chcesz opuścić przestrzeń? Stracisz dostęp. Ta akcja jest nieodwracalna.",
+        "leave_confirmation": "Czy na pewno chcesz opuścić tę przestrzeń roboczą? Stracisz do niej dostęp. Tej operacji nie można cofnąć.",
         "details": {
           "full_name": "Imię i nazwisko",
           "display_name": "Nazwa wyświetlana",
@@ -63,20 +63,20 @@
         },
         "modal": {
           "title": "Zaproś współpracowników",
-          "description": "Zaproś osoby do współpracy.",
+          "description": "Zaproś osoby do współpracy w swojej przestrzeni roboczej.",
           "button": "Wyślij zaproszenia",
           "button_loading": "Wysyłanie zaproszeń",
-          "placeholder": "imię@firma.pl",
+          "placeholder": "imie@firma.pl",
           "errors": {
             "required": "Wymagany jest adres e-mail.",
             "invalid": "E-mail jest nieprawidłowy",
-            "outside_domain": "Zaprosić można wyłącznie adresy w domenie {domains}.",
-            "plus_tag": "W domenie {domain} nie można użyć znacznika z plusem.",
+            "outside_domain": "Nie można zaprosić tego adresu. Dozwolone domeny: {domains}.",
+            "plus_tag": "W domenie {domain} nie można używać adresów z dopiskiem po znaku „+”.",
             "blocked_domain": "Domena {domain} nie ma włączonej żadnej metody logowania."
           }
         },
-        "description": "Zarządzaj dostępem do tego obszaru roboczego.",
-        "leave_input_label": "Wpisz nazwę tego obszaru roboczego, aby kontynuować.",
+        "description": "Zarządzaj dostępem do tej przestrzeni roboczej.",
+        "leave_input_label": "Wpisz nazwę tej przestrzeni roboczej, aby kontynuować.",
         "leave_title": "Opuścić przestrzeń roboczą?"
       },
       "billing_and_plans": {
@@ -84,7 +84,7 @@
       },
       "home_defaults": {
         "title": "Domyślny wygląd strony głównej",
-        "description": "To, co ludzie zobaczą na swojej stronie głównej po dołączeniu do tego obszaru roboczego. Każdy może to potem zmienić.",
+        "description": "To, co ludzie zobaczą na swojej stronie głównej po dołączeniu do tej przestrzeni roboczej. Każdy może potem dostosować własną stronę.",
         "widgets": "Widżety",
         "shared_links": "Współdzielone szybkie linki",
         "apply_to_new": "Zastosuj tylko do nowych członków",
@@ -97,19 +97,19 @@
       },
       "exports": {
         "heading": "Eksporty",
-        "description": "Eksportuj dane projektu w różnych formatach i uzyskaj dostęp do historii eksportów z linkami do pobrania.",
+        "description": "Eksportuj dane projektów w różnych formatach. W historii eksportów znajdziesz linki do pobrania.",
         "title": "Eksporty",
         "exporting": "Eksportowanie",
         "previous_exports": "Poprzednie eksporty",
         "export_separate_files": "Eksportuj dane do oddzielnych plików",
-        "exporting_projects": "Eksportowanie projektu",
+        "exporting_projects": "Projekty do eksportu",
         "format": "Format",
-        "filters_info": "Zastosuj filtry, aby wyeksportować określone elementy robocze według Twoich kryteriów.",
+        "filters_info": "Zastosuj filtry, aby wyeksportować tylko wybrane elementy pracy.",
         "modal": {
           "title": "Eksport do",
           "toasts": {
             "success": {
-              "title": "Eksport zakończony sukcesem",
+              "title": "Eksport zakończony",
               "message": "Plik {entity} będzie można pobrać z listy poprzednich eksportów."
             },
             "error": {
@@ -121,13 +121,13 @@
       },
       "webhooks": {
         "heading": "Webhooki",
-        "description": "Automatyzuj powiadomienia do usług zewnętrznych, gdy wystąpią zdarzenia projektowe.",
+        "description": "Automatycznie powiadamiaj usługi zewnętrzne o zdarzeniach w projektach.",
         "title": "Webhooki",
         "add_webhook": "Dodaj webhook",
         "modal": {
           "title": "Utwórz webhook",
           "details": "Szczegóły webhooka",
-          "payload": "URL payloadu",
+          "payload": "Docelowy adres URL",
           "question": "Które zdarzenia mają uruchamiać ten webhook?",
           "error": "URL jest wymagany"
         },
@@ -142,7 +142,7 @@
         "toasts": {
           "created": {
             "title": "Webhook utworzony",
-            "message": "Webhook został pomyślnie utworzony"
+            "message": "Utworzono webhook"
           },
           "not_created": {
             "title": "Webhook nie został utworzony",
@@ -168,28 +168,28 @@
             "message": "Klucz tajny skopiowany do schowka."
           },
           "secret_key_not_copied": {
-            "message": "Błąd podczas kopiowania klucza."
+            "message": "Nie udało się skopiować klucza tajnego."
           }
         }
       },
       "api_tokens": {
         "heading": "Tokeny API",
         "description": "Generuj bezpieczne tokeny API, aby integrować swoje dane z zewnętrznymi systemami i aplikacjami.",
-        "title": "Tokeny API",
+        "title": "Tokeny dostępu",
         "add_token": "Dodaj token dostępu",
         "create_token": "Utwórz token",
         "never_expires": "Nigdy nie wygasa",
         "generate_token": "Wygeneruj token",
         "generating": "Generowanie",
         "delete": {
-          "title": "Usuń token API",
-          "description": "Aplikacje używające tego tokena stracą dostęp. Ta akcja jest nieodwracalna.",
+          "title": "Usuń token dostępu",
+          "description": "Aplikacje używające tego tokena stracą dostęp do danych Hangar. Tej operacji nie można cofnąć.",
           "success": {
-            "title": "Sukces!",
-            "message": "Token pomyślnie usunięto"
+            "title": "Gotowe",
+            "message": "Usunięto token"
           },
           "error": {
-            "title": "Błąd!",
+            "title": "Błąd",
             "message": "Usunięcie tokena nie powiodło się"
           }
         },
@@ -210,7 +210,7 @@
       "imports": {
         "title": "Importy",
         "heading": "Importy",
-        "description": "Łącz i importuj dane z istniejących narzędzi do zarządzania projektami, aby usprawnić integrację przepływu pracy."
+        "description": "Połącz narzędzia do zarządzania projektami, których już używasz, i zaimportuj z nich dane."
       },
       "todoist_import": {
         "request_failed": "Żądanie importu nie powiodło się.",

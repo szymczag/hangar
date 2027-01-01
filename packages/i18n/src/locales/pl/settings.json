@@ -5,7 +5,7 @@
         "title": "Zmień e-mail",
         "description": "Wpisz nowy adres e-mail, aby otrzymać link weryfikacyjny.",
         "toasts": {
-          "success_title": "Sukces!",
+          "success_title": "Gotowe",
           "success_message": "E-mail zaktualizowano. Zaloguj się ponownie."
         },
         "form": {
@@ -15,7 +15,7 @@
             "errors": {
               "required": "E-mail jest wymagany",
               "invalid": "E-mail jest nieprawidłowy",
-              "exists": "E-mail już istnieje. Użyj innego.",
+              "exists": "Ten adres e-mail jest już zajęty. Użyj innego.",
               "validation_failed": "Weryfikacja e-maila nie powiodła się. Spróbuj ponownie."
             }
           },
@@ -41,7 +41,7 @@
     },
     "preferences": {
       "heading": "Preferencje",
-      "description": "Dostosuj sposób korzystania z aplikacji do swojego stylu pracy"
+      "description": "Dostosuj aplikację do swojego stylu pracy"
     },
     "notifications": {
       "heading": "Powiadomienia e-mail",
@@ -72,21 +72,21 @@
     "page_label": "Twoja praca",
     "work": "Praca",
     "details": {
-      "joined_on": "Dołączył(a) dnia",
+      "joined_on": "Data dołączenia",
       "time_zone": "Strefa czasowa"
     },
     "stats": {
       "workload": "Obciążenie",
       "overview": "Przegląd",
-      "created": "Utworzone elementy",
-      "assigned": "Przypisane elementy",
-      "subscribed": "Subskrybowane elementy",
+      "created": "Utworzone elementy pracy",
+      "assigned": "Przypisane elementy pracy",
+      "subscribed": "Subskrybowane elementy pracy",
       "state_distribution": {
-        "title": "Elementy według stanu",
+        "title": "Elementy pracy według stanu",
         "empty": "Twórz elementy, aby móc analizować stany."
       },
       "priority_distribution": {
-        "title": "Elementy według priorytetu",
+        "title": "Elementy pracy według priorytetu",
         "empty": "Twórz elementy, aby móc analizować priorytety."
       },
       "recent_activity": {
@@ -115,19 +115,19 @@
     "empty_state": {
       "activity": {
         "title": "Brak aktywności",
-        "description": "Utwórz element pracy, aby zacząć."
+        "description": "Zacznij od utworzenia elementu pracy. Dodaj do niego szczegóły i właściwości. Korzystaj z Hangar, a zobaczysz tu swoją aktywność."
       },
       "assigned": {
         "title": "Brak przypisanych elementów pracy",
-        "description": "Tutaj zobaczysz elementy pracy przypisane do Ciebie."
+        "description": "Tutaj zobaczysz elementy pracy przypisane do ciebie."
       },
       "created": {
         "title": "Brak utworzonych elementów pracy",
-        "description": "Tutaj są elementy pracy, które utworzyłeś(aś)."
+        "description": "Tutaj zobaczysz wszystkie utworzone przez siebie elementy pracy."
       },
       "subscribed": {
         "title": "Brak subskrybowanych elementów pracy",
-        "description": "Subskrybuj interesujące Cię elementy pracy, a pojawią się tutaj."
+        "description": "Subskrybuj interesujące cię elementy pracy, a pojawią się tutaj."
       }
     }
   },
