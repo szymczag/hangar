@@ -2,18 +2,32 @@
   "issue": {
     "label": "{count, plural, one {Activitate} other {Activități}}",
     "all": "Toate activitățile",
+    "count": {
+      "label": "{count, plural, one {{count} activitate} few {{count} activități} other {{count} de activități}}",
+      "progress": "{count, plural, one {{completed}/{count} activitate} few {{completed}/{count} activități} other {{completed}/{count} de activități}}",
+      "in_project": "{count, plural, one {Există {count} activitate în acest proiect} few {Există {count} activități în acest proiect} other {Există {count} de activități în acest proiect}}",
+      "in_archive": "{count, plural, one {Există {count} activitate în arhiva acestui proiect} few {Există {count} activități în arhiva acestui proiect} other {Există {count} de activități în arhiva acestui proiect}}",
+      "in_cycle": "{count, plural, one {Există {count} activitate în acest ciclu} few {Există {count} activități în acest ciclu} other {Există {count} de activități în acest ciclu}}",
+      "in_module": "{count, plural, one {Există {count} activitate în acest modul} few {Există {count} activități în acest modul} other {Există {count} de activități în acest modul}}"
+    },
     "edit": "Editează activitatea",
     "title": {
       "label": "Titlul activității",
-      "required": "Titlul activității este obligatoriu."
+      "required": "Titlul activității este obligatoriu.",
+      "not_informative": "Titlul activității nu este suficient de informativ pentru a genera descrierea. Încercați cu un alt titlu."
     },
     "add": {
       "press_enter": "Apasă 'Enter' pentru a adăuga o altă activitate",
       "label": "Adaugă activitate",
       "cycle": {
         "failed": "Activitatea nu a putut fi adăugată în ciclu. Te rugăm să încerci din nou.",
-        "success": "{count, plural, one {Activitate} other {Activități}} adăugată(e) în ciclu cu succes.",
+        "failed_selected": "Activitățile selectate nu au putut fi adăugate în ciclu. Vă rugăm să încercați din nou.",
+        "success": "{count, plural, one {Activitatea a fost adăugată în ciclu cu succes.} few {Activitățile au fost adăugate în ciclu cu succes.} other {Activitățile au fost adăugate în ciclu cu succes.}}",
         "loading": "Se adaugă {count, plural, one {activitate} other {activități}} în ciclu"
+      },
+      "module": {
+        "success": "{count, plural, one {Activitatea a fost adăugată în modul cu succes.} few {Activitățile au fost adăugate în modul cu succes.} other {Activitățile au fost adăugate în modul cu succes.}}",
+        "failed_selected": "Activitățile selectate nu au putut fi adăugate în modul. Vă rugăm să încercați din nou."
       },
       "assignee": "Adaugă responsabili",
       "start_date": "Adaugă data de început",
@@ -81,6 +95,18 @@
         "calendar": "Vizualizare tip Calendar",
         "spreadsheet": "Vizualizare tip Tabel",
         "gantt": "Vizualizare tip Cronologic"
+      },
+      "drop_here_to_move": "Trageți aici pentru a muta activitatea",
+      "drop_here_to_delete": "Trageți aici pentru a șterge activitatea.",
+      "cannot_move": {
+        "title": "Activitatea nu poate fi mutată",
+        "not_allowed": "Nu aveți permisiunea de a muta această activitate",
+        "disabled_for_grouping": "Tragerea și plasarea sunt dezactivate pentru gruparea curentă"
+      },
+      "load_error": {
+        "title": "Activitățile nu au putut fi încărcate",
+        "description": "Serverul a returnat o eroare sau un răspuns incompatibil. Reîncărcați pagina pentru a încerca din nou.",
+        "reload": "Reîncarcă pagina"
       }
     },
     "states": {
@@ -164,7 +190,8 @@
       }
     },
     "sibling": {
-      "label": "Activități înrudite"
+      "label": "Activități înrudite",
+      "empty": "Nicio activitate înrudită"
     },
     "archive": {
       "description": "Doar activitățile finalizate sau anulate\npot fi arhivate",
@@ -204,7 +231,12 @@
     "copy_link": "Copiază link-ul activității",
     "delete": {
       "label": "Șterge activitatea",
-      "error": "Eroare la ștergerea activității"
+      "error": "Eroare la ștergerea activității",
+      "confirmation": "Sigur doriți să ștergeți activitatea {value}? Toate datele legate de activitate vor fi eliminate definitiv. Această acțiune nu poate fi anulată.",
+      "bulk": {
+        "label": "Șterge activitățile selectate",
+        "success": "Activitățile au fost șterse"
+      }
     },
     "subscription": {
       "actions": {
@@ -214,6 +246,9 @@
     },
     "select": {
       "error": "Selectează cel puțin o activitate",
+      "label": "Selectează activitatea",
+      "to_delete": "Selectați activitățile de șters",
+      "only_current_project": "Pot fi selectate doar activitățile din proiectul curent.",
       "empty": "Nicio activitate selectată",
       "add_selected": "Adaugă activitățile selectate",
       "select_all": "Selectează tot",
@@ -236,7 +271,11 @@
         "error": {
           "message": "Duplicarea activității a eșuat"
         }
-      }
+      },
+      "due_date_before_start_date": "Termenul limită nu poate fi înaintea datei de început a activității.",
+      "dates_update_failed": "Datele activității nu au putut fi actualizate. Vă rugăm să încercați mai târziu.",
+      "update_failed": "Activitatea nu a putut fi actualizată. Vă rugăm să încercați din nou.",
+      "update_error": "Eroare la actualizarea activității"
     },
     "pages": {
       "link_pages": "Conectează pagini",
@@ -282,7 +321,8 @@
     "archived_group": {
       "label": "Arhivat",
       "cycle_drop_error": "Acest ciclu este arhivat. Activitățile nu pot fi mutate în el.",
-      "module_drop_error": "Acest modul este arhivat. Activitățile nu pot fi mutate în el."
+      "module_drop_error": "Acest modul este arhivat. Activitățile nu pot fi mutate în el.",
+      "completed_cycle_drop_error": "Activitatea nu poate fi mutată în cicluri finalizate"
     },
     "assignee_count": "{count, plural, one {# responsabil} few {# responsabili} other {# de responsabili}}",
     "description_load_failed": "Descrierea nu a putut fi încărcată.",
@@ -293,6 +333,7 @@
     }
   },
   "sub_work_item": {
+    "count": "{count, plural, one {{count} sub-activitate} few {{count} sub-activități} other {{count} de sub-activități}}",
     "update": {
       "success": "Sub-activitatea a fost actualizată cu succes",
       "error": "Eroare la actualizarea sub-activității"
@@ -445,6 +486,11 @@
     "title": {
       "label": "Titlu sarcină majoră",
       "required": "Titlul sarcinii majore este obligatoriu."
+    },
+    "update_failed": "Sarcina majoră nu a putut fi actualizată. Vă rugăm să încercați din nou.",
+    "drop_here_to_move": "Trageți aici pentru a muta sarcina majoră",
+    "delete": {
+      "confirmation": "Sigur doriți să ștergeți sarcina majoră {value}? Toate datele legate de sarcina majoră vor fi eliminate definitiv. Această acțiune nu poate fi anulată."
     }
   },
   "workshop_planner": {

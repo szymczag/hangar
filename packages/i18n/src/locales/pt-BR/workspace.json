@@ -50,6 +50,14 @@
       }
     }
   },
+  "workspace_invitation": {
+    "title": "Você recebeu um convite para {workspace}",
+    "already_member_title": "Você já é membro de {workspace}",
+    "inactive_title": "Este link de convite não está mais ativo.",
+    "description": "No seu espaço de trabalho, você cria projetos, colabora nos itens de trabalho e organiza diferentes frentes de trabalho na sua conta do Hangar.",
+    "open_github_issue": "Abrir uma issue no GitHub",
+    "start_from_empty_project": "Ou começar com um projeto vazio"
+  },
   "workspace_dashboard": {
     "empty_state": {
       "general": {
@@ -263,6 +271,11 @@
         "description": "Itens de trabalho que se aplicam aos filtros, rastreie todos eles aqui."
       }
     },
+    "not_found": {
+      "title": "A visualização não existe",
+      "description": "A visualização que você procura não existe ou você não tem permissão para vê-la.",
+      "go_to_all_work_items": "Ir para todos os itens de trabalho"
+    },
     "delete_view": {
       "title": "Tem certeza de que deseja excluir esta visualização?",
       "content": "Se você confirmar, todas as opções de classificação, filtro e exibição + o layout que você escolheu para esta visualização serão excluídos permanentemente sem nenhuma maneira de restaurá-los."
@@ -281,6 +294,10 @@
       "title": "Excluir rascunho",
       "description": "Tem certeza de que deseja excluir este rascunho? Isso não pode ser desfeito."
     },
+    "save_modal": {
+      "title": "Salvar este rascunho?",
+      "description": "Você pode salvar este item de trabalho em Rascunhos e voltar a ele mais tarde."
+    },
     "toasts": {
       "created": {
         "success": "Rascunho criado",
@@ -290,7 +307,8 @@
         "success": "Rascunho excluído"
       },
       "moved": {
-        "changed": "O rascunho foi alterado. Recarregue-o e tente novamente."
+        "changed": "O rascunho foi alterado. Recarregue-o e tente novamente.",
+        "error": "Não foi possível mover o item de trabalho para o projeto. Tente novamente."
       }
     },
     "properties_not_kept": "Rascunhos não guardam as propriedades do item de trabalho. Defina-as ao mover o rascunho para um projeto."

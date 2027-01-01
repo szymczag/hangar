@@ -18,7 +18,8 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { initPromise } from "@plane/i18n";
 
 const ID = "3fa85f64-5717-4562-b3fc-2c963f66afa6";
 const DAY = 24 * 60 * 60 * 1000;
@@ -119,6 +120,9 @@ const VISITORS = [
   ["before the store has an answer", undefined],
   ["with the 401 body in the store", { detail: "Authentication credentials were not provided." }],
 ] as const;
+
+// The real English files, so the assertions read as the page does.
+beforeAll(() => initPromise);
 
 beforeEach(() => {
   vi.resetAllMocks();

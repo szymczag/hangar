@@ -67,6 +67,10 @@
       "description": "Las vistas son filtros guardados que te ayudan a acceder rápidamente a la información que más usas. Colabora sin esfuerzo mientras los compañeros de equipo comparten y adaptan las vistas a sus necesidades específicas.",
       "cta_primary": "Crear vista"
     },
+    "view_work_items": {
+      "title": "Los elementos de trabajo de la vista aparecerán aquí",
+      "description": "Los elementos de trabajo le ayudan a seguir cada tarea. Con ellos sabe qué está pasando, quién trabaja en ello y qué está terminado."
+    },
     "no_work_items_in_project": {
       "title": "Aún no hay elementos de trabajo en el proyecto",
       "description": "Agrega elementos de trabajo a tu proyecto y divide tu trabajo en piezas rastreables con vistas.",

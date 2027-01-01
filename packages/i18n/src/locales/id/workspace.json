@@ -50,6 +50,14 @@
       }
     }
   },
+  "workspace_invitation": {
+    "title": "Anda diundang ke {workspace}",
+    "already_member_title": "Anda sudah menjadi anggota {workspace}",
+    "inactive_title": "Tautan undangan ini tidak aktif lagi.",
+    "description": "Di ruang kerja, Anda akan membuat proyek, berkolaborasi pada item kerja, dan mengatur berbagai alur kerja di akun Hangar Anda.",
+    "open_github_issue": "Buka issue GitHub",
+    "start_from_empty_project": "Atau mulai dari proyek kosong"
+  },
   "workspace_dashboard": {
     "empty_state": {
       "general": {
@@ -263,6 +271,11 @@
         "description": "Item kerja yang menerapkan filter ini, lacak semuanya di sini."
       }
     },
+    "not_found": {
+      "title": "Tampilan tidak ada",
+      "description": "Tampilan yang Anda cari tidak ada atau Anda tidak memiliki izin untuk melihatnya.",
+      "go_to_all_work_items": "Buka semua item kerja"
+    },
     "delete_view": {
       "title": "Apakah Anda yakin ingin menghapus tampilan ini?",
       "content": "Jika Anda mengonfirmasi, semua opsi pengurutan, filter, dan tampilan + tata letak yang telah Anda pilih untuk tampilan ini akan dihapus secara permanen tanpa cara untuk memulihkannya."
@@ -281,6 +294,10 @@
       "title": "Hapus draf",
       "description": "Apakah Anda yakin ingin menghapus draf ini? Tindakan ini tidak dapat dibatalkan."
     },
+    "save_modal": {
+      "title": "Simpan draf ini?",
+      "description": "Anda dapat menyimpan item kerja ini ke Draf untuk dilanjutkan nanti."
+    },
     "toasts": {
       "created": {
         "success": "Draf berhasil dibuat",
@@ -290,7 +307,8 @@
         "success": "Draf berhasil dihapus"
       },
       "moved": {
-        "changed": "Draf telah berubah. Muat ulang draf lalu coba lagi."
+        "changed": "Draf telah berubah. Muat ulang draf lalu coba lagi.",
+        "error": "Gagal memindahkan item kerja ke proyek. Silakan coba lagi."
       }
     },
     "properties_not_kept": "Draf tidak menyimpan properti item kerja. Atur properti tersebut saat Anda memindahkan draf ke proyek."

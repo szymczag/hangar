@@ -2,6 +2,29 @@
   "work_item_types": {
     "label": "工作项类型",
     "label_lowercase": "工作项类型",
+    "load_failed": "加载工作项类型失败。请在提交前重试。",
+    "schema_not_ready": {
+      "title": "无法验证工作项属性",
+      "message": "工作项类型架构尚不可用。请在加载完成后重试。"
+    },
+    "project": {
+      "description": "使用任务、史诗和自定义类型组织工作。史诗是 1 级工作项，显示在工作项中。",
+      "new_name": "新工作项类型的名称",
+      "new_placeholder": "例如：缺陷",
+      "add": "添加类型",
+      "icon_update_error": "更新工作项类型图标失败。",
+      "create_error": "创建工作项类型失败。",
+      "enable": {
+        "button": "启用工作项类型",
+        "success_title": "已启用工作项类型",
+        "success_message": "任务和史诗现已可在此项目中使用。",
+        "error": "启用工作项类型失败。"
+      },
+      "not_enabled": {
+        "title": "未启用工作项类型",
+        "description": "启用后，您可以在共享的工作项视图中创建任务和史诗。"
+      }
+    },
     "settings": {
       "description": "自定义并添加您自己的属性以适应团队需求。",
       "cant_delete_default_message": "无法删除此工作项类型，因为它已设置为该项目的默认类型。",

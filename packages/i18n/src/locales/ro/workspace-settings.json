@@ -139,6 +139,24 @@
           "all": "Trimite-mi tot",
           "individual": "Selectează evenimente individuale"
         },
+        "events": {
+          "project": {
+            "description": "Proiect creat, actualizat sau șters"
+          },
+          "cycle": {
+            "description": "Ciclu creat, actualizat sau șters"
+          },
+          "work_item": {
+            "description": "Activitate creată, actualizată, ștearsă, adăugată într-un ciclu sau modul"
+          },
+          "module": {
+            "description": "Modul creat, actualizat sau șters"
+          },
+          "work_item_comment": {
+            "label": "Comentarii la activități",
+            "description": "Comentariu publicat, actualizat sau șters"
+          }
+        },
         "toasts": {
           "created": {
             "title": "Punct de notificare (webhook) creat",

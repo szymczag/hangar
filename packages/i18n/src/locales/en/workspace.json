@@ -50,6 +50,14 @@
       }
     }
   },
+  "workspace_invitation": {
+    "title": "You have been invited to {workspace}",
+    "already_member_title": "You are already a member of {workspace}",
+    "inactive_title": "This invitation link is not active anymore.",
+    "description": "Your workspace is where you'll create projects, collaborate on your work items, and organize different streams of work in your Hangar account.",
+    "open_github_issue": "Open a GitHub issue",
+    "start_from_empty_project": "Or start from an empty project"
+  },
   "workspace_dashboard": {
     "empty_state": {
       "general": {
@@ -263,6 +271,11 @@
         "description": "Work items that applies to the filters, track all of them here."
       }
     },
+    "not_found": {
+      "title": "View does not exist",
+      "description": "The view you are looking for does not exist or you don't have permission to view it.",
+      "go_to_all_work_items": "Go to All work items"
+    },
     "delete_view": {
       "title": "Are you sure you want to delete this view?",
       "content": "If you confirm, all the sort, filter, and display options + the layout you have chosen for this view will be permanently deleted without any way to restore them."
@@ -281,6 +294,10 @@
       "title": "Delete draft",
       "description": "Are you sure you want to delete this draft? This can't be undone."
     },
+    "save_modal": {
+      "title": "Save this draft?",
+      "description": "You can save this work item to Drafts so you can come back to it later."
+    },
     "toasts": {
       "created": {
         "success": "Draft created",
@@ -290,7 +307,8 @@
         "success": "Draft deleted"
       },
       "moved": {
-        "changed": "The draft changed. Reload it and try again."
+        "changed": "The draft changed. Reload it and try again.",
+        "error": "Failed to move work item to project. Please try again."
       }
     },
     "properties_not_kept": "Drafts don't keep work item properties. Set them when you move the draft to a project."

@@ -175,13 +175,10 @@ export const ModuleCardItem = observer(function ModuleCardItem(props: Props) {
 
   const moduleStatus = MODULE_STATUS.find((status) => status.value === moduleDetails.status);
 
-  const issueCount = moduleDetails
-    ? !moduleTotalIssues || moduleTotalIssues === 0
-      ? `0 work items`
-      : moduleTotalIssues === moduleCompletedIssues
-        ? `${moduleTotalIssues} Work item${moduleTotalIssues > 1 ? `s` : ``}`
-        : `${moduleCompletedIssues}/${moduleTotalIssues} Work items`
-    : `0 work items`;
+  const issueCount =
+    !moduleTotalIssues || moduleTotalIssues === moduleCompletedIssues
+      ? t("issue.count.label", { count: moduleTotalIssues || 0 })
+      : t("issue.count.progress", { completed: moduleCompletedIssues, count: moduleTotalIssues });
 
   const moduleLeadDetails = moduleDetails.lead_id ? getUserDetails(moduleDetails.lead_id) : undefined;
   // One segment per state group; the bar normalises the counts, so an empty module shows only the track.
@@ -239,7 +236,7 @@ export const ModuleCardItem = observer(function ModuleCardItem(props: Props) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-secondary">
               <WorkItemsOutline className="size-4 text-tertiary" />
-              <span className="text-caption-sm-regular text-tertiary">{issueCount ?? "0 Work item"}</span>
+              <span className="text-caption-sm-regular text-tertiary">{issueCount}</span>
             </div>
             <span className="relative z-[1] flex shrink-0 items-center">
               {moduleLeadDetails ? (

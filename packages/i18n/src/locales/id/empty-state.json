@@ -67,6 +67,10 @@
       "description": "Tampilan adalah filter yang disimpan yang membantu Anda mengakses informasi yang paling sering Anda gunakan dengan cepat. Berkolaborasi dengan mudah saat rekan tim berbagi dan menyesuaikan tampilan dengan kebutuhan spesifik mereka.",
       "cta_primary": "Buat tampilan"
     },
+    "view_work_items": {
+      "title": "Item kerja tampilan akan muncul di sini",
+      "description": "Item kerja membantu Anda melacak setiap pekerjaan. Dengan item kerja, Anda tahu apa yang sedang terjadi, siapa yang mengerjakannya, dan apa yang sudah selesai."
+    },
     "no_work_items_in_project": {
       "title": "Belum ada item kerja dalam proyek",
       "description": "Tambahkan item kerja ke proyek Anda dan potong pekerjaan Anda menjadi bagian yang dapat dilacak dengan tampilan.",

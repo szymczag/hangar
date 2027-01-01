@@ -21,7 +21,13 @@
     "in_your_timezone": "In your timezone",
     "transfer_work_items": "Transfer {count} work items",
     "transfer": {
-      "no_cycles_available": "No other cycles available to transfer work items to."
+      "no_cycles_available": "No other cycles available to transfer work items to.",
+      "label": "Transfer work items",
+      "search_placeholder": "Search for a cycle...",
+      "no_current_cycle": "You don’t have any current cycle. Please create one to transfer the work items.",
+      "success": "Work items have been transferred successfully",
+      "error": "Unable to transfer work items. Please try again.",
+      "completed_not_editable": "Completed cycles are not editable."
     },
     "date_range": "Date range",
     "add_date": "Add date",
@@ -36,7 +42,17 @@
       "current": "Current",
       "labels": "Labels",
       "trailing": "Trailing",
-      "leading": "Leading"
+      "leading": "Leading",
+      "pending_work_items": "Pending work items - {count}",
+      "pending_points": "Pending points - {count}",
+      "closed_work_items": "{count, plural, one {{count}/{total} Work item closed} other {{count}/{total} Work items closed}}",
+      "cancelled_work_items_excluded": "{count, plural, one {{count} cancelled work item is excluded from this report.} other {{count} cancelled work items are excluded from this report.}}"
+    },
+    "progress_chart": {
+      "current_work_items": "Current work items",
+      "ideal_work_items": "Ideal work items",
+      "current_points": "Current points",
+      "ideal_points": "Ideal points"
     },
     "upcoming_cycle": {
       "label": "Upcoming cycle"

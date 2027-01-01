@@ -21,7 +21,13 @@
     "in_your_timezone": "Saat diliminizde",
     "transfer_work_items": "{count} iş öğesini aktar",
     "transfer": {
-      "no_cycles_available": "İş öğelerini aktaracak başka döngü bulunamadı."
+      "no_cycles_available": "İş öğelerini aktaracak başka döngü bulunamadı.",
+      "label": "İş öğelerini aktar",
+      "search_placeholder": "Döngü ara...",
+      "no_current_cycle": "Mevcut bir döngünüz yok. İş öğelerini aktarmak için lütfen bir döngü oluşturun.",
+      "success": "İş öğeleri başarıyla aktarıldı",
+      "error": "İş öğeleri aktarılamadı. Lütfen tekrar deneyin.",
+      "completed_not_editable": "Tamamlanan döngüler düzenlenemez."
     },
     "date_range": "Tarih aralığı",
     "add_date": "Tarih ekle",
@@ -36,7 +42,17 @@
       "current": "Mevcut",
       "labels": "Etiketler",
       "trailing": "Geride",
-      "leading": "İlerde"
+      "leading": "İlerde",
+      "pending_work_items": "Bekleyen iş öğeleri: {count}",
+      "pending_points": "Bekleyen puanlar: {count}",
+      "closed_work_items": "{count, plural, one {{count}/{total} iş öğesi kapatıldı} other {{count}/{total} iş öğesi kapatıldı}}",
+      "cancelled_work_items_excluded": "{count, plural, one {İptal edilen {count} iş öğesi bu rapora dahil değildir.} other {İptal edilen {count} iş öğesi bu rapora dahil değildir.}}"
+    },
+    "progress_chart": {
+      "current_work_items": "Mevcut iş öğeleri",
+      "ideal_work_items": "İdeal iş öğeleri",
+      "current_points": "Mevcut puanlar",
+      "ideal_points": "İdeal puanlar"
     },
     "upcoming_cycle": {
       "label": "Yaklaşan döngü"

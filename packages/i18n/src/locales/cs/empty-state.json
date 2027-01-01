@@ -67,6 +67,10 @@
       "description": "Pohledy jsou uložené filtry, které vám pomáhají rychle přistupovat k informacím, které používáte nejčastěji. Spolupracujte bez námahy, zatímco spolupracovníci sdílejí a přizpůsobují pohledy svým specifickým potřebám.",
       "cta_primary": "Vytvořit pohled"
     },
+    "view_work_items": {
+      "title": "Zde se zobrazí pracovní položky pohledu",
+      "description": "Pracovní položky vám pomáhají sledovat jednotlivé úkoly. Díky nim víte, co se děje, kdo na čem pracuje a co je hotové."
+    },
     "no_work_items_in_project": {
       "title": "V projektu zatím nejsou žádné pracovní položky",
       "description": "Přidejte pracovní položky do svého projektu a rozdělte svou práci na sledovatelné části pomocí pohledů.",

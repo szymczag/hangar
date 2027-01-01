@@ -2,18 +2,32 @@
   "issue": {
     "label": "{count, plural, one {作業項目} other {作業項目}}",
     "all": "すべての作業項目",
+    "count": {
+      "label": "{count, plural, one {{count} 件の作業項目} other {{count} 件の作業項目}}",
+      "progress": "{count, plural, one {{completed}/{count} 件の作業項目} other {{completed}/{count} 件の作業項目}}",
+      "in_project": "{count, plural, one {このプロジェクトには {count} 件の作業項目があります} other {このプロジェクトには {count} 件の作業項目があります}}",
+      "in_archive": "{count, plural, one {このプロジェクトのアーカイブには {count} 件の作業項目があります} other {このプロジェクトのアーカイブには {count} 件の作業項目があります}}",
+      "in_cycle": "{count, plural, one {このサイクルには {count} 件の作業項目があります} other {このサイクルには {count} 件の作業項目があります}}",
+      "in_module": "{count, plural, one {このモジュールには {count} 件の作業項目があります} other {このモジュールには {count} 件の作業項目があります}}"
+    },
     "edit": "作業項目を編集",
     "title": {
       "label": "作業項目のタイトル",
-      "required": "作業項目のタイトルは必須です。"
+      "required": "作業項目のタイトルは必須です。",
+      "not_informative": "作業項目のタイトルの情報が足りないため、説明を生成できません。別のタイトルでお試しください。"
     },
     "add": {
       "press_enter": "Enterを押して別の作業項目を追加",
       "label": "作業項目を追加",
       "cycle": {
         "failed": "作業項目をサイクルに追加できませんでした。もう一度お試しください。",
+        "failed_selected": "選択した作業項目をサイクルに追加できませんでした。もう一度お試しください。",
         "success": "{count, plural, one {作業項目} other {作業項目}}をサイクルに追加しました。",
         "loading": "{count, plural, one {作業項目} other {作業項目}}をサイクルに追加中"
+      },
+      "module": {
+        "success": "{count, plural, one {作業項目をモジュールに追加しました。} other {作業項目をモジュールに追加しました。}}",
+        "failed_selected": "選択した作業項目をモジュールに追加できませんでした。もう一度お試しください。"
       },
       "assignee": "担当者を追加",
       "start_date": "開始日を追加",
@@ -81,6 +95,18 @@
         "calendar": "カレンダーレイアウト",
         "spreadsheet": "テーブルレイアウト",
         "gantt": "タイムラインレイアウト"
+      },
+      "drop_here_to_move": "ここにドロップして作業項目を移動",
+      "drop_here_to_delete": "ここにドロップして作業項目を削除します。",
+      "cannot_move": {
+        "title": "作業項目を移動できません",
+        "not_allowed": "この作業項目を移動する権限がありません",
+        "disabled_for_grouping": "現在のグループ化ではドラッグ＆ドロップが無効です"
+      },
+      "load_error": {
+        "title": "作業項目を読み込めませんでした",
+        "description": "サーバーからエラーまたは互換性のない応答が返されました。ページを再読み込みしてもう一度お試しください。",
+        "reload": "ページを再読み込み"
       }
     },
     "states": {
@@ -164,7 +190,8 @@
       }
     },
     "sibling": {
-      "label": "兄弟作業項目"
+      "label": "兄弟作業項目",
+      "empty": "兄弟作業項目はありません"
     },
     "archive": {
       "description": "完了またはキャンセルされた\n作業項目のみアーカイブできます",
@@ -204,7 +231,12 @@
     "copy_link": "作業項目のリンクをコピー",
     "delete": {
       "label": "作業項目を削除",
-      "error": "作業項目の削除中にエラーが発生しました"
+      "error": "作業項目の削除中にエラーが発生しました",
+      "confirmation": "作業項目{value}を削除してもよろしいですか？この作業項目に関連するすべてのデータは完全に削除されます。この操作は元に戻せません。",
+      "bulk": {
+        "label": "選択した作業項目を削除",
+        "success": "作業項目を削除しました"
+      }
     },
     "subscription": {
       "actions": {
@@ -214,6 +246,9 @@
     },
     "select": {
       "error": "少なくとも1つの作業項目を選択してください",
+      "label": "作業項目を選択",
+      "to_delete": "削除する作業項目を選択",
+      "only_current_project": "選択できるのは現在のプロジェクト内の作業項目のみです。",
       "empty": "作業項目が選択されていません",
       "add_selected": "選択した作業項目を追加",
       "select_all": "すべて選択",
@@ -236,7 +271,11 @@
         "error": {
           "message": "作業項目の複製に失敗しました"
         }
-      }
+      },
+      "due_date_before_start_date": "期限日を作業項目の開始日より前にすることはできません。",
+      "dates_update_failed": "作業項目の日付の更新中にエラーが発生しました。後でもう一度お試しください。",
+      "update_failed": "作業項目を更新できませんでした。もう一度お試しください。",
+      "update_error": "作業項目の更新中にエラーが発生しました"
     },
     "pages": {
       "link_pages": "ページを接続",
@@ -282,7 +321,8 @@
     "archived_group": {
       "label": "アーカイブ済み",
       "cycle_drop_error": "このサイクルはアーカイブされています。作業項目を移動することはできません。",
-      "module_drop_error": "このモジュールはアーカイブされています。作業項目を移動することはできません。"
+      "module_drop_error": "このモジュールはアーカイブされています。作業項目を移動することはできません。",
+      "completed_cycle_drop_error": "作業項目を完了したサイクルに移動することはできません"
     },
     "assignee_count": "{count, plural, one {担当者 #人} other {担当者 #人}}",
     "description_load_failed": "説明を読み込めませんでした。",
@@ -293,6 +333,7 @@
     }
   },
   "sub_work_item": {
+    "count": "{count, plural, one {{count} 件のサブ作業項目} other {{count} 件のサブ作業項目}}",
     "update": {
       "success": "サブ作業項目を更新しました",
       "error": "サブ作業項目の更新中にエラーが発生しました"
@@ -445,6 +486,11 @@
     "title": {
       "label": "エピックのタイトル",
       "required": "エピックのタイトルは必須です。"
+    },
+    "update_failed": "エピックを更新できませんでした。もう一度お試しください。",
+    "drop_here_to_move": "ここにドロップしてエピックを移動",
+    "delete": {
+      "confirmation": "エピック{value}を削除してもよろしいですか？このエピックに関連するすべてのデータは完全に削除されます。この操作は元に戻せません。"
     }
   },
   "workshop_planner": {

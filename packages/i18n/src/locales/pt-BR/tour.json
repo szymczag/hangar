@@ -1,5 +1,38 @@
 {
   "product_tour": {
+    "onboarding": {
+      "welcome": {
+        "title": "Boas-vindas ao Hangar, {name}",
+        "description": "Ficamos felizes que você decidiu experimentar o Hangar. Agora você pode gerenciar seus projetos com facilidade. Comece criando um projeto.",
+        "take_tour": "Fazer um tour pelo produto",
+        "skip": "Agora não, vou explorar por conta própria"
+      },
+      "sidebar": {
+        "title": "Vamos começar!",
+        "subtitle": "Aproveite mais o Hangar."
+      },
+      "work_items": {
+        "title": "Planeje com itens de trabalho",
+        "description": "O item de trabalho é o elemento básico do Hangar. A maioria dos conceitos do Hangar está ligada aos itens de trabalho e às suas propriedades."
+      },
+      "cycles": {
+        "title": "Avance com ciclos",
+        "description": "Os ciclos ajudam você e sua equipe a avançar mais rápido, de forma parecida com os sprints do desenvolvimento ágil."
+      },
+      "modules": {
+        "title": "Divida em módulos",
+        "description": "Os módulos dividem algo grande em projetos ou recursos para ajudar você a se organizar melhor."
+      },
+      "views": {
+        "title": "Visualizações",
+        "description": "Crie filtros personalizados para exibir apenas os itens de trabalho que importam para você. Salve e compartilhe seus filtros com poucos cliques."
+      },
+      "pages": {
+        "title": "Documente com páginas",
+        "description": "Use as páginas para anotar rapidamente itens de trabalho em uma reunião ou no começo do dia."
+      },
+      "create_first_project": "Criar seu primeiro projeto"
+    },
     "workitems": {
       "step_zero": {
         "title": "Bem-vindo ao seu espaço de trabalho",

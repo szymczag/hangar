@@ -104,7 +104,7 @@ export const BaseGanttRoot = observer(function BaseGanttRoot(props: IBaseGanttRo
         setToast({
           type: "error",
           title: t("toast.error"),
-          message: "Error while updating work item dates, Please try again Later",
+          message: t("issue.toast.dates_update_failed"),
         });
       }),
     [issues, projectId, workspaceSlug, t]

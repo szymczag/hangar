@@ -18,6 +18,7 @@ import { Switch } from "@makeplane/propel/components/switch";
 import { AddOutline } from "@makeplane/propel/icons";
 import { EmojiPicker, type ChangeHandlerPayload } from "@plane/blocks/emoji-icon-picker";
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import type { TLogoProps } from "@plane/types";
 // components
 import { IssueTypeIdentifier } from "@/components/issues/issue-detail/issue-identifier";
@@ -131,6 +132,7 @@ const TypeLogo = observer(function TypeLogo(props: {
   onChanged: () => void;
 }) {
   const { issueType, workspaceSlug, projectId, isAdmin, onChanged } = props;
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const mark = <IssueTypeIdentifier issueTypeId={issueType.id} projectId={projectId} size="lg" />;
 
@@ -144,7 +146,11 @@ const TypeLogo = observer(function TypeLogo(props: {
       });
       onChanged();
     } catch {
-      setToast({ type: "error", title: "Error!", message: "Failed to update the work item type icon." });
+      setToast({
+        type: "error",
+        title: t("common.error.label"),
+        message: t("work_item_types.project.icon_update_error"),
+      });
     }
   };
 
@@ -289,6 +295,7 @@ const TypeCard = observer(function TypeCard(props: {
 
 export const IssueTypesSettingsRoot = observer(function IssueTypesSettingsRoot(props: Props) {
   const { workspaceSlug, projectId, isAdmin } = props;
+  const { t } = useTranslation();
   // state
   const [newTypeName, setNewTypeName] = useState("");
   const [isCreating, setIsCreating] = useState(false);
@@ -307,11 +314,15 @@ export const IssueTypesSettingsRoot = observer(function IssueTypesSettingsRoot(p
       await mutate();
       setToast({
         type: "success",
-        title: "Work item types enabled",
-        message: "Task and Epic are now available in this project.",
+        title: t("work_item_types.project.enable.success_title"),
+        message: t("work_item_types.project.enable.success_message"),
       });
     } catch {
-      setToast({ type: "error", title: "Error!", message: "Failed to enable work item types." });
+      setToast({
+        type: "error",
+        title: t("common.error.label"),
+        message: t("work_item_types.project.enable.error"),
+      });
     } finally {
       setIsEnabling(false);
     }
@@ -325,7 +336,11 @@ export const IssueTypesSettingsRoot = observer(function IssueTypesSettingsRoot(p
       setNewTypeName("");
       await mutate();
     } catch {
-      setToast({ type: "error", title: "Error!", message: "Failed to create the work item type." });
+      setToast({
+        type: "error",
+        title: t("common.error.label"),
+        message: t("work_item_types.project.create_error"),
+      });
     } finally {
       setIsCreating(false);
     }
@@ -335,10 +350,8 @@ export const IssueTypesSettingsRoot = observer(function IssueTypesSettingsRoot(p
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between border-b border-subtle pb-3">
         <div>
-          <h3 className="text-18 font-medium">Work item types</h3>
-          <p className="text-13 text-tertiary">
-            Organize work with Task, Epic, and custom types. Epics are level 1 work items and appear in Work Items.
-          </p>
+          <h3 className="text-18 font-medium">{t("common.work_item_types")}</h3>
+          <p className="text-13 text-tertiary">{t("work_item_types.project.description")}</p>
         </div>
         {isAdmin && hasSystemTypes && (
           <div className="flex items-center gap-2">
@@ -348,13 +361,13 @@ export const IssueTypesSettingsRoot = observer(function IssueTypesSettingsRoot(p
                   id="new-type-name"
                   size="md"
                   type="text"
-                  aria-label="New work item type name"
+                  aria-label={t("work_item_types.project.new_name")}
                   value={newTypeName}
                   onChange={(e) => setNewTypeName(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") void createType();
                   }}
-                  placeholder="e.g. Bug"
+                  placeholder={t("work_item_types.project.new_placeholder")}
                 />
               </InputGroup>
             </div>
@@ -363,7 +376,7 @@ export const IssueTypesSettingsRoot = observer(function IssueTypesSettingsRoot(p
               size="md"
               stretch="auto"
               icon={<Icon icon={AddOutline} />}
-              label="Add type"
+              label={t("work_item_types.project.add")}
               onClick={() => void createType()}
               disabled={!newTypeName.trim()}
             />
@@ -373,17 +386,17 @@ export const IssueTypesSettingsRoot = observer(function IssueTypesSettingsRoot(p
       {!isLoading && !hasSystemTypes && (
         <div className="flex items-center justify-between gap-4 rounded-lg border border-subtle p-4">
           <div>
-            <p className="text-14 font-medium">Work item types are not enabled</p>
-            <p className="text-13 text-tertiary">
-              Enable them to create Tasks and Epics from the shared Work Items views.
-            </p>
+            <p className="text-14 font-medium">{t("work_item_types.project.not_enabled.title")}</p>
+            <p className="text-13 text-tertiary">{t("work_item_types.project.not_enabled.description")}</p>
           </div>
           {isAdmin && (
             <Button
               variant="primary"
               size="md"
               stretch="auto"
-              label={isEnabling ? "Enabling…" : "Enable work item types"}
+              label={
+                isEnabling ? t("workshop_planner.workshops_card.enabling") : t("work_item_types.project.enable.button")
+              }
               onClick={() => void enableTypes()}
               disabled={isEnabling}
             />

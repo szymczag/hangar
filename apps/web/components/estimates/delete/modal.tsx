@@ -9,6 +9,7 @@ import { observer } from "mobx-react";
 // ui
 import { Button } from "@makeplane/propel/components/button";
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import {
   Dialog,
   DialogActions,
@@ -19,6 +20,8 @@ import {
   DialogMain,
   DialogTitle,
 } from "@makeplane/propel/components/dialog";
+// components
+import { TextWithValue } from "@/components/common/text-with-value";
 // hooks
 import { useProjectEstimates } from "@/hooks/store/estimates";
 import { useEstimate } from "@/hooks/store/estimates/use-estimate";
@@ -36,6 +39,7 @@ export const DeleteEstimateModal = observer(function DeleteEstimateModal(props: 
   // props
   const { workspaceSlug, projectId, estimateId, isOpen, handleClose } = props;
   // hooks
+  const { t } = useTranslation();
   const { areEstimateEnabledByProjectId, deleteEstimate } = useProjectEstimates();
   const { asJson: estimate } = useEstimate(estimateId);
   const { updateProject } = useProject();
@@ -83,16 +87,16 @@ export const DeleteEstimateModal = observer(function DeleteEstimateModal(props: 
           {/* heading */}
           <DialogHeader>
             <DialogHeading>
-              <DialogTitle>Delete Estimate System</DialogTitle>
+              <DialogTitle>{t("project_settings.estimates.delete.title")}</DialogTitle>
             </DialogHeading>
           </DialogHeader>
 
           {/* estimate steps */}
           <DialogBody tabIndex={0}>
             <div className="text-body-sm-regular text-secondary">
-              Deleting the estimate <span className="font-bold text-primary">{estimate?.name}</span>
-              &nbsp;system will remove it from all work items permanently. This action cannot be undone. If you add
-              estimates again, you will need to update all the work items.
+              <TextWithValue text={(value) => t("project_settings.estimates.delete.description", { value })}>
+                <span className="font-bold text-primary">{estimate?.name}</span>
+              </TextWithValue>
             </div>
           </DialogBody>
         </DialogMain>
@@ -104,7 +108,7 @@ export const DeleteEstimateModal = observer(function DeleteEstimateModal(props: 
             onClick={handleClose}
             disabled={buttonLoader}
             stretch="auto"
-            label="Cancel"
+            label={t("common.cancel")}
           />
           <Button
             variant="danger"
@@ -112,7 +116,7 @@ export const DeleteEstimateModal = observer(function DeleteEstimateModal(props: 
             onClick={handleDeleteEstimate}
             disabled={buttonLoader}
             stretch="auto"
-            label={buttonLoader ? "Deleting" : "Delete Estimate"}
+            label={buttonLoader ? t("common.deleting") : t("project_settings.estimates.delete.button")}
           />
         </DialogActions>
       </DialogContent>

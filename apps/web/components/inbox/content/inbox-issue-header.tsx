@@ -324,14 +324,14 @@ export const InboxIssueActionsHeader = observer(function InboxIssueActionsHeader
                 variant="secondary"
                 size="md"
                 icon={<Icon icon={ChevronUpOutline} />}
-                aria-label="Previous work item"
+                aria-label={t("inbox_issue.actions.previous")}
                 onClick={() => handleInboxIssueNavigation("prev")}
               />
               <IconButton
                 variant="secondary"
                 size="md"
                 icon={<Icon icon={ChevronDownOutline} />}
-                aria-label="Next work item"
+                aria-label={t("inbox_issue.actions.next")}
                 onClick={() => handleInboxIssueNavigation("next")}
               />
             </div>
@@ -435,7 +435,7 @@ export const InboxIssueActionsHeader = observer(function InboxIssueActionsHeader
                             handleActionWithPermission(
                               isProjectAdmin,
                               () => setSelectDuplicateIssue(true),
-                              "Only project admins can mark work item as duplicate"
+                              t("inbox_issue.errors.duplicate_permission")
                             )
                           }
                         />

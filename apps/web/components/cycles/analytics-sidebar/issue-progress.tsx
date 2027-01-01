@@ -12,7 +12,7 @@ import { useSearchParams } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronDownOutline, ChevronUpOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@plane/i18n";
-import type { ICycle, TCyclePlotType, TProgressSnapshot } from "@plane/types";
+import type { ICycle, TCycleEstimateType, TCyclePlotType, TProgressSnapshot } from "@plane/types";
 import { EIssuesStoreType } from "@plane/types";
 import { getDate } from "@plane/utils";
 // hooks
@@ -33,9 +33,9 @@ type Options = {
   label: string;
 };
 
-export const cycleEstimateOptions: Options[] = [
-  { value: "issues", label: "Work items" },
-  { value: "points", label: "Estimates" },
+export const cycleEstimateOptions: { value: TCycleEstimateType; i18n_label: string }[] = [
+  { value: "issues", i18n_label: "common.work_items" },
+  { value: "points", i18n_label: "common.estimates" },
 ];
 export const cycleChartOptions: Options[] = [
   { value: "burndown", label: "Burn-down" },

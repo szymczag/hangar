@@ -76,6 +76,11 @@
     "title": "Zbyt wiele żądań w tej chwili",
     "description": "Hangar otrzymał w krótkim czasie zbyt wiele żądań z tej sieci. Strona sama ponowi próbę, nie trzeba jej odświeżać."
   },
+  "instance_unreachable": {
+    "title": "Nie udało się pobrać danych instancji.",
+    "description": "Nie udało się pobrać szczegółów tej instancji.",
+    "hint": "Spokojnie, to może być tylko problem z połączeniem."
+  },
   "load_more": "Wczytaj więcej",
   "select_or_customize_your_interface_color_scheme": "Wybierz lub dostosuj schemat kolorów interfejsu.",
   "timezone_setting": "Aktualne ustawienie strefy czasowej.",

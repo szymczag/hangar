@@ -9,6 +9,21 @@
     "disconnect_personal_account": "Odpojiť osobný {providerName} účet",
     "not_configured_message_admin": "Integrácia {name} nie je nakonfigurovaná. Kontaktujte správcu vašej inštancie pre konfiguráciu.",
     "not_configured_message_support": "Integrácia {name} nie je nakonfigurovaná. Kontaktujte podporu pre konfiguráciu.",
+    "card": {
+      "github": {
+        "installed": "Aktivujte GitHub v jednotlivých projektoch a synchronizujte ich s konkrétnymi repozitármi.",
+        "not_installed": "Prepojte GitHub so svojím pracovným priestorom Hangar a synchronizujte pracovné položky projektov."
+      },
+      "slack": {
+        "installed": "Aktivujte Slack v jednotlivých projektoch a synchronizujte ich s konkrétnymi kanálmi.",
+        "not_installed": "Prepojte Slack so svojím pracovným priestorom Hangar a synchronizujte pracovné položky projektov."
+      },
+      "no_permission": "Na túto akciu nemáte oprávnenie",
+      "install": "Nainštalovať",
+      "installing": "Inštaluje sa...",
+      "uninstall": "Odinštalovať",
+      "uninstalling": "Odinštalúva sa..."
+    },
     "external_api_unreachable": "Nie je možné pristupovať k externej API. Skúste to prosím neskôr.",
     "error_fetching_supported_integrations": "Nie je možné načítať podporované integrácie. Skúste to prosím neskôr.",
     "back_to_integrations": "Späť na integrácie",

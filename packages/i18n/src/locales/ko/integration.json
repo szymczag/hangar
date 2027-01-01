@@ -9,6 +9,21 @@
     "disconnect_personal_account": "개인 {providerName} 계정 연결 해제",
     "not_configured_message_admin": "{name} 인테그레이션이 구성되지 않았습니다. 인스턴스 관리자에게 문의하여 구성하세요.",
     "not_configured_message_support": "{name} 인테그레이션이 구성되지 않았습니다. 지원팀에 문의하여 구성하세요.",
+    "card": {
+      "github": {
+        "installed": "개별 프로젝트에서 GitHub를 활성화하여 특정 저장소와 동기화하세요.",
+        "not_installed": "GitHub를 Hangar 작업 공간에 연결하여 프로젝트 작업 항목을 동기화하세요."
+      },
+      "slack": {
+        "installed": "개별 프로젝트에서 Slack을 활성화하여 특정 채널과 동기화하세요.",
+        "not_installed": "Slack을 Hangar 작업 공간에 연결하여 프로젝트 작업 항목을 동기화하세요."
+      },
+      "no_permission": "이 작업을 수행할 권한이 없습니다",
+      "install": "설치",
+      "installing": "설치 중...",
+      "uninstall": "제거",
+      "uninstalling": "제거 중..."
+    },
     "external_api_unreachable": "외부 API에 접근할 수 없습니다. 나중에 다시 시도하세요.",
     "error_fetching_supported_integrations": "지원되는 인테그레이션을 가져올 수 없습니다. 나중에 다시 시도하세요.",
     "back_to_integrations": "인테그레이션으로 돌아가기",

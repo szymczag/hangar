@@ -139,6 +139,24 @@
           "all": "Her şeyi gönder",
           "individual": "Tek tek olayları seç"
         },
+        "events": {
+          "project": {
+            "description": "Proje oluşturuldu, güncellendi veya silindi"
+          },
+          "cycle": {
+            "description": "Döngü oluşturuldu, güncellendi veya silindi"
+          },
+          "work_item": {
+            "description": "İş öğesi oluşturuldu, güncellendi, silindi, bir döngüye veya modüle eklendi"
+          },
+          "module": {
+            "description": "Modül oluşturuldu, güncellendi veya silindi"
+          },
+          "work_item_comment": {
+            "label": "İş öğesi yorumları",
+            "description": "Yorum gönderildi, güncellendi veya silindi"
+          }
+        },
         "toasts": {
           "created": {
             "title": "Webhook oluşturuldu",

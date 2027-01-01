@@ -1,5 +1,38 @@
 {
   "product_tour": {
+    "onboarding": {
+      "welcome": {
+        "title": "Willkommen bei Hangar, {name}",
+        "description": "Schön, dass Sie Hangar ausprobieren. Sie können Ihre Projekte jetzt ganz einfach verwalten. Erstellen Sie zum Einstieg ein Projekt.",
+        "take_tour": "Produkttour starten",
+        "skip": "Nein danke, ich sehe mich selbst um"
+      },
+      "sidebar": {
+        "title": "Los geht’s!",
+        "subtitle": "Holen Sie mehr aus Hangar heraus."
+      },
+      "work_items": {
+        "title": "Mit Arbeitselementen planen",
+        "description": "Das Arbeitselement ist der Grundbaustein von Hangar. Die meisten Konzepte in Hangar hängen mit Arbeitselementen und ihren Eigenschaften zusammen."
+      },
+      "cycles": {
+        "title": "Mit Zyklen vorankommen",
+        "description": "Mit Zyklen kommen Sie und Ihr Team schneller voran, ähnlich wie mit den Sprints der agilen Entwicklung."
+      },
+      "modules": {
+        "title": "In Module aufteilen",
+        "description": "Module teilen ein großes Vorhaben in Projekte oder Funktionen auf, damit Sie es besser organisieren können."
+      },
+      "views": {
+        "title": "Ansichten",
+        "description": "Erstellen Sie eigene Filter, um nur die Arbeitselemente anzuzeigen, die für Sie wichtig sind. Speichern und teilen Sie Ihre Filter mit wenigen Klicks."
+      },
+      "pages": {
+        "title": "Mit Seiten dokumentieren",
+        "description": "Mit Seiten halten Sie Arbeitselemente schnell fest, etwa in einer Besprechung oder zu Beginn des Tages."
+      },
+      "create_first_project": "Erstes Projekt erstellen"
+    },
     "workitems": {
       "step_zero": {
         "title": "Willkommen in Ihrem Arbeitsbereich",

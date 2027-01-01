@@ -50,6 +50,14 @@
       }
     }
   },
+  "workspace_invitation": {
+    "title": "Sie wurden zu {workspace} eingeladen",
+    "already_member_title": "Sie sind bereits Mitglied von {workspace}",
+    "inactive_title": "Dieser Einladungslink ist nicht mehr aktiv.",
+    "description": "In Ihrem Arbeitsbereich erstellen Sie Projekte, arbeiten gemeinsam an Arbeitselementen und organisieren verschiedene Arbeitsbereiche in Ihrem Hangar-Konto.",
+    "open_github_issue": "GitHub-Issue öffnen",
+    "start_from_empty_project": "Oder mit einem leeren Projekt beginnen"
+  },
   "workspace_dashboard": {
     "empty_state": {
       "general": {
@@ -263,6 +271,11 @@
         "description": "Hier werden Elemente angezeigt, die den Filterkriterien entsprechen."
       }
     },
+    "not_found": {
+      "title": "Ansicht existiert nicht",
+      "description": "Die gesuchte Ansicht existiert nicht oder Sie haben keine Berechtigung, sie anzuzeigen.",
+      "go_to_all_work_items": "Zu allen Arbeitselementen"
+    },
     "delete_view": {
       "title": "Sind Sie sicher, dass Sie diese Ansicht löschen möchten?",
       "content": "Wenn Sie bestätigen, werden alle Sortier-, Filter- und Anzeigeoptionen + das Layout, das Sie für diese Ansicht gewählt haben, dauerhaft gelöscht und können nicht wiederhergestellt werden."
@@ -281,6 +294,10 @@
       "title": "Entwurf löschen",
       "description": "Möchten Sie diesen Entwurf wirklich löschen? Diese Aktion ist nicht umkehrbar."
     },
+    "save_modal": {
+      "title": "Diesen Entwurf speichern?",
+      "description": "Sie können dieses Arbeitselement als Entwurf speichern und später darauf zurückkommen."
+    },
     "toasts": {
       "created": {
         "success": "Entwurf erstellt",
@@ -290,7 +307,8 @@
         "success": "Entwurf gelöscht"
       },
       "moved": {
-        "changed": "Der Entwurf wurde geändert. Laden Sie ihn neu und versuchen Sie es erneut."
+        "changed": "Der Entwurf wurde geändert. Laden Sie ihn neu und versuchen Sie es erneut.",
+        "error": "Das Arbeitselement konnte nicht in das Projekt verschoben werden. Bitte versuchen Sie es erneut."
       }
     },
     "properties_not_kept": "Entwürfe speichern keine Eigenschaften von Arbeitselementen. Legen Sie diese beim Verschieben des Entwurfs in ein Projekt fest."

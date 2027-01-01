@@ -141,10 +141,8 @@ const PriorityChart = observer(function PriorityChart(props: Props) {
     return parsedBars;
   }, [chart_model, group_by, parsedData, resolvedTheme, workspaceStates, x_axis, y_axis]);
 
-  const yAxisLabel = useMemo(
-    () => ANALYTICS_Y_AXIS_VALUES.find((item) => item.value === props.y_axis)?.label ?? props.y_axis,
-    [props.y_axis]
-  );
+  const yAxisLabelKey = ANALYTICS_Y_AXIS_VALUES.find((item) => item.value === props.y_axis)?.i18n_label;
+  const yAxisLabel = yAxisLabelKey ? t(yAxisLabelKey) : props.y_axis;
   const xAxisLabel = useMemo(
     () => ANALYTICS_X_AXIS_VALUES.find((item) => item.value === props.x_axis)?.label ?? props.x_axis,
     [props.x_axis]

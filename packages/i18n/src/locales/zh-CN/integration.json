@@ -9,6 +9,21 @@
     "disconnect_personal_account": "断开个人 {providerName} 账户连接",
     "not_configured_message_admin": "{name} 集成未配置。请联系您的实例管理员进行配置。",
     "not_configured_message_support": "{name} 集成未配置。请联系支持进行配置。",
+    "card": {
+      "github": {
+        "installed": "在各个项目中启用 GitHub，以便与特定仓库同步。",
+        "not_installed": "将 GitHub 连接到您的 Hangar 工作区，以同步项目工作项。"
+      },
+      "slack": {
+        "installed": "在各个项目中启用 Slack，以便与特定频道同步。",
+        "not_installed": "将 Slack 连接到您的 Hangar 工作区，以同步项目工作项。"
+      },
+      "no_permission": "您没有执行此操作的权限",
+      "install": "安装",
+      "installing": "正在安装...",
+      "uninstall": "卸载",
+      "uninstalling": "正在卸载..."
+    },
     "external_api_unreachable": "无法访问外部 API。请稍后重试。",
     "error_fetching_supported_integrations": "无法获取支持的集成。请稍后重试。",
     "back_to_integrations": "返回集成",

@@ -6,7 +6,22 @@
       "archive_project": {
         "title": "Arhivează proiectul",
         "description": "Arhivarea unui proiect îl va elimina din navigarea laterală, dar vei putea accesa proiectul din pagina ta de proiecte. Poți restaura sau șterge proiectul oricând dorești.",
-        "button": "Arhivează proiectul"
+        "button": "Arhivează proiectul",
+        "modal": {
+          "archive": {
+            "title": "Arhivează {name}",
+            "description": "Acest proiect va fi arhivat împreună cu activitățile, ciclurile, modulele și paginile sale. Activitățile sale nu vor apărea în căutare. Doar administratorii proiectului îl pot restaura.",
+            "success": "{name} a fost arhivat",
+            "error": "Proiectul nu a putut fi arhivat. Vă rugăm să încercați din nou."
+          },
+          "restore": {
+            "title": "Restaurează {name}",
+            "description": "Restaurarea unui proiect îl va activa și îl va face vizibil pentru toți membrii săi. Sigur doriți să continuați?",
+            "loading": "Se restaurează",
+            "success": "Găsiți {name} în proiectele dvs.",
+            "error": "Proiectul nu a putut fi restaurat. Vă rugăm să încercați din nou."
+          }
+        }
       },
       "delete_project": {
         "title": "Șterge proiectul",
@@ -32,6 +47,7 @@
       "default_assignee_description": "Selectați persoana implicită atribuită proiectului.",
       "project_subscribers": "Abonații proiectului",
       "project_subscribers_description": "Selectați membrii care vor primi notificări pentru acest proiect.",
+      "guest_access": "Accesul invitaților",
       "guest_super_permissions": {
         "title": "Acordă acces la perspectivă pentru toți utilizatorii de tip Invitat:",
         "sub_heading": "Aceasta va permite utilizatorilor din categoria Invitați să vadă toate activitățile din proiect."
@@ -49,6 +65,10 @@
       "empty_state": {
         "title": "Nicio stare disponibilă pentru grupul {groupKey}",
         "description": "Te rog să creezi o stare nouă"
+      },
+      "delete": {
+        "has_work_items": "Această stare conține activități. Mutați-le într-o altă stare pentru a o putea șterge.",
+        "error": "Starea nu a putut fi ștearsă. Vă rugăm să încercați din nou."
       }
     },
     "labels": {
@@ -59,6 +79,11 @@
       "label_max_char": "Numele etichetei nu trebuie să depășească 255 de caractere",
       "toast": {
         "error": "Eroare la actualizarea etichetei"
+      },
+      "delete_modal": {
+        "title": "Șterge eticheta",
+        "description": "Sigur doriți să ștergeți {value}? Eticheta va fi eliminată din toate activitățile și din toate perspectivele filtrate după ea.",
+        "error": "Eticheta nu a putut fi ștearsă. Vă rugăm să încercați din nou."
       }
     },
     "estimates": {
@@ -77,6 +102,11 @@
         "enter_estimate_point": "Introdu estimarea",
         "step": "Pasul {step} de {total}",
         "label": "Creează estimare"
+      },
+      "delete": {
+        "title": "Șterge sistemul de estimare",
+        "description": "Ștergerea sistemului de estimare {value} îl va elimina definitiv din toate activitățile. Această acțiune nu poate fi anulată. Dacă adăugați din nou estimări, va trebui să actualizați toate activitățile.",
+        "button": "Șterge estimarea"
       },
       "toasts": {
         "created": {

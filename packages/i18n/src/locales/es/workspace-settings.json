@@ -139,6 +139,24 @@
           "all": "Envíame todo",
           "individual": "Seleccionar eventos individuales"
         },
+        "events": {
+          "project": {
+            "description": "Proyecto creado, actualizado o eliminado"
+          },
+          "cycle": {
+            "description": "Ciclo creado, actualizado o eliminado"
+          },
+          "work_item": {
+            "description": "Elemento de trabajo creado, actualizado, eliminado o agregado a un ciclo o módulo"
+          },
+          "module": {
+            "description": "Módulo creado, actualizado o eliminado"
+          },
+          "work_item_comment": {
+            "label": "Comentarios de elementos de trabajo",
+            "description": "Comentario publicado, actualizado o eliminado"
+          }
+        },
         "toasts": {
           "created": {
             "title": "Webhook creado",

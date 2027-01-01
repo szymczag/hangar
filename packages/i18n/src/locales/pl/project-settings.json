@@ -6,7 +6,22 @@
       "archive_project": {
         "title": "Archiwizuj projekt",
         "description": "Archiwizacja ukryje projekt w menu. Dostęp będzie możliwy przez stronę projektów.",
-        "button": "Archiwizuj projekt"
+        "button": "Archiwizuj projekt",
+        "modal": {
+          "archive": {
+            "title": "Archiwizuj {name}",
+            "description": "Projekt zostanie zarchiwizowany razem z elementami pracy, cyklami, modułami i stronami. Jego elementy pracy nie będą widoczne w wyszukiwaniu. Projekt mogą przywrócić tylko jego administratorzy.",
+            "success": "Zarchiwizowano projekt {name}",
+            "error": "Nie udało się zarchiwizować projektu. Spróbuj ponownie."
+          },
+          "restore": {
+            "title": "Przywróć {name}",
+            "description": "Przywrócenie projektu aktywuje go i sprawi, że będzie widoczny dla wszystkich jego członków. Czy na pewno chcesz kontynuować?",
+            "loading": "Przywracanie",
+            "success": "Projekt {name} znajdziesz wśród swoich projektów.",
+            "error": "Nie udało się przywrócić projektu. Spróbuj ponownie."
+          }
+        }
       },
       "delete_project": {
         "title": "Usuń projekt",
@@ -32,6 +47,7 @@
       "default_assignee_description": "Wybierz domyślnego przypisanego do projektu.",
       "project_subscribers": "Subskrybenci projektu",
       "project_subscribers_description": "Wybierz członków, którzy będą otrzymywać powiadomienia dotyczące tego projektu.",
+      "guest_access": "Dostęp gości",
       "guest_super_permissions": {
         "title": "Nadaj gościom dostęp do wszystkich elementów:",
         "sub_heading": "Goście zobaczą wszystkie elementy w projekcie."
@@ -49,6 +65,10 @@
       "empty_state": {
         "title": "Brak stanów w grupie {groupKey}",
         "description": "Utwórz nowy stan"
+      },
+      "delete": {
+        "has_work_items": "Ten stan zawiera elementy pracy. Przenieś je do innego stanu, aby usunąć ten stan.",
+        "error": "Nie udało się usunąć stanu. Spróbuj ponownie."
       }
     },
     "labels": {
@@ -59,6 +79,11 @@
       "label_max_char": "Nazwa etykiety nie może mieć więcej niż 255 znaków",
       "toast": {
         "error": "Błąd podczas aktualizacji etykiety"
+      },
+      "delete_modal": {
+        "title": "Usuń etykietę",
+        "description": "Czy na pewno chcesz usunąć etykietę {value}? Zniknie ona ze wszystkich elementów pracy i ze wszystkich widoków, które są według niej filtrowane.",
+        "error": "Nie udało się usunąć etykiety. Spróbuj ponownie."
       }
     },
     "estimates": {
@@ -77,6 +102,11 @@
         "enter_estimate_point": "Wpisz oszacowanie",
         "step": "Krok {step} z {total}",
         "label": "Utwórz system szacowania"
+      },
+      "delete": {
+        "title": "Usuń system szacowania",
+        "description": "Usunięcie systemu szacowania {value} trwale usunie go ze wszystkich elementów pracy. Tej operacji nie można cofnąć. Jeśli ponownie dodasz oszacowania, trzeba będzie zaktualizować wszystkie elementy pracy.",
+        "button": "Usuń oszacowanie"
       },
       "toasts": {
         "created": {

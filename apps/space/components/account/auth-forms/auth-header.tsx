@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { useTranslation } from "@plane/i18n";
 // helpers
 import { EAuthModes } from "@/types/auth";
 
@@ -20,38 +21,30 @@ type TAuthHeaderDetails = {
   [mode in EAuthModes]: TAuthHeaderContent;
 };
 
+// i18n keys
 const Titles: TAuthHeaderDetails = {
   [EAuthModes.SIGN_IN]: {
-    header: "Sign in to upvote or comment",
-    subHeader: "Contribute in nudging the features you want to get built.",
+    header: "auth.sign_in.public_board.title",
+    subHeader: "auth.sign_in.public_board.description",
   },
   [EAuthModes.SIGN_UP]: {
-    header: "View, comment, and do more",
-    subHeader: "Sign up or log in to work with Hangar work items and Pages.",
+    header: "auth.sign_up.public_board.title",
+    subHeader: "auth.sign_up.public_board.description",
   },
 };
 
 export function AuthHeader(props: TAuthHeader) {
   const { authMode } = props;
 
-  const getHeaderSubHeader = (mode: EAuthModes | null): TAuthHeaderContent => {
-    if (mode) {
-      return Titles[mode];
-    }
+  const { t } = useTranslation();
 
-    return {
-      header: "Comment or react to work items",
-      subHeader: "Use plane to add your valuable inputs to features.",
-    };
-  };
-
-  const { header, subHeader } = getHeaderSubHeader(authMode);
+  const { header, subHeader } = Titles[authMode];
 
   return (
     <>
       <div className="flex flex-col gap-1">
-        <span className="text-h4-semibold text-primary">{header}</span>
-        <span className="text-h4-semibold text-placeholder">{subHeader}</span>
+        <span className="text-h4-semibold text-primary">{t(header)}</span>
+        <span className="text-h4-semibold text-placeholder">{t(subHeader)}</span>
       </div>
     </>
   );

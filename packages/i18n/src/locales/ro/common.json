@@ -76,6 +76,11 @@
     "title": "Prea multe solicitări în acest moment",
     "description": "Hangar a primit prea multe solicitări din rețeaua dumneavoastră într-un timp scurt. Această pagină reîncearcă singură, nu este nevoie să o reîncărcați."
   },
+  "instance_unreachable": {
+    "title": "Detaliile instanței nu au putut fi preluate.",
+    "description": "Nu am putut prelua detaliile instanței.",
+    "hint": "Nu vă faceți griji, poate fi doar o problemă de conexiune."
+  },
   "load_more": "Încarcă mai mult",
   "select_or_customize_your_interface_color_scheme": "Selectați sau personalizați schema de culori a interfeței dvs.",
   "timezone_setting": "Setarea actuală a fusului orar.",

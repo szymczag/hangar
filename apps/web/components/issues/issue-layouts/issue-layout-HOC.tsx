@@ -8,6 +8,7 @@ import { observer } from "mobx-react";
 // plane imports
 import { WarningTriangleOutline } from "@makeplane/propel/icons";
 import { Button } from "@makeplane/propel/components/button";
+import { useTranslation } from "@plane/i18n";
 import { EIssueLayoutTypes } from "@plane/types";
 // components
 import { LayoutErrorBoundary } from "@/components/common/layout-error-boundary";
@@ -48,6 +49,7 @@ interface Props {
 export const IssueLayoutHOC = observer(function IssueLayoutHOC(props: Props) {
   const { layout } = props;
 
+  const { t } = useTranslation();
   const storeType = useIssueStoreType();
   const { issues } = useIssues(storeType);
 
@@ -60,16 +62,14 @@ export const IssueLayoutHOC = observer(function IssueLayoutHOC(props: Props) {
         <div className="flex max-w-md flex-col items-center gap-4 px-6 text-center">
           <WarningTriangleOutline className="size-10 text-tertiary" />
           <div>
-            <h2 className="text-16 font-semibold text-primary">Work items could not be loaded</h2>
-            <p className="mt-1 text-13 text-tertiary">
-              The server returned an error or an incompatible response. Reload the page to try again.
-            </p>
+            <h2 className="text-16 font-semibold text-primary">{t("issue.layouts.load_error.title")}</h2>
+            <p className="mt-1 text-13 text-tertiary">{t("issue.layouts.load_error.description")}</p>
           </div>
           <Button
             variant="secondary"
             size="md"
             stretch="auto"
-            label="Reload page"
+            label={t("issue.layouts.load_error.reload")}
             onClick={() => window.location.reload()}
           />
         </div>

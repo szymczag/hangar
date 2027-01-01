@@ -1,6 +1,7 @@
 {
   "inbox_issue": {
     "status": {
+      "label": "Stav pracovnej položky",
       "pending": {
         "title": "Čakajúce",
         "description": "Čakajúce"
@@ -25,18 +26,20 @@
     "modals": {
       "decline": {
         "title": "Odmietnuť pracovnú položku",
-        "content": "Naozaj chcete odmietnuť pracovnú položku {value}?"
+        "content": "Naozaj chcete odmietnuť pracovnú položku {value}? Túto akciu nie je možné vrátiť späť."
       },
       "delete": {
         "title": "Zmazať pracovnú položku",
-        "content": "Naozaj chcete zmazať pracovnú položku {value}?",
+        "content": "Naozaj chcete zmazať pracovnú položku {value}? Pracovná položka sa zmaže iba z Príjmu a túto akciu nie je možné vrátiť späť.",
         "success": "Pracovná položka bola úspešne zmazaná"
       }
     },
     "errors": {
       "snooze_permission": "Iba správcovia projektu môžu odkladať/zrušiť odloženie pracovných položiek",
       "accept_permission": "Iba správcovia projektu môžu prijímať pracovné položky",
-      "decline_permission": "Iba správcovia projektu môžu odmietnuť pracovné položky"
+      "decline_permission": "Iba správcovia projektu môžu odmietnuť pracovné položky",
+      "duplicate_permission": "Iba správcovia projektu môžu označovať pracovné položky ako duplikáty",
+      "fetch_failed": "Prijaté pracovné položky sa nepodarilo načítať. Skúste to prosím neskôr."
     },
     "actions": {
       "accept": "Prijať",
@@ -46,6 +49,8 @@
       "copy": "Kopírovať odkaz na pracovnú položku",
       "delete": "Zmazať",
       "open": "Otvoriť pracovnú položku",
+      "previous": "Predchádzajúca pracovná položka",
+      "next": "Ďalšia pracovná položka",
       "mark_as_duplicate": "Označiť ako duplikát",
       "move": "Presunúť {value} do pracovných položiek projektu"
     },
@@ -73,6 +78,7 @@
       },
       "sidebar_closed_tab": {
         "title": "Žiadne uzavreté pracovné položky",
+        "no_requests": "Zatiaľ nebola uzavretá žiadna požiadavka",
         "description": "Všetky prijaté alebo odmietnuté pracovné položky nájdete tu."
       },
       "sidebar_filter": {

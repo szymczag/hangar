@@ -2,6 +2,29 @@
   "work_item_types": {
     "label": "Arbeitsaufgabentypen",
     "label_lowercase": "arbeitsaufgabentypen",
+    "load_failed": "Die Arbeitselementtypen konnten nicht geladen werden. Bitte versuchen Sie es vor dem Absenden erneut.",
+    "schema_not_ready": {
+      "title": "Eigenschaften des Arbeitselements können nicht geprüft werden",
+      "message": "Das Schema des Arbeitselementtyps ist noch nicht verfügbar. Versuchen Sie es erneut, sobald es geladen ist."
+    },
+    "project": {
+      "description": "Organisieren Sie die Arbeit mit Aufgabe, Epic und eigenen Typen. Epics sind Arbeitselemente der Ebene 1 und erscheinen unter Arbeitselemente.",
+      "new_name": "Name des neuen Arbeitselementtyps",
+      "new_placeholder": "z. B. Fehler",
+      "add": "Typ hinzufügen",
+      "icon_update_error": "Das Symbol des Arbeitselementtyps konnte nicht aktualisiert werden.",
+      "create_error": "Der Arbeitselementtyp konnte nicht erstellt werden.",
+      "enable": {
+        "button": "Arbeitselementtypen aktivieren",
+        "success_title": "Arbeitselementtypen aktiviert",
+        "success_message": "Aufgabe und Epic sind jetzt in diesem Projekt verfügbar.",
+        "error": "Die Arbeitselementtypen konnten nicht aktiviert werden."
+      },
+      "not_enabled": {
+        "title": "Arbeitselementtypen sind nicht aktiviert",
+        "description": "Aktivieren Sie sie, um Aufgaben und Epics in den gemeinsamen Ansichten der Arbeitselemente zu erstellen."
+      }
+    },
     "settings": {
       "description": "Passen Sie eigene Eigenschaften an und fügen Sie sie hinzu, um sie an die Bedürfnisse Ihres Teams anzupassen.",
       "cant_delete_default_message": "Dieser Arbeitselementtyp kann nicht gelöscht werden, da er als Standard für dieses Projekt festgelegt ist.",

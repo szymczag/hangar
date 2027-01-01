@@ -1,5 +1,38 @@
 {
   "product_tour": {
+    "onboarding": {
+      "welcome": {
+        "title": "欢迎使用 Hangar，{name}",
+        "description": "很高兴您决定试用 Hangar。现在您可以轻松管理项目。从创建项目开始吧。",
+        "take_tour": "查看产品导览",
+        "skip": "不用了，我自己探索"
+      },
+      "sidebar": {
+        "title": "开始吧！",
+        "subtitle": "充分利用 Hangar。"
+      },
+      "work_items": {
+        "title": "用工作项制定计划",
+        "description": "工作项是 Hangar 的基本组成部分。Hangar 中的大多数概念都与工作项及其属性相关。"
+      },
+      "cycles": {
+        "title": "按周期推进",
+        "description": "周期可帮助您和团队更快地取得进展，类似于敏捷开发中常用的冲刺。"
+      },
+      "modules": {
+        "title": "拆分为模块",
+        "description": "模块将大型工作拆分为项目或功能，帮助您更好地组织。"
+      },
+      "views": {
+        "title": "视图",
+        "description": "创建自定义筛选器，只显示对您重要的工作项。只需点击几下即可保存并分享筛选器。"
+      },
+      "pages": {
+        "title": "用页面记录",
+        "description": "在会议中或一天开始时，使用页面快速记下工作项。"
+      },
+      "create_first_project": "创建您的第一个项目"
+    },
     "workitems": {
       "step_zero": {
         "title": "欢迎来到您的工作区",

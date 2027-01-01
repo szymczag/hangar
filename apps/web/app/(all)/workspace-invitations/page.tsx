@@ -14,6 +14,7 @@ import { AnchorButton } from "@makeplane/propel/components/anchor-button";
 import { Button } from "@makeplane/propel/components/button";
 import { EmptyStateDetailed } from "@plane/blocks/empty-state";
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import { renderFormattedDate } from "@plane/utils";
 // components
 import { LogoSpinner } from "@/components/common/logo-spinner";
@@ -39,6 +40,7 @@ const workspaceService = new WorkspaceService();
 function WorkspaceInvitationPage() {
   const { config: instanceConfigForLinks } = useInstance();
   const linksAllowed = showExternalLinks(instanceConfigForLinks);
+  const { t } = useTranslation();
   // router
   const router = useAppRouter();
   // query params
@@ -128,14 +130,14 @@ function WorkspaceInvitationPage() {
         <EmptyStateDetailed
           align="center"
           assetKey="project"
-          title={`You are already a member of ${invitationDetail.workspace.name}`}
-          description="Your workspace is where you'll create projects, collaborate on your work items, and organize different streams of work in your Hangar account."
+          title={t("workspace_invitation.already_member_title", { workspace: invitationDetail.workspace.name })}
+          description={t("workspace_invitation.description")}
           customButton={
             <Button
               variant="primary"
               size="lg"
               stretch="auto"
-              label="Continue to home"
+              label={t("project_invitation.go_home")}
               nativeButton={false}
               render={<Link href="/" />}
             />
@@ -175,11 +177,21 @@ function WorkspaceInvitationPage() {
         <EmptyStateDetailed
           align="center"
           assetKey="inbox"
-          title={`You have been invited to ${invitationDetail.workspace.name}`}
-          description="Your workspace is where you'll create projects, collaborate on your work items, and organize different streams of work in your Hangar account."
+          title={t("workspace_invitation.title", { workspace: invitationDetail.workspace.name })}
+          description={t("workspace_invitation.description")}
           actions={[
-            { label: "Accept", variant: "primary", disabled: isSubmitting, onClick: () => void respond(true) },
-            { label: "Ignore", variant: "secondary", disabled: isSubmitting, onClick: () => void respond(false) },
+            {
+              label: t("project_invitation.accept"),
+              variant: "primary",
+              disabled: isSubmitting,
+              onClick: () => void respond(true),
+            },
+            {
+              label: t("project_invitation.ignore"),
+              variant: "secondary",
+              disabled: isSubmitting,
+              onClick: () => void respond(false),
+            },
           ]}
         />
       );
@@ -189,15 +201,15 @@ function WorkspaceInvitationPage() {
       <EmptyStateDetailed
         align="center"
         assetKey="invalid-link"
-        title="This invitation link is not active anymore."
-        description="Your workspace is where you'll create projects, collaborate on your work items, and organize different streams of work in your Hangar account."
+        title={t("workspace_invitation.inactive_title")}
+        description={t("workspace_invitation.description")}
         customButton={
           <div className="flex flex-col items-center gap-4">
             <Button
               variant="primary"
               size="lg"
               stretch="auto"
-              label={!currentUser ? "Sign in to continue" : "Continue to home"}
+              label={!currentUser ? t("project_invitation.sign_in") : t("project_invitation.go_home")}
               nativeButton={false}
               render={<Link href="/" />}
             />
@@ -209,14 +221,14 @@ function WorkspaceInvitationPage() {
                     size="md"
                     href="https://github.com/szymczag/hangar"
                     external
-                    label="Star us on GitHub"
+                    label={t("home.star_us_on_github")}
                   />
                   <AnchorButton
                     variant="secondary"
                     size="md"
                     href="https://github.com/szymczag/hangar/issues"
                     external
-                    label="Open a GitHub issue"
+                    label={t("workspace_invitation.open_github_issue")}
                   />
                 </>
               )}
@@ -224,7 +236,7 @@ function WorkspaceInvitationPage() {
                 variant="secondary"
                 size="md"
                 render={<Link href="/" />}
-                label="Or start from an empty project"
+                label={t("workspace_invitation.start_from_empty_project")}
               />
             </div>
           </div>

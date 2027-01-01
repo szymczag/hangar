@@ -2,18 +2,32 @@
   "issue": {
     "label": "{count, plural, one {Pracovná položka} few {Pracovné položky} other {Pracovných položiek}}",
     "all": "Všetky pracovné položky",
+    "count": {
+      "label": "{count, plural, one {{count} pracovná položka} few {{count} pracovné položky} many {{count} pracovnej položky} other {{count} pracovných položiek}}",
+      "progress": "{count, plural, one {{completed}/{count} pracovná položka} few {{completed}/{count} pracovné položky} many {{completed}/{count} pracovnej položky} other {{completed}/{count} pracovných položiek}}",
+      "in_project": "{count, plural, one {V tomto projekte je {count} pracovná položka} few {V tomto projekte sú {count} pracovné položky} many {V tomto projekte je {count} pracovnej položky} other {V tomto projekte je {count} pracovných položiek}}",
+      "in_archive": "{count, plural, one {V archíve tohto projektu je {count} pracovná položka} few {V archíve tohto projektu sú {count} pracovné položky} many {V archíve tohto projektu je {count} pracovnej položky} other {V archíve tohto projektu je {count} pracovných položiek}}",
+      "in_cycle": "{count, plural, one {V tomto cykle je {count} pracovná položka} few {V tomto cykle sú {count} pracovné položky} many {V tomto cykle je {count} pracovnej položky} other {V tomto cykle je {count} pracovných položiek}}",
+      "in_module": "{count, plural, one {V tomto module je {count} pracovná položka} few {V tomto module sú {count} pracovné položky} many {V tomto module je {count} pracovnej položky} other {V tomto module je {count} pracovných položiek}}"
+    },
     "edit": "Upraviť pracovnú položku",
     "title": {
       "label": "Názov pracovnej položky",
-      "required": "Názov pracovnej položky je povinný."
+      "required": "Názov pracovnej položky je povinný.",
+      "not_informative": "Názov pracovnej položky nie je dostatočne výstižný na vygenerovanie popisu. Skúste to prosím s iným názvom."
     },
     "add": {
       "press_enter": "Stlačte 'Enter' pre pridanie ďalšej pracovnej položky",
       "label": "Pridať pracovnú položku",
       "cycle": {
         "failed": "Pridanie pracovnej položky do cyklu zlyhalo. Skúste to prosím znova.",
-        "success": "{count, plural, one {Pracovná položka} few {Pracovné položky} other {Pracovných položiek}} pridaná do cyklu.",
+        "failed_selected": "Vybrané pracovné položky sa nepodarilo pridať do cyklu. Skúste to prosím znova.",
+        "success": "{count, plural, one {Pracovná položka bola pridaná do cyklu.} few {Pracovné položky boli pridané do cyklu.} many {Pracovné položky boli pridané do cyklu.} other {Pracovné položky boli pridané do cyklu.}}",
         "loading": "Pridávanie {count, plural, one {pracovnej položky} few {pracovných položiek} other {pracovných položiek}} do cyklu"
+      },
+      "module": {
+        "success": "{count, plural, one {Pracovná položka bola pridaná do modulu.} few {Pracovné položky boli pridané do modulu.} many {Pracovné položky boli pridané do modulu.} other {Pracovné položky boli pridané do modulu.}}",
+        "failed_selected": "Vybrané pracovné položky sa nepodarilo pridať do modulu. Skúste to prosím znova."
       },
       "assignee": "Pridať priradených",
       "start_date": "Pridať dátum začiatku",
@@ -81,6 +95,18 @@
         "calendar": "Kalendárové rozloženie",
         "spreadsheet": "Tabuľkové rozloženie",
         "gantt": "Rozloženie časovej osi"
+      },
+      "drop_here_to_move": "Pretiahnite sem pre presunutie pracovnej položky",
+      "drop_here_to_delete": "Pretiahnite sem pre zmazanie pracovnej položky.",
+      "cannot_move": {
+        "title": "Pracovnú položku nie je možné presunúť",
+        "not_allowed": "Nemáte oprávnenie presunúť túto pracovnú položku",
+        "disabled_for_grouping": "Presúvanie myšou je pre aktuálne zoskupenie vypnuté"
+      },
+      "load_error": {
+        "title": "Pracovné položky sa nepodarilo načítať",
+        "description": "Server vrátil chybu alebo nekompatibilnú odpoveď. Skúste to znova načítaním stránky.",
+        "reload": "Znova načítať stránku"
       }
     },
     "states": {
@@ -164,7 +190,8 @@
       }
     },
     "sibling": {
-      "label": "Súvisiace pracovné položky"
+      "label": "Súvisiace pracovné položky",
+      "empty": "Žiadne súvisiace pracovné položky"
     },
     "archive": {
       "description": "Archivovať je možné iba dokončené alebo zrušené\npracovné položky",
@@ -204,7 +231,12 @@
     "copy_link": "Kopírovať odkaz na pracovnú položku",
     "delete": {
       "label": "Zmazať pracovnú položku",
-      "error": "Chyba pri mazaní pracovnej položky"
+      "error": "Chyba pri mazaní pracovnej položky",
+      "confirmation": "Naozaj chcete zmazať pracovnú položku {value}? Všetky údaje súvisiace s pracovnou položkou sa natrvalo odstránia. Túto akciu nie je možné vrátiť späť.",
+      "bulk": {
+        "label": "Zmazať vybrané pracovné položky",
+        "success": "Pracovné položky boli zmazané"
+      }
     },
     "subscription": {
       "actions": {
@@ -214,6 +246,9 @@
     },
     "select": {
       "error": "Vyberte aspoň jednu pracovnú položku",
+      "label": "Vybrať pracovnú položku",
+      "to_delete": "Vyberte pracovné položky na zmazanie",
+      "only_current_project": "Vybrať je možné iba pracovné položky z aktuálneho projektu.",
       "empty": "Nie sú vybrané žiadne pracovné položky",
       "add_selected": "Pridať vybrané pracovné položky",
       "select_all": "Vybrať všetko",
@@ -236,7 +271,11 @@
         "error": {
           "message": "Duplikovanie pracovnej položky zlyhalo"
         }
-      }
+      },
+      "due_date_before_start_date": "Termín nemôže byť skôr ako dátum začiatku pracovnej položky.",
+      "dates_update_failed": "Dátumy pracovnej položky sa nepodarilo aktualizovať. Skúste to prosím neskôr.",
+      "update_failed": "Pracovnú položku sa nepodarilo aktualizovať. Skúste to prosím znova.",
+      "update_error": "Pracovnú položku sa nepodarilo aktualizovať"
     },
     "pages": {
       "link_pages": "Prepojiť stránky",
@@ -282,7 +321,8 @@
     "archived_group": {
       "label": "Archivované",
       "cycle_drop_error": "Tento cyklus je archivovaný. Pracovné položky doň nemožno presunúť.",
-      "module_drop_error": "Tento modul je archivovaný. Pracovné položky doň nemožno presunúť."
+      "module_drop_error": "Tento modul je archivovaný. Pracovné položky doň nemožno presunúť.",
+      "completed_cycle_drop_error": "Pracovnú položku nie je možné presunúť do dokončených cyklov"
     },
     "assignee_count": "{count, plural, one {# priradený} few {# priradení} many {# priradeného} other {# priradených}}",
     "description_load_failed": "Popis sa nepodarilo načítať.",
@@ -293,6 +333,7 @@
     }
   },
   "sub_work_item": {
+    "count": "{count, plural, one {{count} podriadená pracovná položka} few {{count} podriadené pracovné položky} many {{count} podriadenej pracovnej položky} other {{count} podriadených pracovných položiek}}",
     "update": {
       "success": "Podriadená pracovná položka bola úspešne aktualizovaná",
       "error": "Chyba pri aktualizácii podriadenej položky"
@@ -445,6 +486,11 @@
     "title": {
       "label": "Názov epiky",
       "required": "Názov epiky je povinný."
+    },
+    "update_failed": "Epiku sa nepodarilo aktualizovať. Skúste to prosím znova.",
+    "drop_here_to_move": "Pretiahnite sem pre presunutie epiky",
+    "delete": {
+      "confirmation": "Naozaj chcete zmazať epiku {value}? Všetky údaje súvisiace s epikou sa natrvalo odstránia. Túto akciu nie je možné vrátiť späť."
     }
   },
   "workshop_planner": {

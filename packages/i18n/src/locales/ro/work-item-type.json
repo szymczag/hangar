@@ -2,6 +2,29 @@
   "work_item_types": {
     "label": "Tipuri de Elemente de Lucru",
     "label_lowercase": "tipuri de elemente de lucru",
+    "load_failed": "Tipurile de activități nu au putut fi încărcate. Încercați din nou înainte de trimitere.",
+    "schema_not_ready": {
+      "title": "Proprietățile activității nu pot fi validate",
+      "message": "Schema tipului de activitate nu este încă disponibilă. Încercați din nou după ce se încarcă."
+    },
+    "project": {
+      "description": "Organizați munca folosind Sarcină, Sarcină majoră și tipuri personalizate. Sarcinile majore sunt activități de nivelul 1 și apar în Activități.",
+      "new_name": "Numele noului tip de activitate",
+      "new_placeholder": "de ex. Eroare",
+      "add": "Adaugă tip",
+      "icon_update_error": "Pictograma tipului de activitate nu a putut fi actualizată.",
+      "create_error": "Tipul de activitate nu a putut fi creat.",
+      "enable": {
+        "button": "Activează tipurile de activități",
+        "success_title": "Tipurile de activități au fost activate",
+        "success_message": "Sarcină și Sarcină majoră sunt acum disponibile în acest proiect.",
+        "error": "Tipurile de activități nu au putut fi activate."
+      },
+      "not_enabled": {
+        "title": "Tipurile de activități nu sunt activate",
+        "description": "Activați-le pentru a crea sarcini și sarcini majore din perspectivele comune ale activităților."
+      }
+    },
     "settings": {
       "description": "Personalizează și adaugă propriile proprietăți pentru a le adapta nevoilor echipei tale.",
       "cant_delete_default_message": "Nu se poate șterge acest tip de element de lucru deoarece este setat ca tip implicit pentru acest proiect.",

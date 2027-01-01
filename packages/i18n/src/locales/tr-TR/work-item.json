@@ -2,18 +2,32 @@
   "issue": {
     "label": "{count, plural, one {İş öğesi} other {İş öğeleri}}",
     "all": "Tüm İş Öğeleri",
+    "count": {
+      "label": "{count, plural, one {{count} iş öğesi} other {{count} iş öğesi}}",
+      "progress": "{count, plural, one {{completed}/{count} iş öğesi} other {{completed}/{count} iş öğesi}}",
+      "in_project": "{count, plural, one {Bu projede {count} iş öğesi var} other {Bu projede {count} iş öğesi var}}",
+      "in_archive": "{count, plural, one {Bu projenin arşivinde {count} iş öğesi var} other {Bu projenin arşivinde {count} iş öğesi var}}",
+      "in_cycle": "{count, plural, one {Bu döngüde {count} iş öğesi var} other {Bu döngüde {count} iş öğesi var}}",
+      "in_module": "{count, plural, one {Bu modülde {count} iş öğesi var} other {Bu modülde {count} iş öğesi var}}"
+    },
     "edit": "İş öğesini düzenle",
     "title": {
       "label": "İş öğesi başlığı",
-      "required": "İş öğesi başlığı gereklidir."
+      "required": "İş öğesi başlığı gereklidir.",
+      "not_informative": "İş öğesi başlığı, açıklama oluşturmak için yeterince bilgilendirici değil. Lütfen farklı bir başlıkla deneyin."
     },
     "add": {
       "press_enter": "Başka bir iş öğesi eklemek için 'Enter'a basın",
       "label": "İş öğesi ekle",
       "cycle": {
         "failed": "İş öğesi döngüye eklenemedi. Lütfen tekrar deneyin.",
+        "failed_selected": "Seçilen iş öğeleri döngüye eklenemedi. Lütfen tekrar deneyin.",
         "success": "{count, plural, one {İş öğesi} other {İş öğeleri}} döngüye başarıyla eklendi.",
         "loading": "{count, plural, one {İş öğesi} other {İş öğeleri}} döngüye ekleniyor"
+      },
+      "module": {
+        "success": "{count, plural, one {İş öğesi modüle başarıyla eklendi.} other {İş öğeleri modüle başarıyla eklendi.}}",
+        "failed_selected": "Seçilen iş öğeleri modüle eklenemedi. Lütfen tekrar deneyin."
       },
       "assignee": "Atanan ekle",
       "start_date": "Başlangıç tarihi ekle",
@@ -81,6 +95,18 @@
         "calendar": "Takvim Düzeni",
         "spreadsheet": "Tablo Düzeni",
         "gantt": "Zaman Çizelgesi Düzeni"
+      },
+      "drop_here_to_move": "İş öğesini taşımak için buraya bırakın",
+      "drop_here_to_delete": "İş öğesini silmek için buraya bırakın.",
+      "cannot_move": {
+        "title": "İş öğesi taşınamıyor",
+        "not_allowed": "Bu iş öğesini taşıma izniniz yok",
+        "disabled_for_grouping": "Geçerli gruplandırmada sürükle bırak devre dışı"
+      },
+      "load_error": {
+        "title": "İş öğeleri yüklenemedi",
+        "description": "Sunucu bir hata veya uyumsuz bir yanıt döndürdü. Tekrar denemek için sayfayı yeniden yükleyin.",
+        "reload": "Sayfayı yeniden yükle"
       }
     },
     "states": {
@@ -164,7 +190,8 @@
       }
     },
     "sibling": {
-      "label": "Kardeş iş öğeleri"
+      "label": "Kardeş iş öğeleri",
+      "empty": "Kardeş iş öğesi yok"
     },
     "archive": {
       "description": "Yalnızca tamamlanmış veya iptal edilmiş\niş öğeleri arşivlenebilir",
@@ -204,7 +231,12 @@
     "copy_link": "İş öğesi bağlantısını kopyala",
     "delete": {
       "label": "İş öğesini sil",
-      "error": "İş öğesi silinirken hata oluştu"
+      "error": "İş öğesi silinirken hata oluştu",
+      "confirmation": "{value} iş öğesini silmek istediğinizden emin misiniz? İş öğesiyle ilgili tüm veriler kalıcı olarak silinecek. Bu işlem geri alınamaz.",
+      "bulk": {
+        "label": "Seçilen iş öğelerini sil",
+        "success": "İş öğeleri başarıyla silindi"
+      }
     },
     "subscription": {
       "actions": {
@@ -214,6 +246,9 @@
     },
     "select": {
       "error": "Lütfen en az bir iş öğesi seçin",
+      "label": "İş öğesi seç",
+      "to_delete": "Silinecek iş öğelerini seçin",
+      "only_current_project": "Yalnızca geçerli projedeki iş öğeleri seçilebilir.",
       "empty": "Hiç iş öğesi seçilmedi",
       "add_selected": "Seçilen iş öğelerini ekle",
       "select_all": "Tümünü seç",
@@ -236,7 +271,11 @@
         "error": {
           "message": "İş öğesi çoğaltılamadı"
         }
-      }
+      },
+      "due_date_before_start_date": "Son tarih, iş öğesinin başlangıç tarihinden önce olamaz.",
+      "dates_update_failed": "İş öğesinin tarihleri güncellenemedi. Lütfen daha sonra tekrar deneyin.",
+      "update_failed": "İş öğesi güncellenemedi. Lütfen tekrar deneyin.",
+      "update_error": "İş öğesi güncellenirken hata oluştu"
     },
     "pages": {
       "link_pages": "Sayfaları bağla",
@@ -282,7 +321,8 @@
     "archived_group": {
       "label": "Arşivlendi",
       "cycle_drop_error": "Bu döngü arşivlendi. İş öğeleri bu döngüye taşınamaz.",
-      "module_drop_error": "Bu modül arşivlendi. İş öğeleri bu modüle taşınamaz."
+      "module_drop_error": "Bu modül arşivlendi. İş öğeleri bu modüle taşınamaz.",
+      "completed_cycle_drop_error": "İş öğesi tamamlanan döngülere taşınamaz"
     },
     "assignee_count": "{count, plural, one {# atanan} other {# atanan}}",
     "description_load_failed": "Açıklama yüklenemedi.",
@@ -293,6 +333,7 @@
     }
   },
   "sub_work_item": {
+    "count": "{count, plural, one {{count} alt iş öğesi} other {{count} alt iş öğesi}}",
     "update": {
       "success": "Alt iş öğesi başarıyla güncellendi",
       "error": "Alt iş öğesi güncellenirken hata oluştu"
@@ -445,6 +486,11 @@
     "title": {
       "label": "Epik Başlığı",
       "required": "Epik başlığı gereklidir."
+    },
+    "update_failed": "Epik güncellenemedi. Lütfen tekrar deneyin.",
+    "drop_here_to_move": "Epiği taşımak için buraya bırakın",
+    "delete": {
+      "confirmation": "{value} epiğini silmek istediğinizden emin misiniz? Epikle ilgili tüm veriler kalıcı olarak silinecek. Bu işlem geri alınamaz."
     }
   },
   "workshop_planner": {

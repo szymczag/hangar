@@ -1,6 +1,7 @@
 {
   "inbox_issue": {
     "status": {
+      "label": "Estado del elemento de trabajo",
       "pending": {
         "title": "Pendiente",
         "description": "Pendiente"
@@ -25,18 +26,20 @@
     "modals": {
       "decline": {
         "title": "Rechazar elemento de trabajo",
-        "content": "¿Estás seguro de que quieres rechazar el elemento de trabajo {value}?"
+        "content": "¿Seguro que quiere rechazar el elemento de trabajo {value}? Esta acción no se puede deshacer."
       },
       "delete": {
         "title": "Eliminar elemento de trabajo",
-        "content": "¿Estás seguro de que quieres eliminar el elemento de trabajo {value}?",
+        "content": "¿Seguro que quiere eliminar el elemento de trabajo {value}? El elemento de trabajo solo se eliminará de Intake y esta acción no se puede deshacer.",
         "success": "Elemento de trabajo eliminado correctamente"
       }
     },
     "errors": {
       "snooze_permission": "Solo los administradores del proyecto pueden posponer/desposponer elementos de trabajo",
       "accept_permission": "Solo los administradores del proyecto pueden aceptar elementos de trabajo",
-      "decline_permission": "Solo los administradores del proyecto pueden rechazar elementos de trabajo"
+      "decline_permission": "Solo los administradores del proyecto pueden rechazar elementos de trabajo",
+      "duplicate_permission": "Solo los administradores del proyecto pueden marcar elementos de trabajo como duplicados",
+      "fetch_failed": "No se pudieron obtener los elementos de trabajo de Intake. Inténtelo de nuevo más tarde."
     },
     "actions": {
       "accept": "Aceptar",
@@ -46,6 +49,8 @@
       "copy": "Copiar enlace del elemento de trabajo",
       "delete": "Eliminar",
       "open": "Abrir elemento de trabajo",
+      "previous": "Elemento de trabajo anterior",
+      "next": "Elemento de trabajo siguiente",
       "mark_as_duplicate": "Marcar como duplicado",
       "move": "Mover {value} a elementos de trabajo del proyecto"
     },
@@ -73,6 +78,7 @@
       },
       "sidebar_closed_tab": {
         "title": "No hay elementos de trabajo cerrados",
+        "no_requests": "Aún no hay solicitudes cerradas",
         "description": "Todos los elementos de trabajo, ya sean aceptados o rechazados, se pueden encontrar aquí."
       },
       "sidebar_filter": {

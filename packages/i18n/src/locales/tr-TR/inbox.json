@@ -1,6 +1,7 @@
 {
   "inbox_issue": {
     "status": {
+      "label": "İş öğesi durumu",
       "pending": {
         "title": "Beklemede",
         "description": "Beklemede"
@@ -25,18 +26,20 @@
     "modals": {
       "decline": {
         "title": "İş öğesini reddet",
-        "content": "{value} iş öğesini reddetmek istediğinizden emin misiniz?"
+        "content": "{value} iş öğesini reddetmek istediğinizden emin misiniz? Bu işlem geri alınamaz."
       },
       "delete": {
         "title": "İş öğesini sil",
-        "content": "{value} iş öğesini silmek istediğinizden emin misiniz?",
+        "content": "{value} iş öğesini silmek istediğinizden emin misiniz? İş öğesi yalnızca Talep bölümünden silinecek ve bu işlem geri alınamaz.",
         "success": "İş öğesi başarıyla silindi"
       }
     },
     "errors": {
       "snooze_permission": "Yalnızca proje yöneticileri iş öğelerini erteleyebilir/ertelemeyi kaldırabilir",
       "accept_permission": "Yalnızca proje yöneticileri iş öğelerini kabul edebilir",
-      "decline_permission": "Yalnızca proje yöneticileri iş öğelerini reddedebilir"
+      "decline_permission": "Yalnızca proje yöneticileri iş öğelerini reddedebilir",
+      "duplicate_permission": "Yalnızca proje yöneticileri iş öğelerini kopya olarak işaretleyebilir",
+      "fetch_failed": "Talep iş öğeleri alınamadı. Lütfen daha sonra tekrar deneyin."
     },
     "actions": {
       "accept": "Kabul Et",
@@ -46,6 +49,8 @@
       "copy": "İş öğesi bağlantısını kopyala",
       "delete": "Sil",
       "open": "İş öğesini aç",
+      "previous": "Önceki iş öğesi",
+      "next": "Sonraki iş öğesi",
       "mark_as_duplicate": "Kopya olarak işaretle",
       "move": "{value} proje iş öğelerine taşı"
     },
@@ -73,6 +78,7 @@
       },
       "sidebar_closed_tab": {
         "title": "Kapalı iş öğesi yok",
+        "no_requests": "Henüz kapatılmış talep yok",
         "description": "Kabul edilen veya reddedilen tüm iş öğeleri burada bulunabilir."
       },
       "sidebar_filter": {

@@ -6,7 +6,22 @@
       "archive_project": {
         "title": "Projeyi arşivle",
         "description": "Bir projeyi arşivlemek, projenizi yan gezintiden kaldırır ancak yine de projeler sayfasından erişebilirsiniz. Projeyi istediğiniz zaman geri yükleyebilir veya silebilirsiniz.",
-        "button": "Projeyi arşivle"
+        "button": "Projeyi arşivle",
+        "modal": {
+          "archive": {
+            "title": "{name} projesini arşivle",
+            "description": "Bu proje; iş öğeleri, döngüleri, modülleri ve sayfalarıyla birlikte arşivlenecek. İş öğeleri aramada görünmeyecek. Projeyi yalnızca proje yöneticileri geri yükleyebilir.",
+            "success": "{name} başarıyla arşivlendi",
+            "error": "Proje arşivlenemedi. Lütfen tekrar deneyin."
+          },
+          "restore": {
+            "title": "{name} projesini geri yükle",
+            "description": "Projeyi geri yüklemek onu etkinleştirir ve tüm proje üyelerine görünür yapar. Devam etmek istediğinizden emin misiniz?",
+            "loading": "Geri yükleniyor",
+            "success": "{name} projesini projelerinizde bulabilirsiniz.",
+            "error": "Proje geri yüklenemedi. Lütfen tekrar deneyin."
+          }
+        }
       },
       "delete_project": {
         "title": "Projeyi sil",
@@ -32,6 +47,7 @@
       "default_assignee_description": "Proje için varsayılan atanacak kişiyi seçin.",
       "project_subscribers": "Proje aboneleri",
       "project_subscribers_description": "Bu proje için bildirim alacak üyeleri seçin.",
+      "guest_access": "Misafir erişimi",
       "guest_super_permissions": {
         "title": "Misafir kullanıcılara tüm iş öğelerini görüntüleme izni ver:",
         "sub_heading": "Bu, misafirlerin tüm proje iş öğelerini görüntülemesine izin verecektir."
@@ -49,6 +65,10 @@
       "empty_state": {
         "title": "{groupKey} grubu için durum yok",
         "description": "Lütfen yeni bir durum oluşturun"
+      },
+      "delete": {
+        "has_work_items": "Bu durumda iş öğeleri var. Durumu silmek için lütfen onları başka bir duruma taşıyın.",
+        "error": "Durum silinemedi. Lütfen tekrar deneyin."
       }
     },
     "labels": {
@@ -59,6 +79,11 @@
       "label_max_char": "Etiket adı 255 karakteri geçmemeli",
       "toast": {
         "error": "Etiket güncellenirken hata oluştu"
+      },
+      "delete_modal": {
+        "title": "Etiketi sil",
+        "description": "{value} etiketini silmek istediğinizden emin misiniz? Etiket, tüm iş öğelerinden ve bu etikete göre filtrelenen tüm görünümlerden kaldırılacak.",
+        "error": "Etiket silinemedi. Lütfen tekrar deneyin."
       }
     },
     "estimates": {
@@ -77,6 +102,11 @@
         "enter_estimate_point": "Tahmin puanı girin",
         "step": "Adım {step} / {total}",
         "label": "Tahmin oluştur"
+      },
+      "delete": {
+        "title": "Tahmin sistemini sil",
+        "description": "{value} tahmin sistemini silmek, onu tüm iş öğelerinden kalıcı olarak kaldırır. Bu işlem geri alınamaz. Yeniden tahmin eklerseniz tüm iş öğelerini güncellemeniz gerekir.",
+        "button": "Tahmini sil"
       },
       "toasts": {
         "created": {

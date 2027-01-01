@@ -139,6 +139,24 @@
           "all": "모든 항목 보내기",
           "individual": "개별 이벤트 선택"
         },
+        "events": {
+          "project": {
+            "description": "프로젝트 생성, 업데이트 또는 삭제"
+          },
+          "cycle": {
+            "description": "주기 생성, 업데이트 또는 삭제"
+          },
+          "work_item": {
+            "description": "작업 항목 생성, 업데이트, 삭제, 주기 또는 모듈에 추가"
+          },
+          "module": {
+            "description": "모듈 생성, 업데이트 또는 삭제"
+          },
+          "work_item_comment": {
+            "label": "작업 항목 댓글",
+            "description": "댓글 게시, 업데이트 또는 삭제"
+          }
+        },
         "toasts": {
           "created": {
             "title": "웹훅 생성됨",

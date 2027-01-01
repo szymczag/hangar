@@ -21,7 +21,13 @@
     "in_your_timezone": "Váš časový pásmo",
     "transfer_work_items": "Presunúť {count} pracovných položiek",
     "transfer": {
-      "no_cycles_available": "Nie sú k dispozícii žiadne iné cykly na prenos pracovných položiek."
+      "no_cycles_available": "Nie sú k dispozícii žiadne iné cykly na prenos pracovných položiek.",
+      "label": "Presunúť pracovné položky",
+      "search_placeholder": "Hľadať cyklus...",
+      "no_current_cycle": "Nemáte žiadny aktuálny cyklus. Vytvorte ho, aby ste mohli pracovné položky presunúť.",
+      "success": "Pracovné položky boli presunuté",
+      "error": "Pracovné položky sa nepodarilo presunúť. Skúste to prosím znova.",
+      "completed_not_editable": "Dokončené cykly nie je možné upravovať."
     },
     "date_range": "Dátumový rozsah",
     "add_date": "Pridať dátum",
@@ -36,7 +42,17 @@
       "current": "Aktuálne",
       "labels": "Štítky",
       "trailing": "Oneskorenie",
-      "leading": "Náskok"
+      "leading": "Náskok",
+      "pending_work_items": "Nevybavené pracovné položky: {count}",
+      "pending_points": "Nevybavené body: {count}",
+      "closed_work_items": "{count, plural, one {Uzavretá {count}/{total} pracovná položka} few {Uzavreté {count}/{total} pracovné položky} many {Uzavretých {count}/{total} pracovnej položky} other {Uzavretých {count}/{total} pracovných položiek}}",
+      "cancelled_work_items_excluded": "{count, plural, one {{count} zrušená pracovná položka nie je zahrnutá v tomto prehľade.} few {{count} zrušené pracovné položky nie sú zahrnuté v tomto prehľade.} many {{count} zrušenej pracovnej položky nie je zahrnutých v tomto prehľade.} other {{count} zrušených pracovných položiek nie je zahrnutých v tomto prehľade.}}"
+    },
+    "progress_chart": {
+      "current_work_items": "Aktuálne pracovné položky",
+      "ideal_work_items": "Ideálne pracovné položky",
+      "current_points": "Aktuálne body",
+      "ideal_points": "Ideálne body"
     },
     "upcoming_cycle": {
       "label": "Nadchádzajúci cyklus"

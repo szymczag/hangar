@@ -14,6 +14,8 @@ import { setToast } from "@plane/blocks/toast";
 import type { TDeDupeIssue, TIssue } from "@plane/types";
 // ui
 import { ConfirmDialog } from "@plane/blocks/dialog";
+// components
+import { TextWithValue } from "@/components/common/text-with-value";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { useProject } from "@/hooks/store/use-project";
@@ -116,14 +118,15 @@ export const DeleteIssueModal = observer(function DeleteIssueModal(props: Props)
       isOpen={isOpen}
       title={t("entity.delete.label", { entity: isEpic ? t("common.epic") : t("common.work_item") })}
       content={
-        <>
-          {/* TODO: Translate here */}
-          {`Are you sure you want to delete ${isEpic ? "epic" : "work item"} `}
+        <TextWithValue
+          text={(value) =>
+            isEpic ? t("epic.delete.confirmation", { value }) : t("issue.delete.confirmation", { value })
+          }
+        >
           <span className="font-medium break-words text-primary">
             {projectDetails?.identifier}-{issue?.sequence_id}
           </span>
-          {` ? All of the data related to the ${isEpic ? "epic" : "work item"} will be permanently removed. This action cannot be undone.`}
-        </>
+        </TextWithValue>
       }
     />
   );

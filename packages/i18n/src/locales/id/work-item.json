@@ -2,18 +2,32 @@
   "issue": {
     "label": "{count, plural, one {Item Kerja} other {Item Kerja}}",
     "all": "Semua Item Kerja",
+    "count": {
+      "label": "{count, plural, one {{count} item kerja} other {{count} item kerja}}",
+      "progress": "{count, plural, one {{completed}/{count} item kerja} other {{completed}/{count} item kerja}}",
+      "in_project": "{count, plural, one {Ada {count} item kerja di proyek ini} other {Ada {count} item kerja di proyek ini}}",
+      "in_archive": "{count, plural, one {Ada {count} item kerja di arsip proyek ini} other {Ada {count} item kerja di arsip proyek ini}}",
+      "in_cycle": "{count, plural, one {Ada {count} item kerja di siklus ini} other {Ada {count} item kerja di siklus ini}}",
+      "in_module": "{count, plural, one {Ada {count} item kerja di modul ini} other {Ada {count} item kerja di modul ini}}"
+    },
     "edit": "Edit item kerja",
     "title": {
       "label": "Judul item kerja",
-      "required": "Judul item kerja diperlukan."
+      "required": "Judul item kerja diperlukan.",
+      "not_informative": "Judul item kerja kurang informatif untuk membuat deskripsi. Silakan coba dengan judul lain."
     },
     "add": {
       "press_enter": "Tekan 'Enter' untuk menambahkan item kerja lainnya",
       "label": "Tambah item kerja",
       "cycle": {
         "failed": "Item kerja tidak dapat ditambahkan ke siklus. Silakan coba lagi.",
+        "failed_selected": "Item kerja yang dipilih tidak dapat ditambahkan ke siklus. Silakan coba lagi.",
         "success": "{count, plural, one {Item Kerja} other {Item Kerja}} berhasil ditambahkan ke siklus.",
         "loading": "Menambahkan {count, plural, one {item kerja} other {item kerja}} ke siklus"
+      },
+      "module": {
+        "success": "{count, plural, one {Item kerja berhasil ditambahkan ke modul.} other {Item kerja berhasil ditambahkan ke modul.}}",
+        "failed_selected": "Item kerja yang dipilih tidak dapat ditambahkan ke modul. Silakan coba lagi."
       },
       "assignee": "Tambah penugasan",
       "start_date": "Tambah tanggal mulai",
@@ -81,6 +95,18 @@
         "calendar": "Tata Letak Kalender",
         "spreadsheet": "Tata Letak Tabel",
         "gantt": "Tata Letak Garis Waktu"
+      },
+      "drop_here_to_move": "Letakkan di sini untuk memindahkan item kerja",
+      "drop_here_to_delete": "Letakkan di sini untuk menghapus item kerja.",
+      "cannot_move": {
+        "title": "Tidak dapat memindahkan item kerja",
+        "not_allowed": "Anda tidak diizinkan memindahkan item kerja ini",
+        "disabled_for_grouping": "Seret dan lepas dinonaktifkan untuk pengelompokan saat ini"
+      },
+      "load_error": {
+        "title": "Item kerja tidak dapat dimuat",
+        "description": "Server mengembalikan kesalahan atau respons yang tidak kompatibel. Muat ulang halaman untuk mencoba lagi.",
+        "reload": "Muat ulang halaman"
       }
     },
     "states": {
@@ -164,7 +190,8 @@
       }
     },
     "sibling": {
-      "label": "Item kerja sejawat"
+      "label": "Item kerja sejawat",
+      "empty": "Tidak ada item kerja sejawat"
     },
     "archive": {
       "description": "Hanya item kerja yang selesai atau dibatalkan\n yang dapat diarsipkan",
@@ -204,7 +231,12 @@
     "copy_link": "Salin tautan item kerja",
     "delete": {
       "label": "Hapus item kerja",
-      "error": "Kesalahan saat menghapus item kerja"
+      "error": "Kesalahan saat menghapus item kerja",
+      "confirmation": "Apakah Anda yakin ingin menghapus item kerja {value}? Semua data terkait item kerja ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.",
+      "bulk": {
+        "label": "Hapus item kerja yang dipilih",
+        "success": "Item kerja berhasil dihapus"
+      }
     },
     "subscription": {
       "actions": {
@@ -214,6 +246,9 @@
     },
     "select": {
       "error": "Silakan pilih setidaknya satu item kerja",
+      "label": "Pilih item kerja",
+      "to_delete": "Pilih item kerja yang akan dihapus",
+      "only_current_project": "Hanya item kerja dalam proyek saat ini yang dapat dipilih.",
       "empty": "Tidak ada item kerja yang dipilih",
       "add_selected": "Tambah item kerja yang dipilih",
       "select_all": "Pilih semua item kerja",
@@ -236,7 +271,11 @@
         "error": {
           "message": "Gagal menduplikasi item kerja"
         }
-      }
+      },
+      "due_date_before_start_date": "Tanggal jatuh tempo tidak boleh sebelum tanggal mulai item kerja.",
+      "dates_update_failed": "Gagal memperbarui tanggal item kerja. Silakan coba lagi nanti.",
+      "update_failed": "Item kerja tidak dapat diperbarui. Silakan coba lagi.",
+      "update_error": "Gagal memperbarui item kerja"
     },
     "pages": {
       "link_pages": "Hubungkan halaman",
@@ -282,7 +321,8 @@
     "archived_group": {
       "label": "Diarsipkan",
       "cycle_drop_error": "Siklus ini diarsipkan. Item kerja tidak dapat dipindahkan ke dalamnya.",
-      "module_drop_error": "Modul ini diarsipkan. Item kerja tidak dapat dipindahkan ke dalamnya."
+      "module_drop_error": "Modul ini diarsipkan. Item kerja tidak dapat dipindahkan ke dalamnya.",
+      "completed_cycle_drop_error": "Item kerja tidak dapat dipindahkan ke siklus yang sudah selesai"
     },
     "assignee_count": "{count, plural, one {# penugas} other {# penugas}}",
     "description_load_failed": "Tidak dapat memuat deskripsi.",
@@ -293,6 +333,7 @@
     }
   },
   "sub_work_item": {
+    "count": "{count, plural, one {{count} sub-item kerja} other {{count} sub-item kerja}}",
     "update": {
       "success": "Sub-item kerja berhasil diperbarui",
       "error": "Kesalahan saat memperbarui sub-item kerja"
@@ -445,6 +486,11 @@
     "title": {
       "label": "Judul Epik",
       "required": "Judul epik wajib diisi."
+    },
+    "update_failed": "Epik tidak dapat diperbarui. Silakan coba lagi.",
+    "drop_here_to_move": "Letakkan di sini untuk memindahkan epik",
+    "delete": {
+      "confirmation": "Apakah Anda yakin ingin menghapus epik {value}? Semua data terkait epik ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan."
     }
   },
   "workshop_planner": {

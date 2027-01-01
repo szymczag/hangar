@@ -1,5 +1,38 @@
 {
   "product_tour": {
+    "onboarding": {
+      "welcome": {
+        "title": "歡迎使用 Hangar，{name}",
+        "description": "很高興您決定試用 Hangar。現在您可以輕鬆管理專案。從建立專案開始吧。",
+        "take_tour": "檢視產品導覽",
+        "skip": "不用了，我自己探索"
+      },
+      "sidebar": {
+        "title": "開始吧！",
+        "subtitle": "充分運用 Hangar。"
+      },
+      "work_items": {
+        "title": "用工作事項規劃",
+        "description": "工作事項是 Hangar 的基本組成部分。Hangar 中的大多數概念都與工作事項及其屬性相關。"
+      },
+      "cycles": {
+        "title": "依週期推進",
+        "description": "週期可協助您和團隊更快取得進展，類似於敏捷開發中常用的衝刺。"
+      },
+      "modules": {
+        "title": "拆分為模組",
+        "description": "模組將大型工作拆分為專案或功能，協助您更好地整理。"
+      },
+      "views": {
+        "title": "檢視",
+        "description": "建立自訂篩選器，只顯示對您重要的工作事項。只需點幾下即可儲存並分享篩選器。"
+      },
+      "pages": {
+        "title": "用頁面記錄",
+        "description": "在會議中或一天開始時，使用頁面快速記下工作事項。"
+      },
+      "create_first_project": "建立您的第一個專案"
+    },
     "workitems": {
       "step_zero": {
         "title": "歡迎來到您的工作區",

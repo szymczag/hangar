@@ -1,6 +1,7 @@
 {
   "inbox_issue": {
     "status": {
+      "label": "작업 항목 상태",
       "pending": {
         "title": "보류 중",
         "description": "보류 중"
@@ -25,18 +26,20 @@
     "modals": {
       "decline": {
         "title": "작업 항목 거절",
-        "content": "작업 항목 {value}을(를) 거절하시겠습니까?"
+        "content": "작업 항목 {value}을(를) 거절하시겠습니까? 이 작업은 취소할 수 없습니다."
       },
       "delete": {
         "title": "작업 항목 삭제",
-        "content": "작업 항목 {value}을(를) 삭제하시겠습니까?",
+        "content": "작업 항목 {value}을(를) 삭제하시겠습니까? 작업 항목은 접수에서만 삭제되며 이 작업은 취소할 수 없습니다.",
         "success": "작업 항목이 성공적으로 삭제되었습니다"
       }
     },
     "errors": {
       "snooze_permission": "프로젝트 관리자만 작업 항목을 미루거나 미루기 해제할 수 있습니다",
       "accept_permission": "프로젝트 관리자만 작업 항목을 수락할 수 있습니다",
-      "decline_permission": "프로젝트 관리자만 작업 항목을 거절할 수 있습니다"
+      "decline_permission": "프로젝트 관리자만 작업 항목을 거절할 수 있습니다",
+      "duplicate_permission": "프로젝트 관리자만 작업 항목을 중복으로 표시할 수 있습니다",
+      "fetch_failed": "접수 작업 항목을 가져오지 못했습니다. 나중에 다시 시도해주세요."
     },
     "actions": {
       "accept": "수락",
@@ -46,6 +49,8 @@
       "copy": "작업 항목 링크 복사",
       "delete": "삭제",
       "open": "작업 항목 열기",
+      "previous": "이전 작업 항목",
+      "next": "다음 작업 항목",
       "mark_as_duplicate": "중복으로 표시",
       "move": "{value}을(를) 프로젝트 작업 항목으로 이동"
     },
@@ -73,6 +78,7 @@
       },
       "sidebar_closed_tab": {
         "title": "닫힌 작업 항목 없음",
+        "no_requests": "아직 닫힌 요청이 없습니다",
         "description": "수락되거나 거절된 모든 작업 항목을 여기에서 찾을 수 있습니다."
       },
       "sidebar_filter": {

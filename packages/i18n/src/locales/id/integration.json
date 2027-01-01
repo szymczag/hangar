@@ -9,6 +9,21 @@
     "disconnect_personal_account": "Putuskan akun personal {providerName}",
     "not_configured_message_admin": "Integrasi {name} tidak dikonfigurasi. Silakan hubungi admin instansi Anda untuk mengonfigurasinya.",
     "not_configured_message_support": "Integrasi {name} tidak dikonfigurasi. Silakan hubungi dukungan untuk mengonfigurasinya.",
+    "card": {
+      "github": {
+        "installed": "Aktifkan GitHub pada masing-masing proyek untuk menyinkronkannya dengan repositori tertentu.",
+        "not_installed": "Hubungkan GitHub dengan ruang kerja Hangar Anda untuk menyinkronkan item kerja proyek."
+      },
+      "slack": {
+        "installed": "Aktifkan Slack pada masing-masing proyek untuk menyinkronkannya dengan saluran tertentu.",
+        "not_installed": "Hubungkan Slack dengan ruang kerja Hangar Anda untuk menyinkronkan item kerja proyek."
+      },
+      "no_permission": "Anda tidak memiliki izin untuk melakukan ini",
+      "install": "Pasang",
+      "installing": "Memasang...",
+      "uninstall": "Copot",
+      "uninstalling": "Mencopot..."
+    },
     "external_api_unreachable": "Tidak dapat mengakses API eksternal. Silakan coba lagi nanti.",
     "error_fetching_supported_integrations": "Tidak dapat mengambil integrasi yang didukung. Silakan coba lagi nanti.",
     "back_to_integrations": "Kembali ke integrasi",

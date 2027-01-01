@@ -50,6 +50,14 @@
       }
     }
   },
+  "workspace_invitation": {
+    "title": "Masz zaproszenie do przestrzeni roboczej {workspace}",
+    "already_member_title": "Należysz już do przestrzeni roboczej {workspace}",
+    "inactive_title": "Ten link z zaproszeniem nie jest już aktywny.",
+    "description": "W przestrzeni roboczej tworzysz projekty, współpracujesz nad elementami pracy i porządkujesz różne obszary pracy na swoim koncie Hangar.",
+    "open_github_issue": "Otwórz zgłoszenie na GitHub",
+    "start_from_empty_project": "Albo zacznij od pustego projektu"
+  },
   "workspace_dashboard": {
     "empty_state": {
       "general": {
@@ -263,6 +271,11 @@
         "description": "Wyświetlane są elementy spełniające filtr."
       }
     },
+    "not_found": {
+      "title": "Widok nie istnieje",
+      "description": "Widok, którego szukasz, nie istnieje lub nie masz uprawnień, aby go zobaczyć.",
+      "go_to_all_work_items": "Przejdź do wszystkich elementów pracy"
+    },
     "delete_view": {
       "title": "Czy na pewno chcesz usunąć ten widok?",
       "content": "Jeśli potwierdzisz, trwale usuniesz opcje sortowania, filtrowania i wyświetlania oraz układ wybrany dla tego widoku. Nie będzie można ich przywrócić."
@@ -281,6 +294,10 @@
       "title": "Usuń szkic",
       "description": "Czy na pewno chcesz usunąć ten szkic? Tej operacji nie można cofnąć."
     },
+    "save_modal": {
+      "title": "Zapisać ten szkic?",
+      "description": "Możesz zapisać ten element pracy w szkicach i wrócić do niego później."
+    },
     "toasts": {
       "created": {
         "success": "Utworzono szkic",
@@ -290,7 +307,8 @@
         "success": "Usunięto szkic"
       },
       "moved": {
-        "changed": "Szkic zmienił się w międzyczasie. Wczytaj go ponownie i spróbuj jeszcze raz."
+        "changed": "Szkic zmienił się w międzyczasie. Wczytaj go ponownie i spróbuj jeszcze raz.",
+        "error": "Nie udało się przenieść elementu pracy do projektu. Spróbuj ponownie."
       }
     },
     "properties_not_kept": "Szkice nie przechowują właściwości elementów pracy. Ustaw je podczas przenoszenia szkicu do projektu."

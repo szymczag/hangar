@@ -139,6 +139,24 @@
           "all": "Wysyłaj wszystko",
           "individual": "Wybierz pojedyncze zdarzenia"
         },
+        "events": {
+          "project": {
+            "description": "Utworzenie, zmiana lub usunięcie projektu"
+          },
+          "cycle": {
+            "description": "Utworzenie, zmiana lub usunięcie cyklu"
+          },
+          "work_item": {
+            "description": "Utworzenie, zmiana lub usunięcie elementu pracy albo dodanie go do cyklu lub modułu"
+          },
+          "module": {
+            "description": "Utworzenie, zmiana lub usunięcie modułu"
+          },
+          "work_item_comment": {
+            "label": "Komentarze do elementów pracy",
+            "description": "Dodanie, zmiana lub usunięcie komentarza"
+          }
+        },
         "toasts": {
           "created": {
             "title": "Webhook utworzony",

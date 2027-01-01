@@ -139,6 +139,24 @@
           "all": "Send me everything",
           "individual": "Select individual events"
         },
+        "events": {
+          "project": {
+            "description": "Project created, updated, or deleted"
+          },
+          "cycle": {
+            "description": "Cycle created, updated, or deleted"
+          },
+          "work_item": {
+            "description": "Work item created, updated, deleted, added to a cycle or module"
+          },
+          "module": {
+            "description": "Module created, updated, or deleted"
+          },
+          "work_item_comment": {
+            "label": "Work item comments",
+            "description": "Comment posted, updated, or deleted"
+          }
+        },
         "toasts": {
           "created": {
             "title": "Webhook created",

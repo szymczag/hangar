@@ -9,6 +9,21 @@
     "disconnect_personal_account": "個人{providerName}アカウントを切断",
     "not_configured_message_admin": "{name}インテグレーションが設定されていません。インスタンス管理者に設定を依頼してください。",
     "not_configured_message_support": "{name}インテグレーションが設定されていません。サポートに設定を依頼してください。",
+    "card": {
+      "github": {
+        "installed": "プロジェクトごとに GitHub を有効にして、特定のリポジトリと同期します。",
+        "not_installed": "GitHub を Hangar のワークスペースに接続して、プロジェクトの作業項目を同期します。"
+      },
+      "slack": {
+        "installed": "プロジェクトごとに Slack を有効にして、特定のチャンネルと同期します。",
+        "not_installed": "Slack を Hangar のワークスペースに接続して、プロジェクトの作業項目を同期します。"
+      },
+      "no_permission": "この操作を行う権限がありません",
+      "install": "インストール",
+      "installing": "インストール中...",
+      "uninstall": "アンインストール",
+      "uninstalling": "アンインストール中..."
+    },
     "external_api_unreachable": "外部APIにアクセスできません。後でもう一度お試しください。",
     "error_fetching_supported_integrations": "サポートされているインテグレーションを取得できません。後でもう一度お試しください。",
     "back_to_integrations": "インテグレーションに戻る",

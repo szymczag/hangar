@@ -6,7 +6,22 @@
       "archive_project": {
         "title": "Archiver le projet",
         "description": "L'archivage d’un projet le retirera de votre navigation latérale, bien que vous pourrez toujours y accéder depuis votre page de projets. Vous pouvez restaurer le projet ou le supprimer quand vous le souhaitez.",
-        "button": "Archiver le projet"
+        "button": "Archiver le projet",
+        "modal": {
+          "archive": {
+            "title": "Archiver {name}",
+            "description": "Ce projet sera archivé avec ses éléments de travail, cycles, modules et pages. Ses éléments de travail n’apparaîtront pas dans la recherche. Seuls les administrateurs du projet peuvent le restaurer.",
+            "success": "{name} a été archivé",
+            "error": "Le projet n’a pas pu être archivé. Veuillez réessayer."
+          },
+          "restore": {
+            "title": "Restaurer {name}",
+            "description": "La restauration d’un projet l’activera et le rendra visible pour tous ses membres. Êtes-vous sûr de vouloir continuer ?",
+            "loading": "Restauration",
+            "success": "Vous retrouverez {name} dans vos projets.",
+            "error": "Le projet n’a pas pu être restauré. Veuillez réessayer."
+          }
+        }
       },
       "delete_project": {
         "title": "Supprimer le projet",
@@ -32,6 +47,7 @@
       "default_assignee_description": "Sélectionnez l’attributaire par défaut du projet.",
       "project_subscribers": "Abonnés du projet",
       "project_subscribers_description": "Sélectionnez les membres qui recevront des notifications pour ce projet.",
+      "guest_access": "Accès invité",
       "guest_super_permissions": {
         "title": "Accorder l’accès en lecture à tous les éléments de travail pour les utilisateurs invités :",
         "sub_heading": "Cela permettra aux invités d’avoir un accès en lecture à tous les éléments de travail du projet."
@@ -49,6 +65,10 @@
       "empty_state": {
         "title": "Aucun état disponible pour le groupe {groupKey}",
         "description": "Veuillez créer un nouvel état"
+      },
+      "delete": {
+        "has_work_items": "Cet état contient des éléments de travail. Veuillez les déplacer vers un autre état pour le supprimer.",
+        "error": "L’état n’a pas pu être supprimé. Veuillez réessayer."
       }
     },
     "labels": {
@@ -59,6 +79,11 @@
       "label_max_char": "Le nom de l’étiquette ne doit pas dépasser 255 caractères",
       "toast": {
         "error": "Erreur lors de la mise à jour de l’étiquette"
+      },
+      "delete_modal": {
+        "title": "Supprimer l’étiquette",
+        "description": "Êtes-vous sûr de vouloir supprimer {value} ? L’étiquette sera retirée de tous les éléments de travail et de toutes les vues filtrées par cette étiquette.",
+        "error": "L’étiquette n’a pas pu être supprimée. Veuillez réessayer."
       }
     },
     "estimates": {
@@ -77,6 +102,11 @@
         "enter_estimate_point": "Saisir une estimation",
         "step": "Étape {step} de {total}",
         "label": "Créer une estimation"
+      },
+      "delete": {
+        "title": "Supprimer le système d’estimation",
+        "description": "La suppression du système d’estimation {value} le retirera définitivement de tous les éléments de travail. Cette action ne peut pas être annulée. Si vous ajoutez de nouveau des estimations, vous devrez mettre à jour tous les éléments de travail.",
+        "button": "Supprimer l’estimation"
       },
       "toasts": {
         "created": {

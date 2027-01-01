@@ -6,6 +6,7 @@
 
 import { useTheme } from "next-themes";
 import { Button } from "@makeplane/propel/components/button";
+import { useTranslation } from "@plane/i18n";
 // assets
 import InstanceFailureDarkImage from "@/app/assets/instance/instance-failure-dark.svg?url";
 import InstanceFailureImage from "@/app/assets/instance/instance-failure.svg?url";
@@ -15,6 +16,7 @@ const handleRetry = () => {
 };
 
 export function InstanceFailureView() {
+  const { t } = useTranslation();
   const { resolvedTheme } = useTheme();
 
   const instanceImage = resolvedTheme === "dark" ? InstanceFailureDarkImage : InstanceFailureImage;
@@ -24,14 +26,14 @@ export function InstanceFailureView() {
       <div className="relative w-auto max-w-2xl space-y-8 py-10">
         <div className="relative flex flex-col items-center justify-center space-y-4">
           <img src={instanceImage} alt="Hangar instance failure" />
-          <h3 className="text-h4-medium text-on-color">Unable to fetch instance details.</h3>
+          <h3 className="text-h4-medium text-on-color">{t("instance_unreachable.title")}</h3>
           <p className="text-center text-body-sm-medium">
-            We were unable to fetch the details of the instance. <br />
-            Fret not, it might just be a connectivity work items.
+            {t("instance_unreachable.description")} <br />
+            {t("instance_unreachable.hint")}
           </p>
         </div>
         <div className="flex justify-center">
-          <Button variant="primary" size="md" stretch="auto" label="Retry" onClick={handleRetry} />
+          <Button variant="primary" size="md" stretch="auto" label={t("common.retry")} onClick={handleRetry} />
         </div>
       </div>
     </div>

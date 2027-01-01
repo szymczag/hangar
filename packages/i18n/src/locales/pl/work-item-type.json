@@ -2,6 +2,29 @@
   "work_item_types": {
     "label": "Typy elementów pracy",
     "label_lowercase": "typy elementów pracy",
+    "load_failed": "Nie udało się wczytać typów elementów pracy. Spróbuj ponownie przed wysłaniem.",
+    "schema_not_ready": {
+      "title": "Nie udało się sprawdzić właściwości elementu pracy",
+      "message": "Schemat typu elementu pracy nie jest jeszcze dostępny. Spróbuj ponownie, gdy się wczyta."
+    },
+    "project": {
+      "description": "Porządkuj pracę za pomocą typów Zadanie, Epik i własnych. Epiki to elementy pracy poziomu 1, widoczne na liście elementów pracy.",
+      "new_name": "Nazwa nowego typu elementu pracy",
+      "new_placeholder": "np. Błąd",
+      "add": "Dodaj typ",
+      "icon_update_error": "Nie udało się zaktualizować ikony typu elementu pracy.",
+      "create_error": "Nie udało się utworzyć typu elementu pracy.",
+      "enable": {
+        "button": "Włącz typy elementów pracy",
+        "success_title": "Włączono typy elementów pracy",
+        "success_message": "W tym projekcie są już dostępne typy Zadanie i Epik.",
+        "error": "Nie udało się włączyć typów elementów pracy."
+      },
+      "not_enabled": {
+        "title": "Typy elementów pracy nie są włączone",
+        "description": "Włącz je, aby tworzyć zadania i epiki we wspólnych widokach elementów pracy."
+      }
+    },
     "settings": {
       "description": "Dostosuj i dodaj własne właściwości, aby dopasować do potrzeb zespołu.",
       "cant_delete_default_message": "Nie można usunąć tego typu elementu pracy, ponieważ jest on ustawiony jako domyślny dla tego projektu.",

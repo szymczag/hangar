@@ -139,6 +139,24 @@
           "all": "すべてを送信",
           "individual": "個別のイベントを選択"
         },
+        "events": {
+          "project": {
+            "description": "プロジェクトの作成、更新、削除"
+          },
+          "cycle": {
+            "description": "サイクルの作成、更新、削除"
+          },
+          "work_item": {
+            "description": "作業項目の作成、更新、削除、サイクルまたはモジュールへの追加"
+          },
+          "module": {
+            "description": "モジュールの作成、更新、削除"
+          },
+          "work_item_comment": {
+            "label": "作業項目のコメント",
+            "description": "コメントの投稿、更新、削除"
+          }
+        },
         "toasts": {
           "created": {
             "title": "Webhook作成完了",

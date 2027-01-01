@@ -76,6 +76,11 @@
     "title": "目前請求過多",
     "description": "Hangar 在短時間內收到來自您網路的過多請求。此頁面會自動重試，無需重新載入。"
   },
+  "instance_unreachable": {
+    "title": "無法取得執行個體詳細資料。",
+    "description": "我們無法取得此執行個體的詳細資料。",
+    "hint": "別擔心，這可能只是連線問題。"
+  },
   "load_more": "載入更多",
   "select_or_customize_your_interface_color_scheme": "選擇或自訂您的介面配色方案。",
   "timezone_setting": "目前的時區設定。",

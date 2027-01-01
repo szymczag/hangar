@@ -67,6 +67,10 @@
       "description": "Görünümler, en çok kullandığınız bilgilere hızlı erişmenize yardımcı olan kaydedilmiş filtrelerdir. Ekip arkadaşları görünümleri paylaşıp kendi özel ihtiyaçlarına göre uyarladıkça zahmetsizce işbirliği yapın.",
       "cta_primary": "Görünüm oluştur"
     },
+    "view_work_items": {
+      "title": "Görünümün iş öğeleri burada görünecek",
+      "description": "İş öğeleri, tek tek işleri takip etmenize yardımcı olur. Böylece neler olduğunu, kimin üzerinde çalıştığını ve nelerin tamamlandığını bilirsiniz."
+    },
     "no_work_items_in_project": {
       "title": "Projede henüz iş öğesi yok",
       "description": "Projenize iş öğeleri ekleyin ve çalışmanızı görünümlerle takip edilebilir parçalara ayırın.",

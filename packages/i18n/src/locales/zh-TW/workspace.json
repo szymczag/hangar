@@ -50,6 +50,14 @@
       }
     }
   },
+  "workspace_invitation": {
+    "title": "您已受邀加入 {workspace}",
+    "already_member_title": "您已是 {workspace} 的成員",
+    "inactive_title": "此邀請連結已失效。",
+    "description": "在工作區中，您可以建立專案、針對工作事項協作，並在您的 Hangar 帳號中整理不同的工作流程。",
+    "open_github_issue": "在 GitHub 上提出 issue",
+    "start_from_empty_project": "或從空白專案開始"
+  },
   "workspace_dashboard": {
     "empty_state": {
       "general": {
@@ -263,6 +271,11 @@
         "description": "符合篩選條件的工作事項，在這裡追蹤它們。"
       }
     },
+    "not_found": {
+      "title": "檢視不存在",
+      "description": "您要尋找的檢視不存在，或者您沒有檢視權限。",
+      "go_to_all_work_items": "前往所有工作事項"
+    },
     "delete_view": {
       "title": "您確定要刪除此視圖嗎？",
       "content": "如果您確認，您為此視圖選擇的所有排序、篩選和顯示選項 + 布局將被永久刪除，無法恢復。"
@@ -281,6 +294,10 @@
       "title": "刪除草稿",
       "description": "您確定要刪除此草稿嗎？此操作無法復原。"
     },
+    "save_modal": {
+      "title": "儲存此草稿？",
+      "description": "您可以將此工作事項儲存為草稿，以便稍後繼續。"
+    },
     "toasts": {
       "created": {
         "success": "草稿已建立",
@@ -290,7 +307,8 @@
         "success": "草稿已刪除"
       },
       "moved": {
-        "changed": "草稿已變更。請重新載入後再試一次。"
+        "changed": "草稿已變更。請重新載入後再試一次。",
+        "error": "將工作事項移動到專案失敗。請再試一次。"
       }
     },
     "properties_not_kept": "草稿不會保留工作事項屬性。請在將草稿移至專案時設定。"

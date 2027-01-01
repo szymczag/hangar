@@ -67,6 +67,10 @@
       "description": "Views are saved filters that help you quickly access the information you use most. Collaborate effortlessly as teammates share and tailor views to their specific needs.",
       "cta_primary": "Create view"
     },
+    "view_work_items": {
+      "title": "View work items will appear here",
+      "description": "Work items help you track individual pieces of work. With work items, keep track of what's going on, who is working on it, and what's done."
+    },
     "no_work_items_in_project": {
       "title": "No work items in the project yet",
       "description": "Add work items to your project and slice your work into trackable pieces with views.",

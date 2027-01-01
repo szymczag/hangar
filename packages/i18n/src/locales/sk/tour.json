@@ -1,5 +1,38 @@
 {
   "product_tour": {
+    "onboarding": {
+      "welcome": {
+        "title": "Vitajte v Hangar, {name}",
+        "description": "Sme radi, že ste sa rozhodli vyskúšať Hangar. Teraz môžete jednoducho spravovať svoje projekty. Začnite vytvorením projektu.",
+        "take_tour": "Spustiť prehliadku produktu",
+        "skip": "Nie, ďakujem, preskúmam to vlastným tempom"
+      },
+      "sidebar": {
+        "title": "Začnime!",
+        "subtitle": "Získajte z Hangar viac."
+      },
+      "work_items": {
+        "title": "Plánujte s pracovnými položkami",
+        "description": "Pracovná položka je základným stavebným prvkom Hangar. Väčšina pojmov v Hangar súvisí s pracovnými položkami a ich vlastnosťami."
+      },
+      "cycles": {
+        "title": "Postupujte v cykloch",
+        "description": "Cykly pomáhajú vám aj vášmu tímu postupovať rýchlejšie, podobne ako šprinty bežné v agilnom vývoji."
+      },
+      "modules": {
+        "title": "Rozdeľte prácu na moduly",
+        "description": "Moduly rozdelia veľký celok na projekty alebo funkcie, aby ste si prácu lepšie usporiadali."
+      },
+      "views": {
+        "title": "Pohľady",
+        "description": "Vytvárajte vlastné filtre a zobrazujte len pracovné položky, na ktorých vám záleží. Filtre uložíte a zdieľate niekoľkými kliknutiami."
+      },
+      "pages": {
+        "title": "Dokumentujte na stránkach",
+        "description": "Na stránky si rýchlo zapíšete pracovné položky počas stretnutia alebo na začiatku dňa."
+      },
+      "create_first_project": "Vytvoriť prvý projekt"
+    },
     "workitems": {
       "step_zero": {
         "title": "Vitajte vo vašom pracovnom priestore",

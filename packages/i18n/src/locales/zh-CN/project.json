@@ -21,7 +21,13 @@
     "in_your_timezone": "在您的时区",
     "transfer_work_items": "转移 {count} 工作项",
     "transfer": {
-      "no_cycles_available": "没有其他可用的周期来转移工作项。"
+      "no_cycles_available": "没有其他可用的周期来转移工作项。",
+      "label": "转移工作项",
+      "search_placeholder": "搜索周期...",
+      "no_current_cycle": "您没有当前周期。请创建一个周期以转移工作项。",
+      "success": "工作项已成功转移",
+      "error": "无法转移工作项。请重试。",
+      "completed_not_editable": "已完成的周期不可编辑。"
     },
     "date_range": "日期范围",
     "add_date": "添加日期",
@@ -36,7 +42,17 @@
       "current": "当前",
       "labels": "标签",
       "trailing": "落后",
-      "leading": "领先"
+      "leading": "领先",
+      "pending_work_items": "待处理工作项：{count}",
+      "pending_points": "待处理点数：{count}",
+      "closed_work_items": "{count, plural, one {已关闭 {count}/{total} 个工作项} other {已关闭 {count}/{total} 个工作项}}",
+      "cancelled_work_items_excluded": "{count, plural, one {{count} 个已取消的工作项未计入此报告。} other {{count} 个已取消的工作项未计入此报告。}}"
+    },
+    "progress_chart": {
+      "current_work_items": "当前工作项",
+      "ideal_work_items": "理想工作项",
+      "current_points": "当前点数",
+      "ideal_points": "理想点数"
     },
     "upcoming_cycle": {
       "label": "即将到来的周期"

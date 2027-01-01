@@ -50,6 +50,14 @@
       }
     }
   },
+  "workspace_invitation": {
+    "title": "{workspace} に招待されました",
+    "already_member_title": "すでに {workspace} のメンバーです",
+    "inactive_title": "この招待リンクは無効になりました。",
+    "description": "ワークスペースでは、プロジェクトを作成し、作業項目で共同作業を行い、Hangar アカウントでさまざまな作業の流れを整理できます。",
+    "open_github_issue": "GitHub で issue を作成",
+    "start_from_empty_project": "または空のプロジェクトから始める"
+  },
   "workspace_dashboard": {
     "empty_state": {
       "general": {
@@ -263,6 +271,11 @@
         "description": "フィルターに該当する作業項目をここで追跡できます。"
       }
     },
+    "not_found": {
+      "title": "ビューが存在しません",
+      "description": "お探しのビューは存在しないか、表示する権限がありません。",
+      "go_to_all_work_items": "すべての作業項目に移動"
+    },
     "delete_view": {
       "title": "このビューを削除してもよろしいですか？",
       "content": "確認すると、このビューに選択したすべてのソート、フィルター、表示オプション + レイアウトが復元不可能な形で完全に削除されます。"
@@ -281,6 +294,10 @@
       "title": "下書きを削除",
       "description": "この下書きを削除してもよろしいですか？この操作は取り消せません。"
     },
+    "save_modal": {
+      "title": "この下書きを保存しますか？",
+      "description": "この作業項目を下書きに保存して、後で再開できます。"
+    },
     "toasts": {
       "created": {
         "success": "下書きを作成しました",
@@ -290,7 +307,8 @@
         "success": "下書きを削除しました"
       },
       "moved": {
-        "changed": "下書きが変更されました。再読み込みしてもう一度お試しください。"
+        "changed": "下書きが変更されました。再読み込みしてもう一度お試しください。",
+        "error": "作業項目をプロジェクトに移動できませんでした。もう一度お試しください。"
       }
     },
     "properties_not_kept": "下書きには作業項目のプロパティは保存されません。下書きをプロジェクトに移動するときに設定してください。"

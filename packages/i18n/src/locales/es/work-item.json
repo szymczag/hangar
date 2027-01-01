@@ -2,18 +2,32 @@
   "issue": {
     "label": "{count, plural, one {Elemento de trabajo} other {Elementos de trabajo}}",
     "all": "Todos los elementos de trabajo",
+    "count": {
+      "label": "{count, plural, one {{count} elemento de trabajo} other {{count} elementos de trabajo}}",
+      "progress": "{count, plural, one {{completed}/{count} elemento de trabajo} other {{completed}/{count} elementos de trabajo}}",
+      "in_project": "{count, plural, one {Hay {count} elemento de trabajo en este proyecto} other {Hay {count} elementos de trabajo en este proyecto}}",
+      "in_archive": "{count, plural, one {Hay {count} elemento de trabajo en el archivo de este proyecto} other {Hay {count} elementos de trabajo en el archivo de este proyecto}}",
+      "in_cycle": "{count, plural, one {Hay {count} elemento de trabajo en este ciclo} other {Hay {count} elementos de trabajo en este ciclo}}",
+      "in_module": "{count, plural, one {Hay {count} elemento de trabajo en este módulo} other {Hay {count} elementos de trabajo en este módulo}}"
+    },
     "edit": "Editar elemento de trabajo",
     "title": {
       "label": "Título del elemento de trabajo",
-      "required": "El título del elemento de trabajo es obligatorio."
+      "required": "El título del elemento de trabajo es obligatorio.",
+      "not_informative": "El título del elemento de trabajo no es lo bastante informativo para generar la descripción. Pruebe con otro título."
     },
     "add": {
       "press_enter": "Presiona 'Enter' para agregar otro elemento de trabajo",
       "label": "Agregar elemento de trabajo",
       "cycle": {
         "failed": "No se pudo agregar el elemento de trabajo al ciclo. Por favor, inténtalo de nuevo.",
+        "failed_selected": "No se pudieron agregar al ciclo los elementos de trabajo seleccionados. Inténtelo de nuevo.",
         "success": "{count, plural, one {Elemento de trabajo agregado} other {Elementos de trabajo agregados}} al ciclo correctamente.",
         "loading": "Agregando {count, plural, one {elemento de trabajo} other {elementos de trabajo}} al ciclo"
+      },
+      "module": {
+        "success": "{count, plural, one {Elemento de trabajo agregado al módulo correctamente.} other {Elementos de trabajo agregados al módulo correctamente.}}",
+        "failed_selected": "No se pudieron agregar al módulo los elementos de trabajo seleccionados. Inténtelo de nuevo."
       },
       "assignee": "Agregar asignados",
       "start_date": "Agregar fecha de inicio",
@@ -81,6 +95,18 @@
         "calendar": "Diseño de calendario",
         "spreadsheet": "Diseño de tabla",
         "gantt": "Diseño de línea de tiempo"
+      },
+      "drop_here_to_move": "Suelte aquí para mover el elemento de trabajo",
+      "drop_here_to_delete": "Suelte aquí para eliminar el elemento de trabajo.",
+      "cannot_move": {
+        "title": "No se puede mover el elemento de trabajo",
+        "not_allowed": "No tiene permiso para mover este elemento de trabajo",
+        "disabled_for_grouping": "Arrastrar y soltar está desactivado para la agrupación actual"
+      },
+      "load_error": {
+        "title": "No se pudieron cargar los elementos de trabajo",
+        "description": "El servidor devolvió un error o una respuesta incompatible. Vuelva a cargar la página para intentarlo de nuevo.",
+        "reload": "Volver a cargar la página"
       }
     },
     "states": {
@@ -164,7 +190,8 @@
       }
     },
     "sibling": {
-      "label": "Elementos de trabajo hermanos"
+      "label": "Elementos de trabajo hermanos",
+      "empty": "No hay elementos de trabajo hermanos"
     },
     "archive": {
       "description": "Solo los elementos de trabajo completados\no cancelados pueden ser archivados",
@@ -204,7 +231,12 @@
     "copy_link": "Copiar enlace del elemento de trabajo",
     "delete": {
       "label": "Eliminar elemento de trabajo",
-      "error": "Error al eliminar el elemento de trabajo"
+      "error": "Error al eliminar el elemento de trabajo",
+      "confirmation": "¿Seguro que quiere eliminar el elemento de trabajo {value}? Todos sus datos se eliminarán de forma permanente. Esta acción no se puede deshacer.",
+      "bulk": {
+        "label": "Eliminar los elementos de trabajo seleccionados",
+        "success": "Elementos de trabajo eliminados correctamente"
+      }
     },
     "subscription": {
       "actions": {
@@ -214,6 +246,9 @@
     },
     "select": {
       "error": "Por favor selecciona al menos un elemento de trabajo",
+      "label": "Seleccionar elemento de trabajo",
+      "to_delete": "Seleccione los elementos de trabajo que quiere eliminar",
+      "only_current_project": "Solo se pueden seleccionar elementos de trabajo del proyecto actual.",
       "empty": "No hay elementos de trabajo seleccionados",
       "add_selected": "Agregar elementos seleccionados",
       "select_all": "Seleccionar todo",
@@ -236,7 +271,11 @@
         "error": {
           "message": "Error al duplicar el elemento de trabajo"
         }
-      }
+      },
+      "due_date_before_start_date": "La fecha de vencimiento no puede ser anterior a la fecha de inicio del elemento de trabajo.",
+      "dates_update_failed": "Error al actualizar las fechas del elemento de trabajo. Inténtelo de nuevo más tarde.",
+      "update_failed": "No se pudo actualizar el elemento de trabajo. Inténtelo de nuevo.",
+      "update_error": "Error al actualizar el elemento de trabajo"
     },
     "pages": {
       "link_pages": "Enlazar páginas",
@@ -282,7 +321,8 @@
     "archived_group": {
       "label": "Archivado",
       "cycle_drop_error": "Este ciclo está archivado. No se pueden mover elementos de trabajo a él.",
-      "module_drop_error": "Este módulo está archivado. No se pueden mover elementos de trabajo a él."
+      "module_drop_error": "Este módulo está archivado. No se pueden mover elementos de trabajo a él.",
+      "completed_cycle_drop_error": "El elemento de trabajo no se puede mover a ciclos completados"
     },
     "assignee_count": "{count, plural, one {# asignado} other {# asignados}}",
     "description_load_failed": "No se pudo cargar la descripción.",
@@ -293,6 +333,7 @@
     }
   },
   "sub_work_item": {
+    "count": "{count, plural, one {{count} sub-elemento de trabajo} other {{count} sub-elementos de trabajo}}",
     "update": {
       "success": "Sub-elemento actualizado correctamente",
       "error": "Error al actualizar el sub-elemento"
@@ -445,6 +486,11 @@
     "title": {
       "label": "Título del Epic",
       "required": "El título del epic es obligatorio."
+    },
+    "update_failed": "No se pudo actualizar el Epic. Inténtelo de nuevo.",
+    "drop_here_to_move": "Suelte aquí para mover el Epic",
+    "delete": {
+      "confirmation": "¿Seguro que quiere eliminar el Epic {value}? Todos sus datos se eliminarán de forma permanente. Esta acción no se puede deshacer."
     }
   },
   "workshop_planner": {

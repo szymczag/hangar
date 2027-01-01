@@ -6,7 +6,22 @@
       "archive_project": {
         "title": "Archivovat projekt",
         "description": "Archivace skryje projekt z menu. Přístup zůstane přes stránku projektů.",
-        "button": "Archivovat projekt"
+        "button": "Archivovat projekt",
+        "modal": {
+          "archive": {
+            "title": "Archivovat {name}",
+            "description": "Projekt bude archivován včetně pracovních položek, cyklů, modulů a stránek. Jeho pracovní položky se nebudou zobrazovat ve vyhledávání. Projekt mohou obnovit pouze jeho správci.",
+            "success": "Projekt {name} byl archivován",
+            "error": "Projekt se nepodařilo archivovat. Zkuste to prosím znovu."
+          },
+          "restore": {
+            "title": "Obnovit {name}",
+            "description": "Obnovením se projekt aktivuje a bude viditelný pro všechny jeho členy. Opravdu chcete pokračovat?",
+            "loading": "Obnovování",
+            "success": "Projekt {name} najdete mezi svými projekty.",
+            "error": "Projekt se nepodařilo obnovit. Zkuste to prosím znovu."
+          }
+        }
       },
       "delete_project": {
         "title": "Smazat projekt",
@@ -32,6 +47,7 @@
       "default_assignee_description": "Vyberte výchozího přiřazeného pro projekt.",
       "project_subscribers": "Odběratelé projektu",
       "project_subscribers_description": "Vyberte členy, kteří budou dostávat oznámení pro tento projekt.",
+      "guest_access": "Přístup hostů",
       "guest_super_permissions": {
         "title": "Udělit hostům přístup ke všem položkám:",
         "sub_heading": "Hosté uvidí všechny položky v projektu."
@@ -49,6 +65,10 @@
       "empty_state": {
         "title": "Žádné stavy pro skupinu {groupKey}",
         "description": "Vytvořte nový stav"
+      },
+      "delete": {
+        "has_work_items": "Tento stav obsahuje pracovní položky. Chcete-li ho smazat, přesuňte je do jiného stavu.",
+        "error": "Stav se nepodařilo smazat. Zkuste to prosím znovu."
       }
     },
     "labels": {
@@ -59,6 +79,11 @@
       "label_max_char": "Název štítku nesmí přesáhnout 255 znaků",
       "toast": {
         "error": "Chyba při aktualizaci štítku"
+      },
+      "delete_modal": {
+        "title": "Smazat štítek",
+        "description": "Opravdu chcete smazat {value}? Štítek bude odebrán ze všech pracovních položek a ze všech pohledů, které podle něj filtrují.",
+        "error": "Štítek se nepodařilo smazat. Zkuste to prosím znovu."
       }
     },
     "estimates": {
@@ -77,6 +102,11 @@
         "enter_estimate_point": "Zadat odhad",
         "step": "Krok {step} z {total}",
         "label": "Vytvořit odhad"
+      },
+      "delete": {
+        "title": "Smazat systém odhadů",
+        "description": "Smazáním systému odhadů {value} jej trvale odstraníte ze všech pracovních položek. Tuto akci nelze vrátit zpět. Pokud odhady přidáte znovu, budete muset aktualizovat všechny pracovní položky.",
+        "button": "Smazat odhad"
       },
       "toasts": {
         "created": {

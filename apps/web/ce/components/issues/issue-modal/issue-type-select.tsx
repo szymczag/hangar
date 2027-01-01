@@ -12,6 +12,7 @@ import type { Control, Path, PathValue } from "react-hook-form";
 import { Controller } from "react-hook-form";
 // plane imports
 import { Select } from "@plane/blocks/select";
+import { useTranslation } from "@plane/i18n";
 import type { EditorRefApi } from "@plane/editor";
 // types
 import type { TBulkIssueProperties, TIssue } from "@plane/types";
@@ -41,6 +42,7 @@ export type TIssueTypeSelectProps<T extends Partial<TIssueFields>> = {
 
 export function IssueTypeSelect<T extends Partial<TIssueFields>>(props: TIssueTypeSelectProps<T>) {
   const { control, projectId, disabled = false, placeholder, handleFormChange } = props;
+  const { t } = useTranslation();
   // router
   const { workspaceSlug } = useParams();
   // data
@@ -68,7 +70,7 @@ export function IssueTypeSelect<T extends Partial<TIssueFields>>(props: TIssueTy
             getOptionLabel={(type) => type.name}
             getOptionIcon={(type) => <IssueTypeIdentifier issueTypeId={type.id} projectId={projectId} size="xs" />}
             disabled={disabled}
-            placeholder={placeholder || "Work item type"}
+            placeholder={placeholder || t("project_settings.workflows.create.work_item_type.label")}
             // A handful of types the user picks by name: keep their order, search only when long.
             pinSelected={false}
             showSearch={availableTypes.length > 7}
@@ -83,7 +85,7 @@ export function IssueTypeSelect<T extends Partial<TIssueFields>>(props: TIssueTy
             >
               {(types) => (
                 <span className="min-w-0 grow truncate text-left">
-                  {types[0]?.name ?? (placeholder || "Work item type")}
+                  {types[0]?.name ?? (placeholder || t("project_settings.workflows.create.work_item_type.label"))}
                 </span>
               )}
             </Select.Trigger>

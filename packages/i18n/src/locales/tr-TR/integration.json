@@ -9,6 +9,21 @@
     "disconnect_personal_account": "Kişisel {providerName} hesabını bağlantıdan kes",
     "not_configured_message_admin": "{name} entegrasyonu yapılandırılmamış. Lütfen yapılandırmak için instance admininizle iletişime geçin.",
     "not_configured_message_support": "{name} entegrasyonu yapılandırılmamış. Lütfen yapılandırmak için destekle iletişime geçin.",
+    "card": {
+      "github": {
+        "installed": "Belirli depolarla eşitlemek için GitHub'ı projelerde tek tek etkinleştirin.",
+        "not_installed": "Proje iş öğelerini eşitlemek için GitHub'ı Hangar çalışma alanınıza bağlayın."
+      },
+      "slack": {
+        "installed": "Belirli kanallarla eşitlemek için Slack'i projelerde tek tek etkinleştirin.",
+        "not_installed": "Proje iş öğelerini eşitlemek için Slack'i Hangar çalışma alanınıza bağlayın."
+      },
+      "no_permission": "Bunu yapmak için izniniz yok",
+      "install": "Yükle",
+      "installing": "Yükleniyor...",
+      "uninstall": "Kaldır",
+      "uninstalling": "Kaldırılıyor..."
+    },
     "external_api_unreachable": "Harici API'ye erişilemiyor. Lütfen daha sonra tekrar deneyin.",
     "error_fetching_supported_integrations": "Desteklenen entegrasyonlar getirilemedi. Lütfen daha sonra tekrar deneyin.",
     "back_to_integrations": "Entegrasyonlara geri dön",

@@ -21,7 +21,13 @@
     "in_your_timezone": "V časovém pásmu",
     "transfer_work_items": "Převést {count} pracovních položek",
     "transfer": {
-      "no_cycles_available": "Žádné jiné cykly nejsou k dispozici pro přenos pracovních položek."
+      "no_cycles_available": "Žádné jiné cykly nejsou k dispozici pro přenos pracovních položek.",
+      "label": "Převést pracovní položky",
+      "search_placeholder": "Hledat cyklus...",
+      "no_current_cycle": "Nemáte žádný aktuální cyklus. Vytvořte ho, abyste mohli pracovní položky převést.",
+      "success": "Pracovní položky byly převedeny",
+      "error": "Pracovní položky se nepodařilo převést. Zkuste to prosím znovu.",
+      "completed_not_editable": "Dokončené cykly nelze upravovat."
     },
     "date_range": "Období data",
     "add_date": "Přidat datum",
@@ -36,7 +42,17 @@
       "current": "Aktuální",
       "labels": "Štítky",
       "trailing": "Zpoždění",
-      "leading": "Předstih"
+      "leading": "Předstih",
+      "pending_work_items": "Nevyřízené pracovní položky: {count}",
+      "pending_points": "Nevyřízené body: {count}",
+      "closed_work_items": "{count, plural, one {Uzavřena {count}/{total} pracovní položka} few {Uzavřeny {count}/{total} pracovní položky} many {Uzavřeno {count}/{total} pracovní položky} other {Uzavřeno {count}/{total} pracovních položek}}",
+      "cancelled_work_items_excluded": "{count, plural, one {{count} zrušená pracovní položka není zahrnuta v tomto přehledu.} few {{count} zrušené pracovní položky nejsou zahrnuty v tomto přehledu.} many {{count} zrušené pracovní položky není zahrnuto v tomto přehledu.} other {{count} zrušených pracovních položek není zahrnuto v tomto přehledu.}}"
+    },
+    "progress_chart": {
+      "current_work_items": "Aktuální pracovní položky",
+      "ideal_work_items": "Ideální pracovní položky",
+      "current_points": "Aktuální body",
+      "ideal_points": "Ideální body"
     },
     "upcoming_cycle": {
       "label": "Nadcházející cyklus"

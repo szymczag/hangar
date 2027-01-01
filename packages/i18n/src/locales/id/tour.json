@@ -1,5 +1,38 @@
 {
   "product_tour": {
+    "onboarding": {
+      "welcome": {
+        "title": "Selamat datang di Hangar, {name}",
+        "description": "Kami senang Anda memutuskan untuk mencoba Hangar. Sekarang Anda dapat mengelola proyek dengan mudah. Mulailah dengan membuat proyek.",
+        "take_tour": "Ikuti tur produk",
+        "skip": "Tidak, terima kasih, saya akan menjelajah sendiri"
+      },
+      "sidebar": {
+        "title": "Mari mulai!",
+        "subtitle": "Manfaatkan Hangar lebih maksimal."
+      },
+      "work_items": {
+        "title": "Rencanakan dengan item kerja",
+        "description": "Item kerja adalah komponen dasar Hangar. Sebagian besar konsep di Hangar terkait dengan item kerja dan propertinya."
+      },
+      "cycles": {
+        "title": "Bergerak dengan siklus",
+        "description": "Siklus membantu Anda dan tim bergerak lebih cepat, mirip dengan sprint yang umum dalam pengembangan agile."
+      },
+      "modules": {
+        "title": "Bagi menjadi modul",
+        "description": "Modul membagi pekerjaan besar menjadi proyek atau fitur agar Anda lebih mudah mengaturnya."
+      },
+      "views": {
+        "title": "Tampilan",
+        "description": "Buat filter khusus untuk menampilkan hanya item kerja yang penting bagi Anda. Simpan dan bagikan filter hanya dengan beberapa klik."
+      },
+      "pages": {
+        "title": "Dokumentasikan dengan halaman",
+        "description": "Gunakan halaman untuk mencatat item kerja dengan cepat saat rapat atau saat memulai hari."
+      },
+      "create_first_project": "Buat proyek pertama Anda"
+    },
     "workitems": {
       "step_zero": {
         "title": "Selamat datang di ruang kerja Anda",

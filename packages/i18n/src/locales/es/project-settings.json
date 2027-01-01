@@ -6,7 +6,22 @@
       "archive_project": {
         "title": "Archivar proyecto",
         "description": "Archivar un proyecto lo eliminará de tu navegación lateral aunque aún podrás acceder a él desde tu página de proyectos. Puedes restaurar el proyecto o eliminarlo cuando quieras.",
-        "button": "Archivar proyecto"
+        "button": "Archivar proyecto",
+        "modal": {
+          "archive": {
+            "title": "Archivar {name}",
+            "description": "Se archivará este proyecto junto con sus elementos de trabajo, ciclos, módulos y páginas. Sus elementos de trabajo no aparecerán en la búsqueda. Solo los administradores del proyecto pueden restaurarlo.",
+            "success": "{name} se ha archivado correctamente",
+            "error": "No se pudo archivar el proyecto. Inténtelo de nuevo."
+          },
+          "restore": {
+            "title": "Restaurar {name}",
+            "description": "Al restaurar un proyecto, se activará y será visible para todos sus miembros. ¿Seguro que quiere continuar?",
+            "loading": "Restaurando",
+            "success": "Encontrará {name} en sus proyectos.",
+            "error": "No se pudo restaurar el proyecto. Inténtelo de nuevo."
+          }
+        }
       },
       "delete_project": {
         "title": "Eliminar proyecto",
@@ -32,6 +47,7 @@
       "default_assignee_description": "Seleccione el asignado predeterminado para el proyecto.",
       "project_subscribers": "Suscriptores del proyecto",
       "project_subscribers_description": "Seleccione los miembros que recibirán notificaciones para este proyecto.",
+      "guest_access": "Acceso de invitados",
       "guest_super_permissions": {
         "title": "Otorgar acceso de visualización a todos los elementos de trabajo para usuarios invitados:",
         "sub_heading": "Esto permitirá a los invitados tener acceso de visualización a todos los elementos de trabajo del proyecto."
@@ -49,6 +65,10 @@
       "empty_state": {
         "title": "No estados disponibles para el grupo {groupKey}",
         "description": "Por favor, crea un nuevo estado"
+      },
+      "delete": {
+        "has_work_items": "Este estado contiene elementos de trabajo. Muévalos a otro estado para poder eliminarlo.",
+        "error": "No se pudo eliminar el estado. Inténtelo de nuevo."
       }
     },
     "labels": {
@@ -59,6 +79,11 @@
       "label_max_char": "El nombre de la etiqueta no debe exceder 255 caracteres",
       "toast": {
         "error": "Error al actualizar la etiqueta"
+      },
+      "delete_modal": {
+        "title": "Eliminar etiqueta",
+        "description": "¿Seguro que quiere eliminar {value}? La etiqueta se quitará de todos los elementos de trabajo y de las vistas que filtren por ella.",
+        "error": "No se pudo eliminar la etiqueta. Inténtelo de nuevo."
       }
     },
     "estimates": {
@@ -77,6 +102,11 @@
         "enter_estimate_point": "Ingresar estimación",
         "step": "Paso {step} de {total}",
         "label": "Crear estimación"
+      },
+      "delete": {
+        "title": "Eliminar sistema de estimación",
+        "description": "Al eliminar el sistema de estimación {value}, se quitará de forma permanente de todos los elementos de trabajo. Esta acción no se puede deshacer. Si vuelve a añadir estimaciones, tendrá que actualizar todos los elementos de trabajo.",
+        "button": "Eliminar estimación"
       },
       "toasts": {
         "created": {

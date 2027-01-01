@@ -67,6 +67,10 @@
       "description": "Widoki to zapisane filtry, które pomagają szybko dotrzeć do najczęściej używanych informacji. Ułatwiają też współpracę: członkowie zespołu udostępniają je i dostosowują do swoich potrzeb.",
       "cta_primary": "Utwórz widok"
     },
+    "view_work_items": {
+      "title": "Tutaj pojawią się elementy pracy z widoku",
+      "description": "Elementy pracy pomagają śledzić poszczególne zadania. Dzięki nim wiesz, co się dzieje, kto nad czym pracuje i co jest już zrobione."
+    },
     "no_work_items_in_project": {
       "title": "Brak elementów roboczych w projekcie jeszcze",
       "description": "Dodaj elementy robocze do swojego projektu i podziel swoją pracę na śledzone części za pomocą widoków.",

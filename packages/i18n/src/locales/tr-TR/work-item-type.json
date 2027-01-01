@@ -2,6 +2,29 @@
   "work_item_types": {
     "label": "İş Öğesi Tipleri",
     "label_lowercase": "iş öğesi tipleri",
+    "load_failed": "İş öğesi türleri yüklenemedi. Lütfen göndermeden önce tekrar deneyin.",
+    "schema_not_ready": {
+      "title": "İş öğesi özellikleri doğrulanamıyor",
+      "message": "İş öğesi türü şeması henüz kullanılamıyor. Yüklenmesi bittikten sonra tekrar deneyin."
+    },
+    "project": {
+      "description": "İşleri Görev, Epik ve özel türlerle düzenleyin. Epikler 1. düzey iş öğeleridir ve İş Öğeleri'nde görünür.",
+      "new_name": "Yeni iş öğesi türünün adı",
+      "new_placeholder": "ör. Hata",
+      "add": "Tür ekle",
+      "icon_update_error": "İş öğesi türünün simgesi güncellenemedi.",
+      "create_error": "İş öğesi türü oluşturulamadı.",
+      "enable": {
+        "button": "İş öğesi türlerini etkinleştir",
+        "success_title": "İş öğesi türleri etkinleştirildi",
+        "success_message": "Görev ve Epik artık bu projede kullanılabilir.",
+        "error": "İş öğesi türleri etkinleştirilemedi."
+      },
+      "not_enabled": {
+        "title": "İş öğesi türleri etkin değil",
+        "description": "Ortak iş öğesi görünümlerinden görev ve epik oluşturmak için etkinleştirin."
+      }
+    },
     "settings": {
       "description": "Ekibinizin ihtiyaçlarına göre özelleştirin ve kendi özelliklerinizi ekleyin.",
       "cant_delete_default_message": "Bu iş öğesi türü mevcut iş öğeleriyle bağlantılı olduğundan silinemez.",

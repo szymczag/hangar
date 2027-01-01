@@ -6,7 +6,22 @@
       "archive_project": {
         "title": "Lưu trữ dự án",
         "description": "Lưu trữ dự án sẽ hủy liệt kê dự án của bạn khỏi thanh điều hướng bên, nhưng bạn vẫn có thể truy cập nó từ trang dự án. Bạn có thể khôi phục hoặc xóa dự án bất cứ lúc nào.",
-        "button": "Lưu trữ dự án"
+        "button": "Lưu trữ dự án",
+        "modal": {
+          "archive": {
+            "title": "Lưu trữ {name}",
+            "description": "Dự án này cùng với mục công việc, chu kỳ, mô-đun và trang sẽ được lưu trữ. Mục công việc của dự án sẽ không xuất hiện trong tìm kiếm. Chỉ quản trị viên dự án mới có thể khôi phục dự án.",
+            "success": "Đã lưu trữ {name} thành công",
+            "error": "Không thể lưu trữ dự án. Vui lòng thử lại."
+          },
+          "restore": {
+            "title": "Khôi phục {name}",
+            "description": "Khôi phục dự án sẽ kích hoạt dự án và hiển thị với tất cả thành viên. Bạn có chắc chắn muốn tiếp tục không?",
+            "loading": "Đang khôi phục",
+            "success": "Bạn có thể tìm thấy {name} trong các dự án của mình.",
+            "error": "Không thể khôi phục dự án. Vui lòng thử lại."
+          }
+        }
       },
       "delete_project": {
         "title": "Xóa dự án",
@@ -32,6 +47,7 @@
       "default_assignee_description": "Chọn người được giao mặc định cho dự án.",
       "project_subscribers": "Người theo dõi dự án",
       "project_subscribers_description": "Chọn các thành viên sẽ nhận thông báo cho dự án này.",
+      "guest_access": "Quyền truy cập của khách",
       "guest_super_permissions": {
         "title": "Cấp quyền cho người dùng khách xem tất cả mục công việc:",
         "sub_heading": "Điều này sẽ cho phép khách xem tất cả mục công việc của dự án."
@@ -49,6 +65,10 @@
       "empty_state": {
         "title": "Không có trạng thái trong nhóm {groupKey}",
         "description": "Vui lòng tạo một trạng thái mới"
+      },
+      "delete": {
+        "has_work_items": "Trạng thái này đang chứa mục công việc. Vui lòng chuyển chúng sang trạng thái khác để xóa trạng thái này.",
+        "error": "Không thể xóa trạng thái. Vui lòng thử lại."
       }
     },
     "labels": {
@@ -59,6 +79,11 @@
       "label_max_char": "Tên nhãn không nên vượt quá 255 ký tự",
       "toast": {
         "error": "Đã xảy ra lỗi khi cập nhật nhãn"
+      },
+      "delete_modal": {
+        "title": "Xóa nhãn",
+        "description": "Bạn có chắc chắn muốn xóa {value} không? Nhãn sẽ bị gỡ khỏi tất cả mục công việc và mọi chế độ xem đang lọc theo nhãn này.",
+        "error": "Không thể xóa nhãn. Vui lòng thử lại."
       }
     },
     "estimates": {
@@ -77,6 +102,11 @@
         "enter_estimate_point": "Nhập điểm ước tính",
         "step": "Bước {step} của {total}",
         "label": "Tạo ước tính"
+      },
+      "delete": {
+        "title": "Xóa hệ thống ước tính",
+        "description": "Việc xóa hệ thống ước tính {value} sẽ gỡ vĩnh viễn hệ thống này khỏi tất cả mục công việc. Hành động này không thể hoàn tác. Nếu thêm lại ước tính, bạn sẽ cần cập nhật tất cả mục công việc.",
+        "button": "Xóa ước tính"
       },
       "toasts": {
         "created": {

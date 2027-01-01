@@ -1,6 +1,7 @@
 {
   "inbox_issue": {
     "status": {
+      "label": "Statut de l’élément de travail",
       "pending": {
         "title": "En attente",
         "description": "En attente"
@@ -25,18 +26,20 @@
     "modals": {
       "decline": {
         "title": "Refuser l’élément de travail",
-        "content": "Êtes-vous sûr de vouloir refuser l’élément de travail {value} ?"
+        "content": "Êtes-vous sûr de vouloir refuser l’élément de travail {value} ? Cette action ne peut pas être annulée."
       },
       "delete": {
         "title": "Supprimer l’élément de travail",
-        "content": "Êtes-vous sûr de vouloir supprimer l’élément de travail {value} ?",
+        "content": "Êtes-vous sûr de vouloir supprimer l’élément de travail {value} ? L’élément de travail sera uniquement supprimé d’Intake et cette action ne peut pas être annulée.",
         "success": "Élément de travail supprimé avec succès"
       }
     },
     "errors": {
       "snooze_permission": "Seuls les administrateurs du projet peuvent reporter/annuler le report des éléments de travail",
       "accept_permission": "Seuls les administrateurs du projet peuvent accepter les éléments de travail",
-      "decline_permission": "Seuls les administrateurs du projet peuvent refuser les éléments de travail"
+      "decline_permission": "Seuls les administrateurs du projet peuvent refuser les éléments de travail",
+      "duplicate_permission": "Seuls les administrateurs du projet peuvent marquer les éléments de travail comme doublons",
+      "fetch_failed": "Impossible de récupérer les éléments de travail d’Intake. Veuillez réessayer plus tard."
     },
     "actions": {
       "accept": "Accepter",
@@ -46,6 +49,8 @@
       "copy": "Copier le lien de l’élément de travail",
       "delete": "Supprimer",
       "open": "Ouvrir l’élément de travail",
+      "previous": "Élément de travail précédent",
+      "next": "Élément de travail suivant",
       "mark_as_duplicate": "Marquer comme doublon",
       "move": "Déplacer {value} vers les éléments de travail du projet"
     },
@@ -73,6 +78,7 @@
       },
       "sidebar_closed_tab": {
         "title": "Aucun élément de travail fermé",
+        "no_requests": "Aucune demande fermée pour le moment",
         "description": "Tous les éléments de travail, qu’ils soient acceptés ou refusés, peuvent être trouvés ici."
       },
       "sidebar_filter": {

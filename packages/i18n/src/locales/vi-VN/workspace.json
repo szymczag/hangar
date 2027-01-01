@@ -50,6 +50,14 @@
       }
     }
   },
+  "workspace_invitation": {
+    "title": "Bạn đã được mời vào {workspace}",
+    "already_member_title": "Bạn đã là thành viên của {workspace}",
+    "inactive_title": "Liên kết mời này không còn hoạt động.",
+    "description": "Trong không gian làm việc, bạn sẽ tạo dự án, cộng tác trên mục công việc và sắp xếp các luồng công việc khác nhau trong tài khoản Hangar của mình.",
+    "open_github_issue": "Mở issue trên GitHub",
+    "start_from_empty_project": "Hoặc bắt đầu từ một dự án trống"
+  },
   "workspace_dashboard": {
     "empty_state": {
       "general": {
@@ -263,6 +271,11 @@
         "description": "Mục công việc phù hợp với bộ lọc, theo dõi tất cả chúng tại đây."
       }
     },
+    "not_found": {
+      "title": "Chế độ xem không tồn tại",
+      "description": "Chế độ xem bạn đang tìm không tồn tại hoặc bạn không có quyền xem.",
+      "go_to_all_work_items": "Đi đến tất cả mục công việc"
+    },
     "delete_view": {
       "title": "Bạn có chắc chắn muốn xóa chế độ xem này không?",
       "content": "Nếu bạn xác nhận, tất cả các tùy chọn sắp xếp, lọc và hiển thị + bố cục mà bạn đã chọn cho chế độ xem này sẽ bị xóa vĩnh viễn mà không có cách nào khôi phục."
@@ -281,6 +294,10 @@
       "title": "Xóa bản nháp",
       "description": "Bạn có chắc chắn muốn xóa bản nháp này không? Hành động này không thể hoàn tác."
     },
+    "save_modal": {
+      "title": "Lưu bản nháp này?",
+      "description": "Bạn có thể lưu mục công việc này vào Bản nháp để quay lại sau."
+    },
     "toasts": {
       "created": {
         "success": "Đã tạo bản nháp",
@@ -290,7 +307,8 @@
         "success": "Đã xóa bản nháp"
       },
       "moved": {
-        "changed": "Bản nháp đã thay đổi. Hãy tải lại bản nháp và thử lại."
+        "changed": "Bản nháp đã thay đổi. Hãy tải lại bản nháp và thử lại.",
+        "error": "Không thể chuyển mục công việc vào dự án. Vui lòng thử lại."
       }
     },
     "properties_not_kept": "Bản nháp không lưu thuộc tính của mục công việc. Hãy đặt chúng khi bạn chuyển bản nháp vào một dự án."

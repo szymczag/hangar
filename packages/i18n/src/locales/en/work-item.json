@@ -2,18 +2,32 @@
   "issue": {
     "label": "{count, plural, one {Work item} other {Work items}}",
     "all": "All Work items",
+    "count": {
+      "label": "{count, plural, one {{count} Work item} other {{count} Work items}}",
+      "progress": "{count, plural, one {{completed}/{count} Work item} other {{completed}/{count} Work items}}",
+      "in_project": "{count, plural, one {There is {count} work item in this project} other {There are {count} work items in this project}}",
+      "in_archive": "{count, plural, one {There is {count} work item in this project's archive} other {There are {count} work items in this project's archive}}",
+      "in_cycle": "{count, plural, one {There is {count} work item in this cycle} other {There are {count} work items in this cycle}}",
+      "in_module": "{count, plural, one {There is {count} work item in this module} other {There are {count} work items in this module}}"
+    },
     "edit": "Edit work item",
     "title": {
       "label": "Work item title",
-      "required": "Work item title is required."
+      "required": "Work item title is required.",
+      "not_informative": "Work item title isn't informative enough to generate the description. Please try with a different title."
     },
     "add": {
       "press_enter": "Press 'Enter' to add another work item",
       "label": "Add work item",
       "cycle": {
         "failed": "Work item could not be added to the cycle. Please try again.",
+        "failed_selected": "Selected work items could not be added to the cycle. Please try again.",
         "success": "{count, plural, one {Work item} other {Work items}} added to the cycle successfully.",
         "loading": "Adding {count, plural, one {work item} other {work items}} to the cycle"
+      },
+      "module": {
+        "success": "{count, plural, one {Work item added to the module successfully.} other {Work items added to the module successfully.}}",
+        "failed_selected": "Selected work items could not be added to the module. Please try again."
       },
       "assignee": "Add assignees",
       "start_date": "Add start date",
@@ -81,6 +95,18 @@
         "calendar": "Calendar Layout",
         "spreadsheet": "Table Layout",
         "gantt": "Timeline Layout"
+      },
+      "drop_here_to_move": "Drop here to move the work item",
+      "drop_here_to_delete": "Drop here to delete the work item.",
+      "cannot_move": {
+        "title": "Cannot move work item",
+        "not_allowed": "You are not allowed to move this work item",
+        "disabled_for_grouping": "Drag and drop is disabled for the current grouping"
+      },
+      "load_error": {
+        "title": "Work items could not be loaded",
+        "description": "The server returned an error or an incompatible response. Reload the page to try again.",
+        "reload": "Reload page"
       }
     },
     "states": {
@@ -164,7 +190,8 @@
       }
     },
     "sibling": {
-      "label": "Sibling work items"
+      "label": "Sibling work items",
+      "empty": "No sibling work items"
     },
     "archive": {
       "description": "Only completed or canceled work items can be archived",
@@ -204,7 +231,12 @@
     "copy_link": "Copy work item link",
     "delete": {
       "label": "Delete work item",
-      "error": "Error deleting work item"
+      "error": "Error deleting work item",
+      "confirmation": "Are you sure you want to delete work item {value}? All of the data related to the work item will be permanently removed. This action cannot be undone.",
+      "bulk": {
+        "label": "Delete selected work items",
+        "success": "Work items deleted successfully!"
+      }
     },
     "subscription": {
       "actions": {
@@ -214,6 +246,9 @@
     },
     "select": {
       "error": "Please select at least one work item",
+      "label": "Select work item",
+      "to_delete": "Select work items to delete",
+      "only_current_project": "Only work items within the current project can be selected.",
       "empty": "No work items selected",
       "add_selected": "Add selected work items",
       "select_all": "Select all",
@@ -236,7 +271,11 @@
         "error": {
           "message": "Failed to duplicate work item"
         }
-      }
+      },
+      "due_date_before_start_date": "Due date cannot be before the start date of the work item.",
+      "dates_update_failed": "Error while updating work item dates. Please try again later.",
+      "update_failed": "Work item could not be updated. Please try again.",
+      "update_error": "Error while updating work item"
     },
     "pages": {
       "link_pages": "Link pages",
@@ -282,7 +321,8 @@
     "archived_group": {
       "label": "Archived",
       "cycle_drop_error": "This cycle is archived. Work items cannot be moved to it.",
-      "module_drop_error": "This module is archived. Work items cannot be moved to it."
+      "module_drop_error": "This module is archived. Work items cannot be moved to it.",
+      "completed_cycle_drop_error": "Work item cannot be moved to completed cycles"
     },
     "assignee_count": "{count, plural, one {# assignee} other {# assignees}}",
     "description_load_failed": "Couldn't load the description.",
@@ -293,6 +333,7 @@
     }
   },
   "sub_work_item": {
+    "count": "{count, plural, one {{count} sub-work item} other {{count} sub-work items}}",
     "update": {
       "success": "Sub-work item updated successfully",
       "error": "Error updating sub-work item"
@@ -445,6 +486,11 @@
     "title": {
       "label": "Epic Title",
       "required": "Epic title is required."
+    },
+    "update_failed": "Epic could not be updated. Please try again.",
+    "drop_here_to_move": "Drop here to move the epic",
+    "delete": {
+      "confirmation": "Are you sure you want to delete epic {value}? All of the data related to the epic will be permanently removed. This action cannot be undone."
     }
   },
   "workshop_planner": {

@@ -2,18 +2,32 @@
   "issue": {
     "label": "{count, plural, one {작업 항목} other {작업 항목}}",
     "all": "모든 작업 항목",
+    "count": {
+      "label": "{count, plural, one {작업 항목 {count}개} other {작업 항목 {count}개}}",
+      "progress": "{count, plural, one {작업 항목 {completed}/{count}개} other {작업 항목 {completed}/{count}개}}",
+      "in_project": "{count, plural, one {이 프로젝트에 작업 항목이 {count}개 있습니다} other {이 프로젝트에 작업 항목이 {count}개 있습니다}}",
+      "in_archive": "{count, plural, one {이 프로젝트의 보관함에 작업 항목이 {count}개 있습니다} other {이 프로젝트의 보관함에 작업 항목이 {count}개 있습니다}}",
+      "in_cycle": "{count, plural, one {이 주기에 작업 항목이 {count}개 있습니다} other {이 주기에 작업 항목이 {count}개 있습니다}}",
+      "in_module": "{count, plural, one {이 모듈에 작업 항목이 {count}개 있습니다} other {이 모듈에 작업 항목이 {count}개 있습니다}}"
+    },
     "edit": "작업 항목 편집",
     "title": {
       "label": "작업 항목 제목",
-      "required": "작업 항목 제목이 필요합니다."
+      "required": "작업 항목 제목이 필요합니다.",
+      "not_informative": "작업 항목 제목의 정보가 부족하여 설명을 생성할 수 없습니다. 다른 제목으로 시도해주세요."
     },
     "add": {
       "press_enter": "다른 작업 항목을 추가하려면 'Enter'를 누르세요",
       "label": "작업 항목 추가",
       "cycle": {
         "failed": "작업 항목을 주기에 추가할 수 없습니다. 다시 시도해주세요.",
+        "failed_selected": "선택한 작업 항목을 주기에 추가할 수 없습니다. 다시 시도해주세요.",
         "success": "{count, plural, one {작업 항목} other {작업 항목}}이 주기에 성공적으로 추가되었습니다.",
         "loading": "{count, plural, one {작업 항목} other {작업 항목}}을 주기에 추가 중"
+      },
+      "module": {
+        "success": "{count, plural, one {작업 항목이 모듈에 성공적으로 추가되었습니다.} other {작업 항목이 모듈에 성공적으로 추가되었습니다.}}",
+        "failed_selected": "선택한 작업 항목을 모듈에 추가할 수 없습니다. 다시 시도해주세요."
       },
       "assignee": "담당자 추가",
       "start_date": "시작 날짜 추가",
@@ -81,6 +95,18 @@
         "calendar": "캘린더 레이아웃",
         "spreadsheet": "테이블 레이아웃",
         "gantt": "타임라인 레이아웃"
+      },
+      "drop_here_to_move": "작업 항목을 이동하려면 여기에 드롭하세요",
+      "drop_here_to_delete": "작업 항목을 삭제하려면 여기에 드롭하세요.",
+      "cannot_move": {
+        "title": "작업 항목을 이동할 수 없습니다",
+        "not_allowed": "이 작업 항목을 이동할 권한이 없습니다",
+        "disabled_for_grouping": "현재 그룹화에서는 드래그 앤 드롭을 사용할 수 없습니다"
+      },
+      "load_error": {
+        "title": "작업 항목을 불러올 수 없습니다",
+        "description": "서버가 오류 또는 호환되지 않는 응답을 반환했습니다. 페이지를 새로고침하여 다시 시도하세요.",
+        "reload": "페이지 새로고침"
       }
     },
     "states": {
@@ -164,7 +190,8 @@
       }
     },
     "sibling": {
-      "label": "형제 작업 항목"
+      "label": "형제 작업 항목",
+      "empty": "형제 작업 항목 없음"
     },
     "archive": {
       "description": "완료되거나 취소된 작업 항목만 아카이브할 수 있습니다",
@@ -204,7 +231,12 @@
     "copy_link": "작업 항목 링크 복사",
     "delete": {
       "label": "작업 항목 삭제",
-      "error": "작업 항목 삭제 중 오류 발생"
+      "error": "작업 항목 삭제 중 오류 발생",
+      "confirmation": "작업 항목 {value}을(를) 삭제하시겠습니까? 이 작업 항목과 관련된 모든 데이터가 영구적으로 삭제됩니다. 이 작업은 취소할 수 없습니다.",
+      "bulk": {
+        "label": "선택한 작업 항목 삭제",
+        "success": "작업 항목이 삭제되었습니다"
+      }
     },
     "subscription": {
       "actions": {
@@ -214,6 +246,9 @@
     },
     "select": {
       "error": "최소 하나의 작업 항목을 선택하세요",
+      "label": "작업 항목 선택",
+      "to_delete": "삭제할 작업 항목 선택",
+      "only_current_project": "현재 프로젝트의 작업 항목만 선택할 수 있습니다.",
       "empty": "선택된 작업 항목 없음",
       "add_selected": "선택된 작업 항목 추가",
       "select_all": "모두 선택",
@@ -236,7 +271,11 @@
         "error": {
           "message": "작업 항목 복제에 실패했습니다"
         }
-      }
+      },
+      "due_date_before_start_date": "마감일은 작업 항목의 시작일보다 빠를 수 없습니다.",
+      "dates_update_failed": "작업 항목 날짜를 업데이트하는 중 오류가 발생했습니다. 나중에 다시 시도해주세요.",
+      "update_failed": "작업 항목을 업데이트할 수 없습니다. 다시 시도해주세요.",
+      "update_error": "작업 항목을 업데이트하는 중 오류가 발생했습니다"
     },
     "pages": {
       "link_pages": "페이지 연결",
@@ -282,7 +321,8 @@
     "archived_group": {
       "label": "보관됨",
       "cycle_drop_error": "이 사이클은 보관되었습니다. 작업 항목을 이 사이클로 이동할 수 없습니다.",
-      "module_drop_error": "이 모듈은 보관되었습니다. 작업 항목을 이 모듈로 이동할 수 없습니다."
+      "module_drop_error": "이 모듈은 보관되었습니다. 작업 항목을 이 모듈로 이동할 수 없습니다.",
+      "completed_cycle_drop_error": "작업 항목을 완료된 주기로 이동할 수 없습니다"
     },
     "assignee_count": "{count, plural, one {담당자 #명} other {담당자 #명}}",
     "description_load_failed": "설명을 불러올 수 없습니다.",
@@ -293,6 +333,7 @@
     }
   },
   "sub_work_item": {
+    "count": "{count, plural, one {하위 작업 항목 {count}개} other {하위 작업 항목 {count}개}}",
     "update": {
       "success": "하위 작업 항목이 성공적으로 업데이트되었습니다",
       "error": "하위 작업 항목 업데이트 중 오류 발생"
@@ -445,6 +486,11 @@
     "title": {
       "label": "에픽 제목",
       "required": "에픽 제목이 필요합니다."
+    },
+    "update_failed": "에픽을 업데이트할 수 없습니다. 다시 시도해주세요.",
+    "drop_here_to_move": "에픽을 이동하려면 여기에 드롭하세요",
+    "delete": {
+      "confirmation": "에픽 {value}을(를) 삭제하시겠습니까? 이 에픽과 관련된 모든 데이터가 영구적으로 삭제됩니다. 이 작업은 취소할 수 없습니다."
     }
   },
   "workshop_planner": {

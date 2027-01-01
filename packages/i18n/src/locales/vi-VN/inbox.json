@@ -1,6 +1,7 @@
 {
   "inbox_issue": {
     "status": {
+      "label": "Trạng thái mục công việc",
       "pending": {
         "title": "Đang chờ xử lý",
         "description": "Đang chờ xử lý"
@@ -25,18 +26,20 @@
     "modals": {
       "decline": {
         "title": "Từ chối mục công việc",
-        "content": "Bạn có chắc chắn muốn từ chối mục công việc {value} không?"
+        "content": "Bạn có chắc chắn muốn từ chối mục công việc {value} không? Hành động này không thể hoàn tác."
       },
       "delete": {
         "title": "Xóa mục công việc",
-        "content": "Bạn có chắc chắn muốn xóa mục công việc {value} không?",
+        "content": "Bạn có chắc chắn muốn xóa mục công việc {value} không? Mục công việc sẽ chỉ bị xóa khỏi Thu thập và hành động này không thể hoàn tác.",
         "success": "Đã xóa mục công việc thành công"
       }
     },
     "errors": {
       "snooze_permission": "Chỉ quản trị viên dự án mới có thể tạm hoãn/hủy tạm hoãn mục công việc",
       "accept_permission": "Chỉ quản trị viên dự án mới có thể chấp nhận mục công việc",
-      "decline_permission": "Chỉ quản trị viên dự án mới có thể từ chối mục công việc"
+      "decline_permission": "Chỉ quản trị viên dự án mới có thể từ chối mục công việc",
+      "duplicate_permission": "Chỉ quản trị viên dự án mới có thể đánh dấu mục công việc là trùng lặp",
+      "fetch_failed": "Không thể tải mục công việc trong Thu thập. Vui lòng thử lại sau."
     },
     "actions": {
       "accept": "Chấp nhận",
@@ -46,6 +49,8 @@
       "copy": "Sao chép liên kết mục công việc",
       "delete": "Xóa",
       "open": "Mở mục công việc",
+      "previous": "Mục công việc trước",
+      "next": "Mục công việc tiếp theo",
       "mark_as_duplicate": "Đánh dấu là trùng lặp",
       "move": "Di chuyển {value} đến mục công việc dự án"
     },
@@ -73,6 +78,7 @@
       },
       "sidebar_closed_tab": {
         "title": "Không có mục công việc đã xử lý",
+        "no_requests": "Chưa có yêu cầu nào được đóng",
         "description": "Tất cả mục công việc đã chấp nhận hoặc từ chối có thể được tìm thấy ở đây."
       },
       "sidebar_filter": {

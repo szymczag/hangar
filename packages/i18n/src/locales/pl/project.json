@@ -21,7 +21,13 @@
     "in_your_timezone": "W twojej strefie czasowej",
     "transfer_work_items": "Przenieś {count, plural, one {# element pracy} few {# elementy pracy} many {# elementów pracy} other {# elementu pracy}}",
     "transfer": {
-      "no_cycles_available": "Brak innych cykli dostępnych do przeniesienia elementów pracy."
+      "no_cycles_available": "Brak innych cykli dostępnych do przeniesienia elementów pracy.",
+      "label": "Przenieś elementy pracy",
+      "search_placeholder": "Szukaj cyklu...",
+      "no_current_cycle": "Nie masz żadnego bieżącego cyklu. Utwórz go, aby przenieść elementy pracy.",
+      "success": "Przeniesiono elementy pracy",
+      "error": "Nie udało się przenieść elementów pracy. Spróbuj ponownie.",
+      "completed_not_editable": "Zakończonych cykli nie można edytować."
     },
     "date_range": "Zakres dat",
     "add_date": "Dodaj datę",
@@ -36,7 +42,17 @@
       "current": "Obecny",
       "labels": "Etykiety",
       "trailing": "Opóźnienie",
-      "leading": "Wyprzedzenie"
+      "leading": "Wyprzedzenie",
+      "pending_work_items": "Oczekujące elementy pracy: {count}",
+      "pending_points": "Oczekujące punkty: {count}",
+      "closed_work_items": "{count, plural, one {Zamknięto {count}/{total} element pracy} few {Zamknięto {count}/{total} elementy pracy} many {Zamknięto {count}/{total} elementów pracy} other {Zamknięto {count}/{total} elementu pracy}}",
+      "cancelled_work_items_excluded": "{count, plural, one {{count} anulowany element pracy nie jest uwzględniony w tym raporcie.} few {{count} anulowane elementy pracy nie są uwzględnione w tym raporcie.} many {{count} anulowanych elementów pracy nie jest uwzględnionych w tym raporcie.} other {{count} anulowanego elementu pracy nie jest uwzględnione w tym raporcie.}}"
+    },
+    "progress_chart": {
+      "current_work_items": "Obecne elementy pracy",
+      "ideal_work_items": "Idealne elementy pracy",
+      "current_points": "Obecne punkty",
+      "ideal_points": "Idealne punkty"
     },
     "upcoming_cycle": {
       "label": "Nadchodzący cykl"

@@ -76,6 +76,11 @@
     "title": "Too many requests right now",
     "description": "Hangar received too many requests from your network in a short time. This page tries again by itself, so there is no need to reload it."
   },
+  "instance_unreachable": {
+    "title": "Unable to fetch instance details.",
+    "description": "We were unable to fetch the details of the instance.",
+    "hint": "Fret not, it might just be a connectivity issue."
+  },
   "load_more": "Load more",
   "select_or_customize_your_interface_color_scheme": "Select or customize your interface color scheme.",
   "timezone_setting": "Current timezone setting.",

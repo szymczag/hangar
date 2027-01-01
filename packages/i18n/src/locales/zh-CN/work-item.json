@@ -2,18 +2,32 @@
   "issue": {
     "label": "{count, plural, one {工作项} other {工作项}}",
     "all": "所有工作项",
+    "count": {
+      "label": "{count, plural, one {{count} 个工作项} other {{count} 个工作项}}",
+      "progress": "{count, plural, one {{completed}/{count} 个工作项} other {{completed}/{count} 个工作项}}",
+      "in_project": "{count, plural, one {此项目中有 {count} 个工作项} other {此项目中有 {count} 个工作项}}",
+      "in_archive": "{count, plural, one {此项目的归档中有 {count} 个工作项} other {此项目的归档中有 {count} 个工作项}}",
+      "in_cycle": "{count, plural, one {此周期中有 {count} 个工作项} other {此周期中有 {count} 个工作项}}",
+      "in_module": "{count, plural, one {此模块中有 {count} 个工作项} other {此模块中有 {count} 个工作项}}"
+    },
     "edit": "编辑工作项",
     "title": {
       "label": "工作项标题",
-      "required": "工作项标题为必填项"
+      "required": "工作项标题为必填项",
+      "not_informative": "工作项标题的信息不足，无法生成描述。请尝试使用其他标题。"
     },
     "add": {
       "press_enter": "按'Enter'添加另一个工作项",
       "label": "添加工作项",
       "cycle": {
         "failed": "无法将工作项添加到周期。请重试。",
+        "failed_selected": "无法将所选工作项添加到周期。请重试。",
         "success": "{count, plural, one {工作项} other {工作项}}已成功添加到周期。",
         "loading": "正在将{count, plural, one {工作项} other {工作项}}添加到周期"
+      },
+      "module": {
+        "success": "{count, plural, one {工作项已成功添加到模块。} other {工作项已成功添加到模块。}}",
+        "failed_selected": "无法将所选工作项添加到模块。请重试。"
       },
       "assignee": "添加负责人",
       "start_date": "添加开始日期",
@@ -81,6 +95,18 @@
         "calendar": "日历布局",
         "spreadsheet": "表格布局",
         "gantt": "时间线布局"
+      },
+      "drop_here_to_move": "拖放到此处以移动工作项",
+      "drop_here_to_delete": "拖放到此处以删除工作项。",
+      "cannot_move": {
+        "title": "无法移动工作项",
+        "not_allowed": "您无权移动此工作项",
+        "disabled_for_grouping": "当前分组已禁用拖放"
+      },
+      "load_error": {
+        "title": "无法加载工作项",
+        "description": "服务器返回了错误或不兼容的响应。请重新加载页面后重试。",
+        "reload": "重新加载页面"
       }
     },
     "states": {
@@ -164,7 +190,8 @@
       }
     },
     "sibling": {
-      "label": "同级工作项"
+      "label": "同级工作项",
+      "empty": "没有同级工作项"
     },
     "archive": {
       "description": "只有已完成或已取消的\n工作项可以归档",
@@ -204,7 +231,12 @@
     "copy_link": "复制工作项链接",
     "delete": {
       "label": "删除工作项",
-      "error": "删除工作项时出错"
+      "error": "删除工作项时出错",
+      "confirmation": "您确定要删除工作项 {value} 吗？与该工作项相关的所有数据将被永久删除。此操作无法撤销。",
+      "bulk": {
+        "label": "删除所选工作项",
+        "success": "工作项已成功删除"
+      }
     },
     "subscription": {
       "actions": {
@@ -214,6 +246,9 @@
     },
     "select": {
       "error": "请至少选择一个工作项",
+      "label": "选择工作项",
+      "to_delete": "选择要删除的工作项",
+      "only_current_project": "只能选择当前项目中的工作项。",
       "empty": "未选择工作项",
       "add_selected": "添加所选工作项",
       "select_all": "全选",
@@ -236,7 +271,11 @@
         "error": {
           "message": "工作项复制失败"
         }
-      }
+      },
+      "due_date_before_start_date": "截止日期不能早于工作项的开始日期。",
+      "dates_update_failed": "更新工作项日期时出错。请稍后重试。",
+      "update_failed": "无法更新工作项。请重试。",
+      "update_error": "更新工作项时出错"
     },
     "pages": {
       "link_pages": "连接页面",
@@ -282,7 +321,8 @@
     "archived_group": {
       "label": "已归档",
       "cycle_drop_error": "此周期已归档。无法将工作项移动到其中。",
-      "module_drop_error": "此模块已归档。无法将工作项移动到其中。"
+      "module_drop_error": "此模块已归档。无法将工作项移动到其中。",
+      "completed_cycle_drop_error": "无法将工作项移动到已完成的周期"
     },
     "assignee_count": "{count, plural, one {# 位负责人} other {# 位负责人}}",
     "description_load_failed": "无法加载描述。",
@@ -293,6 +333,7 @@
     }
   },
   "sub_work_item": {
+    "count": "{count, plural, one {{count} 个子工作项} other {{count} 个子工作项}}",
     "update": {
       "success": "子工作项更新成功",
       "error": "更新子工作项时出错"
@@ -445,6 +486,11 @@
     "title": {
       "label": "史诗标题",
       "required": "史诗标题为必填项"
+    },
+    "update_failed": "无法更新史诗。请重试。",
+    "drop_here_to_move": "拖放到此处以移动史诗",
+    "delete": {
+      "confirmation": "您确定要删除史诗 {value} 吗？与该史诗相关的所有数据将被永久删除。此操作无法撤销。"
     }
   },
   "workshop_planner": {

@@ -26,6 +26,13 @@ import { EIssuesStoreType } from "@plane/types";
 import { useCycle } from "@/hooks/store/use-cycle";
 import { useIssues } from "@/hooks/store/use-issues";
 
+const CYCLE_STATUS_I18N: Record<string, string> = {
+  current: "project_cycles.active_cycle.current",
+  upcoming: "common.upcoming",
+  completed: "project_cycles.status.completed",
+  draft: "project_cycles.status.draft",
+};
+
 type Props = {
   isOpen: boolean;
   handleClose: () => void;
@@ -54,8 +61,8 @@ export const TransferIssuesModal = observer(function TransferIssuesModal(props: 
       .then(async () => {
         setToast({
           type: "success",
-          title: "Success!",
-          message: "Work items have been transferred successfully",
+          title: t("common.success"),
+          message: t("project_cycles.transfer.success"),
         });
         await getCycleDetails(payload.new_cycle_id);
         return undefined;
@@ -63,8 +70,8 @@ export const TransferIssuesModal = observer(function TransferIssuesModal(props: 
       .catch(() => {
         setToast({
           type: "error",
-          title: "Error!",
-          message: "Unable to transfer work items. Please try again.",
+          title: t("common.error.label"),
+          message: t("project_cycles.transfer.error"),
         });
       });
   };
@@ -110,14 +117,14 @@ export const TransferIssuesModal = observer(function TransferIssuesModal(props: 
         <DialogMain>
           <DialogHeader>
             <DialogHeading>
-              <DialogTitle>Transfer work items</DialogTitle>
+              <DialogTitle>{t("project_cycles.transfer.label")}</DialogTitle>
             </DialogHeading>
           </DialogHeader>
           <div className="flex items-center gap-2 border-b border-subtle pb-3">
             <SearchOutline className="size-4 shrink-0 text-placeholder" />
             <input
               className="w-full bg-transparent text-body-xs-regular outline-none placeholder:text-placeholder"
-              placeholder="Search for a cycle..."
+              placeholder={t("project_cycles.transfer.search_placeholder")}
               onChange={(e) => setQuery(e.target.value)}
               value={query}
             />
@@ -147,8 +154,8 @@ export const TransferIssuesModal = observer(function TransferIssuesModal(props: 
                         <div className="flex w-full items-center justify-between gap-2 truncate">
                           <span className="truncate">{cycleDetails?.name}</span>
                           {cycleDetails.status && (
-                            <span className="flex shrink-0 items-center rounded-sm bg-layer-1 px-1.5 text-caption-sm-regular text-tertiary capitalize">
-                              {cycleDetails.status.toLocaleLowerCase()}
+                            <span className="flex shrink-0 items-center rounded-sm bg-layer-1 px-1.5 text-caption-sm-regular text-tertiary">
+                              {t(CYCLE_STATUS_I18N[cycleDetails.status.toLowerCase()])}
                             </span>
                           )}
                         </div>
@@ -158,13 +165,11 @@ export const TransferIssuesModal = observer(function TransferIssuesModal(props: 
                 ) : (
                   <div className="flex w-full items-center justify-center gap-2 p-5 text-body-xs-regular">
                     <WarningCircleOutline className="size-4 shrink-0 text-secondary" />
-                    <span className="text-center text-secondary">
-                      You don’t have any current cycle. Please create one to transfer the work items.
-                    </span>
+                    <span className="text-center text-secondary">{t("project_cycles.transfer.no_current_cycle")}</span>
                   </div>
                 )
               ) : (
-                <p className="text-center text-secondary">Loading...</p>
+                <p className="text-center text-secondary">{`${t("common.loading")}...`}</p>
               )}
             </div>
           </DialogBody>

@@ -50,6 +50,14 @@
       }
     }
   },
+  "workspace_invitation": {
+    "title": "Boli ste pozvaní do {workspace}",
+    "already_member_title": "Už ste členom {workspace}",
+    "inactive_title": "Tento odkaz s pozvánkou už nie je aktívny.",
+    "description": "V pracovnom priestore budete vytvárať projekty, spolupracovať na pracovných položkách a organizovať rôzne oblasti práce vo svojom účte Hangar.",
+    "open_github_issue": "Otvoriť issue na GitHube",
+    "start_from_empty_project": "Alebo začať s prázdnym projektom"
+  },
   "workspace_dashboard": {
     "empty_state": {
       "general": {
@@ -263,6 +271,11 @@
         "description": "Zobrazia sa položky zodpovedajúce filtru."
       }
     },
+    "not_found": {
+      "title": "Pohľad neexistuje",
+      "description": "Hľadaný pohľad neexistuje alebo nemáte oprávnenie ho zobraziť.",
+      "go_to_all_work_items": "Prejsť na všetky pracovné položky"
+    },
     "delete_view": {
       "title": "Ste si istí, že chcete vymazať toto zobrazenie?",
       "content": "Ak potvrdíte, všetky možnosti triedenia, filtrovania a zobrazenia + rozloženie, ktoré ste vybrali pre toto zobrazenie, budú natrvalo vymazané bez možnosti obnovenia."
@@ -281,6 +294,10 @@
       "title": "Zmazať koncept",
       "description": "Naozaj chcete zmazať tento koncept? Akcia je nevratná."
     },
+    "save_modal": {
+      "title": "Uložiť tento koncept?",
+      "description": "Túto pracovnú položku môžete uložiť do konceptov a vrátiť sa k nej neskôr."
+    },
     "toasts": {
       "created": {
         "success": "Koncept vytvorený",
@@ -290,7 +307,8 @@
         "success": "Koncept zmazaný"
       },
       "moved": {
-        "changed": "Koncept sa zmenil. Načítajte ho znova a skúste to znova."
+        "changed": "Koncept sa zmenil. Načítajte ho znova a skúste to znova.",
+        "error": "Pracovnú položku sa nepodarilo presunúť do projektu. Skúste to prosím znova."
       }
     },
     "properties_not_kept": "Koncepty neuchovávajú vlastnosti pracovných položiek. Nastavte ich pri presune konceptu do projektu."

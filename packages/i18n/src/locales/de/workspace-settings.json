@@ -139,6 +139,24 @@
           "all": "Alles senden",
           "individual": "Einzelne Ereignisse auswählen"
         },
+        "events": {
+          "project": {
+            "description": "Projekt erstellt, aktualisiert oder gelöscht"
+          },
+          "cycle": {
+            "description": "Zyklus erstellt, aktualisiert oder gelöscht"
+          },
+          "work_item": {
+            "description": "Arbeitselement erstellt, aktualisiert, gelöscht oder einem Zyklus oder Modul hinzugefügt"
+          },
+          "module": {
+            "description": "Modul erstellt, aktualisiert oder gelöscht"
+          },
+          "work_item_comment": {
+            "label": "Kommentare zu Arbeitselementen",
+            "description": "Kommentar gepostet, aktualisiert oder gelöscht"
+          }
+        },
         "toasts": {
           "created": {
             "title": "Webhook erstellt",

@@ -164,16 +164,16 @@ export const InboxIssueCreateRoot = observer(function InboxIssueCreateRoot(props
         }
         setToast({
           type: "success",
-          title: `Success!`,
-          message: "Work item created successfully.",
+          title: t("common.success"),
+          message: t("issue.create.success"),
         });
       })
       .catch((error) => {
         console.error(error);
         setToast({
           type: "error",
-          title: `Error!`,
-          message: "Some error occurred. Please try again.",
+          title: t("common.error.label"),
+          message: t("common.error.message"),
         });
       });
     setFormSubmitting(false);

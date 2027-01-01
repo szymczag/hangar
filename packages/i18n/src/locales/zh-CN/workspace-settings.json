@@ -139,6 +139,24 @@
           "all": "发送所有内容",
           "individual": "选择单个事件"
         },
+        "events": {
+          "project": {
+            "description": "项目已创建、更新或删除"
+          },
+          "cycle": {
+            "description": "周期已创建、更新或删除"
+          },
+          "work_item": {
+            "description": "工作项已创建、更新、删除、添加到周期或模块"
+          },
+          "module": {
+            "description": "模块已创建、更新或删除"
+          },
+          "work_item_comment": {
+            "label": "工作项评论",
+            "description": "评论已发布、更新或删除"
+          }
+        },
         "toasts": {
           "created": {
             "title": "Webhook 已创建",

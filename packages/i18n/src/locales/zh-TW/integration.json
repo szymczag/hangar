@@ -9,6 +9,21 @@
     "disconnect_personal_account": "斷開個人 {providerName} 帳戶",
     "not_configured_message_admin": "{name} 整合未配置。請聯繫您的實例管理員進行配置。",
     "not_configured_message_support": "{name} 整合未配置。請聯繫支持進行配置。",
+    "card": {
+      "github": {
+        "installed": "在個別專案中啟用 GitHub，以便與特定儲存庫同步。",
+        "not_installed": "將 GitHub 連接到您的 Hangar 工作區，以同步專案工作事項。"
+      },
+      "slack": {
+        "installed": "在個別專案中啟用 Slack，以便與特定頻道同步。",
+        "not_installed": "將 Slack 連接到您的 Hangar 工作區，以同步專案工作事項。"
+      },
+      "no_permission": "您沒有執行此操作的權限",
+      "install": "安裝",
+      "installing": "正在安裝...",
+      "uninstall": "解除安裝",
+      "uninstalling": "正在解除安裝..."
+    },
     "external_api_unreachable": "無法訪問外部 API。請稍後再試。",
     "error_fetching_supported_integrations": "無法獲取支持的整合。請稍後再試。",
     "back_to_integrations": "返回整合",

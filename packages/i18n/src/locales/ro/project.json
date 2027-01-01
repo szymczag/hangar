@@ -21,7 +21,13 @@
     "in_your_timezone": "În fusul tău orar",
     "transfer_work_items": "Transferați {count} elemente de lucru",
     "transfer": {
-      "no_cycles_available": "Nu există alte cicluri disponibile pentru a transfera elemente de lucru."
+      "no_cycles_available": "Nu există alte cicluri disponibile pentru a transfera elemente de lucru.",
+      "label": "Transferă activitățile",
+      "search_placeholder": "Caută un ciclu...",
+      "no_current_cycle": "Nu aveți niciun ciclu curent. Creați unul pentru a transfera activitățile.",
+      "success": "Activitățile au fost transferate",
+      "error": "Activitățile nu au putut fi transferate. Vă rugăm să încercați din nou.",
+      "completed_not_editable": "Ciclurile finalizate nu pot fi editate."
     },
     "date_range": "Interval de date",
     "add_date": "Adaugă data",
@@ -36,7 +42,17 @@
       "current": "Curent",
       "labels": "Etichete",
       "trailing": "Întârziat",
-      "leading": "Avansat"
+      "leading": "Avansat",
+      "pending_work_items": "Activități în așteptare: {count}",
+      "pending_points": "Puncte în așteptare: {count}",
+      "closed_work_items": "{count, plural, one {{count}/{total} activitate închisă} few {{count}/{total} activități închise} other {{count}/{total} de activități închise}}",
+      "cancelled_work_items_excluded": "{count, plural, one {{count} activitate anulată este exclusă din acest raport.} few {{count} activități anulate sunt excluse din acest raport.} other {{count} de activități anulate sunt excluse din acest raport.}}"
+    },
+    "progress_chart": {
+      "current_work_items": "Activități curente",
+      "ideal_work_items": "Activități ideale",
+      "current_points": "Puncte curente",
+      "ideal_points": "Puncte ideale"
     },
     "upcoming_cycle": {
       "label": "Ciclu viitor"
