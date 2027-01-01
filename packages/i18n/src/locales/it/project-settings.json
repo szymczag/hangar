@@ -106,7 +106,7 @@
       "delete": {
         "title": "Elimina sistema di stima",
         "description": "L'eliminazione del sistema di stima {value} lo rimuoverà definitivamente da tutti gli elementi di lavoro. Questa azione non può essere annullata. Se aggiungerà di nuovo le stime, dovrà aggiornare tutti gli elementi di lavoro.",
-        "button": "Elimina stima"
+        "button": "Elimina sistema di stima"
       },
       "toasts": {
         "created": {

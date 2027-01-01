@@ -106,7 +106,7 @@
       "delete": {
         "title": "Tahmin sistemini sil",
         "description": "{value} tahmin sistemini silmek, onu tüm iş öğelerinden kalıcı olarak kaldırır. Bu işlem geri alınamaz. Yeniden tahmin eklerseniz tüm iş öğelerini güncellemeniz gerekir.",
-        "button": "Tahmini sil"
+        "button": "Tahmin sistemini sil"
       },
       "toasts": {
         "created": {

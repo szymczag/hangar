@@ -106,7 +106,7 @@
       "delete": {
         "title": "Excluir sistema de estimativa",
         "description": "Excluir o sistema de estimativa {value} vai removê-lo permanentemente de todos os itens de trabalho. Esta ação não pode ser desfeita. Se você adicionar estimativas novamente, precisará atualizar todos os itens de trabalho.",
-        "button": "Excluir estimativa"
+        "button": "Excluir sistema de estimativa"
       },
       "toasts": {
         "created": {

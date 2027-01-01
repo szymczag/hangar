@@ -27,7 +27,7 @@
       "no_current_cycle": "Nie masz żadnego bieżącego cyklu. Utwórz go, aby przenieść elementy pracy.",
       "success": "Przeniesiono elementy pracy",
       "error": "Nie udało się przenieść elementów pracy. Spróbuj ponownie.",
-      "completed_not_editable": "Zakończonych cykli nie można edytować."
+      "completed_not_editable": "Ukończonych cykli nie można edytować."
     },
     "date_range": "Zakres dat",
     "add_date": "Dodaj datę",

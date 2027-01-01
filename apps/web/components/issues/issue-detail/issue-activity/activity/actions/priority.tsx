@@ -9,7 +9,8 @@ import { PriorityOutline } from "@makeplane/propel/icons";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // components
-import { IssueActivityBlockComponent, IssueLink } from "./";
+import { PriorityName } from "@/components/core/priority-name";
+import { ActivitySentence, IssueActivityBlockComponent } from "./";
 
 type TIssuePriorityActivity = { activityId: string; showIssue?: boolean; ends: "top" | "bottom" | undefined };
 
@@ -29,11 +30,18 @@ export const IssuePriorityActivity = observer(function IssuePriorityActivity(pro
       activityId={activityId}
       ends={ends}
     >
-      <>
-        set the priority to <span className="font-medium text-primary">{activity.new_value}</span>
-        {showIssue ? ` for ` : ``}
-        {showIssue && <IssueLink activityId={activityId} />}.
-      </>
+      <ActivitySentence
+        activityId={activityId}
+        name="priority_set"
+        showIssue={showIssue}
+        components={{
+          value: (
+            <span className="font-medium text-primary">
+              <PriorityName value={activity.new_value ?? ""} />
+            </span>
+          ),
+        }}
+      />
     </IssueActivityBlockComponent>
   );
 });

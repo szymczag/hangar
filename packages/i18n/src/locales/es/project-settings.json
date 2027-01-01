@@ -106,7 +106,7 @@
       "delete": {
         "title": "Eliminar sistema de estimación",
         "description": "Al eliminar el sistema de estimación {value}, se quitará de forma permanente de todos los elementos de trabajo. Esta acción no se puede deshacer. Si vuelve a añadir estimaciones, tendrá que actualizar todos los elementos de trabajo.",
-        "button": "Eliminar estimación"
+        "button": "Eliminar sistema de estimación"
       },
       "toasts": {
         "created": {

@@ -106,7 +106,7 @@
       "delete": {
         "title": "Smazat systém odhadů",
         "description": "Smazáním systému odhadů {value} jej trvale odstraníte ze všech pracovních položek. Tuto akci nelze vrátit zpět. Pokud odhady přidáte znovu, budete muset aktualizovat všechny pracovní položky.",
-        "button": "Smazat odhad"
+        "button": "Smazat systém odhadů"
       },
       "toasts": {
         "created": {

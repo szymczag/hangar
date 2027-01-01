@@ -106,7 +106,7 @@
       "delete": {
         "title": "Xóa hệ thống ước tính",
         "description": "Việc xóa hệ thống ước tính {value} sẽ gỡ vĩnh viễn hệ thống này khỏi tất cả mục công việc. Hành động này không thể hoàn tác. Nếu thêm lại ước tính, bạn sẽ cần cập nhật tất cả mục công việc.",
-        "button": "Xóa ước tính"
+        "button": "Xóa hệ thống ước tính"
       },
       "toasts": {
         "created": {

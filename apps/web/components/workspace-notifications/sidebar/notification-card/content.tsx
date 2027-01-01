@@ -7,6 +7,7 @@
 import type { ReactNode } from "react";
 import { observer } from "mobx-react";
 // plane imports
+import { Trans } from "@plane/i18n";
 import type { TNotification } from "@plane/types";
 import {
   cn,
@@ -17,6 +18,8 @@ import {
 } from "@plane/utils";
 // components
 import { ChecklistNotificationMessage } from "@/components/workspace-notifications/notification-card/checklist-message";
+import { PriorityName } from "@/components/core/priority-name";
+import { getIntakeSentence } from "@/components/issues/issue-detail/issue-activity/activity/actions/helpers/activity";
 import { LiteTextEditor } from "@/components/editor/lite-text";
 import {
   ADDITIONAL_NOTIFICATION_CONTENT_MAP,
@@ -34,6 +37,8 @@ export type TNotificationFieldData = {
 };
 
 export type TNotificationContentDetails = {
+  /** The whole sentence, as a key in `activity_feed.notification`. `action` and `showConnector` are then unused. */
+  sentence?: string;
   action?: ReactNode;
   value?: ReactNode;
   showConnector?: boolean;
@@ -49,81 +54,69 @@ export type TNotificationContentMap = {
 const getEstimateContent: TNotificationContentHandler = ({ field, newValue, oldValue, verb }) => {
   const isRemoved = verb === "removed";
   const value = isRemoved ? oldValue : newValue;
-  if (!value || value === "None") return { value: null, showConnector: false };
+  if (!value || value === "None") return { sentence: "estimate_cleared" };
   return {
+    sentence: `${field}_${isRemoved ? "removed" : "set"}`,
     value: field === "estimate_time" ? convertMinutesToHoursMinutesString(Number(value)).trim() : value,
-    showConnector: !isRemoved,
   };
 };
 
+// Fields that name one value, which is empty once it is removed.
+const getChangeContent =
+  (
+    added: string,
+    removed: string,
+    render = (value: string | undefined): ReactNode => value
+  ): TNotificationContentHandler =>
+  ({ newValue, oldValue }) =>
+    newValue !== "" ? { sentence: added, value: render(newValue) } : { sentence: removed, value: render(oldValue) };
+
+// Fields whose row tells what happened by its verb.
+const getVerbContent =
+  (name: string): TNotificationContentHandler =>
+  ({ newValue, verb }) => ({
+    sentence: `${name}_${verb === "created" ? "added" : verb === "deleted" ? "removed" : "updated"}`,
+    value: newValue,
+  });
+
+// A relation is added by an "updated" row.
+const getRelationContent =
+  (name: string): TNotificationContentHandler =>
+  ({ newValue, verb }) => ({ sentence: `${name}_${verb === "deleted" ? "removed" : "added"}`, value: newValue });
+
 // Base notification content map for core fields
 export const BASE_NOTIFICATION_CONTENT_MAP: TNotificationContentMap = {
-  duplicate: ({ verb }) => ({
-    action:
-      verb === "created"
-        ? "marked that this work item is a duplicate of"
-        : "marked that this work item is not a duplicate",
-    value: null,
-    showConnector: false,
-  }),
-  assignees: ({ newValue, oldValue }) => ({
-    action: newValue !== "" ? "added assignee" : "removed assignee",
-    value: newValue !== "" ? newValue : oldValue,
-    showConnector: false,
-  }),
-  start_date: ({ newValue }) => ({
-    action: newValue !== "" ? "set start date" : "removed the start date",
-    value: renderFormattedDate(newValue),
-    showConnector: false,
-  }),
-  target_date: ({ newValue }) => ({
-    action: newValue !== "" ? "set due date" : "removed the due date",
-    value: renderFormattedDate(newValue),
-    showConnector: false,
-  }),
-  labels: ({ newValue, oldValue }) => ({
-    action: newValue !== "" ? "added label" : "removed label",
-    value: newValue !== "" ? newValue : oldValue,
-    showConnector: false,
-  }),
-  parent: ({ newValue, oldValue }) => ({
-    action: newValue !== "" ? "added parent" : "removed parent",
-    value: newValue !== "" ? newValue : oldValue,
-    showConnector: false,
-  }),
-  relates_to: () => ({
-    action: "marked that this work item is related to",
-    value: null,
-    showConnector: true,
-  }),
-  comment: ({ newValue }, renderCommentBox?: boolean) => ({
-    action: "commented",
-    value: renderCommentBox ? null : sanitizeCommentForNotification(newValue),
-    showConnector: false,
-  }),
-  archived_at: ({ newValue }) => ({
-    action: newValue === "restore" ? "restored the work item" : "archived the work item",
-    value: null,
-    showConnector: false,
-  }),
-  None: () => ({
-    action: null,
-    value: "the work item and assigned it to you.",
-    showConnector: false,
-  }),
-  // Fields below only define value - action falls through to default handler
-  attachment: () => ({
-    action: null,
-    value: "the work item",
-    showConnector: true,
-  }),
+  duplicate: getVerbContent("duplicate"),
+  assignees: getChangeContent("assignee_added", "assignee_removed"),
+  start_date: getChangeContent("start_date_set", "start_date_removed", renderFormattedDate),
+  target_date: getChangeContent("due_date_set", "due_date_removed", renderFormattedDate),
+  labels: getChangeContent("label_added", "label_removed"),
+  parent: getChangeContent("parent_set", "parent_removed"),
+  relates_to: getRelationContent("relates_to"),
+  blocking: getRelationContent("blocking"),
+  blocked_by: getRelationContent("blocked_by"),
+  comment: ({ newValue, verb }, renderCommentBox?: boolean) =>
+    verb === "deleted"
+      ? { sentence: "comment_removed" }
+      : { sentence: "comment_added", value: renderCommentBox ? null : sanitizeCommentForNotification(newValue) },
+  archived_at: ({ newValue }) => ({ sentence: newValue === "restore" ? "restored" : "archived" }),
+  None: () => ({ sentence: "created_assigned" }),
+  // The card of a deleted attachment shows the name only
+  attachment: ({ verb }) => (verb === "deleted" ? { action: null } : { sentence: "attachment_added" }),
   description: ({ newValue, verb }) => {
     const value = stripAndTruncateHTML(newValue || "", 55);
     // Fork (see FORK.md): a mention in a new work item
-    if (verb === "created")
-      return { action: `created the work item${value && " with the description"}`, value, showConnector: false };
-    return { value, showConnector: true };
+    if (verb === "created") return { sentence: value ? "created_with_description" : "created", value };
+    return { sentence: value ? "description_set" : "description_updated", value };
   },
+  name: ({ newValue }) => ({ sentence: "name_set", value: newValue }),
+  state: ({ newValue }) => ({ sentence: "state_set", value: newValue }),
+  priority: ({ newValue }) => ({ sentence: "priority_set", value: <PriorityName value={newValue ?? ""} /> }),
+  type: ({ newValue, verb }) => ({ sentence: verb === "removed" ? "type_removed" : "type_set", value: newValue }),
+  link: getVerbContent("link"),
+  worklog: getVerbContent("worklog"),
+  workshop_schedule: getVerbContent("workshop"),
+  intake: ({ verb }) => ({ sentence: getIntakeSentence(verb) }),
   estimate_point: getEstimateContent,
   estimate_points: getEstimateContent,
   estimate_categories: getEstimateContent,
@@ -206,6 +199,22 @@ export const NotificationContent = observer(function NotificationContent({
     </span>
   );
 
+  const renderComment = () => (
+    <div className="origin-left scale-75">
+      <LiteTextEditor
+        editable={false}
+        id=""
+        initialValue={newValue ?? ""}
+        workspaceId={workspaceId}
+        workspaceSlug={workspaceSlug}
+        projectId={projectId}
+        displayConfig={{
+          fontSize: "small-font",
+        }}
+      />
+    </div>
+  );
+
   // Get content details from map
   const contentDetails = getNotificationContentDetails(fieldData, renderCommentBox);
 
@@ -231,6 +240,21 @@ export const NotificationContent = observer(function NotificationContent({
   const showConnector =
     contentDetails?.showConnector !== undefined ? contentDetails.showConnector : shouldShowConnector(notificationField);
 
+  if (contentDetails?.sentence) {
+    const value = <span className={cn("text-primary", emphasisClassName)}>{contentDetails.value}</span>;
+    return (
+      <>
+        {renderTriggerName()}
+        <span className="text-tertiary">
+          <Trans
+            i18nKey={`activity_feed.notification.${contentDetails.sentence}`}
+            components={{ value, comment: renderCommentBox ? renderComment() : value }}
+          />
+        </span>
+      </>
+    );
+  }
+
   return (
     <>
       {renderTriggerName()}
@@ -239,21 +263,6 @@ export const NotificationContent = observer(function NotificationContent({
         <>
           {showConnector && <span className="text-tertiary">to </span>}
           <span className={cn("text-primary", emphasisClassName)}>{renderValue()}</span>
-          {notificationField === "comment" && renderCommentBox && (
-            <div className="origin-left scale-75">
-              <LiteTextEditor
-                editable={false}
-                id=""
-                initialValue={newValue ?? ""}
-                workspaceId={workspaceId}
-                workspaceSlug={workspaceSlug}
-                projectId={projectId}
-                displayConfig={{
-                  fontSize: "small-font",
-                }}
-              />
-            </div>
-          )}
           {"."}
         </>
       )}

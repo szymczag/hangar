@@ -106,7 +106,7 @@
       "delete": {
         "title": "Hapus sistem perkiraan",
         "description": "Menghapus sistem perkiraan {value} akan menghilangkannya dari semua item kerja secara permanen. Tindakan ini tidak dapat dibatalkan. Jika Anda menambahkan perkiraan lagi, Anda perlu memperbarui semua item kerja.",
-        "button": "Hapus perkiraan"
+        "button": "Hapus sistem perkiraan"
       },
       "toasts": {
         "created": {

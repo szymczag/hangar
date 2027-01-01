@@ -106,7 +106,7 @@
       "delete": {
         "title": "Șterge sistemul de estimare",
         "description": "Ștergerea sistemului de estimare {value} îl va elimina definitiv din toate activitățile. Această acțiune nu poate fi anulată. Dacă adăugați din nou estimări, va trebui să actualizați toate activitățile.",
-        "button": "Șterge estimarea"
+        "button": "Șterge sistemul de estimare"
       },
       "toasts": {
         "created": {

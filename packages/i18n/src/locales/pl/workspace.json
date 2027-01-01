@@ -55,7 +55,7 @@
     "already_member_title": "Należysz już do przestrzeni roboczej {workspace}",
     "inactive_title": "Ten link z zaproszeniem nie jest już aktywny.",
     "description": "W przestrzeni roboczej tworzysz projekty, współpracujesz nad elementami pracy i porządkujesz różne obszary pracy na swoim koncie Hangar.",
-    "open_github_issue": "Otwórz zgłoszenie na GitHub",
+    "open_github_issue": "Otwórz zgłoszenie na GitHubie",
     "start_from_empty_project": "Albo zacznij od pustego projektu"
   },
   "workspace_dashboard": {

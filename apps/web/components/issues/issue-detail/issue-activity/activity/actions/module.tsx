@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import { ModuleOutline } from "@makeplane/propel/icons";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // components
-import { IssueActivityBlockComponent } from "./";
+import { ActivitySentence, IssueActivityBlockComponent } from "./";
 // icons
 
 type TIssueModuleActivity = { activityId: string; ends: "top" | "bottom" | undefined };
@@ -24,51 +24,30 @@ export const IssueModuleActivity = observer(function IssueModuleActivity(props: 
   const activity = getActivityById(activityId);
 
   if (!activity) return <></>;
+
+  const isRemoved = activity.verb !== "created" && activity.verb !== "updated";
   return (
     <IssueActivityBlockComponent
       icon={<ModuleOutline className="h-4 w-4 flex-shrink-0 text-secondary" />}
       activityId={activityId}
       ends={ends}
     >
-      <>
-        {activity.verb === "created" ? (
-          <>
-            <span>added this work item to the module </span>
+      <ActivitySentence
+        activityId={activityId}
+        name={isRemoved ? "module_removed" : activity.verb === "created" ? "module_added" : "module_set"}
+        components={{
+          value: (
             <a
-              href={`/${activity.workspace_detail?.slug}/projects/${activity.project}/modules/${activity.new_identifier}`}
+              href={`/${activity.workspace_detail?.slug}/projects/${activity.project}/modules/${isRemoved ? activity.old_identifier : activity.new_identifier}`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 truncate font-medium text-primary hover:underline"
             >
-              <span className="truncate">{activity.new_value}</span>
+              <span className="truncate">{isRemoved ? activity.old_value : activity.new_value}</span>
             </a>
-          </>
-        ) : activity.verb === "updated" ? (
-          <>
-            <span>set the module to </span>
-            <a
-              href={`/${activity.workspace_detail?.slug}/projects/${activity.project}/modules/${activity.new_identifier}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 truncate font-medium text-primary hover:underline"
-            >
-              <span className="truncate"> {activity.new_value}</span>
-            </a>
-          </>
-        ) : (
-          <>
-            <span>removed the work item from the module </span>
-            <a
-              href={`/${activity.workspace_detail?.slug}/projects/${activity.project}/modules/${activity.old_identifier}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 truncate font-medium text-primary hover:underline"
-            >
-              <span className="truncate"> {activity.old_value}</span>
-            </a>
-          </>
-        )}
-      </>
+          ),
+        }}
+      />
     </IssueActivityBlockComponent>
   );
 });

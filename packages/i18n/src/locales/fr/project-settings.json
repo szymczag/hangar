@@ -106,7 +106,7 @@
       "delete": {
         "title": "Supprimer le système d’estimation",
         "description": "La suppression du système d’estimation {value} le retirera définitivement de tous les éléments de travail. Cette action ne peut pas être annulée. Si vous ajoutez de nouveau des estimations, vous devrez mettre à jour tous les éléments de travail.",
-        "button": "Supprimer l’estimation"
+        "button": "Supprimer le système d’estimation"
       },
       "toasts": {
         "created": {

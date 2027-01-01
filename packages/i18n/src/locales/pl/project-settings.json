@@ -106,7 +106,7 @@
       "delete": {
         "title": "Usuń system szacowania",
         "description": "Usunięcie systemu szacowania {value} trwale usunie go ze wszystkich elementów pracy. Tej operacji nie można cofnąć. Jeśli ponownie dodasz oszacowania, trzeba będzie zaktualizować wszystkie elementy pracy.",
-        "button": "Usuń oszacowanie"
+        "button": "Usuń system szacowania"
       },
       "toasts": {
         "created": {

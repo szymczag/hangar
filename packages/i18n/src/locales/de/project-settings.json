@@ -106,7 +106,7 @@
       "delete": {
         "title": "Schätzungssystem löschen",
         "description": "Wenn Sie das Schätzungssystem {value} löschen, wird es dauerhaft aus allen Arbeitselementen entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Wenn Sie erneut Schätzungen hinzufügen, müssen Sie alle Arbeitselemente aktualisieren.",
-        "button": "Schätzung löschen"
+        "button": "Schätzungssystem löschen"
       },
       "toasts": {
         "created": {

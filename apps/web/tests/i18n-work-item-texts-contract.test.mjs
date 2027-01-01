@@ -23,15 +23,11 @@ const root = new URL("../../../", import.meta.url);
 
 /** Files and directories whose texts may stay in English, and why. */
 const ALLOWED = [
-  // Activity feed and notification sentences, translated separately.
-  "apps/web/components/common/activity/",
-  "apps/web/components/core/activity.tsx",
-  "apps/web/components/issues/issue-detail/issue-activity/activity/actions/",
-  "apps/web/components/workspace-notifications/sidebar/notification-card/content.tsx",
   // Meta tags, which are not translated.
   "apps/space/app/root.tsx",
   "apps/web/app/root.tsx",
   // Rendered nowhere.
+  "apps/web/components/common/activity/",
   "apps/web/components/issues/issue-detail/relation-select.tsx",
   "apps/web/components/issues/layout-quick-actions.tsx",
   "apps/web/components/project-states/state-delete-modal.tsx",

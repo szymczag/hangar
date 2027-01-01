@@ -10,7 +10,7 @@ import { LabelsOutline } from "@makeplane/propel/icons";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useLabel } from "@/hooks/store/use-label";
 // components
-import { IssueActivityBlockComponent, IssueLink, LabelActivityChip } from "./";
+import { ActivitySentence, IssueActivityBlockComponent, LabelActivityChip } from "./";
 
 type TIssueLabelActivity = { activityId: string; showIssue?: boolean; ends: "top" | "bottom" | undefined };
 
@@ -33,15 +33,19 @@ export const IssueLabelActivity = observer(function IssueLabelActivity(props: TI
       activityId={activityId}
       ends={ends}
     >
-      <>
-        {activity.old_value === "" ? `added a new label ` : `removed the label `}
-        <LabelActivityChip
-          name={activity.old_value === "" ? activity.new_value : activity.old_value}
-          color={activity.old_value === "" ? newLabelColor : oldLabelColor}
-        />
-        {showIssue && (activity.old_value === "" ? ` to ` : ` from `)}
-        {showIssue && <IssueLink activityId={activityId} />}
-      </>
+      <ActivitySentence
+        activityId={activityId}
+        name={activity.old_value === "" ? "label_added" : "label_removed"}
+        showIssue={showIssue}
+        components={{
+          value: (
+            <LabelActivityChip
+              name={activity.old_value === "" ? activity.new_value : activity.old_value}
+              color={activity.old_value === "" ? newLabelColor : oldLabelColor}
+            />
+          ),
+        }}
+      />
     </IssueActivityBlockComponent>
   );
 });

@@ -8,7 +8,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { initPromise } from "@plane/i18n";
 import type { IIssueActivity } from "@plane/types";
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ workspaceSlug: "vr" }) }));
@@ -33,6 +34,8 @@ const worklogRow = (overrides: Partial<IIssueActivity>) =>
     workspace_detail: { slug: "vr" },
     ...overrides,
   }) as unknown as IIssueActivity;
+
+beforeAll(() => initPromise);
 
 describe("WorklogActivityMessage", () => {
   it("says what was logged, changed or removed, with the duration", () => {
