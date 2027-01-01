@@ -79,18 +79,17 @@ const getVerbContent =
     value: newValue,
   });
 
-// A relation is added by an "updated" row.
+// A relation is added by an "updated" row. Names the other work item, also once removed.
 const getRelationContent =
   (name: string): TNotificationContentHandler =>
-  ({ newValue, verb }) => ({ sentence: `${name}_${verb === "deleted" ? "removed" : "added"}`, value: newValue });
+  ({ newValue, oldValue, verb }) =>
+    verb === "deleted"
+      ? { sentence: `${name}_removed`, value: oldValue }
+      : { sentence: `${name}_added`, value: newValue };
 
 // Base notification content map for core fields
 export const BASE_NOTIFICATION_CONTENT_MAP: TNotificationContentMap = {
-  // Like other relations, added by an "updated" row. Names the other work item, also once removed.
-  duplicate: ({ newValue, oldValue, verb }) =>
-    verb === "deleted"
-      ? { sentence: "duplicate_removed", value: oldValue }
-      : { sentence: "duplicate_added", value: newValue },
+  duplicate: getRelationContent("duplicate"),
   assignees: getChangeContent("assignee_added", "assignee_removed"),
   start_date: getChangeContent("start_date_set", "start_date_removed", renderFormattedDate),
   target_date: getChangeContent("due_date_set", "due_date_removed", renderFormattedDate),
@@ -105,8 +104,7 @@ export const BASE_NOTIFICATION_CONTENT_MAP: TNotificationContentMap = {
       : { sentence: "comment_added", value: renderCommentBox ? null : sanitizeCommentForNotification(newValue) },
   archived_at: ({ newValue }) => ({ sentence: newValue === "restore" ? "restored" : "archived" }),
   None: () => ({ sentence: "created_assigned" }),
-  // The card of a deleted attachment shows the name only
-  attachment: ({ verb }) => (verb === "deleted" ? { action: null } : { sentence: "attachment_added" }),
+  attachment: ({ verb }) => ({ sentence: verb === "deleted" ? "attachment_removed" : "attachment_added" }),
   description: ({ newValue, verb }) => {
     const value = stripAndTruncateHTML(newValue || "", 55);
     // Fork (see FORK.md): a mention in a new work item

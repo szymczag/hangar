@@ -10,18 +10,28 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { initPromise, setLanguage } from "@plane/i18n";
 import { DeleteEstimateModal } from "./modal";
 
-const state = vi.hoisted(() => ({ deleteEstimate: vi.fn(), handleClose: vi.fn(), toast: vi.fn() }));
+const state = vi.hoisted(() => ({
+  isEnabled: false,
+  deleteEstimate: vi.fn(),
+  updateProject: vi.fn(),
+  handleClose: vi.fn(),
+  toast: vi.fn(),
+}));
 
 vi.mock("@/hooks/store/estimates", () => ({
-  useProjectEstimates: () => ({ areEstimateEnabledByProjectId: () => false, deleteEstimate: state.deleteEstimate }),
+  useProjectEstimates: () => ({
+    areEstimateEnabledByProjectId: () => state.isEnabled,
+    deleteEstimate: state.deleteEstimate,
+  }),
 }));
 vi.mock("@/hooks/store/estimates/use-estimate", () => ({ useEstimate: () => ({ asJson: { name: "Points" } }) }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ updateProject: vi.fn() }) }));
+vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ updateProject: state.updateProject }) }));
 vi.mock("@plane/blocks/toast", () => ({ setToast: state.toast }));
 
 beforeAll(() => initPromise);
 beforeEach(() => {
   vi.resetAllMocks();
+  state.isEnabled = false;
 });
 afterEach(cleanup);
 afterAll(() => setLanguage("en"));
@@ -35,6 +45,7 @@ describe.each([
       title: "Estimate deletion failed",
       message: "We were unable to delete the estimate, please try again.",
     },
+    disableError: { title: "Error!", message: "Estimate could not be disabled. Please try again" },
   },
   {
     language: "pl",
@@ -44,8 +55,9 @@ describe.each([
       title: "Nie udało się usunąć systemu szacowania",
       message: "Nie udało się usunąć systemu szacowania. Spróbuj ponownie.",
     },
+    disableError: { title: "Błąd", message: "Nie udało się wyłączyć szacowania. Spróbuj ponownie." },
   },
-] as const)("deleting an estimate in $language", ({ language, button, success, error }) => {
+] as const)("deleting an estimate in $language", ({ language, button, success, error, disableError }) => {
   beforeAll(() => setLanguage(language));
 
   const confirmDeletion = () => {
@@ -67,5 +79,22 @@ describe.each([
     confirmDeletion();
     await waitFor(() => expect(state.toast).toHaveBeenCalledWith({ type: "error", ...error }));
     expect(state.handleClose).not.toHaveBeenCalled();
+    expect(state.updateProject).not.toHaveBeenCalled();
+  });
+
+  it("turns estimates off in a project that used the estimate", async () => {
+    state.isEnabled = true;
+    confirmDeletion();
+    await waitFor(() => expect(state.handleClose).toHaveBeenCalledOnce());
+    expect(state.updateProject).toHaveBeenCalledWith("acme", "p", { estimate: null });
+    expect(state.toast.mock.calls).toEqual([[{ type: "success", ...success }]]);
+  });
+
+  it("does not call the deletion failed when only turning estimates off did", async () => {
+    state.isEnabled = true;
+    state.updateProject.mockRejectedValue(new Error("500"));
+    confirmDeletion();
+    await waitFor(() => expect(state.handleClose).toHaveBeenCalledOnce());
+    expect(state.toast.mock.calls).toEqual([[{ type: "success", ...success }], [{ type: "error", ...disableError }]]);
   });
 });
