@@ -18,13 +18,15 @@ import { WeekChartView } from "@/components/gantt-chart/chart/views/week";
 import { getMonthsBetweenTwoDates, getWeeksBetweenTwoDates } from "@/components/gantt-chart/views";
 import { UserGreetingsView } from "@/components/home/user-greetings";
 import { MaintenanceBar } from "@/plane-web/components/instance/maintenance-bar";
+import { DayLabel } from "@/components/issues/issue-layouts/calendar/day-tile";
 import { CalendarWeekHeader } from "@/components/issues/issue-layouts/calendar/week-header";
 
 const timeline = vi.hoisted(() => ({ renderView: undefined as unknown }));
 vi.mock("@/hooks/use-timeline-chart", () => ({
   useTimeLineChartStore: () => ({ currentViewData: { data: { dayWidth: 20 } }, renderView: timeline.renderView }),
 }));
-vi.mock("@plane/services", () => ({
+vi.mock("@plane/services", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   InstanceMaintenanceService: class {
     retrieve = () =>
       Promise.resolve({
@@ -80,6 +82,14 @@ describe("dates on screen", () => {
     expect(shown()).toBe("MonTueWedThuFriSatSun");
     await act(() => setLanguage("pl"));
     expect(shown()).toBe("pon.wt.śr.czw.pt.sob.niedz.");
+  });
+
+  it("put the month of a first day where the language has it", async () => {
+    const shown = text(<DayLabel date={new Date(2027, 0, 1)} isToday={false} />);
+    const today = text(<DayLabel date={new Date(2027, 0, 1)} isToday />);
+    expect([shown(), today()]).toEqual(["Jan1", "Jan1"]);
+    await act(() => setLanguage("pl"));
+    expect([shown(), today()]).toEqual(["1 sty", "sty1"]);
   });
 
   it("name the timeline's months and days, also those generated before the language came", async () => {

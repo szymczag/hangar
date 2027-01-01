@@ -52,6 +52,27 @@ type Props = {
   isEpic?: boolean;
 };
 
+/** The number of the day, with the month on its first day. Today's number stands alone in a circle. */
+export const DayLabel = observer(function DayLabel({ date, isToday }: { date: Date; isToday: boolean }) {
+  const isFirstOfMonth = date.getDate() === 1;
+  // Other languages have their own order, as in "1 sty".
+  const localized = isFirstOfMonth && !isToday ? localizeDate(date, "MMM dd") : undefined;
+  if (localized) return <>{localized}</>;
+
+  return (
+    <>
+      {isFirstOfMonth && <span>{formatLocalizedDate(date, "MMM")}</span>}
+      {isToday ? (
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-primary text-on-color">
+          {date.getDate()}
+        </span>
+      ) : (
+        <>{date.getDate()}</>
+      )}
+    </>
+  );
+});
+
 export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
   const {
     issuesFilterStore,
@@ -141,9 +162,6 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
   const isMonthLayout = calendarLayout === "month";
 
   const normalBackground = isWeekend ? "bg-layer-1" : "bg-layer-transparent";
-  const isFirstOfMonth = date.date.getDate() === 1;
-  // Other languages have their own order, as in "1 sty". Today's number stands alone in its circle.
-  const firstOfMonth = isFirstOfMonth && !isToday ? localizeDate(date.date, "MMM dd") : undefined;
   const draggingOverBackground = isWeekend ? "bg-layer-1" : "bg-layer-transparent-hover";
 
   return (
@@ -159,14 +177,7 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
               : "font-medium" // if week layout, highlight all days
           } ${isWeekend ? "bg-layer-1" : "bg-layer-transparent"} `}
         >
-          {firstOfMonth === undefined && isFirstOfMonth && <span>{formatLocalizedDate(date.date, "MMM")}</span>}
-          {isToday ? (
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-primary text-on-color">
-              {date.date.getDate()}
-            </span>
-          ) : (
-            <>{firstOfMonth ?? date.date.getDate()}</>
-          )}
+          <DayLabel date={date.date} isToday={isToday} />
         </div>
 
         {/* content */}
