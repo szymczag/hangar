@@ -67,6 +67,10 @@
       "description": "Vizualizările sunt filtre salvate care vă ajută să accesați rapid informațiile pe care le utilizați cel mai mult. Colaborați fără efort pe măsură ce colegii de echipă partajează și personalizează vizualizările conform nevoilor lor specifice.",
       "cta_primary": "Creați vizualizare"
     },
+    "view_work_items": {
+      "title": "Activitățile din perspectivă vor apărea aici",
+      "description": "Activitățile vă ajută să urmăriți fiecare sarcină. Astfel știți ce se întâmplă, cine lucrează și ce este finalizat."
+    },
     "no_work_items_in_project": {
       "title": "Încă nu există elemente de lucru în proiect",
       "description": "Adăugați elemente de lucru la proiectul dvs. și împărțiți munca în bucăți urmăribile cu vizualizări.",

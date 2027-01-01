@@ -1,5 +1,38 @@
 {
   "product_tour": {
+    "onboarding": {
+      "welcome": {
+        "title": "Chào mừng đến với Hangar, {name}",
+        "description": "Chúng tôi rất vui vì bạn đã quyết định dùng thử Hangar. Giờ đây bạn có thể dễ dàng quản lý dự án. Hãy bắt đầu bằng cách tạo một dự án.",
+        "take_tour": "Tham quan sản phẩm",
+        "skip": "Không, cảm ơn, tôi sẽ tự khám phá"
+      },
+      "sidebar": {
+        "title": "Bắt đầu nào!",
+        "subtitle": "Khai thác Hangar nhiều hơn."
+      },
+      "work_items": {
+        "title": "Lập kế hoạch với mục công việc",
+        "description": "Mục công việc là thành phần cơ bản của Hangar. Hầu hết khái niệm trong Hangar đều gắn với mục công việc và thuộc tính của chúng."
+      },
+      "cycles": {
+        "title": "Tiến lên theo chu kỳ",
+        "description": "Chu kỳ giúp bạn và nhóm tiến nhanh hơn, tương tự như sprint thường dùng trong phát triển agile."
+      },
+      "modules": {
+        "title": "Chia thành mô-đun",
+        "description": "Mô-đun chia việc lớn thành các dự án hoặc tính năng để bạn sắp xếp tốt hơn."
+      },
+      "views": {
+        "title": "Chế độ xem",
+        "description": "Tạo bộ lọc tùy chỉnh để chỉ hiển thị những mục công việc quan trọng với bạn. Lưu và chia sẻ bộ lọc chỉ với vài cú nhấp."
+      },
+      "pages": {
+        "title": "Ghi chép bằng trang",
+        "description": "Dùng trang để ghi nhanh mục công việc khi đang họp hoặc khi bắt đầu ngày mới."
+      },
+      "create_first_project": "Tạo dự án đầu tiên của bạn"
+    },
     "workitems": {
       "step_zero": {
         "title": "Chào mừng đến với không gian làm việc của bạn",

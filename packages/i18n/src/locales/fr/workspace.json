@@ -50,6 +50,14 @@
       }
     }
   },
+  "workspace_invitation": {
+    "title": "Vous avez été invité à rejoindre {workspace}",
+    "already_member_title": "Vous êtes déjà membre de {workspace}",
+    "inactive_title": "Ce lien d’invitation n’est plus actif.",
+    "description": "Dans votre espace de travail, vous créerez des projets, collaborerez sur vos éléments de travail et organiserez différents axes de travail dans votre compte Hangar.",
+    "open_github_issue": "Ouvrir un ticket GitHub",
+    "start_from_empty_project": "Ou commencer avec un projet vide"
+  },
   "workspace_dashboard": {
     "empty_state": {
       "general": {
@@ -263,6 +271,11 @@
         "description": "Les éléments de travail qui correspondent aux filtres, suivez-les tous ici."
       }
     },
+    "not_found": {
+      "title": "La vue n’existe pas",
+      "description": "La vue que vous recherchez n’existe pas ou vous n’avez pas l’autorisation de la consulter.",
+      "go_to_all_work_items": "Aller à tous les éléments de travail"
+    },
     "delete_view": {
       "title": "Êtes-vous sûr de vouloir supprimer cette vue ?",
       "content": "Si vous confirmez, toutes les options de tri, de filtrage et d’affichage et la mise en page que vous avez choisie pour cette vue seront définitivement supprimées sans possibilité de les restaurer."
@@ -281,6 +294,10 @@
       "title": "Supprimer le brouillon",
       "description": "Êtes-vous sûr de vouloir supprimer ce brouillon ? Cette action ne peut pas être annulée."
     },
+    "save_modal": {
+      "title": "Enregistrer ce brouillon ?",
+      "description": "Vous pouvez enregistrer cet élément de travail dans les brouillons pour y revenir plus tard."
+    },
     "toasts": {
       "created": {
         "success": "Brouillon créé",
@@ -290,7 +307,8 @@
         "success": "Brouillon supprimé"
       },
       "moved": {
-        "changed": "Le brouillon a été modifié. Rechargez-le et réessayez."
+        "changed": "Le brouillon a été modifié. Rechargez-le et réessayez.",
+        "error": "Impossible de déplacer l’élément de travail vers le projet. Veuillez réessayer."
       }
     },
     "properties_not_kept": "Les brouillons ne conservent pas les propriétés des éléments de travail. Définissez-les lorsque vous déplacez le brouillon vers un projet."

@@ -9,6 +9,21 @@
     "disconnect_personal_account": "Déconnecter le compte personnel {providerName}",
     "not_configured_message_admin": "L'intégration {name} n'est pas configurée. Veuillez contacter votre administrateur d'instance pour la configurer.",
     "not_configured_message_support": "L'intégration {name} n'est pas configurée. Veuillez contacter le support pour la configurer.",
+    "card": {
+      "github": {
+        "installed": "Activez GitHub dans certains projets pour les synchroniser avec des dépôts précis.",
+        "not_installed": "Connectez GitHub à votre espace de travail Hangar pour synchroniser les éléments de travail des projets."
+      },
+      "slack": {
+        "installed": "Activez Slack dans certains projets pour les synchroniser avec des canaux précis.",
+        "not_installed": "Connectez Slack à votre espace de travail Hangar pour synchroniser les éléments de travail des projets."
+      },
+      "no_permission": "Vous n’avez pas l’autorisation d’effectuer cette action",
+      "install": "Installer",
+      "installing": "Installation...",
+      "uninstall": "Désinstaller",
+      "uninstalling": "Désinstallation..."
+    },
     "external_api_unreachable": "Impossible d'accéder à l'API externe. Veuillez réessayer plus tard.",
     "error_fetching_supported_integrations": "Impossible de récupérer les intégrations prises en charge. Veuillez réessayer plus tard.",
     "back_to_integrations": "Retour aux intégrations",

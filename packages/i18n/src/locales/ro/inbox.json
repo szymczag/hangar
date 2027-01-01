@@ -1,6 +1,7 @@
 {
   "inbox_issue": {
     "status": {
+      "label": "Starea activității",
       "pending": {
         "title": "În așteptare",
         "description": "În așteptare"
@@ -25,18 +26,20 @@
     "modals": {
       "decline": {
         "title": "Respinge activitatea",
-        "content": "Ești sigur că vrei să respingi activitatea {value}?"
+        "content": "Sigur doriți să respingeți activitatea {value}? Această acțiune nu poate fi anulată."
       },
       "delete": {
         "title": "Șterge activitatea",
-        "content": "Ești sigur că vrei să ștergi activitatea {value}?",
+        "content": "Sigur doriți să ștergeți activitatea {value}? Activitatea va fi ștearsă doar din Cereri, iar această acțiune nu poate fi anulată.",
         "success": "Activitatea a fost ștersă cu succes"
       }
     },
     "errors": {
       "snooze_permission": "Doar administratorii proiectului pot amâna/dezactiva amânarea activităților",
       "accept_permission": "Doar administratorii proiectului pot accepta activități",
-      "decline_permission": "Doar administratorii proiectului pot respinge activități"
+      "decline_permission": "Doar administratorii proiectului pot respinge activități",
+      "duplicate_permission": "Doar administratorii proiectului pot marca activitățile ca duplicate",
+      "fetch_failed": "Activitățile din Cereri nu au putut fi preluate. Vă rugăm să încercați mai târziu."
     },
     "actions": {
       "accept": "Acceptă",
@@ -46,6 +49,8 @@
       "copy": "Copiază link-ul activității",
       "delete": "Șterge",
       "open": "Deschide activitatea",
+      "previous": "Activitatea anterioară",
+      "next": "Activitatea următoare",
       "mark_as_duplicate": "Marchează ca duplicat",
       "move": "Mută {value} în activitățile proiectului"
     },
@@ -73,6 +78,7 @@
       },
       "sidebar_closed_tab": {
         "title": "Nicio cerere închisă",
+        "no_requests": "Nicio cerere închisă încă",
         "description": "Toate cererile, fie acceptate, fie respinse, pot fi găsite aici."
       },
       "sidebar_filter": {

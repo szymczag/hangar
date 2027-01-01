@@ -2,6 +2,29 @@
   "work_item_types": {
     "label": "工作項目類型",
     "label_lowercase": "工作項目類型",
+    "load_failed": "載入工作事項類型失敗。請在提交前再試一次。",
+    "schema_not_ready": {
+      "title": "無法驗證工作事項屬性",
+      "message": "工作事項類型結構描述尚無法使用。請在載入完成後再試一次。"
+    },
+    "project": {
+      "description": "使用任務、Epic 和自訂類型整理工作。Epic 是第 1 層工作事項，顯示在工作事項中。",
+      "new_name": "新工作事項類型的名稱",
+      "new_placeholder": "例如：錯誤",
+      "add": "新增類型",
+      "icon_update_error": "更新工作事項類型圖示失敗。",
+      "create_error": "建立工作事項類型失敗。",
+      "enable": {
+        "button": "啟用工作事項類型",
+        "success_title": "已啟用工作事項類型",
+        "success_message": "任務和 Epic 現在可在此專案中使用。",
+        "error": "啟用工作事項類型失敗。"
+      },
+      "not_enabled": {
+        "title": "未啟用工作事項類型",
+        "description": "啟用後，您可以在共用的工作事項檢視中建立任務和 Epic。"
+      }
+    },
     "settings": {
       "description": "自訂並新增您自己的屬性，以符合您團隊的需求。",
       "cant_delete_default_message": "無法刪除此工作項目類型，因為它已設置為該專案的預設類型。",

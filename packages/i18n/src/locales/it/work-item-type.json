@@ -2,6 +2,29 @@
   "work_item_types": {
     "label": "Tipi di elemento di lavoro",
     "label_lowercase": "tipi di elementi di lavoro",
+    "load_failed": "Impossibile caricare i tipi di elementi di lavoro. Riprovi prima di inviare.",
+    "schema_not_ready": {
+      "title": "Impossibile convalidare le proprietà dell'elemento di lavoro",
+      "message": "Lo schema del tipo di elemento di lavoro non è ancora disponibile. Riprovi al termine del caricamento."
+    },
+    "project": {
+      "description": "Organizzi il lavoro con Attività, Epic e tipi personalizzati. Gli Epic sono elementi di lavoro di livello 1 e appaiono in Elementi di lavoro.",
+      "new_name": "Nome del nuovo tipo di elemento di lavoro",
+      "new_placeholder": "es. Bug",
+      "add": "Aggiungi tipo",
+      "icon_update_error": "Impossibile aggiornare l'icona del tipo di elemento di lavoro.",
+      "create_error": "Impossibile creare il tipo di elemento di lavoro.",
+      "enable": {
+        "button": "Abilita i tipi di elementi di lavoro",
+        "success_title": "Tipi di elementi di lavoro abilitati",
+        "success_message": "Attività ed Epic sono ora disponibili in questo progetto.",
+        "error": "Impossibile abilitare i tipi di elementi di lavoro."
+      },
+      "not_enabled": {
+        "title": "I tipi di elementi di lavoro non sono abilitati",
+        "description": "Li abiliti per creare attività ed Epic dalle visualizzazioni condivise degli elementi di lavoro."
+      }
+    },
     "settings": {
       "description": "Personalizza e aggiungi le tue proprietà per adattarle alle esigenze del tuo team.",
       "cant_delete_default_message": "Il tipo di elemento di lavoro non può essere eliminato perché è impostato come tipo predefinito per questo progetto.",

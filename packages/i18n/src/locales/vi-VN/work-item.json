@@ -2,18 +2,32 @@
   "issue": {
     "label": "{count, plural, one {mục công việc} other {mục công việc}}",
     "all": "Tất cả mục công việc",
+    "count": {
+      "label": "{count, plural, one {{count} mục công việc} other {{count} mục công việc}}",
+      "progress": "{count, plural, one {{completed}/{count} mục công việc} other {{completed}/{count} mục công việc}}",
+      "in_project": "{count, plural, one {Có {count} mục công việc trong dự án này} other {Có {count} mục công việc trong dự án này}}",
+      "in_archive": "{count, plural, one {Có {count} mục công việc trong kho lưu trữ của dự án này} other {Có {count} mục công việc trong kho lưu trữ của dự án này}}",
+      "in_cycle": "{count, plural, one {Có {count} mục công việc trong chu kỳ này} other {Có {count} mục công việc trong chu kỳ này}}",
+      "in_module": "{count, plural, one {Có {count} mục công việc trong mô-đun này} other {Có {count} mục công việc trong mô-đun này}}"
+    },
     "edit": "Chỉnh sửa mục công việc",
     "title": {
       "label": "Tiêu đề mục công việc",
-      "required": "Tiêu đề mục công việc là bắt buộc"
+      "required": "Tiêu đề mục công việc là bắt buộc",
+      "not_informative": "Tiêu đề mục công việc chưa đủ thông tin để tạo mô tả. Vui lòng thử với tiêu đề khác."
     },
     "add": {
       "press_enter": "Nhấn 'Enter' để thêm mục công việc khác",
       "label": "Thêm mục công việc",
       "cycle": {
         "failed": "Không thể thêm mục công việc vào chu kỳ. Vui lòng thử lại.",
+        "failed_selected": "Không thể thêm các mục công việc đã chọn vào chu kỳ. Vui lòng thử lại.",
         "success": "{count, plural, one {Mục công việc} other {Mục công việc}} đã được thêm vào chu kỳ thành công.",
         "loading": "Đang thêm {count, plural, one {mục công việc} other {mục công việc}} vào chu kỳ"
+      },
+      "module": {
+        "success": "{count, plural, one {Mục công việc đã được thêm vào mô-đun thành công.} other {Mục công việc đã được thêm vào mô-đun thành công.}}",
+        "failed_selected": "Không thể thêm các mục công việc đã chọn vào mô-đun. Vui lòng thử lại."
       },
       "assignee": "Thêm người phụ trách",
       "start_date": "Thêm ngày bắt đầu",
@@ -81,6 +95,18 @@
         "calendar": "Bố cục lịch",
         "spreadsheet": "Bố cục bảng tính",
         "gantt": "Bố cục dòng thời gian"
+      },
+      "drop_here_to_move": "Thả vào đây để di chuyển mục công việc",
+      "drop_here_to_delete": "Thả vào đây để xóa mục công việc.",
+      "cannot_move": {
+        "title": "Không thể di chuyển mục công việc",
+        "not_allowed": "Bạn không được phép di chuyển mục công việc này",
+        "disabled_for_grouping": "Kéo và thả bị tắt với cách nhóm hiện tại"
+      },
+      "load_error": {
+        "title": "Không thể tải mục công việc",
+        "description": "Máy chủ trả về lỗi hoặc phản hồi không tương thích. Hãy tải lại trang để thử lại.",
+        "reload": "Tải lại trang"
       }
     },
     "states": {
@@ -164,7 +190,8 @@
       }
     },
     "sibling": {
-      "label": "Mục công việc cùng cấp"
+      "label": "Mục công việc cùng cấp",
+      "empty": "Không có mục công việc cùng cấp"
     },
     "archive": {
       "description": "Chỉ những mục công việc đã hoàn thành hoặc đã hủy\ncó thể được lưu trữ",
@@ -204,7 +231,12 @@
     "copy_link": "Sao chép liên kết mục công việc",
     "delete": {
       "label": "Xóa mục công việc",
-      "error": "Đã xảy ra lỗi khi xóa mục công việc"
+      "error": "Đã xảy ra lỗi khi xóa mục công việc",
+      "confirmation": "Bạn có chắc chắn muốn xóa mục công việc {value} không? Tất cả dữ liệu liên quan đến mục công việc này sẽ bị xóa vĩnh viễn. Hành động này không thể hoàn tác.",
+      "bulk": {
+        "label": "Xóa mục công việc đã chọn",
+        "success": "Đã xóa mục công việc thành công"
+      }
     },
     "subscription": {
       "actions": {
@@ -214,6 +246,9 @@
     },
     "select": {
       "error": "Vui lòng chọn ít nhất một mục công việc",
+      "label": "Chọn mục công việc",
+      "to_delete": "Chọn mục công việc để xóa",
+      "only_current_project": "Chỉ có thể chọn mục công việc trong dự án hiện tại.",
       "empty": "Chưa chọn mục công việc",
       "add_selected": "Thêm mục công việc đã chọn",
       "select_all": "Chọn tất cả",
@@ -236,7 +271,11 @@
         "error": {
           "message": "Không thể sao chép mục công việc"
         }
-      }
+      },
+      "due_date_before_start_date": "Ngày hết hạn không được trước ngày bắt đầu của mục công việc.",
+      "dates_update_failed": "Lỗi khi cập nhật ngày của mục công việc. Vui lòng thử lại sau.",
+      "update_failed": "Không thể cập nhật mục công việc. Vui lòng thử lại.",
+      "update_error": "Lỗi khi cập nhật mục công việc"
     },
     "pages": {
       "link_pages": "Liên kết trang",
@@ -282,7 +321,8 @@
     "archived_group": {
       "label": "Đã lưu trữ",
       "cycle_drop_error": "Chu kỳ này đã được lưu trữ. Không thể chuyển mục công việc vào chu kỳ này.",
-      "module_drop_error": "Mô-đun này đã được lưu trữ. Không thể chuyển mục công việc vào mô-đun này."
+      "module_drop_error": "Mô-đun này đã được lưu trữ. Không thể chuyển mục công việc vào mô-đun này.",
+      "completed_cycle_drop_error": "Không thể chuyển mục công việc vào chu kỳ đã hoàn thành"
     },
     "assignee_count": "{count, plural, one {# người phụ trách} other {# người phụ trách}}",
     "description_load_failed": "Không thể tải mô tả.",
@@ -293,6 +333,7 @@
     }
   },
   "sub_work_item": {
+    "count": "{count, plural, one {{count} mục công việc con} other {{count} mục công việc con}}",
     "update": {
       "success": "Đã cập nhật mục công việc con thành công",
       "error": "Đã xảy ra lỗi khi cập nhật mục công việc con"
@@ -613,6 +654,11 @@
     "title": {
       "label": "Tiêu đề sử thi",
       "required": "Tiêu đề sử thi là bắt buộc"
+    },
+    "update_failed": "Không thể cập nhật sử thi. Vui lòng thử lại.",
+    "drop_here_to_move": "Thả vào đây để di chuyển sử thi",
+    "delete": {
+      "confirmation": "Bạn có chắc chắn muốn xóa sử thi {value} không? Tất cả dữ liệu liên quan đến sử thi này sẽ bị xóa vĩnh viễn. Hành động này không thể hoàn tác."
     }
   },
   "workshop_planner": {

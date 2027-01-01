@@ -67,6 +67,10 @@
       "description": "Les vues sont des filtres enregistrés qui vous aident à accéder rapidement aux informations que vous utilisez le plus. Collaborez sans effort pendant que les coéquipiers partagent et adaptent les vues à leurs besoins spécifiques.",
       "cta_primary": "Créer une vue"
     },
+    "view_work_items": {
+      "title": "Les éléments de travail de la vue apparaîtront ici",
+      "description": "Les éléments de travail vous aident à suivre chaque tâche. Vous savez ainsi ce qui se passe, qui travaille dessus et ce qui est terminé."
+    },
     "no_work_items_in_project": {
       "title": "Aucun élément de travail dans le projet pour le moment",
       "description": "Ajoutez des éléments de travail à votre projet et découpez votre travail en éléments traçables avec des vues.",

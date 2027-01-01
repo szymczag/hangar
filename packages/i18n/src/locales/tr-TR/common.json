@@ -76,6 +76,11 @@
     "title": "Şu anda çok fazla istek var",
     "description": "Hangar, ağınızdan kısa sürede çok fazla istek aldı. Bu sayfa kendiliğinden yeniden deneyecek, yenilemeniz gerekmez."
   },
+  "instance_unreachable": {
+    "title": "Örnek ayrıntıları alınamadı.",
+    "description": "Örneğin ayrıntılarını alamadık.",
+    "hint": "Endişelenmeyin, yalnızca bir bağlantı sorunu olabilir."
+  },
   "load_more": "Daha fazla yükle",
   "select_or_customize_your_interface_color_scheme": "Arayüz renk şemanızı seçin veya özelleştirin.",
   "timezone_setting": "Geçerli saat dilimi ayarı.",

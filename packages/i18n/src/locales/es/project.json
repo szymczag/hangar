@@ -21,7 +21,13 @@
     "in_your_timezone": "En tu zona horaria",
     "transfer_work_items": "Transferir {count} elementos de trabajo",
     "transfer": {
-      "no_cycles_available": "No hay otros ciclos disponibles para transferir elementos de trabajo."
+      "no_cycles_available": "No hay otros ciclos disponibles para transferir elementos de trabajo.",
+      "label": "Transferir elementos de trabajo",
+      "search_placeholder": "Buscar un ciclo...",
+      "no_current_cycle": "No tiene ningún ciclo actual. Cree uno para transferir los elementos de trabajo.",
+      "success": "Los elementos de trabajo se han transferido correctamente",
+      "error": "No se pudieron transferir los elementos de trabajo. Inténtelo de nuevo.",
+      "completed_not_editable": "Los ciclos completados no se pueden editar."
     },
     "date_range": "Rango de fechas",
     "add_date": "Agregar fecha",
@@ -36,7 +42,17 @@
       "current": "Actual",
       "labels": "Etiquetas",
       "trailing": "Retrasado",
-      "leading": "Adelantado"
+      "leading": "Adelantado",
+      "pending_work_items": "Elementos de trabajo pendientes: {count}",
+      "pending_points": "Puntos pendientes: {count}",
+      "closed_work_items": "{count, plural, one {{count}/{total} elemento de trabajo cerrado} other {{count}/{total} elementos de trabajo cerrados}}",
+      "cancelled_work_items_excluded": "{count, plural, one {{count} elemento de trabajo cancelado no se incluye en este informe.} other {{count} elementos de trabajo cancelados no se incluyen en este informe.}}"
+    },
+    "progress_chart": {
+      "current_work_items": "Elementos de trabajo actuales",
+      "ideal_work_items": "Elementos de trabajo ideales",
+      "current_points": "Puntos actuales",
+      "ideal_points": "Puntos ideales"
     },
     "upcoming_cycle": {
       "label": "Ciclo próximo"

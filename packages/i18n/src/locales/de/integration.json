@@ -9,6 +9,21 @@
     "disconnect_personal_account": "Persönliches {providerName}-Konto trennen",
     "not_configured_message_admin": "{name}-Integration ist nicht konfiguriert. Bitte kontaktieren Sie Ihren Instanz-Administrator, um sie zu konfigurieren.",
     "not_configured_message_support": "{name}-Integration ist nicht konfiguriert. Bitte kontaktieren Sie den Support, um sie zu konfigurieren.",
+    "card": {
+      "github": {
+        "installed": "Aktivieren Sie GitHub in einzelnen Projekten, um sie mit bestimmten Repositorys zu synchronisieren.",
+        "not_installed": "Verbinden Sie GitHub mit Ihrem Hangar-Arbeitsbereich, um Arbeitselemente der Projekte zu synchronisieren."
+      },
+      "slack": {
+        "installed": "Aktivieren Sie Slack in einzelnen Projekten, um sie mit bestimmten Kanälen zu synchronisieren.",
+        "not_installed": "Verbinden Sie Slack mit Ihrem Hangar-Arbeitsbereich, um Arbeitselemente der Projekte zu synchronisieren."
+      },
+      "no_permission": "Sie haben keine Berechtigung für diese Aktion",
+      "install": "Installieren",
+      "installing": "Wird installiert...",
+      "uninstall": "Deinstallieren",
+      "uninstalling": "Wird deinstalliert..."
+    },
     "external_api_unreachable": "Zugriff auf die externe API nicht möglich. Bitte versuchen Sie es später erneut.",
     "error_fetching_supported_integrations": "Unterstützte Integrationen können nicht abgerufen werden. Bitte versuchen Sie es später erneut.",
     "back_to_integrations": "Zurück zu Integrationen",

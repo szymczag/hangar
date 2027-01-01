@@ -6,7 +6,22 @@
       "archive_project": {
         "title": "프로젝트 아카이브",
         "description": "프로젝트를 아카이브하면 사이드 내비게이션에서 프로젝트가 목록에서 제외되지만 프로젝트 페이지에서 여전히 접근할 수 있습니다. 언제든지 프로젝트를 복원하거나 삭제할 수 있습니다.",
-        "button": "프로젝트 아카이브"
+        "button": "프로젝트 아카이브",
+        "modal": {
+          "archive": {
+            "title": "{name} 보관",
+            "description": "이 프로젝트와 작업 항목, 주기, 모듈, 페이지가 보관됩니다. 작업 항목은 검색에 표시되지 않습니다. 프로젝트 관리자만 프로젝트를 복원할 수 있습니다.",
+            "success": "{name} 프로젝트가 보관되었습니다",
+            "error": "프로젝트를 보관할 수 없습니다. 다시 시도해주세요."
+          },
+          "restore": {
+            "title": "{name} 복원",
+            "description": "프로젝트를 복원하면 활성화되어 모든 프로젝트 멤버에게 표시됩니다. 계속하시겠습니까?",
+            "loading": "복원 중",
+            "success": "{name} 프로젝트는 프로젝트 목록에서 찾을 수 있습니다.",
+            "error": "프로젝트를 복원할 수 없습니다. 다시 시도해주세요."
+          }
+        }
       },
       "delete_project": {
         "title": "프로젝트 삭제",
@@ -32,6 +47,7 @@
       "default_assignee_description": "프로젝트의 기본 담당자를 선택하세요.",
       "project_subscribers": "프로젝트 구독자",
       "project_subscribers_description": "이 프로젝트의 알림을 받을 멤버를 선택하세요.",
+      "guest_access": "게스트 접근",
       "guest_super_permissions": {
         "title": "게스트 사용자에게 모든 작업 항목에 대한 보기 권한 부여:",
         "sub_heading": "이렇게 하면 게스트가 모든 프로젝트 작업 항목에 대한 보기 권한을 갖게 됩니다."
@@ -49,6 +65,10 @@
       "empty_state": {
         "title": "{groupKey} 그룹에 사용할 수 있는 상태 없음",
         "description": "새 상태를 생성하세요"
+      },
+      "delete": {
+        "has_work_items": "이 상태에 작업 항목이 있습니다. 상태를 삭제하려면 작업 항목을 다른 상태로 이동해주세요.",
+        "error": "상태를 삭제할 수 없습니다. 다시 시도해주세요."
       }
     },
     "labels": {
@@ -59,6 +79,11 @@
       "label_max_char": "레이블 이름은 255자를 초과할 수 없습니다",
       "toast": {
         "error": "레이블 업데이트 중 오류 발생"
+      },
+      "delete_modal": {
+        "title": "레이블 삭제",
+        "description": "{value}을(를) 삭제하시겠습니까? 모든 작업 항목과 이 레이블로 필터링하는 모든 보기에서 레이블이 제거됩니다.",
+        "error": "레이블을 삭제할 수 없습니다. 다시 시도해주세요."
       }
     },
     "estimates": {
@@ -77,6 +102,11 @@
         "enter_estimate_point": "추정 입력",
         "step": "단계 {step}/{total}",
         "label": "추정 생성"
+      },
+      "delete": {
+        "title": "추정 시스템 삭제",
+        "description": "추정 시스템 {value}을(를) 삭제하면 모든 작업 항목에서 영구적으로 제거됩니다. 이 작업은 취소할 수 없습니다. 추정을 다시 추가하면 모든 작업 항목을 업데이트해야 합니다.",
+        "button": "추정 시스템 삭제"
       },
       "toasts": {
         "created": {

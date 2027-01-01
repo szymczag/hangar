@@ -139,6 +139,24 @@
           "all": "傳送所有資訊給我",
           "individual": "選擇個別事件"
         },
+        "events": {
+          "project": {
+            "description": "專案已建立、更新或刪除"
+          },
+          "cycle": {
+            "description": "週期已建立、更新或刪除"
+          },
+          "work_item": {
+            "description": "工作事項已建立、更新、刪除、新增到週期或模組"
+          },
+          "module": {
+            "description": "模組已建立、更新或刪除"
+          },
+          "work_item_comment": {
+            "label": "工作事項留言",
+            "description": "留言已發布、更新或刪除"
+          }
+        },
         "toasts": {
           "created": {
             "title": "Webhook 已建立",

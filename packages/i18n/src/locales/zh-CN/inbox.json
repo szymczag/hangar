@@ -1,6 +1,7 @@
 {
   "inbox_issue": {
     "status": {
+      "label": "工作项状态",
       "pending": {
         "title": "待处理",
         "description": "待处理"
@@ -25,18 +26,20 @@
     "modals": {
       "decline": {
         "title": "拒绝工作项",
-        "content": "您确定要拒绝工作项 {value} 吗？"
+        "content": "您确定要拒绝工作项 {value} 吗？此操作无法撤销。"
       },
       "delete": {
         "title": "删除工作项",
-        "content": "您确定要删除工作项 {value} 吗？",
+        "content": "您确定要删除工作项 {value} 吗？该工作项只会从收集中删除，且此操作无法撤销。",
         "success": "工作项删除成功"
       }
     },
     "errors": {
       "snooze_permission": "只有项目管理员可以暂停/取消暂停工作项",
       "accept_permission": "只有项目管理员可以接受工作项",
-      "decline_permission": "只有项目管理员可以拒绝工作项"
+      "decline_permission": "只有项目管理员可以拒绝工作项",
+      "duplicate_permission": "只有项目管理员可以将工作项标记为重复",
+      "fetch_failed": "获取收集中的工作项时出错。请稍后重试。"
     },
     "actions": {
       "accept": "接受",
@@ -46,6 +49,8 @@
       "copy": "复制工作项链接",
       "delete": "删除",
       "open": "打开工作项",
+      "previous": "上一个工作项",
+      "next": "下一个工作项",
       "mark_as_duplicate": "标记为重复",
       "move": "将 {value} 移至项目工作项"
     },
@@ -73,6 +78,7 @@
       },
       "sidebar_closed_tab": {
         "title": "没有已处理的工作项",
+        "no_requests": "尚无已关闭的请求",
         "description": "所有已接受或已拒绝的工作项都可以在这里找到。"
       },
       "sidebar_filter": {

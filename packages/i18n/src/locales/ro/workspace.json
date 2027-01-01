@@ -50,6 +50,14 @@
       }
     }
   },
+  "workspace_invitation": {
+    "title": "Ați fost invitat la {workspace}",
+    "already_member_title": "Sunteți deja membru al {workspace}",
+    "inactive_title": "Acest link de invitație nu mai este activ.",
+    "description": "În spațiul dvs. de lucru veți crea proiecte, veți colabora la activități și veți organiza diferite fluxuri de lucru în contul Hangar.",
+    "open_github_issue": "Deschide un issue pe GitHub",
+    "start_from_empty_project": "Sau începe cu un proiect gol"
+  },
   "workspace_dashboard": {
     "empty_state": {
       "general": {
@@ -263,6 +271,11 @@
         "description": "Elementele de lucru care corespund filtrelor aplicate vor fi afișate aici."
       }
     },
+    "not_found": {
+      "title": "Perspectiva nu există",
+      "description": "Perspectiva căutată nu există sau nu aveți permisiunea de a o vedea.",
+      "go_to_all_work_items": "Mergi la toate activitățile"
+    },
     "delete_view": {
       "title": "Sunteți sigur că doriți să ștergeți această vizualizare?",
       "content": "Dacă confirmați, toate opțiunile de sortare, filtrare și afișare + aspectul pe care l-ați ales pentru această vizualizare vor fi șterse permanent fără nicio modalitate de a le restaura."
@@ -281,6 +294,10 @@
       "title": "Șterge schița",
       "description": "Ești sigur că vrei să ștergi această schiță? Această acțiune este ireversibilă."
     },
+    "save_modal": {
+      "title": "Salvați această schiță?",
+      "description": "Puteți salva această activitate în Schițe pentru a reveni la ea mai târziu."
+    },
     "toasts": {
       "created": {
         "success": "Schiță creată",
@@ -290,7 +307,8 @@
         "success": "Schiță ștearsă"
       },
       "moved": {
-        "changed": "Schița a fost modificată. Reîncărcați-o și încercați din nou."
+        "changed": "Schița a fost modificată. Reîncărcați-o și încercați din nou.",
+        "error": "Activitatea nu a putut fi mutată în proiect. Vă rugăm să încercați din nou."
       }
     },
     "properties_not_kept": "Schițele nu păstrează proprietățile activităților. Setați-le când mutați schița într-un proiect."

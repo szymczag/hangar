@@ -2,18 +2,32 @@
   "issue": {
     "label": "{count, plural, one {Elemento di lavoro} other {Elementi di lavoro}}",
     "all": "Tutti gli elementi di lavoro",
+    "count": {
+      "label": "{count, plural, one {{count} elemento di lavoro} many {{count} elementi di lavoro} other {{count} elementi di lavoro}}",
+      "progress": "{count, plural, one {{completed}/{count} elemento di lavoro} many {{completed}/{count} elementi di lavoro} other {{completed}/{count} elementi di lavoro}}",
+      "in_project": "{count, plural, one {C'è {count} elemento di lavoro in questo progetto} many {Ci sono {count} elementi di lavoro in questo progetto} other {Ci sono {count} elementi di lavoro in questo progetto}}",
+      "in_archive": "{count, plural, one {C'è {count} elemento di lavoro nell'archivio di questo progetto} many {Ci sono {count} elementi di lavoro nell'archivio di questo progetto} other {Ci sono {count} elementi di lavoro nell'archivio di questo progetto}}",
+      "in_cycle": "{count, plural, one {C'è {count} elemento di lavoro in questo ciclo} many {Ci sono {count} elementi di lavoro in questo ciclo} other {Ci sono {count} elementi di lavoro in questo ciclo}}",
+      "in_module": "{count, plural, one {C'è {count} elemento di lavoro in questo modulo} many {Ci sono {count} elementi di lavoro in questo modulo} other {Ci sono {count} elementi di lavoro in questo modulo}}"
+    },
     "edit": "Modifica elemento di lavoro",
     "title": {
       "label": "Titolo dell'elemento di lavoro",
-      "required": "Il titolo dell'elemento di lavoro è obbligatorio."
+      "required": "Il titolo dell'elemento di lavoro è obbligatorio.",
+      "not_informative": "Il titolo dell'elemento di lavoro non è abbastanza informativo per generare la descrizione. Provi con un altro titolo."
     },
     "add": {
       "press_enter": "Premi 'Invio' per aggiungere un altro elemento di lavoro",
       "label": "Aggiungi elemento di lavoro",
       "cycle": {
         "failed": "Impossibile aggiungere l'elemento di lavoro al ciclo. Per favore, riprova.",
-        "success": "{count, plural, one {Elemento di lavoro} other {Elementi di lavoro}} aggiunto al ciclo con successo.",
+        "failed_selected": "Impossibile aggiungere al ciclo gli elementi di lavoro selezionati. Riprovi.",
+        "success": "{count, plural, one {Elemento di lavoro aggiunto al ciclo con successo.} many {Elementi di lavoro aggiunti al ciclo con successo.} other {Elementi di lavoro aggiunti al ciclo con successo.}}",
         "loading": "Aggiungendo {count, plural, one {elemento di lavoro} other {elementi di lavoro}} al ciclo"
+      },
+      "module": {
+        "success": "{count, plural, one {Elemento di lavoro aggiunto al modulo con successo.} many {Elementi di lavoro aggiunti al modulo con successo.} other {Elementi di lavoro aggiunti al modulo con successo.}}",
+        "failed_selected": "Impossibile aggiungere al modulo gli elementi di lavoro selezionati. Riprovi."
       },
       "assignee": "Aggiungi assegnatari",
       "start_date": "Aggiungi data di inizio",
@@ -81,6 +95,18 @@
         "calendar": "Layout a calendario",
         "spreadsheet": "Layout a tabella",
         "gantt": "Layout a timeline"
+      },
+      "drop_here_to_move": "Trascini qui per spostare l'elemento di lavoro",
+      "drop_here_to_delete": "Trascini qui per eliminare l'elemento di lavoro.",
+      "cannot_move": {
+        "title": "Impossibile spostare l'elemento di lavoro",
+        "not_allowed": "Non ha l'autorizzazione per spostare questo elemento di lavoro",
+        "disabled_for_grouping": "Il trascinamento è disabilitato per il raggruppamento corrente"
+      },
+      "load_error": {
+        "title": "Impossibile caricare gli elementi di lavoro",
+        "description": "Il server ha restituito un errore o una risposta incompatibile. Ricarichi la pagina per riprovare.",
+        "reload": "Ricarica la pagina"
       }
     },
     "states": {
@@ -164,7 +190,8 @@
       }
     },
     "sibling": {
-      "label": "Elementi di lavoro correlati"
+      "label": "Elementi di lavoro correlati",
+      "empty": "Nessun elemento di lavoro correlato"
     },
     "archive": {
       "description": "Solo gli elementi di lavoro completati o annullati possono essere archiviati",
@@ -204,7 +231,12 @@
     "copy_link": "Copia link dell'elemento di lavoro",
     "delete": {
       "label": "Elimina elemento di lavoro",
-      "error": "Errore nell'eliminazione dell'elemento di lavoro"
+      "error": "Errore nell'eliminazione dell'elemento di lavoro",
+      "confirmation": "Vuole davvero eliminare l'elemento di lavoro {value}? Tutti i dati correlati saranno rimossi definitivamente. Questa azione non può essere annullata.",
+      "bulk": {
+        "label": "Elimina gli elementi di lavoro selezionati",
+        "success": "Elementi di lavoro eliminati"
+      }
     },
     "subscription": {
       "actions": {
@@ -214,6 +246,9 @@
     },
     "select": {
       "error": "Seleziona almeno un elemento di lavoro",
+      "label": "Seleziona elemento di lavoro",
+      "to_delete": "Selezioni gli elementi di lavoro da eliminare",
+      "only_current_project": "È possibile selezionare solo gli elementi di lavoro del progetto corrente.",
       "empty": "Nessun elemento di lavoro selezionato",
       "add_selected": "Aggiungi gli elementi di lavoro selezionati",
       "select_all": "Seleziona tutto",
@@ -236,7 +271,11 @@
         "error": {
           "message": "Impossibile duplicare l'elemento di lavoro"
         }
-      }
+      },
+      "due_date_before_start_date": "La scadenza non può essere precedente alla data di inizio dell'elemento di lavoro.",
+      "dates_update_failed": "Errore durante l'aggiornamento delle date dell'elemento di lavoro. Riprovi più tardi.",
+      "update_failed": "Impossibile aggiornare l'elemento di lavoro. Riprovi.",
+      "update_error": "Errore durante l'aggiornamento dell'elemento di lavoro"
     },
     "pages": {
       "link_pages": "Collega pagine",
@@ -282,7 +321,8 @@
     "archived_group": {
       "label": "Archiviato",
       "cycle_drop_error": "Questo ciclo è archiviato. Non è possibile spostarvi elementi di lavoro.",
-      "module_drop_error": "Questo modulo è archiviato. Non è possibile spostarvi elementi di lavoro."
+      "module_drop_error": "Questo modulo è archiviato. Non è possibile spostarvi elementi di lavoro.",
+      "completed_cycle_drop_error": "L'elemento di lavoro non può essere spostato in cicli completati"
     },
     "assignee_count": "{count, plural, one {# assegnatario} many {# assegnatari} other {# assegnatari}}",
     "description_load_failed": "Impossibile caricare la descrizione.",
@@ -293,6 +333,7 @@
     }
   },
   "sub_work_item": {
+    "count": "{count, plural, one {{count} sotto-elemento di lavoro} many {{count} sotto-elementi di lavoro} other {{count} sotto-elementi di lavoro}}",
     "update": {
       "success": "Sotto-elemento di lavoro aggiornato con successo",
       "error": "Errore nell'aggiornamento del sotto-elemento di lavoro"
@@ -613,6 +654,11 @@
     "title": {
       "label": "Titolo Epic",
       "required": "Il titolo dell'Epic è obbligatorio."
+    },
+    "update_failed": "Impossibile aggiornare l'Epic. Riprovi.",
+    "drop_here_to_move": "Trascini qui per spostare l'Epic",
+    "delete": {
+      "confirmation": "Vuole davvero eliminare l'Epic {value}? Tutti i dati correlati saranno rimossi definitivamente. Questa azione non può essere annullata."
     }
   },
   "workshop_planner": {

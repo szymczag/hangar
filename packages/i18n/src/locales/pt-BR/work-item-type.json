@@ -2,6 +2,29 @@
   "work_item_types": {
     "label": "Tipos de Item de Trabalho",
     "label_lowercase": "tipos de item de trabalho",
+    "load_failed": "Não foi possível carregar os tipos de itens de trabalho. Tente novamente antes de enviar.",
+    "schema_not_ready": {
+      "title": "Não foi possível validar as propriedades do item de trabalho",
+      "message": "O esquema do tipo de item de trabalho ainda não está disponível. Tente novamente quando terminar de carregar."
+    },
+    "project": {
+      "description": "Organize o trabalho com Tarefa, Épico e tipos personalizados. Épicos são itens de trabalho de nível 1 e aparecem em Itens de trabalho.",
+      "new_name": "Nome do novo tipo de item de trabalho",
+      "new_placeholder": "ex.: Bug",
+      "add": "Adicionar tipo",
+      "icon_update_error": "Não foi possível atualizar o ícone do tipo de item de trabalho.",
+      "create_error": "Não foi possível criar o tipo de item de trabalho.",
+      "enable": {
+        "button": "Ativar tipos de itens de trabalho",
+        "success_title": "Tipos de itens de trabalho ativados",
+        "success_message": "Tarefa e Épico agora estão disponíveis neste projeto.",
+        "error": "Não foi possível ativar os tipos de itens de trabalho."
+      },
+      "not_enabled": {
+        "title": "Os tipos de itens de trabalho não estão ativados",
+        "description": "Ative-os para criar tarefas e épicos nas visualizações compartilhadas de itens de trabalho."
+      }
+    },
     "settings": {
       "description": "Personalize e adicione suas próprias propriedades para adaptar às necessidades da sua equipe.",
       "cant_delete_default_message": "Não é possível excluir este tipo de item de trabalho, pois ele está definido como o tipo padrão para este projeto.",

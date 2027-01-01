@@ -2,18 +2,32 @@
   "issue": {
     "label": "{count, plural, one {Item de trabalho} other {Itens de trabalho}}",
     "all": "Todos os Itens de trabalho",
+    "count": {
+      "label": "{count, plural, one {{count} item de trabalho} many {{count} itens de trabalho} other {{count} itens de trabalho}}",
+      "progress": "{count, plural, one {{completed}/{count} item de trabalho} many {{completed}/{count} itens de trabalho} other {{completed}/{count} itens de trabalho}}",
+      "in_project": "{count, plural, one {Há {count} item de trabalho neste projeto} many {Há {count} itens de trabalho neste projeto} other {Há {count} itens de trabalho neste projeto}}",
+      "in_archive": "{count, plural, one {Há {count} item de trabalho no arquivo deste projeto} many {Há {count} itens de trabalho no arquivo deste projeto} other {Há {count} itens de trabalho no arquivo deste projeto}}",
+      "in_cycle": "{count, plural, one {Há {count} item de trabalho neste ciclo} many {Há {count} itens de trabalho neste ciclo} other {Há {count} itens de trabalho neste ciclo}}",
+      "in_module": "{count, plural, one {Há {count} item de trabalho neste módulo} many {Há {count} itens de trabalho neste módulo} other {Há {count} itens de trabalho neste módulo}}"
+    },
     "edit": "Editar item de trabalho",
     "title": {
       "label": "Título do item de trabalho",
-      "required": "O título do item de trabalho é obrigatório."
+      "required": "O título do item de trabalho é obrigatório.",
+      "not_informative": "O título do item de trabalho não é informativo o suficiente para gerar a descrição. Tente com outro título."
     },
     "add": {
       "press_enter": "Pressione 'Enter' para adicionar outro item de trabalho",
       "label": "Adicionar item de trabalho",
       "cycle": {
         "failed": "Não foi possível adicionar o item de trabalho ao ciclo. Por favor, tente novamente.",
-        "success": "{count, plural, one {Item de trabalho} other {Itens de trabalho}} adicionado(s) ao ciclo com sucesso.",
+        "failed_selected": "Não foi possível adicionar ao ciclo os itens de trabalho selecionados. Tente novamente.",
+        "success": "{count, plural, one {Item de trabalho adicionado ao ciclo com sucesso.} many {Itens de trabalho adicionados ao ciclo com sucesso.} other {Itens de trabalho adicionados ao ciclo com sucesso.}}",
         "loading": "Adicionando {count, plural, one {item de trabalho} other {itens de trabalho}} ao ciclo"
+      },
+      "module": {
+        "success": "{count, plural, one {Item de trabalho adicionado ao módulo com sucesso.} many {Itens de trabalho adicionados ao módulo com sucesso.} other {Itens de trabalho adicionados ao módulo com sucesso.}}",
+        "failed_selected": "Não foi possível adicionar ao módulo os itens de trabalho selecionados. Tente novamente."
       },
       "assignee": "Adicionar responsáveis",
       "start_date": "Adicionar data de início",
@@ -81,6 +95,18 @@
         "calendar": "Layout de Calendário",
         "spreadsheet": "Layout de Tabela",
         "gantt": "Layout de Cronograma"
+      },
+      "drop_here_to_move": "Solte aqui para mover o item de trabalho",
+      "drop_here_to_delete": "Solte aqui para excluir o item de trabalho.",
+      "cannot_move": {
+        "title": "Não é possível mover o item de trabalho",
+        "not_allowed": "Você não tem permissão para mover este item de trabalho",
+        "disabled_for_grouping": "Arrastar e soltar está desativado para o agrupamento atual"
+      },
+      "load_error": {
+        "title": "Não foi possível carregar os itens de trabalho",
+        "description": "O servidor retornou um erro ou uma resposta incompatível. Recarregue a página para tentar novamente.",
+        "reload": "Recarregar página"
       }
     },
     "states": {
@@ -164,7 +190,8 @@
       }
     },
     "sibling": {
-      "label": "Itens de trabalho irmãos"
+      "label": "Itens de trabalho irmãos",
+      "empty": "Nenhum item de trabalho irmão"
     },
     "archive": {
       "description": "Apenas itens de trabalho concluídos ou cancelados\npodem ser arquivados",
@@ -204,7 +231,12 @@
     "copy_link": "Copiar link do item de trabalho",
     "delete": {
       "label": "Excluir item de trabalho",
-      "error": "Erro ao excluir item de trabalho"
+      "error": "Erro ao excluir item de trabalho",
+      "confirmation": "Tem certeza de que deseja excluir o item de trabalho {value}? Todos os dados relacionados serão removidos permanentemente. Esta ação não pode ser desfeita.",
+      "bulk": {
+        "label": "Excluir itens de trabalho selecionados",
+        "success": "Itens de trabalho excluídos com sucesso"
+      }
     },
     "subscription": {
       "actions": {
@@ -214,6 +246,9 @@
     },
     "select": {
       "error": "Selecione pelo menos um item de trabalho",
+      "label": "Selecionar item de trabalho",
+      "to_delete": "Selecione os itens de trabalho para excluir",
+      "only_current_project": "Só é possível selecionar itens de trabalho do projeto atual.",
       "empty": "Nenhum item de trabalho selecionado",
       "add_selected": "Adicionar itens de trabalho selecionados",
       "select_all": "Selecionar tudo",
@@ -236,7 +271,11 @@
         "error": {
           "message": "Falha ao duplicar o item de trabalho"
         }
-      }
+      },
+      "due_date_before_start_date": "A data de vencimento não pode ser anterior à data de início do item de trabalho.",
+      "dates_update_failed": "Erro ao atualizar as datas do item de trabalho. Tente novamente mais tarde.",
+      "update_failed": "Não foi possível atualizar o item de trabalho. Tente novamente.",
+      "update_error": "Erro ao atualizar o item de trabalho"
     },
     "pages": {
       "link_pages": "Conectar páginas",
@@ -282,7 +321,8 @@
     "archived_group": {
       "label": "Arquivado",
       "cycle_drop_error": "Este ciclo está arquivado. Não é possível mover itens de trabalho para ele.",
-      "module_drop_error": "Este módulo está arquivado. Não é possível mover itens de trabalho para ele."
+      "module_drop_error": "Este módulo está arquivado. Não é possível mover itens de trabalho para ele.",
+      "completed_cycle_drop_error": "O item de trabalho não pode ser movido para ciclos concluídos"
     },
     "assignee_count": "{count, plural, one {# responsável} many {# responsáveis} other {# responsáveis}}",
     "description_load_failed": "Não foi possível carregar a descrição.",
@@ -293,6 +333,7 @@
     }
   },
   "sub_work_item": {
+    "count": "{count, plural, one {{count} sub-item de trabalho} many {{count} sub-itens de trabalho} other {{count} sub-itens de trabalho}}",
     "update": {
       "success": "Sub-item de trabalho atualizado com sucesso",
       "error": "Erro ao atualizar sub-item de trabalho"
@@ -613,6 +654,11 @@
     "title": {
       "label": "Título do Épico",
       "required": "O título do épico é obrigatório."
+    },
+    "update_failed": "Não foi possível atualizar o épico. Tente novamente.",
+    "drop_here_to_move": "Solte aqui para mover o épico",
+    "delete": {
+      "confirmation": "Tem certeza de que deseja excluir o épico {value}? Todos os dados relacionados serão removidos permanentemente. Esta ação não pode ser desfeita."
     }
   },
   "workshop_planner": {

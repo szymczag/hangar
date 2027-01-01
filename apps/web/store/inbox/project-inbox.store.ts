@@ -145,11 +145,10 @@ export class ProjectInboxStore implements IProjectInboxStore {
 
   get getAppliedFiltersCount() {
     let count = 0;
-    this.inboxFilters != undefined &&
+    if (this.inboxFilters != undefined)
       Object.keys(this.inboxFilters).forEach((key) => {
         const filterKey = key as keyof TInboxIssueFilter;
-        if (this.inboxFilters[filterKey] && this.inboxFilters?.[filterKey])
-          count = count + (this.inboxFilters?.[filterKey]?.length ?? 0);
+        if (this.inboxFilters?.[filterKey]) count = count + (this.inboxFilters?.[filterKey]?.length ?? 0);
       });
     return count;
   }
@@ -194,7 +193,7 @@ export class ProjectInboxStore implements IProjectInboxStore {
     paginationCursor: string
   ) => {
     const filters: Partial<Record<keyof TInboxIssueFilter, string>> = {};
-    !isEmpty(inboxFilters) &&
+    if (!isEmpty(inboxFilters))
       Object.keys(inboxFilters).forEach((key) => {
         const filterKey = key as keyof TInboxIssueFilter;
         if (inboxFilters[filterKey] && inboxFilters[filterKey]?.length) {
@@ -364,7 +363,7 @@ export class ProjectInboxStore implements IProjectInboxStore {
       console.error("Error fetching the intake issues", error);
       this.loader = undefined;
       this.error = {
-        message: "Error fetching the intake work items please try again later.",
+        message: "inbox_issue.errors.fetch_failed",
         status: "init-error",
       };
       throw error;
@@ -404,7 +403,7 @@ export class ProjectInboxStore implements IProjectInboxStore {
     } catch (error) {
       console.error("Error fetching the intake issues", error);
       this.error = {
-        message: "Error fetching the paginated intake work items please try again later.",
+        message: "inbox_issue.errors.fetch_failed",
         status: "pagination-error",
       };
       throw error;
@@ -498,7 +497,7 @@ export class ProjectInboxStore implements IProjectInboxStore {
     try {
       if (!currentIssue) return;
       await this.inboxIssueService.destroy(workspaceSlug, projectId, inboxIssueId).then(() => {
-        runInAction(() => {
+        return runInAction(() => {
           set(
             this,
             ["inboxIssuePaginationInfo", "total_results"],

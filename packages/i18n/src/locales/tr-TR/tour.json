@@ -1,5 +1,38 @@
 {
   "product_tour": {
+    "onboarding": {
+      "welcome": {
+        "title": "Hangar'a hoş geldiniz, {name}",
+        "description": "Hangar'ı denemeye karar vermenize sevindik. Artık projelerinizi kolayca yönetebilirsiniz. Bir proje oluşturarak başlayın.",
+        "take_tour": "Ürün turuna çık",
+        "skip": "Hayır, teşekkürler, kendim keşfedeceğim"
+      },
+      "sidebar": {
+        "title": "Haydi başlayalım!",
+        "subtitle": "Hangar'dan daha fazla yararlanın."
+      },
+      "work_items": {
+        "title": "İş öğeleriyle planlayın",
+        "description": "İş öğesi, Hangar'ın temel yapı taşıdır. Hangar'daki kavramların çoğu iş öğeleri ve özellikleriyle ilişkilidir."
+      },
+      "cycles": {
+        "title": "Döngülerle ilerleyin",
+        "description": "Döngüler, çevik geliştirmede sık kullanılan sprintler gibi, sizin ve ekibinizin daha hızlı ilerlemesine yardımcı olur."
+      },
+      "modules": {
+        "title": "Modüllere bölün",
+        "description": "Modüller, büyük işleri projelere veya özelliklere bölerek daha iyi organize olmanıza yardımcı olur."
+      },
+      "views": {
+        "title": "Görünümler",
+        "description": "Yalnızca sizin için önemli olan iş öğelerini görmek için özel filtreler oluşturun. Filtrelerinizi birkaç tıklamayla kaydedin ve paylaşın."
+      },
+      "pages": {
+        "title": "Sayfalarla belgeleyin",
+        "description": "Toplantıdayken veya güne başlarken iş öğelerini hızlıca not almak için sayfaları kullanın."
+      },
+      "create_first_project": "İlk projenizi oluşturun"
+    },
     "workitems": {
       "step_zero": {
         "title": "Çalışma alanınıza hoş geldiniz",

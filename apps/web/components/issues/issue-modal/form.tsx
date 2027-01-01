@@ -285,7 +285,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
           setToast({
             type: "error",
             title: `${t("error")}!`,
-            message: "Failed to load work item types. Please retry before submitting.",
+            message: t("work_item_types.load_failed"),
           });
       }
     };
@@ -407,12 +407,12 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
       checklist.resetIfGone(error);
       setToast({
         type: "error",
-        title: "Error!",
+        title: t("common.error.label"),
         message: isDraftChangedError(error)
           ? t("workspace_draft_issues.toasts.moved.changed")
           : (getWorkshopErrorMessage(error, t) ??
             getPropertyValuesErrorMessage(error) ??
-            "Failed to move work item to project. Please try again."),
+            t("workspace_draft_issues.toasts.moved.error")),
       });
     } finally {
       setIsMoving(false);

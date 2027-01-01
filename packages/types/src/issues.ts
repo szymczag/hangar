@@ -137,7 +137,7 @@ export type TGetColumns = {
   groupIds?: string[];
   /** Those of `groupIds` that hold work items. */
   filledGroupIds?: string[];
-  t?: (key: string) => string;
+  t: (key: string) => string;
 };
 
 export interface IGroupByColumn {

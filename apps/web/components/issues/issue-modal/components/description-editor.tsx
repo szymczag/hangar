@@ -115,9 +115,8 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
         if (res.response === "")
           setToast({
             type: "error",
-            title: "Error!",
-            message:
-              "Work item title isn't informative enough to generate the description. Please try with a different title.",
+            title: t("common.error.label"),
+            message: t("issue.title.not_informative"),
           });
         else handleAiAssistance(res.response_html);
         return undefined;

@@ -92,7 +92,7 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
       <IssueTypeSelect
         control={control}
         projectId={projectId}
-        placeholder="Work item type"
+        placeholder={t("project_settings.workflows.create.work_item_type.label")}
         handleFormChange={handleFormChange}
       />
       <Controller

@@ -1,6 +1,7 @@
 {
   "inbox_issue": {
     "status": {
+      "label": "Stav pracovní položky",
       "pending": {
         "title": "Čekající",
         "description": "Čekající"
@@ -25,18 +26,20 @@
     "modals": {
       "decline": {
         "title": "Odmítnout pracovní položku",
-        "content": "Opravdu chcete odmítnout pracovní položku {value}?"
+        "content": "Opravdu chcete odmítnout pracovní položku {value}? Tuto akci nelze vrátit zpět."
       },
       "delete": {
         "title": "Smazat pracovní položku",
-        "content": "Opravdu chcete smazat pracovní položku {value}?",
+        "content": "Opravdu chcete smazat pracovní položku {value}? Pracovní položka bude smazána pouze z Příjmu a tuto akci nelze vrátit zpět.",
         "success": "Pracovní položka úspěšně smazána"
       }
     },
     "errors": {
       "snooze_permission": "Pouze správci projektu mohou odkládat/zrušit odložení pracovních položek",
       "accept_permission": "Pouze správci projektu mohou přijímat pracovní položky",
-      "decline_permission": "Pouze správci projektu mohou odmítnout pracovní položky"
+      "decline_permission": "Pouze správci projektu mohou odmítnout pracovní položky",
+      "duplicate_permission": "Pouze správci projektu mohou označovat pracovní položky jako duplikáty",
+      "fetch_failed": "Přijaté pracovní položky se nepodařilo načíst. Zkuste to prosím později."
     },
     "actions": {
       "accept": "Přijmout",
@@ -46,6 +49,8 @@
       "copy": "Kopírovat odkaz na pracovní položku",
       "delete": "Smazat",
       "open": "Otevřít pracovní položku",
+      "previous": "Předchozí pracovní položka",
+      "next": "Další pracovní položka",
       "mark_as_duplicate": "Označit jako duplikát",
       "move": "Přesunout {value} do pracovních položek projektu"
     },
@@ -73,6 +78,7 @@
       },
       "sidebar_closed_tab": {
         "title": "Žádné uzavřené pracovní položky",
+        "no_requests": "Zatím nebyl uzavřen žádný požadavek",
         "description": "Všechny přijaté nebo odmítnuté pracovní položky najdete zde."
       },
       "sidebar_filter": {

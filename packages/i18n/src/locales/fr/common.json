@@ -76,6 +76,11 @@
     "title": "Trop de requêtes en ce moment",
     "description": "Hangar a reçu trop de requêtes de votre réseau en peu de temps. Cette page réessaie d’elle-même, il est inutile de la recharger."
   },
+  "instance_unreachable": {
+    "title": "Impossible de récupérer les détails de l’instance.",
+    "description": "Nous n’avons pas pu récupérer les détails de l’instance.",
+    "hint": "Pas d’inquiétude, il s’agit peut-être d’un simple problème de connexion."
+  },
   "load_more": "Charger davantage",
   "select_or_customize_your_interface_color_scheme": "Sélectionnez ou personnalisez votre palette de couleurs de l’interface.",
   "timezone_setting": "Paramètre de fuseau horaire actuel.",

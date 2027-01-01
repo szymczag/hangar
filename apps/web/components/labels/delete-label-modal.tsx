@@ -9,9 +9,12 @@ import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 // types
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import type { IIssueLabel } from "@plane/types";
 // ui
 import { ConfirmDialog } from "@plane/blocks/dialog";
+// components
+import { TextWithValue } from "@/components/common/text-with-value";
 // hooks
 import { useLabel } from "@/hooks/store/use-label";
 
@@ -23,6 +26,7 @@ type Props = {
 
 export const DeleteLabelModal = observer(function DeleteLabelModal(props: Props) {
   const { isOpen, onClose, data } = props;
+  const { t } = useTranslation();
   // router
   const { workspaceSlug, projectId } = useParams();
   // store hooks
@@ -48,10 +52,10 @@ export const DeleteLabelModal = observer(function DeleteLabelModal(props: Props)
       const error =
         err && typeof err === "object" && "error" in err && typeof err.error === "string" && err.error
           ? err.error
-          : "Label could not be deleted. Please try again.";
+          : t("project_settings.labels.delete_modal.error");
       setToast({
         type: "error",
-        title: "Error!",
+        title: t("common.error.label"),
         message: error,
       });
     }
@@ -63,12 +67,11 @@ export const DeleteLabelModal = observer(function DeleteLabelModal(props: Props)
       handleSubmit={handleDeletion}
       isSubmitting={isDeleteLoading}
       isOpen={isOpen}
-      title="Delete Label"
+      title={t("project_settings.labels.delete_modal.title")}
       content={
-        <>
-          Are you sure you want to delete <span className="font-medium text-primary">{data?.name}</span>? This will
-          remove the label from all the work item and from any views where the label is being filtered upon.
-        </>
+        <TextWithValue text={(value) => t("project_settings.labels.delete_modal.description", { value })}>
+          <span className="font-medium text-primary">{data?.name}</span>
+        </TextWithValue>
       }
     />
   );

@@ -6,7 +6,22 @@
       "archive_project": {
         "title": "Archive project",
         "description": "Archiving a project will unlist your project from your side navigation although you will still be able to access it from your projects page. You can restore the project or delete it whenever you want.",
-        "button": "Archive project"
+        "button": "Archive project",
+        "modal": {
+          "archive": {
+            "title": "Archive {name}",
+            "description": "This project and its work items, cycles, modules, and pages will be archived. Its work items won't appear in search. Only project admins can restore the project.",
+            "success": "{name} has been archived successfully",
+            "error": "Project could not be archived. Please try again."
+          },
+          "restore": {
+            "title": "Restore {name}",
+            "description": "Restoring a project will activate it and make it visible to all members of the project. Are you sure you want to continue?",
+            "loading": "Restoring",
+            "success": "You can find {name} in your projects.",
+            "error": "Project could not be restored. Please try again."
+          }
+        }
       },
       "delete_project": {
         "title": "Delete project",
@@ -32,6 +47,7 @@
       "default_assignee_description": "Select the default assignee for the project.",
       "project_subscribers": "Project subscribers",
       "project_subscribers_description": "Select members who will receive notifications for this project.",
+      "guest_access": "Guest access",
       "guest_super_permissions": {
         "title": "Grant view access to all work items for guest users:",
         "sub_heading": "This will allow guests to have view access to all the project work items."
@@ -49,6 +65,10 @@
       "empty_state": {
         "title": "No states available for the {groupKey} group",
         "description": "Please create a new state"
+      },
+      "delete": {
+        "has_work_items": "This state contains some work items within it, please move them to some other state to delete this state.",
+        "error": "State could not be deleted. Please try again."
       }
     },
     "labels": {
@@ -59,6 +79,11 @@
       "label_max_char": "Label name should not exceed 255 characters",
       "toast": {
         "error": "Error while updating the label"
+      },
+      "delete_modal": {
+        "title": "Delete Label",
+        "description": "Are you sure you want to delete {value}? This will remove the label from all the work items and from any views where the label is being filtered upon.",
+        "error": "Label could not be deleted. Please try again."
       }
     },
     "estimates": {
@@ -77,6 +102,11 @@
         "enter_estimate_point": "Enter estimate",
         "step": "Step {step} of {total}",
         "label": "Create estimate"
+      },
+      "delete": {
+        "title": "Delete Estimate System",
+        "description": "Deleting the estimate {value} system will remove it from all work items permanently. This action cannot be undone. If you add estimates again, you will need to update all the work items.",
+        "button": "Delete Estimate"
       },
       "toasts": {
         "created": {

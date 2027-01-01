@@ -2,18 +2,32 @@
   "issue": {
     "label": "{count, plural, one {工作事項} other {工作事項}}",
     "all": "所有工作事項",
+    "count": {
+      "label": "{count, plural, one {{count} 個工作事項} other {{count} 個工作事項}}",
+      "progress": "{count, plural, one {{completed}/{count} 個工作事項} other {{completed}/{count} 個工作事項}}",
+      "in_project": "{count, plural, one {此專案中有 {count} 個工作事項} other {此專案中有 {count} 個工作事項}}",
+      "in_archive": "{count, plural, one {此專案的封存中有 {count} 個工作事項} other {此專案的封存中有 {count} 個工作事項}}",
+      "in_cycle": "{count, plural, one {此週期中有 {count} 個工作事項} other {此週期中有 {count} 個工作事項}}",
+      "in_module": "{count, plural, one {此模組中有 {count} 個工作事項} other {此模組中有 {count} 個工作事項}}"
+    },
     "edit": "編輯工作事項",
     "title": {
       "label": "工作事項標題",
-      "required": "工作事項標題為必填。"
+      "required": "工作事項標題為必填。",
+      "not_informative": "工作事項標題的資訊不足，無法產生描述。請嘗試使用其他標題。"
     },
     "add": {
       "press_enter": "按 'Enter' 以新增另一個工作事項",
       "label": "新增工作事項",
       "cycle": {
         "failed": "無法將工作事項新增到週期。請再試一次。",
+        "failed_selected": "無法將選取的工作事項新增到週期。請再試一次。",
         "success": "{count, plural, one {工作事項} other {工作事項}} 已成功新增到週期。",
         "loading": "正在將 {count, plural, one {工作事項} other {工作事項}} 新增到週期"
+      },
+      "module": {
+        "success": "{count, plural, one {工作事項已成功新增到模組。} other {工作事項已成功新增到模組。}}",
+        "failed_selected": "無法將選取的工作事項新增到模組。請再試一次。"
       },
       "assignee": "新增指派對象",
       "start_date": "新增開始日期",
@@ -81,6 +95,18 @@
         "calendar": "日曆版面配置",
         "spreadsheet": "試算表版面配置",
         "gantt": "甘特圖版面配置"
+      },
+      "drop_here_to_move": "拖曳到此處以移動工作事項",
+      "drop_here_to_delete": "拖曳到此處以刪除工作事項。",
+      "cannot_move": {
+        "title": "無法移動工作事項",
+        "not_allowed": "您沒有移動此工作事項的權限",
+        "disabled_for_grouping": "目前的分組已停用拖放"
+      },
+      "load_error": {
+        "title": "無法載入工作事項",
+        "description": "伺服器傳回錯誤或不相容的回應。請重新載入頁面後再試一次。",
+        "reload": "重新載入頁面"
       }
     },
     "states": {
@@ -164,7 +190,8 @@
       }
     },
     "sibling": {
-      "label": "同層級工作事項"
+      "label": "同層級工作事項",
+      "empty": "沒有同層級工作事項"
     },
     "archive": {
       "description": "只有已完成或取消的\n工作事項可以封存",
@@ -204,7 +231,12 @@
     "copy_link": "複製工作事項連結",
     "delete": {
       "label": "刪除工作事項",
-      "error": "刪除工作事項時發生錯誤"
+      "error": "刪除工作事項時發生錯誤",
+      "confirmation": "您確定要刪除工作事項 {value} 嗎？與此工作事項相關的所有資料將被永久移除。此操作無法復原。",
+      "bulk": {
+        "label": "刪除選取的工作事項",
+        "success": "工作事項已成功刪除"
+      }
     },
     "subscription": {
       "actions": {
@@ -214,6 +246,9 @@
     },
     "select": {
       "error": "請至少選擇一個工作事項",
+      "label": "選取工作事項",
+      "to_delete": "選取要刪除的工作事項",
+      "only_current_project": "只能選取目前專案中的工作事項。",
       "empty": "未選擇工作事項",
       "add_selected": "新增已選取的工作事項",
       "select_all": "全選",
@@ -236,7 +271,11 @@
         "error": {
           "message": "工作事項複製失敗"
         }
-      }
+      },
+      "due_date_before_start_date": "截止日期不能早於工作事項的開始日期。",
+      "dates_update_failed": "更新工作事項日期時發生錯誤。請稍後再試。",
+      "update_failed": "無法更新工作事項。請再試一次。",
+      "update_error": "更新工作事項時發生錯誤"
     },
     "pages": {
       "link_pages": "連結頁面",
@@ -282,7 +321,8 @@
     "archived_group": {
       "label": "已封存",
       "cycle_drop_error": "此週期已封存。無法將工作事項移動到其中。",
-      "module_drop_error": "此模組已封存。無法將工作事項移動到其中。"
+      "module_drop_error": "此模組已封存。無法將工作事項移動到其中。",
+      "completed_cycle_drop_error": "無法將工作事項移動到已完成的週期"
     },
     "assignee_count": "{count, plural, one {# 位指派對象} other {# 位指派對象}}",
     "description_load_failed": "無法載入描述。",
@@ -293,6 +333,7 @@
     }
   },
   "sub_work_item": {
+    "count": "{count, plural, one {{count} 個子工作事項} other {{count} 個子工作事項}}",
     "update": {
       "success": "子工作事項更新成功",
       "error": "更新子工作事項時發生錯誤"
@@ -613,6 +654,11 @@
     "title": {
       "label": "Epic 標題",
       "required": "Epic 標題為必填。"
+    },
+    "update_failed": "無法更新 Epic。請再試一次。",
+    "drop_here_to_move": "拖曳到此處以移動 Epic",
+    "delete": {
+      "confirmation": "您確定要刪除 Epic {value} 嗎？與此 Epic 相關的所有資料將被永久移除。此操作無法復原。"
     }
   },
   "workshop_planner": {

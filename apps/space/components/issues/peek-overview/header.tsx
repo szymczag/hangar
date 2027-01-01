@@ -67,8 +67,8 @@ export const PeekOverviewHeader = observer(function PeekOverviewHeader(props: Pr
 
     void copyWithToast(() => copyTextToClipboard(urlToCopy), {
       type: "success",
-      title: "Link copied!",
-      message: "Work item link copied to clipboard.",
+      title: t("common.link_copied"),
+      message: t("common.copied_to_clipboard"),
     });
   };
 

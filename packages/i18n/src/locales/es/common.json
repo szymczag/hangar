@@ -76,6 +76,11 @@
     "title": "Demasiadas solicitudes en este momento",
     "description": "Hangar recibió demasiadas solicitudes de su red en poco tiempo. Esta página volverá a intentarlo por sí sola; no es necesario recargarla."
   },
+  "instance_unreachable": {
+    "title": "No se pudieron obtener los detalles de la instancia.",
+    "description": "No pudimos obtener los detalles de la instancia.",
+    "hint": "No se preocupe, puede que solo sea un problema de conexión."
+  },
   "load_more": "Cargar más",
   "select_or_customize_your_interface_color_scheme": "Selecciona o personaliza el esquema de color de tu interfaz.",
   "timezone_setting": "Configuración de zona horaria actual.",

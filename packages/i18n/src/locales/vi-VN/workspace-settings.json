@@ -139,6 +139,24 @@
           "all": "Gửi tất cả",
           "individual": "Chọn từng sự kiện"
         },
+        "events": {
+          "project": {
+            "description": "Dự án được tạo, cập nhật hoặc xóa"
+          },
+          "cycle": {
+            "description": "Chu kỳ được tạo, cập nhật hoặc xóa"
+          },
+          "work_item": {
+            "description": "Mục công việc được tạo, cập nhật, xóa, thêm vào chu kỳ hoặc mô-đun"
+          },
+          "module": {
+            "description": "Mô-đun được tạo, cập nhật hoặc xóa"
+          },
+          "work_item_comment": {
+            "label": "Bình luận về mục công việc",
+            "description": "Bình luận được đăng, cập nhật hoặc xóa"
+          }
+        },
         "toasts": {
           "created": {
             "title": "Đã tạo Webhook",

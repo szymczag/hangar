@@ -9,6 +9,21 @@
     "disconnect_personal_account": "Disconnect personal {providerName} account",
     "not_configured_message_admin": "{name} integration is not configured. Please contact your instance admin to configure it.",
     "not_configured_message_support": "{name} integration is not configured. Please contact support to configure it.",
+    "card": {
+      "github": {
+        "installed": "Activate GitHub on individual projects to sync with specific repositories.",
+        "not_installed": "Connect with GitHub with your Hangar workspace to sync project work items."
+      },
+      "slack": {
+        "installed": "Activate Slack on individual projects to sync with specific channels.",
+        "not_installed": "Connect with Slack with your Hangar workspace to sync project work items."
+      },
+      "no_permission": "You don't have permission to perform this",
+      "install": "Install",
+      "installing": "Installing...",
+      "uninstall": "Uninstall",
+      "uninstalling": "Uninstalling..."
+    },
     "external_api_unreachable": "Not able to access the external API. Please try again later.",
     "error_fetching_supported_integrations": "Not able to fetch supported integrations. Please try again later.",
     "back_to_integrations": "Back to integrations",

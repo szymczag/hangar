@@ -50,6 +50,14 @@
       }
     }
   },
+  "workspace_invitation": {
+    "title": "{workspace} çalışma alanına davet edildiniz",
+    "already_member_title": "Zaten {workspace} üyesisiniz",
+    "inactive_title": "Bu davet bağlantısı artık etkin değil.",
+    "description": "Çalışma alanınızda projeler oluşturur, iş öğeleri üzerinde birlikte çalışır ve Hangar hesabınızdaki farklı iş akışlarını düzenlersiniz.",
+    "open_github_issue": "GitHub'da issue aç",
+    "start_from_empty_project": "Veya boş bir projeyle başla"
+  },
   "workspace_dashboard": {
     "empty_state": {
       "general": {
@@ -263,6 +271,11 @@
         "description": "Filtrelere uyan iş öğeleri burada takip edilebilir."
       }
     },
+    "not_found": {
+      "title": "Görünüm mevcut değil",
+      "description": "Aradığınız görünüm mevcut değil veya görüntüleme izniniz yok.",
+      "go_to_all_work_items": "Tüm iş öğelerine git"
+    },
     "delete_view": {
       "title": "Bu görünümü silmek istediğinizden emin misiniz?",
       "content": "Onaylarsanız, bu görünüm için seçtiğiniz tüm sıralama, filtreleme ve görüntüleme seçenekleri + düzen kalıcı olarak silinecek ve geri yükleme imkanı olmayacaktır."
@@ -281,6 +294,10 @@
       "title": "Taslağı sil",
       "description": "Bu taslağı silmek istediğinizden emin misiniz? Bu işlem geri alınamaz."
     },
+    "save_modal": {
+      "title": "Bu taslak kaydedilsin mi?",
+      "description": "Daha sonra geri dönmek için bu iş öğesini Taslaklar'a kaydedebilirsiniz."
+    },
     "toasts": {
       "created": {
         "success": "Taslak oluşturuldu",
@@ -290,7 +307,8 @@
         "success": "Taslak silindi"
       },
       "moved": {
-        "changed": "Taslak değişti. Taslağı yeniden yükleyip tekrar deneyin."
+        "changed": "Taslak değişti. Taslağı yeniden yükleyip tekrar deneyin.",
+        "error": "İş öğesi projeye taşınamadı. Lütfen tekrar deneyin."
       }
     },
     "properties_not_kept": "Taslaklar iş öğesi özelliklerini saklamaz. Bunları taslağı bir projeye taşırken ayarlayın."

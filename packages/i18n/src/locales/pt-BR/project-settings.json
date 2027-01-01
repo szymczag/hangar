@@ -6,7 +6,22 @@
       "archive_project": {
         "title": "Arquivar projeto",
         "description": "Arquivar um projeto removerá seu projeto da navegação lateral, embora você ainda possa acessá-lo na página de projetos. Você pode restaurar o projeto ou excluí-lo quando quiser.",
-        "button": "Arquivar projeto"
+        "button": "Arquivar projeto",
+        "modal": {
+          "archive": {
+            "title": "Arquivar {name}",
+            "description": "Este projeto será arquivado com seus itens de trabalho, ciclos, módulos e páginas. Os itens de trabalho dele não aparecerão na busca. Apenas administradores do projeto podem restaurá-lo.",
+            "success": "{name} foi arquivado com sucesso",
+            "error": "Não foi possível arquivar o projeto. Tente novamente."
+          },
+          "restore": {
+            "title": "Restaurar {name}",
+            "description": "Restaurar um projeto vai ativá-lo e torná-lo visível para todos os membros. Tem certeza de que deseja continuar?",
+            "loading": "Restaurando",
+            "success": "Você encontra {name} nos seus projetos.",
+            "error": "Não foi possível restaurar o projeto. Tente novamente."
+          }
+        }
       },
       "delete_project": {
         "title": "Excluir projeto",
@@ -32,6 +47,7 @@
       "default_assignee_description": "Selecione o responsável padrão do projeto.",
       "project_subscribers": "Assinantes do projeto",
       "project_subscribers_description": "Selecione os membros que receberão notificações deste projeto.",
+      "guest_access": "Acesso de convidados",
       "guest_super_permissions": {
         "title": "Conceder acesso de visualização a todos os itens de trabalho para usuários convidados:",
         "sub_heading": "Isso permitirá que os convidados tenham acesso de visualização a todos os itens de trabalho do projeto."
@@ -49,6 +65,10 @@
       "empty_state": {
         "title": "Nenhum estado disponível para o grupo {groupKey}",
         "description": "Por favor, crie um novo estado"
+      },
+      "delete": {
+        "has_work_items": "Este estado contém itens de trabalho. Mova-os para outro estado para poder excluí-lo.",
+        "error": "Não foi possível excluir o estado. Tente novamente."
       }
     },
     "labels": {
@@ -59,6 +79,11 @@
       "label_max_char": "O nome da etiqueta não deve exceder 255 caracteres",
       "toast": {
         "error": "Erro ao atualizar a etiqueta"
+      },
+      "delete_modal": {
+        "title": "Excluir etiqueta",
+        "description": "Tem certeza de que deseja excluir {value}? A etiqueta será removida de todos os itens de trabalho e de todas as visualizações filtradas por ela.",
+        "error": "Não foi possível excluir a etiqueta. Tente novamente."
       }
     },
     "estimates": {
@@ -77,6 +102,11 @@
         "enter_estimate_point": "Inserir estimativa",
         "step": "Passo {step} de {total}",
         "label": "Criar estimativa"
+      },
+      "delete": {
+        "title": "Excluir sistema de estimativa",
+        "description": "Excluir o sistema de estimativa {value} vai removê-lo permanentemente de todos os itens de trabalho. Esta ação não pode ser desfeita. Se você adicionar estimativas novamente, precisará atualizar todos os itens de trabalho.",
+        "button": "Excluir sistema de estimativa"
       },
       "toasts": {
         "created": {

@@ -50,6 +50,14 @@
       }
     }
   },
+  "workspace_invitation": {
+    "title": "Byli jste pozváni do {workspace}",
+    "already_member_title": "Již jste členem {workspace}",
+    "inactive_title": "Tento odkaz s pozvánkou již není aktivní.",
+    "description": "V pracovním prostoru budete vytvářet projekty, spolupracovat na pracovních položkách a organizovat různé oblasti práce ve svém účtu Hangar.",
+    "open_github_issue": "Otevřít issue na GitHubu",
+    "start_from_empty_project": "Nebo začít s prázdným projektem"
+  },
   "workspace_dashboard": {
     "empty_state": {
       "general": {
@@ -263,6 +271,11 @@
         "description": "Zobrazí se položky odpovídající filtru."
       }
     },
+    "not_found": {
+      "title": "Pohled neexistuje",
+      "description": "Hledaný pohled neexistuje nebo nemáte oprávnění ho zobrazit.",
+      "go_to_all_work_items": "Přejít na všechny pracovní položky"
+    },
     "delete_view": {
       "title": "Opravdu chcete smazat tento pohled?",
       "content": "Pokud potvrdíte, všechny možnosti řazení, filtrování a zobrazení + rozvržení, které jste vybrali pro tento pohled, budou trvale odstraněny a nelze je obnovit."
@@ -281,6 +294,10 @@
       "title": "Smazat koncept",
       "description": "Opravdu chcete smazat tento koncept? Akce je nevratná."
     },
+    "save_modal": {
+      "title": "Uložit tento koncept?",
+      "description": "Tuto pracovní položku můžete uložit do konceptů a vrátit se k ní později."
+    },
     "toasts": {
       "created": {
         "success": "Koncept vytvořen",
@@ -290,7 +307,8 @@
         "success": "Koncept smazán"
       },
       "moved": {
-        "changed": "Koncept se změnil. Načtěte jej znovu a zkuste to znovu."
+        "changed": "Koncept se změnil. Načtěte jej znovu a zkuste to znovu.",
+        "error": "Pracovní položku se nepodařilo přesunout do projektu. Zkuste to prosím znovu."
       }
     },
     "properties_not_kept": "Koncepty neuchovávají vlastnosti pracovních položek. Nastavte je při přesunu konceptu do projektu."

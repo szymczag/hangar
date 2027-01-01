@@ -76,6 +76,11 @@
     "title": "Příliš mnoho požadavků",
     "description": "Hangar obdržel z Vaší sítě během krátké doby příliš mnoho požadavků. Stránka to zkusí znovu sama, není třeba ji načítat znovu."
   },
+  "instance_unreachable": {
+    "title": "Nepodařilo se načíst údaje o instanci.",
+    "description": "Nepodařilo se nám načíst podrobnosti o instanci.",
+    "hint": "Nebojte se, může jít jen o problém s připojením."
+  },
   "load_more": "Načíst více",
   "select_or_customize_your_interface_color_scheme": "Vyberte nebo přizpůsobte barevné schéma rozhraní.",
   "timezone_setting": "Aktuální nastavení časového pásma.",

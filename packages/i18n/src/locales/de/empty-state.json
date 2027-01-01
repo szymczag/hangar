@@ -67,6 +67,10 @@
       "description": "Ansichten sind gespeicherte Filter, die Ihnen helfen, schnell auf die Informationen zuzugreifen, die Sie am häufigsten verwenden. Arbeiten Sie mühelos zusammen, während Teammitglieder Ansichten teilen und an ihre spezifischen Bedürfnisse anpassen.",
       "cta_primary": "Ansicht erstellen"
     },
+    "view_work_items": {
+      "title": "Arbeitselemente der Ansicht werden hier angezeigt",
+      "description": "Mit Arbeitselementen verfolgen Sie einzelne Aufgaben. So behalten Sie im Blick, was gerade passiert, wer daran arbeitet und was erledigt ist."
+    },
     "no_work_items_in_project": {
       "title": "Noch keine Arbeitselemente im Projekt",
       "description": "Fügen Sie Arbeitselemente zu Ihrem Projekt hinzu und unterteilen Sie Ihre Arbeit in nachverfolgbare Teile mit Ansichten.",

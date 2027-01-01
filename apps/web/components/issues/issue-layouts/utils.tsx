@@ -118,7 +118,7 @@ type TGetGroupByColumns = {
   projectId?: string;
   groupIds?: string[];
   filledGroupIds?: string[];
-  t?: (key: string) => string;
+  t: (key: string, params?: Record<string, unknown>) => string;
 };
 
 // NOTE: Type of groupBy is different compared to what's being passed from the components.
@@ -139,7 +139,7 @@ export const getGroupByColumns = ({
     return [
       {
         id: "All Issues",
-        name: `All ${isEpic ? "Epics" : "work items"}`,
+        name: isEpic ? t("entity.all", { entity: t("common.epics") }) : t("default_global_view.all_issues"),
         payload: {},
         icon: undefined,
       },
@@ -203,12 +203,12 @@ const getParentColumns = ({ groupIds }: TGetColumns): IGroupByColumn[] =>
     "Parent"
   );
 
-const getEpicColumns = ({ groupIds }: TGetColumns): IGroupByColumn[] =>
+const getEpicColumns = ({ groupIds, t }: TGetColumns): IGroupByColumn[] =>
   getWorkItemGroupColumns(
     groupIds,
     (epicId) => ({ parent_id: epicId, epic_id: epicId }),
     <EpicOutline className="h-3.5 w-3.5" />,
-    "Epic"
+    t("common.epic")
   );
 
 const getProjectColumns = (): IGroupByColumn[] | undefined => {
@@ -279,7 +279,7 @@ const getCycleColumns = ({ filledGroupIds, t }: TGetColumns): IGroupByColumn[] |
       icon: <CycleGroupIcon cycleGroup={cycleStatus} className="h-3.5 w-3.5" />,
       payload: { cycle_id: cycle.id },
       isDropDisabled,
-      dropErrorMessage: isDropDisabled ? "Work item cannot be moved to completed cycles" : undefined,
+      dropErrorMessage: isDropDisabled ? t("issue.archived_group.completed_cycle_drop_error") : undefined,
     });
   });
   cycles.push(
@@ -288,8 +288,8 @@ const getCycleColumns = ({ filledGroupIds, t }: TGetColumns): IGroupByColumn[] |
       cycleDetails,
       getCycleNameById,
       <CyclesOutline className="h-3.5 w-3.5" />,
-      t?.("common.cycle") ?? "Cycle",
-      t?.("issue.archived_group.cycle_drop_error")
+      t("common.cycle"),
+      t("issue.archived_group.cycle_drop_error")
     )
   );
   cycles.push({
@@ -325,8 +325,8 @@ const getModuleColumns = ({ filledGroupIds, t }: TGetColumns): IGroupByColumn[] 
       moduleDetails,
       getModuleNameById,
       <ModuleOutline className="h-3.5 w-3.5" />,
-      t?.("common.module") ?? "Module",
-      t?.("issue.archived_group.module_drop_error")
+      t("common.module"),
+      t("issue.archived_group.module_drop_error")
     )
   );
   modules.push({
@@ -922,7 +922,10 @@ export type TGetScopeMemberIdsResult = {
   includeNone: boolean;
 };
 
-export const getScopeMemberIds = ({ isWorkspaceLevel, projectId }: TGetColumns): TGetScopeMemberIdsResult => {
+export const getScopeMemberIds = ({
+  isWorkspaceLevel,
+  projectId,
+}: Omit<TGetColumns, "t">): TGetScopeMemberIdsResult => {
   // store values
   const { workspaceMemberIds } = store.memberRoot.workspace;
   const { projectMemberIds } = store.memberRoot.project;

@@ -1,6 +1,7 @@
 {
   "inbox_issue": {
     "status": {
+      "label": "Stato dell'elemento di lavoro",
       "pending": {
         "title": "In sospeso",
         "description": "In sospeso"
@@ -25,18 +26,20 @@
     "modals": {
       "decline": {
         "title": "Rifiuta elemento di lavoro",
-        "content": "Sei sicuro di voler rifiutare l'elemento di lavoro {value}?"
+        "content": "Vuole davvero rifiutare l'elemento di lavoro {value}? Questa azione non può essere annullata."
       },
       "delete": {
         "title": "Elimina elemento di lavoro",
-        "content": "Sei sicuro di voler eliminare l'elemento di lavoro {value}?",
+        "content": "Vuole davvero eliminare l'elemento di lavoro {value}? L'elemento di lavoro sarà eliminato solo dall'Accoglienza e questa azione non può essere annullata.",
         "success": "Elemento di lavoro eliminato con successo"
       }
     },
     "errors": {
       "snooze_permission": "Solo gli amministratori del progetto possono snoozare/non snoozare gli elementi di lavoro",
       "accept_permission": "Solo gli amministratori del progetto possono accettare gli elementi di lavoro",
-      "decline_permission": "Solo gli amministratori del progetto possono rifiutare gli elementi di lavoro"
+      "decline_permission": "Solo gli amministratori del progetto possono rifiutare gli elementi di lavoro",
+      "duplicate_permission": "Solo gli amministratori del progetto possono segnare gli elementi di lavoro come duplicati",
+      "fetch_failed": "Impossibile recuperare gli elementi di lavoro dell'Accoglienza. Riprovi più tardi."
     },
     "actions": {
       "accept": "Accetta",
@@ -46,6 +49,8 @@
       "copy": "Copia link dell'elemento di lavoro",
       "delete": "Elimina",
       "open": "Apri elemento di lavoro",
+      "previous": "Elemento di lavoro precedente",
+      "next": "Elemento di lavoro successivo",
       "mark_as_duplicate": "Segna come duplicato",
       "move": "Sposta {value} negli elementi di lavoro del progetto"
     },
@@ -73,6 +78,7 @@
       },
       "sidebar_closed_tab": {
         "title": "Nessun elemento di lavoro chiuso",
+        "no_requests": "Nessuna richiesta ancora chiusa",
         "description": "Tutti gli elementi di lavoro, siano essi accettati o rifiutati, possono essere trovati qui."
       },
       "sidebar_filter": {

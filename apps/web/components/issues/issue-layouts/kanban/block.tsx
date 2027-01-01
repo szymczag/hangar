@@ -15,6 +15,7 @@ import { MoreHorizontalOutline } from "@makeplane/propel/icons";
 import { useOutsideClickDetector } from "@plane/hooks";
 // types
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { TIssue, IIssueDisplayProperties, IIssueMap } from "@plane/types";
 // ui
@@ -163,6 +164,7 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
     isEpic = false,
   } = props;
 
+  const { t } = useTranslation();
   const cardRef = useRef<HTMLAnchorElement | null>(null);
   // router
   const { workspaceSlug: routerWorkspaceSlug } = useParams();
@@ -262,10 +264,10 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
           else {
             setToast({
               type: "warning",
-              title: "Cannot move work item",
+              title: t("issue.layouts.cannot_move.title"),
               message: !canEditIssueProperties
-                ? "You are not allowed to move this work item"
-                : "Drag and drop is disabled for the current grouping",
+                ? t("issue.layouts.cannot_move.not_allowed")
+                : t("issue.layouts.cannot_move.disabled_for_grouping"),
             });
           }
         }}

@@ -27,7 +27,7 @@ export const useRelationOperations = (
   const { t } = useTranslation();
   const copyWithToast = useCopyWithToast();
   // derived values
-  const entityName = issueServiceType === EIssueServiceType.ISSUES ? "Work item" : "Epic";
+  const entityName = issueServiceType === EIssueServiceType.ISSUES ? t("common.work_item") : t("common.epic");
 
   const issueOperations: TRelationIssueOperations = useMemo(
     () => ({

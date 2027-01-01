@@ -2,18 +2,32 @@
   "issue": {
     "label": "{count, plural, one {Arbeitselement} other {Arbeitselemente}}",
     "all": "Alle Arbeitselemente",
+    "count": {
+      "label": "{count, plural, one {{count} Arbeitselement} other {{count} Arbeitselemente}}",
+      "progress": "{count, plural, one {{completed}/{count} Arbeitselement} other {{completed}/{count} Arbeitselemente}}",
+      "in_project": "{count, plural, one {In diesem Projekt gibt es {count} Arbeitselement} other {In diesem Projekt gibt es {count} Arbeitselemente}}",
+      "in_archive": "{count, plural, one {Im Archiv dieses Projekts gibt es {count} Arbeitselement} other {Im Archiv dieses Projekts gibt es {count} Arbeitselemente}}",
+      "in_cycle": "{count, plural, one {In diesem Zyklus gibt es {count} Arbeitselement} other {In diesem Zyklus gibt es {count} Arbeitselemente}}",
+      "in_module": "{count, plural, one {In diesem Modul gibt es {count} Arbeitselement} other {In diesem Modul gibt es {count} Arbeitselemente}}"
+    },
     "edit": "Arbeitselement bearbeiten",
     "title": {
       "label": "Titel des Arbeitselements",
-      "required": "Ein Titel für das Arbeitselement ist erforderlich."
+      "required": "Ein Titel für das Arbeitselement ist erforderlich.",
+      "not_informative": "Der Titel des Arbeitselements ist nicht aussagekräftig genug, um eine Beschreibung zu erstellen. Bitte versuchen Sie es mit einem anderen Titel."
     },
     "add": {
       "press_enter": "Drücken Sie 'Enter', um ein weiteres Arbeitselement hinzuzufügen",
       "label": "Arbeitselement hinzufügen",
       "cycle": {
         "failed": "Hinzufügen des Arbeitselements zum Zyklus fehlgeschlagen. Bitte versuchen Sie es erneut.",
+        "failed_selected": "Die ausgewählten Arbeitselemente konnten dem Zyklus nicht hinzugefügt werden. Bitte versuchen Sie es erneut.",
         "success": "{count, plural, one {Arbeitselement} other {Arbeitselemente}} zum Zyklus hinzugefügt.",
         "loading": "{count, plural, one {Arbeitselement} other {Arbeitselemente}} werden zum Zyklus hinzugefügt"
+      },
+      "module": {
+        "success": "{count, plural, one {Arbeitselement zum Modul hinzugefügt.} other {Arbeitselemente zum Modul hinzugefügt.}}",
+        "failed_selected": "Die ausgewählten Arbeitselemente konnten dem Modul nicht hinzugefügt werden. Bitte versuchen Sie es erneut."
       },
       "assignee": "Zugewiesene hinzufügen",
       "start_date": "Startdatum hinzufügen",
@@ -81,6 +95,18 @@
         "calendar": "Kalenderlayout",
         "spreadsheet": "Tabellenlayout",
         "gantt": "Zeitachsenlayout"
+      },
+      "drop_here_to_move": "Hier ablegen, um das Arbeitselement zu verschieben",
+      "drop_here_to_delete": "Hier ablegen, um das Arbeitselement zu löschen.",
+      "cannot_move": {
+        "title": "Arbeitselement kann nicht verschoben werden",
+        "not_allowed": "Sie dürfen dieses Arbeitselement nicht verschieben",
+        "disabled_for_grouping": "Drag-and-drop ist für die aktuelle Gruppierung deaktiviert"
+      },
+      "load_error": {
+        "title": "Arbeitselemente konnten nicht geladen werden",
+        "description": "Der Server hat einen Fehler oder eine inkompatible Antwort zurückgegeben. Laden Sie die Seite neu, um es erneut zu versuchen.",
+        "reload": "Seite neu laden"
       }
     },
     "states": {
@@ -164,7 +190,8 @@
       }
     },
     "sibling": {
-      "label": "Verwandte Arbeitselemente"
+      "label": "Verwandte Arbeitselemente",
+      "empty": "Keine verwandten Arbeitselemente"
     },
     "archive": {
       "description": "Nur abgeschlossene oder abgebrochene Arbeitselemente können archiviert werden",
@@ -204,7 +231,12 @@
     "copy_link": "Link zum Arbeitselement kopieren",
     "delete": {
       "label": "Arbeitselement löschen",
-      "error": "Fehler beim Löschen des Arbeitselements"
+      "error": "Fehler beim Löschen des Arbeitselements",
+      "confirmation": "Möchten Sie das Arbeitselement {value} wirklich löschen? Alle zugehörigen Daten werden dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden.",
+      "bulk": {
+        "label": "Ausgewählte Arbeitselemente löschen",
+        "success": "Arbeitselemente gelöscht"
+      }
     },
     "subscription": {
       "actions": {
@@ -214,6 +246,9 @@
     },
     "select": {
       "error": "Wählen Sie mindestens ein Arbeitselement aus",
+      "label": "Arbeitselement auswählen",
+      "to_delete": "Zu löschende Arbeitselemente auswählen",
+      "only_current_project": "Nur Arbeitselemente des aktuellen Projekts können ausgewählt werden.",
       "empty": "Keine Arbeitselemente ausgewählt",
       "add_selected": "Ausgewählte Arbeitselemente hinzufügen",
       "select_all": "Alle auswählen",
@@ -236,7 +271,11 @@
         "error": {
           "message": "Arbeitselement konnte nicht dupliziert werden"
         }
-      }
+      },
+      "due_date_before_start_date": "Das Fälligkeitsdatum darf nicht vor dem Startdatum des Arbeitselements liegen.",
+      "dates_update_failed": "Die Daten des Arbeitselements konnten nicht aktualisiert werden. Bitte versuchen Sie es später erneut.",
+      "update_failed": "Das Arbeitselement konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+      "update_error": "Fehler beim Aktualisieren des Arbeitselements"
     },
     "pages": {
       "link_pages": "Seiten verknüpfen",
@@ -282,7 +321,8 @@
     "archived_group": {
       "label": "Archiviert",
       "cycle_drop_error": "Dieser Zyklus ist archiviert. Arbeitselemente können nicht in ihn verschoben werden.",
-      "module_drop_error": "Dieses Modul ist archiviert. Arbeitselemente können nicht in dieses verschoben werden."
+      "module_drop_error": "Dieses Modul ist archiviert. Arbeitselemente können nicht in dieses verschoben werden.",
+      "completed_cycle_drop_error": "Das Arbeitselement kann nicht in abgeschlossene Zyklen verschoben werden"
     },
     "assignee_count": "{count, plural, one {# zugewiesene Person} other {# zugewiesene Personen}}",
     "description_load_failed": "Die Beschreibung konnte nicht geladen werden.",
@@ -293,6 +333,7 @@
     }
   },
   "sub_work_item": {
+    "count": "{count, plural, one {{count} untergeordnetes Arbeitselement} other {{count} untergeordnete Arbeitselemente}}",
     "update": {
       "success": "Untergeordnetes Arbeitselement erfolgreich aktualisiert",
       "error": "Fehler beim Aktualisieren des untergeordneten Elements"
@@ -613,6 +654,11 @@
     "title": {
       "label": "Epic-Titel",
       "required": "Ein Titel für das Epic ist erforderlich."
+    },
+    "update_failed": "Das Epic konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+    "drop_here_to_move": "Hier ablegen, um das Epic zu verschieben",
+    "delete": {
+      "confirmation": "Möchten Sie das Epic {value} wirklich löschen? Alle zugehörigen Daten werden dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden."
     }
   },
   "workshop_planner": {

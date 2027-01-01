@@ -1,5 +1,38 @@
 {
   "product_tour": {
+    "onboarding": {
+      "welcome": {
+        "title": "Bun venit în Hangar, {name}",
+        "description": "Ne bucurăm că ați decis să încercați Hangar. Acum vă puteți gestiona proiectele cu ușurință. Începeți prin a crea un proiect.",
+        "take_tour": "Vezi turul produsului",
+        "skip": "Nu, mulțumesc, explorez pe cont propriu"
+      },
+      "sidebar": {
+        "title": "Să începem!",
+        "subtitle": "Profitați mai mult de Hangar."
+      },
+      "work_items": {
+        "title": "Planificați cu activități",
+        "description": "Activitatea este elementul de bază al Hangar. Majoritatea conceptelor din Hangar sunt legate de activități și de proprietățile lor."
+      },
+      "cycles": {
+        "title": "Avansați în cicluri",
+        "description": "Ciclurile vă ajută pe dvs. și echipa dvs. să progresați mai repede, asemănător cu sprinturile din dezvoltarea agilă."
+      },
+      "modules": {
+        "title": "Împărțiți în module",
+        "description": "Modulele împart un obiectiv mare în proiecte sau funcții, ca să vă organizați mai bine."
+      },
+      "views": {
+        "title": "Perspective",
+        "description": "Creați filtre personalizate pentru a afișa doar activitățile importante pentru dvs. Salvați și partajați filtrele din câteva clicuri."
+      },
+      "pages": {
+        "title": "Documentați cu pagini",
+        "description": "Folosiți paginile pentru a nota rapid activități într-o ședință sau la începutul zilei."
+      },
+      "create_first_project": "Creează primul proiect"
+    },
     "workitems": {
       "step_zero": {
         "title": "Bun venit în spațiul tău de lucru",

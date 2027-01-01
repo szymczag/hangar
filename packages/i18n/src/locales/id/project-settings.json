@@ -6,7 +6,22 @@
       "archive_project": {
         "title": "Arsipkan proyek",
         "description": "Mengarsipkan proyek akan menghapus proyek Anda dari navigasi samping meskipun Anda masih dapat mengaksesnya dari halaman proyek Anda. Anda dapat memulihkan proyek tersebut atau menghapusnya kapan saja.",
-        "button": "Arsipkan proyek"
+        "button": "Arsipkan proyek",
+        "modal": {
+          "archive": {
+            "title": "Arsipkan {name}",
+            "description": "Proyek ini beserta item kerja, siklus, modul, dan halamannya akan diarsipkan. Item kerjanya tidak akan muncul di pencarian. Hanya admin proyek yang bisa memulihkan proyek.",
+            "success": "{name} berhasil diarsipkan",
+            "error": "Proyek tidak dapat diarsipkan. Silakan coba lagi."
+          },
+          "restore": {
+            "title": "Pulihkan {name}",
+            "description": "Memulihkan proyek akan mengaktifkannya dan membuatnya terlihat oleh semua anggota proyek. Apakah Anda yakin ingin melanjutkan?",
+            "loading": "Memulihkan",
+            "success": "Anda dapat menemukan {name} di proyek Anda.",
+            "error": "Proyek tidak dapat dipulihkan. Silakan coba lagi."
+          }
+        }
       },
       "delete_project": {
         "title": "Hapus proyek",
@@ -32,6 +47,7 @@
       "default_assignee_description": "Pilih penerima tugas default untuk proyek ini.",
       "project_subscribers": "Pelanggan proyek",
       "project_subscribers_description": "Pilih anggota yang akan menerima notifikasi untuk proyek ini.",
+      "guest_access": "Akses tamu",
       "guest_super_permissions": {
         "title": "Beri akses tampilan untuk semua item kerja untuk pengguna tamu:",
         "sub_heading": "Ini akan memungkinkan tamu untuk memiliki akses tampilan ke semua item kerja proyek."
@@ -49,6 +65,10 @@
       "empty_state": {
         "title": "Tidak ada status yang tersedia untuk grup {groupKey}",
         "description": "Silakan buat status baru"
+      },
+      "delete": {
+        "has_work_items": "Status ini berisi item kerja. Pindahkan ke status lain untuk menghapus status ini.",
+        "error": "Status tidak dapat dihapus. Silakan coba lagi."
       }
     },
     "labels": {
@@ -59,6 +79,11 @@
       "label_max_char": "Nama label tidak boleh lebih dari 255 karakter",
       "toast": {
         "error": "Kesalahan saat memperbarui label"
+      },
+      "delete_modal": {
+        "title": "Hapus label",
+        "description": "Apakah Anda yakin ingin menghapus {value}? Label akan dihapus dari semua item kerja dan dari semua tampilan yang difilter dengan label ini.",
+        "error": "Label tidak dapat dihapus. Silakan coba lagi."
       }
     },
     "estimates": {
@@ -77,6 +102,11 @@
         "enter_estimate_point": "Masukkan perkiraan",
         "step": "Langkah {step} dari {total}",
         "label": "Buat perkiraan"
+      },
+      "delete": {
+        "title": "Hapus sistem perkiraan",
+        "description": "Menghapus sistem perkiraan {value} akan menghilangkannya dari semua item kerja secara permanen. Tindakan ini tidak dapat dibatalkan. Jika Anda menambahkan perkiraan lagi, Anda perlu memperbarui semua item kerja.",
+        "button": "Hapus sistem perkiraan"
       },
       "toasts": {
         "created": {

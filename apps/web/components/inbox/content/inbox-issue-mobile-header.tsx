@@ -124,14 +124,14 @@ export const InboxIssueActionsMobileHeader = observer(function InboxIssueActions
             variant="secondary"
             size="md"
             icon={<Icon icon={ChevronUpOutline} />}
-            aria-label="Previous work item"
+            aria-label={t("inbox_issue.actions.previous")}
             onClick={() => handleInboxIssueNavigation("prev")}
           />
           <IconButton
             variant="secondary"
             size="md"
             icon={<Icon icon={ChevronDownOutline} />}
-            aria-label="Next work item"
+            aria-label={t("inbox_issue.actions.next")}
             onClick={() => handleInboxIssueNavigation("next")}
           />
         </div>
@@ -157,26 +157,30 @@ export const InboxIssueActionsMobileHeader = observer(function InboxIssueActions
               {isAcceptedOrDeclined && (
                 <MenuItem
                   icon={<Icon icon={LinkOutline} />}
-                  label="Copy work item link"
+                  label={t("inbox_issue.actions.copy")}
                   onClick={handleCopyIssueLink}
                 />
               )}
               {isAcceptedOrDeclined && (
                 <MenuItem
                   icon={<Icon icon={NewTabOutline} />}
-                  label="Open work item"
+                  label={t("inbox_issue.actions.open")}
                   onClick={() => router.push(workItemLink)}
                 />
               )}
               {canMarkAsAccepted && !isAcceptedOrDeclined && (
                 <MenuItem
                   icon={<Icon icon={ClockOutline} />}
-                  label={inboxIssue?.snoozed_till && numberOfDaysLeft && numberOfDaysLeft > 0 ? "Un-snooze" : "Snooze"}
+                  label={
+                    inboxIssue?.snoozed_till && numberOfDaysLeft && numberOfDaysLeft > 0
+                      ? t("inbox_issue.actions.unsnooze")
+                      : t("inbox_issue.actions.snooze")
+                  }
                   onClick={() =>
                     handleActionWithPermission(
                       isProjectAdmin,
                       handleIssueSnoozeAction,
-                      "Only project admins can snooze/Un-snooze work items"
+                      t("inbox_issue.errors.snooze_permission")
                     )
                   }
                 />
@@ -184,12 +188,12 @@ export const InboxIssueActionsMobileHeader = observer(function InboxIssueActions
               {canMarkAsDuplicate && !isAcceptedOrDeclined && (
                 <MenuItem
                   icon={<Icon icon={DuplicateOfOutline} />}
-                  label="Mark as duplicate"
+                  label={t("inbox_issue.actions.mark_as_duplicate")}
                   onClick={() =>
                     handleActionWithPermission(
                       isProjectAdmin,
                       () => setSelectDuplicateIssue(true),
-                      "Only project admins can mark work items as duplicate"
+                      t("inbox_issue.errors.duplicate_permission")
                     )
                   }
                 />
@@ -198,12 +202,12 @@ export const InboxIssueActionsMobileHeader = observer(function InboxIssueActions
                 // Propel menu rows are neutral/accent/danger only, so the accept/decline tint lives on the glyph.
                 <MenuItem
                   icon={<Icon icon={<TickCircleFilled className="text-success-secondary" />} />}
-                  label="Accept"
+                  label={t("inbox_issue.actions.accept")}
                   onClick={() =>
                     handleActionWithPermission(
                       isProjectAdmin,
                       () => setAcceptIssueModal(true),
-                      "Only project admins can accept work items"
+                      t("inbox_issue.errors.accept_permission")
                     )
                   }
                 />
@@ -211,12 +215,12 @@ export const InboxIssueActionsMobileHeader = observer(function InboxIssueActions
               {canMarkAsDeclined && (
                 <MenuItem
                   icon={<Icon icon={<CloseCircleFilled className="text-danger-secondary" />} />}
-                  label="Decline"
+                  label={t("inbox_issue.actions.decline")}
                   onClick={() =>
                     handleActionWithPermission(
                       isProjectAdmin,
                       () => setDeclineIssueModal(true),
-                      "Only project admins can deny work items"
+                      t("inbox_issue.errors.decline_permission")
                     )
                   }
                 />
@@ -225,7 +229,7 @@ export const InboxIssueActionsMobileHeader = observer(function InboxIssueActions
                 <MenuItem
                   variant="danger"
                   icon={<Icon icon={DeleteOutline} />}
-                  label="Delete"
+                  label={t("inbox_issue.actions.delete")}
                   onClick={() => setDeleteIssueModal(true)}
                 />
               )}

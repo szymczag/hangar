@@ -9,6 +9,7 @@ import { useParams } from "next/navigation";
 // constants
 import { SPREADSHEET_SELECT_GROUP } from "@plane/constants";
 // ui
+import { useTranslation } from "@plane/i18n";
 import type { IIssueDisplayFilterOptions, IIssueDisplayProperties } from "@plane/types";
 // components
 import { cn } from "@plane/utils";
@@ -42,6 +43,7 @@ export const SpreadsheetHeader = observer(function SpreadsheetHeader(props: Prop
     selectionHelpers,
     isEpic = false,
   } = props;
+  const { t } = useTranslation();
   // router
   const { projectId } = useParams();
   // derived values
@@ -74,7 +76,7 @@ export const SpreadsheetHeader = observer(function SpreadsheetHeader(props: Prop
                   />
                 </div>
               )}
-              <span className="text-body-xs-medium">{`${isEpic ? "Epics" : "Work items"}`}</span>
+              <span className="text-body-xs-medium">{isEpic ? t("common.epics") : t("common.work_items")}</span>
             </div>
           </div>
         </th>

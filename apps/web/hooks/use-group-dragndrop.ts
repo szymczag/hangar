@@ -7,6 +7,7 @@
 import { useParams } from "next/navigation";
 import { setToast } from "@plane/blocks/toast";
 import type { SetToastProps } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import type { EIssuesStoreType, TIssue, TIssueGroupByOptions, TIssueOrderByOptions } from "@plane/types";
 import type { GroupDropLocation } from "@/components/issues/issue-layouts/utils";
 import { handleGroupDragDrop } from "@/components/issues/issue-layouts/utils";
@@ -36,6 +37,7 @@ export const useGroupIssuesDragNDrop = (
   subGroupBy?: TIssueGroupByOptions
 ) => {
   const { workspaceSlug } = useParams();
+  const { t } = useTranslation();
 
   const {
     issue: { getIssueById },
@@ -67,8 +69,8 @@ export const useGroupIssuesDragNDrop = (
     // Epic that cannot take a parent. Say that instead of a generic failure.
     const errorToast = (error: unknown): SetToastProps => ({
       type: "error",
-      title: "Error!",
-      message: getWorkItemErrorMessage(error, "Error while updating work item"),
+      title: t("common.error.label"),
+      message: getWorkItemErrorMessage(error, t("issue.toast.update_error")),
     });
     const moduleKey = ISSUE_FILTER_DEFAULT_DATA["module"];
     const cycleKey = ISSUE_FILTER_DEFAULT_DATA["cycle"];

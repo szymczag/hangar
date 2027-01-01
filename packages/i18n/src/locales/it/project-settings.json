@@ -6,7 +6,22 @@
       "archive_project": {
         "title": "Archivia progetto",
         "description": "Archiviare un progetto lo rimuoverà dal menu di navigazione laterale, anche se potrai sempre accedervi dalla pagina dei progetti. Potrai ripristinare il progetto o eliminarlo quando vuoi.",
-        "button": "Archivia progetto"
+        "button": "Archivia progetto",
+        "modal": {
+          "archive": {
+            "title": "Archivia {name}",
+            "description": "Questo progetto sarà archiviato con i suoi elementi di lavoro, cicli, moduli e pagine. I suoi elementi di lavoro non appariranno nella ricerca. Solo gli amministratori del progetto possono ripristinarlo.",
+            "success": "{name} è stato archiviato",
+            "error": "Impossibile archiviare il progetto. Riprovi."
+          },
+          "restore": {
+            "title": "Ripristina {name}",
+            "description": "Il ripristino attiverà il progetto e lo renderà visibile a tutti i suoi membri. Vuole davvero continuare?",
+            "loading": "Ripristino",
+            "success": "Può trovare {name} nei Suoi progetti.",
+            "error": "Impossibile ripristinare il progetto. Riprovi."
+          }
+        }
       },
       "delete_project": {
         "title": "Elimina progetto",
@@ -32,6 +47,7 @@
       "default_assignee_description": "Seleziona l’assegnatario predefinito del progetto.",
       "project_subscribers": "Iscritti al progetto",
       "project_subscribers_description": "Seleziona i membri che riceveranno le notifiche per questo progetto.",
+      "guest_access": "Accesso ospiti",
       "guest_super_permissions": {
         "title": "Concedi accesso in sola lettura a tutti gli elementi di lavoro per gli utenti ospiti:",
         "sub_heading": "Questo permetterà agli ospiti di visualizzare tutti gli elementi di lavoro del progetto."
@@ -49,6 +65,10 @@
       "empty_state": {
         "title": "Nessuno stato disponibile per il gruppo {groupKey}",
         "description": "Crea un nuovo stato"
+      },
+      "delete": {
+        "has_work_items": "Questo stato contiene elementi di lavoro. Li sposti in un altro stato per poterlo eliminare.",
+        "error": "Impossibile eliminare lo stato. Riprovi."
       }
     },
     "labels": {
@@ -59,6 +79,11 @@
       "label_max_char": "Il nome dell'etichetta non deve superare i 255 caratteri",
       "toast": {
         "error": "Errore durante l'aggiornamento dell'etichetta"
+      },
+      "delete_modal": {
+        "title": "Elimina etichetta",
+        "description": "Vuole davvero eliminare {value}? L'etichetta sarà rimossa da tutti gli elementi di lavoro e da tutte le visualizzazioni che la usano come filtro.",
+        "error": "Impossibile eliminare l'etichetta. Riprovi."
       }
     },
     "estimates": {
@@ -77,6 +102,11 @@
         "enter_estimate_point": "Inserisci stima",
         "step": "Passo {step} di {total}",
         "label": "Crea stima"
+      },
+      "delete": {
+        "title": "Elimina sistema di stima",
+        "description": "L'eliminazione del sistema di stima {value} lo rimuoverà definitivamente da tutti gli elementi di lavoro. Questa azione non può essere annullata. Se aggiungerà di nuovo le stime, dovrà aggiornare tutti gli elementi di lavoro.",
+        "button": "Elimina sistema di stima"
       },
       "toasts": {
         "created": {

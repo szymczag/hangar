@@ -2,6 +2,29 @@
   "work_item_types": {
     "label": "Typy pracovných položiek",
     "label_lowercase": "typy pracovných položiek",
+    "load_failed": "Typy pracovných položiek sa nepodarilo načítať. Pred odoslaním to prosím skúste znova.",
+    "schema_not_ready": {
+      "title": "Vlastnosti pracovnej položky nie je možné overiť",
+      "message": "Schéma typu pracovnej položky ešte nie je dostupná. Skúste to znova, keď sa načíta."
+    },
+    "project": {
+      "description": "Organizujte prácu pomocou typov Úloha, Epika a vlastných typov. Epiky sú pracovné položky úrovne 1 a zobrazujú sa v Pracovných položkách.",
+      "new_name": "Názov nového typu pracovnej položky",
+      "new_placeholder": "napr. Chyba",
+      "add": "Pridať typ",
+      "icon_update_error": "Ikonu typu pracovnej položky sa nepodarilo aktualizovať.",
+      "create_error": "Typ pracovnej položky sa nepodarilo vytvoriť.",
+      "enable": {
+        "button": "Povoliť typy pracovných položiek",
+        "success_title": "Typy pracovných položiek povolené",
+        "success_message": "Typy Úloha a Epika sú teraz v tomto projekte dostupné.",
+        "error": "Typy pracovných položiek sa nepodarilo povoliť."
+      },
+      "not_enabled": {
+        "title": "Typy pracovných položiek nie sú povolené",
+        "description": "Povoľte ich, aby ste mohli vytvárať úlohy a epiky v zdieľaných pohľadoch pracovných položiek."
+      }
+    },
     "settings": {
       "description": "Prispôsobte a pridajte si vlastné vlastnosti, aby zodpovedali potrebám vášho tímu.",
       "cant_delete_default_message": "Tento typ pracovnej položky nie je možné odstrániť, pretože je nastavený ako predvolený pre tento projekt.",

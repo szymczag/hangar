@@ -1,6 +1,7 @@
 {
   "inbox_issue": {
     "status": {
+      "label": "作業項目のステータス",
       "pending": {
         "title": "保留中",
         "description": "保留中"
@@ -25,18 +26,20 @@
     "modals": {
       "decline": {
         "title": "作業項目を却下",
-        "content": "作業項目{value}を却下してもよろしいですか？"
+        "content": "作業項目{value}を却下してもよろしいですか？この操作は元に戻せません。"
       },
       "delete": {
         "title": "作業項目を削除",
-        "content": "作業項目{value}を削除してもよろしいですか？",
+        "content": "作業項目{value}を削除してもよろしいですか？作業項目はインテークからのみ削除され、この操作は元に戻せません。",
         "success": "作業項目を削除しました"
       }
     },
     "errors": {
       "snooze_permission": "プロジェクト管理者のみが作業項目をスヌーズ/スヌーズ解除できます",
       "accept_permission": "プロジェクト管理者のみが作業項目を承認できます",
-      "decline_permission": "プロジェクト管理者のみが作業項目を却下できます"
+      "decline_permission": "プロジェクト管理者のみが作業項目を却下できます",
+      "duplicate_permission": "プロジェクト管理者のみが作業項目を重複としてマークできます",
+      "fetch_failed": "インテークの作業項目を取得できませんでした。後でもう一度お試しください。"
     },
     "actions": {
       "accept": "承認",
@@ -46,6 +49,8 @@
       "copy": "作業項目のリンクをコピー",
       "delete": "削除",
       "open": "作業項目を開く",
+      "previous": "前の作業項目",
+      "next": "次の作業項目",
       "mark_as_duplicate": "重複としてマーク",
       "move": "{value}をプロジェクトの作業項目に移動"
     },
@@ -73,6 +78,7 @@
       },
       "sidebar_closed_tab": {
         "title": "クローズされた作業項目がありません",
+        "no_requests": "クローズされたリクエストはまだありません",
         "description": "承認または却下されたすべての作業項目はここで見つかります。"
       },
       "sidebar_filter": {

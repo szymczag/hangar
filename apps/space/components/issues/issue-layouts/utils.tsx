@@ -33,7 +33,8 @@ export const getGroupByColumns = (
   module: IIssueModuleStore,
   label: IIssueLabelStore,
   projectState: IStateStore,
-  includeNone?: boolean
+  /** name of the one column without grouping; no column without it */
+  allGroupName?: string
 ): IGroupByColumn[] | undefined => {
   switch (groupBy) {
     case "cycle":
@@ -47,7 +48,7 @@ export const getGroupByColumns = (
     case "labels":
       return getLabelsColumns(label) as any;
     default:
-      if (includeNone) return [{ id: `All Issues`, name: `All work items`, payload: {}, icon: undefined }];
+      if (allGroupName) return [{ id: `All Issues`, name: allGroupName, payload: {}, icon: undefined }];
   }
 };
 

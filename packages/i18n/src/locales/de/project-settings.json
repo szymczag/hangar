@@ -6,7 +6,22 @@
       "archive_project": {
         "title": "Projekt archivieren",
         "description": "Durch das Archivieren wird das Projekt im Menü ausgeblendet. Der Zugriff bleibt über die Projektseite bestehen.",
-        "button": "Projekt archivieren"
+        "button": "Projekt archivieren",
+        "modal": {
+          "archive": {
+            "title": "{name} archivieren",
+            "description": "Dieses Projekt wird mit seinen Arbeitselementen, Zyklen, Modulen und Seiten archiviert. Seine Arbeitselemente erscheinen nicht in der Suche. Nur Projektadministratoren können das Projekt wiederherstellen.",
+            "success": "{name} wurde archiviert",
+            "error": "Das Projekt konnte nicht archiviert werden. Bitte versuchen Sie es erneut."
+          },
+          "restore": {
+            "title": "{name} wiederherstellen",
+            "description": "Wenn Sie ein Projekt wiederherstellen, wird es aktiviert und für alle Projektmitglieder sichtbar. Möchten Sie wirklich fortfahren?",
+            "loading": "Wird wiederhergestellt",
+            "success": "Sie finden {name} in Ihren Projekten.",
+            "error": "Das Projekt konnte nicht wiederhergestellt werden. Bitte versuchen Sie es erneut."
+          }
+        }
       },
       "delete_project": {
         "title": "Projekt löschen",
@@ -32,6 +47,7 @@
       "default_assignee_description": "Wählen Sie den Standard-Zuständigen für das Projekt aus.",
       "project_subscribers": "Projektabonnenten",
       "project_subscribers_description": "Wählen Sie Mitglieder aus, die Benachrichtigungen für dieses Projekt erhalten.",
+      "guest_access": "Gastzugriff",
       "guest_super_permissions": {
         "title": "Gastbenutzern Zugriff auf alle Elemente gewähren:",
         "sub_heading": "Gäste sehen alle Elemente im Projekt."
@@ -49,6 +65,10 @@
       "empty_state": {
         "title": "Keine Status für die Gruppe {groupKey}",
         "description": "Erstellen Sie einen neuen Status"
+      },
+      "delete": {
+        "has_work_items": "Dieser Status enthält Arbeitselemente. Bitte verschieben Sie sie in einen anderen Status, um diesen Status zu löschen.",
+        "error": "Der Status konnte nicht gelöscht werden. Bitte versuchen Sie es erneut."
       }
     },
     "labels": {
@@ -59,6 +79,11 @@
       "label_max_char": "Der Labelname darf nicht mehr als 255 Zeichen enthalten",
       "toast": {
         "error": "Fehler beim Aktualisieren des Labels"
+      },
+      "delete_modal": {
+        "title": "Label löschen",
+        "description": "Möchten Sie {value} wirklich löschen? Das Label wird aus allen Arbeitselementen und aus allen Ansichten entfernt, in denen danach gefiltert wird.",
+        "error": "Das Label konnte nicht gelöscht werden. Bitte versuchen Sie es erneut."
       }
     },
     "estimates": {
@@ -77,6 +102,11 @@
         "enter_estimate_point": "Schätzung eingeben",
         "step": "Schritt {step} von {total}",
         "label": "Schätzung erstellen"
+      },
+      "delete": {
+        "title": "Schätzungssystem löschen",
+        "description": "Wenn Sie das Schätzungssystem {value} löschen, wird es dauerhaft aus allen Arbeitselementen entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Wenn Sie erneut Schätzungen hinzufügen, müssen Sie alle Arbeitselemente aktualisieren.",
+        "button": "Schätzungssystem löschen"
       },
       "toasts": {
         "created": {

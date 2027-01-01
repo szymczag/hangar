@@ -76,6 +76,11 @@
     "title": "Príliš veľa požiadaviek",
     "description": "Hangar dostal z Vašej siete za krátky čas príliš veľa požiadaviek. Stránka to skúsi znova sama, nie je potrebné ju znova načítať."
   },
+  "instance_unreachable": {
+    "title": "Nepodarilo sa načítať údaje o inštancii.",
+    "description": "Nepodarilo sa nám načítať podrobnosti o inštancii.",
+    "hint": "Nebojte sa, môže ísť len o problém s pripojením."
+  },
   "load_more": "Načítať viac",
   "select_or_customize_your_interface_color_scheme": "Vyberte alebo prispôsobte farebnú schému rozhrania.",
   "timezone_setting": "Aktuálne nastavenie časového pásma.",

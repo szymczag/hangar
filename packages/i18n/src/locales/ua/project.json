@@ -21,7 +21,13 @@
     "in_your_timezone": "У вашому часовому поясі",
     "transfer_work_items": "Перенести {count} робочих одиниць",
     "transfer": {
-      "no_cycles_available": "Немає інших циклів для переміщення робочих елементів."
+      "no_cycles_available": "Немає інших циклів для переміщення робочих елементів.",
+      "label": "Перенести робочі одиниці",
+      "search_placeholder": "Знайти цикл...",
+      "no_current_cycle": "У вас немає поточного циклу. Створіть його, щоб перенести робочі одиниці.",
+      "success": "Робочі одиниці перенесено",
+      "error": "Не вдалося перенести робочі одиниці. Спробуйте ще раз.",
+      "completed_not_editable": "Завершені цикли не можна редагувати."
     },
     "date_range": "Діапазон дат",
     "add_date": "Додати дату",
@@ -36,7 +42,17 @@
       "current": "Поточний",
       "labels": "Мітки",
       "trailing": "Відставання",
-      "leading": "Випередження"
+      "leading": "Випередження",
+      "pending_work_items": "Незавершені робочі одиниці: {count}",
+      "pending_points": "Незавершені бали: {count}",
+      "closed_work_items": "{count, plural, one {Закрито {count}/{total} робочу одиницю} few {Закрито {count}/{total} робочі одиниці} many {Закрито {count}/{total} робочих одиниць} other {Закрито {count}/{total} робочої одиниці}}",
+      "cancelled_work_items_excluded": "{count, plural, one {{count} скасовану робочу одиницю не враховано в цьому звіті.} few {{count} скасовані робочі одиниці не враховано в цьому звіті.} many {{count} скасованих робочих одиниць не враховано в цьому звіті.} other {{count} скасованої робочої одиниці не враховано в цьому звіті.}}"
+    },
+    "progress_chart": {
+      "current_work_items": "Поточні робочі одиниці",
+      "ideal_work_items": "Ідеальні робочі одиниці",
+      "current_points": "Поточні бали",
+      "ideal_points": "Ідеальні бали"
     },
     "upcoming_cycle": {
       "label": "Майбутній цикл"

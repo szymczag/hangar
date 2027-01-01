@@ -2,6 +2,29 @@
   "work_item_types": {
     "label": "Types d'éléments de travail",
     "label_lowercase": "types d'éléments de travail",
+    "load_failed": "Impossible de charger les types d’éléments de travail. Veuillez réessayer avant d’envoyer.",
+    "schema_not_ready": {
+      "title": "Impossible de valider les propriétés de l’élément de travail",
+      "message": "Le schéma du type d’élément de travail n’est pas encore disponible. Réessayez une fois le chargement terminé."
+    },
+    "project": {
+      "description": "Organisez le travail avec Tâche, Epic et des types personnalisés. Les Epics sont des éléments de travail de niveau 1 et apparaissent dans Éléments de travail.",
+      "new_name": "Nom du nouveau type d’élément de travail",
+      "new_placeholder": "p. ex. Bug",
+      "add": "Ajouter un type",
+      "icon_update_error": "Impossible de mettre à jour l’icône du type d’élément de travail.",
+      "create_error": "Impossible de créer le type d’élément de travail.",
+      "enable": {
+        "button": "Activer les types d’éléments de travail",
+        "success_title": "Types d’éléments de travail activés",
+        "success_message": "Tâche et Epic sont désormais disponibles dans ce projet.",
+        "error": "Impossible d’activer les types d’éléments de travail."
+      },
+      "not_enabled": {
+        "title": "Les types d’éléments de travail ne sont pas activés",
+        "description": "Activez-les pour créer des tâches et des Epics depuis les vues partagées des éléments de travail."
+      }
+    },
     "settings": {
       "description": "Personnalisez et ajoutez vos propres propriétés pour l’adapter aux besoins de votre équipe.",
       "cant_delete_default_message": "Ce type d'élément de travail ne peut pas être supprimé car il est défini comme le type par défaut pour ce projet.",

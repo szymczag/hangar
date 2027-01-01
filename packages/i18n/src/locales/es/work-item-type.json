@@ -2,6 +2,29 @@
   "work_item_types": {
     "label": "Tipos de elementos de trabajo",
     "label_lowercase": "tipos de elementos de trabajo",
+    "load_failed": "No se pudieron cargar los tipos de elementos de trabajo. Vuelva a intentarlo antes de enviar.",
+    "schema_not_ready": {
+      "title": "No se pueden validar las propiedades del elemento de trabajo",
+      "message": "El esquema del tipo de elemento de trabajo aún no está disponible. Vuelva a intentarlo cuando termine de cargarse."
+    },
+    "project": {
+      "description": "Organice el trabajo con Tarea, Epic y tipos personalizados. Los Epics son elementos de trabajo de nivel 1 y aparecen en Elementos de trabajo.",
+      "new_name": "Nombre del nuevo tipo de elemento de trabajo",
+      "new_placeholder": "p. ej., Error",
+      "add": "Añadir tipo",
+      "icon_update_error": "No se pudo actualizar el icono del tipo de elemento de trabajo.",
+      "create_error": "No se pudo crear el tipo de elemento de trabajo.",
+      "enable": {
+        "button": "Activar tipos de elementos de trabajo",
+        "success_title": "Tipos de elementos de trabajo activados",
+        "success_message": "Tarea y Epic ya están disponibles en este proyecto.",
+        "error": "No se pudieron activar los tipos de elementos de trabajo."
+      },
+      "not_enabled": {
+        "title": "Los tipos de elementos de trabajo no están activados",
+        "description": "Actívelos para crear tareas y Epics desde las vistas compartidas de elementos de trabajo."
+      }
+    },
     "settings": {
       "description": "Personaliza y agrega tus propias propiedades para adaptarlo a las necesidades de tu equipo.",
       "cant_delete_default_message": "No se puede eliminar este tipo de elemento de trabajo porque está establecido como el tipo predeterminado para este proyecto.",

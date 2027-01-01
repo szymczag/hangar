@@ -50,6 +50,14 @@
       }
     }
   },
+  "workspace_invitation": {
+    "title": "Ha ricevuto un invito a {workspace}",
+    "already_member_title": "Fa già parte di {workspace}",
+    "inactive_title": "Questo link di invito non è più attivo.",
+    "description": "Nel Suo spazio di lavoro creerà progetti, collaborerà agli elementi di lavoro e organizzerà diversi flussi di lavoro nel Suo account Hangar.",
+    "open_github_issue": "Apri una issue su GitHub",
+    "start_from_empty_project": "Oppure inizia da un progetto vuoto"
+  },
   "workspace_dashboard": {
     "empty_state": {
       "general": {
@@ -263,6 +271,11 @@
         "description": "Gli elementi di lavoro che corrispondono ai filtri, tracciali tutti qui."
       }
     },
+    "not_found": {
+      "title": "La visualizzazione non esiste",
+      "description": "La visualizzazione cercata non esiste o non ha l'autorizzazione per vederla.",
+      "go_to_all_work_items": "Vai a tutti gli elementi di lavoro"
+    },
     "delete_view": {
       "title": "Sei sicuro di voler eliminare questa visualizzazione?",
       "content": "Se confermi, tutte le opzioni di ordinamento, filtro e visualizzazione + il layout che hai scelto per questa visualizzazione saranno eliminate permanentemente senza possibilità di ripristinarle."
@@ -281,6 +294,10 @@
       "title": "Elimina bozza",
       "description": "Sei sicuro di voler eliminare questa bozza? Questa azione non può essere annullata."
     },
+    "save_modal": {
+      "title": "Salvare questa bozza?",
+      "description": "Può salvare questo elemento di lavoro nelle bozze e riprenderlo più tardi."
+    },
     "toasts": {
       "created": {
         "success": "Bozza creata",
@@ -290,7 +307,8 @@
         "success": "Bozza eliminata"
       },
       "moved": {
-        "changed": "La bozza è stata modificata. La ricarichi e riprovi."
+        "changed": "La bozza è stata modificata. La ricarichi e riprovi.",
+        "error": "Impossibile spostare l'elemento di lavoro nel progetto. Riprovi."
       }
     },
     "properties_not_kept": "Le bozze non conservano le proprietà degli elementi di lavoro. Le imposti quando sposta la bozza in un progetto."

@@ -9,6 +9,21 @@
     "disconnect_personal_account": "Ngắt kết nối tài khoản {providerName} cá nhân",
     "not_configured_message_admin": "Tích hợp {name} chưa được cấu hình. Vui lòng liên hệ quản trị viên để cấu hình.",
     "not_configured_message_support": "Tích hợp {name} chưa được cấu hình. Vui lòng liên hệ hỗ trợ để cấu hình.",
+    "card": {
+      "github": {
+        "installed": "Bật GitHub cho từng dự án để đồng bộ với các kho lưu trữ cụ thể.",
+        "not_installed": "Kết nối GitHub với không gian làm việc Hangar của bạn để đồng bộ mục công việc của dự án."
+      },
+      "slack": {
+        "installed": "Bật Slack cho từng dự án để đồng bộ với các kênh cụ thể.",
+        "not_installed": "Kết nối Slack với không gian làm việc Hangar của bạn để đồng bộ mục công việc của dự án."
+      },
+      "no_permission": "Bạn không có quyền thực hiện việc này",
+      "install": "Cài đặt",
+      "installing": "Đang cài đặt...",
+      "uninstall": "Gỡ cài đặt",
+      "uninstalling": "Đang gỡ cài đặt..."
+    },
     "external_api_unreachable": "Không thể truy cập API bên ngoài. Vui lòng thử lại sau.",
     "error_fetching_supported_integrations": "Không thể lấy các tích hợp được hỗ trợ. Vui lòng thử lại sau.",
     "back_to_integrations": "Quay lại tích hợp",

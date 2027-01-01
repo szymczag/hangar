@@ -18,6 +18,7 @@ import { useParams } from "next/navigation";
 import { mutate } from "swr";
 // plane imports
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import type { ISearchIssueResponse, TIssue, TIssuePropertyValueErrors, TIssuePropertyValues } from "@plane/types";
 // components
 import type {
@@ -48,6 +49,7 @@ export type TIssueModalProviderProps = {
 
 export const IssueModalProvider = observer(function IssueModalProvider(props: TIssueModalProviderProps) {
   const { children, allowedProjectIds, dataForPreload, isDraft = false } = props;
+  const { t } = useTranslation();
   const { workspaceSlug: routeWorkspaceSlug } = useParams();
   // states
   const [selectedParentIssue, setSelectedParentIssue] = useState<ISearchIssueResponse | null>(null);
@@ -169,8 +171,8 @@ export const IssueModalProvider = observer(function IssueModalProvider(props: TI
       if (!projectId || schemaStatusByProject.current[projectId] !== "ready") {
         setToast({
           type: "error",
-          title: "Unable to validate work item properties",
-          message: "The work item type schema is not available yet. Retry after it finishes loading.",
+          title: t("work_item_types.schema_not_ready.title"),
+          message: t("work_item_types.schema_not_ready.message"),
         });
         return false;
       }
@@ -185,7 +187,7 @@ export const IssueModalProvider = observer(function IssueModalProvider(props: TI
       setIssuePropertyValueErrors(errors);
       return Object.keys(errors).length === 0;
     },
-    [getActiveProperties, issuePropertyValues]
+    [getActiveProperties, issuePropertyValues, t]
   );
 
   const getPropertyValuesBundle = useCallback(

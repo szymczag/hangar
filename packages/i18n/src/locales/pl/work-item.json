@@ -2,18 +2,32 @@
   "issue": {
     "label": "{count, plural, one {Element pracy} few {Elementy pracy} many {Elementów pracy} other {Elementu pracy}}",
     "all": "Wszystkie elementy pracy",
+    "count": {
+      "label": "{count, plural, one {{count} element pracy} few {{count} elementy pracy} many {{count} elementów pracy} other {{count} elementu pracy}}",
+      "progress": "{count, plural, one {{completed}/{count} element pracy} few {{completed}/{count} elementy pracy} many {{completed}/{count} elementów pracy} other {{completed}/{count} elementu pracy}}",
+      "in_project": "{count, plural, one {W tym projekcie jest {count} element pracy} few {W tym projekcie są {count} elementy pracy} many {W tym projekcie jest {count} elementów pracy} other {W tym projekcie jest {count} elementu pracy}}",
+      "in_archive": "{count, plural, one {W archiwum tego projektu jest {count} element pracy} few {W archiwum tego projektu są {count} elementy pracy} many {W archiwum tego projektu jest {count} elementów pracy} other {W archiwum tego projektu jest {count} elementu pracy}}",
+      "in_cycle": "{count, plural, one {W tym cyklu jest {count} element pracy} few {W tym cyklu są {count} elementy pracy} many {W tym cyklu jest {count} elementów pracy} other {W tym cyklu jest {count} elementu pracy}}",
+      "in_module": "{count, plural, one {W tym module jest {count} element pracy} few {W tym module są {count} elementy pracy} many {W tym module jest {count} elementów pracy} other {W tym module jest {count} elementu pracy}}"
+    },
     "edit": "Edytuj element pracy",
     "title": {
       "label": "Tytuł elementu pracy",
-      "required": "Tytuł elementu pracy jest wymagany."
+      "required": "Tytuł elementu pracy jest wymagany.",
+      "not_informative": "Tytuł elementu pracy jest zbyt ogólny, aby wygenerować opis. Spróbuj z innym tytułem."
     },
     "add": {
       "press_enter": "Naciśnij Enter, aby dodać kolejny element pracy",
       "label": "Dodaj element pracy",
       "cycle": {
         "failed": "Nie udało się dodać elementu pracy do cyklu. Spróbuj ponownie.",
-        "success": "{count, plural, one {Element pracy} few {Elementy pracy} other {Elementów pracy}} dodano do cyklu.",
+        "failed_selected": "Nie udało się dodać wybranych elementów pracy do cyklu. Spróbuj ponownie.",
+        "success": "{count, plural, one {Dodano element pracy do cyklu.} few {Dodano elementy pracy do cyklu.} many {Dodano elementy pracy do cyklu.} other {Dodano elementy pracy do cyklu.}}",
         "loading": "Dodawanie {count, plural, one {elementu pracy} few {elementów pracy} other {elementów pracy}} do cyklu"
+      },
+      "module": {
+        "success": "{count, plural, one {Dodano element pracy do modułu.} few {Dodano elementy pracy do modułu.} many {Dodano elementy pracy do modułu.} other {Dodano elementy pracy do modułu.}}",
+        "failed_selected": "Nie udało się dodać wybranych elementów pracy do modułu. Spróbuj ponownie."
       },
       "assignee": "Przypisz osoby",
       "start_date": "Dodaj datę rozpoczęcia",
@@ -81,6 +95,18 @@
         "calendar": "Układ kalendarza",
         "spreadsheet": "Układ arkusza",
         "gantt": "Układ osi czasu"
+      },
+      "drop_here_to_move": "Upuść tutaj, aby przenieść element pracy",
+      "drop_here_to_delete": "Upuść tutaj, aby usunąć element pracy.",
+      "cannot_move": {
+        "title": "Nie można przenieść elementu pracy",
+        "not_allowed": "Nie masz uprawnień do przeniesienia tego elementu pracy",
+        "disabled_for_grouping": "Przeciąganie i upuszczanie jest wyłączone przy obecnym grupowaniu"
+      },
+      "load_error": {
+        "title": "Nie udało się wczytać elementów pracy",
+        "description": "Serwer zwrócił błąd lub niezgodną odpowiedź. Odśwież stronę, aby spróbować ponownie.",
+        "reload": "Odśwież stronę"
       }
     },
     "states": {
@@ -164,7 +190,8 @@
       }
     },
     "sibling": {
-      "label": "Równorzędne elementy pracy"
+      "label": "Równorzędne elementy pracy",
+      "empty": "Brak równorzędnych elementów pracy"
     },
     "archive": {
       "description": "Archiwizować można tylko ukończone lub anulowane elementy pracy",
@@ -204,7 +231,12 @@
     "copy_link": "Kopiuj link do elementu pracy",
     "delete": {
       "label": "Usuń element pracy",
-      "error": "Błąd podczas usuwania elementu pracy"
+      "error": "Błąd podczas usuwania elementu pracy",
+      "confirmation": "Czy na pewno chcesz usunąć element pracy {value}? Wszystkie dane powiązane z tym elementem pracy zostaną trwale usunięte. Tej operacji nie można cofnąć.",
+      "bulk": {
+        "label": "Usuń wybrane elementy pracy",
+        "success": "Usunięto elementy pracy"
+      }
     },
     "subscription": {
       "actions": {
@@ -214,6 +246,9 @@
     },
     "select": {
       "error": "Wybierz co najmniej jeden element pracy",
+      "label": "Wybierz element pracy",
+      "to_delete": "Wybierz elementy pracy do usunięcia",
+      "only_current_project": "Można wybrać tylko elementy pracy z bieżącego projektu.",
       "empty": "Nie wybrano żadnych elementów pracy",
       "add_selected": "Dodaj wybrane elementy pracy",
       "select_all": "Zaznacz wszystko",
@@ -236,7 +271,11 @@
         "error": {
           "message": "Nie udało się zduplikować elementu pracy"
         }
-      }
+      },
+      "due_date_before_start_date": "Termin nie może być wcześniejszy niż data rozpoczęcia elementu pracy.",
+      "dates_update_failed": "Nie udało się zaktualizować dat elementu pracy. Spróbuj ponownie później.",
+      "update_failed": "Nie udało się zaktualizować elementu pracy. Spróbuj ponownie.",
+      "update_error": "Nie udało się zaktualizować elementu pracy"
     },
     "pages": {
       "link_pages": "Połącz strony",
@@ -282,7 +321,8 @@
     "archived_group": {
       "label": "Zarchiwizowany",
       "cycle_drop_error": "Ten cykl jest zarchiwizowany. Nie można przenosić do niego elementów pracy.",
-      "module_drop_error": "Ten moduł jest zarchiwizowany. Nie można przenosić do niego elementów pracy."
+      "module_drop_error": "Ten moduł jest zarchiwizowany. Nie można przenosić do niego elementów pracy.",
+      "completed_cycle_drop_error": "Elementu pracy nie można przenieść do ukończonych cykli"
     },
     "assignee_count": "{count, plural, one {# przypisana osoba} few {# przypisane osoby} many {# przypisanych osób} other {# przypisanej osoby}}",
     "description_load_failed": "Nie udało się wczytać opisu.",
@@ -293,6 +333,7 @@
     }
   },
   "sub_work_item": {
+    "count": "{count, plural, one {{count} podelement pracy} few {{count} podelementy pracy} many {{count} podelementów pracy} other {{count} podelementu pracy}}",
     "update": {
       "success": "Zaktualizowano podelement pracy",
       "error": "Nie udało się zaktualizować podelementu pracy"
@@ -613,6 +654,11 @@
     "title": {
       "label": "Tytuł epiku",
       "required": "Tytuł epiku jest wymagany."
+    },
+    "update_failed": "Nie udało się zaktualizować epika. Spróbuj ponownie.",
+    "drop_here_to_move": "Upuść tutaj, aby przenieść epik",
+    "delete": {
+      "confirmation": "Czy na pewno chcesz usunąć epik {value}? Wszystkie dane powiązane z tym epikiem zostaną trwale usunięte. Tej operacji nie można cofnąć."
     }
   },
   "workshop_planner": {

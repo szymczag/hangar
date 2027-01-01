@@ -139,6 +139,24 @@
           "all": "Posielať všetko",
           "individual": "Vybrať jednotlivé udalosti"
         },
+        "events": {
+          "project": {
+            "description": "Vytvorenie, úprava alebo zmazanie projektu"
+          },
+          "cycle": {
+            "description": "Vytvorenie, úprava alebo zmazanie cyklu"
+          },
+          "work_item": {
+            "description": "Vytvorenie, úprava alebo zmazanie pracovnej položky, pridanie do cyklu alebo modulu"
+          },
+          "module": {
+            "description": "Vytvorenie, úprava alebo zmazanie modulu"
+          },
+          "work_item_comment": {
+            "label": "Komentáre k pracovným položkám",
+            "description": "Pridanie, úprava alebo zmazanie komentára"
+          }
+        },
         "toasts": {
           "created": {
             "title": "Webhook vytvorený",

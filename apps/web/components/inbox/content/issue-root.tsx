@@ -10,6 +10,7 @@ import { observer } from "mobx-react";
 // plane imports
 import type { EditorRefApi } from "@plane/editor";
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import type { TIssue, TNameDescriptionLoader } from "@plane/types";
 import { EFileAssetType, EInboxIssueSource, EInboxIssueStatus } from "@plane/types";
 // components
@@ -49,6 +50,7 @@ export const InboxIssueMainContent = observer(function InboxIssueMainContent(pro
   const { workspaceSlug, projectId, inboxIssue, isEditable, isSubmitting, setIsSubmitting } = props;
   // refs
   const editorRef = useRef<EditorRefApi>(null);
+  const { t } = useTranslation();
   // store hooks
   const { data: currentUser } = useUser();
   const { getUserDetails } = useMember();
@@ -82,16 +84,16 @@ export const InboxIssueMainContent = observer(function InboxIssueMainContent(pro
         try {
           await removeIssue(workspaceSlug, projectId, _issueId);
           setToast({
-            title: "Success!",
+            title: t("common.success"),
             type: "success",
-            message: "Work item deleted successfully",
+            message: t("inbox_issue.modals.delete.success"),
           });
         } catch (error) {
           console.log("Error in deleting work item:", error);
           setToast({
-            title: "Error!",
+            title: t("common.error.label"),
             type: "error",
-            message: "Work item delete failed",
+            message: t("entity.delete.failed", { entity: t("common.work_item") }),
           });
         }
       },
@@ -100,9 +102,9 @@ export const InboxIssueMainContent = observer(function InboxIssueMainContent(pro
           await inboxIssue.updateIssue(data);
         } catch (_error) {
           setToast({
-            title: "Work item update failed",
+            title: t("entity.update.failed", { entity: t("common.work_item") }),
             type: "error",
-            message: "Work item update failed",
+            message: t("entity.update.failed", { entity: t("common.work_item") }),
           });
         }
       },
@@ -116,7 +118,7 @@ export const InboxIssueMainContent = observer(function InboxIssueMainContent(pro
       },
     }),
     // oxlint-disable-next-line eslint-plugin-react-hooks/exhaustive-deps
-    [inboxIssue]
+    [inboxIssue, t]
   );
 
   if (!issue) return <></>;

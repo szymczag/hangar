@@ -10,6 +10,8 @@ import { useTranslation } from "@plane/i18n";
 import type { TIssue } from "@plane/types";
 // ui
 import { ConfirmDialog } from "@plane/blocks/dialog";
+// components
+import { TextWithValue } from "@/components/common/text-with-value";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 
@@ -53,15 +55,12 @@ export function DeclineIssueModal(props: Props) {
       isSubmitting={isDeclining}
       isOpen={isOpen}
       title={t("inbox_issue.modals.decline.title")}
-      // TODO: Need to translate the confirmation message
       content={
-        <>
-          Are you sure you want to decline work item{" "}
+        <TextWithValue text={(value) => t("inbox_issue.modals.decline.content", { value })}>
           <span className="font-medium break-words text-primary">
             {projectDetails?.identifier}-{data?.sequence_id}
           </span>
-          {""}? This action cannot be undone.
-        </>
+        </TextWithValue>
       }
       primaryButtonText={{
         loading: t("declining"),

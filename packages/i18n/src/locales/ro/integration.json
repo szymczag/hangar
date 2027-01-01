@@ -9,6 +9,21 @@
     "disconnect_personal_account": "Deconectează contul personal {providerName}",
     "not_configured_message_admin": "Integrarea {name} nu este configurată. Te rugăm să contactezi administratorul instanței pentru a o configura.",
     "not_configured_message_support": "Integrarea {name} nu este configurată. Te rugăm să contactezi suportul pentru a o configura.",
+    "card": {
+      "github": {
+        "installed": "Activați GitHub în proiecte individuale pentru a le sincroniza cu anumite depozite.",
+        "not_installed": "Conectați GitHub la spațiul dvs. de lucru Hangar pentru a sincroniza activitățile proiectelor."
+      },
+      "slack": {
+        "installed": "Activați Slack în proiecte individuale pentru a le sincroniza cu anumite canale.",
+        "not_installed": "Conectați Slack la spațiul dvs. de lucru Hangar pentru a sincroniza activitățile proiectelor."
+      },
+      "no_permission": "Nu aveți permisiunea de a efectua această acțiune",
+      "install": "Instalează",
+      "installing": "Se instalează...",
+      "uninstall": "Dezinstalează",
+      "uninstalling": "Se dezinstalează..."
+    },
     "external_api_unreachable": "Nu se poate accesa API-ul extern. Te rugăm să încerci din nou mai târziu.",
     "error_fetching_supported_integrations": "Nu se pot prelua integrările suportate. Te rugăm să încerci din nou mai târziu.",
     "back_to_integrations": "Înapoi la integrări",

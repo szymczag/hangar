@@ -21,7 +21,13 @@
     "in_your_timezone": "在您的時區",
     "transfer_work_items": "轉移 {count} 工作事項",
     "transfer": {
-      "no_cycles_available": "沒有其他可用的週期來轉移工作項目。"
+      "no_cycles_available": "沒有其他可用的週期來轉移工作項目。",
+      "label": "轉移工作事項",
+      "search_placeholder": "搜尋週期...",
+      "no_current_cycle": "您沒有目前的週期。請建立一個週期以轉移工作事項。",
+      "success": "工作事項已成功轉移",
+      "error": "無法轉移工作事項。請再試一次。",
+      "completed_not_editable": "已完成的週期無法編輯。"
     },
     "date_range": "日期範圍",
     "add_date": "新增日期",
@@ -36,7 +42,17 @@
       "current": "目前",
       "labels": "標籤",
       "trailing": "落後",
-      "leading": "領先"
+      "leading": "領先",
+      "pending_work_items": "待處理工作事項：{count}",
+      "pending_points": "待處理點數：{count}",
+      "closed_work_items": "{count, plural, one {已關閉 {count}/{total} 個工作事項} other {已關閉 {count}/{total} 個工作事項}}",
+      "cancelled_work_items_excluded": "{count, plural, one {{count} 個已取消的工作事項未計入此報告。} other {{count} 個已取消的工作事項未計入此報告。}}"
+    },
+    "progress_chart": {
+      "current_work_items": "目前工作事項",
+      "ideal_work_items": "理想工作事項",
+      "current_points": "目前點數",
+      "ideal_points": "理想點數"
     },
     "upcoming_cycle": {
       "label": "即將到來的週期"

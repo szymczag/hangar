@@ -21,7 +21,13 @@
     "in_your_timezone": "Di zona waktu Anda",
     "transfer_work_items": "Transfer {count} item kerja",
     "transfer": {
-      "no_cycles_available": "Tidak ada siklus lain yang tersedia untuk mentransfer item pekerjaan."
+      "no_cycles_available": "Tidak ada siklus lain yang tersedia untuk mentransfer item pekerjaan.",
+      "label": "Transfer item kerja",
+      "search_placeholder": "Cari siklus...",
+      "no_current_cycle": "Anda tidak memiliki siklus yang sedang berjalan. Silakan buat siklus untuk mentransfer item kerja.",
+      "success": "Item kerja berhasil ditransfer",
+      "error": "Tidak dapat mentransfer item kerja. Silakan coba lagi.",
+      "completed_not_editable": "Siklus yang sudah selesai tidak dapat diedit."
     },
     "date_range": "Rentang tanggal",
     "add_date": "Tambah tanggal",
@@ -36,7 +42,17 @@
       "current": "Sekarang",
       "labels": "Label",
       "trailing": "Tertinggal",
-      "leading": "Memimpin"
+      "leading": "Memimpin",
+      "pending_work_items": "Item kerja tertunda: {count}",
+      "pending_points": "Poin tertunda: {count}",
+      "closed_work_items": "{count, plural, one {{count}/{total} item kerja ditutup} other {{count}/{total} item kerja ditutup}}",
+      "cancelled_work_items_excluded": "{count, plural, one {{count} item kerja yang dibatalkan tidak disertakan dalam laporan ini.} other {{count} item kerja yang dibatalkan tidak disertakan dalam laporan ini.}}"
+    },
+    "progress_chart": {
+      "current_work_items": "Item kerja saat ini",
+      "ideal_work_items": "Item kerja ideal",
+      "current_points": "Poin saat ini",
+      "ideal_points": "Poin ideal"
     },
     "upcoming_cycle": {
       "label": "Siklus mendatang"

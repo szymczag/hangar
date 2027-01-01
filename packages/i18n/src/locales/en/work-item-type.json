@@ -2,6 +2,29 @@
   "work_item_types": {
     "label": "Work item Types",
     "label_lowercase": "work item types",
+    "load_failed": "Failed to load work item types. Please retry before submitting.",
+    "schema_not_ready": {
+      "title": "Unable to validate work item properties",
+      "message": "The work item type schema is not available yet. Retry after it finishes loading."
+    },
+    "project": {
+      "description": "Organize work with Task, Epic, and custom types. Epics are level 1 work items and appear in Work Items.",
+      "new_name": "New work item type name",
+      "new_placeholder": "e.g. Bug",
+      "add": "Add type",
+      "icon_update_error": "Failed to update the work item type icon.",
+      "create_error": "Failed to create the work item type.",
+      "enable": {
+        "button": "Enable work item types",
+        "success_title": "Work item types enabled",
+        "success_message": "Task and Epic are now available in this project.",
+        "error": "Failed to enable work item types."
+      },
+      "not_enabled": {
+        "title": "Work item types are not enabled",
+        "description": "Enable them to create Tasks and Epics from the shared Work Items views."
+      }
+    },
     "settings": {
       "description": "Customize and add your own properties to tailor it to your team's needs.",
       "cant_delete_default_message": "This work item type cannot be deleted because it's set as the default for this project",

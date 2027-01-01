@@ -139,6 +139,24 @@
           "all": "Kirim saya semuanya",
           "individual": "Pilih peristiwa individu"
         },
+        "events": {
+          "project": {
+            "description": "Proyek dibuat, diperbarui, atau dihapus"
+          },
+          "cycle": {
+            "description": "Siklus dibuat, diperbarui, atau dihapus"
+          },
+          "work_item": {
+            "description": "Item kerja dibuat, diperbarui, dihapus, ditambahkan ke siklus atau modul"
+          },
+          "module": {
+            "description": "Modul dibuat, diperbarui, atau dihapus"
+          },
+          "work_item_comment": {
+            "label": "Komentar item kerja",
+            "description": "Komentar diposting, diperbarui, atau dihapus"
+          }
+        },
         "toasts": {
           "created": {
             "title": "Webhook dibuat",

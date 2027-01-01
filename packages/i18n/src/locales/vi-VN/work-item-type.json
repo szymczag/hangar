@@ -2,6 +2,29 @@
   "work_item_types": {
     "label": "Loại mục công việc",
     "label_lowercase": "loại mục công việc",
+    "load_failed": "Không thể tải loại mục công việc. Vui lòng thử lại trước khi gửi.",
+    "schema_not_ready": {
+      "title": "Không thể xác thực thuộc tính của mục công việc",
+      "message": "Lược đồ loại mục công việc chưa sẵn sàng. Hãy thử lại sau khi tải xong."
+    },
+    "project": {
+      "description": "Tổ chức công việc bằng Nhiệm vụ, Sử thi và các loại tùy chỉnh. Sử thi là mục công việc cấp 1 và xuất hiện trong Mục công việc.",
+      "new_name": "Tên loại mục công việc mới",
+      "new_placeholder": "ví dụ: Lỗi",
+      "add": "Thêm loại",
+      "icon_update_error": "Không thể cập nhật biểu tượng của loại mục công việc.",
+      "create_error": "Không thể tạo loại mục công việc.",
+      "enable": {
+        "button": "Bật loại mục công việc",
+        "success_title": "Đã bật loại mục công việc",
+        "success_message": "Nhiệm vụ và Sử thi hiện đã có trong dự án này.",
+        "error": "Không thể bật loại mục công việc."
+      },
+      "not_enabled": {
+        "title": "Loại mục công việc chưa được bật",
+        "description": "Hãy bật để tạo nhiệm vụ và sử thi từ các chế độ xem mục công việc dùng chung."
+      }
+    },
     "settings": {
       "description": "Tùy chỉnh và thêm thuộc tính riêng của bạn để điều chỉnh theo nhu cầu của nhóm.",
       "cant_delete_default_message": "Không thể xóa loại hạng mục công việc này vì nó đang được liên kết với các hạng mục công việc hiện có.",

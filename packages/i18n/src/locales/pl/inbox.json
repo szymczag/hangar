@@ -1,6 +1,7 @@
 {
   "inbox_issue": {
     "status": {
+      "label": "Status elementu pracy",
       "pending": {
         "title": "Oczekujące",
         "description": "Oczekujące"
@@ -25,18 +26,20 @@
     "modals": {
       "decline": {
         "title": "Odrzuć element pracy",
-        "content": "Czy na pewno chcesz odrzucić element pracy {value}?"
+        "content": "Czy na pewno chcesz odrzucić element pracy {value}? Tej operacji nie można cofnąć."
       },
       "delete": {
         "title": "Usuń element pracy",
-        "content": "Czy na pewno chcesz usunąć element pracy {value}?",
+        "content": "Czy na pewno chcesz usunąć element pracy {value}? Element pracy zostanie usunięty tylko ze Zgłoszeń, a tej operacji nie można cofnąć.",
         "success": "Usunięto element pracy"
       }
     },
     "errors": {
       "snooze_permission": "Tylko administratorzy projektu mogą odkładać elementy pracy i anulować ich odłożenie",
       "accept_permission": "Tylko administratorzy projektu mogą akceptować elementy pracy",
-      "decline_permission": "Tylko administratorzy projektu mogą odrzucać elementy pracy"
+      "decline_permission": "Tylko administratorzy projektu mogą odrzucać elementy pracy",
+      "duplicate_permission": "Tylko administratorzy projektu mogą oznaczać elementy pracy jako duplikaty",
+      "fetch_failed": "Nie udało się pobrać zgłoszonych elementów pracy. Spróbuj ponownie później."
     },
     "actions": {
       "accept": "Zaakceptuj",
@@ -46,6 +49,8 @@
       "copy": "Kopiuj link do elementu pracy",
       "delete": "Usuń",
       "open": "Otwórz element pracy",
+      "previous": "Poprzedni element pracy",
+      "next": "Następny element pracy",
       "mark_as_duplicate": "Oznacz jako duplikat",
       "move": "Przenieś {value} do elementów pracy projektu"
     },
@@ -73,6 +78,7 @@
       },
       "sidebar_closed_tab": {
         "title": "Brak zamkniętych elementów pracy",
+        "no_requests": "Nie ma jeszcze zamkniętych zgłoszeń",
         "description": "Wszystkie zaakceptowane lub odrzucone elementy pracy pojawią się tutaj."
       },
       "sidebar_filter": {

@@ -50,6 +50,14 @@
       }
     }
   },
+  "workspace_invitation": {
+    "title": "Tiene una invitación a {workspace}",
+    "already_member_title": "Ya es miembro de {workspace}",
+    "inactive_title": "Este enlace de invitación ya no está activo.",
+    "description": "En su espacio de trabajo creará proyectos, colaborará en los elementos de trabajo y organizará distintas líneas de trabajo en su cuenta de Hangar.",
+    "open_github_issue": "Abrir una incidencia en GitHub",
+    "start_from_empty_project": "O empezar con un proyecto vacío"
+  },
   "workspace_dashboard": {
     "empty_state": {
       "general": {
@@ -263,6 +271,11 @@
         "description": "Elementos de trabajo que aplican a los filtros, rastréalos todos aquí."
       }
     },
+    "not_found": {
+      "title": "La vista no existe",
+      "description": "La vista que busca no existe o no tiene permiso para verla.",
+      "go_to_all_work_items": "Ir a todos los elementos de trabajo"
+    },
     "delete_view": {
       "title": "¿Estás seguro de que quieres eliminar esta vista?",
       "content": "Si confirmas, todas las opciones de ordenación, filtro y visualización + el diseño que has elegido para esta vista se eliminarán permanentemente sin posibilidad de restaurarlas."
@@ -281,6 +294,10 @@
       "title": "Eliminar borrador",
       "description": "¿Estás seguro de que quieres eliminar este borrador? Esto no se puede deshacer."
     },
+    "save_modal": {
+      "title": "¿Guardar este borrador?",
+      "description": "Puede guardar este elemento de trabajo en Borradores para retomarlo más tarde."
+    },
     "toasts": {
       "created": {
         "success": "Borrador creado",
@@ -290,7 +307,8 @@
         "success": "Borrador eliminado"
       },
       "moved": {
-        "changed": "El borrador ha cambiado. Vuelva a cargarlo e inténtelo de nuevo."
+        "changed": "El borrador ha cambiado. Vuelva a cargarlo e inténtelo de nuevo.",
+        "error": "No se pudo mover el elemento de trabajo al proyecto. Inténtelo de nuevo."
       }
     },
     "properties_not_kept": "Los borradores no conservan las propiedades del elemento de trabajo. Establézcalas al mover el borrador a un proyecto."

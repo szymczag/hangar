@@ -2,6 +2,29 @@
   "work_item_types": {
     "label": "Tipe Item Kerja",
     "label_lowercase": "tipe item kerja",
+    "load_failed": "Gagal memuat tipe item kerja. Silakan coba lagi sebelum mengirim.",
+    "schema_not_ready": {
+      "title": "Tidak dapat memvalidasi properti item kerja",
+      "message": "Skema tipe item kerja belum tersedia. Coba lagi setelah selesai dimuat."
+    },
+    "project": {
+      "description": "Atur pekerjaan dengan Tugas, Epik, dan tipe khusus. Epik adalah item kerja tingkat 1 dan muncul di Item kerja.",
+      "new_name": "Nama tipe item kerja baru",
+      "new_placeholder": "mis. Bug",
+      "add": "Tambah tipe",
+      "icon_update_error": "Gagal memperbarui ikon tipe item kerja.",
+      "create_error": "Gagal membuat tipe item kerja.",
+      "enable": {
+        "button": "Aktifkan tipe item kerja",
+        "success_title": "Tipe item kerja diaktifkan",
+        "success_message": "Tugas dan Epik kini tersedia di proyek ini.",
+        "error": "Gagal mengaktifkan tipe item kerja."
+      },
+      "not_enabled": {
+        "title": "Tipe item kerja belum diaktifkan",
+        "description": "Aktifkan untuk membuat tugas dan epik dari tampilan bersama item kerja."
+      }
+    },
     "settings": {
       "description": "Sesuaikan dan tambahkan properti Anda sendiri untuk menyesuaikannya dengan kebutuhan tim Anda.",
       "cant_delete_default_message": "Jenis item kerja ini tidak dapat dihapus karena diatur sebagai default untuk proyek ini.",

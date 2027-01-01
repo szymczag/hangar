@@ -13,6 +13,8 @@ import { setToast } from "@plane/blocks/toast";
 import type { TIssue } from "@plane/types";
 // ui
 import { ConfirmDialog } from "@plane/blocks/dialog";
+// components
+import { TextWithValue } from "@/components/common/text-with-value";
 // constants
 // hooks
 import { useProject } from "@/hooks/store/use-project";
@@ -75,15 +77,12 @@ export const DeleteInboxIssueModal = observer(function DeleteInboxIssueModal({
       isSubmitting={isDeleting}
       isOpen={isOpen}
       title={t("inbox_issue.modals.delete.title")}
-      // TODO: Need to translate the confirmation message
       content={
-        <>
-          Are you sure you want to delete work item{" "}
+        <TextWithValue text={(value) => t("inbox_issue.modals.delete.content", { value })}>
           <span className="font-medium break-words text-primary">
             {projectDetails?.identifier}-{data?.sequence_id}
           </span>
-          {""}? The work item will only be deleted from the intake and this action cannot be undone.
-        </>
+        </TextWithValue>
       }
     />
   );

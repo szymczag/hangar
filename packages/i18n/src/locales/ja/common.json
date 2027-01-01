@@ -76,6 +76,11 @@
     "title": "現在、リクエストが多すぎます",
     "description": "お使いのネットワークから短時間に多数のリクエストが Hangar に送信されました。このページは自動的に再試行するため、再読み込みする必要はありません。"
   },
+  "instance_unreachable": {
+    "title": "インスタンスの詳細を取得できません。",
+    "description": "インスタンスの詳細を取得できませんでした。",
+    "hint": "ご安心ください。接続の問題にすぎない可能性があります。"
+  },
   "load_more": "もっと読み込む",
   "select_or_customize_your_interface_color_scheme": "インターフェースのカラースキームを選択またはカスタマイズします。",
   "timezone_setting": "現在のタイムゾーン設定。",

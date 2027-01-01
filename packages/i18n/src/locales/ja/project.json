@@ -21,7 +21,13 @@
     "in_your_timezone": "あなたのタイムゾーン",
     "transfer_work_items": "作業項目を転送 {count}",
     "transfer": {
-      "no_cycles_available": "作業アイテムを転送できる他のサイクルがありません。"
+      "no_cycles_available": "作業アイテムを転送できる他のサイクルがありません。",
+      "label": "作業項目を転送",
+      "search_placeholder": "サイクルを検索...",
+      "no_current_cycle": "現在のサイクルがありません。作業項目を転送するにはサイクルを作成してください。",
+      "success": "作業項目を転送しました",
+      "error": "作業項目を転送できませんでした。もう一度お試しください。",
+      "completed_not_editable": "完了したサイクルは編集できません。"
     },
     "date_range": "日付範囲",
     "add_date": "日付を追加",
@@ -36,7 +42,17 @@
       "current": "現在",
       "labels": "ラベル",
       "trailing": "遅れ",
-      "leading": "リード"
+      "leading": "リード",
+      "pending_work_items": "保留中の作業項目：{count}",
+      "pending_points": "保留中のポイント：{count}",
+      "closed_work_items": "{count, plural, one {{count}/{total} 件の作業項目がクローズ済み} other {{count}/{total} 件の作業項目がクローズ済み}}",
+      "cancelled_work_items_excluded": "{count, plural, one {キャンセルされた作業項目 {count} 件はこのレポートに含まれていません。} other {キャンセルされた作業項目 {count} 件はこのレポートに含まれていません。}}"
+    },
+    "progress_chart": {
+      "current_work_items": "現在の作業項目",
+      "ideal_work_items": "理想の作業項目",
+      "current_points": "現在のポイント",
+      "ideal_points": "理想のポイント"
     },
     "upcoming_cycle": {
       "label": "今後のサイクル"

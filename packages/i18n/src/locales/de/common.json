@@ -76,6 +76,11 @@
     "title": "Gerade zu viele Anfragen",
     "description": "Hangar hat in kurzer Zeit zu viele Anfragen aus Ihrem Netzwerk erhalten. Diese Seite versucht es von selbst erneut, ein Neuladen ist nicht nötig."
   },
+  "instance_unreachable": {
+    "title": "Instanzdetails konnten nicht abgerufen werden.",
+    "description": "Die Details der Instanz konnten nicht abgerufen werden.",
+    "hint": "Keine Sorge, vielleicht ist es nur ein Verbindungsproblem."
+  },
   "load_more": "Mehr laden",
   "select_or_customize_your_interface_color_scheme": "Wählen Sie Ihr Interface-Farbschema aus oder passen Sie es an.",
   "timezone_setting": "Aktuelle Zeitzoneneinstellung.",

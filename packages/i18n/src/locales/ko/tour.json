@@ -1,5 +1,38 @@
 {
   "product_tour": {
+    "onboarding": {
+      "welcome": {
+        "title": "{name}님, Hangar에 오신 것을 환영합니다",
+        "description": "Hangar를 사용해 보기로 하셔서 기쁩니다. 이제 프로젝트를 쉽게 관리할 수 있습니다. 프로젝트를 만들어 시작하세요.",
+        "take_tour": "제품 둘러보기",
+        "skip": "아니요, 직접 살펴보겠습니다"
+      },
+      "sidebar": {
+        "title": "시작해 봅시다!",
+        "subtitle": "Hangar를 더 잘 활용하세요."
+      },
+      "work_items": {
+        "title": "작업 항목으로 계획하기",
+        "description": "작업 항목은 Hangar의 기본 구성 요소입니다. Hangar의 개념 대부분은 작업 항목과 그 속성에 연결되어 있습니다."
+      },
+      "cycles": {
+        "title": "주기로 나아가기",
+        "description": "주기는 애자일 개발에서 흔히 쓰는 스프린트처럼 팀이 더 빠르게 나아가도록 도와줍니다."
+      },
+      "modules": {
+        "title": "모듈로 나누기",
+        "description": "모듈은 큰 일을 프로젝트나 기능으로 나누어 더 잘 정리할 수 있게 해 줍니다."
+      },
+      "views": {
+        "title": "보기",
+        "description": "사용자 지정 필터를 만들어 중요한 작업 항목만 표시하세요. 몇 번의 클릭으로 필터를 저장하고 공유할 수 있습니다."
+      },
+      "pages": {
+        "title": "페이지로 문서화하기",
+        "description": "회의 중이거나 하루를 시작할 때 페이지에 작업 항목을 빠르게 적어 두세요."
+      },
+      "create_first_project": "첫 프로젝트 만들기"
+    },
     "workitems": {
       "step_zero": {
         "title": "워크스페이스에 오신 것을 환영합니다",

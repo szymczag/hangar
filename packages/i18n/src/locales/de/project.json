@@ -21,7 +21,13 @@
     "in_your_timezone": "In Ihrer Zeitzone",
     "transfer_work_items": "Übertragen von {count} Arbeitselementen",
     "transfer": {
-      "no_cycles_available": "Keine anderen Zyklen verfügbar, um Arbeitselemente zu übertragen."
+      "no_cycles_available": "Keine anderen Zyklen verfügbar, um Arbeitselemente zu übertragen.",
+      "label": "Arbeitselemente übertragen",
+      "search_placeholder": "Zyklus suchen...",
+      "no_current_cycle": "Sie haben keinen aktuellen Zyklus. Bitte erstellen Sie einen, um die Arbeitselemente zu übertragen.",
+      "success": "Die Arbeitselemente wurden übertragen",
+      "error": "Arbeitselemente konnten nicht übertragen werden. Bitte versuchen Sie es erneut.",
+      "completed_not_editable": "Abgeschlossene Zyklen können nicht bearbeitet werden."
     },
     "date_range": "Datumsbereich",
     "add_date": "Datum hinzufügen",
@@ -36,7 +42,17 @@
       "current": "Aktuell",
       "labels": "Labels",
       "trailing": "Rückstand",
-      "leading": "Vorsprung"
+      "leading": "Vorsprung",
+      "pending_work_items": "Ausstehende Arbeitselemente: {count}",
+      "pending_points": "Ausstehende Punkte: {count}",
+      "closed_work_items": "{count, plural, one {{count}/{total} Arbeitselement geschlossen} other {{count}/{total} Arbeitselemente geschlossen}}",
+      "cancelled_work_items_excluded": "{count, plural, one {{count} abgebrochenes Arbeitselement ist in diesem Bericht nicht enthalten.} other {{count} abgebrochene Arbeitselemente sind in diesem Bericht nicht enthalten.}}"
+    },
+    "progress_chart": {
+      "current_work_items": "Aktuelle Arbeitselemente",
+      "ideal_work_items": "Ideale Arbeitselemente",
+      "current_points": "Aktuelle Punkte",
+      "ideal_points": "Ideale Punkte"
     },
     "upcoming_cycle": {
       "label": "Bevorstehender Zyklus"

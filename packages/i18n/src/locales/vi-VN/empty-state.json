@@ -67,6 +67,10 @@
       "description": "Chế độ xem là các bộ lọc đã lưu giúp bạn truy cập nhanh chóng thông tin bạn sử dụng nhiều nhất. Cộng tác dễ dàng khi các đồng đội chia sẻ và điều chỉnh chế độ xem theo nhu cầu cụ thể của họ.",
       "cta_primary": "Tạo chế độ xem"
     },
+    "view_work_items": {
+      "title": "Mục công việc của chế độ xem sẽ xuất hiện ở đây",
+      "description": "Mục công việc giúp bạn theo dõi từng phần việc. Nhờ đó, bạn biết điều gì đang diễn ra, ai đang làm và việc gì đã xong."
+    },
     "no_work_items_in_project": {
       "title": "Chưa có mục công việc trong dự án",
       "description": "Thêm các mục công việc vào dự án của bạn và chia nhỏ công việc thành các phần có thể theo dõi với chế độ xem.",

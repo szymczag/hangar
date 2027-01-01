@@ -119,6 +119,7 @@ export interface MenuItemFactoryProps {
 // Common action handlers hook
 export const useIssueActionHandlers = (props: MenuItemFactoryProps) => {
   const { issue, workspaceSlug, projectIdentifier, handleRestore } = props;
+  const { t } = useTranslation();
   const copyWithToast = useCopyWithToast();
 
   const workItemLink = useMemo(
@@ -135,8 +136,8 @@ export const useIssueActionHandlers = (props: MenuItemFactoryProps) => {
 
   const handleCopyIssueLink = () =>
     copyWithToast(() => copyUrlToClipboard(workItemLink), {
-      title: "Link copied",
-      message: "Work item link copied to clipboard",
+      title: t("link_copied"),
+      message: t("common.copied_to_clipboard"),
     });
 
   const handleOpenInNewTab = () => window.open(workItemLink, "_blank");
@@ -151,15 +152,15 @@ export const useIssueActionHandlers = (props: MenuItemFactoryProps) => {
       .then(() => {
         setToast({
           type: "success",
-          title: "Restore success",
-          message: "Your work item can be found in project work items.",
+          title: t("issue.restore.success.title"),
+          message: t("issue.restore.success.message"),
         });
       })
       .catch(() => {
         setToast({
           type: "error",
-          title: "Error!",
-          message: "Work item could not be restored. Please try again.",
+          title: t("common.error.label"),
+          message: t("issue.restore.failed.message"),
         });
       });
   };

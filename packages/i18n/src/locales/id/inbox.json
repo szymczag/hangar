@@ -1,6 +1,7 @@
 {
   "inbox_issue": {
     "status": {
+      "label": "Status item kerja",
       "pending": {
         "title": "Menunggu",
         "description": "Menunggu"
@@ -25,18 +26,20 @@
     "modals": {
       "decline": {
         "title": "Tolak item kerja",
-        "content": "Apakah Anda yakin ingin menolak item kerja {value}?"
+        "content": "Apakah Anda yakin ingin menolak item kerja {value}? Tindakan ini tidak dapat dibatalkan."
       },
       "delete": {
         "title": "Hapus item kerja",
-        "content": "Apakah Anda yakin ingin menghapus item kerja {value}?",
+        "content": "Apakah Anda yakin ingin menghapus item kerja {value}? Item kerja hanya akan dihapus dari Pendapat dan tindakan ini tidak dapat dibatalkan.",
         "success": "Item kerja berhasil dihapus"
       }
     },
     "errors": {
       "snooze_permission": "Hanya admin proyek yang bisa menunda/menghapus penundaan item kerja",
       "accept_permission": "Hanya admin proyek yang bisa menerima item kerja",
-      "decline_permission": "Hanya admin proyek yang bisa menolak item kerja"
+      "decline_permission": "Hanya admin proyek yang bisa menolak item kerja",
+      "duplicate_permission": "Hanya admin proyek yang bisa menandai item kerja sebagai duplikat",
+      "fetch_failed": "Gagal mengambil item kerja Pendapat. Silakan coba lagi nanti."
     },
     "actions": {
       "accept": "Terima",
@@ -46,6 +49,8 @@
       "copy": "Salin tautan item kerja",
       "delete": "Hapus",
       "open": "Buka item kerja",
+      "previous": "Item kerja sebelumnya",
+      "next": "Item kerja berikutnya",
       "mark_as_duplicate": "Tandai sebagai duplikat",
       "move": "Pindahkan {value} ke item kerja proyek"
     },
@@ -73,6 +78,7 @@
       },
       "sidebar_closed_tab": {
         "title": "Tidak ada item kerja tertutup",
+        "no_requests": "Belum ada permintaan yang ditutup",
         "description": "Semua item kerja yang diterima atau ditolak dapat ditemukan di sini."
       },
       "sidebar_filter": {

@@ -6,7 +6,22 @@
       "archive_project": {
         "title": "归档项目",
         "description": "归档项目将从您的侧边导航中取消列出您的项目，但您仍然可以从项目页面访问它。您可以随时恢复或删除项目。",
-        "button": "归档项目"
+        "button": "归档项目",
+        "modal": {
+          "archive": {
+            "title": "归档 {name}",
+            "description": "此项目及其工作项、周期、模块和页面都将被归档。其工作项不会出现在搜索中。只有项目管理员可以恢复该项目。",
+            "success": "{name} 已成功归档",
+            "error": "无法归档项目。请重试。"
+          },
+          "restore": {
+            "title": "恢复 {name}",
+            "description": "恢复项目会将其激活，并对所有项目成员可见。您确定要继续吗？",
+            "loading": "正在恢复",
+            "success": "您可以在项目列表中找到 {name}。",
+            "error": "无法恢复项目。请重试。"
+          }
+        }
       },
       "delete_project": {
         "title": "删除项目",
@@ -32,6 +47,7 @@
       "default_assignee_description": "请选择该项目的默认指派人。",
       "project_subscribers": "项目订阅者",
       "project_subscribers_description": "请选择将接收该项目通知的成员。",
+      "guest_access": "访客访问",
       "guest_super_permissions": {
         "title": "为访客用户授予查看所有工作项的权限：",
         "sub_heading": "这将允许访客查看所有项目工作项。"
@@ -49,6 +65,10 @@
       "empty_state": {
         "title": "{groupKey} 组中没有状态",
         "description": "请创建一个新状态"
+      },
+      "delete": {
+        "has_work_items": "此状态中包含工作项，请先将它们移动到其他状态，再删除此状态。",
+        "error": "无法删除状态。请重试。"
       }
     },
     "labels": {
@@ -59,6 +79,11 @@
       "label_max_char": "标签名称不应超过255个字符",
       "toast": {
         "error": "更新标签时出错"
+      },
+      "delete_modal": {
+        "title": "删除标签",
+        "description": "您确定要删除 {value} 吗？该标签将从所有工作项以及按此标签筛选的所有视图中移除。",
+        "error": "无法删除标签。请重试。"
       }
     },
     "estimates": {
@@ -77,6 +102,11 @@
         "enter_estimate_point": "输入估算点数",
         "step": "步骤 {step} 共 {total}",
         "label": "创建估算"
+      },
+      "delete": {
+        "title": "删除估算系统",
+        "description": "删除估算系统 {value} 会将其从所有工作项中永久移除。此操作无法撤销。如果您再次添加估算，则需要更新所有工作项。",
+        "button": "删除估算系统"
       },
       "toasts": {
         "created": {
