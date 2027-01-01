@@ -96,7 +96,7 @@ const HomeDefaultsSettingsPage = observer(function HomeDefaultsSettingsPage() {
       const result = await service.updateHomeDefaults(slug, rows, applyToEveryone);
       setToast({
         type: "success",
-        title: t("common.save"),
+        title: t("common.success"),
         message: applyToEveryone
           ? `Applied to ${result.members_updated ?? 0} people.`
           : "New members will start with this layout.",
@@ -290,7 +290,7 @@ const HomeDefaultsSettingsPage = observer(function HomeDefaultsSettingsPage() {
             variant="primary"
             size="lg"
             stretch="auto"
-            label={saving ? t("common.saving") : t("common.save")}
+            label={saving ? t("common.saving") : t("save")}
             loading={saving}
             onClick={() => void save()}
           />
