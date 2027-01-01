@@ -1,25 +1,25 @@
 {
   "stickies": {
-    "title": "Twoje notatki",
+    "title": "Twoje karteczki",
     "placeholder": "kliknij, aby zacząć pisać",
-    "all": "Wszystkie notatki",
+    "all": "Wszystkie karteczki",
     "no-data": "Zapisuj pomysły i myśli. Dodaj pierwszą notatkę.",
-    "add": "Dodaj notatkę",
+    "add": "Dodaj karteczkę",
     "search_placeholder": "Szukaj według nazwy",
-    "delete": "Usuń notatkę",
-    "delete_confirmation": "Czy na pewno chcesz usunąć tę notatkę?",
+    "delete": "Usuń karteczkę",
+    "delete_confirmation": "Czy na pewno chcesz usunąć tę karteczkę?",
     "empty_state": {
-      "simple": "Zapisuj pomysły i myśli. Dodaj pierwszą notatkę.",
+      "simple": "Zapisuj pomysły i myśli. Dodaj pierwszą karteczkę.",
       "general": {
-        "title": "Notatki to szybkie zapiski.",
-        "description": "Zapisuj pomysły i uzyskuj do nich dostęp z dowolnego miejsca.",
+        "title": "Karteczki to szybkie notatki i zadania zapisywane na bieżąco.",
+        "description": "Zapisuj myśli i pomysły na karteczkach. Masz do nich dostęp zawsze i wszędzie.",
         "primary_button": {
-          "text": "Dodaj notatkę"
+          "text": "Dodaj karteczkę"
         }
       },
       "search": {
-        "title": "Nie znaleziono żadnych notatek.",
-        "description": "Spróbuj innego wyrażenia lub utwórz nową notatkę.",
+        "title": "Żadna z twoich karteczek nie pasuje do wyszukiwania.",
+        "description": "Spróbuj innego wyrażenia lub daj nam znać,\njeśli wyszukiwanie na pewno jest poprawne. ",
         "primary_button": {
           "text": "Dodaj notatkę"
         }
@@ -27,32 +27,32 @@
     },
     "toasts": {
       "errors": {
-        "wrong_name": "Nazwa notatki może mieć maks. 100 znaków.",
-        "already_exists": "Notatka bez opisu już istnieje"
+        "wrong_name": "Nazwa karteczki nie może być dłuższa niż 100 znaków.",
+        "already_exists": "Istnieje już karteczka bez opisu"
       },
       "created": {
-        "title": "Notatkę utworzono",
-        "message": "Notatkę utworzono pomyślnie"
+        "title": "Utworzono karteczkę",
+        "message": "Karteczka została utworzona"
       },
       "not_created": {
-        "title": "Nie udało się utworzyć",
-        "message": "Nie można utworzyć notatki"
+        "title": "Nie utworzono karteczki",
+        "message": "Nie udało się utworzyć karteczki"
       },
       "updated": {
         "title": "Notatkę zaktualizowano",
         "message": "Notatkę zaktualizowano pomyślnie"
       },
       "not_updated": {
-        "title": "Aktualizacja się nie powiodła",
-        "message": "Nie można zaktualizować notatki"
+        "title": "Nie zaktualizowano karteczki",
+        "message": "Nie udało się zaktualizować karteczki"
       },
       "removed": {
-        "title": "Notatkę usunięto",
-        "message": "Notatkę usunięto pomyślnie"
+        "title": "Usunięto karteczkę",
+        "message": "Karteczka została usunięta"
       },
       "not_removed": {
-        "title": "Usunięcie się nie powiodło",
-        "message": "Nie można usunąć notatki"
+        "title": "Nie usunięto karteczki",
+        "message": "Nie udało się usunąć karteczki"
       }
     }
   }

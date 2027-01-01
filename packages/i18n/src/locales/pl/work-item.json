@@ -1,6 +1,6 @@
 {
   "issue": {
-    "label": "{count, plural, one {Element pracy} few {Elementy pracy} other {Elementów pracy}}",
+    "label": "{count, plural, one {Element pracy} few {Elementy pracy} many {Elementów pracy} other {Elementu pracy}}",
     "all": "Wszystkie elementy pracy",
     "edit": "Edytuj element pracy",
     "title": {
@@ -8,18 +8,18 @@
       "required": "Tytuł elementu pracy jest wymagany."
     },
     "add": {
-      "press_enter": "Naciśnij 'Enter', aby dodać kolejny element pracy",
+      "press_enter": "Naciśnij Enter, aby dodać kolejny element pracy",
       "label": "Dodaj element pracy",
       "cycle": {
         "failed": "Nie udało się dodać elementu pracy do cyklu. Spróbuj ponownie.",
         "success": "{count, plural, one {Element pracy} few {Elementy pracy} other {Elementów pracy}} dodano do cyklu.",
         "loading": "Dodawanie {count, plural, one {elementu pracy} few {elementów pracy} other {elementów pracy}} do cyklu"
       },
-      "assignee": "Dodaj przypisanego",
+      "assignee": "Przypisz osoby",
       "start_date": "Dodaj datę rozpoczęcia",
       "due_date": "Dodaj termin",
       "parent": "Dodaj element nadrzędny",
-      "sub_issue": "Dodaj podrzędny element pracy",
+      "sub_issue": "Dodaj podelement pracy",
       "dependency": "Dodaj zależność",
       "relation": "Dodaj relację",
       "link": "Dodaj link",
@@ -44,7 +44,7 @@
     "new": "Nowy element pracy",
     "adding": "Dodawanie elementu pracy",
     "create": {
-      "success": "Element pracy utworzono pomyślnie"
+      "success": "Utworzono element pracy"
     },
     "priority": {
       "urgent": "Pilny",
@@ -57,14 +57,14 @@
         "label": "Wyświetlane właściwości",
         "id": "ID",
         "issue_type": "Typ elementu pracy",
-        "sub_issue_count": "Liczba elementów podrzędnych",
+        "sub_issue_count": "Liczba podelementów pracy",
         "attachment_count": "Liczba załączników",
         "created_on": "Utworzono dnia",
-        "sub_issue": "Element podrzędny",
+        "sub_issue": "Podelement pracy",
         "work_item_count": "Liczba elementów pracy"
       },
       "extra": {
-        "show_sub_issues": "Pokaż elementy podrzędne",
+        "show_sub_issues": "Pokaż podelementy pracy",
         "show_empty_groups": "Pokaż puste grupy"
       }
     },
@@ -94,15 +94,15 @@
         "public": "Przełącz na komentarz publiczny"
       },
       "create": {
-        "success": "Komentarz utworzono pomyślnie",
+        "success": "Dodano komentarz",
         "error": "Nie udało się utworzyć komentarza. Spróbuj później."
       },
       "update": {
-        "success": "Komentarz zaktualizowano pomyślnie",
+        "success": "Zaktualizowano komentarz",
         "error": "Nie udało się zaktualizować komentarza. Spróbuj później."
       },
       "remove": {
-        "success": "Komentarz usunięto pomyślnie",
+        "success": "Usunięto komentarz",
         "error": "Nie udało się usunąć komentarza. Spróbuj później."
       },
       "upload": {
@@ -167,23 +167,23 @@
       "label": "Równorzędne elementy pracy"
     },
     "archive": {
-      "description": "Można archiwizować tylko elementy pracy w stanie ukończonym lub anulowanym",
+      "description": "Archiwizować można tylko ukończone lub anulowane elementy pracy",
       "label": "Archiwizuj element pracy",
       "confirm_message": "Czy na pewno chcesz zarchiwizować ten element pracy? Wszystkie zarchiwizowane elementy można później przywrócić.",
       "success": {
         "label": "Archiwizacja zakończona",
-        "message": "Archiwa znajdziesz w archiwum projektu."
+        "message": "Zarchiwizowane elementy pracy znajdziesz w archiwum projektu."
       },
       "failed": {
         "message": "Nie udało się zarchiwizować elementu pracy. Spróbuj ponownie."
       },
-      "banner_message": "Ten element pracy został zarchiwizowany. Przejdź do sekcji Archiwa, aby go przywrócić.",
-      "go_to_archives": "Przejdź do archiwów"
+      "banner_message": "Ten element pracy został zarchiwizowany. Przejdź do sekcji Archiwum, aby go przywrócić.",
+      "go_to_archives": "Przejdź do archiwum"
     },
     "restore": {
       "success": {
-        "title": "Przywrócenie zakończone",
-        "message": "Twój element pracy można znaleźć w elementach pracy projektu."
+        "title": "Przywrócono element pracy",
+        "message": "Znajdziesz go wśród elementów pracy projektu."
       },
       "failed": {
         "message": "Nie udało się przywrócić elementu pracy. Spróbuj ponownie."
@@ -191,7 +191,7 @@
     },
     "relation": {
       "relates_to": "Powiązany z",
-      "duplicate": "Duplikat",
+      "duplicate": "Jest duplikatem",
       "blocked_by": "Zablokowany przez",
       "blocking": "Blokuje",
       "start_before": "Zaczyna przed",
@@ -208,7 +208,7 @@
     },
     "subscription": {
       "actions": {
-        "subscribed": "Subskrypcja elementu pracy powiodła się",
+        "subscribed": "Subskrybujesz ten element pracy",
         "unsubscribed": "Anulowano subskrypcję elementu pracy"
       }
     },
@@ -216,7 +216,7 @@
       "error": "Wybierz co najmniej jeden element pracy",
       "empty": "Nie wybrano żadnych elementów pracy",
       "add_selected": "Dodaj wybrane elementy pracy",
-      "select_all": "Wybierz wszystko",
+      "select_all": "Zaznacz wszystko",
       "deselect_all": "Odznacz wszystko"
     },
     "open_in_full_screen": "Otwórz element pracy na pełnym ekranie",
@@ -278,7 +278,7 @@
       "no_upvotes": "Nie ma jeszcze głosów za",
       "no_downvotes": "Nie ma jeszcze głosów przeciw"
     },
-    "archived_banner": "Ten element pracy jest zarchiwizowany. Aby wprowadzić zmiany, należy go przywrócić.",
+    "archived_banner": "Ten element pracy jest zarchiwizowany. Przywróć go, aby wprowadzić zmiany.",
     "archived_group": {
       "label": "Zarchiwizowany",
       "cycle_drop_error": "Ten cykl jest zarchiwizowany. Nie można przenosić do niego elementów pracy.",
@@ -294,8 +294,8 @@
   },
   "sub_work_item": {
     "update": {
-      "success": "Podrzędny element pracy zaktualizowano pomyślnie",
-      "error": "Błąd podczas aktualizacji elementu podrzędnego"
+      "success": "Zaktualizowano podelement pracy",
+      "error": "Nie udało się zaktualizować podelementu pracy"
     },
     "remove": {
       "success": "Podrzędny element pracy usunięto pomyślnie",
@@ -303,8 +303,8 @@
     },
     "empty_state": {
       "sub_list_filters": {
-        "title": "Nie masz elementów podrzędnych, które pasują do filtrów, które zastosowałeś.",
-        "description": "Aby zobaczyć wszystkie elementy podrzędne, wyczyść wszystkie zastosowane filtry.",
+        "title": "Żaden podelement pracy nie pasuje do zastosowanych filtrów.",
+        "description": "Aby zobaczyć wszystkie podelementy pracy, wyczyść filtry.",
         "action": "Wyczyść filtry"
       },
       "list_filters": {
@@ -317,10 +317,10 @@
   "issue_relation": {
     "empty_state": {
       "search": {
-        "title": "Brak pasujących elementów"
+        "title": "Brak pasujących elementów pracy"
       },
       "no_issues": {
-        "title": "Brak elementów"
+        "title": "Brak elementów pracy"
       }
     }
   },
@@ -328,7 +328,7 @@
     "empty_state": {
       "general": {
         "title": "Brak komentarzy",
-        "description": "Komentarze służą do dyskusji i śledzenia elementów."
+        "description": "W komentarzach możesz omawiać elementy pracy i śledzić dalsze ustalenia."
       }
     }
   },
@@ -436,11 +436,11 @@
     "label": "{count, plural, one {Epik} few {Epiki} many {Epików} other {Epika}}",
     "adding": "Dodawanie epiku",
     "create": {
-      "success": "Epik utworzono pomyślnie"
+      "success": "Utworzono epik"
     },
     "add": {
       "label": "Dodaj epik",
-      "press_enter": "Naciśnij 'Enter', aby dodać kolejny epik"
+      "press_enter": "Naciśnij Enter, aby dodać kolejny epik"
     },
     "title": {
       "label": "Tytuł epiku",
@@ -468,24 +468,24 @@
     "hide_tasks": "Ukryj zadania",
     "role": "Rola: {name}",
     "due_today": "termin dzisiaj, ponieważ właściwy dzień już minął",
-    "replaced_by_copy": "Skopiowane podrzędne elementy pracy zastępują listę kontrolną.",
+    "replaced_by_copy": "Skopiowane podelementy pracy zastępują listę kontrolną.",
     "created": "{count, plural, one {Utworzono element pracy z # zadaniem z listy kontrolnej.} few {Utworzono element pracy z # zadaniami z listy kontrolnej.} many {Utworzono element pracy z # zadaniami z listy kontrolnej.} other {Utworzono element pracy z # zadania z listy kontrolnej.}}",
     "added": "{count, plural, one {Dodano # zadanie z listy kontrolnej.} few {Dodano # zadania z listy kontrolnej.} many {Dodano # zadań z listy kontrolnej.} other {Dodano # zadania z listy kontrolnej.}}",
     "skipped": "Tym osobom nie można przypisywać pracy w tym projekcie, dlatego lista kontrolna je pominęła: {names}.",
     "failed": "{count, plural, one {Utworzono warsztat, ale nie udało się dodać jego listy kontrolnej.} few {Utworzono # warsztaty, ale nie udało się dodać ich list kontrolnych.} many {Utworzono # warsztatów, ale nie udało się dodać ich list kontrolnych.} other {Utworzono # warsztatu, ale nie udało się dodać ich list kontrolnych.}}",
-    "gone": "Ta lista kontrolna już nie istnieje. Należy wybrać inną.",
-    "trainer_required": "Warsztat wymaga co najmniej jednego aktywnego trenera. Należy uzupełnić pole trenerów lub „{assignees}” i przypisywać tylko aktywnych trenerów.",
-    "assignee_required": "Warsztat wymaga co najmniej jednego aktywnego trenera. Należy uzupełnić pole „{assignees}” i przypisywać tylko aktywnych trenerów.",
-    "not_loaded": "Listy kontrolne nie zostały wczytane. Bez wyboru zostanie dodana domyślna lista kontrolna, jeśli istnieje."
+    "gone": "Ta lista kontrolna już nie istnieje. Wybierz inną.",
+    "trainer_required": "Warsztat wymaga co najmniej jednego aktywnego trenera. Uzupełnij pole trenerów lub „{assignees}” i przypisz tylko aktywnych trenerów.",
+    "assignee_required": "Warsztat wymaga co najmniej jednego aktywnego trenera. Uzupełnij pole „{assignees}” i przypisz tylko aktywnych trenerów.",
+    "not_loaded": "Nie wczytano list kontrolnych. Jeśli żadnej nie wybierzesz, zostanie dodana domyślna lista kontrolna, o ile istnieje."
   },
   "work_item_copy": {
-    "already_created": "Wcześniejsza próba utworzyła już ten element pracy. Jego lista kontrolna i skopiowane podrzędne elementy pracy pozostają bez zmian.",
+    "already_created": "Ten element pracy powstał już przy wcześniejszej próbie. Jego lista kontrolna i skopiowane podelementy pracy pozostają takie, jakie były wtedy.",
     "sub_items": {
-      "label": "Kopiuj też podrzędne elementy pracy ({count})",
-      "hint": "Kopiuje bezpośrednie podrzędne elementy pracy. Stan i daty zaczynają od nowa.",
-      "too_many": "Kopia może objąć najwyżej tyle podrzędnych elementów pracy: {max}.",
-      "skipped_assignees": "Nieskopiowane przypisania, ponieważ te osoby nie mogą już pracować w tym projekcie: {count}.",
-      "rate_limited": "Zbyt wiele kopii z podrzędnymi elementami pracy w ciągu godziny. Ponowna próba będzie możliwa za {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}. Można też zapisać kopię bez podrzędnych elementów pracy."
+      "label": "Kopiuj też podelementy pracy ({count})",
+      "hint": "Kopiuje tylko bezpośrednie podelementy pracy. Kopie mają stan domyślny i puste daty.",
+      "too_many": "Kopia może objąć najwyżej tyle podelementów pracy: {max}.",
+      "skipped_assignees": "Liczba przypisań, których nie skopiowano, bo te osoby nie mogą już pracować w tym projekcie: {count}.",
+      "rate_limited": "Zbyt wiele kopii z podelementami pracy w ciągu godziny. Spróbuj ponownie za {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}} albo zapisz kopię bez podelementów pracy."
     }
   }
 }

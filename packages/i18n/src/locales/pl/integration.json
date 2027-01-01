@@ -1,7 +1,7 @@
 {
   "integrations": {
     "integrations": "Integracje",
-    "loading": "Ładowanie",
+    "loading": "Wczytywanie",
     "unauthorized": "Nie masz uprawnień do wyświetlenia tej strony.",
     "configure": "Konfiguruj",
     "not_enabled": "{name} nie jest włączone dla tego workspejsu.",

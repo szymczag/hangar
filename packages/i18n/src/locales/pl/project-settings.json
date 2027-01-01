@@ -12,7 +12,7 @@
         "title": "Usuń projekt",
         "description": "Usunięcie projektu spowoduje trwałe wymazanie wszystkich danych. Ta akcja jest nieodwracalna.",
         "button": "Usuń projekt",
-        "confirm_description": "Czy na pewno chcesz usunąć projekt {projectName}? Wszystkie dane w tym projekcie zostaną trwale usunięte. Tej akcji nie można cofnąć.",
+        "confirm_description": "Czy na pewno chcesz usunąć projekt {projectName}? Wszystkie dane w tym projekcie zostaną trwale usunięte. Tej operacji nie można cofnąć.",
         "success_message": "Projekt został usunięty."
       },
       "toast": {
@@ -21,7 +21,7 @@
       },
       "confirm_project_name_label": "Wpisz nazwę projektu, aby kontynuować.",
       "leave_project": {
-        "confirm_description": "Czy na pewno chcesz opuścić projekt {projectName}? Elementy pracy powiązane z Tobą staną się niedostępne."
+        "confirm_description": "Czy na pewno chcesz opuścić projekt {projectName}? Stracisz dostęp do powiązanych z tobą elementów pracy."
       }
     },
     "members": {
@@ -53,7 +53,7 @@
     },
     "labels": {
       "heading": "Etykiety",
-      "description": "Twórz niestandardowe etykiety, aby kategoryzować i organizować swoje elementy pracy",
+      "description": "Twórz własne etykiety, aby porządkować elementy pracy",
       "label_title": "Nazwa etykiety",
       "label_title_is_required": "Nazwa etykiety jest wymagana",
       "label_max_char": "Nazwa etykiety nie może mieć więcej niż 255 znaków",
@@ -62,57 +62,57 @@
       }
     },
     "estimates": {
-      "heading": "Szacunki",
-      "description": "Skonfiguruj systemy szacowania, aby śledzić i komunikować nakład pracy wymagany dla każdego elementu pracy.",
-      "label": "Szacunki",
-      "title": "Włącz szacunki dla mojego projektu",
-      "enable_description": "Pomagają w komunikacji o złożoności i obciążeniu zespołu.",
-      "no_estimate": "Bez szacunku",
+      "heading": "Szacowanie",
+      "description": "Skonfiguruj systemy szacowania, aby śledzić i pokazywać, ile wysiłku wymaga każdy element pracy.",
+      "label": "Oszacowanie",
+      "title": "Włącz szacowanie w projekcie",
+      "enable_description": "Pomaga pokazać złożoność zadań i obciążenie zespołu.",
+      "no_estimate": "Bez oszacowania",
       "new": "Nowy system szacowania",
       "create": {
-        "custom": "Niestandardowy",
+        "custom": "Własny",
         "start_from_scratch": "Zacznij od zera",
         "choose_template": "Wybierz szablon",
         "choose_estimate_system": "Wybierz system szacowania",
-        "enter_estimate_point": "Wprowadź punkt szacunkowy",
+        "enter_estimate_point": "Wpisz oszacowanie",
         "step": "Krok {step} z {total}",
-        "label": "Utwórz szacunek"
+        "label": "Utwórz system szacowania"
       },
       "toasts": {
         "created": {
           "success": {
-            "title": "Utworzono szacunek",
-            "message": "Szacunek został utworzony pomyślnie"
+            "title": "Utworzono system szacowania",
+            "message": "Nowy system szacowania został utworzony"
           },
           "error": {
-            "title": "Błąd tworzenia szacunku",
-            "message": "Nie udało się utworzyć nowego szacunku, spróbuj ponownie."
+            "title": "Nie udało się utworzyć systemu szacowania",
+            "message": "Nie udało się utworzyć nowego systemu szacowania. Spróbuj ponownie."
           }
         },
         "updated": {
           "success": {
-            "title": "Zaktualizowano szacunek",
-            "message": "Szacunek został zaktualizowany w Twoim projekcie."
+            "title": "Zmieniono system szacowania",
+            "message": "System szacowania w projekcie został zaktualizowany."
           },
           "error": {
-            "title": "Błąd aktualizacji szacunku",
-            "message": "Nie udało się zaktualizować szacunku, spróbuj ponownie"
+            "title": "Nie udało się zmienić systemu szacowania",
+            "message": "Nie udało się zmienić systemu szacowania. Spróbuj ponownie."
           }
         },
         "enabled": {
           "success": {
-            "title": "Sukces!",
-            "message": "Szacunki zostały włączone."
+            "title": "Gotowe",
+            "message": "Szacowanie jest włączone."
           }
         },
         "disabled": {
           "success": {
-            "title": "Sukces!",
-            "message": "Szacunki zostały wyłączone."
+            "title": "Gotowe",
+            "message": "Szacowanie jest wyłączone."
           },
           "error": {
-            "title": "Błąd!",
-            "message": "Nie udało się wyłączyć szacunków. Spróbuj ponownie"
+            "title": "Błąd",
+            "message": "Nie udało się wyłączyć szacowania. Spróbuj ponownie."
           }
         },
         "reorder": {
@@ -137,14 +137,14 @@
         }
       },
       "validation": {
-        "min_length": "Punkt szacunkowy musi być większy niż 0.",
-        "unable_to_process": "Nie możemy przetworzyć Twojego żądania, spróbuj ponownie.",
-        "numeric": "Punkt szacunkowy musi być wartością liczbową.",
+        "min_length": "Oszacowanie musi być większe niż 0.",
+        "unable_to_process": "Nie udało się przetworzyć żądania. Spróbuj ponownie.",
+        "numeric": "Oszacowanie musi być liczbą.",
         "character": "Oszacowanie musi być tekstem.",
-        "empty": "Wartość szacunku nie może być pusta.",
-        "already_exists": "Wartość szacunku już istnieje.",
-        "unsaved_changes": "Masz niezapisane zmiany. Zapisz je przed kliknięciem 'gotowe'",
-        "remove_empty": "Szacunek nie może być pusty. Wprowadź wartość w każde pole lub usuń te, dla których nie masz wartości.",
+        "empty": "Wartość oszacowania nie może być pusta.",
+        "already_exists": "Taka wartość oszacowania już istnieje.",
+        "unsaved_changes": "Masz niezapisane zmiany. Zapisz je, zanim klikniesz „Gotowe”.",
+        "remove_empty": "Oszacowanie nie może być puste. Wpisz wartość w każdym polu lub usuń pola, dla których jej nie masz.",
         "fill": "Proszę wypełnić to pole szacowania",
         "repeat": "Wartość szacowania nie może się powtarzać"
       },
@@ -183,19 +183,19 @@
       "select": "Wybierz system szacowania"
     },
     "automations": {
-      "label": "Automatyzacja",
+      "label": "Automatyzacje",
       "heading": "Automatyzacje",
-      "description": "Skonfiguruj automatyczne akcje, aby usprawnić przepływ zarządzania projektem i zmniejszyć liczbę zadań ręcznych.",
+      "description": "Skonfiguruj automatyczne akcje, aby usprawnić zarządzanie projektem i mieć mniej ręcznej pracy.",
       "auto-archive": {
-        "title": "Automatyczna archiwizacja zamkniętych elementów",
-        "description": "Hangar będzie automatycznie archiwizował elementy, które zostały ukończone lub anulowane.",
-        "duration": "Archiwizuj elementy zamknięte dłużej niż"
+        "title": "Automatyczna archiwizacja zamkniętych elementów pracy",
+        "description": "Hangar będzie automatycznie archiwizować ukończone lub anulowane elementy pracy.",
+        "duration": "Archiwizuj elementy pracy zamknięte dłużej niż"
       },
       "auto-close": {
-        "title": "Automatyczne zamykanie elementów",
+        "title": "Automatyczne zamykanie elementów pracy",
         "description": "Hangar będzie automatycznie zamykać elementy pracy, które nie zostały ukończone ani anulowane.",
-        "duration": "Zamknij elementy nieaktywne dłużej niż",
-        "auto_close_status": "Status automatycznego zamknięcia"
+        "duration": "Zamykaj elementy pracy nieaktywne dłużej niż",
+        "auto_close_status": "Stan po automatycznym zamknięciu"
       },
       "auto-remind": {
         "title": "Automatyczne przypomnienia",
@@ -332,21 +332,21 @@
       "cycles": {
         "title": "Cykle",
         "short_title": "Cykle",
-        "description": "Planuj pracę w elastycznych okresach, które dostosowują się do unikalnego rytmu i tempa tego projektu.",
+        "description": "Planuj pracę w elastycznych okresach dopasowanych do rytmu i tempa tego projektu.",
         "toggle_title": "Włącz cykle",
-        "toggle_description": "Planuj pracę w skoncentrowanych ramach czasowych."
+        "toggle_description": "Planuj pracę w wyznaczonych okresach."
       },
       "modules": {
         "title": "Moduły",
         "short_title": "Moduły",
-        "description": "Organizuj pracę w podprojekty z dedykowanymi liderami i przypisanymi osobami.",
+        "description": "Dziel pracę na podprojekty z własnymi liderami i osobami przypisanymi.",
         "toggle_title": "Włącz moduły",
         "toggle_description": "Członkowie projektu będą mogli tworzyć i edytować moduły."
       },
       "views": {
         "title": "Widoki",
         "short_title": "Widoki",
-        "description": "Zapisuj niestandardowe sortowania, filtry i opcje wyświetlania lub udostępniaj je zespołowi.",
+        "description": "Zapisuj własne sortowanie, filtry i opcje wyświetlania lub udostępniaj je zespołowi.",
         "toggle_title": "Włącz widoki",
         "toggle_description": "Członkowie projektu będą mogli tworzyć i edytować widoki."
       },
@@ -362,7 +362,7 @@
         "intake_sources": "Źródła przyjęć",
         "title": "Zgłoszenia",
         "short_title": "Zgłoszenia",
-        "description": "Pozwól osobom niebędącym członkami dzielić się błędami, opiniami i sugestiami; bez zakłócania przepływu pracy.",
+        "description": "Pozwól osobom spoza projektu zgłaszać błędy, opinie i sugestie bez zakłócania przepływu pracy.",
         "toggle_title": "Włącz zgłoszenia",
         "toggle_description": "Pozwól członkom projektu tworzyć zgłoszenia w aplikacji.",
         "toggle_tooltip_on": "Poproś administratora projektu o włączenie.",

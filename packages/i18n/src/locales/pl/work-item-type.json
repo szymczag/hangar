@@ -1,6 +1,6 @@
 {
   "work_item_types": {
-    "label": "Typy Elementów Pracy",
+    "label": "Typy elementów pracy",
     "label_lowercase": "typy elementów pracy",
     "settings": {
       "description": "Dostosuj i dodaj własne właściwości, aby dopasować do potrzeb zespołu.",

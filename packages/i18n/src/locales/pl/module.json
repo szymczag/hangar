@@ -1,11 +1,11 @@
 {
   "module": {
-    "label": "{count, plural, one {Moduł} few {Moduły} other {Modułów}}",
+    "label": "{count, plural, one {Moduł} few {Moduły} many {Modułów} other {Modułu}}",
     "no_module": "Brak modułu",
     "select": "Dodaj moduły",
     "details_drawer": {
       "progress": {
-        "empty": "Dodanie elementów pracy do modułu pozwoli śledzić postęp.",
+        "empty": "Dodaj elementy pracy do modułu, aby śledzić postęp.",
         "done": "{scope, plural, one {Ukończono {completed, number} z # elementu pracy} few {Ukończono {completed, number} z # elementów pracy} many {Ukończono {completed, number} z # elementów pracy} other {Ukończono {completed, number} z # elementu pracy}}",
         "points_done": "{scope, plural, one {Ukończono {completed, number} z # punktu} few {Ukończono {completed, number} z # punktów} many {Ukończono {completed, number} z # punktów} other {Ukończono {completed, number} z # punktu}}"
       }
