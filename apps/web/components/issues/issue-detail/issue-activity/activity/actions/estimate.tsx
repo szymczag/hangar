@@ -11,7 +11,7 @@ import { convertMinutesToHoursMinutesString } from "@plane/utils";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // components
-import { IssueActivityBlockComponent, IssueLink } from "./";
+import { ActivitySentence, IssueActivityBlockComponent } from "./";
 
 type TIssueEstimateActivity = { activityId: string; showIssue?: boolean; ends: "top" | "bottom" | undefined };
 
@@ -29,6 +29,8 @@ export const IssueEstimateActivity = observer(function IssueEstimateActivity(pro
   const value = activity.new_value || activity.old_value;
   const label =
     value && activity.field === "estimate_time" ? convertMinutesToHoursMinutesString(Number(value)).trim() : value;
+  const removedSentence = label && !showIssue ? "estimate_value_removed" : "estimate_removed";
+  const sentence = activity.new_value ? "estimate_set" : removedSentence;
 
   return (
     <IssueActivityBlockComponent
@@ -36,12 +38,12 @@ export const IssueEstimateActivity = observer(function IssueEstimateActivity(pro
       activityId={activityId}
       ends={ends}
     >
-      <>
-        {activity.new_value ? `set the estimate point to` : `removed the estimate point`}
-        {label && ` ${label}`}
-        {showIssue && (activity.new_value ? ` to ` : ` from `)}
-        {showIssue && <IssueLink activityId={activityId} />}.
-      </>
+      <ActivitySentence
+        activityId={activityId}
+        name={sentence}
+        showIssue={showIssue}
+        components={{ value: <>{label}</> }}
+      />
     </IssueActivityBlockComponent>
   );
 });

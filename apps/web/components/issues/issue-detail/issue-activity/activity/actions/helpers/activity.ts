@@ -6,25 +6,25 @@
 
 import type { TIssueActivity } from "@plane/types";
 
-export const getRelationActivityContent = (activity: TIssueActivity | undefined): string | undefined => {
-  if (!activity) return;
-
+/** The sentence in `activity_feed.work_item` for a relation that was added or removed. */
+export const getRelationActivitySentence = (activity: TIssueActivity): string | undefined => {
   switch (activity.field) {
     case "blocking":
-      return activity.old_value === ""
-        ? `marked this work item is blocking work item `
-        : `removed the blocking work item `;
     case "blocked_by":
-      return activity.old_value === ""
-        ? `marked this work item is being blocked by `
-        : `removed this work item being blocked by work item `;
     case "duplicate":
-      return activity.old_value === ""
-        ? `marked this work item as duplicate of `
-        : `removed this work item as a duplicate of `;
     case "relates_to":
-      return activity.old_value === "" ? `marked that this work item relates to ` : `removed the relation from `;
+      return `${activity.field}_${activity.old_value === "" ? "added" : "removed"}`;
   }
 
   return;
 };
+
+const INTAKE_SENTENCES: Record<string, string> = {
+  "-1": "intake_declined",
+  "0": "intake_snoozed",
+  "1": "intake_accepted",
+  "2": "intake_duplicate",
+};
+
+/** The sentence in every `activity_feed` group for an intake row, whose verb is the new status. */
+export const getIntakeSentence = (verb: string | undefined) => INTAKE_SENTENCES[verb ?? ""] ?? "intake_updated";

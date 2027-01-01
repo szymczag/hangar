@@ -28,5 +28,6 @@ export * from "./workshop-schedule";
 
 // helpers
 export * from "./helpers/activity-block";
+export * from "./helpers/activity-sentence";
 export * from "./helpers/issue-user";
 export * from "./helpers/issue-link";

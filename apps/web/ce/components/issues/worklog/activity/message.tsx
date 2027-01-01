@@ -4,6 +4,9 @@
  * See the LICENSE file for details.
  */
 
+import type { ReactElement } from "react";
+import { Trans } from "@plane/i18n";
+
 type TWorklogActivityMessage = {
   /** The activity row's verb: "created", "updated" or "deleted". */
   verb: string;
@@ -11,6 +14,8 @@ type TWorklogActivityMessage = {
   oldValue: string | null | undefined;
   /** The logged duration after the change, already formatted by the server ("45m"). */
   newValue: string | null | undefined;
+  /** The work item to name, in a feed of several work items. */
+  issue?: ReactElement;
 };
 
 /**
@@ -22,23 +27,17 @@ type TWorklogActivityMessage = {
  * depending on where it is seen. Whether the row may be seen at all is decided
  * before this renders (S20, `isWorklogHiddenForRole`/`canViewWorklogsForRole`).
  */
-export function WorklogActivityMessage({ verb, oldValue, newValue }: TWorklogActivityMessage) {
-  if (verb === "created")
-    return (
-      <>
-        logged <span className="font-medium text-primary">{newValue}</span>
-      </>
-    );
-  if (verb === "updated")
-    return (
-      <>
-        updated logged time from <span className="font-medium text-primary">{oldValue}</span> to{" "}
-        <span className="font-medium text-primary">{newValue}</span>
-      </>
-    );
+export function WorklogActivityMessage({ verb, oldValue, newValue, issue }: TWorklogActivityMessage) {
+  const sentence = verb === "created" ? "worklog_added" : verb === "updated" ? "worklog_updated" : "worklog_removed";
+  const isRemoved = sentence === "worklog_removed";
   return (
-    <>
-      removed logged time <span className="font-medium text-primary">{oldValue}</span>
-    </>
+    <Trans
+      i18nKey={`activity_feed.${issue ? "profile" : "work_item"}.${sentence}`}
+      components={{
+        ...(issue && { issue }),
+        old: <span className="font-medium text-primary">{oldValue}</span>,
+        value: <span className="font-medium text-primary">{isRemoved ? oldValue : newValue}</span>,
+      }}
+    />
   );
 }

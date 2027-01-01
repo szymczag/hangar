@@ -9,7 +9,8 @@ import { observer } from "mobx-react";
 import { IntakeOutline } from "@makeplane/propel/icons";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // components
-import { IssueActivityBlockComponent } from "./";
+import { ActivitySentence, IssueActivityBlockComponent } from "./";
+import { getIntakeSentence } from "./helpers/activity";
 // icons
 
 type TIssueInboxActivity = { activityId: string; ends: "top" | "bottom" | undefined };
@@ -23,29 +24,13 @@ export const IssueInboxActivity = observer(function IssueInboxActivity(props: TI
 
   const activity = getActivityById(activityId);
 
-  const getInboxActivityMessage = () => {
-    switch (activity?.verb) {
-      case "-1":
-        return "declined this work item from intake.";
-      case "0":
-        return "snoozed this work item.";
-      case "1":
-        return "accepted this work item from intake.";
-      case "2":
-        return "declined this work item from intake by marking a duplicate work item.";
-      default:
-        return "updated intake work item status.";
-    }
-  };
-
-  if (!activity) return <></>;
   return (
     <IssueActivityBlockComponent
       icon={<IntakeOutline className="h-4 w-4 flex-shrink-0 text-secondary" />}
       activityId={activityId}
       ends={ends}
     >
-      <>{getInboxActivityMessage()}</>
+      <ActivitySentence activityId={activityId} name={getIntakeSentence(activity?.verb)} />
     </IssueActivityBlockComponent>
   );
 });

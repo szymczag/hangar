@@ -9,7 +9,7 @@ import { ArchiveOutline, RefreshOutline } from "@makeplane/propel/icons";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // components
-import { IssueActivityBlockComponent } from "./";
+import { ActivitySentence, IssueActivityBlockComponent } from "./";
 // ui
 
 type TIssueArchivedAtActivity = { activityId: string; ends: "top" | "bottom" | undefined };
@@ -38,7 +38,7 @@ export const IssueArchivedAtActivity = observer(function IssueArchivedAtActivity
       ends={ends}
       customUserName={activity.new_value === "archive" ? "Hangar" : undefined}
     >
-      {activity.new_value === "restore" ? "restored the work item" : "archived the work item"}.
+      <ActivitySentence activityId={activityId} name={activity.new_value === "restore" ? "restored" : "archived"} />
     </IssueActivityBlockComponent>
   );
 });

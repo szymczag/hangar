@@ -10,6 +10,7 @@ import { useParams } from "next/navigation";
 import { ChatOutline, HistoryOutline } from "@makeplane/propel/icons";
 import { Avatar } from "@makeplane/propel/components/avatar";
 // plane imports
+import { Trans, useTranslation } from "@plane/i18n";
 import type { IUserActivityResponse } from "@plane/types";
 import { calculateTimeAgo, getFileURL } from "@plane/utils";
 // components
@@ -31,6 +32,7 @@ export const ActivityList = observer(function ActivityList(props: Props) {
   // params
   const { workspaceSlug } = useParams();
   // store hooks
+  const { t } = useTranslation();
   const { data: currentUser } = useUser();
   const { getWorkspaceBySlug } = useWorkspace();
   const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
@@ -81,7 +83,7 @@ export const ActivityList = observer(function ActivityList(props: Props) {
                             : activityItem.actor_detail.display_name}
                         </div>
                         <p className="mt-0.5 text-caption-sm-regular text-secondary">
-                          Commented {calculateTimeAgo(activityItem.created_at)}
+                          {t("activity_feed.commented_at", { time: calculateTimeAgo(activityItem.created_at) })}
                         </p>
                       </div>
                       <div className="issue-comments-section p-0">
@@ -110,9 +112,10 @@ export const ActivityList = observer(function ActivityList(props: Props) {
                 activityItem.field?.toString() as string
               ) &&
               !activityItem.field ? (
-                <span>
-                  created <IssueLink activity={activityItem} />
-                </span>
+                <Trans
+                  i18nKey="activity_feed.profile.created"
+                  components={{ issue: <IssueLink activity={activityItem} /> }}
+                />
               ) : (
                 <ActivityMessage activity={activityItem} showIssue />
               );
@@ -159,7 +162,7 @@ export const ActivityList = observer(function ActivityList(props: Props) {
                               >
                                 <span className="font-medium text-primary">
                                   {currentUser?.id === activityItem.actor_detail.id
-                                    ? "You"
+                                    ? t("activity_feed.you")
                                     : activityItem.actor_detail.display_name}
                                 </span>
                               </Link>

@@ -8,7 +8,7 @@ import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
 // ui
-import { useTranslation } from "@plane/i18n";
+import { Trans, useTranslation } from "@plane/i18n";
 import { Avatar } from "@makeplane/propel/components/avatar";
 import { EmptyStateCompact } from "@plane/blocks/empty-state";
 import { Card } from "@plane/blocks/card";
@@ -80,14 +80,17 @@ export const ProfileActivity = observer(function ProfileActivity() {
                 <div className="flex min-h-6 min-w-0 flex-1 items-center break-words">
                   <p className="text-body-xs-regular text-secondary">
                     <span className="font-medium text-primary">
-                      {currentUser?.id === activity.actor_detail?.id ? "You" : activity.actor_detail?.display_name}{" "}
+                      {currentUser?.id === activity.actor_detail?.id
+                        ? t("activity_feed.you")
+                        : activity.actor_detail?.display_name}{" "}
                     </span>
                     {activity.field ? (
                       <ActivityMessage activity={activity} showIssue />
                     ) : (
-                      <span>
-                        created <IssueLink activity={activity} />
-                      </span>
+                      <Trans
+                        i18nKey="activity_feed.profile.created"
+                        components={{ issue: <IssueLink activity={activity} /> }}
+                      />
                     )}{" "}
                     <span className="text-caption-sm-regular whitespace-nowrap text-secondary">
                       {calculateTimeAgo(activity.created_at)}

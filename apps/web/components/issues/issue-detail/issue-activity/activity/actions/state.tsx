@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import { StateOutline } from "@makeplane/propel/icons";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // components
-import { IssueActivityBlockComponent, IssueLink } from "./";
+import { ActivitySentence, IssueActivityBlockComponent } from "./";
 // icons
 
 type TIssueStateActivity = { activityId: string; showIssue?: boolean; ends: "top" | "bottom" | undefined };
@@ -30,11 +30,12 @@ export const IssueStateActivity = observer(function IssueStateActivity(props: TI
       activityId={activityId}
       ends={ends}
     >
-      <>
-        set the state to <span className="font-medium text-primary">{activity.new_value}</span>
-        {showIssue ? ` for ` : ``}
-        {showIssue && <IssueLink activityId={activityId} />}.
-      </>
+      <ActivitySentence
+        activityId={activityId}
+        name="state_set"
+        showIssue={showIssue}
+        components={{ value: <span className="font-medium text-primary">{activity.new_value}</span> }}
+      />
     </IssueActivityBlockComponent>
   );
 });

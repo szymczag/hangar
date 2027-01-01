@@ -90,7 +90,7 @@ export const CommentCard = observer(function CommentCard(props: Props) {
       header={
         <ActivityCommentHeader
           author={displayName}
-          action="commented"
+          action={t("activity_feed.commented")}
           timestamp={
             <ActivityTimelineTimestamp tooltip={renderFormattedDateTime(comment.created_at)}>
               {calculateTimeAgo(comment.created_at)}
