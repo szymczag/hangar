@@ -26,7 +26,7 @@
       "existing": "Dodaj istniejący element pracy"
     },
     "remove": {
-      "label": "Usuń element pracy",
+      "label": "Odłącz element pracy",
       "cycle": {
         "loading": "Usuwanie elementu pracy z cyklu",
         "success": "Element pracy usunięto z cyklu.",
@@ -38,7 +38,7 @@
         "failed": "Nie udało się usunąć elementu pracy z modułu. Spróbuj ponownie."
       },
       "parent": {
-        "label": "Usuń element nadrzędny"
+        "label": "Odłącz od elementu nadrzędnego"
       }
     },
     "new": "Nowy element pracy",
@@ -69,7 +69,7 @@
       }
     },
     "layouts": {
-      "ordered_by_label": "Ten układ jest sortowany według",
+      "ordered_by_label": "Sortowanie w tym układzie:",
       "list": "Lista",
       "kanban": "Tablica Kanban",
       "calendar": "Kalendarz",
@@ -164,7 +164,7 @@
       }
     },
     "sibling": {
-      "label": "Powiązane elementy pracy"
+      "label": "Równorzędne elementy pracy"
     },
     "archive": {
       "description": "Można archiwizować tylko elementy pracy w stanie ukończonym lub anulowanym",
@@ -449,13 +449,13 @@
   },
   "workshop_planner": {
     "activity": {
-      "scheduled": "zaplanowanie warsztatu: {sessions}",
-      "rescheduled": "zmiana terminu warsztatu z {from} na {to}",
-      "unscheduled": "usunięcie terminu warsztatu ({sessions})"
+      "scheduled": "planuje warsztat: {sessions}",
+      "rescheduled": "zmienia termin warsztatu z {from} na {to}",
+      "unscheduled": "usuwa termin warsztatu ({sessions})"
     },
     "notification": {
-      "tasks_assigned": "przydzielenie {count, plural, one {# zadania} few {# zadań} many {# zadań} other {# zadania}} z listy kontrolnej warsztatu",
-      "due_dates_changed": "zmiana {count, plural, one {terminu # zadania} few {terminów # zadań} many {terminów # zadań} other {terminów # zadania}} z listy kontrolnej"
+      "tasks_assigned": "przydziela ci {count, plural, one {# zadanie} few {# zadania} many {# zadań} other {# zadania}} z listy kontrolnej warsztatu",
+      "due_dates_changed": "zmienia {count, plural, one {termin # zadania} few {terminy # zadań} many {terminy # zadań} other {terminy # zadania}} z listy kontrolnej"
     }
   },
   "workshop_checklist": {

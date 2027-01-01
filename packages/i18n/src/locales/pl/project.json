@@ -19,7 +19,7 @@
     "start_date": "Data początku",
     "end_date": "Data końca",
     "in_your_timezone": "W Twojej strefie czasowej",
-    "transfer_work_items": "Przenieś {count} elementów pracy",
+    "transfer_work_items": "Przenieś {count, plural, one {# element pracy} few {# elementy pracy} many {# elementów pracy} other {# elementu pracy}}",
     "transfer": {
       "no_cycles_available": "Brak innych cykli dostępnych do przeniesienia elementów pracy."
     },
@@ -124,7 +124,7 @@
       },
       "completed_no_issues": {
         "title": "Brak elementów w cyklu",
-        "description": "Elementy zostały przeniesione lub ukryte. Aby je zobaczyć, zmień właściwości."
+        "description": "W cyklu nie ma elementów pracy. Zostały przeniesione lub ukryte. Jeśli są ukryte, zobaczysz je po zmianie wyświetlanych właściwości."
       },
       "active": {
         "title": "Brak aktywnego cyklu",
@@ -347,7 +347,7 @@
     },
     "layout": {
       "list": "Lista",
-      "board": "Tablica",
+      "board": "Galeria",
       "timeline": "Oś czasu"
     },
     "order_by": {
@@ -417,7 +417,7 @@
   },
   "project_invitation": {
     "title": "Otrzymano zaproszenie do projektu {project}",
-    "description": "Zaakceptowanie zaproszenia dodaje do tego projektu w przestrzeni {workspace}. Zaproszenie jest ważne do {date}.",
+    "description": "Zaakceptuj zaproszenie, aby dołączyć do tego projektu w przestrzeni roboczej {workspace}. Zaproszenie jest ważne do {date}.",
     "accept": "Zaakceptuj",
     "ignore": "Ignoruj",
     "expired_title": "Zaproszenie do projektu {project} wygasło",

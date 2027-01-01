@@ -140,7 +140,7 @@
         "min_length": "Punkt szacunkowy musi być większy niż 0.",
         "unable_to_process": "Nie możemy przetworzyć Twojego żądania, spróbuj ponownie.",
         "numeric": "Punkt szacunkowy musi być wartością liczbową.",
-        "character": "Punkt szacunkowy musi być znakiem.",
+        "character": "Oszacowanie musi być tekstem.",
         "empty": "Wartość szacunku nie może być pusta.",
         "already_exists": "Wartość szacunku już istnieje.",
         "unsaved_changes": "Masz niezapisane zmiany. Zapisz je przed kliknięciem 'gotowe'",
@@ -193,7 +193,7 @@
       },
       "auto-close": {
         "title": "Automatyczne zamykanie elementów",
-        "description": "Hangar będzie automatycznie zamykał elementy, które nie zostały ukończone lub anulowane.",
+        "description": "Hangar będzie automatycznie zamykać elementy pracy, które nie zostały ukończone ani anulowane.",
         "duration": "Zamknij elementy nieaktywne dłużej niż",
         "auto_close_status": "Status automatycznego zamknięcia"
       },
@@ -360,11 +360,11 @@
       "intake": {
         "intake_responsibility": "Odpowiedzialność za przyjęcie",
         "intake_sources": "Źródła przyjęć",
-        "title": "Odbiór",
-        "short_title": "Odbiór",
+        "title": "Zgłoszenia",
+        "short_title": "Zgłoszenia",
         "description": "Pozwól osobom niebędącym członkami dzielić się błędami, opiniami i sugestiami; bez zakłócania przepływu pracy.",
-        "toggle_title": "Włącz odbiór",
-        "toggle_description": "Pozwól członkom projektu tworzyć żądania odbioru w aplikacji.",
+        "toggle_title": "Włącz zgłoszenia",
+        "toggle_description": "Pozwól członkom projektu tworzyć zgłoszenia w aplikacji.",
         "toggle_tooltip_on": "Poproś administratora projektu o włączenie.",
         "toggle_tooltip_off": "Poproś administratora projektu o wyłączenie.",
         "notify_assignee": {

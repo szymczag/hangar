@@ -53,7 +53,7 @@
     },
     "modules": {
       "title": "Mapuj cele swojego projektu na Moduły i łatwo śledź.",
-      "description": "Moduły składają się z połączonych elementów roboczych. Pomagają one monitorować postęp przez fazy projektu, każda z konkretnymi terminami i analityką, aby wskazać, jak blisko jesteś osiągnięcia tych faz.",
+      "description": "Moduły składają się z powiązanych elementów pracy. Pomagają śledzić postęp w kolejnych fazach projektu. Każda faza ma konkretne terminy i analitykę, które pokazują, jak blisko jesteś jej ukończenia.",
       "cta_primary": "Ustaw swój pierwszy moduł"
     },
     "module_work_items": {
@@ -92,7 +92,7 @@
       "cta_primary": "Utwórz zgłoszenie przyjmowane"
     },
     "intake_main": {
-      "title": "Wybierz element roboczy Intake, aby wyświetlić jego szczegóły"
+      "title": "Wybierz zgłoszenie, aby wyświetlić jego szczegóły"
     },
     "epics": {
       "title": "Przekształć złożone projekty w uporządkowane epiki.",
@@ -200,7 +200,7 @@
     },
     "labels": {
       "title": "Jeszcze brak etykiet",
-      "description": "Twórz spersonalizowane etykiety, aby skutecznie kategoryzować i zarządzać swoimi elementami roboczymi.",
+      "description": "Twórz własne etykiety, aby skutecznie porządkować elementy pracy i nimi zarządzać.",
       "cta_primary": "Utwórz swoją pierwszą etykietę"
     },
     "exports": {
