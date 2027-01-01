@@ -45,7 +45,7 @@
   "saving": "Zapisywanie",
   "save_changes": "Zapisz zmiany",
   "deactivate_account": "Dezaktywuj konto",
-  "deactivate_account_description": "Po dezaktywacji konto i wszystkie zasoby z nim związane zostaną trwale usunięte i nie będzie można ich odzyskać.",
+  "deactivate_account_description": "Po dezaktywacji konta wszystkie jego dane i zasoby zostaną trwale usunięte i nie będzie można ich odzyskać.",
   "profile_settings": "Ustawienia profilu",
   "your_account": "Twoje konto",
   "security": "Bezpieczeństwo",
@@ -171,7 +171,7 @@
   "project_id_must_be_at_least_1_character": "ID projektu musi mieć co najmniej 1 znak",
   "project_id_must_be_at_most_5_characters": "ID projektu może mieć maksymalnie 5 znaków",
   "project_id": "ID projektu",
-  "project_id_tooltip_content": "Pomaga jednoznacznie identyfikować elementy pracy w projekcie. Max. 50 znaków.",
+  "project_id_tooltip_content": "Pomaga jednoznacznie identyfikować elementy pracy w projekcie. Maks. 50 znaków.",
   "description_placeholder": "Opis",
   "only_alphanumeric_non_latin_characters_allowed": "Dozwolone są tylko znaki alfanumeryczne i nielatynowskie.",
   "project_id_is_required": "ID projektu jest wymagane",
@@ -179,8 +179,8 @@
   "project_id_min_char": "ID projektu musi mieć co najmniej 1 znak",
   "project_id_max_char": "ID projektu może mieć maksymalnie {max} znaków",
   "project_description_placeholder": "Wpisz opis projektu",
-  "select_network": "Wybierz sieć",
-  "lead": "Lead",
+  "select_network": "Wybierz widoczność",
+  "lead": "Lider",
   "date_range": "Zakres dat",
   "private": "Prywatny",
   "public": "Publiczny",
@@ -251,7 +251,7 @@
   "our_changelogs": "nasze dzienniki zmian",
   "for_the_latest_updates": "z najnowszymi aktualizacjami.",
   "please_visit": "Odwiedź",
-  "docs": "Dokumentację",
+  "docs": "Dokumentacja",
   "full_changelog": "Pełny dziennik zmian",
   "support": "Wsparcie",
   "forum": "Forum",
@@ -310,7 +310,7 @@
   "members": "Członkowie",
   "assignee": "Przypisano",
   "assignees": "Przypisani",
-  "subscriber": "{count, plural, one{# Subskrybent} few{# Subskrybentów} other{# Subskrybentów}}",
+  "subscriber": "{count, plural, one {# subskrybent} few {# subskrybenci} many {# subskrybentów} other {# subskrybenta}}",
   "you": "Ty",
   "labels": "Etykiety",
   "create_new_label": "Utwórz nową etykietę",
@@ -362,7 +362,7 @@
   "ideal": "Idealny",
   "current": "Obecny",
   "no_matching_members": "Brak pasujących członków",
-  "leaving": "Opuść",
+  "leaving": "Opuszczanie",
   "removing": "Usuwanie",
   "leave": "Opuść",
   "refresh": "Odśwież",
@@ -376,7 +376,7 @@
   "re_generate_key": "Wygeneruj klucz ponownie",
   "export": "Eksportuj",
   "member": "{count, plural, one{# członek} few{# członkowie} other{# członków}}",
-  "new_password_must_be_different_from_old_password": "Nowe hasło musi być innym niż stare hasło",
+  "new_password_must_be_different_from_old_password": "Nowe hasło musi się różnić od starego",
   "edited": "Edytowano",
   "bot": "Bot",
   "settings_description": "Zarządzaj preferencjami konta, przestrzeni roboczej i projektu w jednym miejscu. Przełączaj się między zakładkami, aby łatwo je skonfigurować.",
@@ -528,8 +528,8 @@
     "order_by": {
       "label": "Sortuj według",
       "manual": "Ręcznie - Ranking",
-      "last_created": "Last created",
-      "last_updated": "Last updated",
+      "last_created": "Ostatnio utworzone",
+      "last_updated": "Ostatnio zaktualizowane",
       "start_date": "Data rozpoczęcia",
       "due_date": "Termin",
       "asc": "Rosnąco",
@@ -709,13 +709,13 @@
     "delete": "Usuń",
     "deleting": "Usuwanie",
     "pending": "Oczekujące",
-    "invite": "Zaproś",
-    "view": "Widok",
+    "invite": "Zaproszenie",
+    "view": "Pokaż",
     "deactivated_user": "Dezaktywowany użytkownik",
     "apply": "Zastosuj",
     "applying": "Zastosowanie",
     "overview": "Przegląd",
-    "no_of": "Liczba {entity}",
+    "no_of": "Liczba: {entity}",
     "resolved": "Rozwiązane",
     "get_started": "Rozpocznij",
     "worklogs": "Logi pracy",
@@ -759,27 +759,27 @@
     "grouping_title": "Grupowanie {entity}",
     "priority": "Priorytet {entity}",
     "all": "Wszystkie {entity}",
-    "drop_here_to_move": "Przeciągnij tutaj, aby przenieść {entity}",
+    "drop_here_to_move": "Upuść tutaj, aby przenieść: {entity}",
     "delete": {
       "label": "Usuń {entity}",
       "success": "{entity} pomyślnie usunięto",
-      "failed": "Nie udało się usunąć {entity}"
+      "failed": "Nie udało się usunąć: {entity}"
     },
     "update": {
-      "failed": "Aktualizacja {entity} nie powiodła się",
+      "failed": "Nie udało się zaktualizować: {entity}",
       "success": "{entity} zaktualizowano pomyślnie"
     },
-    "link_copied_to_clipboard": "Link do {entity} skopiowano do schowka",
+    "link_copied_to_clipboard": "Link skopiowano do schowka: {entity}",
     "fetch": {
-      "failed": "Błąd podczas pobierania {entity}"
+      "failed": "Nie udało się pobrać: {entity}"
     },
     "add": {
       "success": "{entity} dodano pomyślnie",
-      "failed": "Błąd podczas dodawania {entity}"
+      "failed": "Nie udało się dodać: {entity}"
     },
     "remove": {
-      "success": "{entity} usunięto pomyślnie",
-      "failed": "Błąd podczas usuwania {entity}"
+      "success": "Odłączono: {entity}",
+      "failed": "Nie udało się odłączyć: {entity}"
     }
   },
   "attachment": {
@@ -814,7 +814,7 @@
     },
     "member": {
       "title": "Członek",
-      "description": "Może czytać, tworzyć, edytować i usuwać encje."
+      "description": "Może wyświetlać, tworzyć, edytować i usuwać elementy w projektach, cyklach i modułach"
     },
     "admin": {
       "title": "Administrator",
@@ -856,7 +856,7 @@
   "enter_number_of_projects": "Wprowadź liczbę projektów",
   "pin": "Przypnij",
   "unpin": "Odepnij",
-  "workspace_dashboards": "Daszbord",
+  "workspace_dashboards": "Pulpity",
   "in_app": "W aplikacji",
   "forms": "Formularze",
   "milestones": "Kamienie milowe",

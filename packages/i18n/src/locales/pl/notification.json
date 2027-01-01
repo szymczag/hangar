@@ -43,7 +43,7 @@
       "mentions": "Wzmianki"
     },
     "filter": {
-      "assigned": "Przypisano mnie",
+      "assigned": "Przypisane do mnie",
       "created": "Utworzyłem(am)",
       "subscribed": "Subskrybuję"
     },

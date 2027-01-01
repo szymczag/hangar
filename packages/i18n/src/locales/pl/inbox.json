@@ -11,7 +11,7 @@
       },
       "snoozed": {
         "title": "Odłożone",
-        "description": "Pozostało {days, plural, one{# dzień} few{# dni} other{# dni}}"
+        "description": "{days, plural, one {Pozostał # dzień} few {Pozostały # dni} many {Pozostało # dni} other {Pozostało # dnia}}"
       },
       "accepted": {
         "title": "Zaakceptowane",
@@ -34,7 +34,7 @@
       }
     },
     "errors": {
-      "snooze_permission": "Tylko administratorzy projektu mogą odkładać/odkładać ponownie elementy pracy",
+      "snooze_permission": "Tylko administratorzy projektu mogą odkładać elementy pracy i anulować ich odłożenie",
       "accept_permission": "Tylko administratorzy projektu mogą akceptować elementy pracy",
       "decline_permission": "Tylko administratorzy projektu mogą odrzucać elementy pracy"
     },
@@ -60,7 +60,7 @@
     "label": "Zgłoszenia",
     "page_label": "{workspace} - Zgłoszenia",
     "modal": {
-      "title": "Utwórz przyjęty element pracy"
+      "title": "Utwórz zgłoszenie"
     },
     "tabs": {
       "open": "Otwarte",

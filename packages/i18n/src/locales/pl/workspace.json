@@ -1,7 +1,7 @@
 {
   "workspace_creation": {
     "heading": "Utwórz przestrzeń roboczą",
-    "subheading": "Aby korzystać z Hangar, musisz utworzyć lub dołączyć do przestrzeni roboczej.",
+    "subheading": "Aby korzystać z Hangar, utwórz przestrzeń roboczą lub dołącz do istniejącej.",
     "form": {
       "name": {
         "label": "Nazwij swoją przestrzeń roboczą",
@@ -95,7 +95,7 @@
       "scope_and_demand": "Zakres i zapotrzebowanie",
       "custom": "Analizy niestandardowe"
     },
-    "total": "Łączna liczba {entity}",
+    "total": "{entity}: łącznie",
     "started_work_items": "Rozpoczęte {entity}",
     "backlog_work_items": "{entity} w backlogu",
     "un_started_work_items": "Nierozpoczęte {entity}",
@@ -156,7 +156,7 @@
       "label": "Dodaj projekt"
     },
     "network": {
-      "label": "Sieć",
+      "label": "Widoczność",
       "private": {
         "title": "Prywatny",
         "description": "Dostęp tylko na zaproszenie"
@@ -207,7 +207,7 @@
       },
       "no_projects": {
         "title": "Brak projektów",
-        "description": "Aby tworzyć elementy pracy, musisz utworzyć lub dołączyć do projektu.",
+        "description": "Aby tworzyć elementy pracy i zarządzać swoją pracą, utwórz projekt lub dołącz do istniejącego.",
         "primary_button": {
           "text": "Rozpocznij pierwszy projekt",
           "comic": {
@@ -284,7 +284,7 @@
     "toasts": {
       "created": {
         "success": "Szkic utworzono",
-        "error": "Nie udało się utworzyć"
+        "error": "Nie udało się utworzyć elementu pracy. Spróbuj ponownie."
       },
       "deleted": {
         "success": "Szkic usunięto"
@@ -585,9 +585,9 @@
       "recognition": {
         "title": "Rozpoznawanie zaproszeń na szkolenia",
         "on": "Włączone. Hangar odczytuje kalendarze skonfigurowane przez administratora obszaru roboczego, aby wiedzieć, jakie szkolenia istnieją i jak się nazywają, oraz odczytuje własny kalendarz użytkownika, aby ustalić, które z nich należą do niego i jak na nie odpowiedział. Własny kalendarz jest odczytywany wyłącznie w celu identyfikacji — nie są z niego pobierane tytuły ani opisy własnych wydarzeń. To uprawnienie służy tylko do odczytu i nigdy niczego nie zapisuje w kalendarzu. Obszar roboczy może niezależnie tworzyć warsztaty we wspólnym kalendarzu szkoleń i wysyłać zaproszenia, które przychodzą jako zwykłe zaproszenia Google do zaakceptowania.",
-        "off_title": "Szkolenia nie są liczone.",
+        "off_title": "Twoje szkolenia nie są liczone.",
         "off_body": "Hangar widzi, że czas jest zajęty, ale nie wie, że to szkolenie, więc w rejestrze zespołu i w raporcie miesięcznym widnieje zero przeprowadzonych szkoleń. Nikt inny nie może włączyć tej opcji za tego użytkownika.",
-        "off_grant": "Udzielenie dostępu pozwala Hangar odczytywać własny kalendarz, aby dopasować zaproszenia do kalendarzy szkoleń skonfigurowanych przez administratora obszaru roboczego. Odczytywana jest tożsamość i odpowiedź na zaproszenie, nigdy tytuły ani opisy własnych wydarzeń, a w kalendarzu nic nie jest zapisywane.",
+        "off_grant": "Jeśli udzielisz dostępu, Hangar będzie odczytywać twój kalendarz, aby dopasować zaproszenia do kalendarzy szkoleń skonfigurowanych przez administratora przestrzeni roboczej. Odczyta identyfikatory wydarzeń i twoje odpowiedzi, nigdy tytuły ani opisy twoich wydarzeń, i niczego nie zapisze w twoim kalendarzu.",
         "renew": "Odnów dostęp do kalendarza szkoleń",
         "allow": "Zezwól na dostęp do kalendarza szkoleń"
       }
@@ -717,7 +717,7 @@
       "open_planner": "Otwórz planer warsztatów",
       "remove_all": {
         "title": "Usunąć wszystkie sesje?",
-        "content": "Wszystkie sesje zostaną odjęte od dostępności trenerów, a wysłane dla nich zaproszenia w kalendarzu szkoleń zostaną wycofane. Sam element pracy pozostanie. Terminy niezakończonych zadań z listy kontrolnej, ustalone na ich podstawie, zostaną usunięte.",
+        "content": "Wszystkie sesje przestaną zajmować czas trenerów, a wysłane dla nich zaproszenia w kalendarzu szkoleń zostaną wycofane. Sam element pracy pozostanie. Terminy nieukończonych zadań z listy kontrolnej, ustalone na podstawie tych sesji, zostaną usunięte.",
         "confirm": "Usuń wszystkie",
         "loading": "Usuwanie",
         "button": "Usuń wszystkie"
@@ -976,7 +976,7 @@
       "any_time": "Dowolna pora",
       "morning": "Rano",
       "afternoon": "Po południu",
-      "eligible_trainers": "Dostępni trenerzy",
+      "eligible_trainers": "Trenerzy do wyboru",
       "when": "Kiedy?",
       "when_title": "Znajdź najbliższy termin, w którym {name} może to poprowadzić",
       "when_no_calendar": "{name} nie ma kalendarza, który Hangar może odczytać, więc nie można znaleźć terminu"
@@ -995,7 +995,7 @@
       "hold_failed_title": "Nie udało się zarezerwować terminu",
       "hold_failed_message": "Należy odświeżyć dostępność i wybrać inny termin.",
       "scheduled_title": "Zaplanowano warsztat",
-      "scheduled_message": "Zarezerwowano termin na {workshop} (prowadzący: {trainer}). Można wybrać inny termin, aby dodać sesję, lub rozpocząć nowy plan.",
+      "scheduled_message": "{trainer} ma zaplanowany warsztat {workshop}. Wybierz inny termin, aby dodać sesję, albo zacznij nowy plan.",
       "the_trainer": "Trener",
       "not_scheduled_title": "Nie zaplanowano",
       "not_scheduled_message": "Rezerwacja pozostała bez zmian. Należy odświeżyć dostępność i spróbować ponownie.",
@@ -1019,7 +1019,7 @@
       "one_plan": "Jeden plan rezerwuje jeden termin. Aby zaplanować kolejny warsztat, należy użyć opcji „Nowy plan” i wrócić tutaj przez „Zapisane plany”.",
       "unoffered": "Brak terminów dla: {trainers}. Planer proponuje tylko terminy, które może sprawdzić w kalendarzu, a trener podłącza swój kalendarz samodzielnie — nikt nie może zrobić tego za niego.",
       "matching_slots": "Pasujące terminy",
-      "slots_hint": "Do {count} godzin rozpoczęcia na trenera dziennie. Godziny w strefie {timeZone}.",
+      "slots_hint": "Do {count} propozycji terminu dziennie na trenera. Godziny w strefie {timeZone}.",
       "find_first": "Znajdź pierwszy wolny termin",
       "searching": "Wyszukiwanie ciągłego wolnego okna o długości {duration} — sprawdzanie od {from}.",
       "first_found": "Pierwszy dostępny trener: {trainer}, {start} – {end}.",
