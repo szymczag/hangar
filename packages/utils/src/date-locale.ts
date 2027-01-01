@@ -64,8 +64,9 @@ const INTL_OPTIONS: Record<string, Intl.DateTimeFormatOptions> = {
   PPPP: { ...LONG_MONTH_YEAR, day: "numeric", weekday: "long" },
 };
 
-// Building an `Intl.DateTimeFormat` is expensive, so each is kept for the next call.
+// Building an `Intl` formatter is expensive, so each is kept for the next call.
 const formatters = new Map<string, Intl.DateTimeFormat>();
+const relativeFormatters = new Map<string, Intl.RelativeTimeFormat>();
 
 /** A reused `Intl` formatter in the current language. `englishLocale` picks the English variant. */
 export const getDateFormatter = (options: Intl.DateTimeFormatOptions, englishLocale: string = "en-US") => {
@@ -76,6 +77,17 @@ export const getDateFormatter = (options: Intl.DateTimeFormatOptions, englishLoc
   if (!formatter) {
     formatter = new Intl.DateTimeFormat(locale, options);
     formatters.set(key, formatter);
+  }
+  return formatter;
+};
+
+/** {@link getDateFormatter} for relative times: "3 dni temu". */
+export const getRelativeTimeFormatter = (options: Intl.RelativeTimeFormatOptions = {}) => {
+  const key = `${getDateLocale()}|${JSON.stringify(options)}`;
+  let formatter = relativeFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.RelativeTimeFormat(getDateLocale(), options);
+    relativeFormatters.set(key, formatter);
   }
   return formatter;
 };

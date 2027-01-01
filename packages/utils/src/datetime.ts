@@ -9,7 +9,7 @@ import type { FormatDistanceFnOptions, FormatDistanceToken } from "date-fns";
 import { enUS } from "date-fns/locale/en-US";
 import { isNumber } from "lodash-es";
 // local imports
-import { formatLocalizedDate, getDateLocale, localizeDateRange } from "./date-locale";
+import { formatLocalizedDate, getDateLocale, getRelativeTimeFormatter, localizeDateRange } from "./date-locale";
 
 // Format Date Helpers
 /**
@@ -177,12 +177,10 @@ export const findHowManyDaysLeft = (
 const relativeTimeLocale = {
   ...enUS,
   formatDistance: (token: FormatDistanceToken, count: number, options?: FormatDistanceFnOptions) => {
-    const locale = getDateLocale();
-    if (token === "lessThanXMinutes")
-      return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "second");
+    if (token === "lessThanXMinutes") return getRelativeTimeFormatter({ numeric: "auto" }).format(0, "second");
     const unit = token.replace(/^(about|over|almost)?X/i, "").toLowerCase() as Intl.RelativeTimeFormatUnit;
     const isFuture = (options?.comparison ?? -1) > 0;
-    return new Intl.RelativeTimeFormat(locale).format(isFuture ? count : -count, unit);
+    return getRelativeTimeFormatter().format(isFuture ? count : -count, unit);
   },
 };
 
@@ -218,11 +216,10 @@ export function calculateTimeAgoShort(date: string | number | Date | null): stri
   const parsedDate = typeof date === "string" ? parseISO(date) : new Date(date);
   const now = new Date();
   const diffInSeconds = (now.getTime() - parsedDate.getTime()) / 1000;
-  const locale = getDateLocale();
   const ago = (value: number, unit: Intl.RelativeTimeFormatUnit, englishUnit: string) =>
-    locale === "en"
+    getDateLocale() === "en"
       ? `${Math.floor(value)}${englishUnit} ago`
-      : new Intl.RelativeTimeFormat(locale, { style: "short" }).format(-Math.floor(value), unit);
+      : getRelativeTimeFormatter({ style: "short" }).format(-Math.floor(value), unit);
 
   if (diffInSeconds < 60) {
     return ago(diffInSeconds, "second", "s");

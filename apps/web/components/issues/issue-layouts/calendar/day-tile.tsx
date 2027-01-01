@@ -14,7 +14,7 @@ import type { TGroupedIssues, TIssue, TIssueMap, TPaginationData, ICalendarDate 
 // types
 // ui
 // components
-import { cn, formatLocalizedDate, renderFormattedPayloadDate } from "@plane/utils";
+import { cn, formatLocalizedDate, localizeDate, renderFormattedPayloadDate } from "@plane/utils";
 import { highlightIssueOnDrop } from "@/components/issues/issue-layouts/utils";
 // helpers
 // helpers
@@ -141,6 +141,9 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
   const isMonthLayout = calendarLayout === "month";
 
   const normalBackground = isWeekend ? "bg-layer-1" : "bg-layer-transparent";
+  const isFirstOfMonth = date.date.getDate() === 1;
+  // Other languages have their own order, as in "1 sty". Today's number stands alone in its circle.
+  const firstOfMonth = isFirstOfMonth && !isToday ? localizeDate(date.date, "MMM dd") : undefined;
   const draggingOverBackground = isWeekend ? "bg-layer-1" : "bg-layer-transparent-hover";
 
   return (
@@ -156,13 +159,13 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
               : "font-medium" // if week layout, highlight all days
           } ${isWeekend ? "bg-layer-1" : "bg-layer-transparent"} `}
         >
-          {date.date.getDate() === 1 && <span>{formatLocalizedDate(date.date, "MMM")}</span>}
+          {firstOfMonth === undefined && isFirstOfMonth && <span>{formatLocalizedDate(date.date, "MMM")}</span>}
           {isToday ? (
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-primary text-on-color">
               {date.date.getDate()}
             </span>
           ) : (
-            <>{date.date.getDate()}</>
+            <>{firstOfMonth ?? date.date.getDate()}</>
           )}
         </div>
 
