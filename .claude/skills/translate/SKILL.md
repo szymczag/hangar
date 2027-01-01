@@ -34,7 +34,7 @@ Skip only for trivial English-only typo fixes that don't change meaning or lengt
 
 ## The Two Iron Rules
 
-1. **Trademarks, brand marks, plan tier names, third-party product names, acronyms, and code tokens are never translated.** Hangar's brand marks (Hangar, Hangar AI, Power K, PQL, Active Cycles, Sticky/Stickies, Intake), plan tiers (Pro, Business, Enterprise), third-party products (GitHub, Slack, Notion, etc.), and acronyms (API, OAuth, etc.) stay Latin in every locale.
+1. **Trademarks, brand marks, plan tier names, third-party product names, acronyms, and code tokens are never translated.** Hangar's brand marks (Hangar, Hangar AI, Power K, PQL, Active Cycles, Sticky/Stickies, Intake), plan tiers (Pro, Business, Enterprise), third-party products (GitHub, Slack, Notion, etc.), and acronyms (API, OAuth, etc.) stay Latin in every locale. One exception: Polish translates Intake and Sticky/Stickies, see **Polish terms** below.
 2. **CLDR plural categories are mandatory.** Every target locale must include **every** plural keyword the language requires. Missing a form renders the wrong word at runtime and passes `sync-check` silently.
 
 Common feature nouns — Cycle, Module, Epic, Page — **are translated** into the target language using the canonical glossary further down. They are not brand marks; they are everyday words that belong in the user's language.
@@ -59,6 +59,8 @@ For each term: the source, the required rendering per script group, and **forbid
 | **Pro** (plan tier)                | Pro                                                                     | Pro                   | Pro                 | Pro                                           | Pro               | Pro               | Профессиональный, プロフェッショナル, 专业版, 專業版, Profesional                 |
 | **Business** (plan tier)           | Business                                                                | Business              | Business            | Business                                      | Business          | Business          | Бизнес, ビジネス, 商业版, 商務版, Negocios, Negócios                              |
 | **Enterprise** (plan tier)         | Enterprise                                                              | Enterprise            | Enterprise          | Enterprise                                    | Enterprise        | Enterprise        | Корпоративный, エンタープライズ, 企业版, 企業版, Empresarial                      |
+
+**Polish exception:** in pl, **Intake** is `Zgłoszenia` (one item: `zgłoszenie`) and **Sticky / Stickies** is `Karteczka` / `Karteczki`. Never `Odbiór`, `przyjęcia` or `notatki`, and never the Latin form. Every other brand mark in the table stays Latin in Polish too.
 
 ### Hangar feature noun translation glossary (translate, do not preserve)
 
@@ -115,6 +117,33 @@ When a Slavic plural block counts a Hangar feature noun, use these forms:
 
 Per CLDR for ru/ua: `one` fires for 1, 21, 31… (nom.sg.); `few` for 2–4, 22–24… (gen.sg.); `many` for 0, 5–20, 25–30… (gen.pl.); `other` for non-integer counts (gen.sg.). For pl: `one` (1), `few` (2–4 not 12–14, nom.pl.), `many` (0, 5–20, gen.pl.), `other` (decimals, gen.sg.). cs/sk: `one` (1), `few` (2–4, nom.pl.), `many` (decimals, gen.sg.), `other` (0, 5+, gen.pl.).
 
+#### Polish terms
+
+Use these in every pl string. They add to the tables above.
+
+| English                    | Polish                           | Not                              |
+| -------------------------- | -------------------------------- | -------------------------------- |
+| work item / sub-work item  | element pracy / podelement pracy | element roboczy                  |
+| workspace                  | przestrzeń robocza               | obszar roboczy                   |
+| Intake                     | Zgłoszenia                       | Intake, Odbiór, przyjęcia        |
+| Sticky / Stickies          | Karteczka / Karteczki            | Sticky, notatki                  |
+| draft                      | szkic                            | wersja robocza                   |
+| archive (button)           | Archiwizuj                       |                                  |
+| checklist                  | lista kontrolna                  | lista zadań                      |
+| recurring                  | cykliczny                        |                                  |
+| completed (state)          | ukończony                        | `Zakończono` is for imports only |
+| estimates / estimate       | szacowanie / oszacowanie         | szacunek                         |
+| workflow                   | przepływ pracy                   | workflow                         |
+| worklogs                   | wpisy czasu pracy                | logi pracy                       |
+| teamspace                  | przestrzeń zespołowa             | teamspejs                        |
+| dashboard                  | pulpit                           | dashboard, daszbord              |
+| network (project)          | widoczność                       | sieć                             |
+| secret                     | klucz tajny                      |                                  |
+| upgrade                    | Uaktualnij; `Przejdź na plan…`   | Ulepsz                           |
+| Success! / Error! (titles) | Gotowe / Błąd                    | Sukces!                          |
+
+`Hangar` is not declined: `w Hangar`, not `w Hangarze`.
+
 ### Third-party products & standards (always Latin, every locale)
 
 GitHub, GitLab, Bitbucket, Slack, Discord, Zoom, Microsoft Teams, Jira, Linear, Asana, Notion, Confluence, Trello, Figma, Google, Google Drive, Google Calendar, Google Docs, Google Sheets, Gmail, YouTube, Dropbox, Zapier, Tiptap, ProseMirror, Yjs, Hocuspocus, Socket.IO, React, TypeScript, JavaScript, Python, Django, PostgreSQL, Redis, RabbitMQ.
@@ -140,7 +169,7 @@ Apply by target-language script, not by locale list. Adding a new Latin-script l
 
 Currently includes fr, es, it, de, pt-BR, pl, cs, sk, ro, tr-TR, vi-VN, id — and any future locale that uses the Latin alphabet (hu, nl, sv, da, nb, fi, hr, bg-using-Latin variants, etc.).
 
-**Translate Hangar feature nouns** (Cycle, Cycles, Module, Modules, Epic, Epics, Page, Pages) using the per-locale form from the glossary above. **Keep Latin** for Hangar brand marks (Hangar, Hangar AI, Power K, PQL, Active Cycles, Sticky, Stickies, Intake), plan tier names (Pro, Business, Enterprise), and third-party brands (GitHub, Slack, etc.).
+**Translate Hangar feature nouns** (Cycle, Cycles, Module, Modules, Epic, Epics, Page, Pages) using the per-locale form from the glossary above. **Keep Latin** for Hangar brand marks (Hangar, Hangar AI, Power K, PQL, Active Cycles, Sticky, Stickies, Intake), plan tier names (Pro, Business, Enterprise), and third-party brands (GitHub, Slack, etc.). Polish translates Sticky, Stickies and Intake, see **Polish terms**.
 
 ```
 ✅ "Créer un Cycle"                         (fr — natural cognate from glossary, identical to English)
@@ -353,7 +382,7 @@ Formality defaults for locales currently in the repo. Add a row for each new loc
 | it      | **Lei** (formal third-person)                                                | B2B/enterprise convention                        |
 | de      | **Sie**                                                                      | Use infinitive constructions for system messages |
 | pt-BR   | **você**                                                                     | Semi-formal default; never "tu"                  |
-| pl      | **Pan/Pani** + 3rd-person, or impersonal                                     | Never "ty"                                       |
+| pl      | **ty**, lower case (`twój`, `ci`), with imperatives                          | See the note below the table                     |
 | cs / sk | **Vy** (formal, 3rd-person plural)                                           | Never "ty"                                       |
 | ro      | **dumneavoastră** (formal)                                                   | Or impersonal                                    |
 | tr-TR   | **siz** + `-iniz` endings                                                    | Never "sen"                                      |
@@ -365,6 +394,8 @@ Formality defaults for locales currently in the repo. Add a row for each new loc
 | zh-TW   | **您**                                                                       | B2B convention; never 你                         |
 | ru      | **Вы** (cap.) for singular direct address, **вы** (lower) for plural/general | Context-dependent                                |
 | ua      | **ви** (lowercase, modern convention)                                        | Capitalized Ви only for very formal              |
+
+Polish: write `Wybierz projekt`, not `Należy wybrać projekt` or `Proszę wybrać projekt`. Avoid forms that assume the user's gender (`utworzyłeś`, `jesteś pewien`): use the present tense, an impersonal form (`utworzono`) or a question (`Na pewno usunąć?`).
 
 General writing rules (apply across all locales):
 
@@ -503,7 +534,7 @@ pnpm --filter @plane/i18n run check:sync
 | Question                                              | Answer                                                                                                                                                                 |
 | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Translate "Hangar" / "Hangar AI" / "Power K" / "PQL"? | Never. Latin, every locale.                                                                                                                                            |
-| Translate "Sticky" / "Stickies" / "Intake"?           | Never. Hangar brand marks. Latin, every locale.                                                                                                                        |
+| Translate "Sticky" / "Stickies" / "Intake"?           | Never, except in Polish (Karteczka / Karteczki / Zgłoszenia). Hangar brand marks, Latin in every other locale.                                                         |
 | Translate "Active Cycles"?                            | Never as a unit (it's a feature page name). Lowercase generic "active cycles" in prose translates normally per the glossary.                                           |
 | Translate "Pro" / "Business" / "Enterprise"?          | Never. Plan tier names. Latin, every locale.                                                                                                                           |
 | Translate "Cycle" / "Module" / "Epic" / "Page"?       | **Yes** — use the per-locale form from the translation glossary (zh-CN 周期/模块/史诗/页面, ja サイクル/モジュール/エピック/ページ, de Zyklus/Modul/Epic/Seite, etc.). |
@@ -522,7 +553,7 @@ pnpm --filter @plane/i18n run check:sync
 
 ## Common Mistakes (revert on sight)
 
-- **Translating Hangar brand marks** — `Hangar → 飞机`, `Hangar AI → AI 聊天`, `Power K → 命令面板`, `Sticky → 便签` (Sticky is a brand, even though "sticky note" generally translates), `Intake → 收件箱`. Brand marks stay Latin.
+- **Translating Hangar brand marks** — `Hangar → 飞机`, `Hangar AI → AI 聊天`, `Power K → 命令面板`, `Sticky → 便签` (Sticky is a brand, even though "sticky note" generally translates), `Intake → 收件箱`. Brand marks stay Latin. Polish `Karteczki` and `Zgłoszenia` are correct.
 - **Leaving feature nouns in Latin in non-Latin locales** — `创建 Cycle` (zh-CN), `Создать Cycle` (ru), `エピックを作成` is fine but `Epicを作成` is not. Use the per-locale form from the glossary.
 - **Coining new feature-noun translations** — `Cycle → Cercle` (fr — invented; the natural cognate is the same `Cycle`), `Cycle → 循环` (zh-CN — non-glossary; use `周期`), `Epic → Saga` (es — non-glossary; use `Epic`). The glossary is the source of truth.
 - **Missing `few` / `many` in Slavic languages** — Russian/Polish/Czech/Slovak/Ukrainian strings with only `one / other` are grammatically wrong for counts 2–4 and 5+. Fix in the same PR.
@@ -533,7 +564,7 @@ pnpm --filter @plane/i18n run check:sync
 - **Copying English as a translation** — `sync-check` passes, users see English. The fastest way to ship bad i18n.
 - **No half-width space around Latin tokens in Chinese** — `使用GitHub登录` is a readability bug. The space rule applies around any remaining Latin token (brand mark), not around translated feature nouns.
 - **Missing `ー` in Japanese katakana (`ユーザ` instead of `ユーザー`)** — inconsistent with the Microsoft style guide and the rest of the product.
-- **Using informal pronouns** — `du/tu/ты/tú/you (informal)` breaks Hangar's formal register in languages that distinguish.
+- **Using informal pronouns** — `du/tu/ты/tú/you (informal)` breaks Hangar's formal register in languages that distinguish. Polish is the exception: it uses `ty`.
 - **Translating keyboard keys** — `Ctrl` stays `Ctrl`, never `Strg` or `コントロール`, because the physical key says `Ctrl`.
 - **Hard-coded date/number strings** — `"Due on MM/DD/YYYY"` is a locale bug waiting to ship; use ICU formatters.
 - **Translating `PQL`, `SSO`, `API`** — acronyms are DNT. The prose around them may be translated.
@@ -547,7 +578,7 @@ pnpm --filter @plane/i18n run check:sync
 
 You see yourself about to do any of the following → stop, delete, restart this string:
 
-- Replacing `Hangar`, `Hangar AI`, `Power K`, `PQL`, `Active Cycles`, `Sticky`, `Stickies`, `Intake`, `Pro`, `Business`, `Enterprise`, or any third-party brand (`GitHub`, `Slack`, etc.) with a translated form.
+- Replacing `Hangar`, `Hangar AI`, `Power K`, `PQL`, `Active Cycles`, `Sticky`, `Stickies`, `Intake`, `Pro`, `Business`, `Enterprise`, or any third-party brand (`GitHub`, `Slack`, etc.) with a translated form (in pl, `Sticky`, `Stickies` and `Intake` are translated).
 - Leaving `Cycle` / `Module` / `Epic` / `Page` in Latin in a non-Latin locale (zh-CN, zh-TW, ja, ko, ru, ua) — these are common nouns and must be translated per the glossary.
 - Coining a feature-noun translation that's not in the glossary (`Cycle → 循环`, `Cycle → Cercle`, `Epic → Saga`).
 - Using a vowel-form Korean particle (을/은/이/과 vs. 를/는/가/와) that doesn't agree with the noun's final character.
@@ -556,7 +587,7 @@ You see yourself about to do any of the following → stop, delete, restart this
 - Dropping `few` or `many` from a Slavic-language plural, or adding `few` to German.
 - Using nominative plural for `few` in ru/ua plural blocks (it should be genitive singular per CLDR).
 - Editing one locale file and deciding to "do the others later" without updating the PR description.
-- Using `du`, `tu`, `ты`, `tú`, plain-form Japanese, or 반말 Korean in any product string.
+- Using `du`, `tu`, `ты`, `tú`, plain-form Japanese, or 반말 Korean in any product string, or `Pan/Pani`, `należy` or `proszę` in Polish.
 - Stripping diacritics from Vietnamese, lowercasing `Anda` in Indonesian.
 - Hard-coding a date or number format.
 
