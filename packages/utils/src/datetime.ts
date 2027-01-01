@@ -5,12 +5,16 @@
  */
 
 import { differenceInDays, format, formatDistanceToNow, isAfter, isEqual, isValid, parseISO } from "date-fns";
+import type { FormatDistanceFnOptions, FormatDistanceToken } from "date-fns";
+import { enUS } from "date-fns/locale/en-US";
 import { isNumber } from "lodash-es";
+// local imports
+import { formatLocalizedDate, getDateLocale, localizeDateRange } from "./date-locale";
 
 // Format Date Helpers
 /**
  * @returns {string | null} formatted date in the desired format or platform default format (MMM dd, yyyy)
- * @description Returns date in the formatted format
+ * @description Returns date in the formatted format, in the app language. For display only
  * @param {Date | string} date
  * @param {string} formatToken (optional) // default MMM dd, yyyy
  * @example renderFormattedDate("2024-01-01", "MM-DD-YYYY") // Jan 01, 2024
@@ -29,10 +33,10 @@ export const renderFormattedDate = (
   let formattedDate;
   try {
     // Format the date in the format provided or default format (MMM dd, yyyy)
-    formattedDate = format(parsedDate, formatToken);
+    formattedDate = formatLocalizedDate(parsedDate, formatToken);
   } catch (_e) {
     // Format the date in format (MMM dd, yyyy) in case of any error
-    formattedDate = format(parsedDate, "MMM dd, yyyy");
+    formattedDate = formatLocalizedDate(parsedDate, "MMM dd, yyyy");
   }
   return formattedDate;
 };
@@ -51,7 +55,7 @@ export const renderFormattedDateWithoutYear = (date: string | Date): string => {
   // Check if the parsed date is valid before formatting
   if (!isValid(parsedDate)) return ""; // Return empty string for invalid dates
   // Format the date in short format (MMM dd)
-  const formattedDate = format(parsedDate, "MMM dd");
+  const formattedDate = formatLocalizedDate(parsedDate, "MMM dd");
   return formattedDate;
 };
 
@@ -91,13 +95,17 @@ export const renderFormattedTime = (date: string | Date, timeFormat: "12-hour" |
   if (!isValid(parsedDate)) return ""; // Return empty string for invalid dates
   // Format the date in 12 hour format if in12HourFormat is true
   if (timeFormat === "12-hour") {
-    const formattedTime = format(parsedDate, "hh:mm a");
+    const formattedTime = formatLocalizedDate(parsedDate, "hh:mm a");
     return formattedTime;
   }
   // Format the date in 24 hour format
   const formattedTime = format(parsedDate, "HH:mm");
   return formattedTime;
 };
+
+/** The date and time of an event, for a tooltip: "Jan 01, 2027 at 15:45". */
+export const renderFormattedDateTime = (date: string | Date): string =>
+  `${renderFormattedDate(date)}${getDateLocale() === "en" ? " at" : ","} ${renderFormattedTime(date)}`;
 
 // Date Difference Helpers
 /**
@@ -163,6 +171,22 @@ export const findHowManyDaysLeft = (
 
 // Time Difference Helpers
 /**
+ * Words the distances date-fns measures in the app language. A date-fns locale would do the same,
+ * but each has to be shipped; `Intl` already has them all.
+ */
+const relativeTimeLocale = {
+  ...enUS,
+  formatDistance: (token: FormatDistanceToken, count: number, options?: FormatDistanceFnOptions) => {
+    const locale = getDateLocale();
+    if (token === "lessThanXMinutes")
+      return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "second");
+    const unit = token.replace(/^(about|over|almost)?X/i, "").toLowerCase() as Intl.RelativeTimeFormatUnit;
+    const isFuture = (options?.comparison ?? -1) > 0;
+    return new Intl.RelativeTimeFormat(locale).format(isFuture ? count : -count, unit);
+  },
+};
+
+/**
  * @returns {string} formatted date in the form of amount of time passed since the event happened
  * @description Returns time passed since the event happened
  * @param {string | Date} time
@@ -175,10 +199,17 @@ export const calculateTimeAgo = (time: string | number | Date | null): string =>
   // return if undefined
   if (!parsedTime) return ""; // Return empty string for invalid dates
   // Format the time in the form of amount of time passed since the event happened
-  const distance = formatDistanceToNow(parsedTime, { addSuffix: true });
+  const distance = formatDistanceToNow(parsedTime, {
+    addSuffix: true,
+    ...(getDateLocale() !== "en" && { locale: relativeTimeLocale }),
+  });
   return distance;
 };
 
+/**
+ * @description Returns a compact form of the time passed since the event happened
+ * @example calculateTimeAgoShort("2024-01-01") // 3d ago
+ */
 export function calculateTimeAgoShort(date: string | number | Date | null): string {
   if (!date) {
     return "";
@@ -187,33 +218,38 @@ export function calculateTimeAgoShort(date: string | number | Date | null): stri
   const parsedDate = typeof date === "string" ? parseISO(date) : new Date(date);
   const now = new Date();
   const diffInSeconds = (now.getTime() - parsedDate.getTime()) / 1000;
+  const locale = getDateLocale();
+  const ago = (value: number, unit: Intl.RelativeTimeFormatUnit, englishUnit: string) =>
+    locale === "en"
+      ? `${Math.floor(value)}${englishUnit} ago`
+      : new Intl.RelativeTimeFormat(locale, { style: "short" }).format(-Math.floor(value), unit);
 
   if (diffInSeconds < 60) {
-    return `${Math.floor(diffInSeconds)}s`;
+    return ago(diffInSeconds, "second", "s");
   }
 
   const diffInMinutes = diffInSeconds / 60;
   if (diffInMinutes < 60) {
-    return `${Math.floor(diffInMinutes)}m`;
+    return ago(diffInMinutes, "minute", "m");
   }
 
   const diffInHours = diffInMinutes / 60;
   if (diffInHours < 24) {
-    return `${Math.floor(diffInHours)}h`;
+    return ago(diffInHours, "hour", "h");
   }
 
   const diffInDays = diffInHours / 24;
   if (diffInDays < 30) {
-    return `${Math.floor(diffInDays)}d`;
+    return ago(diffInDays, "day", "d");
   }
 
   const diffInMonths = diffInDays / 30;
   if (diffInMonths < 12) {
-    return `${Math.floor(diffInMonths)}mo`;
+    return ago(diffInMonths, "month", "mo");
   }
 
   const diffInYears = diffInMonths / 12;
-  return `${Math.floor(diffInYears)}y`;
+  return ago(diffInYears, "year", "y");
 }
 
 // Date Validation Helpers
@@ -284,6 +320,7 @@ export const getDate = (date: string | Date | undefined | null): Date | undefine
   try {
     if (!date || date === "") return;
 
+    // oxlint-disable-next-line unicorn/no-instanceof-builtins -- a String object is a valid input
     if (typeof date !== "string" && !(date instanceof String)) return date;
 
     const [yearString, monthString, dayString] = date.substring(0, 10).split("-");
@@ -400,6 +437,7 @@ export const generateDateArray = (startDate: string | Date, endDate: string | Da
   const dateArray = [];
 
   // Use a while loop to generate dates between the range
+  // oxlint-disable-next-line eslint/no-unmodified-loop-condition -- setDate below moves start
   while (start <= end) {
     // Push the current date (converted to ISO string for consistency)
     dateArray.push({
@@ -488,6 +526,7 @@ export const checkDateCriteria = (dateToCheck: Date | null, filterDate: Date, ty
  * - Same year, same month: "Jan 24 - 28, 2025"
  * - Same year, different month: "Jan 24 - Feb 6, 2025"
  * - Different year: "Dec 28, 2024 - Jan 4, 2025"
+ * Other languages merge the same parts in their own order.
  */
 export const formatDateRange = (
   parsedStartDate: Date | null | undefined,
@@ -500,16 +539,19 @@ export const formatDateRange = (
 
   // If only start date is provided
   if (parsedStartDate && !parsedEndDate) {
-    return format(parsedStartDate, "MMM dd, yyyy");
+    return formatLocalizedDate(parsedStartDate, "MMM dd, yyyy");
   }
 
   // If only end date is provided
   if (!parsedStartDate && parsedEndDate) {
-    return format(parsedEndDate, "MMM dd, yyyy");
+    return formatLocalizedDate(parsedEndDate, "MMM dd, yyyy");
   }
 
   // If both dates are provided
   if (parsedStartDate && parsedEndDate) {
+    const localized = localizeDateRange(parsedStartDate, parsedEndDate, "MMM dd, yyyy");
+    if (localized) return localized;
+
     const startYear = parsedStartDate.getFullYear();
     const startMonth = parsedStartDate.getMonth();
     const endYear = parsedEndDate.getFullYear();

@@ -13,6 +13,7 @@ export * from "./calendar";
 export * from "./color";
 export * from "./common";
 export * from "./cycle";
+export * from "./date-locale";
 export * from "./datetime";
 export * from "./distribution-update";
 export * from "./editor";

@@ -14,7 +14,7 @@ import { InputField } from "@makeplane/propel/components/input-field";
 import { TextAreaField } from "@makeplane/propel/components/text-area-field";
 import { DeleteOutline, KeyOutline, MailCheckOutline, TickOutline } from "@makeplane/propel/icons";
 import { setToast } from "@plane/blocks/toast";
-import { cn } from "@plane/utils";
+import { cn, getDateFormatter } from "@plane/utils";
 // components
 import { SettingsHeading } from "@/components/settings/heading";
 // hooks
@@ -25,21 +25,17 @@ import { EmailReceiptLedger } from "./email-receipts";
 
 const userService = new UserService();
 const STATUS_KEY = "CURRENT_USER_EMAIL_SECURITY";
-const DATE_FORMATTER = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
-const TIMESTAMP_FORMATTER = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
+const DATE_FORMAT = { dateStyle: "medium", timeZone: "UTC" } as const;
+const TIMESTAMP_FORMAT = { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" } as const;
 
 const formatDate = (value: string): string => {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Unknown" : `${DATE_FORMATTER.format(date)} UTC`;
+  return Number.isNaN(date.getTime()) ? "Unknown" : `${getDateFormatter(DATE_FORMAT, "en-GB").format(date)} UTC`;
 };
 
 const formatTimestamp = (value: string): string => {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Unknown" : `${TIMESTAMP_FORMATTER.format(date)} UTC`;
+  return Number.isNaN(date.getTime()) ? "Unknown" : `${getDateFormatter(TIMESTAMP_FORMAT, "en-GB").format(date)} UTC`;
 };
 
 const busyActionReducer = (_current: string | null, next: string | null): string | null => next;

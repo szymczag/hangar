@@ -10,6 +10,7 @@ import { SelectField } from "@makeplane/propel/components/select-field";
 import { START_OF_THE_WEEK_OPTIONS } from "@plane/constants";
 import { setToast } from "@plane/blocks/toast";
 import type { EStartOfTheWeek } from "@plane/types";
+import { formatWeekday } from "@plane/utils";
 // components
 import { SettingsControlItem } from "@/components/settings/control-item";
 // hooks
@@ -39,7 +40,7 @@ export const StartOfWeekPreference = observer(function StartOfWeekPreference(pro
           aria-label={props.option.title}
           size="md"
           width="fit"
-          options={START_OF_THE_WEEK_OPTIONS}
+          options={START_OF_THE_WEEK_OPTIONS.map(({ value }) => ({ value, label: formatWeekday(value, "EEEE") }))}
           value={userProfile.start_of_the_week}
           onValueChange={(value) => {
             if (value !== null) void handleStartOfWeekChange(value);

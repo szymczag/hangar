@@ -25,18 +25,18 @@ export const weeks: WeekMonthDataType[] = [
 ];
 
 export const months: WeekMonthDataType[] = [
-  { key: 0, shortTitle: "jan", title: "january", abbreviation: "Jan" },
-  { key: 1, shortTitle: "feb", title: "february", abbreviation: "Feb" },
-  { key: 2, shortTitle: "mar", title: "march", abbreviation: "Mar" },
-  { key: 3, shortTitle: "apr", title: "april", abbreviation: "Apr" },
-  { key: 4, shortTitle: "may", title: "may", abbreviation: "May" },
-  { key: 5, shortTitle: "jun", title: "june", abbreviation: "Jun" },
-  { key: 6, shortTitle: "jul", title: "july", abbreviation: "Jul" },
-  { key: 7, shortTitle: "aug", title: "august", abbreviation: "Aug" },
-  { key: 8, shortTitle: "sept", title: "september", abbreviation: "Sept" },
-  { key: 9, shortTitle: "oct", title: "october", abbreviation: "Oct" },
-  { key: 10, shortTitle: "nov", title: "november", abbreviation: "Nov" },
-  { key: 11, shortTitle: "dec", title: "december", abbreviation: "Dec" },
+  { key: 0, shortTitle: "jan", title: "January", abbreviation: "Jan" },
+  { key: 1, shortTitle: "feb", title: "February", abbreviation: "Feb" },
+  { key: 2, shortTitle: "mar", title: "March", abbreviation: "Mar" },
+  { key: 3, shortTitle: "apr", title: "April", abbreviation: "Apr" },
+  { key: 4, shortTitle: "may", title: "May", abbreviation: "May" },
+  { key: 5, shortTitle: "jun", title: "June", abbreviation: "Jun" },
+  { key: 6, shortTitle: "jul", title: "July", abbreviation: "Jul" },
+  { key: 7, shortTitle: "aug", title: "August", abbreviation: "Aug" },
+  { key: 8, shortTitle: "sept", title: "September", abbreviation: "Sept" },
+  { key: 9, shortTitle: "oct", title: "October", abbreviation: "Oct" },
+  { key: 10, shortTitle: "nov", title: "November", abbreviation: "Nov" },
+  { key: 11, shortTitle: "dec", title: "December", abbreviation: "Dec" },
 ];
 
 export const quarters: WeekMonthDataType[] = [

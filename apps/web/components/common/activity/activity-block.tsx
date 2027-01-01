@@ -5,6 +5,7 @@
  */
 
 import type { FC, ReactNode } from "react";
+import { observer } from "mobx-react";
 import { HierarchyOutline } from "@makeplane/propel/icons";
 // types
 import { Tooltip } from "@makeplane/propel/components/tooltip";
@@ -25,7 +26,7 @@ type TActivityBlockComponent = {
   customUserName?: string;
 };
 
-export function ActivityBlockComponent(props: TActivityBlockComponent) {
+export const ActivityBlockComponent = observer(function ActivityBlockComponent(props: TActivityBlockComponent) {
   const { icon: Icon, activity, ends, children, customUserName } = props;
   // hooks
   const { isMobile } = usePlatformOS();
@@ -65,4 +66,4 @@ export function ActivityBlockComponent(props: TActivityBlockComponent) {
       </div>
     </div>
   );
-}
+});

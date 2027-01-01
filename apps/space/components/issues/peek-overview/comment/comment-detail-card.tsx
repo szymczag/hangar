@@ -17,7 +17,7 @@ import { ActivityCommentCard, ActivityCommentHeader, ActivityTimelineTimestamp }
 import type { EditorRefApi } from "@plane/editor";
 import { useTranslation } from "@plane/i18n";
 import type { TIssuePublicComment } from "@plane/types";
-import { calculateTimeAgo, getFileURL, renderFormattedDate, renderFormattedTime } from "@plane/utils";
+import { calculateTimeAgo, getFileURL, renderFormattedDateTime } from "@plane/utils";
 // components
 import { LiteTextEditor } from "@/components/editor/lite-text-editor";
 import { CommentReactions } from "@/components/issues/peek-overview/comment/comment-reactions";
@@ -92,9 +92,7 @@ export const CommentCard = observer(function CommentCard(props: Props) {
           author={displayName}
           action="commented"
           timestamp={
-            <ActivityTimelineTimestamp
-              tooltip={`${renderFormattedDate(comment.created_at)} at ${renderFormattedTime(comment.created_at)}`}
-            >
+            <ActivityTimelineTimestamp tooltip={renderFormattedDateTime(comment.created_at)}>
               {calculateTimeAgo(comment.created_at)}
             </ActivityTimelineTimestamp>
           }

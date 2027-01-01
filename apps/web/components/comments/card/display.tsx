@@ -16,7 +16,7 @@ import { useHashScroll } from "@plane/hooks";
 import { GlobeOutline, LockOutline } from "@makeplane/propel/icons";
 import { EIssueCommentAccessSpecifier } from "@plane/types";
 import type { TCommentsOperations, TIssueComment } from "@plane/types";
-import { calculateTimeAgo, getFileURL, renderFormattedDate, renderFormattedTime } from "@plane/utils";
+import { calculateTimeAgo, getFileURL, renderFormattedDateTime } from "@plane/utils";
 // components
 import { LiteTextEditor } from "@/components/editor/lite-text";
 // local imports
@@ -135,9 +135,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
             ) : undefined
           }
           timestamp={
-            <ActivityTimelineTimestamp
-              tooltip={`${renderFormattedDate(comment.created_at)} at ${renderFormattedTime(comment.created_at)}`}
-            >
+            <ActivityTimelineTimestamp tooltip={renderFormattedDateTime(comment.created_at)}>
               {calculateTimeAgo(comment.created_at)}
               {comment.edited_at && " (edited)"}
             </ActivityTimelineTimestamp>

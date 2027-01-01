@@ -5,7 +5,7 @@
  */
 
 import { useCallback } from "react";
-import { format } from "date-fns";
+import { formatLocalizedDate } from "@plane/utils";
 import { useProject } from "@/hooks/store/use-project";
 import { useUser } from "@/hooks/store/user";
 
@@ -28,7 +28,7 @@ export const useTimeZoneConverter = (projectId: string) => {
       // convert the date to the user's timezone
       const convertedDate = new Date(date).toLocaleString("en-US", { timeZone: userTimezone });
       // return the formatted date
-      return format(convertedDate, formatToken);
+      return formatLocalizedDate(new Date(convertedDate), formatToken);
     },
     [userTimezone]
   );

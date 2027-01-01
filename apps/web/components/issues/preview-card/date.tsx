@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { observer } from "mobx-react";
 import { CalendarOutline, DueDateOutline, StartDateOutline } from "@makeplane/propel/icons";
 // plane imports
 import type { TStateGroups } from "@plane/types";
@@ -15,7 +16,7 @@ type Props = {
   targetDate: string | null;
 };
 
-export function WorkItemPreviewCardDate(props: Props) {
+export const WorkItemPreviewCardDate = observer(function WorkItemPreviewCardDate(props: Props) {
   const { startDate, stateGroup, targetDate } = props;
   // derived values
   const isDateRangeEnabled = Boolean(startDate && targetDate);
@@ -45,4 +46,4 @@ export function WorkItemPreviewCardDate(props: Props) {
       )}
     </div>
   );
-}
+});

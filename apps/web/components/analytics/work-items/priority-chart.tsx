@@ -52,7 +52,7 @@ interface Props {
 const analyticsService = new AnalyticsService();
 const PriorityChart = observer(function PriorityChart(props: Props) {
   const { x_axis, y_axis, group_by } = props;
-  const { t } = useTranslation();
+  const { currentLocale, t } = useTranslation();
   // store hooks
   const { selectedDuration, selectedProjects, selectedCycle, selectedModule, isPeekView, isEpic } = useAnalytics();
   const { workspaceStates } = useProjectState();
@@ -82,7 +82,8 @@ const PriorityChart = observer(function PriorityChart(props: Props) {
   const parsedData = useMemo(
     () =>
       priorityChartData && parseChartData(priorityChartData, props.x_axis, props.group_by, props.x_axis_date_grouping),
-    [priorityChartData, props.x_axis, props.group_by, props.x_axis_date_grouping]
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the names can be dates in the app language
+    [priorityChartData, props.x_axis, props.group_by, props.x_axis_date_grouping, currentLocale]
   );
   const chart_model = props.group_by ? EChartModels.STACKED : EChartModels.BASIC;
 

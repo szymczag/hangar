@@ -5,6 +5,7 @@
  */
 
 import { useRouter } from "next/navigation";
+import { observer } from "mobx-react";
 // plane types
 import { Logo } from "@plane/blocks/emoji-icon-picker";
 import type { TActivityEntityData, TProjectEntityData } from "@plane/types";
@@ -19,7 +20,7 @@ type BlockProps = {
   ref: React.RefObject<HTMLDivElement | null>;
   workspaceSlug: string;
 };
-export function RecentProject(props: BlockProps) {
+export const RecentProject = observer(function RecentProject(props: BlockProps) {
   const { activity, ref, workspaceSlug } = props;
   // router
   const router = useRouter();
@@ -69,4 +70,4 @@ export function RecentProject(props: BlockProps) {
       }}
     />
   );
-}
+});

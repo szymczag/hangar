@@ -5,6 +5,7 @@
  */
 
 import type { ReactNode } from "react";
+import { observer } from "mobx-react";
 import { HierarchyOutline } from "@makeplane/propel/icons";
 // plane imports
 import { ActivityTimelineItem, ActivityTimelineTimestamp } from "@plane/blocks/activity";
@@ -23,7 +24,9 @@ type TIssueActivityBlockComponent = {
   customUserName?: string;
 };
 
-export function IssueActivityBlockComponent(props: TIssueActivityBlockComponent) {
+export const IssueActivityBlockComponent = observer(function IssueActivityBlockComponent(
+  props: TIssueActivityBlockComponent
+) {
   const { icon, activityId, ends, children, customUserName } = props;
   // hooks
   const {
@@ -56,4 +59,4 @@ export function IssueActivityBlockComponent(props: TIssueActivityBlockComponent)
       {children}
     </ActivityTimelineItem>
   );
-}
+});

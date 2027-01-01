@@ -9,6 +9,7 @@ import { addDays } from "date-fns";
 // ui
 import { useTranslation } from "@plane/i18n";
 import { Button } from "@makeplane/propel/components/button";
+import { getCalendarLocaleProps } from "@plane/utils";
 import { Calendar } from "@makeplane/propel/components/calendar";
 import { Dialog, DialogActions, DialogBody, DialogContent, DialogMain } from "@makeplane/propel/components/dialog";
 
@@ -57,6 +58,7 @@ export function InboxIssueSnoozeModal(props: InboxIssueSnoozeModalProps) {
         <DialogMain>
           <DialogBody>
             <Calendar
+              {...getCalendarLocaleProps()}
               selected={date}
               defaultMonth={date}
               onSelect={(selected: Date | undefined) => {
