@@ -17,6 +17,9 @@ export default {
   },
   test: {
     environment: "node",
+    // i18next-icu imports the CommonJS intl-messageformat as a default, which plain Node resolves to
+    // the module object: messages would then come back with their {variables} unfilled.
+    server: { deps: { inline: ["i18next-icu"] } },
     // Restricted to TypeScript suites. apps/web/tests/*.test.mjs are node:test
     // contracts with no vitest suite in them, run separately by the
     // test:react-runtime-contracts script; without this vitest collects them

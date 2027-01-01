@@ -20,6 +20,9 @@ export default {
   },
   test: {
     environment: "node",
+    // i18next-icu imports the CommonJS intl-messageformat as a default, which plain Node resolves to
+    // the module object: messages would then come back with their {variables} unfilled.
+    server: { deps: { inline: ["i18next-icu"] } },
     include: ["**/*.test.ts", "**/*.test.tsx"],
     exclude: ["**/node_modules/**", "**/build/**", "**/dist/**"],
   },

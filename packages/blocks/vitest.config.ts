@@ -11,6 +11,9 @@ export default defineConfig({
     // Hangar: the keyboard-walk Select tests take about 2 s locally but exceeded the 5 s default on CI runners,
     // where turbo runs every package's tests at once.
     testTimeout: 20_000,
+    // Hangar: i18next-icu imports the CommonJS intl-messageformat as a default, which plain Node resolves to
+    // the module object: messages would then come back with their {variables} unfilled.
+    server: { deps: { inline: ["i18next-icu"] } },
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],

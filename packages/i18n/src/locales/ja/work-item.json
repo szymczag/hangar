@@ -271,7 +271,12 @@
       "click_to_upvote": "クリックして賛成票を投じる",
       "click_to_downvote": "クリックして反対票を投じる",
       "click_to_view_upvotes": "クリックして賛成票を表示",
-      "click_to_view_downvotes": "クリックして反対票を表示"
+      "click_to_view_downvotes": "クリックして反対票を表示",
+      "title": "投票",
+      "upvotes_count": "{count, plural, one {#件の賛成票} other {#件の賛成票}}",
+      "downvotes_count": "{count, plural, one {#件の反対票} other {#件の反対票}}",
+      "no_upvotes": "賛成票はまだありません",
+      "no_downvotes": "反対票はまだありません"
     },
     "archived_banner": "この作業項目はアーカイブされています。変更するには復元してください。",
     "archived_group": {
