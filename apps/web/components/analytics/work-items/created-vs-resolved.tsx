@@ -35,7 +35,7 @@ const CreatedVsResolved = observer(function CreatedVsResolved() {
     isEpic,
   } = useAnalytics();
   const params = useParams();
-  const { t } = useTranslation();
+  const { currentLocale, t } = useTranslation();
   const workspaceSlug = params.workspaceSlug.toString();
   const { data: createdVsResolvedData, isLoading: isCreatedVsResolvedLoading } = useSWR(
     `created-vs-resolved-${workspaceSlug}-${selectedDuration}-${selectedProjects}-${selectedCycle}-${selectedModule}-${isPeekView}-${isEpic}`,
@@ -60,7 +60,8 @@ const CreatedVsResolved = observer(function CreatedVsResolved() {
       [datum.key]: datum.count,
       name: renderFormattedDate(datum.key) ?? datum.key,
     }));
-  }, [createdVsResolvedData]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the names are dates in the app language
+  }, [createdVsResolvedData, currentLocale]);
 
   const areas = useMemo(
     () => [

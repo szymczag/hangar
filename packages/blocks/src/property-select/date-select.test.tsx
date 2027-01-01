@@ -5,9 +5,10 @@
  */
 
 import { useState } from "react";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { initPromise, setLanguage } from "@plane/i18n";
 import type { DateRangeValue } from "./date-range-select";
 import { DateRangeSelect } from "./date-range-select";
 import { DateSelect } from "./date-select";
@@ -352,5 +353,49 @@ describe("DateRangeSelect", () => {
     const last = onChange.mock.calls.at(-1)?.[0] as { from: Date | null; to: Date | null };
     expect(last.from?.getDate()).toBe(12);
     expect(last.to?.getDate()).toBe(15);
+  });
+});
+
+describe("date pickers in the app language", () => {
+  beforeAll(() => initPromise);
+  afterAll(() => setLanguage("en"));
+
+  it("turns an open picker to Polish, and still reports the same day", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <DateSelect
+        value={new Date(2025, 5, 10)}
+        onChange={onChange}
+        variant="select-md"
+        placeholder="--"
+        weekStartsOn={0}
+        defaultOpen
+      />
+    );
+    expect(day("June 10th, 2025")).toBeDefined();
+
+    await act(() => setLanguage("pl"));
+
+    expect(screen.getByText("10 cze 2025")).toBeDefined();
+    // The week still starts on the day the user set, not on the Polish Monday.
+    const weekdays = within(popup().getByRole("grid")).getAllByRole("columnheader", { hidden: true });
+    expect(weekdays.map((cell) => cell.textContent)).toEqual(["niedz.", "pon.", "wt.", "śr.", "czw.", "pt.", "sob."]);
+    await user.click(day("15 czerwca 2025"));
+    expect((onChange.mock.calls[0]?.[0] as Date).toDateString()).toBe("Sun Jun 15 2025");
+  });
+
+  it("merges a range in Polish order", async () => {
+    await act(() => setLanguage("pl"));
+    render(
+      <DateRangeSelect
+        value={{ from: new Date(2025, 5, 10), to: new Date(2025, 5, 24) }}
+        onChange={vi.fn()}
+        variant="select-md"
+        placeholder="--"
+        mergeDates
+      />
+    );
+    expect(screen.getByRole("button", { name: "10–24 cze 2025" })).toBeDefined();
   });
 });

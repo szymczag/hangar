@@ -5,6 +5,7 @@
  */
 
 import type { ReactNode } from "react";
+import { observer } from "mobx-react";
 // plane imports
 import type { TNotification } from "@plane/types";
 import {
@@ -170,7 +171,7 @@ const getNotificationContentDetails = (
   return null;
 };
 
-export function NotificationContent({
+export const NotificationContent = observer(function NotificationContent({
   notification,
   workspaceId,
   workspaceSlug,
@@ -258,4 +259,4 @@ export function NotificationContent({
       )}
     </>
   );
-}
+});

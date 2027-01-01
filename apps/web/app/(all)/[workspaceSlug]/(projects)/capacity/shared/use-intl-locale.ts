@@ -5,16 +5,9 @@
  */
 
 import { useTranslation } from "@plane/i18n";
+import { toIntlLocale } from "@plane/utils";
 
-/**
- * The BCP 47 tag `Intl` should format with, for an app language code.
- *
- * The app stores Ukrainian as "ua", which `Intl` does not know: it would fall
- * back to the runtime default. Every other app code is already a valid tag.
- */
-export function toIntlLocale(language: string | undefined) {
-  return language === "ua" ? "uk" : language;
-}
+export { toIntlLocale };
 
 /** The app language the person picked, as a locale for `Intl` date formatting. */
 export function useIntlLocale() {

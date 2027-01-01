@@ -13,7 +13,7 @@ import { ChevronLeftOutline, ChevronRightOutline } from "@makeplane/propel/icons
 //hooks
 // icons
 // constants
-import { getDate } from "@plane/utils";
+import { formatLocalizedDate, getDate, localizeDateRange } from "@plane/utils";
 import { MONTHS_LIST } from "@plane/constants";
 import { useCalendarView } from "@/hooks/store/use-calendar-view";
 import type { ICycleIssuesFilter } from "@/store/issue/cycle";
@@ -48,7 +48,10 @@ export const CalendarMonthsDropdown = observer(function CalendarMonthsDropdown(p
     if (!firstDay || !lastDay) return "Week view";
 
     if (firstDay.getMonth() === lastDay.getMonth() && firstDay.getFullYear() === lastDay.getFullYear())
-      return `${MONTHS_LIST[firstDay.getMonth() + 1].title} ${firstDay.getFullYear()}`;
+      return formatLocalizedDate(firstDay, "MMMM yyyy");
+
+    const localized = localizeDateRange(firstDay, lastDay, "MMM yyyy");
+    if (localized) return localized;
 
     if (firstDay.getFullYear() !== lastDay.getFullYear()) {
       return `${MONTHS_LIST[firstDay.getMonth() + 1].shortTitle} ${firstDay.getFullYear()} - ${
@@ -75,9 +78,7 @@ export const CalendarMonthsDropdown = observer(function CalendarMonthsDropdown(p
             type="button"
             className="rounded-xs text-h5-semibold outline-none focus-visible:ring-2 focus-visible:ring-accent-strong"
           >
-            {calendarLayout === "month"
-              ? `${MONTHS_LIST[activeMonthDate.getMonth() + 1].title} ${activeMonthDate.getFullYear()}`
-              : getWeekLayoutHeader()}
+            {calendarLayout === "month" ? formatLocalizedDate(activeMonthDate, "MMMM yyyy") : getWeekLayoutHeader()}
           </button>
         }
       />
@@ -107,19 +108,19 @@ export const CalendarMonthsDropdown = observer(function CalendarMonthsDropdown(p
             />
           </div>
           <div className="grid grid-cols-4 items-stretch justify-items-stretch gap-4 pt-3">
-            {Object.values(MONTHS_LIST).map((month, index) => (
-              <Toggle
-                key={month.shortTitle}
-                size="xs"
-                label={month.shortTitle}
-                aria-label={`${month.title} ${activeMonthDate.getFullYear()}`}
-                pressed={activeMonthDate.getMonth() === index}
-                onClick={() => {
-                  const newDate = new Date(activeMonthDate.getFullYear(), index, 1);
-                  handleDateChange(newDate);
-                }}
-              />
-            ))}
+            {Object.values(MONTHS_LIST).map((month, index) => {
+              const firstOfMonth = new Date(activeMonthDate.getFullYear(), index, 1);
+              return (
+                <Toggle
+                  key={month.shortTitle}
+                  size="xs"
+                  label={formatLocalizedDate(firstOfMonth, "MMM")}
+                  aria-label={formatLocalizedDate(firstOfMonth, "MMMM yyyy")}
+                  pressed={activeMonthDate.getMonth() === index}
+                  onClick={() => handleDateChange(firstOfMonth)}
+                />
+              );
+            })}
           </div>
         </div>
       </PopoverContent>

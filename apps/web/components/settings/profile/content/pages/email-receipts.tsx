@@ -7,6 +7,7 @@
 import { useState } from "react";
 import useSWR from "swr";
 import type { IEmailReceipt } from "@plane/types";
+import { getDateFormatter } from "@plane/utils";
 import { Badge } from "@makeplane/propel/components/badge";
 import { Button } from "@makeplane/propel/components/button";
 import { Icon } from "@makeplane/propel/components/icon";
@@ -16,15 +17,11 @@ import { SettingsHeading } from "@/components/settings/heading";
 import { UserService } from "@/services/user.service";
 
 const userService = new UserService();
-const TIMESTAMP_FORMATTER = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
+const TIMESTAMP_FORMAT = { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" } as const;
 
 const formatTimestamp = (value: string): string => {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Unknown" : `${TIMESTAMP_FORMATTER.format(date)} UTC`;
+  return Number.isNaN(date.getTime()) ? "Unknown" : `${getDateFormatter(TIMESTAMP_FORMAT, "en-GB").format(date)} UTC`;
 };
 
 const stateLabel = (receipt: IEmailReceipt) => {

@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { observer } from "mobx-react";
 import { DeleteOutline, EditOutline, NewTabOutline } from "@makeplane/propel/icons";
 import { useCopyWithToast } from "@plane/blocks/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
@@ -21,7 +22,7 @@ export type TIssueLinkDetail = {
   isNotAllowed: boolean;
 };
 
-export function IssueLinkDetail(props: TIssueLinkDetail) {
+export const IssueLinkDetail = observer(function IssueLinkDetail(props: TIssueLinkDetail) {
   // props
   const { linkId, linkOperations, isNotAllowed } = props;
   // hooks
@@ -126,4 +127,4 @@ export function IssueLinkDetail(props: TIssueLinkDetail) {
       </div>
     </div>
   );
-}
+});

@@ -14,10 +14,9 @@ import type { TGroupedIssues, TIssue, TIssueMap, TPaginationData, ICalendarDate 
 // types
 // ui
 // components
-import { cn, renderFormattedPayloadDate } from "@plane/utils";
+import { cn, formatLocalizedDate, localizeDate, renderFormattedPayloadDate } from "@plane/utils";
 import { highlightIssueOnDrop } from "@/components/issues/issue-layouts/utils";
 // helpers
-import { MONTHS_LIST } from "@plane/constants";
 // helpers
 // types
 import type { ICycleIssuesFilter } from "@/store/issue/cycle";
@@ -52,6 +51,27 @@ type Props = {
   canEditProperties: (projectId: string | undefined) => boolean;
   isEpic?: boolean;
 };
+
+/** The number of the day, with the month on its first day. Today's number stands alone in a circle. */
+export const DayLabel = observer(function DayLabel({ date, isToday }: { date: Date; isToday: boolean }) {
+  const isFirstOfMonth = date.getDate() === 1;
+  // Other languages have their own order, as in "1 sty".
+  const localized = isFirstOfMonth && !isToday ? localizeDate(date, "MMM dd") : undefined;
+  if (localized) return <>{localized}</>;
+
+  return (
+    <>
+      {isFirstOfMonth && <span>{formatLocalizedDate(date, "MMM")}</span>}
+      {isToday ? (
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-primary text-on-color">
+          {date.getDate()}
+        </span>
+      ) : (
+        <>{date.getDate()}</>
+      )}
+    </>
+  );
+});
 
 export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
   const {
@@ -157,14 +177,7 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
               : "font-medium" // if week layout, highlight all days
           } ${isWeekend ? "bg-layer-1" : "bg-layer-transparent"} `}
         >
-          {date.date.getDate() === 1 && <span>{MONTHS_LIST[date.date.getMonth() + 1].shortTitle}</span>}
-          {isToday ? (
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-primary text-on-color">
-              {date.date.getDate()}
-            </span>
-          ) : (
-            <>{date.date.getDate()}</>
-          )}
+          <DayLabel date={date.date} isToday={isToday} />
         </div>
 
         {/* content */}

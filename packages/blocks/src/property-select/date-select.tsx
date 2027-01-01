@@ -5,8 +5,9 @@
  */
 
 import { useState } from "react";
-import { format } from "date-fns";
 import { Calendar } from "@makeplane/propel/components/calendar";
+import { useTranslation } from "@plane/i18n";
+import { formatLocalizedDate, getCalendarLocaleProps } from "@plane/utils";
 import type { DateSelectCommonProps } from "./date-select-shell";
 import { DateSelectShell } from "./date-select-shell";
 import { buildDisabledMatchers, DEFAULT_DATE_FORMAT_TOKEN } from "./date-select.utils";
@@ -36,10 +37,12 @@ export function DateSelect(props: DateSelectProps) {
     clearable = false,
     onClose,
   } = props;
+  // the label and the calendar are in the app language: render again when it changes
+  useTranslation();
   // states
   const [isOpen, setIsOpen] = useState(props.defaultOpen ?? false);
   // derived values
-  const formatted = value ? format(value, formatToken) : "";
+  const formatted = value ? formatLocalizedDate(value, formatToken) : "";
   const disabledMatchers = buildDisabledMatchers(minDate, maxDate);
 
   const handleOpenChange = (open: boolean) => {
@@ -62,6 +65,7 @@ export function DateSelect(props: DateSelectProps) {
       }}
     >
       <Calendar
+        {...getCalendarLocaleProps()}
         mode="single"
         selected={value ?? undefined}
         defaultMonth={value ?? defaultMonth}

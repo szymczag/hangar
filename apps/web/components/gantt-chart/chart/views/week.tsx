@@ -6,7 +6,7 @@
 
 import { observer } from "mobx-react";
 // plane utils
-import { cn } from "@plane/utils";
+import { cn, localizeDate, localizeDateRange } from "@plane/utils";
 // hooks
 import { useTimeLineChartStore } from "@/hooks/use-timeline-chart";
 //
@@ -35,12 +35,12 @@ export const WeekChartView = observer(function WeekChartView(_props: any) {
               {/** Main Months Title */}
               <div className="inline-flex h-7 w-full justify-between border-r-[0.5px] border-b-[0.5px] border-subtle-1">
                 <div
-                  className="sticky z-[1] m-1 flex items-center bg-surface-1 px-3 py-1 text-body-xs-regular whitespace-nowrap text-secondary capitalize"
+                  className="sticky z-[1] m-1 flex items-center bg-surface-1 px-3 py-1 text-body-xs-regular whitespace-nowrap text-secondary"
                   style={{
                     left: `${SIDEBAR_WIDTH}px`,
                   }}
                 >
-                  {block?.title}
+                  {localizeDateRange(block.startDate, block.endDate, "MMM yyyy") ?? block.title}
                 </div>
                 <div className="sticky px-3 py-2 text-caption-sm-regular whitespace-nowrap text-placeholder capitalize">
                   {block?.weekData?.title}
@@ -61,7 +61,7 @@ export const WeekChartView = observer(function WeekChartView(_props: any) {
                     style={{ width: `${currentViewData?.data.dayWidth}px` }}
                   >
                     <div className="space-x-1 text-caption-sm-medium text-placeholder">
-                      {weekDay.dayData.abbreviation}
+                      {localizeDate(weekDay.date, "EEE") ?? weekDay.dayData.abbreviation}
                     </div>
                     <div className="space-x-1 text-caption-sm-medium">
                       <span

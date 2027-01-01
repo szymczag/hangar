@@ -8,17 +8,23 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import ICU from "i18next-icu";
 import resourcesToBackend from "i18next-resources-to-backend";
+import { setDateLocale } from "@plane/utils";
 import { SUPPORTED_LANGUAGES, FALLBACK_LANGUAGE, LANGUAGE_STORAGE_KEY } from "../constants/language";
 import { NAMESPACES, DEFAULT_NAMESPACE } from "../constants/namespaces";
 
 import type { i18n as I18nInstance } from "i18next";
 
+// oxlint-disable-next-line import/no-named-as-default-member -- the default export is the i18next API
 export const i18nInstance: I18nInstance = i18n.createInstance();
 
 i18nInstance
   .use(ICU)
   .use(initReactI18next)
   .use(resourcesToBackend((language: string, namespace: string) => import(`../locales/${language}/${namespace}.json`)));
+
+// Registered before init and before any component subscribes, so dates never lag behind the texts.
+// The resolved language is the one the texts are in, whatever an old stored value says.
+i18nInstance.on("languageChanged", () => setDateLocale(i18nInstance.resolvedLanguage ?? FALLBACK_LANGUAGE));
 
 const initialLng =
   typeof window !== "undefined" ? localStorage.getItem(LANGUAGE_STORAGE_KEY) || FALLBACK_LANGUAGE : FALLBACK_LANGUAGE;

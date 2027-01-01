@@ -5,6 +5,7 @@
  */
 
 import { useRouter } from "next/navigation";
+import { observer } from "mobx-react";
 import { Avatar } from "@makeplane/propel/components/avatar";
 import { Logo } from "@plane/blocks/emoji-icon-picker";
 import { PagesOutline } from "@makeplane/propel/icons";
@@ -21,7 +22,7 @@ type BlockProps = {
   workspaceSlug: string;
 };
 
-export function RecentPage(props: BlockProps) {
+export const RecentPage = observer(function RecentPage(props: BlockProps) {
   const { activity, ref, workspaceSlug } = props;
   // router
   const router = useRouter();
@@ -87,4 +88,4 @@ export function RecentPage(props: BlockProps) {
       }}
     />
   );
-}
+});

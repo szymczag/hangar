@@ -39,6 +39,7 @@
     "lodash-es": "catalog:",
     "lucide-react": "catalog:",
     "mdast": "catalog:",
+    "mobx": "catalog:",
     "react": "catalog:",
     "rehype-parse": "catalog:",
     "rehype-remark": "catalog:",

@@ -6,7 +6,7 @@
 
 import { observer } from "mobx-react";
 // plane utils
-import { cn } from "@plane/utils";
+import { cn, localizeDate, localizeDateRange } from "@plane/utils";
 // hooks
 import { useTimeLineChartStore } from "@/hooks/use-timeline-chart";
 //
@@ -35,12 +35,16 @@ export const QuarterChartView = observer(function QuarterChartView(_props: any) 
               {/** Main Quarter Title */}
               <div className="inline-flex h-7 w-full justify-between border-r-[0.5px] border-b-[0.5px] border-subtle-1">
                 <div
-                  className="sticky z-[1] my-1 flex items-center bg-surface-1 px-3 py-1 text-body-sm-regular whitespace-nowrap text-secondary capitalize"
+                  className="sticky z-[1] my-1 flex items-center bg-surface-1 px-3 py-1 text-body-sm-regular whitespace-nowrap text-secondary"
                   style={{
                     left: `${SIDEBAR_WIDTH}px`,
                   }}
                 >
-                  {quarterBlock?.title}
+                  {localizeDateRange(
+                    new Date(quarterBlock.year, quarterBlock.quarterNumber * 3),
+                    new Date(quarterBlock.year, quarterBlock.quarterNumber * 3 + 2),
+                    "MMM yyyy"
+                  ) ?? quarterBlock.title}
                   {quarterBlock.today && (
                     <span
                       className={cn("ml-2 rounded-sm bg-accent-primary px-1 text-caption-2xs-medium text-on-color")}
@@ -73,7 +77,8 @@ export const QuarterChartView = observer(function QuarterChartView(_props: any) 
                           "rounded-lg bg-accent-primary px-2 text-on-color": monthBlock.today,
                         })}
                       >
-                        {monthBlock.monthData.shortTitle}
+                        {localizeDate(new Date(monthBlock.year, monthBlock.month), "MMM") ??
+                          monthBlock.monthData.shortTitle}
                       </span>
                     </div>
                   </div>
