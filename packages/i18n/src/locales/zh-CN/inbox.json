@@ -54,15 +54,11 @@
       "mark_as_duplicate": "标记为重复",
       "move": "将 {value} 移至项目工作项"
     },
-    "source": {
-      "in-app": "应用内"
-    },
     "order_by": {
       "created_at": "创建时间",
       "updated_at": "更新时间",
       "id": "ID"
     },
-    "label": "收集",
     "page_label": "{workspace} - 收集",
     "modal": {
       "title": "创建收集工作项"
@@ -72,21 +68,9 @@
       "closed": "已处理"
     },
     "empty_state": {
-      "sidebar_open_tab": {
-        "title": "没有未处理的工作项",
-        "description": "在此处查找未处理的工作项。创建新工作项。"
-      },
       "sidebar_closed_tab": {
-        "title": "没有已处理的工作项",
         "no_requests": "尚无已关闭的请求",
         "description": "所有已接受或已拒绝的工作项都可以在这里找到。"
-      },
-      "sidebar_filter": {
-        "title": "没有匹配的工作项",
-        "description": "收集中没有符合筛选条件的工作项。创建新工作项。"
-      },
-      "detail": {
-        "title": "选择一个工作项以查看其详细信息。"
       }
     }
   }

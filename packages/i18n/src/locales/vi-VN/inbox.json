@@ -54,15 +54,11 @@
       "mark_as_duplicate": "Đánh dấu là trùng lặp",
       "move": "Di chuyển {value} đến mục công việc dự án"
     },
-    "source": {
-      "in-app": "Trong ứng dụng"
-    },
     "order_by": {
       "created_at": "Thời gian tạo",
       "updated_at": "Thời gian cập nhật",
       "id": "ID"
     },
-    "label": "Thu thập",
     "page_label": "{workspace} - Thu thập",
     "modal": {
       "title": "Tạo mục công việc thu thập"
@@ -72,21 +68,9 @@
       "closed": "Đã xử lý"
     },
     "empty_state": {
-      "sidebar_open_tab": {
-        "title": "Không có mục công việc chưa xử lý",
-        "description": "Tìm mục công việc chưa xử lý tại đây. Tạo mục công việc mới."
-      },
       "sidebar_closed_tab": {
-        "title": "Không có mục công việc đã xử lý",
         "no_requests": "Chưa có yêu cầu nào được đóng",
         "description": "Tất cả mục công việc đã chấp nhận hoặc từ chối có thể được tìm thấy ở đây."
-      },
-      "sidebar_filter": {
-        "title": "Không có mục công việc phù hợp",
-        "description": "Không có mục công việc trong thu thập phù hợp với bộ lọc của bạn. Tạo mục công việc mới."
-      },
-      "detail": {
-        "title": "Chọn một mục công việc để xem chi tiết."
       }
     }
   }

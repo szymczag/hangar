@@ -28,14 +28,6 @@
       "detail": {
         "title": "Chọn để xem chi tiết.",
         "description": "Chọn một thông báo để xem chi tiết."
-      },
-      "all": {
-        "title": "Không có mục công việc được giao",
-        "description": "Xem cập nhật về mục công việc được giao cho bạn tại đây"
-      },
-      "mentions": {
-        "title": "Không có mục công việc được giao",
-        "description": "Xem cập nhật về mục công việc được giao cho bạn tại đây"
       }
     },
     "tabs": {

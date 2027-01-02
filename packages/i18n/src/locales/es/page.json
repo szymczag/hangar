@@ -22,8 +22,7 @@
         },
         "version_history": {
           "label": "Historial de versiones",
-          "current_version": "Versión actual",
-          "highlight_changes": "Resaltar cambios"
+          "current_version": "Versión actual"
         }
       },
       "assets": {
@@ -32,13 +31,6 @@
         "empty_state": {
           "title": "Faltan imágenes",
           "description": "Añade imágenes para verlas aquí."
-        }
-      },
-      "comments": {
-        "label": "Comentarios",
-        "empty_state": {
-          "title": "Sin comentarios",
-          "description": "Agrega comentarios para verlos aquí."
         }
       },
       "version_history": {
@@ -52,75 +44,11 @@
         "list_error_description": "No se pudo cargar el historial de versiones."
       }
     },
-    "toasts": {
-      "errors": {
-        "wrong_name": "El nombre del sticky no puede tener más de 100 caracteres.",
-        "already_exists": "Ya existe un sticky sin descripción"
-      },
-      "created": {
-        "title": "Sticky creado",
-        "message": "El sticky se ha creado correctamente"
-      },
-      "not_created": {
-        "title": "Sticky no creado",
-        "message": "No se pudo crear el sticky"
-      },
-      "updated": {
-        "title": "Sticky actualizado",
-        "message": "El sticky se ha actualizado correctamente"
-      },
-      "not_updated": {
-        "title": "Sticky no actualizado",
-        "message": "No se pudo actualizar el sticky"
-      },
-      "removed": {
-        "title": "Sticky eliminado",
-        "message": "El sticky se ha eliminado correctamente"
-      },
-      "not_removed": {
-        "title": "Sticky no eliminado",
-        "message": "No se pudo eliminar el sticky"
-      }
-    },
     "open_button": "Abrir panel de navegación",
     "close_button": "Cerrar panel de navegación",
     "outline_floating_button": "Abrir esquema"
   },
   "page_actions": {
-    "move_page": {
-      "submit_button": {
-        "default": "Mover",
-        "loading": "Moviendo"
-      },
-      "cannot_move_to_teamspace": "Las páginas privadas y compartidas no se pueden mover a un espacio de equipo.",
-      "placeholders": {
-        "workspace_to_all": "Buscar proyectos y espacios de equipo",
-        "workspace_to_project": "Buscar proyectos",
-        "project_to_all": "Buscar proyectos y espacios de equipo",
-        "project_to_project": "Buscar proyectos",
-        "project_to_all_with_wiki": "Buscar colecciones de wiki, proyectos y espacios de equipo",
-        "project_to_project_with_wiki": "Buscar colecciones de wiki y proyectos"
-      },
-      "toasts": {
-        "success": {
-          "title": "¡Éxito!",
-          "message": "Página movida correctamente."
-        },
-        "error": {
-          "title": "¡Error!",
-          "message": "No se pudo mover la página. Por favor, inténtalo de nuevo más tarde."
-        },
-        "collection_error": {
-          "title": "Movida al wiki",
-          "message": "La página se movió al wiki, pero no pudo añadirse a la colección seleccionada. Permanece en General."
-        }
-      }
-    },
-    "remove_from_collection": {
-      "label": "Quitar de la colección",
-      "success_message": "Página quitada de la colección.",
-      "error_message": "No se pudo quitar la página de la colección. Inténtalo de nuevo."
-    },
     "duplicate": {
       "too_many_images": "Esta página tiene más imágenes de las que se pueden copiar a la vez. Pida a un administrador que aumente el límite de carga o elimine algunas imágenes."
     }

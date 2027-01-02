@@ -1,11 +1,4 @@
 {
-  "command_k": {
-    "empty_state": {
-      "search": {
-        "title": "Nenalezeny výsledky"
-      }
-    }
-  },
   "sidebar": {
     "stickies": "Poznámky",
     "your_work": "Vaše práce",
@@ -14,7 +7,6 @@
     "new_work_item": "Nová pracovní položka",
     "home": "Domov",
     "inbox": "Doručená pošta",
-    "workspace": "Pracovní prostor",
     "views": "Pohledy",
     "analytics": "Analytika",
     "work_items": "Pracovní položky",
@@ -22,13 +14,8 @@
     "modules": "Moduly",
     "intake": "Příjem",
     "drafts": "Koncepty",
-    "favorites": "Oblíbené",
     "pro": "Pro",
-    "upgrade": "Upgrade",
     "pi_chat": "Hangar AI",
-    "epics": "Epiky",
-    "upgrade_plan": "Plán upgradu",
-    "business": "Byznys",
     "hide": "Skrýt",
     "more": "Více"
   }

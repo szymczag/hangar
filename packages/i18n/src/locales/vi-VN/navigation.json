@@ -1,11 +1,4 @@
 {
-  "command_k": {
-    "empty_state": {
-      "search": {
-        "title": "Không tìm thấy kết quả"
-      }
-    }
-  },
   "sidebar": {
     "stickies": "Ghi chú nhanh",
     "your_work": "Công việc của tôi",
@@ -14,7 +7,6 @@
     "new_work_item": "Mục công việc mới",
     "home": "Trang chủ",
     "inbox": "Hộp thư đến",
-    "workspace": "Không gian làm việc",
     "views": "Chế độ xem",
     "analytics": "Phân tích",
     "work_items": "Mục công việc",
@@ -22,13 +14,8 @@
     "modules": "Mô-đun",
     "intake": "Thu thập",
     "drafts": "Bản nháp",
-    "favorites": "Yêu thích",
     "pro": "Phiên bản Pro",
-    "upgrade": "Nâng cấp",
     "pi_chat": "Hangar AI",
-    "epics": "Epics",
-    "upgrade_plan": "Nâng cấp gói",
-    "business": "Doanh nghiệp",
     "hide": "Ẩn",
     "more": "Thêm"
   }

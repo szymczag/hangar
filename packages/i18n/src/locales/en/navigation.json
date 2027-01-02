@@ -1,11 +1,4 @@
 {
-  "command_k": {
-    "empty_state": {
-      "search": {
-        "title": "No results found"
-      }
-    }
-  },
   "sidebar": {
     "stickies": "Stickies",
     "your_work": "Your work",
@@ -14,7 +7,6 @@
     "new_work_item": "New work item",
     "home": "Home",
     "inbox": "Inbox",
-    "workspace": "Workspace",
     "views": "Views",
     "analytics": "Analytics",
     "work_items": "Work items",
@@ -22,13 +14,8 @@
     "modules": "Modules",
     "intake": "Intake",
     "drafts": "Drafts",
-    "favorites": "Favorites",
     "pro": "Pro",
-    "upgrade": "Upgrade",
     "pi_chat": "Hangar AI",
-    "epics": "Epics",
-    "upgrade_plan": "Upgrade plan",
-    "business": "Business",
     "hide": "Hide",
     "more": "More"
   }

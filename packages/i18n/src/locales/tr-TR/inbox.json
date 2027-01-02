@@ -54,15 +54,11 @@
       "mark_as_duplicate": "Kopya olarak işaretle",
       "move": "{value} proje iş öğelerine taşı"
     },
-    "source": {
-      "in-app": "uygulama içi"
-    },
     "order_by": {
       "created_at": "Oluşturulma tarihi",
       "updated_at": "Güncelleme tarihi",
       "id": "ID"
     },
-    "label": "Talep",
     "page_label": "{workspace} - Talep",
     "modal": {
       "title": "Talep iş öğesi oluştur"
@@ -72,21 +68,9 @@
       "closed": "Kapalı"
     },
     "empty_state": {
-      "sidebar_open_tab": {
-        "title": "Açık iş öğesi yok",
-        "description": "Açık iş öğelerini burada bulabilirsiniz. Yeni iş öğesi oluşturun."
-      },
       "sidebar_closed_tab": {
-        "title": "Kapalı iş öğesi yok",
         "no_requests": "Henüz kapatılmış talep yok",
         "description": "Kabul edilen veya reddedilen tüm iş öğeleri burada bulunabilir."
-      },
-      "sidebar_filter": {
-        "title": "Eşleşen iş öğesi yok",
-        "description": "Talep bölümünde uygulanan filtreyle eşleşen iş öğesi yok. Yeni bir iş öğesi oluşturun."
-      },
-      "detail": {
-        "title": "Detaylarını görüntülemek için bir iş öğesi seçin."
       }
     }
   }
