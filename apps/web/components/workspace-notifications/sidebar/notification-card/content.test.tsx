@@ -23,7 +23,7 @@ it.each([
   ["estimate_categories", "S", "None", "removed estimate categories S."],
   ["estimate_time", "None", "90", "updated estimate time to 1h 30m."],
   ["estimate_time", "90", "None", "removed estimate time 1h 30m."],
-  ["estimate_point", "None", "None", "removed estimate point ."],
+  ["estimate_point", "None", "None", "removed the estimate point."],
 ])("tells about %s changing from %s to %s", (field, old_value, new_value, text) => {
   const notification = {
     data: { issue_activity: { field, old_value, new_value, verb: new_value === "None" ? "removed" : "updated" } },

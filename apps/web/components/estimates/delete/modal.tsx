@@ -47,20 +47,10 @@ export const DeleteEstimateModal = observer(function DeleteEstimateModal(props: 
   const [buttonLoader, setButtonLoader] = useState(false);
 
   const handleDeleteEstimate = async () => {
+    if (!workspaceSlug || !projectId || !estimateId) return;
+    setButtonLoader(true);
     try {
-      if (!workspaceSlug || !projectId || !estimateId) return;
-      setButtonLoader(true);
       await deleteEstimate(workspaceSlug, projectId, estimateId);
-      if (areEstimateEnabledByProjectId(projectId)) {
-        await updateProject(workspaceSlug, projectId, { estimate: null });
-      }
-      setButtonLoader(false);
-      setToast({
-        type: "success",
-        title: t("project_settings.estimates.toasts.deleted.success.title"),
-        message: t("project_settings.estimates.toasts.deleted.success.message"),
-      });
-      handleClose();
     } catch (_error) {
       setButtonLoader(false);
       setToast({
@@ -68,7 +58,27 @@ export const DeleteEstimateModal = observer(function DeleteEstimateModal(props: 
         title: t("project_settings.estimates.toasts.deleted.error.title"),
         message: t("project_settings.estimates.toasts.deleted.error.message"),
       });
+      return;
     }
+    setToast({
+      type: "success",
+      title: t("project_settings.estimates.toasts.deleted.success.title"),
+      message: t("project_settings.estimates.toasts.deleted.success.message"),
+    });
+    // The estimate is gone by now, so a failure here is not a failed deletion.
+    try {
+      if (areEstimateEnabledByProjectId(projectId)) {
+        await updateProject(workspaceSlug, projectId, { estimate: null });
+      }
+    } catch (_error) {
+      setToast({
+        type: "error",
+        title: t("project_settings.estimates.toasts.disabled.error.title"),
+        message: t("project_settings.estimates.toasts.disabled.error.message"),
+      });
+    }
+    setButtonLoader(false);
+    handleClose();
   };
 
   return (
