@@ -54,15 +54,11 @@
       "mark_as_duplicate": "Označit jako duplikát",
       "move": "Přesunout {value} do pracovních položek projektu"
     },
-    "source": {
-      "in-app": "v aplikaci"
-    },
     "order_by": {
       "created_at": "Vytvořeno dne",
       "updated_at": "Aktualizováno dne",
       "id": "ID"
     },
-    "label": "Příjem",
     "page_label": "{workspace} - Příjem",
     "modal": {
       "title": "Vytvořit přijatou pracovní položku"
@@ -72,21 +68,9 @@
       "closed": "Uzavřené"
     },
     "empty_state": {
-      "sidebar_open_tab": {
-        "title": "Žádné otevřené pracovní položky",
-        "description": "Zde najdete otevřené pracovní položky. Vytvořte novou."
-      },
       "sidebar_closed_tab": {
-        "title": "Žádné uzavřené pracovní položky",
         "no_requests": "Zatím nebyl uzavřen žádný požadavek",
         "description": "Všechny přijaté nebo odmítnuté pracovní položky najdete zde."
-      },
-      "sidebar_filter": {
-        "title": "Žádné odpovídající pracovní položky",
-        "description": "Žádná položka neodpovídá filtru v příjmu. Vytvořte novou."
-      },
-      "detail": {
-        "title": "Vyberte pracovní položku pro zobrazení podrobností."
       }
     }
   }

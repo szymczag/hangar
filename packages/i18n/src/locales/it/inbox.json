@@ -54,15 +54,11 @@
       "mark_as_duplicate": "Segna come duplicato",
       "move": "Sposta {value} negli elementi di lavoro del progetto"
     },
-    "source": {
-      "in-app": "nell'app"
-    },
     "order_by": {
       "created_at": "Creato il",
       "updated_at": "Aggiornato il",
       "id": "ID"
     },
-    "label": "Accoglienza",
     "page_label": "{workspace} - Accoglienza",
     "modal": {
       "title": "Crea elemento di lavoro per l'accoglienza"
@@ -72,21 +68,9 @@
       "closed": "Chiuso"
     },
     "empty_state": {
-      "sidebar_open_tab": {
-        "title": "Nessun elemento di lavoro aperto",
-        "description": "Trova qui gli elementi di lavoro aperti. Crea un nuovo elemento di lavoro."
-      },
       "sidebar_closed_tab": {
-        "title": "Nessun elemento di lavoro chiuso",
         "no_requests": "Nessuna richiesta ancora chiusa",
         "description": "Tutti gli elementi di lavoro, siano essi accettati o rifiutati, possono essere trovati qui."
-      },
-      "sidebar_filter": {
-        "title": "Nessun elemento di lavoro corrispondente",
-        "description": "Nessun elemento di lavoro corrisponde al filtro applicato in accoglienza. Crea un nuovo elemento di lavoro."
-      },
-      "detail": {
-        "title": "Seleziona un elemento di lavoro per visualizzarne i dettagli."
       }
     }
   }

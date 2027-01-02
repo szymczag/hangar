@@ -54,15 +54,11 @@
       "mark_as_duplicate": "Tandai sebagai duplikat",
       "move": "Pindahkan {value} ke item kerja proyek"
     },
-    "source": {
-      "in-app": "dalam aplikasi"
-    },
     "order_by": {
       "created_at": "Dibuat pada",
       "updated_at": "Diperbarui pada",
       "id": "ID"
     },
-    "label": "Pendapat",
     "page_label": "{workspace} - Pendapat",
     "modal": {
       "title": "Buat item kerja pendapat"
@@ -72,21 +68,9 @@
       "closed": "Tutup"
     },
     "empty_state": {
-      "sidebar_open_tab": {
-        "title": "Tidak ada item kerja terbuka",
-        "description": "Temukan item kerja terbuka di sini. Buat item kerja baru."
-      },
       "sidebar_closed_tab": {
-        "title": "Tidak ada item kerja tertutup",
         "no_requests": "Belum ada permintaan yang ditutup",
         "description": "Semua item kerja yang diterima atau ditolak dapat ditemukan di sini."
-      },
-      "sidebar_filter": {
-        "title": "Tidak ada item kerja yang cocok",
-        "description": "Tidak ada item kerja yang cocok dengan filter yang diterapkan dalam pendapat. Buat item kerja baru."
-      },
-      "detail": {
-        "title": "Pilih item kerja untuk melihat detailnya."
       }
     }
   }

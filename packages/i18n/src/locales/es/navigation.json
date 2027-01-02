@@ -1,11 +1,4 @@
 {
-  "command_k": {
-    "empty_state": {
-      "search": {
-        "title": "No se encontraron resultados"
-      }
-    }
-  },
   "sidebar": {
     "stickies": "Stickies",
     "your_work": "Tu trabajo",
@@ -14,7 +7,6 @@
     "new_work_item": "Nuevo elemento de trabajo",
     "home": "Inicio",
     "inbox": "Bandeja de entrada",
-    "workspace": "Espacio de trabajo",
     "views": "Vistas",
     "analytics": "Análisis",
     "work_items": "Elementos de trabajo",
@@ -22,13 +14,8 @@
     "modules": "Módulos",
     "intake": "Entrada",
     "drafts": "Borradores",
-    "favorites": "Favoritos",
     "pro": "Pro",
-    "upgrade": "Mejorar",
     "pi_chat": "Hangar AI",
-    "epics": "Epics",
-    "upgrade_plan": "Actualizar plan",
-    "business": "Business",
     "hide": "Ocultar",
     "more": "Más"
   }

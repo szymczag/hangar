@@ -54,15 +54,11 @@
       "mark_as_duplicate": "Oznacz jako duplikat",
       "move": "Przenieś {value} do elementów pracy projektu"
     },
-    "source": {
-      "in-app": "w aplikacji"
-    },
     "order_by": {
       "created_at": "Data utworzenia",
       "updated_at": "Data aktualizacji",
       "id": "ID"
     },
-    "label": "Zgłoszenia",
     "page_label": "{workspace} - Zgłoszenia",
     "modal": {
       "title": "Utwórz zgłoszenie"
@@ -72,21 +68,9 @@
       "closed": "Zamknięte"
     },
     "empty_state": {
-      "sidebar_open_tab": {
-        "title": "Brak otwartych elementów pracy",
-        "description": "Tutaj znajdziesz otwarte elementy pracy. Utwórz nowy."
-      },
       "sidebar_closed_tab": {
-        "title": "Brak zamkniętych elementów pracy",
         "no_requests": "Nie ma jeszcze zamkniętych zgłoszeń",
         "description": "Wszystkie zaakceptowane lub odrzucone elementy pracy pojawią się tutaj."
-      },
-      "sidebar_filter": {
-        "title": "Brak pasujących elementów pracy",
-        "description": "Żaden element nie pasuje do filtra w zgłoszeniach. Utwórz nowy."
-      },
-      "detail": {
-        "title": "Wybierz element pracy, aby zobaczyć szczegóły."
       }
     }
   }

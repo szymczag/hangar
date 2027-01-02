@@ -1,11 +1,4 @@
 {
-  "command_k": {
-    "empty_state": {
-      "search": {
-        "title": "Niciun rezultat găsit"
-      }
-    }
-  },
   "sidebar": {
     "stickies": "Notițe",
     "your_work": "Munca ta",
@@ -14,7 +7,6 @@
     "new_work_item": "Activitate nouă",
     "home": "Acasă",
     "inbox": "Căsuță de mesaje",
-    "workspace": "Spațiu de lucru",
     "views": "Perspective",
     "analytics": "Statistici",
     "work_items": "Activități",
@@ -22,13 +14,8 @@
     "modules": "Module",
     "intake": "Cereri",
     "drafts": "Schițe",
-    "favorites": "Favorite",
     "pro": "Pro",
-    "upgrade": "Treci la versiunea superioară",
     "pi_chat": "Hangar AI",
-    "epics": "Epice",
-    "upgrade_plan": "Actualizare plan",
-    "business": "Business",
     "hide": "Ascunde",
     "more": "Mai multe"
   }
