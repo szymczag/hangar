@@ -32,7 +32,7 @@
     },
     "request_email": {
       "subject": "Žiadosť o nový pracovný priestor",
-      "body": "Ahoj správca,\n\nProsím, vytvor nový pracovný priestor s URL [/workspace-name] pre [účel vytvorenia].\n\nVďaka,\n{firstName} {lastName}\n{email}"
+      "body": "Dobrý deň, správca,\n\nProsím, vytvorte nový pracovný priestor s URL [/workspace-name] pre [účel vytvorenia].\n\nĎakujem,\n{firstName} {lastName}\n{email}"
     },
     "button": {
       "default": "Vytvoriť pracovný priestor",
