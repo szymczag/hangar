@@ -22,7 +22,7 @@
           "code": {
             "label": "验证码",
             "placeholder": "12345678",
-            "helper_text": "验证码已发送至你的新邮箱。",
+            "helper_text": "验证码已发送至您的新邮箱。",
             "errors": {
               "required": "验证码为必填项",
               "invalid": "验证码无效，请重试。"

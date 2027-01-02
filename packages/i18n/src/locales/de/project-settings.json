@@ -100,17 +100,17 @@
           },
           "error": {
             "title": "Schätzungserstellung fehlgeschlagen",
-            "message": "Wir konnten die neue Schätzung nicht erstellen, bitte versuche es erneut."
+            "message": "Wir konnten die neue Schätzung nicht erstellen, bitte versuchen Sie es erneut."
           }
         },
         "updated": {
           "success": {
             "title": "Schätzung geändert",
-            "message": "Die Schätzung wurde in deinem Projekt aktualisiert."
+            "message": "Die Schätzung wurde in Ihrem Projekt aktualisiert."
           },
           "error": {
             "title": "Schätzungsänderung fehlgeschlagen",
-            "message": "Wir konnten die Schätzung nicht ändern, bitte versuche es erneut"
+            "message": "Wir konnten die Schätzung nicht ändern, bitte versuchen Sie es erneut"
           }
         },
         "deleted": {
@@ -136,13 +136,13 @@
           },
           "error": {
             "title": "Fehler!",
-            "message": "Schätzung konnte nicht deaktiviert werden. Bitte versuche es erneut"
+            "message": "Schätzung konnte nicht deaktiviert werden. Bitte versuchen Sie es erneut"
           }
         }
       },
       "validation": {
         "min_length": "Die Schätzung muss größer als 0 sein.",
-        "unable_to_process": "Wir können deine Anfrage nicht verarbeiten, bitte versuche es erneut.",
+        "unable_to_process": "Wir können Ihre Anfrage nicht verarbeiten, bitte versuchen Sie es erneut.",
         "numeric": "Die Schätzung muss ein numerischer Wert sein.",
         "character": "Die Schätzung muss ein Zeichenwert sein.",
         "empty": "Der Schätzungswert darf nicht leer sein.",

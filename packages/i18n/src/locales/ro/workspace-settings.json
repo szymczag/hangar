@@ -115,7 +115,7 @@
         "modal": {
           "title": "Creează punct de notificare (webhook)",
           "details": "Detalii punct de notificare (webhook)",
-          "payload": " URL-ul de trimitere a datelor",
+          "payload": "URL-ul de trimitere a datelor",
           "question": "La ce evenimente vrei să activezi acest punct de notificare (webhook)?",
           "error": "URL-ul este obligatoriu"
         },
