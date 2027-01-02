@@ -12,7 +12,7 @@
       },
       "snoozed": {
         "title": "Snoozed",
-        "description": "{days, plural, one {# giorno} other {# giorni}} rimanenti"
+        "description": "{days, plural, one {# giorno rimanente} many {# giorni rimanenti} other {# giorni rimanenti}}"
       },
       "accepted": {
         "title": "Accettato",

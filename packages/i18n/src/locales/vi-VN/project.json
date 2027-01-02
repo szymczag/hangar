@@ -17,7 +17,7 @@
     "start_date": "Ngày bắt đầu",
     "end_date": "Ngày kết thúc",
     "in_your_timezone": "Trong múi giờ của bạn",
-    "transfer_work_items": "Chuyển {count} mục công việc",
+    "transfer_work_items": "Chuyển {count, plural, one {# mục công việc} other {# mục công việc}}",
     "transfer": {
       "label": "Chuyển mục công việc",
       "search_placeholder": "Tìm chu kỳ...",

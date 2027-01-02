@@ -12,7 +12,7 @@
       },
       "snoozed": {
         "title": "Відкладено",
-        "description": "Залишилося {days, plural, one{# день} few{# дні} other{# днів}}"
+        "description": "{days, plural, one{Залишився # день} few{Залишилося # дні} many{Залишилося # днів} other{Залишилося # дня}}"
       },
       "accepted": {
         "title": "Прийнято",

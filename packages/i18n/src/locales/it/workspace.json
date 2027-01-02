@@ -74,7 +74,7 @@
     "created_vs_resolved": "Creato vs Risolto"
   },
   "workspace_projects": {
-    "label": "{count, plural, one {Progetto} other {Progetti}}",
+    "label": "{count, plural, one {Progetto} many {Progetti} other {Progetti}}",
     "create": {
       "label": "Aggiungi progetto"
     },
@@ -113,7 +113,7 @@
       "archived_projects": "Archiviati"
     },
     "common": {
-      "months_count": "{months, plural, one {# mese} other {# mesi}}"
+      "months_count": "{months, plural, one {# mese} many {# mesi} other {# mesi}}"
     },
     "empty_state": {
       "general": {
@@ -192,7 +192,7 @@
       "close": "Chiudi",
       "day_tabs": {
         "aria": "Scegli il giorno di pianificazione",
-        "available": "{count} disponibili",
+        "available": "{count, plural, one {# disponibile} many {# disponibili} other {# disponibili}}",
         "conflicts": "{count, plural, one{# conflitto} many{# conflitti} other{# conflitti}}",
         "show_weekends": "Mostra i fine settimana",
         "hide_weekends": "Nascondi i fine settimana"
@@ -326,7 +326,7 @@
         "counted": "{count, plural, one{# formatore conteggiato} many{# formatori conteggiati} other{# formatori conteggiati}}",
         "summary": "{workshops, plural, one{# workshop} many{# workshop} other{# workshop}} · {delivered} erogate · {external} esterne",
         "data_as_of": "Dati aggiornati al {date}",
-        "not_counted": "{count} non conteggiati"
+        "not_counted": "{count, plural, one {# non conteggiato} many {# non conteggiati} other {# non conteggiati}}"
       }
     },
     "schedule_property": {
@@ -412,7 +412,7 @@
       "not_answered_yet": "Nessuna risposta ancora",
       "empty": "Niente da importare questo mese. La formazione riconosciuta che ha già un elemento di lavoro non è elencata.",
       "created": "{count, plural, one{# workshop creato} many{# workshop creati} other{# workshop creati}}",
-      "skipped": "{count} saltati: {reasons}.",
+      "skipped": "{count, plural, one {# saltato} many {# saltati} other {# saltati}}: {reasons}.",
       "failed": "Non è stato importato nulla",
       "skip_reasons": {
         "already_imported": "già importato",

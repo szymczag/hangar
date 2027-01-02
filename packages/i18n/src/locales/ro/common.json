@@ -248,7 +248,7 @@
   "members": "Membri",
   "assignee": "Responsabil",
   "assignees": "Responsabili",
-  "subscriber": "{count, plural, one{# Abonat} few{# Abonați} other{# Abonați}}",
+  "subscriber": "{count, plural, one{# Abonat} few{# Abonați} other{# de Abonați}}",
   "you": "Tu",
   "labels": "Etichete",
   "label_name": "Nume etichetă",
@@ -310,7 +310,7 @@
   "re_generating": "Se regenerează",
   "re_generate_key": "Regenerează cheia",
   "export": "Exportă",
-  "member": "{count, plural, one{# membru} other{# membri}}",
+  "member": "{count, plural, one{# membru} few{# membri} other{# de membri}}",
   "new_password_must_be_different_from_old_password": "Parola nouă trebuie să fie diferită de parola veche",
   "edited": "editat",
   "bot": "Bot",
@@ -587,7 +587,7 @@
   "form": {
     "title": {
       "required": "Titlul este obligatoriu",
-      "max_length": "Titlul trebuie să conțină mai puțin de {length} caractere"
+      "max_length": "Titlul trebuie să conțină mai puțin de {length, plural, one {# caracter} few {# caractere} other {# de caractere}}"
     }
   },
   "entity": {

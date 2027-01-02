@@ -17,7 +17,7 @@
     "start_date": "Dátum začiatku",
     "end_date": "Dátum konca",
     "in_your_timezone": "Váš časový pásmo",
-    "transfer_work_items": "Presunúť {count} pracovných položiek",
+    "transfer_work_items": "Presunúť {count, plural, one {# pracovnú položku} few {# pracovné položky} many {# pracovnej položky} other {# pracovných položiek}}",
     "transfer": {
       "label": "Presunúť pracovné položky",
       "search_placeholder": "Hľadať cyklus...",

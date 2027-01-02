@@ -12,7 +12,7 @@
       },
       "snoozed": {
         "title": "Amânate",
-        "description": "{days, plural, one{# zi} other{# zile}} rămase"
+        "description": "{days, plural, one{# zi rămasă} few{# zile rămase} other{# de zile rămase}}"
       },
       "accepted": {
         "title": "Acceptate",

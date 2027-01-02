@@ -50,6 +50,18 @@ describe("work item and epic texts", () => {
     expect(text("issue.count.in_project", { count })).toBe(expected);
   });
 
+  // Without parseLngForICU the plural rules of "ua" are those of the runtime's own language.
+  it.each([
+    [1, "У цьому проєкті 1 робоча одиниця", "Перенести 1 робочу одиницю"],
+    [2, "У цьому проєкті 2 робочі одиниці", "Перенести 2 робочі одиниці"],
+    [5, "У цьому проєкті 5 робочих одиниць", "Перенести 5 робочих одиниць"],
+    [21, "У цьому проєкті 21 робоча одиниця", "Перенести 21 робочу одиницю"],
+  ])("decline Ukrainian after %i", async (count, inProject, transfer) => {
+    await setLanguage("ua");
+    expect(text("issue.count.in_project", { count })).toBe(inProject);
+    expect(text("project_cycles.transfer_work_items", { count })).toBe(transfer);
+  });
+
   it("put the styled name where each language wants it", async () => {
     const question = <DeleteQuestion id="issue.delete.confirmation" name="WEB-1" />;
     await setLanguage("pl");

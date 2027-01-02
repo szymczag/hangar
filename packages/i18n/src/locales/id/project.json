@@ -17,7 +17,7 @@
     "start_date": "Tanggal mulai",
     "end_date": "Tanggal akhir",
     "in_your_timezone": "Di zona waktu Anda",
-    "transfer_work_items": "Transfer {count} item kerja",
+    "transfer_work_items": "Transfer {count, plural, one {# item kerja} other {# item kerja}}",
     "transfer": {
       "label": "Transfer item kerja",
       "search_placeholder": "Cari siklus...",

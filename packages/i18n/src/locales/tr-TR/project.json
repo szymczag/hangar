@@ -17,7 +17,7 @@
     "start_date": "Başlangıç tarihi",
     "end_date": "Bitiş tarihi",
     "in_your_timezone": "Saat diliminizde",
-    "transfer_work_items": "{count} iş öğesini aktar",
+    "transfer_work_items": "{count, plural, one {# iş öğesini aktar} other {# iş öğesini aktar}}",
     "transfer": {
       "label": "İş öğelerini aktar",
       "search_placeholder": "Döngü ara...",

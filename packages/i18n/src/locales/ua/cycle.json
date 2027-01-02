@@ -19,7 +19,7 @@
     }
   },
   "cycle": {
-    "label": "{count, plural, one {Цикл} few {Цикли} other {Циклів}}",
+    "label": "{count, plural, one {Цикл} few {Цикли} many {Циклів} other {Цикла}}",
     "no_cycle": "Немає циклу"
   }
 }

@@ -12,7 +12,7 @@
       },
       "snoozed": {
         "title": "Odložené",
-        "description": "Zostáva {days, plural, one{# deň} few{# dni} other{# dní}}"
+        "description": "{days, plural, one{Zostáva # deň} few{Zostávajú # dni} many{Zostáva # dňa} other{Zostáva # dní}}"
       },
       "accepted": {
         "title": "Prijaté",

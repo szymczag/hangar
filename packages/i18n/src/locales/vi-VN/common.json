@@ -310,7 +310,7 @@
   "re_generating": "Đang tạo lại",
   "re_generate_key": "Tạo lại khóa",
   "export": "Xuất",
-  "member": "{count, plural, other{# thành viên}}",
+  "member": "{count, plural, one{# thành viên} other{# thành viên}}",
   "new_password_must_be_different_from_old_password": "Mật khẩu mới phải khác mật khẩu cũ",
   "edited": "đã chỉnh sửa",
   "bot": "bot",

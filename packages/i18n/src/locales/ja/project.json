@@ -17,7 +17,7 @@
     "start_date": "開始日",
     "end_date": "終了日",
     "in_your_timezone": "あなたのタイムゾーン",
-    "transfer_work_items": "作業項目を転送 {count}",
+    "transfer_work_items": "{count, plural, one {# 件の作業項目を転送} other {# 件の作業項目を転送}}",
     "transfer": {
       "label": "作業項目を転送",
       "search_placeholder": "サイクルを検索...",

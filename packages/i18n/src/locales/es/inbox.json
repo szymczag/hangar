@@ -12,7 +12,7 @@
       },
       "snoozed": {
         "title": "Pospuesto",
-        "description": "Faltan {days, plural, one{# día} other{# días}}"
+        "description": "{days, plural, one{Falta # día} other{Faltan # días}}"
       },
       "accepted": {
         "title": "Aceptado",
