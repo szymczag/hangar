@@ -1,6 +1,6 @@
 {
   "issue": {
-    "label": "{count, plural, one {Elemento di lavoro} other {Elementi di lavoro}}",
+    "label": "{count, plural, one {Elemento di lavoro} many {Elementi di lavoro} other {Elementi di lavoro}}",
     "count": {
       "label": "{count, plural, one {{count} elemento di lavoro} many {{count} elementi di lavoro} other {{count} elementi di lavoro}}",
       "progress": "{count, plural, one {{completed}/{count} elemento di lavoro} many {{completed}/{count} elementi di lavoro} other {{completed}/{count} elementi di lavoro}}",
@@ -435,7 +435,7 @@
   },
   "epic": {
     "new": "Nuovo Epic",
-    "label": "{count, plural, one {Epic} other {Epic}}",
+    "label": "{count, plural, one {Epic} many {Epic} other {Epic}}",
     "adding": "Aggiungendo Epic",
     "create": {
       "success": "Epic creato con successo"

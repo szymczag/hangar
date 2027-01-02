@@ -17,7 +17,7 @@
     "start_date": "Data di inizio",
     "end_date": "Data di fine",
     "in_your_timezone": "Nel tuo fuso orario",
-    "transfer_work_items": "Trasferisci {count} elementi di lavoro",
+    "transfer_work_items": "Trasferisci {count, plural, one {# elemento di lavoro} many {# elementi di lavoro} other {# elementi di lavoro}}",
     "transfer": {
       "label": "Trasferisci elementi di lavoro",
       "search_placeholder": "Cerca un ciclo...",

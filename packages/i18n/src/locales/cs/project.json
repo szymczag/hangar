@@ -17,7 +17,7 @@
     "start_date": "Začátek data",
     "end_date": "Konec data",
     "in_your_timezone": "V časovém pásmu",
-    "transfer_work_items": "Převést {count} pracovních položek",
+    "transfer_work_items": "Převést {count, plural, one {# pracovní položku} few {# pracovní položky} many {# pracovní položky} other {# pracovních položek}}",
     "transfer": {
       "label": "Převést pracovní položky",
       "search_placeholder": "Hledat cyklus...",

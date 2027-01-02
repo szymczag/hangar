@@ -58,6 +58,8 @@ export const useSubIssueOperations = (issueServiceType: TIssueServiceType): TSub
         }
       },
       addSubIssue: async (workspaceSlug, projectId, parentIssueId, issueIds) => {
+        // The toast shows no number, so it takes the plain plural, not the form that follows "5".
+        const labelCount = issueIds.length === 1 ? 1 : 2;
         try {
           await createSubIssues(workspaceSlug, projectId, parentIssueId, issueIds);
           setToast({
@@ -67,7 +69,7 @@ export const useSubIssueOperations = (issueServiceType: TIssueServiceType): TSub
               entity:
                 issueServiceType === EIssueServiceType.ISSUES
                   ? t("common.sub_work_items")
-                  : t("issue.label", { count: issueIds.length }),
+                  : t("issue.label", { count: labelCount }),
             }),
           });
         } catch {
@@ -78,7 +80,7 @@ export const useSubIssueOperations = (issueServiceType: TIssueServiceType): TSub
               entity:
                 issueServiceType === EIssueServiceType.ISSUES
                   ? t("common.sub_work_items")
-                  : t("issue.label", { count: issueIds.length }),
+                  : t("issue.label", { count: labelCount }),
             }),
           });
         }

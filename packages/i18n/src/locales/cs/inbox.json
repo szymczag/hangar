@@ -12,7 +12,7 @@
       },
       "snoozed": {
         "title": "Odloženo",
-        "description": "Zbývá {days, plural, one{# den} few{# dny} other{# dnů}}"
+        "description": "{days, plural, one{Zbývá # den} few{Zbývají # dny} many{Zbývá # dne} other{Zbývá # dnů}}"
       },
       "accepted": {
         "title": "Přijato",

@@ -45,6 +45,9 @@ catalogs:
     '@fontsource/material-symbols-rounded':
       specifier: 5.2.30
       version: 5.2.30
+    '@formatjs/icu-messageformat-parser':
+      specifier: 2.11.2
+      version: 2.11.2
     '@hocuspocus/extension-database':
       specifier: 3.4.4
       version: 3.4.4
@@ -1186,6 +1189,9 @@ importers:
         specifier: 14.0.0
         version: 14.0.0
     devDependencies:
+      '@formatjs/icu-messageformat-parser':
+        specifier: 'catalog:'
+        version: 2.11.2
       '@plane/tailwind-config':
         specifier: workspace:*
         version: link:../../packages/tailwind-config

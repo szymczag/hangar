@@ -17,7 +17,7 @@
     "start_date": "시작일",
     "end_date": "종료일",
     "in_your_timezone": "내 시간대",
-    "transfer_work_items": "{count}개의 작업 항목 이전",
+    "transfer_work_items": "{count, plural, one {#개의 작업 항목 이전} other {#개의 작업 항목 이전}}",
     "transfer": {
       "label": "작업 항목 이전",
       "search_placeholder": "주기 검색...",

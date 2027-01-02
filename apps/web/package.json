@@ -70,6 +70,7 @@
     "uuid": "catalog:"
   },
   "devDependencies": {
+    "@formatjs/icu-messageformat-parser": "catalog:",
     "@plane/tailwind-config": "workspace:*",
     "@plane/typescript-config": "workspace:*",
     "@react-router/dev": "catalog:",

@@ -17,7 +17,7 @@
     "start_date": "开始日期",
     "end_date": "结束日期",
     "in_your_timezone": "在您的时区",
-    "transfer_work_items": "转移 {count} 工作项",
+    "transfer_work_items": "转移 {count, plural, one {# 个工作项} other {# 个工作项}}",
     "transfer": {
       "label": "转移工作项",
       "search_placeholder": "搜索周期...",

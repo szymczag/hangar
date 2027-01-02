@@ -17,7 +17,7 @@
     "start_date": "Startdatum",
     "end_date": "Enddatum",
     "in_your_timezone": "In Ihrer Zeitzone",
-    "transfer_work_items": "Übertragen von {count} Arbeitselementen",
+    "transfer_work_items": "Übertragen von {count, plural, one {# Arbeitselement} other {# Arbeitselementen}}",
     "transfer": {
       "label": "Arbeitselemente übertragen",
       "search_placeholder": "Zyklus suchen...",

@@ -74,7 +74,7 @@
     "created_vs_resolved": "Creat vs Rezolvat"
   },
   "workspace_projects": {
-    "label": "{count, plural, one {Proiect} other {Proiecte}}",
+    "label": "{count, plural, one {Proiect} few {Proiecte} other {Proiecte}}",
     "create": {
       "label": "Adaugă proiect"
     },
@@ -113,7 +113,7 @@
       "archived_projects": "Arhivate"
     },
     "common": {
-      "months_count": "{months, plural, one{# lună} other{# luni}}"
+      "months_count": "{months, plural, one{# lună} few{# luni} other{# de luni}}"
     },
     "empty_state": {
       "general": {
@@ -192,7 +192,7 @@
       "close": "Închide",
       "day_tabs": {
         "aria": "Alegeți ziua de planificare",
-        "available": "{count} disponibili",
+        "available": "{count, plural, one {# disponibil} few {# disponibili} other {# disponibili}}",
         "conflicts": "{count, plural, one{# conflict} few{# conflicte} other{# de conflicte}}",
         "show_weekends": "Afișează weekendurile",
         "hide_weekends": "Ascunde weekendurile"
@@ -326,7 +326,7 @@
         "counted": "{count, plural, one{# formator contabilizat} few{# formatori contabilizați} other{# de formatori contabilizați}}",
         "summary": "{workshops, plural, one{# workshop} few{# workshopuri} other{# de workshopuri}} · {delivered} susținute · {external} externe",
         "data_as_of": "Date valabile la {date}",
-        "not_counted": "{count} necontabilizați"
+        "not_counted": "{count, plural, one {# necontabilizat} few {# necontabilizați} other {# necontabilizați}}"
       }
     },
     "schedule_property": {
@@ -412,7 +412,7 @@
       "not_answered_yet": "Încă fără răspuns",
       "empty": "Nimic de importat luna aceasta. Instruirile recunoscute care au deja o activitate nu sunt afișate.",
       "created": "{count, plural, one{# workshop creat} few{# workshopuri create} other{# de workshopuri create}}",
-      "skipped": "{count} omise: {reasons}.",
+      "skipped": "{count, plural, one {# omis} few {# omise} other {# omise}}: {reasons}.",
       "failed": "Nu s-a importat nimic",
       "skip_reasons": {
         "already_imported": "deja importat",

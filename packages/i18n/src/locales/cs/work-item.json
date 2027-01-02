@@ -1,6 +1,6 @@
 {
   "issue": {
-    "label": "{count, plural, one {Pracovní položka} few {Pracovní položky} other {Pracovních položek}}",
+    "label": "{count, plural, one {Pracovní položka} few {Pracovní položky} many {Pracovní položky} other {Pracovních položek}}",
     "count": {
       "label": "{count, plural, one {{count} pracovní položka} few {{count} pracovní položky} many {{count} pracovní položky} other {{count} pracovních položek}}",
       "progress": "{count, plural, one {{completed}/{count} pracovní položka} few {{completed}/{count} pracovní položky} many {{completed}/{count} pracovní položky} other {{completed}/{count} pracovních položek}}",
@@ -435,7 +435,7 @@
   },
   "epic": {
     "new": "Nový epik",
-    "label": "{count, plural, one {Epik} other {Epiky}}",
+    "label": "{count, plural, one {Epik} few {Epiky} many {Epiku} other {Epiků}}",
     "adding": "Přidávám epik",
     "create": {
       "success": "Epik úspěšně vytvořen"

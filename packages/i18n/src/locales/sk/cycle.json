@@ -19,7 +19,7 @@
     }
   },
   "cycle": {
-    "label": "{count, plural, one {Cyklus} few {Cykly} other {Cyklov}}",
+    "label": "{count, plural, one {Cyklus} few {Cykly} many {Cyklu} other {Cyklov}}",
     "no_cycle": "Žiadny cyklus"
   }
 }

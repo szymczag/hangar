@@ -12,7 +12,7 @@
       },
       "snoozed": {
         "title": "Отложено",
-        "description": "{days, plural, one{# день} other{# дней}} осталось"
+        "description": "{days, plural, one{Остался # день} few{Осталось # дня} many{Осталось # дней} other{Осталось # дня}}"
       },
       "accepted": {
         "title": "Принято",

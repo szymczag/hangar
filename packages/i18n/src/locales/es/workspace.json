@@ -192,7 +192,7 @@
       "close": "Cerrar",
       "day_tabs": {
         "aria": "Elegir día de planificación",
-        "available": "{count} disponibles",
+        "available": "{count, plural, one {# disponible} other {# disponibles}}",
         "conflicts": "{count, plural, one{# conflicto} other{# conflictos}}",
         "show_weekends": "Mostrar fines de semana",
         "hide_weekends": "Ocultar fines de semana"
@@ -412,7 +412,7 @@
       "not_answered_yet": "Todavía sin respuesta",
       "empty": "No hay nada que importar este mes. Las formaciones reconocidas que ya tienen un elemento de trabajo no aparecen.",
       "created": "{count, plural, one{# taller creado} other{# talleres creados}}",
-      "skipped": "{count} omitidos: {reasons}.",
+      "skipped": "{count, plural, one {# omitido} other {# omitidos}}: {reasons}.",
       "failed": "No se importó nada",
       "skip_reasons": {
         "already_imported": "ya importado",

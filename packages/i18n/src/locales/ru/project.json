@@ -17,7 +17,7 @@
     "start_date": "Дата начала",
     "end_date": "Дата окончания",
     "in_your_timezone": "В вашем часовом поясе",
-    "transfer_work_items": "Перенести {count} рабочих элементов",
+    "transfer_work_items": "Перенести {count, plural, one {# рабочий элемент} few {# рабочих элемента} many {# рабочих элементов} other {# рабочего элемента}}",
     "transfer": {
       "label": "Перенести рабочие элементы",
       "search_placeholder": "Найти цикл...",

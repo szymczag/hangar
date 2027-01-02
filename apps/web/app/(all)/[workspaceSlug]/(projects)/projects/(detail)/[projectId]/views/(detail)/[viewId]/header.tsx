@@ -172,7 +172,7 @@ export const ProjectViewIssuesHeader = observer(function ProjectViewIssuesHeader
                 emptyMessage={t("common.search.no_matches_found")}
                 suffix={
                   workItemsCount && workItemsCount > 0 ? (
-                    <Tooltip label={`${workItemsCount} ${t("issue.label", { count: workItemsCount })}`} side="bottom">
+                    <Tooltip label={t("issue.count.label", { count: workItemsCount })} side="bottom">
                       <Badge variant="brand" size="xs" label={String(workItemsCount)} />
                     </Tooltip>
                   ) : null

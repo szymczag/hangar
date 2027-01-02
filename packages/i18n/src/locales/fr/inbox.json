@@ -12,7 +12,7 @@
       },
       "snoozed": {
         "title": "Reporté",
-        "description": "{days, plural, one{# jour} other{# jours}} restant(s)"
+        "description": "{days, plural, one{# jour restant} many{# jours restants} other{# jours restants}}"
       },
       "accepted": {
         "title": "Accepté",

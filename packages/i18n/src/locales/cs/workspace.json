@@ -74,7 +74,7 @@
     "created_vs_resolved": "Vytvořeno vs Vyřešeno"
   },
   "workspace_projects": {
-    "label": "{count, plural, one {Projekt} few {Projekty} other {Projektů}}",
+    "label": "{count, plural, one {Projekt} few {Projekty} many {Projektu} other {Projektů}}",
     "create": {
       "label": "Přidat projekt"
     },
@@ -113,7 +113,7 @@
       "archived_projects": "Archivované"
     },
     "common": {
-      "months_count": "{months, plural, one{# měsíc} few{# měsíce} other{# měsíců}}"
+      "months_count": "{months, plural, one{# měsíc} few{# měsíce} many{# měsíce} other{# měsíců}}"
     },
     "empty_state": {
       "general": {

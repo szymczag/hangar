@@ -17,7 +17,7 @@
     "start_date": "Data de început",
     "end_date": "Data de sfârșit",
     "in_your_timezone": "În fusul tău orar",
-    "transfer_work_items": "Transferați {count} elemente de lucru",
+    "transfer_work_items": "Transferați {count, plural, one {# element de lucru} few {# elemente de lucru} other {# de elemente de lucru}}",
     "transfer": {
       "label": "Transferă activitățile",
       "search_placeholder": "Caută un ciclu...",

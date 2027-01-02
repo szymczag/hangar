@@ -19,7 +19,7 @@
     }
   },
   "cycle": {
-    "label": "{count, plural, one {Ciclo} other {Cicli}}",
+    "label": "{count, plural, one {Ciclo} many {Cicli} other {Cicli}}",
     "no_cycle": "Nessun ciclo"
   }
 }

@@ -12,7 +12,7 @@
       },
       "snoozed": {
         "title": "Adiado",
-        "description": "{days, plural, one{Falta # dia} other{Faltam # dias}}"
+        "description": "{days, plural, one{Falta # dia} many{Faltam # dias} other{Faltam # dias}}"
       },
       "accepted": {
         "title": "Aceito",

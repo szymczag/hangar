@@ -17,7 +17,7 @@
     "start_date": "Дата початку",
     "end_date": "Дата завершення",
     "in_your_timezone": "У вашому часовому поясі",
-    "transfer_work_items": "Перенести {count} робочих одиниць",
+    "transfer_work_items": "Перенести {count, plural, one {# робочу одиницю} few {# робочі одиниці} many {# робочих одиниць} other {# робочої одиниці}}",
     "transfer": {
       "label": "Перенести робочі одиниці",
       "search_placeholder": "Знайти цикл...",
